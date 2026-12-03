@@ -1,0 +1,117 @@
+# Decisions and interview record
+
+Running record of what the project owner has decided. Newest section last. Research reports live in `docs/research/`.
+
+## 2026-12-02 — Project framing
+
+- **Name:** `elite-mcp` (the local folder is `inara-mcp` and stays that way; see the 2026-12-02 "Build fresh in Go" section).
+- **Purpose:** a local MCP server so Claude can answer Elite Dangerous questions during play, replacing two manual habits: running filtered searches on Inara by hand, and pasting screenshots of inventory into chat.
+- **Inara itself is out of scope.** Its API is write-oriented (pushing commander data in) and exposes no search, market, station or body data, and the site blocks automated access. We will not call Inara's write endpoints and will not scrape the site. The same kinds of data come from other community sources (see `docs/research/data-apis.md`).
+- **Two capability areas:**
+  1. Filtered searches backed by public community APIs.
+  2. Player state read from the local journal files.
+
+## 2026-12-02 — Interview, round 1
+
+| Question | Answer |
+|---|---|
+| Where is Claude used while playing? | Claude desktop app on the same gaming PC (Windows 11). No phone or second-device access required. |
+| Which searches? | All four: station services nearby (material traders, tech brokers, etc.), bodies and planets (elements, signals, rings), commodity markets, ships and modules for sale. |
+| Which journal data? | All four: materials and cargo, location and current ship, engineering progress (with "what am I missing for this blueprint?"), missions / ranks / fleet. |
+| Audience | Build for the owner first, open source later: configurable paths, licence, install instructions, clean enough to publish. |
+
+## 2026-12-02 — Interview, round 2
+
+| Question | Answer |
+|---|---|
+| First usable milestone | **Searches first.** Journal state follows. |
+| Game content played | All of: ship gameplay, Odyssey on foot, fleet carrier, Powerplay / BGS. |
+| Owner's role | Very familiar with Go, but will **not** read the code. Will review plans and designs instead. |
+
+### Engineering standards the owner will hold plans to
+
+- Separation of concerns.
+- Low coupling, high cohesion.
+- Single source of truth.
+- DRY, but never at the expense of low coupling / high cohesion.
+- Thorough testing and validation.
+
+Because the owner reviews plans rather than code, plans and designs must be explicit about module boundaries, data ownership and the test strategy.
+
+### Development process
+
+- The owner normally develops on macOS, not Windows. This project is being built on the Windows gaming PC.
+- Use the owner's private repo `https://github.com/Nick-Anderssohn/agentic-dev`:
+  - workflows `pr-cycle` and `pr-cycle-orchestrator`
+  - skill `run-pr-cycles`
+- These have only ever been used on macOS. Open question: do they run on Windows unchanged, need edits, or need Windows-specific copies?
+- The owner wants to discuss this setup in more detail before it is used.
+
+### Development process — decisions (2026-12-02, later)
+
+- **GitHub repo:** create a private repo `Nick-Anderssohn/elite-mcp`; the owner makes it public when ready to open source.
+- **Copilot reviews:** off. Launch `pr-cycle-orchestrator` with `copilot: false`; reviews come from the workflow's own reviewer agents.
+- **No fleet system.** The "fleet" parts of `agentic-dev` (fleet skills, hooks and scripts, and the `plan-workstreams` skill, which is part of fleet) will not be used on this project.
+- **CI is optional via a new workflow option.** Add an option to the pr-cycle workflows to skip CI, so `elite-mcp` does not need CI set up. The default stays as it is today: poll CI. `elite-mcp` runs will pass the skip option. (Owner, 2026-12-02. This is an edit to `agentic-dev`, alongside the Windows edits from the audit.)
+- **Workflow variants:** the standard `pr-cycle` / `pr-cycle-orchestrator` / `run-pr-cycles`, not the `-fable` variants.
+- `agentic-dev` is cloned at `C:\Users\nicho\Projects\agentic-dev`. Windows-compatibility findings: `docs/research/dev-workflow-windows.md` (in progress). That report describes a private repo and should be removed or trimmed before this project is made public.
+
+What `run-pr-cycles` implies for how plans are written (from its `SKILL.md`):
+
+- Work is cut into an **ordered set of plan files**, one PR cycle per plan, grouped into meaningful units (each cycle costs a full implement / validate / review loop).
+- Each plan states what must be true and where: goal, files and parts that change, contracts (names, signatures, wire shapes), out of scope, acceptance criteria.
+- Each plan has a `## Validation` section (exact heading) with numbered command-and-expected-outcome steps, and a `**Promote:** yes/no — why` line.
+- Every acceptance criterion maps to a Validation step or a named test.
+- All cycles merge into one feature branch `feat/<run-slug>`; a standing `feat/<run-slug>-main` → `main` PR is merged by the owner with a **merge commit** (never squash). Agents never merge to main.
+- The skill describes a stable point as needing green CI at the merge commit. The Windows audit (`docs/research/dev-workflow-windows.md`) says CI is recommended rather than required: without it code still merges and promotes, but each cycle idles about 11 minutes. Not yet verified against the workflow code. Superseded by the owner's decision above: a skip-CI option will be added and used for this project, so no CI setup is planned.
+- Plan files and the run's state directory must live outside every worktree.
+
+## 2026-12-02 — Build fresh in Go; folder name stays
+
+- **Build, not adopt.** We will not use or contribute to `pilotso11/ed-mcp`. This project is a fresh Go implementation. (Owner, 2026-12-02.)
+- **`pilotso11/ed-mcp` is a reference.** Read it to learn how to do specific things, such as making API calls to Spansh (filter shapes, pitfalls, its `docs/research/spansh.md`) and the journal edge cases it handles. It is MIT-licensed: learning from it needs nothing, but if any code or fixtures are copied, credit it and keep its licence notice.
+- **Language: Go.** This settles the stack question's language part. The MCP SDK was confirmed later the same day: see "Interview, round 3" below.
+- **The local folder stays `inara-mcp`.** Only the GitHub repo needs the name `elite-mcp`. This supersedes the "rename pending" notes above.
+
+## 2026-12-02 — Interview, round 3: workflow setup and MCP SDK
+
+The eight questions from the Windows audit (`docs/research/dev-workflow-windows.md`, section 8), plus the SDK choice.
+
+| Question | Answer |
+|---|---|
+| How far do the `agentic-dev` edits go, and where are they made? | **Test first, then siblings.** Edit the pieces this project runs (`pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles`, `pr-wait.py`) on this PC, on a branch. Prove them with one real cycle on Windows. Then copy the proven shared edits into the other six workflow files (`pr-cycle-fable`, `dev-cycle`, `dev-cycle-fable` and the three matching orchestrators), as the repo's sync rule requires. |
+| Path convention | **Fix the check and use `C:/...` paths** (audit edit E1): accept drive-letter paths, reject backslashes with a clear message, and validate every path argument. |
+| Which Python | **The python.org build, installed with winget.** If `python3` still reaches the Microsoft Store stub, the owner turns off the two Store app aliases in Windows Settings and a `~/bin/python3` shim is added. |
+| Permissions for unattended runs | **Both a project allowlist and auto mode.** Allow rules go in the project's `.claude/settings.json` for the known command families (`git`, `gh`, `go`, `env -C`, `python3` running `pr-wait.py`). Claude drafts them and the owner approves them before they are saved. Sessions also run in auto mode, which the owner sets. |
+| Branch protection on `main` | **None.** Rely on the workflow's rule that agents never merge to `main`; the owner merges the standing PR. |
+| Which CI checks | Moot: this project runs with the skip-CI option and has no CI. |
+| Where plan files live | **A git-ignored `plans/` folder in the project folder**, so the owner can open them in the app. Edits the workflow makes to a plan during a run stay uncommitted. After each run, the as-built plans are copied into `docs/plans/` on the feature branch as the committed record. |
+| Copies or symlinks | **Copies.** Re-copy the four files into `~/.claude` and `~/.agentic-dev` after each pull or edit of `agentic-dev`. No Developer Mode. |
+| MCP SDK | **The official `github.com/modelcontextprotocol/go-sdk`, v1.9.0.** The plan adds a recover layer, because the SDK does not recover handler panics. |
+
+What follows from these answers:
+
+- Node.js LTS joins the prerequisites: the workflow edits are made on this PC, and `workflows/check-syntax.mjs` needs Node.
+- The repo's `.gitignore` must list `plans/`.
+- The orchestrator only refuses a plan path inside its per-cycle worktree folder (orch :87–88), so a folder in the main checkout is allowed.
+
+## Environment state on the gaming PC (checked 2026-12-02)
+
+- Git 2.56 installed; user name and email configured; credential helper is Git Credential Manager.
+- GitHub CLI (`gh`) 2.106.0 installed via winget at `C:\Program Files\GitHub CLI\gh.exe` and signed in as `Nick-Anderssohn` over HTTPS; git can reach private repos.
+- Installed with winget on 2026-12-02, after the owner's go-ahead:
+  - Go 1.27.4 at `C:\Program Files\Go`.
+  - Node.js LTS 26.14.0 at `C:\Program Files\nodejs`.
+  - Python 3.14.10 (python.org build, per-user) at `%LOCALAPPDATA%\Programs\Python\Python314`, with the `py` launcher.
+- `python3` in Git Bash is a shim at `C:\Users\nicho\bin\python3` that forwards to `py -3`. `~/bin` is first on the Bash tool's PATH, so the shim wins over the Microsoft Store stub and the Store app aliases did not need to be turned off. In PowerShell, `python3` still reaches the stub; use `python` or `py` there.
+- The installers added Go, Node and Python to the saved Windows PATH. The Claude app only picks that up when it is restarted; until then `go` and `node` must be called by full path.
+- Python's default output encoding here is cp1252, which is why audit edit E4 (UTF-8 in `pr-wait.py`) is needed.
+- `winget` is available.
+- The project folder is not yet a git repository and has no GitHub remote.
+
+## Open items
+
+- Create the `elite-mcp` git repository and GitHub remote (needed for a PR-based workflow).
+- Draft the project permission allowlist for the owner's approval.
+
+Current state and ordered next steps are in `docs/status.md`.

@@ -1,0 +1,20 @@
+# Per-cycle plan files for the PR workflow. They are edited during a run and
+# must stay uncommitted. The committed record is docs/plans/.
+plans/
+
+# Build and test output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local Claude Code settings (per-machine; the shared file is .claude/settings.json)
+.claude/settings.local.json
+
+# OS and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.idea/
+.vscode/

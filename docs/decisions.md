@@ -95,6 +95,88 @@ What follows from these answers:
 - The repo's `.gitignore` must list `plans/`.
 - The orchestrator only refuses a plan path inside its per-cycle worktree folder (orch :87–88), so a folder in the main checkout is allowed.
 
+## 2026-12-02 — Repo set up
+
+- The project folder is a git repo on `main`. `origin` is the private repo `https://github.com/Nick-Anderssohn/elite-mcp`. First commit: `5ebca17`.
+- Settings read back from GitHub: private; merge commits, squash merges and rebase merges all allowed (GitHub's defaults, left as they are); branches are not deleted on merge; `main` is unprotected; there are no Actions workflows.
+- GitHub answered the rulesets query with "Upgrade to GitHub Pro or make this repository public". So the account is on the free plan, and branch protection is not available on this private repo anyway. That fits the decision to have none.
+- Files added: `go.mod` (module `github.com/Nick-Anderssohn/elite-mcp`, `go 1.27.0`), `.gitignore` (`plans/`, build output, local Claude settings), `.gitattributes` (LF everywhere), `README.md`, `CLAUDE.md`.
+- `core.longpaths true` is set in this repo's own git config, which its worktrees share. It is not set globally.
+- With no Go packages yet, `go vet ./...` and `go test ./...` exit 1 ("no packages to vet" / "no packages to test"). `go build ./...` and `gofmt -l .` exit 0. The first cycle must add a package before the four commands in `CLAUDE.md` can all pass.
+- No licence file yet: the licence has not been chosen.
+- All of `docs/` is in the first commit. So everything listed under "Before the repo goes public" in `docs/status.md` is in the git history as well, and trimming the files later will not remove it.
+
+### Permission allowlist: draft, awaiting the owner's approval (not saved)
+
+What the Claude Code docs say (`code.claude.com/docs/en/permissions` and `/permission-modes`, read 2026-12-02):
+
+- **An allow rule skips auto mode's check.** In auto mode a command that matches an allow rule runs at once; the classifier never sees it. So each allow rule trades review for speed.
+- **`env -C` cannot be allowed narrowly.** Claude Code strips a fixed list of wrappers before matching (`timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`, `builtin`). `env` is not on it. `Bash(env -C *)` would allow any command at all, and auto mode drops rules of that shape. A form such as `Bash(env -C * go test *)` puts a wildcard before the inner command, which Claude Code warns about at startup.
+- **Compound commands** are split on `&&`, `||`, `;`, `|` and newlines, and every part must be allowed.
+- **Deny rules match the text as written**, in every mode. They are a backstop, not a boundary: the same action spelled another way gets past them.
+- **Auto mode allows a push to `main` by default.** It blocks force pushes by default, but only for commands the classifier sees.
+- **`"defaultMode": "auto"` has no effect in a project's settings file.** The owner sets auto mode per session or in `~/.claude/settings.json`.
+- Auto mode drops some broad allow rules when it starts (wildcarded interpreters, wrappers followed only by a wildcard, package-manager run commands). Which of the rules below survive is not verified; a dropped rule only means the classifier reviews that command.
+
+The draft for `.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh pr review *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)",
+      "Bash(gh repo view *)",
+      "Bash(go build *)",
+      "Bash(go vet *)",
+      "Bash(go test *)",
+      "Bash(go mod *)",
+      "Bash(go list *)",
+      "Bash(go env *)",
+      "Bash(go version)",
+      "Bash(gofmt *)",
+      "Bash(python3 ~/.agentic-dev/scripts/pr-wait.py *)"
+    ],
+    "deny": [
+      "Bash(git push *--force*)",
+      "Bash(git * push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git * push -f*)",
+      "Bash(git * push * -f*)",
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo archive *)",
+      "Bash(gh repo rename *)",
+      "Bash(gh pr merge *--admin*)"
+    ]
+  }
+}
+```
+
+How the draft differs from the five families named in round 3, and why:
+
+| Family | In the draft | Reason |
+|---|---|---|
+| `git` | All of it, plus deny rules for force pushes | The workflow runs `git reset --hard` and `git worktree remove --force` on purpose, and the classifier may block those. The deny rules put back the force-push block that the allow rule removes. They also cover `--force-with-lease`, which the workflow forbids too. |
+| `gh` | The read and PR-authoring commands only | `gh pr merge` and `gh api` are left to auto mode's check. `gh pr merge` is the one command that can merge into `main`, and it runs about once per cycle. `gh api` can do anything the token can, including making the repo public. |
+| `go` | `build`, `vet`, `test`, `mod`, `list`, `env`, `version`, and `gofmt`, run in the current folder | `go run`, `go install`, `go get` and `go generate` are left to auto mode's check. |
+| `env -C` | Left out | No narrow rule exists (see above). So `env -C <worktree> go test ./...`, the form the workflow agents use, goes through auto mode's check. |
+| `python3` running `pr-wait.py` | As decided | Matches only the path as the workflow writes it, `~/.agentic-dev/scripts/pr-wait.py`. |
+
+What the draft does not do: nothing in it, and nothing in auto mode's defaults, stops an agent from pushing to `main` or merging the standing PR. That still rests on the workflow's own rule and on `CLAUDE.md`, which the classifier reads.
+
+To check after it is saved: start a new session and confirm that no rule is reported as invalid at startup.
+
 ## Environment state on the gaming PC (checked 2026-12-02)
 
 - Git 2.56 installed; user name and email configured; credential helper is Git Credential Manager.
@@ -104,14 +186,14 @@ What follows from these answers:
   - Node.js LTS 26.14.0 at `C:\Program Files\nodejs`.
   - Python 3.14.10 (python.org build, per-user) at `%LOCALAPPDATA%\Programs\Python\Python314`, with the `py` launcher.
 - `python3` in Git Bash is a shim at `C:\Users\nicho\bin\python3` that forwards to `py -3`. `~/bin` is first on the Bash tool's PATH, so the shim wins over the Microsoft Store stub and the Store app aliases did not need to be turned off. In PowerShell, `python3` still reaches the stub; use `python` or `py` there.
-- The installers added Go, Node and Python to the saved Windows PATH. The Claude app only picks that up when it is restarted; until then `go` and `node` must be called by full path.
+- The installers added Go, Node and Python to the saved Windows PATH. The owner restarted the Claude app, and `go`, `node`, `npm` and `python3` now resolve by name in the Bash tool (checked 2026-12-02).
 - Python's default output encoding here is cp1252, which is why audit edit E4 (UTF-8 in `pr-wait.py`) is needed.
 - `winget` is available.
-- The project folder is not yet a git repository and has no GitHub remote.
+- The project folder is a git repository with the GitHub remote `Nick-Anderssohn/elite-mcp` (see "Repo set up" above).
 
 ## Open items
 
-- Create the `elite-mcp` git repository and GitHub remote (needed for a PR-based workflow).
-- Draft the project permission allowlist for the owner's approval.
+- The owner approves or changes the draft permission allowlist ("Repo set up" above). Then it is saved to `.claude/settings.json` and committed.
+- Choose a licence before the repo is made public.
 
 Current state and ordered next steps are in `docs/status.md`.

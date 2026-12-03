@@ -2,7 +2,7 @@
 
 Read this first when picking the project back up. Decisions are in `docs/decisions.md`; research is in `docs/research/`; the spot-check of that research is in `docs/research/verification/`.
 
-**Last updated:** 2026-12-02, second session. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done and the prerequisites are installed; the next step is setting up the repo. **Restart the Claude app first** so `go` and `node` are on its PATH.
+**Last updated:** 2026-12-02, second session. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done, the prerequisites are installed, and the repo is set up and pushed. Waiting on the owner: approve or change the draft permission allowlist in `docs/decisions.md`. After that, the next step is editing and installing the workflow pieces.
 
 ## Where things stand
 
@@ -17,7 +17,9 @@ Read this first when picking the project back up. Decisions are in `docs/decisio
 | Audit: `agentic-dev` workflows on Windows | Done and spot-checked — `docs/research/dev-workflow-windows.md`. Its 8 questions for the owner are answered in `docs/decisions.md`. |
 | GitHub access from this PC | Done — `gh` installed, signed in, and on the app's PATH; `agentic-dev` cloned at `C:\Users\nicho\Projects\agentic-dev` (commit `5102a9a`) |
 | Global subagent rules | Done — `C:\Users\nicho\.claude\CLAUDE.md` |
-| Prerequisites | Done — Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10; `python3` works in Git Bash through a shim at `C:\Users\nicho\bin\python3`. `go` and `node` reach the app's PATH only after an app restart. Details in `docs/decisions.md`, "Environment state". |
+| Prerequisites | Done — Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10; `python3` works in Git Bash through a shim at `C:\Users\nicho\bin\python3`. All resolve by name in the Bash tool since the app restart. Details in `docs/decisions.md`, "Environment state". |
+| Repo | Done — local repo on `main`, pushed to the private `Nick-Anderssohn/elite-mcp`. No branch protection, no required checks, no CI. Details in `docs/decisions.md`, "Repo set up". |
+| Permission allowlist | Drafted, **not saved**. Awaiting the owner's approval — `docs/decisions.md`, "Permission allowlist". |
 
 ## Spot-check result (2026-12-02)
 
@@ -77,14 +79,14 @@ No finding overturns a decision. The findings do change design details; the ones
 2. **Read `pilotso11/ed-mcp` as a reference** (owner decision: reference only). Its Spansh client and Spansh research notes have been read and summarised in `docs/research/verification/data-apis.md` ("What ed-mcp does differently or additionally"). Not yet read: how it handles the journal. Do that when the journal milestone is planned.
 3. ~~Rename the project folder.~~ **Dropped (owner decision, 2026-12-02):** the local folder stays `inara-mcp`. Only the GitHub repo needs the name `elite-mcp`.
 4. ~~Follow-up interview.~~ **Done 2026-12-02.** Answers are in `docs/decisions.md`, "Interview, round 3", and are folded into the steps below.
-5. ~~Install prerequisites.~~ **Done 2026-12-02:** Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10, and a `python3` shim for Git Bash. Each was run by its full path and reported the right version. Still to do: restart the Claude app, then confirm `go version` and `node --version` resolve by name in the Bash tool.
-6. **Set up the repo:** `git init`, create private `Nick-Anderssohn/elite-mcp`, allow merge commits, no branch protection on `main`, no required status checks, add a root `CLAUDE.md` with build and test commands, and a `.gitignore` that lists `plans/`. No CI. Draft the permission allowlist for the project's `.claude/settings.json` (`git`, `gh`, `go`, `env -C`, `python3` running `pr-wait.py`) and get the owner's approval before saving it. The owner runs sessions in auto mode as well.
+5. ~~Install prerequisites.~~ **Done 2026-12-02:** Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10, and a `python3` shim for Git Bash. The app has been restarted and all of them resolve by name in the Bash tool.
+6. ~~Set up the repo.~~ **Done 2026-12-02**, except for one thing: the permission allowlist is drafted in `docs/decisions.md` and **waits for the owner's approval**. Once approved, save it to `.claude/settings.json`, commit it, and start a new session to confirm no rule is reported as invalid. The owner sets auto mode; a project settings file cannot.
 7. **Edit and install the workflow pieces**, in this order:
    1. On a branch of `agentic-dev`, on this PC, edit `pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles` and `pr-wait.py` per the corrected audit (E1 with `C:/...` paths, E2, E3, E4). Add the skip-CI option: default unchanged (poll CI); when set, the cycle neither waits for nor requires CI. Work from the 37-touchpoint list.
    2. Install as copies into `~/.claude` and `~/.agentic-dev`; re-copy after every edit or pull.
    3. Prove the edits with one real cycle on Windows, launching with `copilot: false`. No fleet.
    4. Copy the proven shared edits into the six sibling workflow files, as the repo's sync rule requires.
-8. **Write the high-level plan** to `docs/`, shaped so it can be cut into ordered plan files in the format `run-pr-cycles` expects (see `docs/decisions.md`). First milestone: searches; journal state second. Per-cycle plan files live in a git-ignored `plans/` folder in the project; after each run the as-built plans are copied into `docs/plans/` on the feature branch. The server is built on the official `modelcontextprotocol/go-sdk` v1.9.0.
+8. **Write the high-level plan** to `docs/`, shaped so it can be cut into ordered plan files in the format `run-pr-cycles` expects (see `docs/decisions.md`). First milestone: searches; journal state second. Per-cycle plan files live in a git-ignored `plans/` folder in the project; after each run the as-built plans are copied into `docs/plans/` on the feature branch. The server is built on the official `modelcontextprotocol/go-sdk` v1.9.0. The first cycle must add a Go package: until one exists, `go vet ./...` and `go test ./...` exit 1. It should also add the package layout to `CLAUDE.md`.
 9. Owner reviews the plan before any code is written.
 
 ## Still unverified
@@ -102,9 +104,12 @@ No finding overturns a decision. The findings do change design details; the ones
 - `journal-files.md` does reveal play activity: session dates and start times (journal file names), the PC's time zone, event counts, and the account's creation date. Trim section 10 and the file-name examples.
 - The Windows user name appears in file paths in several docs.
 - `dev-workflow-windows.md` and its verification file describe the private `agentic-dev` repo. Remove or trim both.
+- **All of the above is in the git history** from the first commit on. Trimming the files does not remove it. Before going public, either rewrite the history or publish from a fresh repo with a single squashed commit.
+- Every commit carries the owner's git email address. Decide whether that should be public, or switch to GitHub's no-reply address first.
+- Choose a licence and add the file.
 
 ## Things not done yet (deliberately)
 
-- No git repo initialised, no GitHub repo created. (The local folder keeps the name `inara-mcp` on purpose.)
+- The permission allowlist is not saved; `.claude/settings.json` does not exist yet.
 - Nothing from `agentic-dev` edited or installed into `~/.claude`.
 - No project code written.

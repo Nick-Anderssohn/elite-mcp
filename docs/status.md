@@ -2,7 +2,7 @@
 
 Read this first when picking the project back up. Decisions are in `docs/decisions.md`; research is in `docs/research/`; the spot-check of that research is in `docs/research/verification/`.
 
-**Last updated:** 2026-12-02, second session. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done, the prerequisites are installed, and the repo is set up and pushed. Waiting on the owner: approve or change the draft permission allowlist in `docs/decisions.md`. After that, the next step is editing and installing the workflow pieces.
+**Last updated:** 2026-12-02, second session. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done, the prerequisites are installed, and the repo is set up and pushed. The owner approved the permission allowlist and it is saved. The next step is editing and installing the workflow pieces (step 7).
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ Read this first when picking the project back up. Decisions are in `docs/decisio
 | Global subagent rules | Done — `C:\Users\nicho\.claude\CLAUDE.md` |
 | Prerequisites | Done — Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10; `python3` works in Git Bash through a shim at `C:\Users\nicho\bin\python3`. All resolve by name in the Bash tool since the app restart. Details in `docs/decisions.md`, "Environment state". |
 | Repo | Done — local repo on `main`, pushed to the private `Nick-Anderssohn/elite-mcp`. No branch protection, no required checks, no CI. Details in `docs/decisions.md`, "Repo set up". |
-| Permission allowlist | Drafted, **not saved**. Awaiting the owner's approval — `docs/decisions.md`, "Permission allowlist". |
+| Permission allowlist | Done — approved by the owner and saved in `.claude/settings.json`. Three deny rules were probed in the session that saved them and all three blocked the command. Reasoning in `docs/decisions.md`, "Permission allowlist". |
 
 ## Spot-check result (2026-12-02)
 
@@ -80,7 +80,7 @@ No finding overturns a decision. The findings do change design details; the ones
 3. ~~Rename the project folder.~~ **Dropped (owner decision, 2026-12-02):** the local folder stays `inara-mcp`. Only the GitHub repo needs the name `elite-mcp`.
 4. ~~Follow-up interview.~~ **Done 2026-12-02.** Answers are in `docs/decisions.md`, "Interview, round 3", and are folded into the steps below.
 5. ~~Install prerequisites.~~ **Done 2026-12-02:** Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10, and a `python3` shim for Git Bash. The app has been restarted and all of them resolve by name in the Bash tool.
-6. ~~Set up the repo.~~ **Done 2026-12-02**, except for one thing: the permission allowlist is drafted in `docs/decisions.md` and **waits for the owner's approval**. Once approved, save it to `.claude/settings.json`, commit it, and start a new session to confirm no rule is reported as invalid. The owner sets auto mode; a project settings file cannot.
+6. ~~Set up the repo.~~ **Done 2026-12-02**, including the permission allowlist in `.claude/settings.json`. Not yet checked: whether auto mode keeps every allow rule active (a rule it drops only means that command is reviewed), and whether a new session reports any rule at startup. The owner sets auto mode; a project settings file cannot.
 7. **Edit and install the workflow pieces**, in this order:
    1. On a branch of `agentic-dev`, on this PC, edit `pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles` and `pr-wait.py` per the corrected audit (E1 with `C:/...` paths, E2, E3, E4). Add the skip-CI option: default unchanged (poll CI); when set, the cycle neither waits for nor requires CI. Work from the 37-touchpoint list.
    2. Install as copies into `~/.claude` and `~/.agentic-dev`; re-copy after every edit or pull.
@@ -110,6 +110,5 @@ No finding overturns a decision. The findings do change design details; the ones
 
 ## Things not done yet (deliberately)
 
-- The permission allowlist is not saved; `.claude/settings.json` does not exist yet.
 - Nothing from `agentic-dev` edited or installed into `~/.claude`.
 - No project code written.

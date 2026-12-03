@@ -106,7 +106,9 @@ What follows from these answers:
 - No licence file yet: the licence has not been chosen.
 - All of `docs/` is in the first commit. So everything listed under "Before the repo goes public" in `docs/status.md` is in the git history as well, and trimming the files later will not remove it.
 
-### Permission allowlist: draft, awaiting the owner's approval (not saved)
+### Permission allowlist (approved by the owner and saved, 2026-12-02)
+
+The owner approved the rules below as drafted. They are saved in `.claude/settings.json` and committed.
 
 What the Claude Code docs say (`code.claude.com/docs/en/permissions` and `/permission-modes`, read 2026-12-02):
 
@@ -118,7 +120,7 @@ What the Claude Code docs say (`code.claude.com/docs/en/permissions` and `/permi
 - **`"defaultMode": "auto"` has no effect in a project's settings file.** The owner sets auto mode per session or in `~/.claude/settings.json`.
 - Auto mode drops some broad allow rules when it starts (wildcarded interpreters, wrappers followed only by a wildcard, package-manager run commands). Which of the rules below survive is not verified; a dropped rule only means the classifier reviews that command.
 
-The draft for `.claude/settings.json`:
+The rules, as saved in `.claude/settings.json`:
 
 ```json
 {
@@ -163,9 +165,9 @@ The draft for `.claude/settings.json`:
 }
 ```
 
-How the draft differs from the five families named in round 3, and why:
+How the rules differ from the five families named in round 3, and why:
 
-| Family | In the draft | Reason |
+| Family | In the rules | Reason |
 |---|---|---|
 | `git` | All of it, plus deny rules for force pushes | The workflow runs `git reset --hard` and `git worktree remove --force` on purpose, and the classifier may block those. The deny rules put back the force-push block that the allow rule removes. They also cover `--force-with-lease`, which the workflow forbids too. |
 | `gh` | The read and PR-authoring commands only | `gh pr merge` and `gh api` are left to auto mode's check. `gh pr merge` is the one command that can merge into `main`, and it runs about once per cycle. `gh api` can do anything the token can, including making the repo public. |
@@ -173,9 +175,9 @@ How the draft differs from the five families named in round 3, and why:
 | `env -C` | Left out | No narrow rule exists (see above). So `env -C <worktree> go test ./...`, the form the workflow agents use, goes through auto mode's check. |
 | `python3` running `pr-wait.py` | As decided | Matches only the path as the workflow writes it, `~/.agentic-dev/scripts/pr-wait.py`. |
 
-What the draft does not do: nothing in it, and nothing in auto mode's defaults, stops an agent from pushing to `main` or merging the standing PR. That still rests on the workflow's own rule and on `CLAUDE.md`, which the classifier reads.
+What the rules do not do: nothing in them, and nothing in auto mode's defaults, stops an agent from pushing to `main` or merging the standing PR. That still rests on the workflow's own rule and on `CLAUDE.md`, which the classifier reads.
 
-To check after it is saved: start a new session and confirm that no rule is reported as invalid at startup.
+Checked after saving (2026-12-02): the rules took effect in the running session. Three probes were each refused by a deny rule: `gh repo edit --help`, `git -C . push --force --dry-run origin main` and `git push --dry-run origin main -f`. A normal `git push origin main` still went through. Not checked: whether a new session reports any rule at startup, and which allow rules auto mode keeps active.
 
 ## Environment state on the gaming PC (checked 2026-12-02)
 
@@ -193,7 +195,6 @@ To check after it is saved: start a new session and confirm that no rule is repo
 
 ## Open items
 
-- The owner approves or changes the draft permission allowlist ("Repo set up" above). Then it is saved to `.claude/settings.json` and committed.
 - Choose a licence before the repo is made public.
 
 Current state and ordered next steps are in `docs/status.md`.

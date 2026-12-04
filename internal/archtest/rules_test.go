@@ -32,6 +32,7 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/archtest": {},
+		"internal/search":   {},
 	},
 
 	// Test support. Only test files may import these.

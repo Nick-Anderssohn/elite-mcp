@@ -1,0 +1,77 @@
+package search_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
+
+// closedSet checks one closed set: its values and their order are exactly
+// want, no value repeats, and each call returns a slice the caller may change.
+func closedSet[T ~string](t *testing.T, all func() []T, want []string) {
+	t.Helper()
+	got := all()
+	gotStrings := make([]string, len(got))
+	for i, v := range got {
+		gotStrings[i] = string(v)
+	}
+	if !slices.Equal(gotStrings, want) {
+		t.Fatalf("values = %q, want %q", gotStrings, want)
+	}
+	seen := map[T]bool{}
+	for _, v := range got {
+		if seen[v] {
+			t.Errorf("value %q repeats", v)
+		}
+		seen[v] = true
+	}
+	if len(got) > 0 {
+		got[0] = "changed"
+		if again := all(); string(again[0]) != want[0] {
+			t.Errorf("changing a returned slice changed the set: first value is now %q", again[0])
+		}
+	}
+}
+
+// TestClosedSetsAreStable pins every closed set's values and order. The tool
+// schemas take their enum lists from these functions, so a change here is a
+// change to the tools' contract and must be deliberate.
+func TestClosedSetsAreStable(t *testing.T) {
+	t.Run("StationService", func(t *testing.T) {
+		closedSet(t, search.AllStationServices, []string{
+			"apex_interstellar", "bartender", "black_market", "frontline_solutions",
+			"interstellar_factors", "market", "material_trader", "outfitting",
+			"pioneer_supplies", "redemption_office", "refuel", "repair", "restock",
+			"search_and_rescue", "shipyard", "technology_broker",
+			"universal_cartographics", "vista_genomics",
+		})
+	})
+	t.Run("MaterialTrader", func(t *testing.T) {
+		closedSet(t, search.AllMaterialTraders, []string{"raw", "manufactured", "encoded"})
+	})
+	t.Run("TechBroker", func(t *testing.T) {
+		closedSet(t, search.AllTechBrokers, []string{"guardian", "human"})
+	})
+	t.Run("StationLocation", func(t *testing.T) {
+		closedSet(t, search.AllStationLocations, []string{"any", "orbital", "planetary"})
+	})
+	t.Run("StationClass", func(t *testing.T) {
+		closedSet(t, search.AllStationClasses, []string{"station", "fleet_carrier", "settlement"})
+	})
+	t.Run("PadSize", func(t *testing.T) {
+		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
+	})
+	t.Run("StationSort", func(t *testing.T) {
+		closedSet(t, search.AllStationSorts, []string{"distance"})
+	})
+}
+
+func TestLimits(t *testing.T) {
+	if search.DefaultLimit != 10 || search.MaxLimit != 25 {
+		t.Errorf("DefaultLimit, MaxLimit = %d, %d, want 10, 25", search.DefaultLimit, search.MaxLimit)
+	}
+	if search.DefaultLimit < 1 || search.DefaultLimit > search.MaxLimit {
+		t.Errorf("DefaultLimit %d is outside 1 to MaxLimit %d", search.DefaultLimit, search.MaxLimit)
+	}
+}

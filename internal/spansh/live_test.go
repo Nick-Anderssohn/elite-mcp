@@ -136,7 +136,7 @@ func TestLiveStationSearches(t *testing.T) {
 				t.Fatalf("Stations: %v", err)
 			}
 			if len(page.Stations) == 0 {
-				t.Error("no rows")
+				t.Fatal("no rows")
 			}
 			t.Logf("%d of %d (capped %t); first %q in %s at %g ly",
 				len(page.Stations), page.Total, page.TotalIsCapped,

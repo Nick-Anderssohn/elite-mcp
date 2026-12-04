@@ -106,21 +106,30 @@ type namedList struct {
 }
 
 // decodeValueList decodes a value list. named says which of the two shapes
-// the field's list has. A list that does not decode is a
-// *search.SourceContractError.
+// the field's list has. A list that does not decode, or that holds no
+// values, is a *search.SourceContractError. Spansh's lists for the fields
+// this package reads are never empty, so an empty one is a broken answer,
+// such as {"error": "..."} sent with status 200; failing it keeps it out of
+// the cache, and the next call fetches the list again.
 func decodeValueList(data []byte, named bool) ([]string, error) {
+	var values []string
 	if named {
 		var l namedList
 		if err := json.Unmarshal(data, &l); err != nil {
 			return nil, contractError("a value list does not decode", err)
 		}
-		return l.Values.Name, nil
+		values = l.Values.Name
+	} else {
+		var l simpleList
+		if err := json.Unmarshal(data, &l); err != nil {
+			return nil, contractError("a value list does not decode", err)
+		}
+		values = l.Values
 	}
-	var l simpleList
-	if err := json.Unmarshal(data, &l); err != nil {
-		return nil, contractError("a value list does not decode", err)
+	if len(values) == 0 {
+		return nil, contractError("a value list has no values", nil)
 	}
-	return l.Values, nil
+	return values, nil
 }
 
 // systemsResponse is the answer to a system name lookup.

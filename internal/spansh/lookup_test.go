@@ -72,6 +72,24 @@ func TestLookupCache(t *testing.T) {
 		}
 		wantRequests(t, r, requests{systems: 1, types: 3, traders: 1, searches: 2})
 	})
+	t.Run("EmptyListIsRetriedNextTime", func(t *testing.T) {
+		r := newReplay(t)
+		// The first answer is valid JSON with status 200 but holds no list;
+		// it must not be kept.
+		r.answerGet(t, fieldValuesPath+fieldType.name, "",
+			file(200, "errors/invalid_request.json"), file(200, "field_values/type.json"))
+
+		_, err := r.svc.Stations(ctx, rawTraderQuery(0))
+		wantDetail(t, asContract(t, err), "no values")
+		wantRequests(t, r, requests{systems: 1, types: 1})
+
+		for range 2 {
+			if _, err := r.svc.Stations(ctx, rawTraderQuery(0)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		wantRequests(t, r, requests{systems: 1, types: 2, traders: 1, searches: 2})
+	})
 	t.Run("FailedSystemLookupIsRetriedNextTime", func(t *testing.T) {
 		r := newReplay(t)
 		r.answerGet(t, systemsPath, "q=Sol",

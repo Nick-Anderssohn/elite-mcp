@@ -182,6 +182,28 @@ func TestDecodeValueLists(t *testing.T) {
 	if _, err := decodeValueList([]byte(`{"values":["Raw"]}`), true); err == nil {
 		t.Error("a simple list read as a combined one decoded")
 	}
+	// A list with no values is a broken answer, in either shape.
+	for _, c := range []struct {
+		data  string
+		named bool
+	}{
+		{`{}`, false},
+		{`{}`, true},
+		{`{"error":"Service unavailable"}`, false},
+		{`{"error":"Service unavailable"}`, true},
+		{`{"values":null}`, false},
+		{`{"values":[]}`, false},
+		{`{"values":{}}`, true},
+		{`{"values":{"name":null}}`, true},
+		{`{"values":{"name":[]}}`, true},
+	} {
+		list, err := decodeValueList([]byte(c.data), c.named)
+		if err == nil {
+			t.Errorf("%s (named %t) decoded to %q, want an error", c.data, c.named, list)
+			continue
+		}
+		wantDetail(t, asContract(t, err), "no values")
+	}
 }
 
 // TestFindSystems checks the system lookup: the request, the decoding and

@@ -31,9 +31,12 @@ var projectRules = rules{
 		"internal/mcptest": {
 			ThirdParty: []string{sdk},
 		},
-		"internal/archtest":          {},
-		"internal/search":            {},
-		"internal/upstream":          {NetHTTP: true},
+		"internal/archtest": {},
+		"internal/search":   {},
+		"internal/upstream": {NetHTTP: true},
+		"internal/spansh": {
+			Project: []string{"internal/search", "internal/upstream"},
+		},
 		"internal/spansh/spanshtest": {NetHTTP: true},
 	},
 

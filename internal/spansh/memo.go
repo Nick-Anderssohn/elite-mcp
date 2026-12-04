@@ -17,6 +17,12 @@ import (
 type memo[V any] struct {
 	mu      sync.Mutex
 	entries map[string]*memoEntry[V]
+
+	// waiting, when set, is called by a caller that found an entry for key,
+	// just before it waits for that entry's fetch to finish. It is a test
+	// seam: a test that holds a fetch open uses it to know a second caller
+	// is waiting on that fetch. It is nil in production.
+	waiting func(key string)
 }
 
 type memoEntry[V any] struct {
@@ -46,6 +52,9 @@ func (m *memo[V]) get(ctx context.Context, key string, fetch func(context.Contex
 
 		if !found {
 			return m.run(ctx, key, e, fetch)
+		}
+		if m.waiting != nil {
+			m.waiting(key)
 		}
 		select {
 		case <-e.done:

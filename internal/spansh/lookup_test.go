@@ -126,11 +126,23 @@ func TestLookupCache(t *testing.T) {
 	})
 }
 
+// waitSignal sets m's test seam and returns a channel that is closed when a
+// caller first waits on another caller's fetch. A test receives from it
+// before it lets the first fetch finish, so the second caller is known to be
+// waiting on that fetch rather than arriving after it.
+func waitSignal[V any](m *memo[V]) <-chan struct{} {
+	waiting := make(chan struct{})
+	var once sync.Once
+	m.waiting = func(string) { once.Do(func() { close(waiting) }) }
+	return waiting
+}
+
 // TestMemo checks the cache itself: the cases the replay server cannot set
 // up, because they depend on when a fetch finishes.
 func TestMemo(t *testing.T) {
 	t.Run("WaiterGetsTheFetchedValue", func(t *testing.T) {
 		var m memo[int]
+		waiting := waitSignal(&m)
 		release := make(chan struct{})
 		started := make(chan struct{})
 		var fetches atomic.Int32
@@ -147,6 +159,7 @@ func TestMemo(t *testing.T) {
 		var second int
 		var secondErr error
 		wg.Go(func() { second, secondErr = m.get(context.Background(), "k", fetch) })
+		<-waiting
 		close(release)
 		wg.Wait()
 		if first != 7 || second != 7 || secondErr != nil || fetches.Load() != 1 {
@@ -180,6 +193,7 @@ func TestMemo(t *testing.T) {
 	})
 	t.Run("WaiterRetriesAfterFailedFetch", func(t *testing.T) {
 		var m memo[int]
+		waiting := waitSignal(&m)
 		release := make(chan struct{})
 		started := make(chan struct{})
 		var wg sync.WaitGroup
@@ -197,6 +211,7 @@ func TestMemo(t *testing.T) {
 		wg.Go(func() {
 			second, secondErr = m.get(context.Background(), "k", func(context.Context) (int, error) { return 9, nil })
 		})
+		<-waiting
 		close(release)
 		wg.Wait()
 		if firstErr == nil {
@@ -208,6 +223,7 @@ func TestMemo(t *testing.T) {
 	})
 	t.Run("WaiterWhoseContextEndedDoesNotRetry", func(t *testing.T) {
 		var m memo[int]
+		waiting := waitSignal(&m)
 		ctx, cancel := context.WithCancel(context.Background())
 		release := make(chan struct{})
 		started := make(chan struct{})
@@ -228,6 +244,7 @@ func TestMemo(t *testing.T) {
 				return 0, nil
 			})
 		})
+		<-waiting
 		close(release)
 		wg.Wait()
 		if !errors.Is(err, context.Canceled) {

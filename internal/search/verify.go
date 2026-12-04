@@ -3,6 +3,7 @@ package search
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // A source's distances are compared with a small tolerance, so that rounding
@@ -54,11 +55,8 @@ func verifyStation(q StationQuery, s Station) string {
 	if len(q.TechBrokers) > 0 && !slices.Contains(q.TechBrokers, s.TechBroker) {
 		return fmt.Sprintf("technology broker %q is not one of %v", s.TechBroker, q.TechBrokers)
 	}
-	if s.Class == ClassFleetCarrier && !q.IncludeFleetCarriers {
-		return "is a fleet carrier, which the query left out"
-	}
-	if s.Class == ClassSettlement && !q.IncludeSettlements {
-		return "is a settlement, which the query left out"
+	if !q.IncludesClass(s.Class) {
+		return fmt.Sprintf("is a %s, which the query left out", strings.ReplaceAll(string(s.Class), "_", " "))
 	}
 	if q.LargePadOnly && s.LargestPad != PadLarge {
 		return fmt.Sprintf("largest pad is %s, and a large pad was required", s.LargestPad)

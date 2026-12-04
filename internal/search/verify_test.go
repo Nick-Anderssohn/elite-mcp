@@ -191,3 +191,31 @@ func TestVerifyStationsNeedsANormalisedSort(t *testing.T) {
 		t.Fatalf("VerifyStations with no sort = %v, want an error that does not blame the source", err)
 	}
 }
+
+// TestIncludesClass checks the rule for which classes a query admits, for
+// each class under each setting of the two include flags. A class added to
+// the closed set without a row here fails the test.
+func TestIncludesClass(t *testing.T) {
+	// want holds, per class, whether it is included with the flags
+	// {neither, carriers only, settlements only, both}.
+	want := map[search.StationClass][4]bool{
+		search.ClassStation:      {true, true, true, true},
+		search.ClassFleetCarrier: {false, true, false, true},
+		search.ClassSettlement:   {false, false, true, true},
+	}
+	flags := [4]struct{ carriers, settlements bool }{{false, false}, {true, false}, {false, true}, {true, true}}
+	for _, class := range search.AllStationClasses() {
+		w, ok := want[class]
+		if !ok {
+			t.Errorf("no expectation for the class %q", class)
+			continue
+		}
+		for i, f := range flags {
+			q := search.StationQuery{IncludeFleetCarriers: f.carriers, IncludeSettlements: f.settlements}
+			if got := q.IncludesClass(class); got != w[i] {
+				t.Errorf("IncludesClass(%q) with carriers %t, settlements %t = %t, want %t",
+					class, f.carriers, f.settlements, got, w[i])
+			}
+		}
+	}
+}

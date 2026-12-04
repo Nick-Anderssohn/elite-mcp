@@ -38,6 +38,22 @@ type StationQuery struct {
 	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
 }
 
+// IncludesClass reports whether q's results may hold stations of class c:
+// fleet carriers only when IncludeFleetCarriers is set, settlements only
+// when IncludeSettlements is set, and every other class always. This is the
+// one place the rule is written; a source builds its request from it and
+// VerifyStations checks rows against it.
+func (q StationQuery) IncludesClass(c StationClass) bool {
+	switch c {
+	case ClassFleetCarrier:
+		return q.IncludeFleetCarriers
+	case ClassSettlement:
+		return q.IncludeSettlements
+	default:
+		return true
+	}
+}
+
 // Station is one row of a station search.
 type Station struct {
 	MarketID       uint64

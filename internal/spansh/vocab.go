@@ -82,18 +82,6 @@ func classOf(t string) search.StationClass {
 	return search.ClassStation
 }
 
-// classIncluded reports whether q's results may hold stations of class c.
-func classIncluded(q search.StationQuery, c search.StationClass) bool {
-	switch c {
-	case search.ClassFleetCarrier:
-		return q.IncludeFleetCarriers
-	case search.ClassSettlement:
-		return q.IncludeSettlements
-	default:
-		return true
-	}
-}
-
 // largestPad applies the pad rule: large when the station has a large pad;
 // otherwise medium when it has a medium pad; otherwise small when it has a
 // small pad; otherwise unknown. Some records, such as megaships, carry no pad

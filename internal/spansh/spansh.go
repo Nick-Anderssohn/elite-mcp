@@ -178,7 +178,7 @@ func allowedTypes(types []string, q search.StationQuery) ([]string, error) {
 	}
 	var allowed []string
 	for _, t := range types {
-		if classIncluded(q, classOf(t)) {
+		if q.IncludesClass(classOf(t)) {
 			allowed = append(allowed, t)
 		}
 	}

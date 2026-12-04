@@ -29,6 +29,7 @@ All four must pass before work is called done. Do not use `go test -race`: it ne
 - `internal/config`: command-line flags, their defaults and validation.
 - `internal/toolkit`: the rules every tool shares: schema, annotations, call deadline, panic and error handling, the per-call log line.
 - `internal/search`: the search domain: query and result types, closed vocabularies, every limit and default, validation, name matching, the check that results satisfy the query, typed errors, and the `Source` interface a data source implements. Imports no HTTP, no MCP and no adapter.
+- `internal/upstream`: the polite HTTP JSON caller: User-Agent, pacing between request starts, per-attempt timeout, one retry, response size cap, typed errors. Every wait goes through its `Clock`, so tests never wait real seconds. Knows nothing about any one data source.
 - `internal/mcptest`: test helpers that connect a client to the server, in-process or as a child process, on either protocol path. Test files only.
 - `internal/archtest`: the test that enforces the package boundaries and the no-goroutine rule.
 

@@ -236,13 +236,18 @@ func TestAddRejectsUnknownProperty(t *testing.T) {
 }
 
 // TestAddRejectsDefsThatDoNotFit covers the other ways a Def can fail to fit
-// its types.
+// its types. Each case names the check it is for by parts of the error it
+// expects, so a case cannot pass on a different check, and each case checks
+// that nothing was registered.
 func TestAddRejectsDefsThatDoNotFit(t *testing.T) {
 	type text struct {
 		Name string `json:"name"`
 	}
 	type withChan struct {
 		C chan int `json:"c"`
+	}
+	type intList struct {
+		Ns []int `json:"ns"`
 	}
 	nop := func(context.Context, pageInput) (okOutput, error) { return okOutput{}, nil }
 	def := func(props map[string]toolkit.Prop) toolkit.Def {
@@ -251,56 +256,74 @@ func TestAddRejectsDefsThatDoNotFit(t *testing.T) {
 	cases := []struct {
 		name string
 		add  func(*mcp.Server) error
+		want []string // parts the error must contain
 	}{
 		{"no_name", func(s *mcp.Server) error {
 			return toolkit.Add(s, toolkit.Def{Description: "A test tool."}, nop)
-		}},
+		}, []string{"needs a name"}},
 		{"no_description", func(s *mcp.Server) error {
 			return toolkit.Add(s, toolkit.Def{Name: "t"}, nop)
-		}},
+		}, []string{"needs a description"}},
 		{"no_handler", func(s *mcp.Server) error {
 			return toolkit.Add[pageInput, okOutput](s, def(nil), nil)
-		}},
+		}, []string{"has no handler"}},
 		{"enum_on_number", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Enum: []string{"a"}}}), nop)
-		}},
+		}, []string{`property "limit"`, "Enum needs a string property"}},
+		{"enum_on_int_list", func(s *mcp.Server) error {
+			return toolkit.Add(s, def(map[string]toolkit.Prop{"ns": {Enum: []string{"a"}}}),
+				func(context.Context, intList) (okOutput, error) { return okOutput{}, nil })
+		}, []string{`property "ns"`, "Enum needs a string property"}},
 		{"bound_on_string", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"name": {Min: ptr(1.0)}}),
 				func(context.Context, text) (okOutput, error) { return okOutput{}, nil })
-		}},
+		}, []string{`property "name"`, "need a number property"}},
 		{"least_above_greatest", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Min: ptr(5.0), Max: ptr(1.0)}}), nop)
-		}},
+		}, []string{`property "limit"`, "is above the greatest"}},
 		{"exclusive_least_above_greatest", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"distance": {ExclusiveMin: ptr(5.0), Max: ptr(1.0)}}), nop)
-		}},
+		}, []string{`property "distance"`, "is above the greatest"}},
 		{"default_outside_bounds", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Max: ptr(5.0), Default: 9}}), nop)
-		}},
+		}, []string{"input schema", "/properties/limit", "maximum"}},
 		{"default_not_in_enum", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"name": {Enum: []string{"a"}, Default: "b"}}),
 				func(context.Context, text) (okOutput, error) { return okOutput{}, nil })
-		}},
+		}, []string{"input schema", "/properties/name", "enum"}},
 		{"default_not_encodable", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Default: func() {}}}), nop)
-		}},
+		}, []string{`property "limit"`, "Default:"}},
 		{"input_not_a_struct", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(nil), func(context.Context, string) (okOutput, error) { return okOutput{}, nil })
-		}},
+		}, []string{"input type must be a struct"}},
 		{"input_without_schema", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(nil), func(context.Context, withChan) (okOutput, error) { return okOutput{}, nil })
-		}},
+		}, []string{"input schema", "chan int"}},
 		{"output_without_schema", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(nil), func(context.Context, pageInput) (withChan, error) { return withChan{}, nil })
-		}},
+		}, []string{"output schema", "chan int"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s, _ := newServer(t, toolkit.Options{})
-			if err := c.add(s); err == nil {
-				t.Error("Add returned no error")
-			} else {
-				t.Logf("Add: %v", err)
+			err := c.add(s)
+			if err == nil {
+				t.Fatal("Add returned no error")
+			}
+			for _, part := range c.want {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("error %q does not contain %q", err, part)
+				}
+			}
+
+			cs := mcptest.Connect(t, s, mcptest.Newest)
+			res, lerr := cs.ListTools(context.Background(), nil)
+			if lerr != nil {
+				t.Fatalf("ListTools: %v", lerr)
+			}
+			if len(res.Tools) != 0 {
+				t.Errorf("the rejected tool was registered: %d tools listed", len(res.Tools))
 			}
 		})
 	}

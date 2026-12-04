@@ -193,8 +193,255 @@ Checked after saving (2026-12-02): the rules took effect in the running session.
 - `winget` is available.
 - The project folder is a git repository with the GitHub remote `Nick-Anderssohn/elite-mcp` (see "Repo set up" above).
 
+## 2026-12-02 — Workflow pieces edited and installed (step 7, parts 1 and 2)
+
+### Owner decision made during the work
+
+- **The edits must not break the workflows on macOS.** UTF-8 is what the owner wants on the Mac too. If an edit cannot be made safe for both systems, separate Windows copies of a file are acceptable. (Owner, 2026-12-02.) No separate copy was needed.
+
+### What was done
+
+- `agentic-dev`, local branch `windows-and-skip-ci`, one commit `2f73e07` on top of `5102a9a`. Not pushed, no PR, not merged. (Pushed later, on 2026-12-02: see "Push readiness check".)
+- Five files changed: `workflows/pr-cycle.workflow.js`, `workflows/pr-cycle-orchestrator.workflow.js`, `skills/run-pr-cycles/SKILL.md`, `scripts/pr-wait.py`, and `workflows/README.md`. The six sibling workflow files are untouched.
+- `node workflows/check-syntax.mjs` and `python3 -m py_compile scripts/pr-wait.py` pass.
+- An independent review agent (Opus at `xhigh` effort, as the owner asked) read the diff against the requirements. It found no blocker. Its findings were checked against the code; six were fixed before the commit and the rest are listed under "Left for later".
+
+Change list, by edit ID (line numbers are in the files at `2f73e07`):
+
+| Edit | File and lines | What changed |
+|---|---|---|
+| E1 | orchestrator 37–49, 56–59, 110–111, 128–132, 152–156 | Every path argument is checked before any agent runs: `stateDir`, each `planPath`, `reportPath`, each `additionalReviewerPaths` entry. Absolute means `/...` or `C:/...`. A backslash is refused with a "use forward slashes" message. |
+| E1 | orchestrator 80–93 | The "plan is inside the worktree folder" check treats `/c/...`, `c:/...` and `C:/...` as the same place. |
+| E1 | pr-cycle 58–68, 76–82 | The same check for the new `scratchDir` argument. |
+| E2 | pr-cycle 69–88, 345, 712, 781, 896, 901, 1024, 1036, 1738 | New optional `scratchDir` argument, default `/tmp`, used at every scratch-file site. |
+| E2 | orchestrator 274–278, 732, 736, 1010 | The orchestrator passes `<stateDir>/tmp` to every cycle and writes its own PR body file there. |
+| E3 | pr-cycle 182–192; orchestrator 247–256 | Every agent prompt now says: use the Bash tool, never the PowerShell tool or cmd as the shell, write paths with forward slashes, rewrite backslash paths from Glob and Grep. |
+| E4 | pr-wait.py 54–59, 215–219 | `gh` output is decoded as UTF-8 and results are printed as UTF-8, whatever the system's default encoding. |
+| E7 | SKILL.md 32–33 | The skill says to run its git commands with the Bash tool. |
+| Skip-CI | pr-cycle 3–4, 13, 43–56, 1558–1576, 1804–1812 | New `skipCi` argument. When `true`: the CI gate does not run, and the merge step neither waits for CI nor reads it. |
+| Skip-CI | orchestrator 3, 5, 11, 133–140, 190–191, 221–222, 421–425, 502, 701–746, 1010–1011, 1044 | `skipCi` is checked and passed to every cycle. The stable-point promoter skips its CI step. The standing PR and the run report say CI was skipped. |
+| Skip-CI | SKILL.md 50–52, 93–94, 105–123, 155–156 | The argument, when to pass it, and that validation is then the only gate. |
+| Docs | README.md 76, 80, 144–146, 149, 214, 237–238 | The two new arguments, the path rules and the shell rules. |
+
+### Implementation choices (not owner decisions; say so if any should change)
+
+- **Names:** `skipCi` (boolean, default `false`) on both workflows; `scratchDir` (path, default `/tmp`) on `pr-cycle` only. (That was the state at `2f73e07`. Since `f955e8b` all four cycles take `scratchDir`, and the PR `-fable` pair takes `skipCi` too.)
+- **What skip means when a repo does have CI:** a red or pending check is not consulted. GitHub's own rules are not bypassed: if the base branch requires a status check, GitHub refuses the merge and the cycle reports `merge-failed`.
+- **The CI record stays non-empty.** A skipped cycle reports `skipped by option (skipCi) — CI was neither awaited nor read`. This avoids the trap in the 37-touchpoint list (touchpoint 21).
+- **The script, not the agent, records that CI was skipped** for each stable point (`ci_basis: 'skipped'`).
+- **Keep `skipCi` the same on every re-invoke of a run.** A summary comment or stable point written by an earlier leg is not rewritten when the value changes.
+
+### What changes on macOS when the new arguments are not passed
+
+Checked with a stub harness that runs the old and the new script with the same mocked agents and compares every prompt, schema, result and log line.
+
+1. Every agent prompt gains the shell-and-paths paragraph (E3). On macOS it restates what agents already do.
+2. A run started through the orchestrator puts its scratch files under `<stateDir>/tmp` instead of `/tmp`. A direct `pr-cycle` call still uses `/tmp`.
+3. The orchestrator now refuses a relative path or a backslash in `stateDir`, `reportPath` and `additionalReviewerPaths`. It used to pass them through unchecked. The skill has always asked for absolute paths.
+4. `pr-wait.py`: none in practice. Python on macOS already uses UTF-8; old and new print byte-identical output in UTF-8 mode. The one difference is that malformed bytes from `gh` are replaced instead of raising an error.
+
+Nothing else differs: the same agents run in the same order, with the same schemas, results and log lines.
+
+One caution for the Mac: because every prompt changed, a run that was paused before this branch is installed and is resumed afterwards with `resumeFromRunId` would redo its agent calls instead of replaying them. Do not install the branch in the middle of a run there.
+
+### Where the audit and the 37-touchpoint list were wrong or incomplete
+
+- **Touchpoint 4** said to leave the waiting rules alone because no CI agent receives them under skip. But the merge agent got its waiting rules only through the CI wait text, and it can still have to wait for GitHub to compute `mergeable`. The skip text now carries its own waiting rules. Found by the review agent.
+- **Touchpoint 19** asked only for a new `ci_basis` value. The promoter's `status` list also had to lose `ci-red` and `ci-unverified` in a skip run, or an agent could still return them.
+- **Touchpoint 25** said the promotion record needs no change. It did: the script now sets `skipped` itself instead of trusting the agent, including on the path where a cycle reports a merge with no merge commit.
+- **E3 as worded** ("never use PowerShell or cmd") could be read as forbidding a `pwsh` or `.cmd` command that a plan's own validation step gives. The paragraph now forbids them only as the agent's shell.
+- **E1:** a `/`-rooted path such as `/tmp/run` passes the check on Windows, although the shell and the file tools resolve it to different places there. Rejecting it would break macOS, so the skill and README tell Windows callers to use the drive-letter form.
+
+### Left for later (not done)
+
+- ~~The six sibling workflow files (step 7, part 4).~~ Done later the same day: see "Sibling workflow files synced".
+- E5 and E6, and the default-branch half of E7.
+- Paths containing spaces are not rejected; the docs say to avoid them.
+- `pr-cycle` checks only `scratchDir` itself. Its other path arguments are checked by the orchestrator, not when `pr-cycle` is called directly.
+- A CI failure-log file name can contain a character Windows forbids (from the check's name). It cannot happen with CI skipped.
+- The README's flow diagrams still describe the default (CI) flow only.
+
+### Installed copies
+
+| From the branch | To |
+|---|---|
+| `workflows/pr-cycle.workflow.js` | `~/.claude/workflows/pr-cycle.workflow.js` |
+| `workflows/pr-cycle-orchestrator.workflow.js` | `~/.claude/workflows/pr-cycle-orchestrator.workflow.js` |
+| `skills/run-pr-cycles/SKILL.md` | `~/.claude/skills/run-pr-cycles/SKILL.md` |
+| `scripts/pr-wait.py` | `~/.agentic-dev/scripts/pr-wait.py` |
+
+None of the four destinations, nor their folders, existed before. Each copy was compared with the committed file and is byte-identical. `install.sh` was not run: with no arguments it installs every skill, workflow, agent, hook and command in the repo, including the fleet parts this project does not use.
+
+To re-copy after an edit or pull of `agentic-dev`, in the Bash tool:
+
+```sh
+cp C:/Users/nicho/Projects/agentic-dev/workflows/pr-cycle.workflow.js ~/.claude/workflows/
+cp C:/Users/nicho/Projects/agentic-dev/workflows/pr-cycle-orchestrator.workflow.js ~/.claude/workflows/
+cp C:/Users/nicho/Projects/agentic-dev/skills/run-pr-cycles/SKILL.md ~/.claude/skills/run-pr-cycles/
+cp C:/Users/nicho/Projects/agentic-dev/scripts/pr-wait.py ~/.agentic-dev/scripts/
+```
+
+## 2026-12-02 — Proving cycle run (step 7, part 3)
+
+- **The owner gave the go-ahead** for one proving run with the drafted plan and arguments ("Yes, start it", 2026-12-02), including `Promote: yes`.
+- The run completed with no failures. The result, what it did not exercise and what it left behind are in `docs/status.md`, "Proving cycle result".
+- The run's worktree was removed afterwards by the proving-cycle session (2026-12-02). Checked here: its folder is gone and the base clone lists no other worktree. Windows did not block the removal. The base clone, the scratch files, the run report, PR #2 and the three branches are still there.
+- Whether the proving code is kept was decided on 2026-12-04: it is thrown away (see "The proving code is thrown away" below). The `worktreeSetup` finding was not fixed before the sibling sync; the owner later said it does not matter (see "The Windows edits stay on their own branch").
+
+## 2026-12-02 — Sibling workflow files synced (step 7, part 4)
+
+### Owner decision
+
+- **Sync the six sibling workflow files now.** The owner answered "Yes, sync siblings" (2026-12-02) to the question "Copy the proven edits into the six sibling workflow files now?".
+
+### What was done
+
+- `agentic-dev`, local branch `windows-and-skip-ci`, commit `f955e8b` on top of `2f73e07`. Not pushed, no PR, not merged. (Pushed later, on 2026-12-02: see "Push readiness check".)
+- Ten files changed: the six sibling workflow files (`pr-cycle-fable`, `pr-cycle-orchestrator-fable`, `dev-cycle`, `dev-cycle-fable`, `dev-cycle-orchestrator`, `dev-cycle-orchestrator-fable`), the three sibling launcher skills (`run-pr-cycles-fable`, `run-dev-cycles`, `run-dev-cycles-fable`), and `workflows/README.md`.
+- The four pieces installed on this PC (`pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles`, `pr-wait.py`) did not change. The installed copies were compared again and still match the branch, so nothing was re-copied.
+- The siblings are not installed on this PC. This project uses `run-pr-cycles` only.
+
+What each family received:
+
+| Edit | PR `-fable` pair | Dev family (four files) |
+|---|---|---|
+| E1: path arguments checked before any agent runs | Yes, same as the reference | Yes. `destCheckout` is checked too |
+| E2: `scratchDir` on the cycle, `<stateDir>/tmp` from the orchestrator | Yes, same sites as the reference | Yes: validation results, the throwaway base worktree, the merge commit body |
+| E3: Bash-only and forward-slash paragraph in every prompt | Yes, identical text | Yes, identical text |
+| Skip-CI | Yes, same as the reference | No: the dev family has no CI phase and no stable-point promotion |
+| Docs | Skill gains the paths and `skipCi` paragraphs | Skills gain the paths paragraph |
+
+### Implementation choices (not owner decisions; say so if any should change)
+
+- **No `skipCi` in the dev family.** There is no CI wait to skip. A `skipCi` passed to a dev workflow is ignored, as any unknown argument is.
+- **`destCheckout` is checked like the other path arguments** in the two dev orchestrators: absolute, and no backslash. Their skills have always asked for an absolute path there.
+- **The reference pair was not touched**, so the proven and installed files stay byte-identical. One side effect: the comment in the reference pair names only its partner file as holding the shell paragraph, while the comment in each sibling says all eight files hold it.
+
+### What changes on macOS when the new arguments are not passed
+
+The same three things as for the reference pair, now in all eight files: the shell-and-paths paragraph in every prompt, scratch files under `<stateDir>/tmp` in a run started through an orchestrator, and an orchestrator refusing a relative path or a backslash in a path argument.
+
+One case is new: a dev orchestrator now refuses a `destCheckout` written as `~/...`, `$HOME/...` or a relative path. It used to be passed through unchecked, and a `~` path worked because the shell expanded it. Pass the full path.
+
+The resume caution above now covers all eight workflows: do not install the branch on the Mac in the middle of a paused run.
+
+### How it was checked
+
+- `node workflows/check-syntax.mjs` passes for all eight files.
+- Stub harness, 253 checks: for each of the six siblings, the old and the new script run against the same mocked agents and differ only where intended. The same checks pass on the reference pair as a control. Deliberately broken copies fail it.
+- An independent review agent (Opus at `xhigh` effort) read the diff against the repo's sync rules and found no defect. It wrote 576 more checks of its own, covering Copilot on, validation-fix rounds, a trunk-sync that merges, a reused worktree, a resume-shaped re-invoke, an orchestrator driving the real cycle script, and Windows-shaped paths. They were run again here after the last edit: all pass.
+- One nit from the review was fixed before the commit: a prompt fragment in the dev cycles had the same name as a differently worded one in the PR cycles.
+- **Not verified:** no sibling has had a real run, on Windows or macOS. Everything above used mocked agents.
+
+### Found in `agentic-dev`, reported and not fixed
+
+1. **Dev merge step, there before these edits:** the merge prompt in `dev-cycle` and `dev-cycle-fable` gives a `git commit` command with both `-m` and `-F`. Git refuses that combination (confirmed here). The prompt also offers a second `-m` for the body, which works, so an agent can recover. It affects both systems.
+2. **`CLAUDE.md` in `agentic-dev`:** its sync section does not yet mention the shell paragraph, the path checks or `scratchDir` as shared parts, or that the dev family takes no `skipCi`. `workflows/README.md` does. The file was left alone because it is the owner's instruction file. **Done later the same day** on the owner's go-ahead: commit `951743e` ("Push readiness check").
+3. **Where `worktreeSetup` runs** (finding 1 of the proving run) is still open. The prep prompt is shared, so it applies to all four orchestrators.
+
+## 2026-12-02 — Push readiness check (after step 7, part 4)
+
+The owner doubted the `agentic-dev` branch was ready to push ("i don't think it is ready for me to push yet") and asked for a check with the proving-cycle session.
+
+### What the proving-cycle session answered
+
+It answered from its run's record and changed nothing. Each point below was also checked here against its written report, the run's end report, GitHub and the installed files.
+
+- The run finished cleanly: launched once, never paused, resumed or retried, no gate reached. PR #1 is merged and the standing PR #2 is open.
+- Nothing was worked around by hand, by the session or by any agent in the run.
+- Nobody edited `agentic-dev` or the installed copies during the run. The four installed files still match the branch byte for byte.
+- The owner gave that session no instruction about pushing.
+- Its run used `2f73e07` only. It says nothing about `f955e8b` or the six sibling files.
+- Its findings are the ones already recorded here: where `worktreeSetup` runs, the plan-format lesson, and a slightly wrong PR description. It rates none of them as blocking the push.
+- Its list of parts not exercised is longer than the one first recorded; `docs/status.md`, "Still unverified", now carries the full list.
+
+The two sessions' records agree. Nothing was missing on either side.
+
+### State of the branch
+
+- Clean working tree, two commits on top of `5102a9a`. `agentic-dev`'s `main` on GitHub is still at `5102a9a` (fetched 2026-12-02), so no rebase is needed.
+- The syntax check passes for all eight workflow files and `pr-wait.py` compiles.
+
+### What stands between the branch and the push
+
+1. **Caused by this branch, not done:** the sync section of `agentic-dev`'s `CLAUDE.md` lists the only intended differences between the workflow files. It does not say that `skipCi` is in the PR family only, that the dev orchestrators check `destCheckout`, or that the shell paragraph and path helpers are shared by all eight files. Until it does, the branch breaks that repo's own rule, and a later session reading the list could "repair" a difference that is intended. It is the owner's instruction file, so it needs the owner's go-ahead.
+2. **There before this branch, not fixed:** where `worktreeSetup` runs, and the `git commit` command in the dev merge step. A fix for either changes prompts on the default path, so it changes macOS behaviour. That is outside this branch's rule (macOS unchanged unless the new arguments are passed).
+3. **Nothing technical blocks the push itself.** Pushing a branch changes neither `main` nor anything installed on the Mac.
+
+### Recommendation (the session's, not an owner decision)
+
+- Do item 1 on the branch, then push. The Mac check then covers the finished branch once.
+- Keep item 2 for a separate change after this branch is merged, so the Mac check of this branch stays a check that nothing changed.
+
+### Owner decision and result
+
+- **The owner said to update the sync section before the push** ("Yes, update it", 2026-12-02).
+- Done as commit `951743e` on `windows-and-skip-ci`: one file, `CLAUDE.md`, 5 lines added and 2 changed. No workflow, skill or script changed, so the installed copies still match and nothing was re-copied.
+- What the section now says:
+  - `skipCi` is in the PR family only, and the dev family takes none because it has no CI phase;
+  - the dev orchestrators check `destCheckout` as a path;
+  - the path helpers and the shell paragraph are the same text in all eight files, the four orchestrators share the path checks and the `<stateDir>/tmp` scratch folder, and the four cycles share `scratchDir` with its `/tmp` default.
+- Each statement was checked against the eight workflow files before the commit (the shared helpers and the shell paragraph hash the same in every file that carries them; `skipCi` appears in no dev file). No independent review agent read this commit.
+- Item 1 above is closed. With it, the branch was ready to push.
+- The neighbouring bullet in that file about `scopedAgent` and `TASK_SCOPE` was not touched. It is still true; it does not mention that `TASK_SCOPE` now also carries the shell paragraph.
+
+### Pushed
+
+- **The owner said to push** ("Yes, push it", 2026-12-02).
+- `windows-and-skip-ci` was pushed to the private `agentic-dev` repo at `951743e`: three commits on top of `5102a9a`. GitHub's ref matches the local head, and `main` there had not moved. No PR was opened and nothing was merged.
+- Next is the owner's check on the Mac.
+
+### Noted for the owner
+
+`agentic-dev`'s `CLAUDE.md` says the PR family is synced from an upstream repo. If that sync still runs, the Windows edits and `skipCi` have to go upstream too, or the next sync can overwrite them.
+
+## 2026-12-04 — The Windows edits stay on their own branch
+
+### Owner decision
+
+- **Nothing on `windows-and-skip-ci` is merged into `agentic-dev`'s `main`.** The workflows are edited as Windows needs and kept on that branch ("we are not going to merge any of your changes into main. We'll just edit these workflows however we need just for Windows, and we'll just leave it in a separate branch", 2026-12-04).
+- **Where `worktreeSetup` runs is not a problem to fix** ("I don't think that first thing you called out matters at all", 2026-12-04).
+
+### What follows from it
+
+- This PC installs the workflow pieces from the branch, as copies, as it already does ("Installed copies" above). Checked 2026-12-04: the `agentic-dev` checkout on this PC is on the branch, and the four installed files match its head `951743e`.
+- The Mac stays on `main` and is not touched. The step "the owner checks the branch on the Mac, then merges it" is dropped. The branch must not be checked out on the Mac: the installs there are symlinks into the checkout.
+- The earlier rule that every edit must leave macOS behaviour unchanged no longer binds new edits on this branch, since the branch only ever runs on Windows.
+- The branch is on GitHub (pushed 2026-12-02), so a copy exists off this PC.
+
+### Cost to keep in mind (the session's note, not an owner decision)
+
+`main` keeps changing on the Mac. The branch gets those changes only when `main` is merged into it, and conflicts will land in the same eight workflow files. Until then this PC runs the workflows as they were at `5102a9a` plus the Windows edits.
+
+### The dev merge command
+
+- Not fixed, and not decided.
+- It was found by reading the code during the sibling sync and confirmed by running the `git commit` command by hand. No run has hit it on this PC: the proving run used the PR family, and no dev-family workflow has run here.
+- The same line is in `dev-cycle` on `main` (checked 2026-12-04), so it does not come from this branch and is not a Windows matter. An agent that meets it can recover with the second `-m` the same line offers, which is the likely reason it has not been noticed on the Mac.
+
+## 2026-12-04 — The proving code is thrown away
+
+### Owner decision
+
+- **The proving cycle's code is not kept.** Asked "Shall I throw away the proving code, commit the docs to `main`, and then start on the high-level plan?", the owner answered "Yes, go ahead" (2026-12-04).
+- Reason given with the recommendation: `internal/buildinfo` was written only to exercise the workflow, and the package layout should come from the plan the owner reviews. No code reaches `main` before that review.
+
+### What was done (2026-12-04)
+
+- PR #2 (the standing PR to `main`) closed unmerged. PR #1 stays as it is: merged into a branch that no longer exists.
+- The three branches `feat/proving-buildinfo`, `feat/workflow-proving` and `feat/workflow-proving-main` deleted on GitHub, and the local `feat/workflow-proving` deleted.
+- The run folder `C:/Users/nicho/.pr-runs/elite-mcp` deleted (the base clone, the scratch files and the run report). It held no unpushed work. The run's result is recorded in `docs/status.md`, "Proving cycle result".
+- `plans/00-proving-cycle.md` deleted.
+- The project checkout is back on `main`. `main` never moved: it is still at the commit that added the permission allowlist, plus the docs commit that records this.
+
+### What follows from it
+
+- The repo has no Go package again, so `go vet ./...` and `go test ./...` exit 1 until the first real cycle adds one.
+- The plan may still want one place that owns the program name and version. If so, it is designed in the plan, not restored from the proving branch.
+
 ## Open items
 
 - Choose a licence before the repo is made public.
+- Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").
 
 Current state and ordered next steps are in `docs/status.md`.

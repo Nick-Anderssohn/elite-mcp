@@ -2,7 +2,7 @@
 
 Read this first when picking the project back up. Decisions are in `docs/decisions.md`; research is in `docs/research/`; the spot-check of that research is in `docs/research/verification/`.
 
-**Last updated:** 2026-12-02, second session. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done, the prerequisites are installed, and the repo is set up and pushed. The owner approved the permission allowlist and it is saved. The next step is editing and installing the workflow pieces (step 7).
+**Last updated:** 2026-12-04. The research has been spot-checked and corrected. The owner has decided on a fresh Go build and to keep the local folder name `inara-mcp`. The follow-up interview is done, the prerequisites are installed, and the repo is set up and pushed. The owner approved the permission allowlist and it is saved. The workflow pieces are edited on a local branch of `agentic-dev` and installed as copies (step 7, parts 1 and 2). The proving cycle (step 7, part 3) ran on the owner's go-ahead and completed with no failures. The proven edits are now copied into the six sibling workflow files (step 7, part 4), on the owner's go-ahead. The owner asked whether the `agentic-dev` branch was ready to push; it was one piece short, and that piece (the sync section of `agentic-dev`'s `CLAUDE.md`) is now committed on the owner's go-ahead. The branch was then pushed to the private `agentic-dev` repo on the owner's go-ahead ("Yes, push it"), with no PR and no merge. Step 7 is finished on this PC. On 2026-12-04 the owner decided that the branch is never merged into `agentic-dev`'s `main`: the Windows edits stay on that branch, and this PC installs from it. Also on 2026-12-04 the owner decided the proving code is thrown away: PR #2 is closed unmerged, the three proving branches and the run folder are deleted, and the project checkout is back on `main`. The next step is the high-level plan (step 8).
 
 ## Where things stand
 
@@ -20,6 +20,12 @@ Read this first when picking the project back up. Decisions are in `docs/decisio
 | Prerequisites | Done — Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10; `python3` works in Git Bash through a shim at `C:\Users\nicho\bin\python3`. All resolve by name in the Bash tool since the app restart. Details in `docs/decisions.md`, "Environment state". |
 | Repo | Done — local repo on `main`, pushed to the private `Nick-Anderssohn/elite-mcp`. No branch protection, no required checks, no CI. Details in `docs/decisions.md`, "Repo set up". |
 | Permission allowlist | Done — approved by the owner and saved in `.claude/settings.json`. Three deny rules were probed in the session that saved them and all three blocked the command. Reasoning in `docs/decisions.md`, "Permission allowlist". |
+| Workflow pieces: Windows edits and the skip-CI option | Done — `agentic-dev` local branch `windows-and-skip-ci`, commit `2f73e07`. Details in `docs/decisions.md`, "Workflow pieces edited and installed". |
+| Workflow pieces: installed on this PC | Done — four copies in `~/.claude` and `~/.agentic-dev`, each byte-identical to commit `2f73e07`. The sibling sync did not change these four files, so nothing was re-copied. |
+| Workflow pieces: six sibling files synced | Done 2026-12-02 — commit `f955e8b` on the same local branch, on top of `2f73e07`. The siblings are not installed on this PC (this project uses `run-pr-cycles` only), and none has had a real run. Details in `docs/decisions.md`, "Sibling workflow files synced". |
+| Workflow pieces: sync rule updated in `agentic-dev`'s `CLAUDE.md` | Done 2026-12-02 — commit `951743e` on the same local branch, on the owner's go-ahead ("Yes, update it"). One file, no workflow change. Details in `docs/decisions.md`, "Push readiness check". |
+| Workflow pieces: branch pushed | Done 2026-12-02 — `windows-and-skip-ci` pushed to the private `agentic-dev` repo at `951743e` (three commits on top of `5102a9a`), on the owner's go-ahead ("Yes, push it"). No PR, not merged. |
+| Proving cycle (one real cycle on Windows) | Done 2026-12-02 — completed with no failures. Sub-PR #1 merged into `feat/workflow-proving`. The code was thrown away on 2026-12-04 (owner decision): standing PR #2 closed unmerged, branches and run folder deleted. See "Proving cycle result" below. |
 
 ## Spot-check result (2026-12-02)
 
@@ -72,6 +78,12 @@ No finding overturns a decision. The findings do change design details; the ones
 - Do not configure required status checks on the repo: with no CI they block every merge.
 - Skip-CI option: `docs/research/verification/dev-workflow-windows.md` lists all 37 places the workflows wait on, read or describe CI, with the change each needs. `pr-wait.py` needs no change. One trap: the orchestrator treats a non-empty CI record as "merged in this leg", so the record must stay non-empty when CI is skipped.
 - Validation steps must make sure the server process exits, or Windows file locks block the next build (inferred).
+- The path checks, the scratch-folder change, the Bash-only instruction and the skip-CI option are now built into the workflow pieces (step 7, part 1). Three corrections to the 37-touchpoint list are recorded in `docs/decisions.md`, "Workflow pieces edited and installed".
+- With CI skipped, a plan's `## Validation` steps and the run's `testNotes` are the only gate. Every plan must list `go build`, `go vet`, `go test` and `gofmt -l .` there.
+- GitHub may report a new PR's `mergeable` state as unknown for a short while. With CI skipped there is no wait before the merge step. The proving run did not hit this case, so it is still untested.
+- Under `## Validation`, write only the numbered steps, and put any context after the list. In the proving run a sentence before the list was turned into a step of its own.
+- Sub-PRs are squash-merged into the feature branch (the workflow takes the first merge method the repo allows). The standing PR to `main` is the one the owner merges with a merge commit.
+- All eight cycle and orchestrator workflows in `agentic-dev` now carry the path checks, the scratch-folder argument and the Bash-only instruction. `skipCi` exists in the PR family only (plain and `-fable`): the dev family has no CI phase to skip.
 
 ## Next steps, in order
 
@@ -82,15 +94,55 @@ No finding overturns a decision. The findings do change design details; the ones
 5. ~~Install prerequisites.~~ **Done 2026-12-02:** Go 1.27.4, Node.js LTS 26.14.0, Python 3.14.10, and a `python3` shim for Git Bash. The app has been restarted and all of them resolve by name in the Bash tool.
 6. ~~Set up the repo.~~ **Done 2026-12-02**, including the permission allowlist in `.claude/settings.json`. Not yet checked: whether auto mode keeps every allow rule active (a rule it drops only means that command is reviewed), and whether a new session reports any rule at startup. The owner sets auto mode; a project settings file cannot.
 7. **Edit and install the workflow pieces**, in this order:
-   1. On a branch of `agentic-dev`, on this PC, edit `pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles` and `pr-wait.py` per the corrected audit (E1 with `C:/...` paths, E2, E3, E4). Add the skip-CI option: default unchanged (poll CI); when set, the cycle neither waits for nor requires CI. Work from the 37-touchpoint list.
-   2. Install as copies into `~/.claude` and `~/.agentic-dev`; re-copy after every edit or pull.
-   3. Prove the edits with one real cycle on Windows, launching with `copilot: false`. No fleet.
-   4. Copy the proven shared edits into the six sibling workflow files, as the repo's sync rule requires.
-8. **Write the high-level plan** to `docs/`, shaped so it can be cut into ordered plan files in the format `run-pr-cycles` expects (see `docs/decisions.md`). First milestone: searches; journal state second. Per-cycle plan files live in a git-ignored `plans/` folder in the project; after each run the as-built plans are copied into `docs/plans/` on the feature branch. The server is built on the official `modelcontextprotocol/go-sdk` v1.9.0. The first cycle must add a Go package: until one exists, `go vet ./...` and `go test ./...` exit 1. It should also add the package layout to `CLAUDE.md`.
+   1. ~~On a branch of `agentic-dev`, on this PC, edit `pr-cycle`, `pr-cycle-orchestrator`, `run-pr-cycles` and `pr-wait.py` per the corrected audit (E1 with `C:/...` paths, E2, E3, E4). Add the skip-CI option: default unchanged (poll CI); when set, the cycle neither waits for nor requires CI. Work from the 37-touchpoint list.~~ **Done 2026-12-02:** local branch `windows-and-skip-ci`, commit `2f73e07` on top of `5102a9a`. An independent review agent read the diff; its findings were fixed before the commit. The change list is in `docs/decisions.md`, "Workflow pieces edited and installed".
+   2. ~~Install as copies into `~/.claude` and `~/.agentic-dev`; re-copy after every edit or pull.~~ **Done 2026-12-02:** four files, each byte-identical to the commit. The re-copy commands are in `docs/decisions.md`.
+   3. ~~Prove the edits with one real cycle on Windows, launching with `copilot: false`. No fleet.~~ **Done 2026-12-02**, with `copilot: false` and `skipCi: true`, on the owner's go-ahead ("Yes, start it"). Completed with no failures; see "Proving cycle result" below.
+   4. ~~Copy the proven shared edits into the six sibling workflow files, as the repo's sync rule requires.~~ **Done 2026-12-02**, on the owner's go-ahead ("Yes, sync siblings"): commit `f955e8b` on `windows-and-skip-ci`. An independent review agent read the diff and found no defect. See `docs/decisions.md`, "Sibling workflow files synced".
+   5. ~~Owner: check the branch `windows-and-skip-ci` on the Mac before it is merged there.~~ **Dropped 2026-12-04:** the owner decided the branch is never merged into `main`. It stays a Windows-only branch (pushed 2026-12-02 at `951743e`, no PR), and this PC installs the workflow pieces from it as copies. The Mac stays on `main`; do not check the branch out there, because the installs on the Mac are symlinks into the checkout. See `docs/decisions.md`, "The Windows edits stay on their own branch".
+8. **Next: write the high-level plan** to `docs/`, shaped so it can be cut into ordered plan files in the format `run-pr-cycles` expects (see `docs/decisions.md`). First milestone: searches; journal state second. Per-cycle plan files live in a git-ignored `plans/` folder in the project; after each run the as-built plans are copied into `docs/plans/` on the feature branch. The server is built on the official `modelcontextprotocol/go-sdk` v1.9.0. The first cycle must add a Go package: until one exists, `go vet ./...` and `go test ./...` exit 1. It should also add the package layout to `CLAUDE.md`.
 9. Owner reviews the plan before any code is written.
+
+## Proving cycle result (step 7, part 3, 2026-12-02)
+
+One run of `pr-cycle-orchestrator` with one throwaway plan, on the owner's go-ahead. Checked afterwards against GitHub and the files on disk.
+
+**Outcome:** completed, 1 of 1 plans merged, no failures, 18 agents, about 4.4 minutes.
+
+- Sub-PR https://github.com/Nick-Anderssohn/elite-mcp/pull/1 (`feat/proving-buildinfo` into `feat/workflow-proving`): merged by squash as `83fd963`. It adds `internal/buildinfo` (two files, 68 lines).
+- Standing PR https://github.com/Nick-Anderssohn/elite-mcp/pull/2 (`feat/workflow-proving-main` into `main`): never merged. No agent merged it. Closed unmerged on 2026-12-04.
+- The run did not move `main` on GitHub.
+
+**Launched with:** plan `plans/00-proving-cycle.md` (git-ignored), `baseBranch: feat/workflow-proving`, `runId: workflow-proving`, `stateDir: C:/Users/nicho/.pr-runs/elite-mcp`, `autoMerge: true`, `copilot: false`, `skipCi: true`, `Promote: yes`.
+
+| What was watched | Result |
+|---|---|
+| No agent used PowerShell or cmd as its shell | Held: 47 Bash calls, none in PowerShell |
+| No backslash paths in commands | Held |
+| Scratch files under `<stateDir>/tmp`, none under `/tmp` | Held: all four files are there |
+| No agent waited for or read CI; no `pr-wait.py` call | Held |
+| The sub-PR comment and the standing PR say CI was skipped, never green | Held |
+| The path checks accept `C:/...` arguments | Held |
+| The merge step copes with an unknown `mergeable` state | Not exercised: GitHub answered `MERGEABLE` at once |
+| Windows file locks | None seen. The run itself removes no worktree; its worktree was removed afterwards without a lock error |
+
+**Not exercised by this run:** `pr-wait.py` and its UTF-8 edit (never called with `copilot: false` and `skipCi: true`), the default CI path, the validation and review fix loops, the reconciler (one plan only), a backslash being rejected, the resume paths, and worktree removal. These have only the stub harness behind them. (The run's worktree was removed afterwards, on 2026-12-02, and Windows did not block it.)
+
+**Findings:**
+
+1. The workflow does not tell its prep agent where to run `worktreeSetup`. The agent ran it from the run's base clone, so the cycle worktree belongs to that clone, not to the project checkout. This was there before the Windows edits and did no harm here. It matters for cleanup: the worktree must be removed with `git -C C:/Users/nicho/.pr-runs/elite-mcp/base-workflow-proving worktree remove ...`.
+2. A sentence placed before the numbered list under `## Validation` became a step of its own. Plans should hold only numbered steps there.
+3. The description of PR #1 misstates one function's return value. The code and tests are right.
+
+**Thrown away on 2026-12-04 (owner decision, `docs/decisions.md`, "The proving code is thrown away"):**
+
+- On GitHub: PR #2 closed unmerged, and the branches `feat/workflow-proving`, `feat/workflow-proving-main` and `feat/proving-buildinfo` deleted.
+- On disk: `C:/Users/nicho/.pr-runs/elite-mcp/` (the base clone, the scratch files, the run report) and `plans/00-proving-cycle.md` deleted. The run's worktree had already been removed on 2026-12-02.
+- The project checkout is back on `main`. The repo has no Go package again.
 
 ## Still unverified
 
+- **Parts of the workflow edits the proving run did not reach:** the UTF-8 edit in `pr-wait.py`, the default CI path, the Copilot path, the fix loops, a trunk sync that merges, the reconciler and the human gates, an unknown `mergeable` state, a rejected backslash path, resume, a reused worktree, and `pr-cycle` launched on its own (where the scratch folder defaults to `/tmp` unless `scratchDir` is passed). They pass a stub harness with mocked agents only. Nothing has run on macOS yet.
+- **The six sibling workflow files.** None has had a real run on either system. They pass the same kind of stub harness: each file's old and new script, run against the same mocked agents, differ only where intended.
 - **Live journal writes** (partial lines, flush timing, the game's file-share mode). Needs a test with the game running.
 - **Material caps for grades 1–4.** Only the grade-5 cap (100) was confirmed from real data.
 - **Which protocol revision Claude Desktop negotiates**, and whether it restarts a crashed server (one GitHub issue says it does not).
@@ -110,5 +162,7 @@ No finding overturns a decision. The findings do change design details; the ones
 
 ## Things not done yet (deliberately)
 
-- Nothing from `agentic-dev` edited or installed into `~/.claude`.
-- No project code written.
+- The `agentic-dev` branch `windows-and-skip-ci` is pushed (three commits: `2f73e07`, `f955e8b`, `951743e`) and will not be merged into `main`: the owner decided on 2026-12-04 that the Windows edits stay on that branch. `main` keeps changing on the Mac, so the branch only gets those changes when `main` is merged into it.
+- The six sibling workflows and their three launcher skills are not installed on this PC. This project uses `run-pr-cycles` only.
+- One older problem found in `agentic-dev` is reported, not fixed: a `git commit` command in the dev merge step that git refuses. It is on `main` too, and no run on this PC has hit it (no dev-family workflow has run here). Where `worktreeSetup` runs is closed: the owner says it does not matter (2026-12-04). The sync section of that repo's `CLAUDE.md` is done (`951743e`).
+- No project code written. The proving cycle's code was thrown away (2026-12-04).

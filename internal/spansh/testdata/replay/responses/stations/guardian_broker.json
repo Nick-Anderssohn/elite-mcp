@@ -1,0 +1,407 @@
+{
+  "count": 354,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3228841728,
+      "id": "3228841728",
+      "name": "Magnus Gateway",
+      "type": "Coriolis Starport",
+      "system_name": "EZ Aquarii",
+      "system_id64": 22661186987433,
+      "distance": 11.0983265208093,
+      "distance_to_arrival": 359.373479,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 11,
+      "small_pads": 9,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Technology Broker"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "material_trader": "Encoded",
+      "technology_broker": "Guardian",
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T21:35:35Z",
+      "market_updated_at": "2026-12-04T21:35:35Z"
+    },
+    {
+      "market_id": 3228798208,
+      "id": "3228798208",
+      "name": "Feynman Terminal",
+      "type": "Coriolis Starport",
+      "system_name": "Bhritzameno",
+      "system_id64": 5198797867371,
+      "distance": 19.0910135109428,
+      "distance_to_arrival": 1379.458012,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 7,
+      "medium_pads": 13,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Technology Broker"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "material_trader": "Encoded",
+      "technology_broker": "Guardian",
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-03T12:36:19Z",
+      "market_updated_at": "2026-12-02T19:49:47Z"
+    },
+    {
+      "market_id": 3228848384,
+      "id": "3228848384",
+      "name": "Merbold Ring",
+      "type": "Coriolis Starport",
+      "system_name": "EQ Pegasi",
+      "system_id64": 22660918551977,
+      "distance": 20.1852746451466,
+      "distance_to_arrival": 10.840631,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 13,
+      "small_pads": 10,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Technology Broker"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "material_trader": "Encoded",
+      "technology_broker": "Guardian",
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T18:19:38Z",
+      "market_updated_at": "2026-12-04T18:19:38Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 200,
+        "min": 0
+      },
+      "technology_broker": {
+        "value": [
+          "Guardian"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "EE12FD8E-F039-11F1-9D4B-FB5D1775CC16",
+  "size": 3
+}

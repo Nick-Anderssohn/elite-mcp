@@ -32,15 +32,22 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/archtest": {},
+		"internal/search":   {},
+		"internal/upstream": {NetHTTP: true},
+		"internal/spansh": {
+			Project: []string{"internal/search", "internal/upstream"},
+		},
+		"internal/spansh/spanshtest": {NetHTTP: true},
 	},
 
 	// Test support. Only test files may import these.
-	TestOnly: []string{"internal/mcptest"},
+	TestOnly: []string{"internal/mcptest", "internal/spansh/spanshtest"},
 
 	// Every test file may import these on top of its package's row and its
-	// own package.
+	// own package. The replay helper is here, not in any row, because it is
+	// how the tests of packages without net/http get their HTTP answers.
 	TestExtra: allowance{
-		Project:    []string{"internal/mcptest"},
+		Project:    []string{"internal/mcptest", "internal/spansh/spanshtest"},
 		ThirdParty: []string{sdk},
 	},
 }

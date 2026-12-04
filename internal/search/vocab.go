@@ -1,0 +1,155 @@
+// Package search is the search domain: what a search is, independent of any
+// data source and of MCP. It owns the query and result types, the closed
+// vocabularies, every limit and default, validation, name matching, the check
+// that a source's results satisfy the query, the typed errors, and the Source
+// interface a data source implements.
+//
+// It imports no HTTP, no MCP and no adapter.
+package search
+
+// StationService is a service a station offers.
+type StationService string
+
+// The station services, in the order AllStationServices returns them.
+const (
+	ServiceApexInterstellar       StationService = "apex_interstellar"
+	ServiceBartender              StationService = "bartender"
+	ServiceBlackMarket            StationService = "black_market"
+	ServiceFrontlineSolutions     StationService = "frontline_solutions"
+	ServiceInterstellarFactors    StationService = "interstellar_factors"
+	ServiceMarket                 StationService = "market"
+	ServiceMaterialTrader         StationService = "material_trader"
+	ServiceOutfitting             StationService = "outfitting"
+	ServicePioneerSupplies        StationService = "pioneer_supplies"
+	ServiceRedemptionOffice       StationService = "redemption_office"
+	ServiceRefuel                 StationService = "refuel"
+	ServiceRepair                 StationService = "repair"
+	ServiceRestock                StationService = "restock"
+	ServiceSearchAndRescue        StationService = "search_and_rescue"
+	ServiceShipyard               StationService = "shipyard"
+	ServiceTechnologyBroker       StationService = "technology_broker"
+	ServiceUniversalCartographics StationService = "universal_cartographics"
+	ServiceVistaGenomics          StationService = "vista_genomics"
+)
+
+// AllStationServices returns every StationService in a fixed order. Each call
+// returns a new slice.
+func AllStationServices() []StationService {
+	return []StationService{
+		ServiceApexInterstellar,
+		ServiceBartender,
+		ServiceBlackMarket,
+		ServiceFrontlineSolutions,
+		ServiceInterstellarFactors,
+		ServiceMarket,
+		ServiceMaterialTrader,
+		ServiceOutfitting,
+		ServicePioneerSupplies,
+		ServiceRedemptionOffice,
+		ServiceRefuel,
+		ServiceRepair,
+		ServiceRestock,
+		ServiceSearchAndRescue,
+		ServiceShipyard,
+		ServiceTechnologyBroker,
+		ServiceUniversalCartographics,
+		ServiceVistaGenomics,
+	}
+}
+
+// MaterialTrader is the kind of material a material trader deals in.
+type MaterialTrader string
+
+// The material trader kinds, in the order AllMaterialTraders returns them.
+const (
+	TraderRaw          MaterialTrader = "raw"
+	TraderManufactured MaterialTrader = "manufactured"
+	TraderEncoded      MaterialTrader = "encoded"
+)
+
+// AllMaterialTraders returns every MaterialTrader in a fixed order. Each call
+// returns a new slice.
+func AllMaterialTraders() []MaterialTrader {
+	return []MaterialTrader{TraderRaw, TraderManufactured, TraderEncoded}
+}
+
+// TechBroker is the kind of technology broker.
+type TechBroker string
+
+// The technology broker kinds, in the order AllTechBrokers returns them.
+const (
+	BrokerGuardian TechBroker = "guardian"
+	BrokerHuman    TechBroker = "human"
+)
+
+// AllTechBrokers returns every TechBroker in a fixed order. Each call returns
+// a new slice.
+func AllTechBrokers() []TechBroker {
+	return []TechBroker{BrokerGuardian, BrokerHuman}
+}
+
+// StationLocation says whether a station is in space or on a planet's
+// surface. LocationAny is the default.
+type StationLocation string
+
+// The station locations, in the order AllStationLocations returns them.
+const (
+	LocationAny       StationLocation = "any"
+	LocationOrbital   StationLocation = "orbital"
+	LocationPlanetary StationLocation = "planetary"
+)
+
+// AllStationLocations returns every StationLocation in a fixed order. Each
+// call returns a new slice.
+func AllStationLocations() []StationLocation {
+	return []StationLocation{LocationAny, LocationOrbital, LocationPlanetary}
+}
+
+// StationClass is the broad class of a station. Fleet carriers and on-foot
+// settlements are left out of a search unless it asks for them.
+type StationClass string
+
+// The station classes, in the order AllStationClasses returns them.
+const (
+	ClassStation      StationClass = "station"
+	ClassFleetCarrier StationClass = "fleet_carrier"
+	ClassSettlement   StationClass = "settlement"
+)
+
+// AllStationClasses returns every StationClass in a fixed order. Each call
+// returns a new slice.
+func AllStationClasses() []StationClass {
+	return []StationClass{ClassStation, ClassFleetCarrier, ClassSettlement}
+}
+
+// PadSize is the largest landing pad a station has. It is used in results
+// only.
+type PadSize string
+
+// The pad sizes, in the order AllPadSizes returns them.
+const (
+	PadSmall   PadSize = "small"
+	PadMedium  PadSize = "medium"
+	PadLarge   PadSize = "large"
+	PadUnknown PadSize = "unknown"
+)
+
+// AllPadSizes returns every PadSize in a fixed order. Each call returns a new
+// slice.
+func AllPadSizes() []PadSize {
+	return []PadSize{PadSmall, PadMedium, PadLarge, PadUnknown}
+}
+
+// StationSort is the order of a station search's results.
+type StationSort string
+
+// The station sorts, in the order AllStationSorts returns them.
+const (
+	SortDistance StationSort = "distance" // nearest first
+)
+
+// AllStationSorts returns every StationSort in a fixed order. Each call
+// returns a new slice.
+func AllStationSorts() []StationSort {
+	return []StationSort{SortDistance}
+}

@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {"id64": 10477373803, "name": "Sol", "x": 0.0, "y": 0.0, "z": 0.0},
+  "results": [
+    {
+      "market_id": 9007199254740993,
+      "name": "Example Orbital",
+      "note": "built 2025-01-01T00:00:00Z, says a string that only contains a time",
+      "system_name": "Sol",
+      "distance": 0.0,
+      "distance_to_arrival": 504.25,
+      "material_trader": "Raw",
+      "updated_at": "2025-12-04T10:00:00Z",
+      "market_updated_at": "2025-12-04T09:30:00.5Z"
+    }
+  ],
+  "size": 5
+}

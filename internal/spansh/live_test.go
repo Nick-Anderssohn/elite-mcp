@@ -1,0 +1,181 @@
+package spansh
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
+)
+
+// The live tests call the real Spansh API, read-only. They run only with the
+// test flag -live:
+//
+//	go test ./internal/spansh -run '^TestLive' -v -args -live
+//
+// Every live test shares one client, so its calls stay at least
+// upstream.DefaultMinInterval apart across the whole suite, and the lists
+// and lookups it caches are fetched once. The suite makes about 18 calls,
+// and every search asks for a page of 3. Later cycles add their live tests
+// here and use liveClient, liveUserAgent and liveBaseURL rather than their
+// own.
+//
+// If Spansh answers differently from the verified research, a live test
+// fails. Do not change a filter shape, a verification rule or a golden file
+// to make it pass: report what was sent and what came back.
+var live = flag.Bool("live", false, "run the live tests against the real Spansh API")
+
+const (
+	// liveUserAgent is the program's User-Agent: buildinfo.Name + "/" +
+	// buildinfo.Version. The archtest rules forbid this package's tests to
+	// import buildinfo, so the value is written out here, once, for every
+	// live test of this package.
+	liveUserAgent = "elite-mcp/dev"
+	// liveBaseURL is Spansh's API, as config.DefaultSpanshURL gives it. The
+	// archtest rules forbid this package's tests to import config.
+	liveBaseURL = "https://spansh.co.uk"
+	// liveTimeout bounds each live test.
+	liveTimeout = 3 * time.Minute
+)
+
+var (
+	liveOnce   sync.Once
+	liveSpansh *Client
+)
+
+// liveClient skips the test unless -live is given, and otherwise returns the
+// suite's shared adapter, a search service over it, and a context for the
+// test.
+func liveClient(t *testing.T) (*Client, *search.Service, context.Context) {
+	t.Helper()
+	if !*live {
+		t.Skip("calls the real Spansh API; run with -args -live")
+	}
+	liveOnce.Do(func() {
+		liveSpansh = New(upstream.New(upstream.Options{UserAgent: liveUserAgent}), liveBaseURL)
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), liveTimeout)
+	t.Cleanup(cancel)
+	return liveSpansh, search.NewService(liveSpansh, nil), ctx
+}
+
+// TestLiveSystemLookup checks that five well-known systems resolve on an
+// exact name and that a misspelt name does not.
+func TestLiveSystemLookup(t *testing.T) {
+	c, svc, ctx := liveClient(t)
+	for _, name := range []string{"Sol", "Shinrarta Dezhra", "Deciat", "Lave", "Achenar"} {
+		found, err := c.FindSystems(ctx, name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !slices.ContainsFunc(found, func(s search.System) bool { return strings.EqualFold(s.Name, name) }) {
+			t.Errorf("%s: no exact match among %q", name, names(found))
+		}
+	}
+
+	// Spansh's lookup answers a misspelt name with its near match. The
+	// search must refuse it and offer the near match.
+	const misspelt = "Shinrata Dezra"
+	_, err := svc.Stations(ctx, search.StationQuery{ReferenceSystem: misspelt, Limit: 3})
+	var unknown *search.UnknownSystemError
+	if !errors.As(err, &unknown) {
+		t.Fatalf("%s: error = %v, want an *search.UnknownSystemError", misspelt, err)
+	}
+	if !slices.Contains(unknown.Candidates, "Shinrarta Dezhra") {
+		t.Errorf("%s: candidates %q lack the near match", misspelt, unknown.Candidates)
+	}
+}
+
+// TestLiveValueLists checks that every mapped string, and both excluded type
+// strings, are in Spansh's lists today.
+func TestLiveValueLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	check := func(field listField, want []string) {
+		t.Helper()
+		list, err := c.list(ctx, field)
+		if err != nil {
+			t.Fatalf("%s: %v", field.name, err)
+		}
+		for _, s := range want {
+			if !slices.Contains(list, s) {
+				t.Errorf("%s: %q is not in Spansh's list %q", field.name, s, list)
+			}
+		}
+	}
+	check(fieldServices, mapValues(serviceNames))
+	check(fieldMaterialTrader, mapValues(traderNames))
+	check(fieldTechnologyBroker, mapValues(brokerNames))
+	check(fieldType, mapValues(classTypes))
+}
+
+func mapValues[K comparable](m map[K]string) []string {
+	var out []string
+	for _, v := range m {
+		out = append(out, v)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestLiveStationSearches runs each search of the golden set against the
+// real Spansh through search.Service: it must pass verification and return
+// at least one row.
+func TestLiveStationSearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range stationCases {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Stations(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Stations: %v", err)
+			}
+			if len(page.Stations) == 0 {
+				t.Fatal("no rows")
+			}
+			t.Logf("%d of %d (capped %t); first %q in %s at %g ly",
+				len(page.Stations), page.Total, page.TotalIsCapped,
+				page.Stations[0].Name, page.Stations[0].SystemName, page.Stations[0].DistanceLY)
+		})
+	}
+}
+
+// TestLiveMalformedRequestIsCaught sends, raw, the Interstellar Factors
+// search with its services filter in the wrong shape. Spansh must either
+// refuse it or answer with rows that verification rejects.
+func TestLiveMalformedRequestIsCaught(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	body := json.RawMessage(readFile(t, "requests/raw/services_wrong_shape.json"))
+
+	var raw json.RawMessage
+	err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw)
+	var status *upstream.StatusError
+	switch {
+	case errors.As(err, &status) && status.Code >= 400 && status.Code < 500:
+		t.Logf("refused with HTTP status %d", status.Code)
+		return
+	case err != nil:
+		t.Fatalf("PostJSON: %v", err)
+	}
+
+	page, err := decodeStations(raw)
+	if err != nil {
+		t.Fatalf("decoding: %v", err)
+	}
+	q, err := interstellarFactorsQuery().Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	page.Page, page.Limit = q.Page, q.Limit
+	err = search.VerifyStations(q, page)
+	var ce *search.SourceContractError
+	if !errors.As(err, &ce) {
+		t.Fatalf("verification = %v, want a contract error; %d rows came back", err, len(page.Stations))
+	}
+	t.Logf("caught: %s", ce.Detail)
+}

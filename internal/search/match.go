@@ -1,0 +1,119 @@
+package search
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// Match finds given among candidates, ignoring case, spaces and punctuation.
+// It returns the candidate's own spelling. When two candidates both match,
+// one that differs from given only in case and surrounding spaces wins, and
+// otherwise the first in the list.
+//
+// When there is no match it returns, as suggestions, up to MaxSuggestions of
+// the closest candidates, best first: those that contain given or are
+// contained in it, then those within a small edit distance of it. A given
+// name with no letters or digits matches nothing and gets no suggestions.
+func Match(given string, candidates []string) (match string, ok bool, suggestions []string) {
+	key := matchKey(given)
+	if key == "" {
+		return "", false, nil
+	}
+
+	first := -1
+	for i, c := range candidates {
+		if matchKey(c) != key {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(c), strings.TrimSpace(given)) {
+			return c, true, nil
+		}
+		if first < 0 {
+			first = i
+		}
+	}
+	if first >= 0 {
+		return candidates[first], true, nil
+	}
+	return "", false, closest(key, candidates)
+}
+
+// matchKey is s in lower case with everything but letters and digits removed.
+func matchKey(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
+}
+
+// closest returns up to MaxSuggestions candidates near key, best first, each
+// name once.
+func closest(key string, candidates []string) []string {
+	type near struct {
+		name     string
+		contains bool // one key holds the other
+		dist     int  // edit distance between the keys
+		index    int  // position in candidates, for a stable order
+	}
+	k := []rune(key)
+	seen := map[string]bool{}
+	var found []near
+	for i, c := range candidates {
+		if seen[c] {
+			continue
+		}
+		seen[c] = true
+		ck := matchKey(c)
+		if ck == "" {
+			continue
+		}
+		contains := strings.Contains(ck, key) || strings.Contains(key, ck)
+		cr := []rune(ck)
+		dist := editDistance(k, cr)
+		// Near means at least half the longer key survives the edits.
+		if !contains && 2*dist > max(len(k), len(cr)) {
+			continue
+		}
+		found = append(found, near{name: c, contains: contains, dist: dist, index: i})
+	}
+	slices.SortFunc(found, func(a, b near) int {
+		if a.contains != b.contains {
+			if a.contains {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(a.dist, b.dist), cmp.Compare(a.index, b.index))
+	})
+	var out []string
+	for _, n := range found[:min(len(found), MaxSuggestions)] {
+		out = append(out, n.name)
+	}
+	return out
+}
+
+// editDistance is the Levenshtein distance between a and b, in runes.
+func editDistance(a, b []rune) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
+}

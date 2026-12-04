@@ -1,0 +1,46 @@
+package archtest
+
+// sdk is the module of the official MCP Go SDK.
+const sdk = "github.com/modelcontextprotocol/go-sdk"
+
+// jsonschema is the module of the JSON-schema library the SDK uses.
+const jsonschema = "github.com/google/jsonschema-go"
+
+// projectRules is the source of truth for what each package of this module
+// may import. Package keys and project imports are directories relative to
+// the module root. The standard library is always allowed, except net/http
+// and the packages under it, which need NetHTTP.
+//
+// A new package gets a row. An existing row is not widened to make a failing
+// import pass: the boundaries are a decision, not a record of the code.
+var projectRules = rules{
+	Packages: map[string]allowance{
+		"cmd/elite-mcp": {
+			Project:    []string{"internal/app", "internal/config", "internal/buildinfo"},
+			ThirdParty: []string{sdk},
+		},
+		"internal/app": {
+			Project:    []string{"internal/config", "internal/buildinfo", "internal/toolkit"},
+			ThirdParty: []string{sdk},
+		},
+		"internal/buildinfo": {},
+		"internal/config":    {},
+		"internal/toolkit": {
+			ThirdParty: []string{sdk, jsonschema},
+		},
+		"internal/mcptest": {
+			ThirdParty: []string{sdk},
+		},
+		"internal/archtest": {},
+	},
+
+	// Test support. Only test files may import these.
+	TestOnly: []string{"internal/mcptest"},
+
+	// Every test file may import these on top of its package's row and its
+	// own package.
+	TestExtra: allowance{
+		Project:    []string{"internal/mcptest"},
+		ThirdParty: []string{sdk},
+	},
+}

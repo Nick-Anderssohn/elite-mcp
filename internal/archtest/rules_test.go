@@ -33,6 +33,7 @@ var projectRules = rules{
 		},
 		"internal/archtest": {},
 		"internal/search":   {},
+		"internal/upstream": {NetHTTP: true},
 	},
 
 	// Test support. Only test files may import these.

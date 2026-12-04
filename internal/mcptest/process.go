@@ -165,8 +165,9 @@ func (p *Process) Path() string { return p.prog.Path }
 // Stderr is everything the child has written to stderr so far.
 func (p *Process) Stderr() string { return p.stderr.String() }
 
-// Stdout is everything read from the child's stdout so far. It is complete
-// once Stop has returned.
+// Stdout is everything read from the child's stdout so far. It is safe to
+// call during a session, while the client is waiting for the child to write.
+// It is complete once Stop has returned.
 func (p *Process) Stdout() []byte { return p.stdout.copied() }
 
 // StdoutMessages decodes Stdout as newline-delimited JSON-RPC messages. It
@@ -439,23 +440,31 @@ func ErrorCode(resp *jsonrpc.Response) (int64, bool) {
 }
 
 // teeReader reads the child's stdout and keeps a copy of every byte read.
-// One lock covers each read and its copy, so the copy keeps the order of the
-// stream even when the SDK's reader and drain take turns.
+//
+// Two locks. readMu covers each read and its copy, so the copy keeps the
+// order of the stream even when the SDK's reader and drain take turns; it is
+// held while a read waits on the pipe, which for an idle child is until the
+// child next writes. bufMu covers only the copy, so copied never waits on a
+// blocked read. Lock order: readMu, then bufMu.
 type teeReader struct {
-	mu   sync.Mutex
-	r    *os.File
-	buf  bytes.Buffer
-	done bool
+	readMu sync.Mutex
+	r      *os.File
+	done   bool
+
+	bufMu sync.Mutex
+	buf   bytes.Buffer
 }
 
 func (t *teeReader) Read(b []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.readMu.Lock()
+	defer t.readMu.Unlock()
 	if t.done {
 		return 0, io.EOF
 	}
 	n, err := t.r.Read(b)
+	t.bufMu.Lock()
 	t.buf.Write(b[:n])
+	t.bufMu.Unlock()
 	return n, err
 }
 
@@ -468,15 +477,16 @@ func (t *teeReader) drain() {
 			break
 		}
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.readMu.Lock()
+	defer t.readMu.Unlock()
 	t.done = true
 	_ = t.r.Close()
 }
 
+// copied returns the bytes read so far. It never waits on a read in progress.
 func (t *teeReader) copied() []byte {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.bufMu.Lock()
+	defer t.bufMu.Unlock()
 	return bytes.Clone(t.buf.Bytes())
 }
 

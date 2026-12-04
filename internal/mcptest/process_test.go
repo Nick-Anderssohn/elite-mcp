@@ -80,6 +80,32 @@ func TestProcessSession(t *testing.T) {
 	})
 }
 
+// TestStdoutDuringSession checks that Stdout answers while the session is
+// idle. Then the client's reader is parked in a read on the child's stdout,
+// which the child does not write to until it gets another request.
+func TestStdoutDuringSession(t *testing.T) {
+	proc := mcptest.Start(t, mcptest.ReRun(t, envServe))
+	cs := proc.Connect(mcptest.Newest)
+	if _, err := cs.ListTools(ctx(t), nil); err != nil {
+		t.Fatalf("tools/list: %v", err)
+	}
+
+	got := make(chan []byte, 1)
+	go func() { got <- proc.Stdout() }()
+	select {
+	case out := <-got:
+		if !strings.Contains(string(out), `"tools"`) {
+			t.Errorf("Stdout during the session holds no tools/list reply:\n%s", out)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("Stdout did not return while the session was idle")
+	}
+
+	if err := proc.Stop(); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+}
+
 func TestRawConn(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		proc := mcptest.Start(t, mcptest.ReRun(t, envServe))

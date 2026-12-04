@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2025-12-04T12:00:00Z",
+  "note": "Made up by hand for the replay helper's own tests. Not recorded from Spansh.",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/search.json",
+      "answers": [{"file": "responses/search.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/refused.json",
+      "answers": [{"status": 400, "file": "responses/refused.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"status": 503}, {"status": 503}, {"file": "responses/types.json"}]
+    }
+  ]
+}

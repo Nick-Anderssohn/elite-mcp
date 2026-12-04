@@ -30,6 +30,7 @@ All four must pass before work is called done. Do not use `go test -race`: it ne
 - `internal/toolkit`: the rules every tool shares: schema, annotations, call deadline, panic and error handling, the per-call log line.
 - `internal/search`: the search domain: query and result types, closed vocabularies, every limit and default, validation, name matching, the check that results satisfy the query, typed errors, and the `Source` interface a data source implements. Imports no HTTP, no MCP and no adapter.
 - `internal/upstream`: the polite HTTP JSON caller: User-Agent, pacing between request starts, per-attempt timeout, one retry, response size cap, typed errors. Every wait goes through its `Clock`, so tests never wait real seconds. Knows nothing about any one data source.
+- `internal/spansh/spanshtest`: the replay server that stands in for Spansh in every test. Serves a set of recorded files by request path and body, fails the test on a request body that differs from its golden file, ignores timestamp values when comparing, can re-base response timestamps for tests on the real clock, and serves non-200 statuses and series of answers. It is the only source of HTTP answers for test files whose package may not import `net/http`. Test files only.
 - `internal/mcptest`: test helpers that connect a client to the server, in-process or as a child process, on either protocol path. Test files only.
 - `internal/archtest`: the test that enforces the package boundaries and the no-goroutine rule.
 

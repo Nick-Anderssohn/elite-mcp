@@ -21,6 +21,18 @@ gofmt -l .        # must print nothing
 
 All four must pass before work is called done. Do not use `go test -race`: it needs cgo and a C compiler, which this PC does not have.
 
+## Package layout
+
+- `cmd/elite-mcp`: the program. `main` calls `run`, which reads flags, asks `app` for a server and serves it on stdio.
+- `internal/app`: builds the server and wires every dependency into it.
+- `internal/buildinfo`: the program name and version.
+- `internal/config`: command-line flags, their defaults and validation.
+- `internal/toolkit`: the rules every tool shares: schema, annotations, call deadline, panic and error handling, the per-call log line.
+- `internal/mcptest`: test helpers that connect a client to the server, in-process or as a child process, on either protocol path. Test files only.
+- `internal/archtest`: the test that enforces the package boundaries and the no-goroutine rule.
+
+What each package may import is decided by the table in `internal/archtest/rules_test.go`. That table is the source of truth. A new package gets a row; an existing row is not widened to make a failing import pass.
+
 ## Shell rules (Windows)
 
 - Run every shell command through the Bash tool (Git Bash). Never use PowerShell or cmd.

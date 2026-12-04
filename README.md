@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: planning.** There is no server code yet. The research and decisions so far are in [`docs/`](docs/).
+**Status: server skeleton.** The server starts and speaks MCP over stdio, but it has no tools yet. The research and decisions so far are in [`docs/`](docs/).
 
 ## What it will do
 

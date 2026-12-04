@@ -439,6 +439,57 @@ The two sessions' records agree. Nothing was missing on either side.
 - The repo has no Go package again, so `go vet ./...` and `go test ./...` exit 1 until the first real cycle adds one.
 - The plan may still want one place that owns the program name and version. If so, it is designed in the plan, not restored from the proving branch.
 
+## 2026-12-04 — Interview, round 4: the high-level plan's decisions
+
+The ten decisions that `docs/plan.md` asked for, put to the owner one at a time with a recommendation each. Eight follow the recommendation; two do not (2 and 6).
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Is Spansh the only data source in milestone 1? | **Yes, Spansh only.** No Ardent or EDSM fallback yet. |
+| 2 | Which search tools? | **Five: the four recommended, plus a systems search** (faction state, allegiance, Powerplay). The recommendation was four. |
+| 3 | Are search results cached? | **No.** Lookups only (system names, Spansh's value lists), in memory. |
+| 4 | Does the server test Spansh at start-up? | **No. Check at first use.** |
+| 5 | Do build cycles call the real Spansh? | **Yes**, in the cycles that add Spansh requests. If Spansh is unreachable the cycle stops; agents may not change code to make a live test pass. |
+| 6 | How many runs? | **One run, with the owner's check at the end.** The recommendation was two runs with a check between them. The owner's words: "One run, check at the end - but we must make sure the validation section of each pr cycle plan is VERY thorough. test should be very thorough as well. this should be quite doable for this type of work since there is no frontend that I need to judge". |
+| 7 | What does the User-Agent header say? | **`elite-mcp/<version>` only.** Revisit when the repo is public. |
+| 8 | How is the server configured? | **Command-line flags only.** |
+| 9 | When are the licence, install guide and `.mcpb` package done? | **In an open-source milestone after milestone 2.** |
+| 10 | Where does the list of real questions come from? | **Claude drafts about fifteen, three per tool; the owner corrects the list.** It is needed before the per-cycle plans are written, because each question becomes a scripted scenario in a tool's tests. The draft is `docs/acceptance-questions.md`. |
+
+What follows from decision 6, as Claude reads it (the owner's standard is the quoted sentence; the list below is how the plan meets it):
+
+- Every per-cycle plan's `## Validation` section follows the fixed list in `docs/plan.md`, section 7.1.
+- The automated checks have to stand in for a mid-run hands-on check, so the owner's questions run as scenarios in every tool's cycle, including against the real `.exe` and the real Spansh.
+- After the run and before the owner's check, Claude runs a blind test of the tool descriptions (`docs/plan.md`, section 8).
+
+## 2026-12-04 — The plan is approved; guidance on the per-cycle plans
+
+### Owner decisions
+
+- **`docs/plan.md` and the question list are approved as they stand.** Asked "Are the plan and the question list good to go as they stand, so I can write the seven per-cycle plans?", the owner answered "Yes, write the plans" (2026-12-04).
+- **A thorough Validation section matters more than short prose.** "Having a thorough validation section is totally fine. That is more important than keeping the prose short."
+- **How much contract a plan fixes.** "The goal should be to define the contracts thoroughly enough that we can ensure the plans are compatible with one another, but not be so prescriptive that they cannot adjust for things they find that we did not account for originally. There is a reconciliation part of the orchestrator workflow that can make some adjustments."
+- **The finished plan set is reviewed by Fable agents at xhigh before the run.**
+- **After the runs, the plans themselves are reviewed.** The owner wants to evaluate how well the plans worked, find improvements to the planning process, and then build a skill for writing plans like these.
+
+### What follows from them, as Claude applied them
+
+- Each plan says its names and shapes may change when the build finds a reason, with the change recorded in the pull request description. Only real decisions carry the `PROTECTED` marker, because the reconciler will not adjust a later plan across that marker.
+- Every plan's Validation section follows the list in `docs/plan.md`, section 7.1, and names each required test so that a missing test fails a step.
+
+### Found while writing the plans
+
+- **A live probe of Spansh on 2026-12-04** settled the points the plans depended on (`docs/research/verification/spansh-probes.md`). It overturned one assumption from the research: a "medium pad or larger" filter cannot be expressed reliably. The station tools therefore offer "large pad only" and report each station's largest pad. This is a design detail, decided by Claude; say so if it should be otherwise.
+- **How the SDK behaves at v1.9.0** is recorded in `docs/research/go-sdk-notes.md`, from the second review of the plan.
+
+### Found by the review of the plan set (2026-12-04)
+
+Two Fable agents at xhigh reviewed the seven plans, as the owner asked. Their findings and the changes are listed in `docs/plan.md`, section 12. Three design details were decided by Claude while applying them; say so if any should be otherwise.
+
+- **`find_commodity_markets` gets `include_settlements`, off by default**, as `find_stations` has. A live check showed that Odyssey settlements have markets, with very small stock.
+- **Results use the same words as inputs.** A row shows `allegiance: empire`, a ring type `metal_rich`, a signal kind `biological`: the domain's values, which are also what a call passes in. The first draft of the plans showed Spansh's spelling in some of these.
+- **A list in a tool's schema may also be `null`.** That is what the SDK's schema library infers for a Go list, and the plans leave it as it is. If the blind test of the tool descriptions shows it confuses the model, it can be tightened in one place (`toolkit`) in the tuning cycle.
+
 ## Open items
 
 - Choose a licence before the repo is made public.

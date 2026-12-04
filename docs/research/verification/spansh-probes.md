@@ -1,0 +1,239 @@
+# Spansh: follow-up probes
+
+**Date:** 2026-12-04, 21:07 to 21:10 UTC.
+**Why:** `docs/research/verification/data-apis.md` left several points unchecked that the per-cycle plans depend on. A verification agent settled them with live calls before the plans were written.
+**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans.
+**Method:** 63 read-only calls to `https://spansh.co.uk/api/...` in two runs (47, then 16; value-list GETs, name lookups and searches), at least 1.2 s apart, `User-Agent: mcp-research/0.1`, no personal data, well-known public systems only. Every call returned HTTP 200. No 429. Every probe was compared with an unfiltered baseline, and the returned rows were inspected, because Spansh silently ignores a filter it does not understand.
+
+Where this file and `data-apis.md` disagree, this file is newer and wins. Everything below was seen in a response unless marked NOT SETTLED.
+
+## 1. Value lists: `GET /api/{type}/field_values/{field}`
+
+Two response shapes.
+
+- **Simple field** (one value per record): `{"min_max": {value: count}, "values": [...]}`.
+- **Combined field** (a list of sub-objects per record): `{"min_max": {subfield: {max, min, scale}}, "values": {subfield: [...]}}`.
+
+Every list below can be used to check a value before sending it. One limit: a combined list gives each part separately (names, classes, ratings), so it cannot say whether a combination such as an 8A Fuel Scoop exists.
+
+### Stations
+
+| Field | Shape | Values |
+|---|---|---|
+| `type` | simple, 15 values | `Asteroid base`, `Coriolis Starport`, `Dockable Planet Station`, `Dodec Starport`, `Drake-Class Carrier`, `Mega ship`, `Ocellus Starport`, `Orbis Starport`, `Outpost`, `Planetary Construction Depot`, `Planetary Outpost`, `Planetary Port`, `Settlement`, `Space Construction Depot`, `Surface Settlement` |
+| `services` | `{"min_max": {}, "values": {"name": [...]}}`, 43 names | `Apex Interstellar`, `Autodock`, `Bartender`, `Black Market`, `Construction Services`, `Contacts`, `Crew Lounge`, `Dock`, `Fleet Carrier Administration`, `Fleet Carrier Fuel`, `Fleet Carrier Management`, `Fleet Carrier Vendor`, `Flight Controller`, `Frontline Solutions`, `Interstellar Factors Contact`, `Livery`, `Market`, `Material Trader`, `Missions`, `Missions Generated`, `On Dock Mission`, `Outfitting`, `Pioneer Supplies`, `Powerplay`, `Redemption Office`, `Refinery Contact`, `Refuel`, `Repair`, `Restock`, `Search and Rescue`, `Shipyard`, `Shop`, `Social Space`, `Squadron Bank`, `Station Menu`, `Station Operations`, `System Colonisation`, `Technology Broker`, `Tuning`, `UnderworldContact`, `Universal Cartographics`, `Vista Genomics`, `Workshop` |
+| `material_trader` | simple, 3 | `Encoded`, `Manufactured`, `Raw` |
+| `technology_broker` | simple, 2 | `Guardian`, `Human` |
+| `ships` | `{"min_max": {"price": {...}}, "values": {"name": [...], "price": []}}`, 49 names | for example `Sidewinder`, `Cobra MkIII`, `Type-6 Transporter` |
+| `modules` | `values: {"class": [...], "name": [...], "price": [], "rating": [...]}`, 153 names | classes `0` to `8` (numbers); ratings `A` to `I` |
+| `market` | `{"min_max": {commodity: {buy_price, demand, sell_price, supply}}, "values": [...]}`, 411 commodity names, about 220 KB | for example `Tritium`, `Platinum`, `Agronomic Treatment` |
+
+### Bodies
+
+| Field | Shape | Values |
+|---|---|---|
+| `materials` | `{"min_max": {name: {max, min, scale}}, "values": [...]}`, 25 names | for example `Iron`, `Polonium` |
+| `signals` | same shape, 21 names | `Geological`, `Biological`, `Human`, `Thargoid`, `Guardian`, `Other`, `Planetary Mining Location`, `Major Anomaly`, and ring hotspot names |
+| `ring_signals` | same shape, 30 names | for example `Painite`, `Low Temperature Diamonds` |
+| `rings` | `{"min_max": {"inner_radius": {...}, "outer_radius": {...}}, "values": [...]}`, 4 values | `Icy`, `Metal Rich`, `Metallic`, `Rocky` |
+| `subtype` | simple, 61 values | for example `Ammonia world` |
+| `type` | simple, 2 | `Planet`, `Star` |
+
+### Systems
+
+| Field | Shape | Values |
+|---|---|---|
+| `allegiance` | simple, 7 | `Alliance`, `Empire`, `Federation`, `Guardian`, `Independent`, `Pilots Federation`, `Thargoid` |
+| `security` | simple, 6 | `Anarchy`, `High`, `Low`, `Medium`, plus two junk values that are raw game text keys (`$GALAXY_MAP_SECURITY_high_criminal;`, `$GALAXY_MAP_SECURITY_low_criminal;`, one system each) |
+| `controlling_power` | simple, 12 | `A. Lavigny-Duval`, `Aisling Duval`, `Archon Delaine`, `Denton Patreus`, `Edmund Mahon`, `Felicia Winters`, `Jerome Archer`, `Li Yong-Rui`, `Nakato Kaine`, `Pranav Antal`, `Yuri Grom`, `Zemina Torval` |
+| `power_state` | simple, 4 | `Exploited`, `Fortified`, `Stronghold`, `Unoccupied` |
+| `minor_faction_presences` | `values: {"allegiance": [5], "government": [11], "influence": [], "name": [], "state": [21]}` | states: `Blight`, `Boom`, `Bust`, `Civil Liberty`, `Civil Unrest`, `Civil War`, `Drought`, `Election`, `Expansion`, `Famine`, `Infrastructure Failure`, `Investment`, `Lockdown`, `Natural Disaster`, `None`, `Outbreak`, `Pirate Attack`, `Public Holiday`, `Retreat`, `Terrorist Attack`, `War` |
+| `government` | simple, 13 | includes both `Prison` and `Prison Colony` |
+
+The faction `name` list is empty, so a faction name cannot be checked this way.
+
+### Spellings that differ from the game
+
+- The ship sold as "Python Mk II" is `Python MkII`. `Python` is a separate ship. Spacing is inconsistent across the list: `Anaconda Mk II` and `Kestrel Mk II` have a space; `Panther Clipper MkII`, `Krait MkII` and `Cobra MkIII` do not. Match a ship name with spaces and case removed.
+- `Frame Shift Drive`, `Frame Shift Drive (SCO)`, `Mk II Supercharge Optimised Frame Shift Drive (SCO)`, `Frame Shift Drive Interdictor` and `Frame Shift Wake Scanner` are five separate module names.
+- `Platinum` and `Platinum Alloy` are separate commodities.
+
+## 2. Several entries in one filter
+
+| Filter | Two entries in the list | Two values in one entry |
+|---|---|---|
+| `services` | **AND** | **OR** |
+| `modules` | **AND** | not tested |
+| `market` | **AND** | does not apply |
+
+Evidence, stations within 50 ly of Sol unless noted:
+
+- **Services.** Interstellar Factors 2922; Black Market 5940; two entries `[{"name":{"value":["Interstellar Factors Contact"]}},{"name":{"value":["Black Market"]}}]` 1127, and all 5 returned rows have both; one entry with both values 7735, and 4 of 5 rows have only one of the two. 2922 + 5940 − 1127 = 7735.
+- **Modules** (within 100 ly of Shinrarta Dezhra). 6A Fuel Scoop 4613; 5D Life Support 4475; both entries 2606, and all 3 returned rows sell both.
+- **Class and rating inside one module entry must match on the same module.** A station that sells a 6B and a 6D Fuel Scoop and A-rated scoops in other classes is not returned for 6A.
+- **Market.** Gold with supply at least 1: 1253; Silver likewise: 1311; both entries 1074, and the returned rows have supply above 0 for both. A station with Gold supply 0 and Silver supply 166 is in the Silver result and not in the combined one.
+
+Different fields always combine as AND (already known; seen again in section 5).
+
+## 3. Landing pads
+
+- **`has_large_pad` is the only reliable pad filter.**
+- **A range on `medium_pads` is not a safe way to say "has a medium or large pad".** Two reasons:
+  - 8874 stations within 50 ly of Sol have `has_large_pad` true and `medium_pads` exactly 0. The three inspected were Odyssey settlements with pads 1/0/1, 2/0/2 and 2/0/2 (large/medium/small). NOT SETTLED: whether any of the 8874 is not a settlement.
+  - 169 of the 2355 stations within 15 ly of Sol have no `large_pads`, `medium_pads` or `small_pads` key at all, and any range filter on those fields drops them. Example: a `Mega ship` with `has_large_pad` true and no pad counts.
+- A range on `medium_pads` does narrow results (2355 to 1758 for `[1, 99]`), so it is applied, just not with the meaning one would want.
+- `"is_planetary": {"value": false}` works: 1673 of 2355, and every returned row has `is_planetary` false.
+
+This corrects `data-apis.md`, which suggested `medium_pads ≥ 1`.
+
+## 4. System name lookup: `GET /api/search/systems?q=`
+
+| Query | Result |
+|---|---|
+| `Sol` | `count` 10000, 10 results, `Sol` first, then nine unrelated systems whose names contain "SO-Z" |
+| `sol` | the same results |
+| `Shinrarta Dezhra` | one result, the system |
+| `Shinrata Dezra` (misspelt) | one result: `Shinrarta Dezhra` |
+| `Deci` | six results: `Decis`, `Dewi`, `Devi`, `Dech`, `Daha Deti`, `Ling Deti`. `Deciat` is not among them. |
+| `Zzzzqqq` | `{"count": 0, "query": "Zzzzqqq", "results": []}`, HTTP 200 |
+
+What this means:
+
+- Matching is case-insensitive.
+- It is fuzzy matching on whole words, not prefix matching. It cannot be used for autocomplete.
+- A misspelt name returns the near match as its only result. **The first result is not proof of an exact match: compare the name.**
+- A response holds at most 10 results; `count` is capped at 10000.
+- NOT SETTLED: that an exact match, when one exists, is always among the 10 results. It was first for `Sol`.
+
+## 5. Systems search (reference Sol, within 50 ly, baseline 1239)
+
+- `"minor_faction_presences": [{"state": {"value": ["Boom"]}}]` narrows to 299, and every returned row has a faction whose `state` is `Boom`. NOT SETTLED today: whether it also matches `active_states`; the run on 2026-12-02 remains the only evidence that it matches `state` only.
+- `allegiance` `Federation` 740; `security` `High` 265; both together 156, and the returned rows are both.
+- `"controlling_power": {"value": ["Jerome Archer"]}` on its own narrows to 551.
+- Powerplay fields on a system row: `controlling_power`, `power` (a list), `power_state`, `power_state_control_progress`, `power_state_reinforcement`, `power_state_undermining`.
+- Faction records now also carry `pending_states` and `recovering_states` as lists of strings. The earlier check saw none.
+
+## 6. Record sizes
+
+| Search | One record |
+|---|---|
+| Systems | about 20 to 85 KB for an inhabited system (it embeds the system's bodies and stations); about 1 KB for an empty one |
+| Bodies | about 1 to 5 KB |
+| Stations | about 1 KB (junk record) and about 4 KB (fleet carrier) up to about 190 KB |
+
+## 7. Bodies and systems filters (second run, 16 more calls, same day)
+
+| Filter | Result |
+|---|---|
+| Bodies, two entries in `materials` | **AND.** Polonium share at least 1: 24. Tungsten share at least 1: 3787. Both: 7, and the returned rows have both. A body with Polonium and no Tungsten dropped out. |
+| Bodies, two entries in `signals` | **AND.** Within 50 ly: Biological 746, Geological 2143, both 43; every returned row has both. |
+| Bodies, `gravity` range | Works, and the unit is Earth gravities. `{"comparison":"<=>","value":[0,0.5]}` within 20 ly: 703 of 1315. Earth's own row has `gravity` 0.999. |
+| Bodies, `subtype` | Works. `{"value":["Earth-like world"]}` within 100 ly: 919; every returned row has that subtype. |
+| Bodies, two types in one `rings` entry | **OR.** Within 30 ly: `["Metal Rich"]` 81; `["Metal Rich","Metallic"]` 87. |
+| Systems, `power_state` | Works. `Stronghold` within 50 ly: 130. With `controlling_power` `Jerome Archer` as well: 52. |
+| Systems, `population` range | Works. `{"comparison":"<=>","value":[1000000000,100000000000]}` within 50 ly: 77. |
+| Systems, two entries in `minor_faction_presences` | **AND, and each entry can be met by a different faction.** Boom 299; Boom and War 26, where one faction is in Boom and another in War. To ask for "any of these states", put several values in one entry, which is OR. |
+
+## 8. Record shapes
+
+Read from the responses saved in both runs. **A value that does not exist is a missing key. It is never `null` and never an empty string.**
+
+### Timestamps
+
+Every timestamp field on every record has the form `2026-12-04T15:08:17Z`: UTC, whole seconds, no fraction.
+
+### Station row
+
+| Key | Type | Notes |
+|---|---|---|
+| `name`, `type`, `system_name` | string | |
+| `market_id` | integer | `id` is the same number as a string |
+| `system_id64` | integer | |
+| `distance` | number | light years from the reference |
+| `distance_to_arrival` | number | light seconds |
+| `is_planetary`, `has_large_pad` | boolean | |
+| `large_pads`, `medium_pads`, `small_pads` | integer | All three are missing on some rows, for example a `Mega ship` |
+| `services` | list of `{"name": "..."}` | |
+| `material_trader`, `technology_broker` | string | Missing when the station has none |
+| `updated_at` | timestamp | |
+| `market_updated_at`, `shipyard_updated_at`, `outfitting_updated_at` | timestamp | Missing when the station has no such data |
+| `market` | list | One entry: `{"buy_price":0,"category":"Medicines","commodity":"Advanced Medicines","demand":5230,"sell_price":1727,"supply":0}`. The commodity's name is under `commodity`, although the filter calls it `name`. Some entries add `is_rare`. An entry can have supply 0 and buy price 0. |
+| `ships` | list | One entry: `{"name":"Asp Explorer","price":6661150,"symbol":"Asp"}` |
+| `modules` | list | One entry: `{"category":"internal","class":6,"ed_symbol":"Int_FuelScoop_Size6_Class5","name":"Fuel Scoop","price":25887249,"rating":"A"}`. `class` is an integer. About 6% of entries have no `price`. Armour entries add `ship`; weapons add `weapon_mode`. |
+| `system_controlling_power`, `system_power_state` | string | Missing without Powerplay; `system_power` is then an empty list |
+
+### Systems row
+
+| Key | Type | Notes |
+|---|---|---|
+| `name` | string | |
+| `id64` | integer | |
+| `distance` | number | |
+| `allegiance`, `government`, `security`, `primary_economy` | string | Missing on an empty or junk system |
+| `population` | integer | |
+| `controlling_minor_faction` | string | |
+| `minor_faction_presences` | list | One entry: `{"allegiance":"Independent","government":"Cooperative","influence":0.00995,"name":"Aegis Core","state":"None"}`. `influence` is a fraction of 1. `active_states`, `pending_states` and `recovering_states` are lists of strings, present only when not empty. |
+| `controlling_power` | string | All six Powerplay keys are missing on a system without Powerplay |
+| `power` | list of strings | |
+| `power_state` | string | |
+| `power_state_control_progress` | number | a fraction, for example 0.488609 |
+| `power_state_reinforcement`, `power_state_undermining` | integer | |
+| `updated_at` | timestamp | |
+
+A systems row also embeds the system's `bodies` and `stations`, which is why it is large.
+
+### Bodies row
+
+| Key | Type | Notes |
+|---|---|---|
+| `name`, `type`, `subtype`, `system_name` | string | |
+| `id64` | integer | Can exceed 2^53 (Mercury: 36028807496337771) |
+| `body_id` | integer | |
+| `distance`, `distance_to_arrival` | number | |
+| `is_landable` | boolean | Missing on stars |
+| `gravity` | number | Earth gravities. Missing on stars. |
+| `materials` | list of `{"name":"Carbon","share":10.810926}` | In alphabetical order. Missing on stars and on bodies that cannot be landed on. |
+| `signals` | list of `{"count":6,"name":"Planetary Mining Location"}` | Surface signals only |
+| `rings` | list | One ring, every key: `{"inner_radius":145100000.0,"mass":212120000000.0,"name":"Barnard's Star 5 A Ring","outer_radius":166790000.0,"signal_count":3,"signals":[{"count":2,"name":"Painite"},{"count":1,"name":"Platinum"}],"signals_updated_at":"2026-11-06T09:04:15Z","type":"Metal Rich"}`. **Ring hotspots sit inside each ring, under `signals`.** There is no `ring_signals` key on a row, although the filter is called `ring_signals`. |
+| `updated_at`, `signals_updated_at` | timestamp | `signals_updated_at` is missing on stars |
+
+Stars have `belts` in place of `rings`, with the same keys minus the signal ones.
+
+## 9. Other things seen
+
+- Value lists contain junk: the two raw keys in `security`, and `UnderworldContact` in `services`.
+- Counts drift from day to day (stations within 15 ly of Sol: 2371 on 2026-12-02, 2355 today). Tests assert what must be true of any correct answer, never an exact count.
+- The junk station "Metallic Base 2" in a system named "Test", 1 ly from Sol, is still the first row of an Interstellar Factors search with no type filter.
+
+## 10. Third and fourth runs: questions from the review of the cycle plans
+
+**Date:** 2026-12-04, about 21:50 to 22:10 UTC. 25 more read-only calls (13, then 12), the same method and User-Agent. Every call returned HTTP 200.
+
+| Question | Result |
+|---|---|
+| Stations, two entries in `ships` | **AND.** Within 40 ly of Sol: Anaconda 1041, Python 911, both 709, and every returned row sells both. |
+| Stations, `outfitting_updated_at` | **Works**, in the same shape as `market_updated_at`. A 5A Frame Shift Drive within 40 ly of Sol: 331 with no window, 92 with a window of the last two days, and every returned row's `outfitting_updated_at` lies inside the window. A row can have `outfitting_updated_at` and no `shipyard_updated_at`. |
+| Station type `Settlement` | The Odyssey settlements. 3207 within 30 ly of Sol. They are planetary, have landing pads (some a large one), and offer `Dock`, `Market`, `Missions`, `Refuel`, `Repair` and more. They have markets with small stock: two of the eight cheapest fresh Tritium offers within 100 ly of Sol were settlements, with a supply of 12 and 1. |
+| Station type `Surface Settlement` | Four records in the whole galaxy, the nearest 133 ly from Sol, none updated since March 2025. Planetary, with a large pad. Old records under an old type name; they need no rule of their own. |
+| Bodies, `ring_signals` with a minimum count above 1 | **The count must be met by one ring.** A body near Sol with two rings holding one Painite hotspot each is returned for a minimum of 1 and is not returned for a minimum of 2, although the minimum-2 result reaches well past it. Of the 100 nearest rows for a minimum of 2, every one has a ring with 2 or more. |
+| Market entries with a price of 0 | A station that does not sell a commodity lists it with `buy_price` 0 and `supply` 0 (Platinum at five stations that buy it). With `supply` at least 1, sorted by `market_buy_price` ascending, no row had a buy price of 0: 780 fresh Tritium offers within 100 ly of Sol, the cheapest at 2565 Cr. NOT SETTLED: whether a price range inside a `market` entry (`"buy_price": {"comparison": "<=>", "value": [1, 999999999]}`) filters. It returned the same 780 rows, which fits both "it works and nothing had a price of 0" and "it is ignored". |
+| Systems, `allegiance` `Empire` with `security` `High`, within 50 ly of Achenar | 71, and the returned rows are both. |
+
+The scenario calls of `docs/acceptance-questions.md`, sent as the tools will send them (the station type list without `Drake-Class Carrier` and `Settlement`, and the default age limits), each had rows:
+
+| Scenario | Rows |
+|---|---|
+| M1, Tritium to buy, supply at least 1000, within 50 ly of Sol, 3 days | 196 |
+| M2, Platinum to sell, demand at least 500, large pad, within 100 ly of Sol, 3 days | 1151 |
+| M3, Agronomic Treatment to buy, supply at least 200, from Lave, 1 day | 1794 |
+| P1, Python MkII, from Sol, 30 days | 10000 or more |
+| P3, 6A Fuel Scoop and 5D Life Support, large pad, from Sol, 30 days | 10000 or more |
+| B1, landable, Polonium at least 1%, within 50 ly of Sol | 4 |
+| B2, three or more biological signals, within 100 ly of Sol | 902 |
+| Y1, a faction in Boom, within 30 ly of Sol | 119 |
+| Y3, controlled by Jerome Archer, within 40 ly of Sol | 355 |
+
+Sizes and times seen in these runs:
+
+- A station record with outfitting is about 90 KB: a page of five was 458 KB. A page of 25 can pass 2 MB.
+- A search took between 1 and 9 seconds to answer. The slowest were a bodies search on a material share (8.9 s) and a two-module station search (5.0 s).

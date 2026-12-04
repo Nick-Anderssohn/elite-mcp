@@ -1,0 +1,51 @@
+# Acceptance questions
+
+**Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
+
+These are the questions the search tools must answer. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+
+- as a scripted scenario in its tool's tests, against recorded data and against the real Spansh;
+- in the blind test of the tool descriptions after the run;
+- by the owner in Claude Desktop, as the hands-on check.
+
+System names are well-known public systems, used as examples. In milestone 1 every question names its reference system, because the server does not yet know where the player is.
+
+## `find_stations`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| S1 | Where is the nearest raw material trader to Sol with a large landing pad? | Material trader kind, pad size, sort by distance |
+| S2 | Is there a Guardian technology broker within 100 ly of Shinrarta Dezhra that is not on a planet and is less than 2,000 ls from the star? | Technology broker kind, distance limit, planetary filter, arrival distance |
+| S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
+
+## `find_commodity_markets`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| M1 | Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock? | Buying, minimum supply, sort by price, fresh data only |
+| M2 | Where is the best place to sell Platinum within 100 ly of Sol? I need a large pad and demand for at least 500. | Selling, minimum demand, pad size, sort by price |
+| M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
+
+## `find_ships_and_modules`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| P1 | Which is the nearest station to Sol that sells a Python Mk II? | Ship search; a ship name that Spansh spells differently |
+| P2 | Where is the nearest 5A frame shift drive to Deciat? | Module search by name, class and rating |
+| P3 | Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad? | Two modules at one station; pad size |
+
+## `find_bodies`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| B1 | Which landable bodies within 50 ly of Sol have at least 1% Polonium? | Material share on landable bodies |
+| B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
+| B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
+
+## `find_systems`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| Y1 | Which systems within 30 ly of Sol have a faction in Boom? | Faction state |
+| Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
+| Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |

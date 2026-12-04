@@ -27,7 +27,8 @@ All four must pass before work is called done. Do not use `go test -race`: it ne
 - Write paths with forward slashes and a drive letter: `C:/...`. Never use backslashes.
 - The Glob and Grep tools return paths with backslashes. Rewrite them with forward slashes before using them in a shell command.
 - To run a command in another folder, use `env -C <folder> <command>` or `git -C <folder> ...`. Do not rely on `cd` carrying over between commands.
-- A running `.exe` cannot be rebuilt or deleted, and it blocks removal of its worktree. After starting the server in a test or a check, make sure the process has exited.
+- A running `.exe` can block removal of its worktree. After starting the server in a test or a check, make sure the process has exited. `rm` and `go build -o` both succeed while the program is still running, so neither proves it has exited. This does: `tasklist //FI "IMAGENAME eq elite-mcp.exe"` prints `INFO: No tasks are running which match the specified criteria.`
+- Run `go build`, `go test` and fuzzing in the foreground with the Bash tool's timeout set to 600000 ms. They can take minutes here, and the default limit is two minutes. Never run them in the background.
 
 ## Engineering standards
 

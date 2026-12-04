@@ -1,6 +1,13 @@
 // Package mcptest connects test clients to the server. It is test support:
 // only test files import it.
 //
+// A test can connect a client session to a server in-process (Connect), or
+// start the server as a child process (Start) and talk to it over real stdio,
+// either through a client session (Process.Connect) or through a raw
+// JSON-RPC connection (Process.ConnectRaw) for requests the SDK's client
+// refuses to send. The child is the test binary re-run as the server
+// (ReRun) or a built program (Built).
+//
 // Every helper works on two protocol paths. The client's newest revision
 // sends server/discover and never initialize; an older revision sends
 // initialize. The server takes different branches for the two, so tests run
@@ -57,9 +64,12 @@ func EachPath(t *testing.T, f func(t *testing.T, p Path)) {
 	}
 }
 
+// clientInfo is how every helper's client names itself.
+var clientInfo = &mcp.Implementation{Name: "mcptest-client", Version: "v0.0.0"}
+
 // NewClient returns the client the helpers connect with.
 func NewClient() *mcp.Client {
-	return mcp.NewClient(&mcp.Implementation{Name: "mcptest-client", Version: "v0.0.0"}, nil)
+	return mcp.NewClient(clientInfo, nil)
 }
 
 // Connect connects a new client to server in-process on path p and returns

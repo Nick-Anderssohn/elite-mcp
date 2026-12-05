@@ -19,15 +19,18 @@ type built struct {
 	ReferenceSystem json.RawMessage            `json:"reference_system"`
 }
 
-// build normalises q, builds its request against the recorded value lists,
-// and returns it as JSON.
+// build passes q through search.Service on a clock stopped at builderNow,
+// builds the request the service's query makes against the recorded value
+// lists, and returns it as JSON.
 func build(t *testing.T, q search.StationQuery) built {
 	t.Helper()
-	n, err := q.Normalize()
-	if err != nil {
-		t.Fatal(err)
-	}
-	req, err := seededClient(t).stationSearch(context.Background(), n)
+	return buildAt(t, q, builderNow)
+}
+
+// buildAt is build on a clock stopped at now.
+func buildAt(t *testing.T, q search.StationQuery, now time.Time) built {
+	t.Helper()
+	req, err := seededClient(t).stationSearch(context.Background(), serviced(t, q, now))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,16 +215,143 @@ func TestFilterBuilders(t *testing.T) {
 	})
 }
 
-// TestStationSearchRejectsUnnormalisedQuery checks that a value with no
-// mapping is reported rather than written: Stations takes normalised queries
-// only, so this is a caller's bug, not a contract error.
+// buyTritium is a market query: Tritium to buy, at least 1000 in stock.
+func buyTritium() search.StationQuery {
+	return search.StationQuery{
+		ReferenceSystem: "Sol",
+		Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: 1000},
+	}
+}
+
+// sellGold is a market query: Gold to sell, at least 1000 in demand.
+func sellGold() search.StationQuery {
+	return search.StationQuery{
+		ReferenceSystem: "Sol",
+		Market:          &search.MarketFilter{Commodity: "Gold", Side: search.SideSell, MinQuantity: 1000},
+	}
+}
+
+// TestMarketFilterBuilders checks that each row of the market table is
+// built in exactly the shape verified against the live service, one subtest
+// per row. Each request is built from the query search.Service hands to the
+// source, so the market window is the service's own.
+func TestMarketFilterBuilders(t *testing.T) {
+	t.Run("MarketBuying", func(t *testing.T) {
+		sameJSON(t, build(t, buyTritium()).filter(t, "market"),
+			`[{"name":"Tritium","supply":{"comparison":"<=>","value":[1000,999999999]}}]`)
+
+		// The caller's spelling is resolved to Spansh's, and the minimum
+		// quantity defaults to 1, never 0.
+		q := buyTritium()
+		q.Market.Commodity, q.Market.MinQuantity = "  tritium ", 0
+		sameJSON(t, build(t, q).filter(t, "market"),
+			`[{"name":"Tritium","supply":{"comparison":"<=>","value":[1,999999999]}}]`)
+	})
+	t.Run("MarketSelling", func(t *testing.T) {
+		sameJSON(t, build(t, sellGold()).filter(t, "market"),
+			`[{"name":"Gold","demand":{"comparison":"<=>","value":[1000,999999999]}}]`)
+	})
+	t.Run("FreshnessWindow", func(t *testing.T) {
+		// The default age limit, 3 days, from 3 days before the clock to one
+		// day after it, in UTC.
+		sameJSON(t, build(t, buyTritium()).filter(t, "market_updated_at"),
+			`{"comparison":"<=>","value":["2026-12-01T23:25:00Z","2026-12-05T23:25:00Z"]}`)
+
+		q := sellGold()
+		q.MaxAgeDays = 7
+		sameJSON(t, build(t, q).filter(t, "market_updated_at"),
+			`{"comparison":"<=>","value":["2026-11-27T23:25:00Z","2026-12-05T23:25:00Z"]}`)
+
+		// A clock in another zone and between seconds: the window sent is
+		// in UTC, on whole seconds, and inside the one rows are checked
+		// against, so each end moves inward.
+		now := builderNow.Add(500 * time.Millisecond).In(time.FixedZone("UTC-8", -8*60*60))
+		sameJSON(t, buildAt(t, buyTritium(), now).filter(t, "market_updated_at"),
+			`{"comparison":"<=>","value":["2026-12-01T23:25:01Z","2026-12-05T23:25:00Z"]}`)
+
+		// The filters of a market search, and no others.
+		build(t, buyTritium()).onlyFilters(t, "market", "market_updated_at", "type")
+	})
+	t.Run("SortByPriceBuying", func(t *testing.T) {
+		// Price is the default sort with a market part: cheapest first.
+		sameJSON(t, build(t, buyTritium()).Sort,
+			`[{"market_buy_price":[{"name":"Tritium","direction":"asc"}]}]`)
+	})
+	t.Run("SortByPriceSelling", func(t *testing.T) {
+		// Best-paying first.
+		sameJSON(t, build(t, sellGold()).Sort,
+			`[{"market_sell_price":[{"name":"Gold","direction":"desc"}]}]`)
+	})
+	t.Run("SortByDistanceWithMarket", func(t *testing.T) {
+		for _, q := range []search.StationQuery{buyTritium(), sellGold()} {
+			q.Sort = search.SortDistance
+			sameJSON(t, build(t, q).Sort, `[{"distance":{"direction":"asc"}}]`)
+		}
+	})
+	t.Run("CommodityNames", func(t *testing.T) {
+		r := newReplay(t)
+		ctx := context.Background()
+		got, err := r.client.Names(ctx, search.VocabCommodity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, recordedList(t, fieldMarket)) {
+			t.Errorf("names = %q, want the recorded list's values", got)
+		}
+
+		// The list is kept: a second call sends nothing, and changing a
+		// returned slice does not change what is kept.
+		got[0] = "changed"
+		again, err := r.client.Names(ctx, search.VocabCommodity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again[0] == "changed" {
+			t.Error("changing a returned slice changed the kept list")
+		}
+		if n := r.srv.RequestsTo(fieldValuesPath + "market"); n != 1 {
+			t.Errorf("%d requests for the market list, want 1", n)
+		}
+
+		if _, err := r.client.Names(ctx, "ship"); err == nil {
+			t.Error("a vocabulary with no list gave names")
+		}
+	})
+}
+
+// TestStationSearchRejectsUnnormalisedQuery checks that a query the service
+// did not prepare is reported rather than written: Stations takes the
+// service's queries only, so this is a caller's bug, not a contract error.
 func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 	c := seededClient(t)
 	ctx := context.Background()
+
+	// market returns the service's query for buyTritium with its market
+	// part changed by change.
+	market := func(change func(*search.MarketFilter)) search.StationQuery {
+		q := serviced(t, buyTritium(), builderNow)
+		m := *q.Market
+		change(&m)
+		q.Market = &m
+		return q
+	}
+	// Normalised, but with no market window: it did not come from the
+	// service.
+	noWindow, err := buyTritium().Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	for name, q := range map[string]search.StationQuery{
 		"Location": {ReferenceSystem: "Sol", Sort: search.SortDistance, Location: "underwater"},
-		"Sort":     {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortPrice}, // no market part, so Normalize refuses it
-		"Service":  {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortDistance, Services: []search.StationService{"spa"}},
+		// A price sort with no market part: there is no price to sort by,
+		// and Normalize refuses it.
+		"PriceSortWithoutMarket": {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortPrice},
+		"Service":                {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortDistance, Services: []search.StationService{"spa"}},
+		"MarketWithoutWindow":    noWindow,
+		"Side":                   market(func(m *search.MarketFilter) { m.Side = "barter" }),
+		"MinQuantityZero":        market(func(m *search.MarketFilter) { m.MinQuantity = 0 }),
+		"UnresolvedCommodity":    market(func(m *search.MarketFilter) { m.Commodity = "tritium" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.stationSearch(ctx, q)

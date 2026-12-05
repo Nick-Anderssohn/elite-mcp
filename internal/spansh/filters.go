@@ -108,38 +108,88 @@ func (e namedEntry) MarshalJSON() ([]byte, error) {
 	}{e.name})
 }
 
-// sortKey is one sort key: {"<field>": {"direction": "asc"}}.
-type sortKey struct{ field, direction string }
+// quantityField is the part of a market entry that holds a quantity range.
+type quantityField string
+
+// The quantity fields of a market entry.
+const (
+	quantitySupply quantityField = "supply" // units the station has to sell
+	quantityDemand quantityField = "demand" // units the station will buy
+)
+
+// quantityCeiling is the top of every quantity range: more than any station
+// trades, so a range up to it has no upper limit in practice.
+const quantityCeiling = 999999999
+
+// marketEntry is one entry of the market filter:
+// {"name": "<commodity>", "supply": {range}}, or the same with "demand".
+// The commodity is a plain string here, unlike a services entry's name.
+type marketEntry struct {
+	commodity string
+	field     quantityField
+	quantity  rangeFilter[float64]
+}
+
+// tradesAtLeast builds a market filter with one entry: a station must list
+// commodity with at least min units in field. Two entries would mean both
+// commodities, at the same station.
+func tradesAtLeast(commodity string, field quantityField, min int) []marketEntry {
+	return []marketEntry{{commodity: commodity, field: field, quantity: *between(float64(min), quantityCeiling)}}
+}
+
+func (e marketEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{"name": e.commodity, string(e.field): e.quantity})
+}
+
+// sortKey is one sort key, in one of two shapes. By a field:
+// {"<field>": {"direction": "asc"}}. By a field of one commodity's market
+// entry, such as its price:
+// {"<field>": [{"name": "<commodity>", "direction": "asc"}]}.
+type sortKey struct {
+	field, direction string
+	commodity        string
+	perCommodity     bool
+}
+
+// byField builds a sort by a field.
+func byField(field, direction string) sortKey {
+	return sortKey{field: field, direction: direction}
+}
+
+// byCommodity builds a sort by a field of commodity's market entry.
+func byCommodity(field, direction, commodity string) sortKey {
+	return sortKey{field: field, direction: direction, commodity: commodity, perCommodity: true}
+}
 
 func (k sortKey) MarshalJSON() ([]byte, error) {
-	field, err := json.Marshal(k.field)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := json.Marshal(struct {
+	type direction struct {
 		Direction string `json:"direction"`
-	}{k.direction})
-	if err != nil {
-		return nil, err
 	}
-	out := append([]byte{'{'}, field...)
-	out = append(out, ':')
-	out = append(out, dir...)
-	return append(out, '}'), nil
+	type named struct {
+		Name      string `json:"name"`
+		Direction string `json:"direction"`
+	}
+	var value any = direction{k.direction}
+	if k.perCommodity {
+		value = []named{{k.commodity, k.direction}}
+	}
+	return json.Marshal(map[string]any{k.field: value})
 }
 
 // stationFilters is the filters object of a station search. Each field is
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance          *distanceFilter       `json:"distance,omitempty"`
-	Services          []namedEntry          `json:"services,omitempty"`
-	MaterialTrader    *groupFilter          `json:"material_trader,omitempty"`
-	TechnologyBroker  *groupFilter          `json:"technology_broker,omitempty"`
-	HasLargePad       *boolFilter           `json:"has_large_pad,omitempty"`
-	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
-	IsPlanetary       *boolFilter           `json:"is_planetary,omitempty"`
-	Type              *groupFilter          `json:"type"`
+	Distance          *distanceFilter         `json:"distance,omitempty"`
+	Services          []namedEntry            `json:"services,omitempty"`
+	MaterialTrader    *groupFilter            `json:"material_trader,omitempty"`
+	TechnologyBroker  *groupFilter            `json:"technology_broker,omitempty"`
+	HasLargePad       *boolFilter             `json:"has_large_pad,omitempty"`
+	DistanceToArrival *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
+	IsPlanetary       *boolFilter             `json:"is_planetary,omitempty"`
+	Market            []marketEntry           `json:"market,omitempty"`
+	MarketUpdatedAt   *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
+	Type              *groupFilter            `json:"type"`
 }
 
 // stationSearch is the body of a station search request.

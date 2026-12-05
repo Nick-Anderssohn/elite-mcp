@@ -1,6 +1,6 @@
 {
   "recorded_at": "2026-12-04T23:25:00Z",
-  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 23:24 and 23:26 UTC, then trimmed: at most three records per answer, and each station row keeps only the fields this package reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). One station name a player chose was replaced with 'Example Outpost'. No fleet carrier record is in the set. requests/stations holds the golden bodies the adapter builds. requests/raw holds bodies sent by hand to record the negative cases; the adapter never builds them: services_wrong_shape gave responses/stations/services_filter_ignored.json, unknown_sort gave responses/stations/unknown_sort_unordered.json, mega_ships gave responses/stations/no_pad_counts.json, and unknown_reference gave responses/errors/invalid_request.json (HTTP 400). Files edited or written by hand: responses/stations/large_market_id.json is raw_trader.json with the first row's market_id and id edited to 18446744073709551557, above 2^53, because real station ids are smaller; responses/stations/no_results_key.json is empty_results.json with its results key removed by hand, the shape the reference project reported for an empty result; each responses/field_values/*_without_*.json is the recorded list with the one value its name says removed by hand.",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 23:24 and 23:26 UTC, then trimmed: at most three records per answer, and each station row keeps only the fields this package reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). One station name a player chose was replaced with 'Example Outpost'. No fleet carrier record is in the set. requests/stations holds the golden bodies the adapter builds. requests/raw holds bodies sent by hand to record the negative cases; the adapter never builds them: services_wrong_shape gave responses/stations/services_filter_ignored.json, unknown_sort gave responses/stations/unknown_sort_unordered.json, mega_ships gave responses/stations/no_pad_counts.json, and unknown_reference gave responses/errors/invalid_request.json (HTTP 400). Files edited or written by hand: responses/stations/large_market_id.json is raw_trader.json with the first row's market_id and id edited to 18446744073709551557, above 2^53, because real station ids are smaller; responses/stations/no_results_key.json is empty_results.json with its results key removed by hand, the shape the reference project reported for an empty result; each responses/field_values/*_without_*.json is the recorded list with the one value its name says removed by hand. The commodity list, responses/field_values/market.json, was recorded at 00:53 UTC on 2026-12-05 and trimmed: its values (411 names) are complete, and its min_max keeps only the entry for Tritium.",
   "routes": [
     {
       "method": "GET",
@@ -27,6 +27,11 @@
       "method": "GET",
       "path": "/api/stations/field_values/technology_broker",
       "answers": [{"file": "responses/field_values/technology_broker.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/field_values/market.json"}]
     },
     {
       "method": "POST",

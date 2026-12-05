@@ -67,9 +67,47 @@ var locationRules = map[search.StationLocation]locationRule{
 	search.LocationPlanetary: {filter: true, planetary: true},
 }
 
-// sortKeys maps each station sort to Spansh's sort key.
-var sortKeys = map[search.StationSort]sortKey{
-	search.SortDistance: {field: "distance", direction: "asc"},
+// sortChoice is a station sort together with the trade side of the query's
+// market part. side is empty for a query with no market part.
+type sortChoice struct {
+	sort search.StationSort
+	side search.TradeSide
+}
+
+// sortRule is how one sort choice is written: by a field, or, when
+// perCommodity is set, by a field of the query's commodity.
+type sortRule struct {
+	field, direction string
+	perCommodity     bool
+}
+
+// key returns the sort key for r; commodity is the query's commodity, used
+// only when r is per commodity.
+func (r sortRule) key(commodity string) sortKey {
+	if r.perCommodity {
+		return byCommodity(r.field, r.direction, commodity)
+	}
+	return byField(r.field, r.direction)
+}
+
+// sortRules maps each sort choice the domain allows to Spansh's sort. It is
+// the one sort table. A price sort depends on the side: the cheapest first
+// when buying, the best-paying first when selling. There is no price sort
+// without a market part.
+var sortRules = map[sortChoice]sortRule{
+	{search.SortDistance, ""}:              {field: "distance", direction: "asc"},
+	{search.SortDistance, search.SideBuy}:  {field: "distance", direction: "asc"},
+	{search.SortDistance, search.SideSell}: {field: "distance", direction: "asc"},
+	{search.SortPrice, search.SideBuy}:     {field: "market_buy_price", direction: "asc", perCommodity: true},
+	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
+}
+
+// quantityFields maps each trade side to the part of a market entry its
+// minimum quantity limits: the station's supply when the player buys, its
+// demand when the player sells.
+var quantityFields = map[search.TradeSide]quantityField{
+	search.SideBuy:  quantitySupply,
+	search.SideSell: quantityDemand,
 }
 
 // vocabFields is the value list that holds each open vocabulary's names.

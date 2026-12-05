@@ -831,6 +831,56 @@ func TestServiceTrimsBodies(t *testing.T) {
 			t.Errorf("Rings, RingsOmitted = %+v, %d, want %+v, 1", got.Rings, got.RingsOmitted, want)
 		}
 	})
+	t.Run("a material the source lists twice is kept once", func(t *testing.T) {
+		b := body()
+		b.Materials = []search.MaterialShare{{Name: "Polonium", Percent: 1.2}, {Name: "Iron", Percent: 18.2}, {Name: "Polonium", Percent: 1.2}}
+		got := trimmed(t, search.BodyQuery{Materials: []search.MaterialFilter{{Name: "polonium"}}}, b)
+		want := []search.MaterialShare{{Name: "Polonium", Percent: 1.2}}
+		if !reflect.DeepEqual(got.Materials, want) {
+			t.Errorf("Materials = %+v, want %+v", got.Materials, want)
+		}
+	})
+	t.Run("a hotspot's ring of an asked type takes no second typed ring", func(t *testing.T) {
+		// Ring C is the Painite ring and is metallic, so the next slot
+		// goes to ring A, first in the source's order, not to ring B, the
+		// first metallic ring.
+		got := trimmed(t, search.BodyQuery{
+			Hotspots:  []search.HotspotFilter{{Mineral: "Painite"}},
+			RingTypes: []search.RingType{search.RingMetallic},
+		}, body(
+			ring("A Ring", search.RingIcy, "Painite", 1),
+			ring("B Ring", search.RingMetallic),
+			ring("C Ring", search.RingMetallic, "Painite", 2),
+		))
+		want := []search.Ring{ring("A Ring", search.RingIcy, "Painite", 1), ring("C Ring", search.RingMetallic, "Painite", 2)}
+		if !reflect.DeepEqual(got.Rings, want) || got.RingsOmitted != 1 {
+			t.Errorf("Rings, RingsOmitted = %+v, %d, want %+v, 1", got.Rings, got.RingsOmitted, want)
+		}
+	})
+	t.Run("two hotspot filters with one best ring take it once", func(t *testing.T) {
+		got := trimmed(t, search.BodyQuery{Hotspots: []search.HotspotFilter{{Mineral: "Painite"}, {Mineral: "Platinum"}}}, body(
+			ring("A Ring", search.RingIcy, "Painite", 3, "Platinum", 3),
+			ring("B Ring", search.RingIcy, "Painite", 1),
+		))
+		want := []search.Ring{ring("A Ring", search.RingIcy, "Painite", 3, "Platinum", 3), ring("B Ring", search.RingIcy, "Painite", 1)}
+		if !reflect.DeepEqual(got.Rings, want) || got.RingsOmitted != 0 {
+			t.Errorf("Rings, RingsOmitted = %+v, %d, want %+v, 0", got.Rings, got.RingsOmitted, want)
+		}
+	})
+	t.Run("hotspot rings filling every slot leave the typed ring out", func(t *testing.T) {
+		got := trimmed(t, search.BodyQuery{
+			Hotspots:  []search.HotspotFilter{{Mineral: "Painite"}, {Mineral: "Platinum"}},
+			RingTypes: []search.RingType{search.RingRocky},
+		}, body(
+			ring("A Ring", search.RingIcy, "Painite", 1),
+			ring("B Ring", search.RingIcy, "Platinum", 1),
+			ring("C Ring", search.RingRocky),
+		))
+		want := []search.Ring{ring("A Ring", search.RingIcy, "Painite", 1), ring("B Ring", search.RingIcy, "Platinum", 1)}
+		if !reflect.DeepEqual(got.Rings, want) || got.RingsOmitted != 1 {
+			t.Errorf("Rings, RingsOmitted = %+v, %d, want %+v, 1", got.Rings, got.RingsOmitted, want)
+		}
+	})
 	t.Run("every hotspot filter keeps its ring at the most", func(t *testing.T) {
 		var hotspots []search.HotspotFilter
 		var rings []search.Ring

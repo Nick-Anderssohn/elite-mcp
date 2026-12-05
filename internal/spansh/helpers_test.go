@@ -249,6 +249,14 @@ func (s *querySource) Systems(_ context.Context, q search.SystemQuery) (search.S
 	return search.SystemPage{}, nil
 }
 
+// Stars answers with no rows.
+//
+// TODO(cycle 8, spansh slice): keep the query, as Stations, Bodies and
+// Systems do, when the star request builder needs it.
+func (s *querySource) Stars(context.Context, search.StarQuery) (search.StarPage, error) {
+	return search.StarPage{}, nil
+}
+
 // recordedSource is a querySource whose names are the recorded lists.
 func recordedSource(t testing.TB) *querySource {
 	t.Helper()

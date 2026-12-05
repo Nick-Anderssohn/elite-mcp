@@ -334,6 +334,42 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	return n, nil
 }
 
+// Normalize applies defaults and rejects invalid input. It returns a copy and
+// never changes q or anything q holds: Kinds is copied.
+//
+// Defaults: the reference system's surrounding spaces are removed; a Limit of
+// 0 is DefaultLimit. A kind given twice is asked for once, at its first
+// place.
+//
+// Rejected: an empty reference system; a negative, NaN or infinite distance
+// or arrival limit; a kind outside AllStarKinds; a negative page; a limit
+// outside 0 to MaxLimit.
+//
+// The first problem found is returned as an *InvalidQueryError.
+func (q StarQuery) Normalize() (StarQuery, error) {
+	n := q
+
+	n.ReferenceSystem = strings.TrimSpace(q.ReferenceSystem)
+	if n.ReferenceSystem == "" {
+		return StarQuery{}, invalid("ReferenceSystem", ProblemMissing, q.ReferenceSystem)
+	}
+	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
+		return StarQuery{}, err
+	}
+	if err := checkRange("MaxArrivalLS", q.MaxArrivalLS); err != nil {
+		return StarQuery{}, err
+	}
+
+	var err error
+	if n.Kinds, err = uniqueInSet("Kinds", q.Kinds, AllStarKinds()); err != nil {
+		return StarQuery{}, err
+	}
+	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
+		return StarQuery{}, err
+	}
+	return n, nil
+}
+
 // normalizeMaterials returns a normalised copy of fs, nil for none. Its
 // errors name the fields Materials, Materials.Name and Materials.MinPercent.
 func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {

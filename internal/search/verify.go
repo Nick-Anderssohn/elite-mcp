@@ -162,6 +162,40 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	return ""
 }
 
+// VerifyStars reports whether every row satisfies the query and the rows are
+// in order of distance. q must be normalised. A breach is a
+// *SourceContractError naming the first row that broke the query; it proves
+// the source ignored part of the request. That every row is a star at all is
+// the source's to check: a Star has no type to check here.
+func VerifyStars(q StarQuery, p StarPage) error {
+	if len(p.Stars) > q.Limit {
+		return breach("%d rows on a page of at most %d", len(p.Stars), q.Limit)
+	}
+	for i, s := range p.Stars {
+		if why := verifyStar(q, s); why != "" {
+			return breach("row %d (star %d, %q): %s", i, s.ID, s.Name, why)
+		}
+	}
+	return verifyDistanceOrder(p.Stars, func(s Star) float64 { return s.DistanceLY })
+}
+
+// verifyStar returns why s does not satisfy q, or "" when it does.
+func verifyStar(q StarQuery, s Star) string {
+	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
+		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
+	}
+	if len(q.Kinds) > 0 && !slices.Contains(q.Kinds, s.Kind) {
+		return fmt.Sprintf("kind %q (subtype %q) is not one of %v", s.Kind, s.Subtype, q.Kinds)
+	}
+	if q.MainStarOnly && !s.MainStar {
+		return "is not the main star of its system, and only main stars were asked for"
+	}
+	if q.MaxArrivalLS > 0 && !atMost(s.ArrivalLS, q.MaxArrivalLS) {
+		return fmt.Sprintf("arrival distance %g ls is beyond the limit of %g ls", s.ArrivalLS, q.MaxArrivalLS)
+	}
+	return ""
+}
+
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, and a query with a market
 // part, ships or modules must carry its freshness window. A breach is a

@@ -39,6 +39,13 @@ type Source interface {
 	// every faction and every Power the source lists for the system, with
 	// allegiance, security and Power state as the domain's values.
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
+	// Stars runs a normalised star query whose ReferenceSystem is the
+	// canonical name. It returns stars only, nearest first, with Total and
+	// TotalIsCapped; Service fills in Reference, Page and Limit. Each row's
+	// Kind is the domain's value for the source's subtype, empty when the
+	// domain does not know it. The source answers for every row being a
+	// star: the domain's Star has no type to check.
+	Stars(ctx context.Context, q StarQuery) (StarPage, error)
 	// Names returns every name in the source's list for v, in the source's
 	// own spelling. The caller may change the slice.
 	Names(ctx context.Context, v OpenVocabulary) ([]string, error)
@@ -170,6 +177,33 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	}
 	// Rows are trimmed only after the whole of every row passed verification.
 	p.Systems = n.trimSystems(p.Systems)
+	return p, nil
+}
+
+// Stars runs a star search: it normalises q, resolves the reference system to
+// its canonical name, runs the search through the source and verifies the
+// result. A star query has no open names, and a star row has no list to
+// trim. Rows reach the caller only when they pass verification; on any error
+// the page is empty.
+func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return StarPage{}, err
+	}
+	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	if err != nil {
+		return StarPage{}, err
+	}
+	n.ReferenceSystem = ref.Name
+
+	p, err := s.src.Stars(ctx, n)
+	if err != nil {
+		return StarPage{}, err
+	}
+	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
+	if err := VerifyStars(n, p); err != nil {
+		return StarPage{}, err
+	}
 	return p, nil
 }
 

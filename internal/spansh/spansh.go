@@ -229,6 +229,15 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 	return decodeSystemSearch(raw)
 }
 
+// Stars is a stub that keeps Client a search.Source until the star search is
+// built.
+//
+// TODO(cycle 8, spansh slice): replace this stub with the star search:
+// request building, the kind mapping, the body type value list and decoding.
+func (c *Client) Stars(context.Context, search.StarQuery) (search.StarPage, error) {
+	return search.StarPage{}, fmt.Errorf("spansh: the star search is not built yet")
+}
+
 // systemSearch builds the request for q. This is the one place the system
 // filter table is applied. A faction state or Power the service resolves that
 // is not in Spansh's list is the caller's bug, not a contract error: neither

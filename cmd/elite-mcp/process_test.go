@@ -30,8 +30,8 @@ func callContext(t *testing.T) context.Context {
 	return ctx
 }
 
-// asIfRecordedEarlier is how much earlier than its manifest says a market
-// scenario's set is served. Re-based, the set's rows keep their ages, so the
+// asIfRecordedEarlier is how much earlier than its manifest says a market,
+// ship or module scenario's set is served. Re-based, the set's rows keep their ages, so the
 // answer is the same as with the set served as it is; served as recorded, a
 // year-old row is outside every freshness window. So a child-process test of
 // a market search fails at once if re-basing stops working, instead of days
@@ -41,8 +41,8 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // TestProcess runs the server as a child process over real stdio, on both
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
-// call a tool put the replay server, serving scenario S1's or M1's recorded
-// set, behind the program in place of Spansh.
+// call a tool put the replay server, serving scenario S1's, M1's or P2's
+// recorded set, behind the program in place of Spansh.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -155,6 +155,24 @@ func TestProcess(t *testing.T) {
 		// answer passes verification only because the set is re-based.
 		t.Run("find_commodity_markets_answers", func(t *testing.T) {
 			sc := scenarioByID(t, "M1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The outfitting window is cut from the child's real clock, so, as
+		// for the market search, the answer passes verification only
+		// because the set is re-based.
+		t.Run("find_ships_and_modules_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "P2")
 			srv := replayScenario(t, sc, asIfRecordedEarlier)
 			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
 			cs := proc.Connect(p)

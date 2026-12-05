@@ -167,19 +167,9 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		}
 		n.Hotspots = mergeHotspots(n.Hotspots)
 	}
-	if len(n.Subtypes) > 0 {
-		names, err := s.resolveNames(ctx, VocabBodySubtype, n.Subtypes)
-		if err != nil {
-			return err
-		}
-		n.Subtypes = nil
-		for _, name := range names {
-			if !slices.Contains(n.Subtypes, name) {
-				n.Subtypes = append(n.Subtypes, name)
-			}
-		}
-	}
-	return nil
+	var err error
+	n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes)
+	return err
 }
 
 // trimBodies returns rows with each row cut to what q asked about: its
@@ -293,17 +283,9 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 		}
 		n.Market.Commodity = names[0]
 	}
-	if len(n.Ships) > 0 {
-		names, err := s.resolveNames(ctx, VocabShip, n.Ships)
-		if err != nil {
-			return err
-		}
-		n.Ships = nil
-		for _, name := range names {
-			if !slices.Contains(n.Ships, name) {
-				n.Ships = append(n.Ships, name)
-			}
-		}
+	var err error
+	if n.Ships, err = s.resolveDistinct(ctx, VocabShip, n.Ships); err != nil {
+		return err
 	}
 	if len(n.Modules) > 0 {
 		given := make([]string, len(n.Modules))
@@ -430,6 +412,26 @@ func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []st
 			return nil, &UnknownNameError{Vocabulary: v, Name: g, Suggestions: suggestions}
 		}
 		out[i] = match
+	}
+	return out, nil
+}
+
+// resolveDistinct returns the source's own spelling of each of given in its
+// list for v, as resolveNames does, with names that resolve to one kept once,
+// at the first place. It fetches no list and returns nil when given is empty.
+func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
+	if len(given) == 0 {
+		return nil, nil
+	}
+	names, err := s.resolveNames(ctx, v, given)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, name := range names {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
 	}
 	return out, nil
 }

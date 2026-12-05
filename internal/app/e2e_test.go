@@ -20,9 +20,10 @@ import (
 
 // The paths of the Spansh requests the tests count.
 const (
-	systemsPath    = "/api/search/systems"
-	searchPath     = "/api/stations/search"
-	marketListPath = "/api/stations/field_values/market"
+	systemsPath      = "/api/search/systems"
+	searchPath       = "/api/stations/search"
+	marketListPath   = "/api/stations/field_values/market"
+	stationNamesPath = "/api/stations/field_values/name"
 )
 
 // acceptanceQuestions is the owner's list of questions, relative to this
@@ -250,6 +251,43 @@ func TestUnknownCommodityEndToEnd(t *testing.T) {
 	})
 }
 
+// TestUnknownStationNameEndToEnd checks that a station name no station has
+// is an error result that says "station" and names the stations Spansh's
+// lookup offered, best first and at most search.MaxSuggestions of them,
+// after one lookup and with no search sent.
+func TestUnknownStationNameEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_stations", map[string]any{
+			"reference_system": "Sol",
+			"station_name":     "Jameson",
+		}))
+		// The lookup's first five names, in its order; its sixth is left out.
+		want := `No station is named "Jameson". The closest names Spansh lists are: ` +
+			`"Example Base", "Jameson Memorial", "Example Boot Camp", "Example Haven", "Example Dock". `
+		if !strings.HasPrefix(text, want) {
+			t.Errorf("the error does not start %q: %s", want, text)
+		}
+		if strings.Contains(text, "Example Port") {
+			t.Errorf("the error names more than %d stations: %s", search.MaxSuggestions, text)
+		}
+		if !strings.Contains(text, "call again with that name") {
+			t.Errorf("the error does not say to call again with a listed name: %s", text)
+		}
+		if n := srv.RequestsTo(stationNamesPath); n != 1 {
+			t.Errorf("the station name lookup was sent %d times, want 1", n)
+		}
+		if n := srv.RequestsTo(searchPath); n != 0 {
+			t.Errorf("%d station searches were sent, want none", n)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
 // TestIgnoredFilterEndToEnd serves a recorded answer in which Spansh ignored
 // the services filter. The rows must not reach the model: the call is an
 // error result with no rows, and the breach goes to the log for the owner.
@@ -465,6 +503,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_unknown_ring_type", bodiesTool, bodies(map[string]any{"ring_types": []string{"golden"}})},
 		{"bodies_zero_gravity", bodiesTool, bodies(map[string]any{"max_gravity_g": 0})},
 		{"bodies_large_pad_only", bodiesTool, bodies(map[string]any{"large_pad_only": true})},
+		{"bodies_volcanism_empty_name", bodiesTool, bodies(map[string]any{"volcanism": []string{""}})},
+		{"bodies_volcanism_blank_name", bodiesTool, bodies(map[string]any{"volcanism": []string{"Water Geysers", "  "}})},
+		{"bodies_volcanism_not_a_list", bodiesTool, bodies(map[string]any{"volcanism": "Water Geysers"})},
+		{"bodies_atmospheres_empty_name", bodiesTool, bodies(map[string]any{"atmospheres": []string{""}})},
+		{"bodies_atmospheres_blank_name", bodiesTool, bodies(map[string]any{"atmospheres": []string{"No atmosphere", " "}})},
+		{"bodies_atmospheres_not_strings", bodiesTool, bodies(map[string]any{"atmospheres": []any{1}})},
+		{"bodies_reference_system_only_not_a_boolean", bodiesTool, bodies(map[string]any{"reference_system_only": "yes"})},
+		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
 		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},

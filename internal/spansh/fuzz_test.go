@@ -153,7 +153,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

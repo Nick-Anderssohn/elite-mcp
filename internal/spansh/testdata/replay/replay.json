@@ -1,6 +1,6 @@
 {
   "recorded_at": "2026-12-04T23:25:00Z",
-  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 23:24 and 23:26 UTC, then trimmed: at most three records per answer, and each station row keeps only the fields this package reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). One station name a player chose was replaced with 'Example Outpost'. No fleet carrier record is in the set. requests/stations holds the golden bodies the adapter builds. requests/raw holds bodies sent by hand to record the negative cases; the adapter never builds them: services_wrong_shape gave responses/stations/services_filter_ignored.json, unknown_sort gave responses/stations/unknown_sort_unordered.json, mega_ships gave responses/stations/no_pad_counts.json, and unknown_reference gave responses/errors/invalid_request.json (HTTP 400). Files edited or written by hand: responses/stations/large_market_id.json is raw_trader.json with the first row's market_id and id edited to 18446744073709551557, above 2^53, because real station ids are smaller; responses/stations/no_results_key.json is empty_results.json with its results key removed by hand, the shape the reference project reported for an empty result; each responses/field_values/*_without_*.json is the recorded list with the one value its name says removed by hand. The commodity list, responses/field_values/market.json, was recorded at 00:53 UTC on 2026-12-05 and trimmed: its values (411 names) are complete, and its min_max keeps only the entry for Tritium.",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 23:24 and 23:26 UTC, then trimmed: at most three records per answer, and each station row keeps only the fields this package reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). One station name a player chose was replaced with 'Example Outpost'. No fleet carrier record is in the set. requests/stations holds the golden bodies the adapter builds. requests/raw holds bodies sent by hand to record the negative cases; the adapter never builds them: services_wrong_shape gave responses/stations/services_filter_ignored.json, unknown_sort gave responses/stations/unknown_sort_unordered.json, mega_ships gave responses/stations/no_pad_counts.json, and unknown_reference gave responses/errors/invalid_request.json (HTTP 400). Files edited or written by hand: responses/stations/large_market_id.json is raw_trader.json with the first row's market_id and id edited to 18446744073709551557, above 2^53, because real station ids are smaller; responses/stations/no_results_key.json is empty_results.json with its results key removed by hand, the shape the reference project reported for an empty result; each responses/field_values/*_without_*.json is the recorded list with the one value its name says removed by hand. The commodity list, responses/field_values/market.json, was recorded at 00:53 UTC on 2026-12-05 and trimmed: its values (411 names) are complete, and its min_max keeps only the entry for Tritium. The market searches were recorded at 00:57 UTC on 2026-12-05, each body built by the adapter from the query search.Service gave it on the real clock, so the window in each golden body is the one sent. recorded_at was left at 23:25 on 2026-12-04, which the replay tests use as their clock: every row of the three market answers has its market_updated_at at least an hour inside the window cut from it, 2026-12-01T23:25:00Z to 2026-12-05T23:25:00Z (the oldest is 2026-12-03T02:22:48Z). Each market row is trimmed like the others and its market list is cut to the commodity searched for and two other entries. Two station names that players chose, in a colonised system of the sell_gold answer, were replaced with 'Example Starport' and 'Example Fortress'. requests/raw/market_without_window.json is the buy_tritium body with its market_updated_at filter removed; it gave responses/stations/market_window_ignored.json, whose rows are months old, the answer Spansh gives when the window is missing. buy_tritium_by_distance's answer is out of price order, and stands for a price sort Spansh ignored.",
   "routes": [
     {
       "method": "GET",
@@ -86,6 +86,24 @@
       "path": "/api/stations/search",
       "body": "requests/stations/within_200.json",
       "answers": [{"file": "responses/stations/capped_count.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/buy_tritium.json",
+      "answers": [{"file": "responses/stations/buy_tritium.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/buy_tritium_by_distance.json",
+      "answers": [{"file": "responses/stations/buy_tritium_by_distance.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/sell_gold.json",
+      "answers": [{"file": "responses/stations/sell_gold.json"}]
     }
   ]
 }

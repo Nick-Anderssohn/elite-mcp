@@ -1,0 +1,380 @@
+{
+  "count": 226,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3228992256,
+      "id": "3228992256",
+      "name": "Tsunenaga Port",
+      "type": "Coriolis Starport",
+      "system_name": "LHS 200",
+      "system_id64": 358730437330,
+      "distance": 28.406284378417,
+      "distance_to_arrival": 650.285274,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 13,
+      "small_pads": 10,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "material_trader": "Raw",
+      "primary_economy": "Refinery",
+      "updated_at": "2026-12-04T20:27:59Z",
+      "market_updated_at": "2026-12-04T20:27:59Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 668139,
+          "sell_price": 3439,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 2938,
+          "sell_price": 66890,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 39217,
+          "sell_price": 1664,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 4311383811,
+      "id": "4311383811",
+      "name": "Example Starport",
+      "type": "Coriolis Starport",
+      "system_name": "Core Sys Sector DB-O a6-2",
+      "system_id64": 40551470484320,
+      "distance": 38.5944584955211,
+      "distance_to_arrival": 279.048482,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 7,
+      "medium_pads": 13,
+      "small_pads": 10,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T18:45:21Z",
+      "market_updated_at": "2026-12-04T18:45:21Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 98513,
+          "sell_price": 1922,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 73038,
+          "sell_price": 56526,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 272,
+          "sell_price": 6684,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 4215325443,
+      "id": "4215325443",
+      "name": "Example Fortress",
+      "type": "Coriolis Starport",
+      "system_name": "Core Sys Sector DB-O a6-2",
+      "system_id64": 40551470484320,
+      "distance": 38.5944584955211,
+      "distance_to_arrival": 3288.937268,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 12,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T18:52:23Z",
+      "market_updated_at": "2026-12-04T18:52:23Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 132583,
+          "sell_price": 1922,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 98299,
+          "sell_price": 56526,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 366,
+          "sell_price": 6684,
+          "supply": 0
+        }
+      ]
+    }
+  ]
+}

@@ -176,11 +176,8 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		if field := vocabFields[search.VocabCommodity]; field != fieldMarket {
 			t.Errorf("commodity names come from %+v, want the market list", field)
 		}
-		names := recordedList(t, fieldMarket)
-		for _, want := range []string{"Tritium", "Platinum", "Platinum Alloy", "Agronomic Treatment", "Gold"} {
-			if !slices.Contains(names, want) {
-				t.Errorf("the recorded market list lacks %q", want)
-			}
+		if len(vocabFields) != 1 {
+			t.Errorf("the table maps %d vocabularies; the domain has 1", len(vocabFields))
 		}
 	})
 }

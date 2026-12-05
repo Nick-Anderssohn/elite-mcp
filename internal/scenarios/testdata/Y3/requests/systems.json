@@ -1,0 +1,23 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 40
+    },
+    "controlling_power": {
+      "value": [
+        "Jerome Archer"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

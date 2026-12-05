@@ -1,16 +1,19 @@
 package spansh
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Spansh ignores a filter whose shape it does not understand and answers 200
 // with the unfiltered list, so a wrong shape never shows up as an error. Each
 // kind of filter therefore has one type here, with unexported fields and its
 // own MarshalJSON, and one builder. Nothing else can produce a filter, and
-// none of these can be written in any shape but the verified one. A number
-// range, in particular, always carries its comparison: without it Spansh
-// reads the two numbers as an exact-value match.
+// none of these can be written in any shape but the verified one. A range,
+// in particular, always carries its comparison: without it Spansh reads the
+// two values as an exact-value match.
 
-// rangeComparison is the comparison every number range carries.
+// rangeComparison is the comparison every range carries.
 const rangeComparison = "<=>"
 
 // distanceFilter is the distance from the reference system:
@@ -53,18 +56,35 @@ func (f boolFilter) MarshalJSON() ([]byte, error) {
 	}{f.value})
 }
 
-// rangeFilter matches a number between two bounds, inclusive:
-// {"comparison": "<=>", "value": [min, max]}.
-type rangeFilter struct{ min, max float64 }
+// rangeBound is what a range's bounds can be: numbers, or times.
+type rangeBound interface{ float64 | rangeTime }
 
-// between builds a number range from min to max.
-func between(min, max float64) *rangeFilter { return &rangeFilter{min: min, max: max} }
+// rangeTime is a time as a range bound. It is written in UTC to the second,
+// as Spansh writes every timestamp: "2006-01-02T15:04:05Z".
+type rangeTime time.Time
 
-func (f rangeFilter) MarshalJSON() ([]byte, error) {
+// spanshTimeLayout is how Spansh writes a time.
+const spanshTimeLayout = "2006-01-02T15:04:05Z"
+
+func (t rangeTime) MarshalJSON() ([]byte, error) {
+	return json.Marshal(time.Time(t).UTC().Format(spanshTimeLayout))
+}
+
+// rangeFilter matches a number or a time between two bounds, inclusive:
+// {"comparison": "<=>", "value": [min, max]}. It is the one range there is,
+// for numbers and times alike, and it always carries its comparison.
+type rangeFilter[T rangeBound] struct{ min, max T }
+
+// between builds a range from min to max.
+func between[T rangeBound](min, max T) *rangeFilter[T] {
+	return &rangeFilter[T]{min: min, max: max}
+}
+
+func (f rangeFilter[T]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Comparison string     `json:"comparison"`
-		Value      [2]float64 `json:"value"`
-	}{rangeComparison, [2]float64{f.min, f.max}})
+		Comparison string `json:"comparison"`
+		Value      [2]T   `json:"value"`
+	}{rangeComparison, [2]T{f.min, f.max}})
 }
 
 // namedEntry is one entry of a combined field such as services:
@@ -112,14 +132,14 @@ func (k sortKey) MarshalJSON() ([]byte, error) {
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance          *distanceFilter `json:"distance,omitempty"`
-	Services          []namedEntry    `json:"services,omitempty"`
-	MaterialTrader    *groupFilter    `json:"material_trader,omitempty"`
-	TechnologyBroker  *groupFilter    `json:"technology_broker,omitempty"`
-	HasLargePad       *boolFilter     `json:"has_large_pad,omitempty"`
-	DistanceToArrival *rangeFilter    `json:"distance_to_arrival,omitempty"`
-	IsPlanetary       *boolFilter     `json:"is_planetary,omitempty"`
-	Type              *groupFilter    `json:"type"`
+	Distance          *distanceFilter       `json:"distance,omitempty"`
+	Services          []namedEntry          `json:"services,omitempty"`
+	MaterialTrader    *groupFilter          `json:"material_trader,omitempty"`
+	TechnologyBroker  *groupFilter          `json:"technology_broker,omitempty"`
+	HasLargePad       *boolFilter           `json:"has_large_pad,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	IsPlanetary       *boolFilter           `json:"is_planetary,omitempty"`
+	Type              *groupFilter          `json:"type"`
 }
 
 // stationSearch is the body of a station search request.

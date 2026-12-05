@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 )
@@ -168,7 +169,12 @@ func TestFilterBuilders(t *testing.T) {
 		build(t, base).onlyFilters(t, "type")
 	})
 	t.Run("RangeAlwaysCarriesComparison", func(t *testing.T) {
-		for _, f := range []any{between(0, 5000), rangeFilter{}, &rangeFilter{}} {
+		from := rangeTime(time.Date(2026, 12, 1, 23, 25, 0, 0, time.UTC))
+		to := rangeTime(time.Date(2026, 12, 5, 23, 25, 0, 0, time.UTC))
+		for _, f := range []any{
+			between[float64](0, 5000), rangeFilter[float64]{}, &rangeFilter[float64]{},
+			between(from, to), rangeFilter[rangeTime]{}, &rangeFilter[rangeTime]{},
+		} {
 			data, err := json.Marshal(f)
 			if err != nil {
 				t.Fatal(err)
@@ -183,6 +189,19 @@ func TestFilterBuilders(t *testing.T) {
 				t.Errorf("%T %s: comparison is missing or not <=>", f, data)
 			}
 		}
+	})
+	t.Run("TimeRangeIsUTCToTheSecond", func(t *testing.T) {
+		// Times are written as Spansh writes them, in UTC whatever their
+		// zone, without a fraction of a second.
+		east := time.FixedZone("UTC+2", 2*60*60)
+		data, err := json.Marshal(between(
+			rangeTime(time.Date(2026, 12, 2, 1, 25, 0, 999, east)),
+			rangeTime(time.Date(2026, 12, 5, 23, 25, 7, 0, time.UTC)),
+		))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameJSON(t, data, `{"comparison":"<=>","value":["2026-12-01T23:25:00Z","2026-12-05T23:25:07Z"]}`)
 	})
 	t.Run("EmptyGroupIsAList", func(t *testing.T) {
 		data, err := json.Marshal(anyOf())

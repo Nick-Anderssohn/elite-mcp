@@ -106,10 +106,22 @@ func connect(t *testing.T, svc searchtools.Searcher, now time.Time) (*mcp.Client
 	return mcptest.Connect(t, s, mcptest.Newest), logs
 }
 
+// The tools' names, as a client calls them.
+const (
+	findStations         = "find_stations"
+	findCommodityMarkets = "find_commodity_markets"
+)
+
 // call calls find_stations and fails the test on a protocol error.
 func call(t *testing.T, cs *mcp.ClientSession, args map[string]any) *mcp.CallToolResult {
 	t.Helper()
-	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "find_stations", Arguments: args})
+	return callTool(t, cs, findStations, args)
+}
+
+// callTool calls the named tool and fails the test on a protocol error.
+func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) *mcp.CallToolResult {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
 		t.Fatalf("CallTool is a protocol error, want a result: %v", err)
 	}
@@ -149,16 +161,22 @@ func answer(t *testing.T, res *mcp.CallToolResult) (string, map[string]any) {
 // listedTool returns find_stations as a client sees it.
 func listedTool(t *testing.T, cs *mcp.ClientSession) *mcp.Tool {
 	t.Helper()
+	return listedToolNamed(t, cs, findStations)
+}
+
+// listedToolNamed returns the named tool as a client sees it.
+func listedToolNamed(t *testing.T, cs *mcp.ClientSession, name string) *mcp.Tool {
+	t.Helper()
 	res, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
 	for _, tool := range res.Tools {
-		if tool.Name == "find_stations" {
+		if tool.Name == name {
 			return tool
 		}
 	}
-	t.Fatal("find_stations is not listed")
+	t.Fatalf("%s is not listed", name)
 	return nil
 }
 

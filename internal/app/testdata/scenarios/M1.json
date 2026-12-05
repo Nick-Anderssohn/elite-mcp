@@ -1,0 +1,54 @@
+{
+  "commodity": "Tritium",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "buy",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 13519,
+      "distance_ly": 32.62,
+      "kind": "station",
+      "largest_pad": "medium",
+      "market_age_hours": 46,
+      "market_updated_at": "2026-12-03T02:22:48Z",
+      "name": "Ramsay Hub",
+      "planetary": false,
+      "price_cr": 47015,
+      "quantity": 2260,
+      "system": "Ross 440",
+      "type": "Outpost"
+    },
+    {
+      "arrival_ls": 3844,
+      "distance_ly": 43.43,
+      "kind": "station",
+      "largest_pad": "medium",
+      "market_age_hours": 26,
+      "market_updated_at": "2026-12-03T22:14:37Z",
+      "name": "Example Installation",
+      "planetary": false,
+      "price_cr": 49376,
+      "quantity": 7930,
+      "system": "Core Sys Sector SD-T a3-4",
+      "type": "Outpost"
+    },
+    {
+      "arrival_ls": 15827,
+      "distance_ly": 26.3,
+      "kind": "station",
+      "largest_pad": "medium",
+      "market_age_hours": 64,
+      "market_updated_at": "2026-12-02T08:35:36Z",
+      "name": "Steinmuller City",
+      "planetary": false,
+      "price_cr": 49423,
+      "quantity": 1737,
+      "system": "44 chi Draconis",
+      "type": "Outpost"
+    }
+  ],
+  "total": 200,
+  "total_is_capped": false
+}

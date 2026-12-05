@@ -1,0 +1,60 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "has_large_pad": {
+      "value": true
+    },
+    "market": [
+      {
+        "demand": {
+          "comparison": "<=>",
+          "value": [
+            500,
+            999999999
+          ]
+        },
+        "name": "Platinum"
+      }
+    ],
+    "market_updated_at": {
+      "comparison": "<=>",
+      "value": [
+        "2026-12-02T01:08:54Z",
+        "2026-12-06T01:08:53Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "market_sell_price": [
+        {
+          "name": "Platinum",
+          "direction": "desc"
+        }
+      ]
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

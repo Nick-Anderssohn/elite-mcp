@@ -1,0 +1,412 @@
+{
+  "count": 1881,
+  "from": 0,
+  "reference": {
+    "id64": 633742594786,
+    "name": "Lave",
+    "x": 75.75,
+    "y": 48.75,
+    "z": 70.75
+  },
+  "results": [
+    {
+      "market_id": 129008984,
+      "id": "129008984",
+      "name": "Chariot of Rhea",
+      "type": "Mega ship",
+      "system_name": "Leesti",
+      "system_id64": 3932277478114,
+      "distance": 3.90512483795333,
+      "distance_to_arrival": 3130.333942,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 1,
+      "medium_pads": 2,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Technology Broker"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "technology_broker": "Guardian",
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T18:13:50Z",
+      "market_updated_at": "2026-12-04T18:13:50Z",
+      "market": [
+        {
+          "buy_price": 2751,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2682,
+          "supply": 13179
+        },
+        {
+          "buy_price": 1363,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1,
+          "sell_price": 1306,
+          "supply": 607
+        },
+        {
+          "buy_price": 2614,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 1,
+          "sell_price": 2550,
+          "supply": 826
+        }
+      ]
+    },
+    {
+      "market_id": 128639992,
+      "id": "128639992",
+      "name": "George Lucas",
+      "type": "Coriolis Starport",
+      "system_name": "Leesti",
+      "system_id64": 3932277478114,
+      "distance": 3.90512483795333,
+      "distance_to_arrival": 254.755657,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 13,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Fleet Carrier Administration"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-05T00:38:04Z",
+      "market_updated_at": "2026-12-05T00:34:34Z",
+      "market": [
+        {
+          "buy_price": 2451,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2367,
+          "supply": 341877
+        },
+        {
+          "buy_price": 1398,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1,
+          "sell_price": 1327,
+          "supply": 9
+        },
+        {
+          "buy_price": 2640,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 1,
+          "sell_price": 2550,
+          "supply": 243696
+        }
+      ]
+    },
+    {
+      "market_id": 3930400257,
+      "id": "3930400257",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "system_name": "Tionisla",
+      "system_id64": 5031789105890,
+      "distance": 6.99839546342588,
+      "distance_to_arrival": 329.343408,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T18:51:12Z",
+      "market_updated_at": "2026-12-04T18:51:11Z",
+      "market": [
+        {
+          "buy_price": 2415,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2332,
+          "supply": 36202
+        },
+        {
+          "buy_price": 944,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1,
+          "sell_price": 896,
+          "supply": 16736
+        },
+        {
+          "buy_price": 2603,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 1,
+          "sell_price": 2513,
+          "supply": 29203
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "market": [
+        {
+          "name": "Agronomic Treatment",
+          "supply": {
+            "comparison": "<=>",
+            "value": [
+              200,
+              999999999
+            ]
+          }
+        }
+      ],
+      "market_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-12-04T01:08:59Z",
+          "2026-12-06T01:08:58Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Lave",
+    "reference_system_details": {
+      "id64": 633742594786,
+      "name": "Lave",
+      "x": 75.75,
+      "y": 48.75,
+      "z": 70.75
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "749ADBD4-F048-11F1-B5ED-8D5D0D2B27B6",
+  "size": 10
+}

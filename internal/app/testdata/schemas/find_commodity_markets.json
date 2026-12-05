@@ -1,0 +1,228 @@
+{
+  "name": "find_commodity_markets",
+  "description": "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, best price first unless sort_by is distance: cheapest when buying, best-paying when selling. With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; an unknown name gets the closest names back. Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; carrier prices and stock change quickly, and carriers move. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"commodity\": \"Tritium\", \"intent\": \"buy\", \"min_quantity\": 1000, \"max_distance_ly\": 50}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "commodity": {
+        "description": "The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation.",
+        "type": "string"
+      },
+      "include_fleet_carriers": {
+        "default": false,
+        "description": "Include fleet carriers, which are owned by players and move.",
+        "type": "boolean"
+      },
+      "include_settlements": {
+        "default": false,
+        "description": "Include Odyssey on-foot settlements.",
+        "type": "boolean"
+      },
+      "intent": {
+        "description": "buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it.",
+        "enum": [
+          "buy",
+          "sell"
+        ],
+        "type": "string"
+      },
+      "large_pad_only": {
+        "description": "Only stations with a large landing pad.",
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 10,
+        "description": "Most rows on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "location": {
+        "default": "any",
+        "description": "In space (orbital), on a planet's surface (planetary), or either (any).",
+        "enum": [
+          "any",
+          "orbital",
+          "planetary"
+        ],
+        "type": "string"
+      },
+      "max_age_days": {
+        "default": 3,
+        "description": "How old the market data may be, in days. Older data is never shown.",
+        "maximum": 365,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_arrival_ls": {
+        "description": "Greatest distance of the station from the arrival star, in light seconds. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "max_distance_ly": {
+        "description": "Greatest distance from the reference system, in light years. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "min_quantity": {
+        "default": 1,
+        "description": "Least stock when buying, or least demand when selling, in units.",
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of results, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "type": "string"
+      },
+      "sort_by": {
+        "default": "price",
+        "description": "price: cheapest first when buying, best-paying first when selling. distance: nearest first.",
+        "enum": [
+          "distance",
+          "price"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "reference_system",
+      "commodity",
+      "intent"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "commodity": {
+        "description": "Spansh's exact name for the commodity the search matched.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "hint": {
+        "description": "Advice on the answer, for example how to widen a search that found nothing.",
+        "type": "string"
+      },
+      "intent": {
+        "description": "buy or sell, as asked.",
+        "type": "string"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more results.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The canonical name of the system the search measured distance from.",
+        "type": "string"
+      },
+      "stations": {
+        "description": "The stations found, in the order asked for. Empty when nothing matched.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "arrival_ls": {
+              "description": "Distance from the arrival star, in light seconds.",
+              "type": "integer"
+            },
+            "distance_ly": {
+              "description": "Distance from the reference system, in light years.",
+              "type": "number"
+            },
+            "kind": {
+              "description": "station, fleet_carrier or settlement.",
+              "type": "string"
+            },
+            "largest_pad": {
+              "description": "small, medium, large or unknown.",
+              "type": "string"
+            },
+            "market_age_hours": {
+              "description": "Whole hours since market_updated_at.",
+              "type": "integer"
+            },
+            "market_updated_at": {
+              "description": "When the station's market data was last reported, in UTC (RFC 3339).",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "planetary": {
+              "description": "True when the station is on a planet's surface.",
+              "type": "boolean"
+            },
+            "price_cr": {
+              "description": "Credits per unit: what the player pays when buying, or is paid when selling.",
+              "type": "integer"
+            },
+            "quantity": {
+              "description": "Units the station has to sell when buying, or will buy when selling.",
+              "type": "integer"
+            },
+            "system": {
+              "type": "string"
+            },
+            "type": {
+              "description": "Spansh's own name for the type of station.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "system",
+            "type",
+            "kind",
+            "distance_ly",
+            "arrival_ls",
+            "largest_pad",
+            "planetary",
+            "price_cr",
+            "quantity",
+            "market_updated_at",
+            "market_age_hours"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many stations matched.",
+        "type": "integer"
+      },
+      "total_is_capped": {
+        "description": "True when Spansh stopped counting; total is then a lower bound.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "reference_system",
+      "commodity",
+      "intent",
+      "stations",
+      "total",
+      "total_is_capped",
+      "page",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

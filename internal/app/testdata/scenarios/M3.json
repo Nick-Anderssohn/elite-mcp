@@ -1,0 +1,54 @@
+{
+  "commodity": "Agronomic Treatment",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "buy",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Lave",
+  "stations": [
+    {
+      "arrival_ls": 3130,
+      "distance_ly": 3.91,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 6,
+      "market_updated_at": "2026-12-04T18:13:50Z",
+      "name": "Chariot of Rhea",
+      "planetary": false,
+      "price_cr": 2614,
+      "quantity": 826,
+      "system": "Leesti",
+      "type": "Mega ship"
+    },
+    {
+      "arrival_ls": 255,
+      "distance_ly": 3.91,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 0,
+      "market_updated_at": "2026-12-05T00:34:34Z",
+      "name": "George Lucas",
+      "planetary": false,
+      "price_cr": 2640,
+      "quantity": 243696,
+      "system": "Leesti",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 329,
+      "distance_ly": 7,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 6,
+      "market_updated_at": "2026-12-04T18:51:11Z",
+      "name": "Stronghold Carrier",
+      "planetary": true,
+      "price_cr": 2603,
+      "quantity": 29203,
+      "system": "Tionisla",
+      "type": "Planetary Outpost"
+    }
+  ],
+  "total": 1881,
+  "total_is_capped": false
+}

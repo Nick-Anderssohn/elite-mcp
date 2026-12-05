@@ -333,6 +333,7 @@ func TestZeroResultsIsANormalAnswer(t *testing.T) {
 func TestErrorWording(t *testing.T) {
 	cases := []struct {
 		name      string
+		tool      string         // "" means find_stations
 		args      map[string]any // nil means reference_system Sol
 		err       error
 		want      string
@@ -361,6 +362,33 @@ func TestErrorWording(t *testing.T) {
 			err:  &search.UnknownSystemError{Name: "Qwxzzy"},
 			want: `No system is named exactly "Qwxzzy", and Spansh offered no similar names. ` +
 				`Check the spelling of reference_system with the user and call again.`,
+			wantLevel: "INFO",
+		},
+		{
+			name: "invalid_market_query",
+			tool: findCommodityMarkets,
+			// A blank commodity passes the schema and is the domain's to
+			// reject; the wording names the tool's property, not the field.
+			args:      marketArgs(map[string]any{"commodity": "  "}),
+			want:      `The argument commodity has the value "  ", which is empty, and a value is required. Give it a value and call again.`,
+			wantLevel: "INFO",
+		},
+		{
+			name: "unknown_name",
+			tool: findCommodityMarkets,
+			args: marketArgs(map[string]any{"commodity": "Tritum"}),
+			err: &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Tritum", Suggestions: []string{
+				"Tritium", "Titanium", "Thorium", "Thallium", "Tantalum", "Taaffeite"}},
+			want: `No commodity is named "Tritum". The closest names Spansh lists are: "Tritium", "Titanium", "Thorium", "Thallium", "Tantalum". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			wantLevel: "INFO",
+		},
+		{
+			name:      "unknown_name_no_suggestions",
+			tool:      findCommodityMarkets,
+			args:      marketArgs(map[string]any{"commodity": "Qwxzzy"}),
+			err:       &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Qwxzzy"},
+			want:      `No commodity is named "Qwxzzy", and Spansh lists no similar names. Check the name with the user and call again.`,
 			wantLevel: "INFO",
 		},
 		{
@@ -407,7 +435,11 @@ func TestErrorWording(t *testing.T) {
 			if args == nil {
 				args = map[string]any{"reference_system": "Sol"}
 			}
-			res := call(t, cs, args)
+			tool := c.tool
+			if tool == "" {
+				tool = findStations
+			}
+			res := callTool(t, cs, tool, args)
 			if !res.IsError {
 				t.Fatalf("result is not an error: %s", onlyText(t, res))
 			}
@@ -526,6 +558,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("a query with no market part accepts the sorts %v; find_stations needs a sort property once there is a choice", accepted)
 		}
 	})
+	t.Run("find_commodity_markets", testMarketSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -571,6 +604,7 @@ func TestDescriptionRules(t *testing.T) {
 		}
 		answer(t, call(t, cs, args))
 	})
+	t.Run("find_commodity_markets", testMarketDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -600,6 +634,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 			t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
 		}
 	})
+	t.Run("find_commodity_markets", testMarketLargestAnswerFitsBudget)
 }
 
 func TestRegisterChecksItsArguments(t *testing.T) {

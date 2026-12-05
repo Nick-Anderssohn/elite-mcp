@@ -17,7 +17,7 @@ const findStationsName = "find_stations"
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
 	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
-	"The data comes from Spansh and is reported by players, so it can be hours or days old: " +
+	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
@@ -128,10 +128,10 @@ func widenStations(in findStationsInput) []string {
 	if len(in.Services) > 0 {
 		own = append(own, "ask for fewer services")
 	}
-	if n := len(in.MaterialTrader); n > 0 && n < len(search.AllMaterialTraders()) {
+	if narrows(in.MaterialTrader, search.AllMaterialTraders()) {
 		own = append(own, "allow more kinds of material_trader")
 	}
-	if n := len(in.TechnologyBroker); n > 0 && n < len(search.AllTechBrokers()) {
+	if narrows(in.TechnologyBroker, search.AllTechBrokers()) {
 		own = append(own, "allow more kinds of technology_broker")
 	}
 	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)

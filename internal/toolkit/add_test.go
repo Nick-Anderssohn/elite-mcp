@@ -106,7 +106,7 @@ func TestSchemaEnumComesFromList(t *testing.T) {
 		}
 	}
 	if res := call(t, cs, "pick", map[string]any{"speed": "slow", "tags": []string{"fast"}}); res.IsError {
-		t.Errorf("valid arguments were rejected: %s", onlyText(t, res))
+		t.Errorf("valid arguments were rejected: %s", mcptest.OnlyText(t, res))
 	}
 }
 
@@ -145,10 +145,10 @@ func TestSchemaBoundsAndDefault(t *testing.T) {
 	// The default reaches the handler when the argument is left out.
 	res := call(t, cs, "page", map[string]any{"distance": 20})
 	if res.IsError {
-		t.Fatalf("call failed: %s", onlyText(t, res))
+		t.Fatalf("call failed: %s", mcptest.OnlyText(t, res))
 	}
 	var got pageInput
-	if err := json.Unmarshal([]byte(onlyText(t, res)), &got); err != nil {
+	if err := json.Unmarshal([]byte(mcptest.OnlyText(t, res)), &got); err != nil {
 		t.Fatalf("decode result: %v", err)
 	}
 	if got.Limit != 10 || got.Distance != 20 {
@@ -195,7 +195,7 @@ func TestArgumentsOutsideSchemaAreRejected(t *testing.T) {
 				t.Errorf("%s: arguments %v were accepted", c.name, c.args)
 				continue
 			}
-			if text := onlyText(t, res); !strings.HasPrefix(text, `validating "arguments"`) {
+			if text := mcptest.OnlyText(t, res); !strings.HasPrefix(text, `validating "arguments"`) {
 				t.Errorf("%s: error text %q, want the SDK's argument check", c.name, text)
 			}
 		}
@@ -203,7 +203,7 @@ func TestArgumentsOutsideSchemaAreRejected(t *testing.T) {
 			t.Errorf("the handler ran %d times for rejected arguments", n)
 		}
 		if res := call(t, cs, "strict", map[string]any{"kind": "beta", "count": 10, "above": 0.5}); res.IsError {
-			t.Errorf("valid arguments were rejected: %s", onlyText(t, res))
+			t.Errorf("valid arguments were rejected: %s", mcptest.OnlyText(t, res))
 		}
 		if n := runs.Load(); n != 1 {
 			t.Errorf("the handler ran %d times for one valid call", n)
@@ -388,14 +388,14 @@ func TestResultHasStructuredValueAndJSONText(t *testing.T) {
 
 		res := call(t, cs, "rich", map[string]any{})
 		if res.IsError {
-			t.Fatalf("call failed: %s", onlyText(t, res))
+			t.Fatalf("call failed: %s", mcptest.OnlyText(t, res))
 		}
 		want := remarshal(t, out)
 		if got := remarshal(t, res.StructuredContent); !reflect.DeepEqual(got, want) {
 			t.Errorf("structured content = %v, want %v", got, want)
 		}
 		var fromText any
-		if err := json.Unmarshal([]byte(onlyText(t, res)), &fromText); err != nil {
+		if err := json.Unmarshal([]byte(mcptest.OnlyText(t, res)), &fromText); err != nil {
 			t.Fatalf("the text copy is not JSON: %v", err)
 		}
 		if !reflect.DeepEqual(fromText, want) {
@@ -517,7 +517,7 @@ func TestSchemaRefinesItemsOfObjectList(t *testing.T) {
 			part(map[string]any{"size": 0, "grade": "A", "weight": 0.5}), part(nil),
 		}}
 		if res := call(t, cs, "order", valid); res.IsError {
-			t.Errorf("valid arguments were rejected: %s", onlyText(t, res))
+			t.Errorf("valid arguments were rejected: %s", mcptest.OnlyText(t, res))
 		}
 	})
 }

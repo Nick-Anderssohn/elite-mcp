@@ -7,7 +7,7 @@ A local [Model Context Protocol](https://modelcontextprotocol.io) server that le
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
 - `find_ships_and_modules` searches Spansh for stations near a system whose shipyard sells given ships or whose outfitting sells given modules, with an optional class and rating for each module, filtered by distance and the age of the shipyard or outfitting data.
-- `find_bodies` searches Spansh for planets and moons near a system by raw material share, surface signals such as biological or geological, ring hotspot minerals, ring type, kind of body, landability, gravity and distance from the arrival star.
+- `find_bodies` searches Spansh for planets, moons and stars near a system by raw material share, surface signals such as biological or geological, ring hotspot minerals, ring type, kind of body, landability, gravity and distance from the arrival star.
 - `find_systems` searches Spansh for star systems near a system by the state of a minor faction in them, allegiance, security level, controlling Power, Powerplay state and population.
 
 The research and decisions so far are in [`docs/`](docs/).

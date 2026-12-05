@@ -138,7 +138,7 @@ func TestFindStationsBuildsQuery(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			answer(t, call(t, cs, args))
+			mcptest.Answer(t, call(t, cs, args))
 			c.check(t, fake.lastQuery(t))
 		})
 	}
@@ -175,7 +175,7 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 	}
 	fake := &fakeSearcher{page: page}
 	cs, _ := connect(t, fake, fixedNow)
-	_, got := answer(t, call(t, cs, map[string]any{"reference_system": "sol", "page": 1, "limit": 3}))
+	_, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "sol", "page": 1, "limit": 3}))
 
 	want := map[string]any{
 		"reference_system": "Sol",
@@ -242,7 +242,7 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 					})
 				}
 				cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-				_, got := answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "page": c.page}))
+				_, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "page": c.page}))
 				next, present := got["next_page"]
 				if c.wantNextPage == nil && present {
 					t.Errorf("next_page = %v, want it absent", next)
@@ -290,6 +290,74 @@ func TestZeroResultsIsANormalAnswer(t *testing.T) {
 			wantHint: []string{"No station matched", "no filter left to widen"},
 		},
 		{
+			// One kind named again and again is still one kind: the list is
+			// as long as the whole set, and the search can still be widened.
+			name: "repeated_kinds_still_narrow",
+			args: map[string]any{
+				"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true,
+				"material_trader":   repeated(search.TraderRaw, len(search.AllMaterialTraders())),
+				"technology_broker": repeated(search.BrokerGuardian, len(search.AllTechBrokers())),
+			},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"allow more kinds of material_trader", "allow more kinds of technology_broker"},
+			notHint:  []string{"no filter left to widen", "services", "include_fleet_carriers", "include_settlements"},
+		},
+		{
+			name: "every_kind_allowed",
+			args: map[string]any{
+				"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true,
+				"material_trader":   strs(search.AllMaterialTraders()),
+				"technology_broker": strs(search.AllTechBrokers()),
+			},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"No station matched", "no filter left to widen"},
+			notHint:  []string{"material_trader", "technology_broker"},
+		},
+		{
+			name: "one_material_trader",
+			args: map[string]any{
+				"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true,
+				"material_trader": []string{"encoded"},
+			},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"allow more kinds of material_trader"},
+			notHint:  []string{"technology_broker", "services", "large_pad_only", "location", "max_distance_ly", "max_arrival_ls"},
+		},
+		{
+			// Any location and a false large_pad_only are not filters, so
+			// there is nothing in them to widen.
+			name: "defaults_given_are_not_filters",
+			args: map[string]any{
+				"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true,
+				"location": "any", "large_pad_only": false,
+			},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"No station matched", "no filter left to widen"},
+			notHint:  []string{"location", "large_pad_only"},
+		},
+		{
+			// Each switch that is off is something to turn on, one by one.
+			name:     "carriers_left_out",
+			args:     map[string]any{"reference_system": "Sol", "include_settlements": true},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"set include_fleet_carriers to true"},
+			notHint:  []string{"include_settlements", "no filter left to widen"},
+		},
+		{
+			name:     "settlements_left_out",
+			args:     map[string]any{"reference_system": "Sol", "include_fleet_carriers": true},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"set include_settlements to true"},
+			notHint:  []string{"include_fleet_carriers", "no filter left to widen"},
+		},
+		{
+			name:     "planetary_only",
+			args:     map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true, "location": "planetary"},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"set location to any"},
+			notHint:  []string{"large_pad_only", "no filter left to widen"},
+		},
+		{
 			name:     "page_past_the_end",
 			args:     map[string]any{"reference_system": "Sol", "page": 5},
 			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Total: 12, Page: 5, Limit: search.DefaultLimit},
@@ -300,7 +368,7 @@ func TestZeroResultsIsANormalAnswer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{page: c.page}, fixedNow)
 			res := call(t, cs, c.args)
-			text, got := answer(t, res) // not an error, and it passed the output schema
+			text, got := mcptest.Answer(t, res) // not an error, and it passed the output schema
 
 			// A nil slice would encode as null and still pass the schema.
 			if !strings.Contains(text, `"stations":[]`) {
@@ -323,7 +391,7 @@ func TestZeroResultsIsANormalAnswer(t *testing.T) {
 					t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
 				}
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
 				t.Errorf("log lines = %v, want one with outcome ok", recs)
 			}
 		})
@@ -441,16 +509,16 @@ func TestErrorWording(t *testing.T) {
 			}
 			res := callTool(t, cs, tool, args)
 			if !res.IsError {
-				t.Fatalf("result is not an error: %s", onlyText(t, res))
+				t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
 			}
-			if got := onlyText(t, res); got != c.want {
+			if got := mcptest.OnlyText(t, res); got != c.want {
 				t.Errorf("text = %q\nwant   %q", got, c.want)
 			}
 			if res.StructuredContent != nil {
 				t.Errorf("an error result has structured content: %v", res.StructuredContent)
 			}
 
-			recs := logs.toolCalls(t)
+			recs := logs.ToolCalls(t)
 			if len(recs) != 1 {
 				t.Fatalf("got %d log lines, want 1:\n%s", len(recs), logs.String())
 			}
@@ -605,7 +673,7 @@ func TestDescriptionRules(t *testing.T) {
 		if _, ok := args["reference_system"]; !ok {
 			t.Errorf("example names no reference_system: %q", example)
 		}
-		answer(t, call(t, cs, args))
+		mcptest.Answer(t, call(t, cs, args))
 	})
 	t.Run("find_commodity_markets", testMarketDescriptionRules)
 	t.Run("find_ships_and_modules", testShipsDescriptionRules)
@@ -631,7 +699,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 			})
 		}
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		text, got := answer(t, call(t, cs, map[string]any{"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true}))
+		text, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true}))
 		if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
 			t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
 		}
@@ -664,7 +732,7 @@ func TestNilClockIsTimeNow(t *testing.T) {
 		t.Fatalf("Register: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)
-	_, got := answer(t, call(t, cs, map[string]any{"reference_system": "Sol"}))
+	_, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "Sol"}))
 	row := got["stations"].([]any)[0].(map[string]any)
 	if row["age_hours"] != 5.0 {
 		t.Errorf("age_hours = %v, want 5 on the real clock", row["age_hours"])

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-04, 21:07 to 21:10 UTC.
 **Why:** `docs/research/verification/data-apis.md` left several points unchecked that the per-cycle plans depend on. A verification agent settled them with live calls before the plans were written.
-**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans.
+**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans. Section 11 adds 14 made after the build run, to check two review findings.
 **Method:** 63 read-only calls to `https://spansh.co.uk/api/...` in two runs (47, then 16; value-list GETs, name lookups and searches), at least 1.2 s apart, `User-Agent: mcp-research/0.1`, no personal data, well-known public systems only. Every call returned HTTP 200. No 429. Every probe was compared with an unfiltered baseline, and the returned rows were inspected, because Spansh silently ignores a filter it does not understand.
 
 Where this file and `data-apis.md` disagree, this file is newer and wins. Everything below was seen in a response unless marked NOT SETTLED.
@@ -237,3 +237,16 @@ Sizes and times seen in these runs:
 
 - A station record with outfitting is about 90 KB: a page of five was 458 KB. A page of 25 can pass 2 MB.
 - A search took between 1 and 9 seconds to answer. The slowest were a bodies search on a material share (8.9 s) and a two-module station search (5.0 s).
+
+## 11. Fifth and sixth runs: checking two review findings
+
+**Date:** 2026-12-05, about 07:00 UTC. Fourteen more read-only calls, made to check two statements in tool descriptions before correcting them.
+
+| Question | Result |
+|---|---|
+| Does a body search return stars? | Yes. Within 10 ly of Sol with no other filter: 131 bodies, Sol first with `type` `Star`. A search by a star subtype (`M (Red dwarf) Star`, 15 ly) returns 47 stars. A search by ring type within 60 ly returned one star among the first 100 rows, a brown dwarf with two rings. |
+| What leaves stars out? | `is_landable`, with either value: three star subtypes within 30 ly give 337 rows alone and 0 with `is_landable` true or false. A star record has no `is_landable`, `gravity`, `materials` or `signals` key. No star of those subtypes within 200 ly of Sol has a biological signal. |
+| What is a moon's `type`? | `Planet`. The Moon, Europa and Titan are all `Planet`. |
+| Is a system's controlling Power always in its `power` list? | In every row checked: 300 systems within 150 ly of Sol in the Exploited, Fortified or Stronghold state. The `power` lists held 4 to 9 Powers. |
+
+The same points were then checked through the built server, with seven tool calls: stars in an unfiltered `find_bodies` answer and none with `landable` or a material given, and the controlling Power in `powers` in all 25 rows of a `find_systems` answer.

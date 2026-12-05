@@ -77,7 +77,7 @@ func TestInstructionsNameEverySearch(t *testing.T) {
 		"find_stations":          {"finds stations"},
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
 		"find_ships_and_modules": {"ships and modules"},
-		"find_bodies":            {"planets and moons"},
+		"find_bodies":            {"planets, moons and stars"},
 		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
 	}
 	for tool, words := range searches {
@@ -166,7 +166,7 @@ func TestEveryRequestIsProtected(t *testing.T) {
 		if err != nil {
 			t.Fatalf("config.Parse(nil): %v", err)
 		}
-		logs := &logBuffer{}
+		logs := &mcptest.LogBuffer{}
 		s, err := New(Options{Config: cfg, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
 		if err != nil {
 			t.Fatalf("New: %v", err)
@@ -179,7 +179,7 @@ func TestEveryRequestIsProtected(t *testing.T) {
 			t.Fatalf("calling an unknown tool: result %+v, error %T (%v); want a *jsonrpc.Error", res, err, err)
 		}
 
-		calls := logs.toolCalls(t)
+		calls := logs.ToolCalls(t)
 		if len(calls) != 1 || calls[0]["tool"] != "no_such_tool" || calls[0]["outcome"] != "error" {
 			t.Errorf("tool call log lines = %v, want one for no_such_tool with outcome error", calls)
 		}

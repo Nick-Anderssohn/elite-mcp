@@ -27,7 +27,7 @@ func TestHandlerPanicBecomesErrorResult(t *testing.T) {
 		wantErrorResult(t, call(t, cs, "boom", map[string]any{}), toolkit.GenericFailure)
 		wantOK(t, cs)
 
-		recs := logs.toolCalls(t, "boom")
+		recs := toolCallsOf(t, logs, "boom")
 		if len(recs) != 1 {
 			t.Fatalf("got %d log lines for the panicking call, want 1", len(recs))
 		}
@@ -84,7 +84,7 @@ func TestUserErrorCauseIsLogged(t *testing.T) {
 			// The model sees the text unchanged, never the cause.
 			wantErrorResult(t, call(t, cs, name, map[string]any{}), msg)
 
-			recs := logs.toolCalls(t, name)
+			recs := toolCallsOf(t, logs, name)
 			if len(recs) != 1 {
 				t.Fatalf("%s: got %d log lines, want 1", name, len(recs))
 			}
@@ -95,7 +95,7 @@ func TestUserErrorCauseIsLogged(t *testing.T) {
 		}
 
 		wantErrorResult(t, call(t, cs, "nil_cause", map[string]any{}), msg)
-		recs := logs.toolCalls(t, "nil_cause")
+		recs := toolCallsOf(t, logs, "nil_cause")
 		if len(recs) != 1 {
 			t.Fatalf("nil_cause: got %d log lines, want 1", len(recs))
 		}
@@ -126,14 +126,14 @@ func TestUnexpectedErrorShowsGenericMessage(t *testing.T) {
 		wantErrorResult(t, call(t, cs, "protocol_error", map[string]any{}), toolkit.GenericFailure)
 		wantOK(t, cs)
 
-		recs := logs.toolCalls(t, "plain_error")
+		recs := toolCallsOf(t, logs, "plain_error")
 		if len(recs) != 1 {
 			t.Fatalf("got %d log lines, want 1", len(recs))
 		}
 		if recs[0]["error"] != detail || recs[0]["outcome"] != "error" {
 			t.Errorf("log line = %v, want error %q and outcome error", recs[0], detail)
 		}
-		if recs := logs.toolCalls(t, "protocol_error"); len(recs) != 1 || !strings.Contains(fmt.Sprint(recs[0]["error"]), "wire detail") {
+		if recs := toolCallsOf(t, logs, "protocol_error"); len(recs) != 1 || !strings.Contains(fmt.Sprint(recs[0]["error"]), "wire detail") {
 			t.Errorf("log lines for protocol_error = %v, want one holding the detail", recs)
 		}
 	})
@@ -158,7 +158,7 @@ func TestOutputThatFailsItsSchemaBecomesErrorResult(t *testing.T) {
 		wantErrorResult(t, call(t, cs, "bad_shape", map[string]any{}), toolkit.GenericFailure)
 		wantOK(t, cs)
 
-		recs := logs.toolCalls(t, "bad_shape")
+		recs := toolCallsOf(t, logs, "bad_shape")
 		if len(recs) != 1 || recs[0]["outcome"] != "error" || !strings.Contains(fmt.Sprint(recs[0]["error"]), "validating tool output") {
 			t.Errorf("log lines = %v, want one with outcome error and the validation detail", recs)
 		}
@@ -181,7 +181,7 @@ func TestUnencodableOutputBecomesErrorResult(t *testing.T) {
 		wantErrorResult(t, call(t, cs, "nan", map[string]any{}), toolkit.GenericFailure)
 		wantOK(t, cs)
 
-		recs := logs.toolCalls(t, "nan")
+		recs := toolCallsOf(t, logs, "nan")
 		if len(recs) != 1 || recs[0]["outcome"] != "error" || !strings.Contains(fmt.Sprint(recs[0]["error"]), "marshaling output") {
 			t.Errorf("log lines = %v, want one with outcome error and the encoding detail", recs)
 		}
@@ -207,7 +207,7 @@ func TestUnknownToolIsAProtocolError(t *testing.T) {
 		}
 		wantOK(t, cs)
 
-		if recs := logs.toolCalls(t, "no_such_tool"); len(recs) != 1 || recs[0]["outcome"] != "error" {
+		if recs := toolCallsOf(t, logs, "no_such_tool"); len(recs) != 1 || recs[0]["outcome"] != "error" {
 			t.Errorf("log lines = %v, want one with outcome error", recs)
 		}
 	})
@@ -245,7 +245,7 @@ func TestCallDeadlineReachesHandler(t *testing.T) {
 		t.Logf("the call took %v with a deadline of %v", took, timeout)
 		wantOK(t, cs)
 
-		recs := logs.toolCalls(t, "wait")
+		recs := toolCallsOf(t, logs, "wait")
 		if len(recs) != 1 || !strings.Contains(fmt.Sprint(recs[0]["error"]), context.DeadlineExceeded.Error()) {
 			t.Errorf("log lines = %v, want one naming the deadline", recs)
 		}
@@ -266,7 +266,7 @@ func TestDefaultCallTimeout(t *testing.T) {
 	cs := mcptest.Connect(t, s, mcptest.Newest)
 
 	if res := call(t, cs, "report", map[string]any{}); res.IsError {
-		t.Fatalf("call failed: %s", onlyText(t, res))
+		t.Fatalf("call failed: %s", mcptest.OnlyText(t, res))
 	}
 	got := <-left
 	if got > toolkit.DefaultCallTimeout || got < toolkit.DefaultCallTimeout-10*time.Second {
@@ -311,7 +311,7 @@ func TestOneLogLinePerCall(t *testing.T) {
 		"crashed": {"panic"},
 	}
 	for name, outcomes := range want {
-		recs := logs.toolCalls(t, name)
+		recs := toolCallsOf(t, logs, name)
 		if len(recs) != len(outcomes) {
 			t.Errorf("%s: %d log lines, want %d", name, len(recs), len(outcomes))
 			continue
@@ -325,7 +325,7 @@ func TestOneLogLinePerCall(t *testing.T) {
 			}
 		}
 	}
-	if n := len(logs.records(t)); n != 5 {
+	if n := len(logs.Records(t)); n != 5 {
 		t.Errorf("%d log lines in all, want 5 (one per call):\n%s", n, logs.String())
 	}
 	if strings.Contains(logs.String(), secret) {
@@ -353,7 +353,7 @@ func TestPanicInOtherMethodBecomesErrorReply(t *testing.T) {
 		wantOK(t, cs)
 
 		found := false
-		for _, r := range logs.records(t) {
+		for _, r := range logs.Records(t) {
 			if r["msg"] == "request panicked" && r["method"] == "prompts/get" && r["panic"] == "prompt blew up" {
 				found = true
 			}

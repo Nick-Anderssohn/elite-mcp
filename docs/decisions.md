@@ -493,6 +493,7 @@ Two Fable agents at xhigh reviewed the seven plans, as the owner asked. Their fi
 ### Found while building milestone 1
 
 - **`find_commodity_markets` defaults `min_quantity` to 1 when buying and 2 when selling.** Spansh writes "no supply" as 0 but "no demand" as 1: a station that exports a commodity lists it with demand 1 (`docs/research/verification/spansh-probes.md`, the `market` row). A default of 1 on the sell side would list exporters as buyers. This is a design detail, decided by Claude; say so if it should be otherwise.
+- **`find_bodies` returns stars, and says so.** The plan for cycle 6 left "stars as search targets" out of scope, but the adapter never filtered them out: a search with no body filter, by a star subtype, or by ring type returns stars (a brown dwarf can have rings). A review nit caught that the description promised only planets and moons. The description was corrected to match the behaviour, because searching for a kind of star is useful and already works. Checked live (`docs/research/verification/spansh-probes.md`, section 11): giving `landable`, true or false, or any material leaves stars out, and a moon's type is `Planet`. This is a design detail, decided by Claude; say so if stars should be filtered out instead.
 
 ## Open items
 

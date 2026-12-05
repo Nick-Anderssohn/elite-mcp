@@ -20,15 +20,15 @@ const findShipsAndModulesName = "find_ships_and_modules"
 var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. " +
 	fmt.Sprintf("Give at least one ship in ships or one module in modules, and at most %d ships and %d modules; ", search.MaxShips, search.MaxModules) +
 	"with several, each row is one station that sells every one of them. " +
-	"Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; an unknown name gets the closest names back. " +
+	"Names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds " + sourceName + "'s \"Python MkII\"; an unknown name gets the closest names back. " +
 	"Python and Python MkII are different ships, and a frame shift drive with supercruise overcharge has a module name of its own, apart from the plain Frame Shift Drive. " +
 	fmt.Sprintf("A module's class, from %d to %d, and its rating, from %s to %s, are both optional; when given, one offer must match the name, the class and the rating together. ",
 		search.MinModuleClass, search.MaxModuleClass, firstRating(), lastRating()) +
 	fmt.Sprintf("A row lists the station's offer for each ship asked for, and at most %d module offers that answer the search, best first, with at least one for each module asked for; ", search.MaxModuleOffers) +
-	"modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out. " +
+	"modules_omitted counts the offers left out. Prices are in credits; a price " + sourceName + " does not give is left out. " +
 	"Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. " +
 	"Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
-	"The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
+	"The data comes from " + sourceName + " and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
 	"A reference system must be named, because the server does not know where the player is; " +

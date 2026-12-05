@@ -1,12 +1,9 @@
 package searchtools_test
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -107,50 +104,14 @@ func (f *fakeSearcher) lastQuery(t *testing.T) search.StationQuery {
 	return f.queries[0]
 }
 
-// logBuffer collects the server's JSON log lines. The server writes from its
-// own goroutine, so access is locked.
-type logBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *logBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *logBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-// toolCalls returns the decoded "tool call" log lines.
-func (b *logBuffer) toolCalls(t *testing.T) []map[string]any {
-	t.Helper()
-	var out []map[string]any
-	sc := bufio.NewScanner(strings.NewReader(b.String()))
-	for sc.Scan() {
-		var m map[string]any
-		if err := json.Unmarshal(sc.Bytes(), &m); err != nil {
-			t.Fatalf("log line is not JSON: %v: %s", err, sc.Text())
-		}
-		if m["msg"] == "tool call" {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
 // fixedNow is the clock of every test that does not set its own.
 var fixedNow = time.Date(3311, time.March, 14, 12, 0, 0, 0, time.UTC)
 
 // connect registers the search tools over svc on a protected server, as the
 // app does, and returns a client session on the newest path and the log.
-func connect(t *testing.T, svc searchtools.Searcher, now time.Time) (*mcp.ClientSession, *logBuffer) {
+func connect(t *testing.T, svc searchtools.Searcher, now time.Time) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
-	logs := &logBuffer{}
+	logs := &mcptest.LogBuffer{}
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
@@ -181,36 +142,6 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 		t.Fatalf("CallTool is a protocol error, want a result: %v", err)
 	}
 	return res
-}
-
-// onlyText returns the text of a result that holds exactly one text block.
-func onlyText(t *testing.T, res *mcp.CallToolResult) string {
-	t.Helper()
-	if len(res.Content) != 1 {
-		t.Fatalf("result has %d content blocks, want 1: %+v", len(res.Content), res.Content)
-	}
-	tc, ok := res.Content[0].(*mcp.TextContent)
-	if !ok {
-		t.Fatalf("content block is %T, want *mcp.TextContent", res.Content[0])
-	}
-	return tc.Text
-}
-
-// answer returns the JSON text of a successful result and its decoded form.
-// The SDK checks the encoded output against the output schema before it
-// sends it, and Protect turns a failed check into an error result, so a
-// result that is not an error has passed that check.
-func answer(t *testing.T, res *mcp.CallToolResult) (string, map[string]any) {
-	t.Helper()
-	text := onlyText(t, res)
-	if res.IsError {
-		t.Fatalf("result is an error: %s", text)
-	}
-	var m map[string]any
-	if err := json.Unmarshal([]byte(text), &m); err != nil {
-		t.Fatalf("result text is not a JSON object: %v\n%s", err, text)
-	}
-	return text, m
 }
 
 // listedTool returns find_stations as a client sees it.

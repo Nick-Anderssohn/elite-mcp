@@ -23,7 +23,7 @@ import (
 const instructions = "Elite Dangerous search server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
-	"planets and moons by raw material, surface signal, ring hotspot or kind of body; " +
+	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +
 	"and star systems by faction state, allegiance, security level or Powerplay. " +
 	"The data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
 	"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. " +

@@ -30,12 +30,15 @@ func callContext(t *testing.T) context.Context {
 	return ctx
 }
 
-// asIfRecordedEarlier is how much earlier than its manifest says a market,
-// ship or module scenario's set is served. Re-based, the set's rows keep their ages, so the
-// answer is the same as with the set served as it is; served as recorded, a
-// year-old row is outside every freshness window. So a child-process test of
-// a market search fails at once if re-basing stops working, instead of days
-// later, when its fixtures have aged out of the window.
+// asIfRecordedEarlier is how much earlier than its manifest says a
+// scenario's set is served to the child process. Re-based, the set's rows
+// keep their ages, so the answer is the same as with the set served as it
+// is. Served as recorded, a year-old row is outside every freshness window,
+// so a child-process test of a market, ship or module search fails at once
+// if re-basing stops working, instead of days later, when its fixtures have
+// aged out of the window. A body or system search has no window: its set is
+// served a year earlier only to show that nothing reads the rows' ages
+// against it.
 const asIfRecordedEarlier = 365 * 24 * time.Hour
 
 // TestProcess runs the server as a child process over real stdio, on both

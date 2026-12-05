@@ -47,7 +47,7 @@ func TestScenarios(t *testing.T) {
 			}
 			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 				cs, _ := connectTo(t, replay(t, set), p)
-				_, got := answer(t, callTool(t, cs, sc.Tool, sc.Args))
+				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
 				}
@@ -179,7 +179,7 @@ func readQuestions(t *testing.T) []question {
 func TestZeroResultsEndToEnd(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		cs, _ := connectTo(t, replay(t, appSet()), p)
-		text, got := answer(t, callTool(t, cs, "find_stations", map[string]any{
+		text, got := mcptest.Answer(t, callTool(t, cs, "find_stations", map[string]any{
 			"reference_system":  "Sol",
 			"technology_broker": []string{"guardian"},
 			"max_distance_ly":   5,
@@ -243,7 +243,7 @@ func TestUnknownCommodityEndToEnd(t *testing.T) {
 		if n := srv.RequestsTo(searchPath); n != 0 {
 			t.Errorf("%d station searches were sent, want none", n)
 		}
-		calls := logs.toolCalls(t)
+		calls := logs.ToolCalls(t)
 		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
 			t.Errorf("tool call log lines = %v, want one error at info level", calls)
 		}
@@ -276,7 +276,7 @@ func TestIgnoredFilterEndToEnd(t *testing.T) {
 			t.Errorf("the error shows a row: %s", text)
 		}
 
-		calls := logs.toolCalls(t)
+		calls := logs.ToolCalls(t)
 		if len(calls) != 1 {
 			t.Fatalf("%d tool call log lines, want 1: %v", len(calls), calls)
 		}
@@ -307,7 +307,7 @@ func TestNeitherShipsNorModulesEndToEnd(t *testing.T) {
 		if n := srv.Requests(); n != 0 {
 			t.Errorf("%d requests reached Spansh, want none", n)
 		}
-		calls := logs.toolCalls(t)
+		calls := logs.ToolCalls(t)
 		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
 			t.Errorf("tool call log lines = %v, want one error at info level", calls)
 		}
@@ -505,7 +505,7 @@ func TestNoRequestBeforeFirstToolCall(t *testing.T) {
 		if n := srv.Requests(); n != 0 {
 			t.Fatalf("%d requests reached Spansh before the first tool call, want none", n)
 		}
-		answer(t, callTool(t, cs, sc.Tool, sc.Args))
+		mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
 		if srv.Requests() == 0 {
 			t.Error("the first tool call sent no request to Spansh")
 		}

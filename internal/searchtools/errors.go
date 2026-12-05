@@ -40,14 +40,14 @@ func toolError(err error, props map[string]string) error {
 		return toolkit.UserError(unknownNameText(unnamed))
 	case errors.As(err, &unavail):
 		if unavail.RetryLater {
-			return toolkit.UserError("Spansh could not be reached, or is limiting requests, so the search did not run. Try again shortly.")
+			return toolkit.UserError(sourceName + " could not be reached, or is limiting requests, so the search did not run. Try again shortly.")
 		}
 		// The one failure that a later call will not fix: an answer too
 		// large to read.
-		return toolkit.UserError("Spansh's answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again.")
+		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again.")
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(
-			"Spansh returned something that does not match the search, so nothing is shown. "+
+			sourceName+" returned something that does not match the search, so nothing is shown. "+
 				"Its search format may have changed. The details are in the server's log; tell the user, so they can check it.",
 			contractCause(contract))
 	default:
@@ -69,7 +69,7 @@ func invalidQueryText(e *search.InvalidQueryError, props map[string]string) stri
 
 func unknownSystemText(e *search.UnknownSystemError) string {
 	if len(e.Candidates) == 0 {
-		return fmt.Sprintf("No system is named exactly %q, and Spansh offered no similar names. "+
+		return fmt.Sprintf("No system is named exactly %q, and "+sourceName+" offered no similar names. "+
 			"Check the spelling of reference_system with the user and call again.", e.Name)
 	}
 	names := e.Candidates[:min(len(e.Candidates), search.MaxSuggestions)]
@@ -77,14 +77,14 @@ func unknownSystemText(e *search.UnknownSystemError) string {
 	for i, n := range names {
 		quoted[i] = fmt.Sprintf("%q", n)
 	}
-	return fmt.Sprintf("No system is named exactly %q. Spansh offered these names instead: %s. "+
+	return fmt.Sprintf("No system is named exactly %q. "+sourceName+" offered these names instead: %s. "+
 		"If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.",
 		e.Name, strings.Join(quoted, ", "))
 }
 
 func unknownNameText(e *search.UnknownNameError) string {
 	if len(e.Suggestions) == 0 {
-		return fmt.Sprintf("No %s is named %q, and Spansh lists no similar names. "+
+		return fmt.Sprintf("No %s is named %q, and "+sourceName+" lists no similar names. "+
 			"Check the name with the user and call again.", e.Vocabulary, e.Name)
 	}
 	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
@@ -92,7 +92,7 @@ func unknownNameText(e *search.UnknownNameError) string {
 	for i, n := range names {
 		quoted[i] = fmt.Sprintf("%q", n)
 	}
-	return fmt.Sprintf("No %s is named %q. The closest names Spansh lists are: %s. "+
+	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+
 		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
 		e.Vocabulary, e.Name, strings.Join(quoted, ", "))
 }

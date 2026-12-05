@@ -3,6 +3,7 @@ package searchtools_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"math"
 	"reflect"
 	"strings"
@@ -107,7 +108,7 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			answer(t, callTool(t, cs, findSystems, args))
+			mcptest.Answer(t, callTool(t, cs, findSystems, args))
 			c.check(t, fake.lastSystemQuery(t))
 		})
 	}
@@ -247,7 +248,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			_, got := answer(t, callTool(t, cs, findSystems, args))
+			_, got := mcptest.Answer(t, callTool(t, cs, findSystems, args))
 			want := map[string]any{
 				"reference_system": "Sol",
 				"systems":          c.want,
@@ -281,7 +282,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 		p.Systems = p.Systems[:1]
 		p.Systems[0].PowerControlProgress, p.Systems[0].PowerReinforcement, p.Systems[0].PowerUndermining = 0, 0, 0
 		cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
+		_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
 		row := got["systems"].([]any)[0].(map[string]any)
 		for _, key := range []string{"power_control_percent", "power_reinforcement", "power_undermining"} {
 			if v, ok := row[key]; !ok || v != 0.0 {
@@ -304,7 +305,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 			p.Systems[0].PowerControlProgress = c.progress
 			p.Systems[0].Factions[0].Influence = c.influence
 			cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
-			_, got := answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}}))
+			_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}}))
 			row := got["systems"].([]any)[0].(map[string]any)
 			if row["power_control_percent"] != c.wantControl {
 				t.Errorf("progress %v shows as %v, want %v", c.progress, row["power_control_percent"], c.wantControl)
@@ -323,10 +324,10 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 		p.Systems[1].Factions = nil
 		cs, logs := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
 		res := callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}})
-		if !res.IsError || onlyText(t, res) != toolkit.GenericFailure {
-			t.Errorf("result = %s (error %t), want the generic failure", onlyText(t, res), res.IsError)
+		if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+			t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
 		}
-		if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
 			t.Errorf("log lines = %v, want one at error level", recs)
 		}
 	})
@@ -349,7 +350,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 				p.Systems = p.Systems[:c.rows]
 				p.Total, p.TotalIsCapped, p.Page, p.Limit = c.total, c.capped, c.page, c.limit
 				cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
-				_, got := answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "page": c.page, "limit": c.limit}))
+				_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "page": c.page, "limit": c.limit}))
 				next, present := got["next_page"]
 				if c.wantNextPage == nil && present {
 					t.Errorf("next_page = %v, want it absent", next)
@@ -402,6 +403,20 @@ func TestFindSystemsZeroResults(t *testing.T) {
 			notHint:  []string{"allegiance", "security", "power_state"},
 		},
 		{
+			// One value named as often as its set has values is still one
+			// value.
+			name: "repeated_values_still_narrow",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"allegiance":       repeated(search.AllAllegiances()[0], len(search.AllAllegiances())),
+				"security":         repeated(search.AllSecurities()[0], len(search.AllSecurities())),
+				"power_state":      repeated(search.AllPowerStates()[0], len(search.AllPowerStates())),
+			},
+			page:     emptySystemPage(),
+			wantHint: []string{"allow more allegiance values", "allow more security levels", "allow more power_state values"},
+			notHint:  []string{"no filter left to widen"},
+		},
+		{
 			name:     "page_past_the_end",
 			args:     map[string]any{"reference_system": "Sol", "page": 5},
 			page:     search.SystemPage{Reference: search.System{Name: "Sol"}, Total: 12, Page: 5, Limit: search.DefaultLimit},
@@ -411,7 +426,7 @@ func TestFindSystemsZeroResults(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{systemPage: c.page}, fixedNow)
-			text, got := answer(t, callTool(t, cs, findSystems, c.args)) // not an error, and it passed the output schema
+			text, got := mcptest.Answer(t, callTool(t, cs, findSystems, c.args)) // not an error, and it passed the output schema
 
 			// A nil slice would encode as null and still pass the schema.
 			if !strings.Contains(text, `"systems":[]`) {
@@ -434,7 +449,7 @@ func TestFindSystemsZeroResults(t *testing.T) {
 					t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
 				}
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
 				t.Errorf("log lines = %v, want one with outcome ok", recs)
 			}
 		})
@@ -481,12 +496,12 @@ func TestSystemsErrorWording(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
 			res := callTool(t, cs, findSystems, c.args)
 			if !res.IsError {
-				t.Fatalf("result is not an error: %s", onlyText(t, res))
+				t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
 			}
-			if got := onlyText(t, res); got != c.want {
+			if got := mcptest.OnlyText(t, res); got != c.want {
 				t.Errorf("text = %q\nwant   %q", got, c.want)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
 				t.Errorf("log lines = %v, want one at info level", recs)
 			}
 		})
@@ -513,7 +528,7 @@ func TestSystemsErrorWording(t *testing.T) {
 			continue
 		}
 		cs, _ := connect(t, &fakeSearcher{err: err}, fixedNow)
-		text := onlyText(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
+		text := mcptest.OnlyText(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
 		field := err.(*search.InvalidQueryError).Field
 		if !strings.HasPrefix(text, "The argument ") || strings.Contains(text, "argument "+field+" ") {
 			t.Errorf("the wording of %v names the Go field: %s", err, text)
@@ -599,6 +614,7 @@ func testSystemsDescriptionRules(t *testing.T) {
 		fmt.Sprintf("at most %d factions", search.MaxFactions), "factions_omitted", // the trims
 		fmt.Sprintf("at most %d of its active states", search.MaxActiveStates),
 		fmt.Sprintf("at most %d of the Powers", search.MaxPowers), "powers_omitted",
+		"controlling_power names the Power that controls the system", "keeping the controlling Power when it is among them",
 		"ignoring case, spaces and punctuation",
 		"reported by players", "updated_at", "age_hours",
 		"reference system must be named",
@@ -625,7 +641,7 @@ func testSystemsDescriptionRules(t *testing.T) {
 		if _, ok := args[want]; !ok {
 			t.Errorf("example %d does not ask for %s: %q", i, want, lines[i])
 		}
-		answer(t, callTool(t, cs, findSystems, args))
+		mcptest.Answer(t, callTool(t, cs, findSystems, args))
 	}
 }
 
@@ -670,7 +686,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
-	text, got := answer(t, callTool(t, cs, findSystems, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
 		"reference_system": long, "faction_states": []string{long}, "limit": search.MaxLimit,
 	}))
 	rows, _ := got["systems"].([]any)

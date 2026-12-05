@@ -3,6 +3,7 @@ package searchtools_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"math"
 	"reflect"
 	"strings"
@@ -137,7 +138,7 @@ func TestFindBodiesBuildsQuery(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			answer(t, callTool(t, cs, findBodies, args))
+			mcptest.Answer(t, callTool(t, cs, findBodies, args))
 			c.check(t, fake.lastBodyQuery(t))
 		})
 	}
@@ -247,7 +248,7 @@ func TestFindBodiesBuildsOutput(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			_, got := answer(t, callTool(t, cs, findBodies, args))
+			_, got := mcptest.Answer(t, callTool(t, cs, findBodies, args))
 			want := map[string]any{
 				"reference_system": "Sol",
 				"bodies":           c.want,
@@ -292,7 +293,7 @@ func TestFindBodiesBuildsOutput(t *testing.T) {
 			if c.limit > 0 {
 				args["max_gravity_g"] = c.limit
 			}
-			_, got := answer(t, callTool(t, cs, findBodies, args))
+			_, got := mcptest.Answer(t, callTool(t, cs, findBodies, args))
 			row := got["bodies"].([]any)[0].(map[string]any)
 			if row["gravity_g"] != c.want {
 				t.Errorf("gravity %v with limit %v shows as %v, want %v", c.gravity, c.limit, row["gravity_g"], c.want)
@@ -320,10 +321,10 @@ func TestFindBodiesBuildsOutput(t *testing.T) {
 				args[k] = v
 			}
 			res := callTool(t, cs, findBodies, args)
-			if !res.IsError || onlyText(t, res) != toolkit.GenericFailure {
-				t.Errorf("result = %s (error %t), want the generic failure", onlyText(t, res), res.IsError)
+			if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+				t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
 				t.Errorf("log lines = %v, want one at error level", recs)
 			}
 		})
@@ -347,7 +348,7 @@ func TestFindBodiesBuildsOutput(t *testing.T) {
 				p.Bodies = p.Bodies[:c.rows]
 				p.Total, p.TotalIsCapped, p.Page, p.Limit = c.total, c.capped, c.page, c.limit
 				cs, _ := connect(t, &fakeSearcher{bodyPage: p}, fixedNow)
-				_, got := answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol", "page": c.page, "limit": c.limit}))
+				_, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol", "page": c.page, "limit": c.limit}))
 				next, present := got["next_page"]
 				if c.wantNextPage == nil && present {
 					t.Errorf("next_page = %v, want it absent", next)
@@ -383,7 +384,7 @@ func TestShareRoundingNeverDropsBelowMinimum(t *testing.T) {
 			asked = append(asked, map[string]any{"name": fmt.Sprintf("material %d", i), "min_percent": m})
 		}
 		cs, _ := connect(t, &fakeSearcher{bodyPage: p}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol", "materials": asked}))
+		_, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol", "materials": asked}))
 		row := got["bodies"].([]any)[0].(map[string]any)
 		var out []any
 		for _, m := range row["materials"].([]any) {
@@ -484,6 +485,18 @@ func TestFindBodiesZeroResults(t *testing.T) {
 			wantHint: []string{"No body matched", "scanned", "no filter left to widen"},
 		},
 		{
+			// One ring type named as often as there are types is still one
+			// type.
+			name: "repeated_ring_type_still_narrows",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"ring_types":       repeated(search.RingIcy, len(search.AllRingTypes())),
+			},
+			page:     emptyBodyPage(),
+			wantHint: []string{"No body matched", "allow more ring_types"},
+			notHint:  []string{"no filter left to widen"},
+		},
+		{
 			name:     "page_past_the_end",
 			args:     map[string]any{"reference_system": "Sol", "page": 5},
 			page:     search.BodyPage{Reference: search.System{Name: "Sol"}, Total: 12, Page: 5, Limit: search.DefaultLimit},
@@ -494,7 +507,7 @@ func TestFindBodiesZeroResults(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{bodyPage: c.page}, fixedNow)
-			text, got := answer(t, callTool(t, cs, findBodies, c.args)) // not an error, and it passed the output schema
+			text, got := mcptest.Answer(t, callTool(t, cs, findBodies, c.args)) // not an error, and it passed the output schema
 
 			// A nil slice would encode as null and still pass the schema.
 			if !strings.Contains(text, `"bodies":[]`) {
@@ -517,7 +530,7 @@ func TestFindBodiesZeroResults(t *testing.T) {
 					t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
 				}
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
 				t.Errorf("log lines = %v, want one with outcome ok", recs)
 			}
 		})
@@ -576,12 +589,12 @@ func TestBodiesErrorWording(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
 			res := callTool(t, cs, findBodies, c.args)
 			if !res.IsError {
-				t.Fatalf("result is not an error: %s", onlyText(t, res))
+				t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
 			}
-			if got := onlyText(t, res); got != c.want {
+			if got := mcptest.OnlyText(t, res); got != c.want {
 				t.Errorf("text = %q\nwant   %q", got, c.want)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
 				t.Errorf("log lines = %v, want one at info level", recs)
 			}
 		})
@@ -622,7 +635,7 @@ func TestBodiesErrorWording(t *testing.T) {
 			continue
 		}
 		cs, _ := connect(t, &fakeSearcher{err: err}, fixedNow)
-		text := onlyText(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol"}))
+		text := mcptest.OnlyText(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol"}))
 		field := err.(*search.InvalidQueryError).Field
 		if !strings.HasPrefix(text, "The argument ") || strings.Contains(text, "argument "+field+" ") {
 			t.Errorf("the wording of %v names the Go field: %s", err, text)
@@ -751,7 +764,7 @@ func testBodiesDescriptionRules(t *testing.T) {
 	if len(d) >= 4000 {
 		t.Errorf("description is %d characters, want under 4000", len(d))
 	}
-	if !strings.HasPrefix(d, "Finds Elite Dangerous planets and moons") {
+	if !strings.HasPrefix(d, "Finds Elite Dangerous planets, moons and stars") {
 		t.Errorf("description does not start with what the tool finds: %q", d)
 	}
 	body, examples, ok := strings.Cut(d, "\nExample: ")
@@ -763,7 +776,8 @@ func testBodiesDescriptionRules(t *testing.T) {
 	}
 	for _, want := range []string{
 		"only bodies that players have scanned", "no one has scanned", // an empty answer can mean "not scanned yet"
-		"only bodies that can be landed on have material shares",                             // where shares exist
+		"only bodies that can be landed on have material shares", // where shares exist
+		"stars are bodies too", "leaves stars out", "a moon is a planet", // that stars come back, and what leaves them out
 		"hotspots belong to a body's rings", "must be met in one ring", "not added together", // the hotspot rule
 		fmt.Sprintf("at most %d materials", search.MaxMaterials), fmt.Sprintf("at most %d ring hotspot", search.MaxHotspots), // the input caps
 		fmt.Sprintf("at most %d rings", search.MaxRings), "rings_omitted", // the trim
@@ -794,7 +808,7 @@ func testBodiesDescriptionRules(t *testing.T) {
 		if _, ok := args[want]; !ok {
 			t.Errorf("example %d does not ask for %s: %q", i, want, lines[i])
 		}
-		answer(t, callTool(t, cs, findBodies, args))
+		mcptest.Answer(t, callTool(t, cs, findBodies, args))
 	}
 }
 
@@ -847,7 +861,7 @@ func testBodiesLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{bodyPage: p}, fixedNow)
-	text, got := answer(t, callTool(t, cs, findBodies, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{
 		"reference_system": long, "materials": materials, "ring_hotspots": hotspots,
 		"ring_types": strs(search.AllRingTypes()), "max_gravity_g": gravity, "limit": search.MaxLimit,
 	}))
@@ -880,6 +894,16 @@ func testBodiesLargestAnswerFitsBudget(t *testing.T) {
 }
 
 // strs returns the values of a closed set as plain strings.
+// repeated returns v, n times, as plain strings: one value of a closed set
+// named again and again.
+func repeated[T ~string](v T, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = string(v)
+	}
+	return out
+}
+
 func strs[T ~string](vs []T) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {

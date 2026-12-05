@@ -154,6 +154,18 @@ func (f pageFacts) emptyHint(k searchKind, widen []string) string {
 	return msg + " To widen it: " + strings.Join(widen, "; ") + "."
 }
 
+// narrows reports whether asked, values from the closed set all, rules any
+// value of the set out: it names at least one value and not every one. A
+// repeat counts once, as the domain drops repeats, so naming one value
+// several times still narrows.
+func narrows[T comparable](asked, all []T) bool {
+	distinct := map[T]struct{}{}
+	for _, v := range asked {
+		distinct[v] = struct{}{}
+	}
+	return len(distinct) > 0 && len(distinct) < len(all)
+}
+
 // round2 rounds v to two decimals, as an answer shows a distance.
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100

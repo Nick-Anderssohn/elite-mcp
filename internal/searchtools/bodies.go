@@ -18,18 +18,20 @@ const findBodiesName = "find_bodies"
 // findBodiesDescription is what the model reads to decide when and how to
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
-var findBodiesDescription = "Finds Elite Dangerous planets and moons near a reference system, nearest first: " +
+var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near a reference system, nearest first: " +
 	"landable bodies with a raw material at a given share of the surface, bodies with biological, geological or other surface signals, " +
 	"bodies whose rings have hotspots of a mineral such as Painite, bodies with rings of a given type, and bodies of a given kind such as an Earth-like world. " +
 	"Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. " +
 	"Only bodies that can be landed on have material shares, so a search by material finds only landable bodies. " +
+	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, or any material leaves stars out. " +
+	"A row's type is Planet or Star, and a moon is a Planet. " +
 	fmt.Sprintf("Give at most %d materials, each with the least share in percent, and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
 	"with several materials, signals or minerals, each row is a body that has every one of them. " +
 	"Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. " +
-	"Material, mineral and subtype names are matched against Spansh's lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"Material, mineral and subtype names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
 	"A row lists only the materials asked for, and its surface signals. " +
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
-	"The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
+	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -39,7 +41,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets and moons near a refe
 // findBodiesInput is the tool's arguments.
 type findBodiesInput struct {
 	originArgs
-	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for bodies that cannot. Either when absent."`
+	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for planets and moons that cannot. Either when absent. Stars are left out whenever this is given."`
 	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world."`
 	Materials    []materialArg     `json:"materials,omitempty" jsonschema:"Raw materials the body's surface must hold; it must hold every one. Only landable bodies have material shares."`
 	Signals      []signalArg       `json:"signals,omitempty" jsonschema:"Kinds of surface signal the body must have; it must have every one."`
@@ -351,7 +353,7 @@ func widenBodies(in findBodiesInput) []string {
 	if len(in.Subtypes) > 0 {
 		widen = append(widen, "allow more subtypes")
 	}
-	if n := len(in.RingTypes); n > 0 && n < len(search.AllRingTypes()) {
+	if narrows(in.RingTypes, search.AllRingTypes()) {
 		widen = append(widen, "allow more ring_types")
 	}
 	if in.Landable != nil && len(in.Materials) == 0 {

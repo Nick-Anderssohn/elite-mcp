@@ -3,6 +3,7 @@ package searchtools_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -183,7 +184,7 @@ func TestFindShipsAndModulesBuildsQuery(t *testing.T) {
 				}
 				args[k] = v
 			}
-			answer(t, callTool(t, cs, findShipsAndModules, args))
+			mcptest.Answer(t, callTool(t, cs, findShipsAndModules, args))
 			c.check(t, fake.lastQuery(t))
 		})
 	}
@@ -309,7 +310,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 			for k, v := range c.args {
 				args[k] = v
 			}
-			_, got := answer(t, callTool(t, cs, findShipsAndModules, args))
+			_, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, args))
 			want := map[string]any{
 				"reference_system": "Sol",
 				"stations":         c.want,
@@ -342,7 +343,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 			{Name: "Pulse Laser", Class: 1, Rating: search.RatingG, Price: intPtr(2), Mount: "Gimbal"},
 		}
 		cs, _ := connect(t, &fakeSearcher{page: page}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+		_, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
 			"reference_system": "sol",
 			"modules":          []any{map[string]any{"name": "Military Grade Composite"}, map[string]any{"name": "Pulse Laser"}},
 		}))
@@ -364,7 +365,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 		page := shipPage()
 		fake := &fakeSearcher{page: page}
 		cs, _ := connect(t, fake, fixedNow)
-		answer(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
+		mcptest.Answer(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
 		if *page.Stations[0].Ships[0].Price != 66000000 {
 			t.Errorf("the page's price changed to %d", *page.Stations[0].Ships[0].Price)
 		}
@@ -373,7 +374,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	t.Run("empty_page", func(t *testing.T) {
 		p := search.StationPage{Reference: search.System{Name: "Deciat"}, Limit: search.DefaultLimit}
 		cs, logs := connect(t, &fakeSearcher{page: p}, fixedNow)
-		text, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+		text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
 			"reference_system": "Deciat", "max_distance_ly": 20, "large_pad_only": true,
 			"ships":   []string{"Anaconda"},
 			"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
@@ -397,7 +398,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 				t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
 			}
 		}
-		if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
 			t.Errorf("log lines = %v, want one with outcome ok", recs)
 		}
 	})
@@ -405,7 +406,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	t.Run("hint_when_nothing_left_to_widen", func(t *testing.T) {
 		p := search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit}
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{
+		_, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{
 			"max_age_days": search.MaxAgeDaysLimit, "include_fleet_carriers": true,
 		})))
 		if hint, _ := got["hint"].(string); !strings.Contains(hint, "no filter left to widen") {
@@ -417,7 +418,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 		p := shipPage()
 		p.Total, p.Limit = 30, 1
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{"limit": 1})))
+		_, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{"limit": 1})))
 		if got["next_page"] != 1.0 {
 			t.Errorf("next_page = %v, want 1", got["next_page"])
 		}
@@ -449,10 +450,10 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{page: c.page()}, fixedNow)
 			res := callTool(t, cs, findShipsAndModules, c.args)
-			if !res.IsError || onlyText(t, res) != toolkit.GenericFailure {
-				t.Errorf("result = %s (error %t), want the generic failure", onlyText(t, res), res.IsError)
+			if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+				t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
 				t.Errorf("log lines = %v, want one at error level", recs)
 			}
 		})
@@ -476,7 +477,7 @@ func TestFindShipsAndModulesNeedsOne(t *testing.T) {
 			fake := &fakeSearcher{page: shipPage()}
 			cs, logs := connect(t, fake, fixedNow)
 			res := callTool(t, cs, findShipsAndModules, c.args)
-			text := onlyText(t, res)
+			text := mcptest.OnlyText(t, res)
 			if !res.IsError {
 				t.Fatalf("result is not an error: %s", text)
 			}
@@ -494,7 +495,7 @@ func TestFindShipsAndModulesNeedsOne(t *testing.T) {
 			if n != 0 {
 				t.Errorf("the searcher got %d queries, want none", n)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "error" || recs[0]["level"] != "INFO" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "error" || recs[0]["level"] != "INFO" {
 				t.Errorf("log lines = %v, want one error at info level", recs)
 			}
 		})
@@ -541,12 +542,12 @@ func TestShipsAndModulesErrorWording(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
 			res := callTool(t, cs, findShipsAndModules, c.args)
 			if !res.IsError {
-				t.Fatalf("result is not an error: %s", onlyText(t, res))
+				t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
 			}
-			if got := onlyText(t, res); got != c.want {
+			if got := mcptest.OnlyText(t, res); got != c.want {
 				t.Errorf("text = %q\nwant   %q", got, c.want)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
 				t.Errorf("log lines = %v, want one at info level", recs)
 			}
 		})
@@ -569,7 +570,7 @@ func TestShipsAndModulesErrorWording(t *testing.T) {
 			continue
 		}
 		cs, _ := connect(t, &fakeSearcher{err: err}, fixedNow)
-		text := onlyText(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
+		text := mcptest.OnlyText(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
 		field := err.(*search.InvalidQueryError).Field
 		if strings.Contains(text, "argument "+field+" ") {
 			t.Errorf("the wording of %v names the Go field: %s", err, text)
@@ -721,7 +722,7 @@ func testShipsDescriptionRules(t *testing.T) {
 	if _, ok := args["reference_system"]; !ok {
 		t.Errorf("example names no reference_system: %q", example)
 	}
-	answer(t, callTool(t, cs, findShipsAndModules, args))
+	mcptest.Answer(t, callTool(t, cs, findShipsAndModules, args))
 }
 
 // testShipsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
@@ -765,7 +766,7 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
 		"reference_system": long, "ships": ships, "modules": modulesAsked,
 		"limit": search.MaxLimit, "include_fleet_carriers": true,
 	}))

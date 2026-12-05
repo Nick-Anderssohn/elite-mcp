@@ -24,11 +24,11 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"Several values in one list mean any of them; different properties must all hold. " +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
-	"Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"Faction states and Power names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
 	"The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. " +
 	fmt.Sprintf("A row lists factions only when faction_states were asked for: at most %d factions in an asked state, those whose main state was asked for chosen first, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions left out. ", search.MaxFactions, search.MaxActiveStates) +
-	fmt.Sprintf("A row lists at most %d of the Powers present, always including the controlling Power, and powers_omitted counts the others. ", search.MaxPowers) +
-	"The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
+	fmt.Sprintf("controlling_power names the Power that controls the system. powers lists at most %d of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. ", search.MaxPowers) +
+	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -79,7 +79,7 @@ type systemRow struct {
 	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions in a state asked for. When there are more than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when no faction state was asked for."`
 	FactionsOmitted    int               `json:"factions_omitted,omitempty" jsonschema:"How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out."`
 	ControllingPower   string            `json:"controlling_power,omitempty" jsonschema:"Spansh's name for the Power that controls the system. Absent when no Power controls it."`
-	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers present in the system. When there are more than fit, the controlling Power is always kept. Absent when the system has no Powerplay."`
+	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers present in the system. When there are more than fit, the controlling Power is kept if it is among them. Absent when the system has no Powerplay."`
 	PowersOmitted      int               `json:"powers_omitted,omitempty" jsonschema:"How many more Powers are present, left out to keep the answer short. Absent when none was left out."`
 	PowerState         search.PowerState `json:"power_state,omitempty" jsonschema:"The system's Powerplay state, as the input's power_state names it. Absent when the system has no Powerplay, or Spansh gives a state this server does not know."`
 	// The three Powerplay figures measure the controlling Power's hold, so
@@ -234,10 +234,10 @@ func widenSystems(in findSystemsInput) []string {
 	if in.MinPopulation > 0 {
 		widen = append(widen, "lower min_population or leave it out")
 	}
-	if n := len(in.Allegiance); n > 0 && n < len(search.AllAllegiances()) {
+	if narrows(in.Allegiance, search.AllAllegiances()) {
 		widen = append(widen, "allow more allegiance values")
 	}
-	if n := len(in.Security); n > 0 && n < len(search.AllSecurities()) {
+	if narrows(in.Security, search.AllSecurities()) {
 		widen = append(widen, "allow more security levels")
 	}
 	if len(in.FactionStates) > 0 {
@@ -246,7 +246,7 @@ func widenSystems(in findSystemsInput) []string {
 	if len(in.ControllingPower) > 0 {
 		widen = append(widen, "allow more Powers in controlling_power or leave it out")
 	}
-	if n := len(in.PowerState); n > 0 && n < len(search.AllPowerStates()) {
+	if narrows(in.PowerState, search.AllPowerStates()) {
 		widen = append(widen, "allow more power_state values")
 	}
 	return widen

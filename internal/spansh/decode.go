@@ -61,8 +61,10 @@ type serviceRef struct {
 }
 
 // marketRow is one entry of a station's market. The commodity's name is
-// under "commodity", although the market filter calls it "name". A side the
-// station does not trade has a price of 0 and a quantity of 0.
+// under "commodity", although the market filter calls it "name". A station
+// that does not sell the commodity lists it with a supply of 0 and a buy
+// price of 0. One that does not buy it lists a demand of 1, not 0, and can
+// still give a sell price.
 type marketRow struct {
 	Commodity string `json:"commodity"`
 	BuyPrice  int    `json:"buy_price"`

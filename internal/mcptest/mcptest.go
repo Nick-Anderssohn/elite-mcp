@@ -8,7 +8,11 @@
 // refuses to send. The child is the test binary re-run as the server
 // (ReRun) or a built program (Built).
 //
-// Every helper works on two protocol paths. The client's newest revision
+// It also holds what tests in several packages need to read what a server
+// sent back: the text and the decoded answer of a tool result (OnlyText,
+// Answer), and the server's log as records (LogBuffer).
+//
+// Every connecting helper works on two protocol paths. The client's newest revision
 // sends server/discover and never initialize; an older revision sends
 // initialize. The server takes different branches for the two, so tests run
 // on both, as subtests named "newest" and "older".

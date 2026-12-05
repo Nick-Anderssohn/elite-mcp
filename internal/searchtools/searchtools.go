@@ -25,8 +25,13 @@ type Searcher interface {
 	Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error)
 }
 
+// sourceName is the name of the data source, as the model reads it in the
+// tools' descriptions, hints and errors. Property descriptions name it too,
+// but they are struct tags, which Go requires to be literals.
+const sourceName = "Spansh"
+
 // dataSource is the data_source property of every search result.
-const dataSource = "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
+const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
 // Register adds the search tools to s. now is the clock that row ages are
 // measured from; nil means time.Now.

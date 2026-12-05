@@ -373,9 +373,9 @@ type HotspotFilter struct {
 	MinCount int // 0 means DefaultMinCount
 }
 
-// BodyQuery is a search for planets and moons near a system. A zero number
-// or an empty value means "no limit" or "the default"; Normalize fills in the
-// defaults. Bodies are always sorted by distance, nearest first.
+// BodyQuery is a search for bodies near a system: planets, moons and stars.
+// A zero number or an empty value means "no limit" or "the default";
+// Normalize fills in the defaults. Bodies are always sorted by distance, nearest first.
 type BodyQuery struct {
 	ReferenceSystem string
 	MaxDistanceLY   float64          // 0 means no limit

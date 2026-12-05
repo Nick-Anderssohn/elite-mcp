@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -10,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -66,13 +63,13 @@ func replay(t *testing.T, set fs.FS) *spanshtest.Server {
 // fixed at the time srv's set was recorded and an HTTP caller that does not
 // wait, and connects a client to it on path p. It returns the session and
 // the server's log.
-func connectTo(t *testing.T, srv *spanshtest.Server, p mcptest.Path) (*mcp.ClientSession, *logBuffer) {
+func connectTo(t *testing.T, srv *spanshtest.Server, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
 	cfg, err := config.Parse([]string{"--spansh-url=" + srv.URL()})
 	if err != nil {
 		t.Fatalf("config.Parse: %v", err)
 	}
-	logs := &logBuffer{}
+	logs := &mcptest.LogBuffer{}
 	recordedAt := srv.RecordedAt()
 	s, err := New(Options{
 		Config: cfg,
@@ -96,41 +93,11 @@ func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]
 	return res
 }
 
-// resultText returns the text of a result that holds exactly one text block.
-func resultText(t *testing.T, res *mcp.CallToolResult) string {
-	t.Helper()
-	if len(res.Content) != 1 {
-		t.Fatalf("result has %d content blocks, want 1: %+v", len(res.Content), res.Content)
-	}
-	tc, ok := res.Content[0].(*mcp.TextContent)
-	if !ok {
-		t.Fatalf("content block is %T, want *mcp.TextContent", res.Content[0])
-	}
-	return tc.Text
-}
-
-// answer returns the JSON text of a successful result and its decoded form.
-// The SDK checks the encoded output against the tool's output schema before
-// it sends it, and Protect turns a failed check into an error result, so a
-// result that is not an error has passed that check.
-func answer(t *testing.T, res *mcp.CallToolResult) (string, map[string]any) {
-	t.Helper()
-	text := resultText(t, res)
-	if res.IsError {
-		t.Fatalf("result is an error: %s", text)
-	}
-	var m map[string]any
-	if err := json.Unmarshal([]byte(text), &m); err != nil {
-		t.Fatalf("result text is not a JSON object: %v\n%s", err, text)
-	}
-	return text, m
-}
-
 // errorText returns the text of an error result, failing the test when the
 // result is not an error or carries an answer.
 func errorText(t *testing.T, res *mcp.CallToolResult) string {
 	t.Helper()
-	text := resultText(t, res)
+	text := mcptest.OnlyText(t, res)
 	if !res.IsError {
 		t.Fatalf("result is not an error: %s", text)
 	}
@@ -196,51 +163,6 @@ func asJSON(t *testing.T, v any) any {
 	var out any
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatalf("decoding %T: %v", v, err)
-	}
-	return out
-}
-
-// logBuffer collects the server's JSON log lines. The server writes from its
-// own goroutine, so access is locked.
-type logBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *logBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-// records returns each log line decoded.
-func (b *logBuffer) records(t *testing.T) []map[string]any {
-	t.Helper()
-	b.mu.Lock()
-	text := b.buf.String()
-	b.mu.Unlock()
-	var out []map[string]any
-	for _, line := range strings.Split(text, "\n") {
-		if line == "" {
-			continue
-		}
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("log line is not JSON: %v: %s", err, line)
-		}
-		out = append(out, m)
-	}
-	return out
-}
-
-// toolCalls returns the decoded "tool call" log lines.
-func (b *logBuffer) toolCalls(t *testing.T) []map[string]any {
-	t.Helper()
-	var out []map[string]any
-	for _, r := range b.records(t) {
-		if r["msg"] == "tool call" {
-			out = append(out, r)
-		}
 	}
 	return out
 }

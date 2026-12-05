@@ -3,6 +3,7 @@ package searchtools_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -155,7 +156,7 @@ func TestFindCommodityMarketsBuildsQuery(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			fake := &fakeSearcher{page: marketPage()}
 			cs, _ := connect(t, fake, fixedNow)
-			answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(c.args)))
+			mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(c.args)))
 			c.check(t, fake.lastQuery(t))
 		})
 	}
@@ -214,7 +215,7 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			cs, _ := connect(t, &fakeSearcher{page: base(c.side)}, fixedNow)
-			_, got := answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
+			_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
 				"commodity": c.input, "intent": string(c.side), "page": 1, "limit": 2, "include_settlements": true,
 			})))
 			want := map[string]any{
@@ -250,7 +251,7 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 			Market: &search.MarketFilter{Commodity: "Agronomic Treatment", Side: search.SideBuy, MinQuantity: 200},
 		}
 		cs, logs := connect(t, &fakeSearcher{page: p}, fixedNow)
-		text, got := answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
+		text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
 			"commodity": "agronomic  treatment", "min_quantity": 200, "max_age_days": 1, "max_distance_ly": 20,
 		})))
 		if !strings.Contains(text, `"stations":[]`) {
@@ -274,7 +275,7 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 				t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
 			}
 		}
-		if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
 			t.Errorf("log lines = %v, want one with outcome ok", recs)
 		}
 	})
@@ -287,7 +288,7 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
 		// min_quantity at the selling default, given outright: nothing to
 		// lower, although it is above the buying default.
-		_, got := answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
+		_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
 			"intent": "sell", "min_quantity": search.SideSell.DefaultMinQuantity(),
 			"max_age_days": search.MaxAgeDaysLimit, "include_fleet_carriers": true, "include_settlements": true,
 		})))
@@ -300,7 +301,7 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 		p := marketPage()
 		p.Total, p.Limit = 30, 1
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		_, got := answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{"limit": 1})))
+		_, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{"limit": 1})))
 		if got["next_page"] != 1.0 {
 			t.Errorf("next_page = %v, want 1", got["next_page"])
 		}
@@ -321,10 +322,10 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cs, logs := connect(t, &fakeSearcher{page: c.page()}, fixedNow)
 			res := callTool(t, cs, findCommodityMarkets, marketArgs(nil))
-			if !res.IsError || onlyText(t, res) != toolkit.GenericFailure {
-				t.Errorf("result = %s (error %t), want the generic failure", onlyText(t, res), res.IsError)
+			if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+				t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
 			}
-			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
 				t.Errorf("log lines = %v, want one at error level", recs)
 			}
 		})
@@ -469,7 +470,7 @@ func testMarketDescriptionRules(t *testing.T) {
 			t.Errorf("example names no %s: %q", name, example)
 		}
 	}
-	answer(t, callTool(t, cs, findCommodityMarkets, args))
+	mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, args))
 }
 
 // testMarketLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
@@ -493,7 +494,7 @@ func testMarketLargestAnswerFitsBudget(t *testing.T) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := answer(t, callTool(t, cs, findCommodityMarkets, map[string]any{
+	text, got := mcptest.Answer(t, callTool(t, cs, findCommodityMarkets, map[string]any{
 		"reference_system": long, "commodity": long, "intent": "sell", "limit": search.MaxLimit, "include_fleet_carriers": true,
 	}))
 	if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {

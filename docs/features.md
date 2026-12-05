@@ -28,8 +28,8 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
 | Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
 | Find stars by kind, scoopable stars, main stars | 1 | Built |
-| Volcanism and atmosphere filters for bodies | 1, additions | Planned; plan approved |
-| Look up a station by name; keep a search inside one system | 1, additions | Planned; plan approved |
+| Volcanism and atmosphere filters for bodies | 1, additions | Built |
+| Look up a station by name; keep a search inside one system | 1, additions | Built |
 | Distance between two systems, and the least jumps at a range | 1, additions | Planned; plan approved |
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Planned |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
@@ -50,15 +50,17 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
-- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state and Power names are matched ignoring case, spaces and punctuation. An unknown name gets the closest known names back.
+- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state, Power, volcanism and atmosphere names are matched ignoring case, spaces and punctuation. A station name is matched ignoring case. An unknown name gets the closest known names back.
+- **One system only:** any search can be kept inside its reference system. It then returns the stations, bodies or stars of that one system, and the system search returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
 - **An empty result is a normal answer.** It comes with a hint that says which limit to relax.
 - **Data age:** every result gives when its data was last reported.
 
 ### `find_stations` (built)
 
-**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Interstellar Factors that is not a fleet carrier?"
+**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Interstellar Factors that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
 
 - **Filters:**
+  - The station's name. Capitals do not matter. A misspelt name gets the closest names back. A fleet carrier or a settlement is found by name only when the search also asks for carriers or settlements.
   - Services the station must offer, all of them: Apex Interstellar, bartender, black market, Frontline Solutions, Interstellar Factors, market, material trader, outfitting, Pioneer Supplies, redemption office, refuel, repair, restock, search and rescue, shipyard, technology broker, Universal Cartographics, Vista Genomics.
   - Material trader kind: raw, manufactured or encoded.
   - Technology broker kind: Guardian or human.
@@ -108,11 +110,14 @@ The tool names below are provisional. They may change after the owner's hands-on
   - Kind of body by name, such as Earth-like world or High metal content world.
   - Landable or not landable.
   - Greatest surface gravity.
+  - Kinds of volcanism, any of, such as Minor Water Geysers, Water Geysers or Major Water Geysers. A kind of volcanism comes in three strengths with names of their own, and each one wanted is named.
+  - Kinds of atmosphere, any of, such as No atmosphere or Thin Ammonia. A body that can be landed on has no atmosphere or a thin one.
   - Greatest distance from the arrival star.
-- **Each result gives:** body name, system, distance, distance from the arrival star, type (planet or star), kind, whether it is landable, gravity, the share of each material asked for, its surface signals, the rings that match with their hotspots, and the data's age.
+- **Each result gives:** body name, system, distance, distance from the arrival star, type (planet or star), kind, whether it is landable, gravity, its volcanism and atmosphere, the share of each material asked for, its surface signals, the rings that match with their hotspots, and the data's age.
 - **Limits:**
   - Only bodies that players have scanned are in the data.
-  - Volcanism and atmosphere filters are planned. There is no filter for temperature, terraformable bodies or undiscovered bodies.
+  - About half of all bodies have no volcanism recorded, and a volcanism search does not find those.
+  - There is no filter for temperature, terraformable bodies or undiscovered bodies.
   - It does not say which species the biological signals are.
 
 ### `find_systems` (built)
@@ -147,21 +152,8 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### Planned additions to the searches
 
-Approved on 2026-12-05 as two builds, which have not run yet. The details below are the approved plans; a name can still change while they are built.
+Approved on 2026-12-05 as two builds. The first, the volcanism, atmosphere, station-name and one-system filters, is built and described above. The second has not run yet; the details below are its approved plan, and a name can still change while it is built.
 
-- **Volcanism and atmosphere filters on `find_bodies`.**
-  - Answers "which landable bodies near here have water geysers and no atmosphere?"
-  - Each result also shows the body's volcanism and atmosphere.
-  - A kind of volcanism can come in three strengths with names of their own, such as Minor Water Geysers, Water Geysers and Major Water Geysers. Each one wanted is named.
-  - About half of all bodies have no volcanism recorded, and a volcanism search does not find those.
-  - A body that can be landed on has no atmosphere or a thin one, such as Thin Ammonia.
-- **A station-name filter on `find_stations`.**
-  - Answers "what services does this station offer?", because a result lists the station's services, pad size and type.
-  - Capitals do not matter. A misspelt name gets the closest names back.
-  - A fleet carrier or a settlement is found only when the search also asks for carriers or settlements.
-- **A switch on every search that keeps it inside the reference system.**
-  - Answers "which stations in this system have a shipyard?" and the same for bodies, stars, markets, ships and modules.
-  - On the system search it returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
 - **A new tool for the distance between two named systems.**
   - Gives the straight-line distance and, with a jump range, the least number of jumps of that range.
   - A real route goes from star to star, so it can take more jumps. A neutron star or white dwarf boost can make it fewer.

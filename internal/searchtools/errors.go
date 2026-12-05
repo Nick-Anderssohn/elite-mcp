@@ -16,13 +16,15 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemNegative:  {"is negative", "Use a value above 0, or leave it out."},
 	search.ProblemNotFinite: {"is not a finite number", "Use an ordinary number, or leave it out."},
 	search.ProblemAboveMax:  {"is above the largest value allowed", "Use a value within the limit the tool's input schema gives."},
+	search.ProblemBelowMin:  {"is below the least value allowed", "Use a value no lower than the minimum the tool's input schema gives, or leave it out."},
 	search.ProblemNotInSet:  {"is not one of the allowed values", "Use one of the values the tool's input schema lists."},
 }
 
 // toolError turns an error from the search domain into the error the model
-// reads. props maps a query field's Go name, as an InvalidQueryError names
-// it, to the tool's property name. An error that is not one of the domain's
-// is returned unchanged, so toolkit logs it and shows its generic message.
+// reads. props maps a query field's Go name, as an InvalidQueryError or an
+// UnknownSystemError names it, to the tool's property name. An error that is
+// not one of the domain's is returned unchanged, so toolkit logs it and shows
+// its generic message.
 func toolError(err error, props map[string]string) error {
 	var (
 		invalid  *search.InvalidQueryError
@@ -35,7 +37,7 @@ func toolError(err error, props map[string]string) error {
 	case errors.As(err, &invalid):
 		return toolkit.UserError(invalidQueryText(invalid, props))
 	case errors.As(err, &unknown):
-		return toolkit.UserError(unknownSystemText(unknown))
+		return toolkit.UserError(unknownSystemText(unknown, props))
 	case errors.As(err, &unnamed):
 		return toolkit.UserError(unknownNameText(unnamed))
 	case errors.As(err, &unavail):
@@ -67,10 +69,22 @@ func invalidQueryText(e *search.InvalidQueryError, props map[string]string) stri
 	return fmt.Sprintf("The argument %s has the value %q, which %s. %s", name, e.Value, p.what, p.try)
 }
 
-func unknownSystemText(e *search.UnknownSystemError) string {
+// unknownSystemText names the argument the unknown name came from: props
+// maps the error's Field to it. An error whose Field is empty names the
+// reference system, which is what every such error was about before a tool
+// took two systems; search.Service always sets Field, so only an error built
+// by hand reaches that fallback.
+func unknownSystemText(e *search.UnknownSystemError, props map[string]string) string {
+	arg := originArgFields["ReferenceSystem"]
+	if e.Field != "" {
+		arg = e.Field
+		if name, ok := props[e.Field]; ok {
+			arg = name
+		}
+	}
 	if len(e.Candidates) == 0 {
 		return fmt.Sprintf("No system is named exactly %q, and "+sourceName+" offered no similar names. "+
-			"Check the spelling of reference_system with the user and call again.", e.Name)
+			"Check the spelling of %s with the user and call again.", e.Name, arg)
 	}
 	names := e.Candidates[:min(len(e.Candidates), search.MaxSuggestions)]
 	quoted := make([]string, len(names))
@@ -78,8 +92,8 @@ func unknownSystemText(e *search.UnknownSystemError) string {
 		quoted[i] = fmt.Sprintf("%q", n)
 	}
 	return fmt.Sprintf("No system is named exactly %q. "+sourceName+" offered these names instead: %s. "+
-		"If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.",
-		e.Name, strings.Join(quoted, ", "))
+		"If one of them is the system the user meant, call again with it as %s; otherwise check the spelling with the user.",
+		e.Name, strings.Join(quoted, ", "), arg)
 }
 
 func unknownNameText(e *search.UnknownNameError) string {

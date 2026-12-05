@@ -33,6 +33,7 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. " +
 	"Rings and ring hotspots are not searched here: find_bodies searches them, and its results include stars, such as brown dwarfs with rings. " +
 	"Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. " +
+	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
@@ -122,13 +123,14 @@ func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time) error {
 // starQuery maps the arguments to the domain query, field by field.
 func starQuery(in findStarsInput) search.StarQuery {
 	return search.StarQuery{
-		ReferenceSystem: in.ReferenceSystem,
-		MaxDistanceLY:   in.MaxDistanceLY,
-		Kinds:           slices.Clone(in.Kinds),
-		MainStarOnly:    in.MainStarOnly,
-		MaxArrivalLS:    in.MaxArrivalLS,
-		Limit:           in.Limit,
-		Page:            in.Page,
+		ReferenceSystem:     in.ReferenceSystem,
+		MaxDistanceLY:       in.MaxDistanceLY,
+		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		Kinds:               slices.Clone(in.Kinds),
+		MainStarOnly:        in.MainStarOnly,
+		MaxArrivalLS:        in.MaxArrivalLS,
+		Limit:               in.Limit,
+		Page:                in.Page,
 	}
 }
 

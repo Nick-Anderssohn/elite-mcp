@@ -17,29 +17,44 @@ import (
 // answer. The station tools add their own shared parts in shared.go.
 
 // originArgs are the arguments that place a search: the system distances are
-// measured from, and how far from it to look.
+// measured from, how far from it to look, and whether to look only inside it.
 type originArgs struct {
-	ReferenceSystem string  `json:"reference_system" jsonschema:"The star system to measure distance from, by its exact name, for example Sol."`
-	MaxDistanceLY   float64 `json:"max_distance_ly,omitempty" jsonschema:"Greatest distance from the reference system, in light years. No limit when absent."`
+	ReferenceSystem     string  `json:"reference_system" jsonschema:"The star system to measure distance from, by its exact name, for example Sol."`
+	MaxDistanceLY       float64 `json:"max_distance_ly,omitempty" jsonschema:"Greatest distance from the reference system, in light years. No limit when absent."`
+	ReferenceSystemOnly bool    `json:"reference_system_only,omitempty" jsonschema:"Only results inside the reference system itself. Every row then has distance_ly 0."`
 }
+
+// referenceSystemOnlySentence is what every search tool's description says
+// about reference_system_only. It is written once, here, beside the argument
+// it describes, so that the six descriptions cannot drift apart.
+const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
 // originArgFields maps each query field originArgs sets, by its Go name, to
 // the property that sets it, for error wording.
 var originArgFields = map[string]string{
-	"ReferenceSystem": "reference_system",
-	"MaxDistanceLY":   "max_distance_ly",
+	"ReferenceSystem":     "reference_system",
+	"MaxDistanceLY":       "max_distance_ly",
+	"ReferenceSystemOnly": "reference_system_only",
 }
 
-// originArgProps returns the schema refinements of originArgs.
+// originArgProps returns the schema refinements of originArgs. The default
+// of reference_system_only comes from package search: it is the one a zero
+// query has, as every query type's is.
 func originArgProps() map[string]toolkit.Prop {
 	return map[string]toolkit.Prop{
-		"max_distance_ly": {ExclusiveMin: &floorAboveZero},
+		"max_distance_ly":       {ExclusiveMin: &floorAboveZero},
+		"reference_system_only": {Default: search.StationQuery{}.ReferenceSystemOnly},
 	}
 }
 
-// widen returns what to change in the distance limit to widen a search that
-// found nothing.
+// widen returns what to change in where the search looks to widen a search
+// that found nothing. A search kept inside the reference system is widened
+// by letting it out; a distance limit then changes nothing, so it is not
+// suggested.
 func (a originArgs) widen() []string {
+	if a.ReferenceSystemOnly {
+		return []string{"set reference_system_only to false, to look beyond the reference system"}
+	}
 	if a.MaxDistanceLY > 0 {
 		return []string{"raise max_distance_ly or leave it out"}
 	}

@@ -1,6 +1,6 @@
 {
   "name": "find_stations",
-  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}",
+  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, or a station by its name. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -70,6 +70,11 @@
         "description": "The star system to measure distance from, by its exact name, for example Sol.",
         "type": "string"
       },
+      "reference_system_only": {
+        "default": false,
+        "description": "Only results inside the reference system itself. Every row then has distance_ly 0.",
+        "type": "boolean"
+      },
       "services": {
         "description": "Services the station must offer; it must offer every one.",
         "items": {
@@ -99,6 +104,10 @@
           "null",
           "array"
         ]
+      },
+      "station_name": {
+        "description": "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; an unknown name gets the closest names back.",
+        "type": "string"
       },
       "technology_broker": {
         "description": "Kinds of technology broker; the station must have one of these.",

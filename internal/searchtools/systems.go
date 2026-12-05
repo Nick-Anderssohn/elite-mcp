@@ -23,11 +23,15 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. " +
 	"Several values in one list mean any of them; different properties must all hold. " +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
+	"None is a state too: asking for it finds systems with a faction in no state. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
 	"Faction states and Power names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
 	"The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. " +
 	fmt.Sprintf("A row lists factions only when faction_states were asked for: at most %d factions in an asked state, those whose main state was asked for chosen first, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions left out. ", search.MaxFactions, search.MaxActiveStates) +
 	fmt.Sprintf("controlling_power names the Power that controls the system. powers lists at most %d of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. ", search.MaxPowers) +
+	referenceSystemOnlySentence +
+	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
+	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch, and it lists factions only when faction_states are given. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
@@ -145,16 +149,17 @@ func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time) error {
 // are passed on as the caller wrote them; the service resolves them.
 func systemQuery(in findSystemsInput) search.SystemQuery {
 	return search.SystemQuery{
-		ReferenceSystem:   in.ReferenceSystem,
-		MaxDistanceLY:     in.MaxDistanceLY,
-		Allegiances:       slices.Clone(in.Allegiance),
-		Securities:        slices.Clone(in.Security),
-		FactionStates:     slices.Clone(in.FactionStates),
-		ControllingPowers: slices.Clone(in.ControllingPower),
-		PowerStates:       slices.Clone(in.PowerState),
-		MinPopulation:     in.MinPopulation,
-		Limit:             in.Limit,
-		Page:              in.Page,
+		ReferenceSystem:     in.ReferenceSystem,
+		MaxDistanceLY:       in.MaxDistanceLY,
+		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		Allegiances:         slices.Clone(in.Allegiance),
+		Securities:          slices.Clone(in.Security),
+		FactionStates:       slices.Clone(in.FactionStates),
+		ControllingPowers:   slices.Clone(in.ControllingPower),
+		PowerStates:         slices.Clone(in.PowerState),
+		MinPopulation:       in.MinPopulation,
+		Limit:               in.Limit,
+		Page:                in.Page,
 	}
 }
 

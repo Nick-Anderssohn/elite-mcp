@@ -475,7 +475,7 @@ func testStarsDescriptionRules(t *testing.T) {
 
 	// The scoopable kinds, as search lists them and in its order.
 	scoopable := strs(search.ScoopableStarKinds())
-	scoopList := strings.Join(scoopable[:len(scoopable)-1], ", ") + " and " + scoopable[len(scoopable)-1]
+	scoopList := strings.Join(scoopable[:len(scoopable)-1], ", ") + " or " + scoopable[len(scoopable)-1]
 	for _, want := range []string{
 		"a kind is a family of stars", "brown_dwarf", "white_dwarf", "neutron_star", // what a kind is, with examples
 		// The scoopable kinds, from search, and the list ends where search's
@@ -517,6 +517,27 @@ func testStarsDescriptionRules(t *testing.T) {
 	if !reflect.DeepEqual(calls[1]["kinds"], anyStrings(search.ScoopableStarKinds())) || calls[1]["main_star_only"] != true {
 		t.Errorf("the second example asks for %v and main_star_only %v, want the scoopable kinds %v and true",
 			calls[1]["kinds"], calls[1]["main_star_only"], search.ScoopableStarKinds())
+	}
+}
+
+// TestFindStarsDescriptionJoinsScoopableKindsWithOr checks that the
+// find_stars description offers the scoopable kinds as a choice, "o, b, a,
+// f, g, k or m", and that the list is still the one package search gives.
+func TestFindStarsDescriptionJoinsScoopableKindsWithOr(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{starPage: emptyStarPage()}, fixedNow)
+	d := listedToolNamed(t, cs, findStars).Description
+
+	kinds := strs(search.ScoopableStarKinds())
+	if len(kinds) < 2 {
+		t.Fatalf("search lists %d scoopable kinds; the test needs at least two to see the joining word", len(kinds))
+	}
+	head, last := strings.Join(kinds[:len(kinds)-1], ", "), kinds[len(kinds)-1]
+	s := sentenceStarting(t, d, "A ship can scoop fuel")
+	if want := "whose kind is " + head + " or " + last + ","; !strings.Contains(s, want) {
+		t.Errorf("the sentence on scooping does not say %q: %q", want, s)
+	}
+	if old := "whose kind is " + head + " and " + last; strings.Contains(s, old) {
+		t.Errorf("the sentence on scooping still joins the kinds with \"and\": %q", s)
 	}
 }
 

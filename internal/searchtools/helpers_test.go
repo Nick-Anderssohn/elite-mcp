@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -220,6 +221,22 @@ func viewOf(t *testing.T, schema any) schemaView {
 		t.Fatalf("decode schema: %v\n%s", err, b)
 	}
 	return v
+}
+
+// sentenceStarting returns the sentence of the description d that starts
+// with start, up to and with its full stop. It fails the test when d has no
+// such sentence, or the sentence does not end before the examples.
+func sentenceStarting(t *testing.T, d, start string) string {
+	t.Helper()
+	i := strings.Index(d, start)
+	if i < 0 {
+		t.Fatalf("the description has no sentence starting %q: %q", start, d)
+	}
+	end := strings.Index(d[i:], ". ")
+	if end < 0 {
+		t.Fatalf("the sentence starting %q does not end: %q", start, d[i:])
+	}
+	return d[i : i+end+1]
 }
 
 // anyStrings returns vs as the []any a decoded JSON enum is.

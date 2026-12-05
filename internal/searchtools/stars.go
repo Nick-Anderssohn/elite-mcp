@@ -26,7 +26,7 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"A kind is a family of stars: a kind of one letter, such as g or m, is a spectral class with its giants and supergiants; " +
 	"the others are kinds such as brown_dwarf, white_dwarf or neutron_star, and a kind can hold several of " + sourceName + "'s subtypes. " +
 	"Several kinds mean a star of any of them; different properties must all hold. " +
-	"A ship can scoop fuel from a star whose kind is " + andList(strs(search.ScoopableStarKinds())) +
+	"A ship can scoop fuel from a star whose kind is " + orList(strs(search.ScoopableStarKinds())) +
 	", so asking for those kinds finds scoopable stars, and each row says whether its star is scoopable. " +
 	"carbon holds MS-type and S-type stars as well as C, CJ and CN stars; a row's subtype tells them apart, as it tells the classes of white dwarf apart. " +
 	"main_star_only keeps only the star a ship arrives at when it jumps into a system. " +
@@ -191,12 +191,12 @@ func widenStars(in findStarsInput) []string {
 	return widen
 }
 
-// andList writes vs as a list in prose: "a, b and c".
-func andList(vs []string) string {
+// orList writes vs as a list of choices in prose: "a, b or c".
+func orList(vs []string) string {
 	if len(vs) < 2 {
 		return strings.Join(vs, "")
 	}
-	return strings.Join(vs[:len(vs)-1], ", ") + " and " + vs[len(vs)-1]
+	return strings.Join(vs[:len(vs)-1], ", ") + " or " + vs[len(vs)-1]
 }
 
 // jsonList writes vs as a JSON list of strings, for an example call.

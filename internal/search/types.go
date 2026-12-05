@@ -387,7 +387,15 @@ type BodyQuery struct {
 	RingTypes       []RingType       // the body has a ring of any of these types
 	MaxGravityG     float64          // 0 means no limit
 	MaxArrivalLS    float64          // 0 means no limit
-	Limit, Page     int              // Limit 0 means DefaultLimit; Page is 0-based
+	// Volcanism asks for a body with any of these kinds of volcanism. A
+	// caller writes each as it likes; Service replaces it with the source's
+	// exact spelling before searching.
+	Volcanism []string
+	// Atmospheres asks for a body with any of these atmospheres. A caller
+	// writes each as it likes; Service replaces it with the source's exact
+	// spelling before searching.
+	Atmospheres []string
+	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // Body is one row of a body search.
@@ -401,6 +409,8 @@ type Body struct {
 	ArrivalLS  float64
 	Landable   bool
 	GravityG   float64 // 0 when the source gives none
+	Volcanism  string  // the source's own name; empty when the source has none recorded
+	Atmosphere string  // the source's own name; empty when the source gives none
 	// Materials are the body's shares of the materials the query asked for,
 	// in the source's order, which is alphabetical. Nil when the query asked
 	// for none. A source returns every material it lists for the body;

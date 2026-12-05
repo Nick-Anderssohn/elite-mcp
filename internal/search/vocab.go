@@ -372,4 +372,10 @@ const (
 	// VocabFactionState is a state a minor faction can be in, such as Boom
 	// or Civil War. It is not a system's PowerState.
 	VocabFactionState OpenVocabulary = "faction state"
+	// VocabVolcanism is a kind of volcanism a body has, such as Water
+	// Geysers. Each strength of one kind, such as Minor Water Geysers, is a
+	// name of its own.
+	VocabVolcanism OpenVocabulary = "kind of volcanism"
+	// VocabAtmosphere is a body's atmosphere, such as Thin Ammonia.
+	VocabAtmosphere OpenVocabulary = "kind of atmosphere"
 )

@@ -228,18 +228,18 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // so Service may write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// subtype, material and mineral name are removed; a Limit of 0 is
-// DefaultLimit; a signal or hotspot filter's MinCount of 0 is
+// subtype, material, mineral, volcanism and atmosphere name are removed; a
+// Limit of 0 is DefaultLimit; a signal or hotspot filter's MinCount of 0 is
 // DefaultMinCount. A value given twice is asked for once, at its first
-// place: a repeated subtype or ring type is dropped, and a repeated
-// material, signal kind or mineral keeps the larger minimum.
+// place: a repeated subtype, ring type, volcanism or atmosphere is dropped,
+// and a repeated material, signal kind or mineral keeps the larger minimum.
 //
-// Rejected: an empty reference system, subtype, material or mineral; a
-// negative, NaN or infinite distance, gravity or arrival limit; a share that
-// is not a number from 0 to MaxMaterialPercent; a negative count; a signal
-// kind or ring type outside its closed set; more than MaxMaterials material
-// filters or MaxHotspots hotspot filters; a negative page; a limit outside 0
-// to MaxLimit.
+// Rejected: an empty reference system, subtype, material, mineral,
+// volcanism or atmosphere; a negative, NaN or infinite distance, gravity or
+// arrival limit; a share that is not a number from 0 to MaxMaterialPercent;
+// a negative count; a signal kind or ring type outside its closed set; more
+// than MaxMaterials material filters or MaxHotspots hotspot filters; a
+// negative page; a limit outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q BodyQuery) Normalize() (BodyQuery, error) {
@@ -276,6 +276,12 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		return BodyQuery{}, err
 	}
 	if n.RingTypes, err = uniqueInSet("RingTypes", q.RingTypes, AllRingTypes()); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Volcanism, err = uniqueNames("Volcanism", q.Volcanism); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Atmospheres, err = uniqueNames("Atmospheres", q.Atmospheres); err != nil {
 		return BodyQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {

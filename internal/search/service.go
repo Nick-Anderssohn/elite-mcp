@@ -311,11 +311,11 @@ func preferring[T any](preferred func(T) bool) func(a, b T) int {
 }
 
 // resolveBodyNames replaces every open name in n, a normalised body query,
-// with the source's own spelling: each material, each hotspot mineral and
-// each subtype, in that order, fetching each list only when n uses it.
-// Normalize gave n its own slices, so writing into them changes nothing of
-// the caller's. Two names that resolve to one are then asked for once,
-// keeping the larger minimum.
+// with the source's own spelling: each material, each hotspot mineral, each
+// subtype, each volcanism and each atmosphere, in that order, fetching each
+// list only when n uses it. Normalize gave n its own slices, so writing into
+// them changes nothing of the caller's. Two names that resolve to one are
+// then asked for once, keeping the larger minimum.
 func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 	if len(n.Materials) > 0 {
 		given := make([]string, len(n.Materials))
@@ -346,7 +346,13 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		n.Hotspots = mergeHotspots(n.Hotspots)
 	}
 	var err error
-	n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes)
+	if n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes); err != nil {
+		return err
+	}
+	if n.Volcanism, err = s.resolveDistinct(ctx, VocabVolcanism, n.Volcanism); err != nil {
+		return err
+	}
+	n.Atmospheres, err = s.resolveDistinct(ctx, VocabAtmosphere, n.Atmospheres)
 	return err
 }
 

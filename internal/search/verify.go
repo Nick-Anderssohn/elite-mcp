@@ -113,6 +113,15 @@ func verifyBody(q BodyQuery, b Body) string {
 	if q.MaxArrivalLS > 0 && !atMost(b.ArrivalLS, q.MaxArrivalLS) {
 		return fmt.Sprintf("arrival distance %g ls is beyond the limit of %g ls", b.ArrivalLS, q.MaxArrivalLS)
 	}
+	if len(q.Volcanism) > 0 && !slices.Contains(q.Volcanism, b.Volcanism) {
+		if b.Volcanism == "" {
+			return fmt.Sprintf("has no volcanism recorded, and one of %q was asked for", q.Volcanism)
+		}
+		return fmt.Sprintf("volcanism %q is not one of %q", b.Volcanism, q.Volcanism)
+	}
+	if len(q.Atmospheres) > 0 && !slices.Contains(q.Atmospheres, b.Atmosphere) {
+		return fmt.Sprintf("atmosphere %q is not one of %q", b.Atmosphere, q.Atmospheres)
+	}
 	return ""
 }
 

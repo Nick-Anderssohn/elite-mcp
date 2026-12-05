@@ -137,7 +137,7 @@ func stationBaseOf(st search.Station) stationBase {
 		System:     st.SystemName,
 		Type:       st.Type,
 		Kind:       st.Class,
-		DistanceLY: math.Round(st.DistanceLY*100) / 100,
+		DistanceLY: round2(st.DistanceLY),
 		ArrivalLS:  int64(math.Round(st.ArrivalLS)),
 		LargestPad: st.LargestPad,
 		Planetary:  st.Planetary,

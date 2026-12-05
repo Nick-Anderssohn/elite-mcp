@@ -21,6 +21,7 @@ import (
 // it.
 type Searcher interface {
 	Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error)
+	Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error)
 }
 
 // dataSource is the data_source property of every search result.
@@ -44,5 +45,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if err := addFindCommodityMarkets(s, svc, now); err != nil {
 		return err
 	}
-	return addFindShipsAndModules(s, svc, now)
+	if err := addFindShipsAndModules(s, svc, now); err != nil {
+		return err
+	}
+	return addFindBodies(s, svc, now)
 }

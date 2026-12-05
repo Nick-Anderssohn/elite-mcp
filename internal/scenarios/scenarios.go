@@ -19,6 +19,7 @@ import (
 // The properties of an answer that hold its rows.
 const (
 	stationRows = "stations"
+	bodyRows    = "bodies"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -27,6 +28,7 @@ var rowsKeys = map[string]string{
 	"find_stations":          stationRows,
 	"find_commodity_markets": stationRows,
 	"find_ships_and_modules": stationRows,
+	"find_bodies":            bodyRows,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -211,6 +213,53 @@ func All() []Scenario {
 				listHasEntry("modules", map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}),
 				listHasEntry("modules", map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}),
 				fieldIs("largest_pad", "large"),
+			),
+		},
+		{
+			ID:       "B1",
+			Question: "Which landable bodies within 50 ly of Sol have at least 1% Polonium?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"landable":         true,
+				"materials":        []any{map[string]any{"name": "Polonium", "min_percent": 1}},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				fieldIs("landable", true),
+				atMost("distance_ly", 50),
+				listHasEntryThat("materials", fieldsAre(map[string]any{"name": "Polonium"}), numberAtLeast("percent", 1)),
+			),
+		},
+		{
+			ID:       "B2",
+			Question: "Which bodies within 100 ly of Sol have three or more biological signals?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  100,
+				"signals":          []any{map[string]any{"kind": "biological", "min_count": 3}},
+			},
+			WantRows: true,
+			Check: eachBody(anyOrder,
+				atMost("distance_ly", 100),
+				listHasEntryThat("signals", fieldsAre(map[string]any{"kind": "biological"}), numberAtLeast("count", 3)),
+			),
+		},
+		{
+			ID:       "B3",
+			Question: "Where are the nearest Painite hotspots to Sol?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"ring_hotspots":    []any{map[string]any{"mineral": "Painite"}},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				// One ring must hold the hotspot: hotspots of two rings are
+				// not added together.
+				listHasEntryThat("rings", holding("hotspots", fieldsAre(map[string]any{"mineral": "Painite"}), numberAtLeast("count", 1))),
 			),
 		},
 	}

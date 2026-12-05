@@ -3,6 +3,7 @@ package searchtools
 import (
 	"fmt"
 	"maps"
+	"math"
 	"strings"
 	"time"
 
@@ -151,6 +152,11 @@ func (f pageFacts) emptyHint(k searchKind, widen []string) string {
 		return msg + " The search has no filter left to widen."
 	}
 	return msg + " To widen it: " + strings.Join(widen, "; ") + "."
+}
+
+// round2 rounds v to two decimals, as an answer shows a distance.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
 }
 
 // with returns a new map holding the entries of each of ms in turn; a later

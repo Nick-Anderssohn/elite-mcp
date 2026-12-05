@@ -25,6 +25,11 @@ func eachRow(o order, rules ...rowRule) func(map[string]any) error {
 	return eachRowOf(stationRows, o, rules...)
 }
 
+// eachBody is eachRow for the result's bodies list.
+func eachBody(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(bodyRows, o, rules...)
+}
+
 // eachRowOf returns a Check that requires every row of the result's list of
 // rows under key to pass every rule, and the rows to be in the order o.
 func eachRowOf(key string, o order, rules ...rowRule) func(map[string]any) error {
@@ -214,6 +219,14 @@ func listHasEntryThat(field string, tests ...entryTest) rowRule {
 	}
 }
 
+// holding is an entryTest that requires the entry's own list field to hold
+// one object that passes every one of tests, as a ring must hold a hotspot.
+func holding(field string, tests ...entryTest) entryTest {
+	return func(entry map[string]any) error {
+		return hasEntry(entry, field, tests)
+	}
+}
+
 // hasEntry reports what keeps obj's list field from holding one object that
 // passes every one of tests, or nil when it holds one.
 func hasEntry(obj map[string]any, field string, tests []entryTest) error {
@@ -264,6 +277,12 @@ func fieldsAre(want map[string]any) entryTest {
 		}
 		return nil
 	}
+}
+
+// numberAtLeast is an entryTest that requires the entry's numeric field to
+// be no less than limit.
+func numberAtLeast(field string, limit float64) entryTest {
+	return entryTest(atLeast(field, limit))
 }
 
 // number returns the row's field as a number, as JSON decodes one.

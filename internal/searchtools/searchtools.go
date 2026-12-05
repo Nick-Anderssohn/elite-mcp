@@ -1,7 +1,8 @@
 // Package searchtools is the edge between the search domain and the model:
-// the search tools. Each tool turns its arguments into a domain query, runs it
-// through a Searcher, and turns the page or the domain error into what the
-// model reads.
+// the search tools, and the tool that gives the distance between two
+// systems. Each tool turns its arguments into a domain query, runs it through
+// a Searcher, and turns the page, the distance or the domain error into what
+// the model reads.
 //
 // Tools reach a data source only through the search domain, which verifies
 // every result. No tool calls an adapter directly. Every enum list, limit and
@@ -24,6 +25,7 @@ type Searcher interface {
 	Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error)
 	Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error)
 	Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error)
+	Distance(ctx context.Context, q search.DistanceQuery) (search.SystemDistance, error)
 }
 
 // sourceName is the name of the data source, as the model reads it in the
@@ -34,8 +36,8 @@ const sourceName = "Spansh"
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
-// Register adds the search tools to s. now is the clock that row ages are
-// measured from; nil means time.Now.
+// Register adds the search tools and system_distance to s. now is the clock
+// that row ages are measured from; nil means time.Now.
 func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if s == nil {
 		return errors.New("searchtools: no server")
@@ -61,5 +63,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if err := addFindSystems(s, svc, now); err != nil {
 		return err
 	}
-	return addFindStars(s, svc, now)
+	if err := addFindStars(s, svc, now); err != nil {
+		return err
+	}
+	return addSystemDistance(s, svc)
 }

@@ -194,6 +194,15 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 	return decodeBodies(raw)
 }
 
+// Systems is a stub that keeps Client a search.Source until the systems
+// search is built.
+//
+// TODO(cycle 7, spansh slice): replace this stub with the systems search:
+// request building, value lists and decoding.
+func (c *Client) Systems(context.Context, search.SystemQuery) (search.SystemPage, error) {
+	return search.SystemPage{}, fmt.Errorf("spansh: the systems search is not built yet")
+}
+
 // bodySearch builds the request for q. This is the one place the body filter
 // table is applied. A value the service resolves that is not in Spansh's
 // list, and a minimum count below 1, are the caller's bugs, not contract

@@ -130,6 +130,11 @@ func TestLimits(t *testing.T) {
 	if search.MaxRings < search.MaxHotspots {
 		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
 	}
+	// The bounds keep a full page of systems inside the tools' result budget.
+	if search.MaxPowers != 3 || search.MaxFactions != 3 || search.MaxActiveStates != 2 {
+		t.Errorf("MaxPowers, MaxFactions, MaxActiveStates = %d, %d, %d, want 3, 3, 2",
+			search.MaxPowers, search.MaxFactions, search.MaxActiveStates)
+	}
 }
 
 func TestDefaultMinQuantity(t *testing.T) {

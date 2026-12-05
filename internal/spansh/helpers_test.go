@@ -227,6 +227,14 @@ func (s *querySource) Bodies(_ context.Context, q search.BodyQuery) (search.Body
 	return search.BodyPage{}, nil
 }
 
+// Systems answers with no rows.
+//
+// TODO(cycle 7, spansh slice): keep the query, as Stations and Bodies do,
+// when the systems request builder needs it.
+func (s *querySource) Systems(context.Context, search.SystemQuery) (search.SystemPage, error) {
+	return search.SystemPage{}, nil
+}
+
 // recordedSource is a querySource whose names are the recorded lists.
 func recordedSource(t testing.TB) *querySource {
 	t.Helper()

@@ -83,7 +83,7 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err != nil {
 		return StationPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return StationPage{}, err
 	}
@@ -131,7 +131,7 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	if err != nil {
 		return BodyPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return BodyPage{}, err
 	}
@@ -165,7 +165,7 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err != nil {
 		return SystemPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return SystemPage{}, err
 	}
@@ -198,7 +198,7 @@ func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
 	if err != nil {
 		return StarPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return StarPage{}, err
 	}
@@ -213,6 +213,34 @@ func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
 		return StarPage{}, err
 	}
 	return p, nil
+}
+
+// Distance works out how far apart two systems are: it normalises q, resolves
+// From, then To, each as a search resolves its reference system, and returns
+// both systems, the straight-line distance between them and, when q gives a
+// jump range, the least number of jumps (see MinJumps). An invalid query makes
+// no lookup. The same system named twice is not an error: the distance and
+// the jump count are 0. An unknown name's *UnknownSystemError names the field
+// From or To.
+func (s *Service) Distance(ctx context.Context, q DistanceQuery) (SystemDistance, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	from, err := s.resolveSystem(ctx, "From", n.From)
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	to, err := s.resolveSystem(ctx, "To", n.To)
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	ly := from.DistanceTo(to)
+	return SystemDistance{
+		From: from, To: to, LY: ly,
+		JumpRangeLY: n.JumpRangeLY,
+		MinJumps:    MinJumps(ly, n.JumpRangeLY),
+	}, nil
 }
 
 // resolveSystemNames replaces every open name in n, a normalised system
@@ -663,8 +691,10 @@ func (s *Service) resolveStationName(ctx context.Context, given string) (string,
 
 // resolveSystem returns the system named exactly name, ignoring case and
 // surrounding spaces. The source's lookup is fuzzy and returns a near match
-// for a misspelt name, so its first result is never taken on trust.
-func (s *Service) resolveSystem(ctx context.Context, name string) (System, error) {
+// for a misspelt name, so its first result is never taken on trust. field is
+// the query field name came from, by its Go name; an *UnknownSystemError
+// names it, so the caller can say which argument it is about.
+func (s *Service) resolveSystem(ctx context.Context, field, name string) (System, error) {
 	found, err := s.src.FindSystems(ctx, name)
 	if err != nil {
 		return System{}, err
@@ -679,5 +709,5 @@ func (s *Service) resolveSystem(ctx context.Context, name string) (System, error
 	for i, sys := range found {
 		names[i] = sys.Name
 	}
-	return System{}, &UnknownSystemError{Name: name, Candidates: names}
+	return System{}, &UnknownSystemError{Field: field, Name: name, Candidates: names}
 }

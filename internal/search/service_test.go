@@ -13,7 +13,10 @@ import (
 
 // fakeSource records every call in order and answers from its fields.
 type fakeSource struct {
-	systems         []search.System
+	systems []search.System
+	// systemsByName, when set, answers a lookup for its key instead of
+	// systems, and a lookup for any other name with nothing.
+	systemsByName   map[string][]search.System
 	systemsErr      error
 	page            search.StationPage
 	stationErr      error
@@ -59,6 +62,9 @@ func (f *fakeSource) Bodies(_ context.Context, q search.BodyQuery) (search.BodyP
 func (f *fakeSource) FindSystems(_ context.Context, name string) ([]search.System, error) {
 	f.calls = append(f.calls, "FindSystems")
 	f.lookups = append(f.lookups, name)
+	if f.systemsByName != nil {
+		return f.systemsByName[name], f.systemsErr
+	}
 	return f.systems, f.systemsErr
 }
 

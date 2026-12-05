@@ -1,7 +1,9 @@
 package search
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 )
@@ -15,8 +17,12 @@ type Source interface {
 	FindSystems(ctx context.Context, name string) ([]System, error)
 	// Stations runs a normalised query whose ReferenceSystem is the canonical
 	// name and whose open names are the source's own spellings. A query with
-	// a market part carries its market window. It returns the rows, Total and
-	// TotalIsCapped; Service fills in Reference, Page, Limit and Market.
+	// a market part, ships or modules carries its freshness window. It
+	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
+	// Page, Limit and Market. A row holds only the offers that answer the
+	// query: the market offer for its commodity, an offer for each ship asked
+	// for, and the module offers that match one of its filters.
+	// ModuleFilter.Matches is the rule.
 	Stations(ctx context.Context, q StationQuery) (StationPage, error)
 	// Names returns every name in the source's list for v, in the source's
 	// own spelling. The caller may change the slice.
@@ -39,11 +45,12 @@ func NewService(src Source, now func() time.Time) *Service {
 }
 
 // Stations runs a station search: it normalises q, resolves the reference
-// system to its canonical name, resolves any open name to the source's own
-// spelling, sets the market window from the clock when q has a market part,
-// runs the search through the source, and verifies the result. Rows reach
-// the caller only when they pass verification; on any error the page is
-// empty.
+// system to its canonical name, resolves every open name to the source's own
+// spelling, sets the freshness window from the clock when q has a market
+// part, ships or modules, runs the search through the source, verifies the
+// result, and trims each row's ship and module offers (see trimOffers). Rows
+// reach the caller only when they pass verification; on any error the page
+// is empty.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -55,15 +62,14 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	}
 	n.ReferenceSystem = ref.Name
 
+	if err := s.resolveOpenNames(ctx, &n); err != nil {
+		return StationPage{}, err
+	}
 	// The window is the service's alone: one a query brought with it, from
 	// an earlier search, is never reused.
-	n.marketWindow = TimeWindow{}
-	if n.Market != nil {
-		// Normalize gave n its own copy of the market part.
-		if n.Market.Commodity, err = s.resolveName(ctx, VocabCommodity, n.Market.Commodity); err != nil {
-			return StationPage{}, err
-		}
-		n.marketWindow = freshnessWindow(s.now(), n.MaxAgeDays)
+	n.window = TimeWindow{}
+	if n.needsWindow() {
+		n.window = freshnessWindow(s.now(), n.MaxAgeDays)
 	}
 
 	p, err := s.src.Stations(ctx, n)
@@ -79,7 +85,133 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err := VerifyStations(n, p); err != nil {
 		return StationPage{}, err
 	}
+	// Offers are trimmed only after every one of them passed verification.
+	p.Stations = n.trimOffers(p.Stations)
 	return p, nil
+}
+
+// resolveOpenNames replaces every open name in n, a normalised query, with
+// the source's own spelling: the commodity, each ship and each module name.
+// Normalize gave n its own copies of the market part, the ships and the
+// module filters, so writing into them changes nothing of the caller's. Two
+// names that resolve to one are then asked for once.
+func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
+	if n.Market != nil {
+		names, err := s.resolveNames(ctx, VocabCommodity, []string{n.Market.Commodity})
+		if err != nil {
+			return err
+		}
+		n.Market.Commodity = names[0]
+	}
+	if len(n.Ships) > 0 {
+		names, err := s.resolveNames(ctx, VocabShip, n.Ships)
+		if err != nil {
+			return err
+		}
+		n.Ships = nil
+		for _, name := range names {
+			if !slices.Contains(n.Ships, name) {
+				n.Ships = append(n.Ships, name)
+			}
+		}
+	}
+	if len(n.Modules) > 0 {
+		given := make([]string, len(n.Modules))
+		for i, m := range n.Modules {
+			given[i] = m.Name
+		}
+		names, err := s.resolveNames(ctx, VocabModule, given)
+		if err != nil {
+			return err
+		}
+		modules := n.Modules
+		n.Modules = nil
+		for i, m := range modules {
+			m.Name = names[i]
+			if !slices.ContainsFunc(n.Modules, m.same) {
+				n.Modules = append(n.Modules, m)
+			}
+		}
+	}
+	return nil
+}
+
+// trimOffers returns rows with each row's offers cut to what the query asked
+// for: one offer for each ship, in the query's order, and at most
+// MaxModuleOffers module offers. The module offers kept are, first, the best
+// offer for each filter in the query's order, then the best of the rest;
+// ModulesOmitted counts the ones left out. Best is the highest class, then
+// the best rating, then the lowest known price. rows have passed
+// verification, so every ship has an offer and every offer answers a
+// filter. The rows are copied; the source's are not changed.
+func (q StationQuery) trimOffers(rows []Station) []Station {
+	if len(q.Ships) == 0 && len(q.Modules) == 0 {
+		return rows
+	}
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Ships = q.keptShips(out[i].Ships)
+		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
+	}
+	return out
+}
+
+// keptShips returns the first offer for each of q's ships, in q's order.
+func (q StationQuery) keptShips(offers []ShipOffer) []ShipOffer {
+	var kept []ShipOffer
+	for _, name := range q.Ships {
+		if i := slices.IndexFunc(offers, func(o ShipOffer) bool { return o.Name == name }); i >= 0 {
+			kept = append(kept, offers[i])
+		}
+	}
+	return kept
+}
+
+// keptModules returns at most MaxModuleOffers of offers, with at least one
+// for each of q's filters, and how many it left out.
+func (q StationQuery) keptModules(offers []ModuleOffer) ([]ModuleOffer, int) {
+	if len(q.Modules) == 0 {
+		return nil, 0
+	}
+	rest := slices.Clone(offers)
+	slices.SortStableFunc(rest, betterModule)
+	var kept []ModuleOffer
+	take := func(i int) {
+		kept = append(kept, rest[i])
+		rest = slices.Delete(rest, i, i+1)
+	}
+	for _, f := range q.Modules {
+		if slices.ContainsFunc(kept, f.Matches) {
+			continue
+		}
+		if i := slices.IndexFunc(rest, f.Matches); i >= 0 {
+			take(i)
+		}
+	}
+	for len(kept) < MaxModuleOffers && len(rest) > 0 {
+		take(0)
+	}
+	return kept, len(rest)
+}
+
+// betterModule orders module offers best first: the highest class, then the
+// best rating, then the lowest price, with no price last.
+func betterModule(a, b ModuleOffer) int {
+	if c := cmp.Compare(b.Class, a.Class); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.Rating, b.Rating); c != 0 {
+		return c
+	}
+	switch {
+	case a.Price == nil && b.Price == nil:
+		return 0
+	case a.Price == nil:
+		return 1
+	case b.Price == nil:
+		return -1
+	}
+	return cmp.Compare(*a.Price, *b.Price)
 }
 
 // freshnessWindow is the span data must lie in to be at most maxAgeDays old
@@ -91,20 +223,25 @@ func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
 	return TimeWindow{From: now.Add(-time.Duration(maxAgeDays) * day), To: now.Add(day)}
 }
 
-// resolveName returns the source's own spelling of given in its list for v,
-// matched as Match matches. A name the list does not hold is an
-// *UnknownNameError with the closest names, so a search never runs with a
-// name the source does not list.
-func (s *Service) resolveName(ctx context.Context, v OpenVocabulary, given string) (string, error) {
+// resolveNames returns the source's own spelling of each of given in its
+// list for v, in order, matched as Match matches. The list is fetched once.
+// The first name the list does not hold is an *UnknownNameError with the
+// closest names, so a search never runs with a name the source does not
+// list.
+func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
 	names, err := s.src.Names(ctx, v)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	match, ok, suggestions := Match(given, names)
-	if !ok {
-		return "", &UnknownNameError{Vocabulary: v, Name: given, Suggestions: suggestions}
+	out := make([]string, len(given))
+	for i, g := range given {
+		match, ok, suggestions := Match(g, names)
+		if !ok {
+			return nil, &UnknownNameError{Vocabulary: v, Name: g, Suggestions: suggestions}
+		}
+		out[i] = match
 	}
-	return match, nil
+	return out, nil
 }
 
 // resolveSystem returns the system named exactly name, ignoring case and

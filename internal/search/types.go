@@ -15,6 +15,9 @@ const (
 	// DefaultMarketMaxAgeDays is the age limit for market data when a query
 	// with a market part gives none.
 	DefaultMarketMaxAgeDays = 3
+	// DefaultShipsAndModulesMaxAgeDays is the age limit for shipyard and
+	// outfitting data when a query that asks for ships or modules gives none.
+	DefaultShipsAndModulesMaxAgeDays = 30
 	// MaxAgeDaysLimit is the greatest age limit a query may give.
 	MaxAgeDaysLimit = 365
 	// DefaultMinSupply is the least supply when buying and a market part
@@ -26,6 +29,23 @@ const (
 	// of 1, not 0. Every recorded row of a station that exports a commodity
 	// lists it with demand 1.
 	DefaultMinDemand = 2
+
+	// MinModuleClass and MaxModuleClass bound a module's class. Class 0 is a
+	// real class.
+	MinModuleClass = 0
+	MaxModuleClass = 8
+
+	// MaxShips is the most ships one query may ask for, and MaxModules the
+	// most module filters. With MaxModuleOffers they bound how long a row's
+	// offer lists can be, so that a full page of answers stays small.
+	MaxShips   = 3
+	MaxModules = 3
+	// MaxModuleOffers is the most module offers a row keeps. A filter with
+	// no class or rating can match dozens of a station's modules; Service
+	// keeps at least one offer for every filter, fills the rest best first,
+	// and counts the offers it left out in Station.ModulesOmitted. It is at
+	// least MaxModules, so every filter keeps an offer.
+	MaxModuleOffers = 4
 )
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
@@ -89,6 +109,44 @@ func (o MarketOffer) For(s TradeSide) (price, quantity int) {
 	return o.BuyPrice, o.Supply
 }
 
+// ModuleFilter asks for a station that sells one outfitting module. Class
+// and rating are optional; when given, one offer must match the name, the
+// class and the rating together.
+type ModuleFilter struct {
+	// Name is the module's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Name string
+	// Class is the module's class, from MinModuleClass to MaxModuleClass.
+	// nil means any class: 0 is a real class.
+	Class *int
+	// Rating is the module's rating. Empty means any rating.
+	Rating ModuleRating
+}
+
+// Matches reports whether o answers f: the same name, and the same class and
+// rating where f gives them, all on the one offer. It is the one place the
+// rule is written; a source keeps the offers it matches, and VerifyStations
+// checks rows with it.
+func (f ModuleFilter) Matches(o ModuleOffer) bool {
+	return o.Name == f.Name &&
+		(f.Class == nil || *f.Class == o.Class) &&
+		(f.Rating == "" || f.Rating == o.Rating)
+}
+
+// ShipOffer is a ship a station's shipyard sells.
+type ShipOffer struct {
+	Name  string // the source's exact name
+	Price *int   // in credits; nil when the source gives no price
+}
+
+// ModuleOffer is a module a station's outfitting sells.
+type ModuleOffer struct {
+	Name   string // the source's exact name
+	Class  int
+	Rating ModuleRating
+	Price  *int // in credits; nil when the source gives no price
+}
+
 // StationQuery is a search for stations by the services they offer. A zero
 // number or an empty value means "no limit" or "the default"; Normalize
 // fills in the defaults.
@@ -109,21 +167,62 @@ type StationQuery struct {
 	// Market, when set, asks for stations that trade one commodity. A query
 	// with a market part only runs inside a freshness window.
 	Market *MarketFilter
-	// MaxAgeDays is how old market data may be, in days. 0 means
-	// DefaultMarketMaxAgeDays. A query with no market part does not use it.
+	// Ships asks for stations whose shipyard sells every one of these ships.
+	// A query with ships only runs inside a freshness window on the
+	// shipyard data.
+	Ships []string
+	// Modules asks for stations whose outfitting sells a module answering
+	// every one of these filters. A query with modules only runs inside a
+	// freshness window on the outfitting data.
+	Modules []ModuleFilter
+	// MaxAgeDays is how old the data the query asks about may be, in days:
+	// the market data with a market part, the shipyard data with ships, the
+	// outfitting data with modules. 0 means DefaultMarketMaxAgeDays with a
+	// market part and DefaultShipsAndModulesMaxAgeDays with ships or
+	// modules. A query with none of the three does not use it.
 	MaxAgeDays int
 
-	// marketWindow is the span the market data must lie in. Only Service
-	// sets it, from its clock, so no caller can run a market search without
-	// one or with one of its own.
-	marketWindow TimeWindow
+	// window is the span the data the query asks about must lie in. One is
+	// enough: Normalize refuses a market part with ships or modules, and the
+	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
+	// from its clock, so no caller can run such a search without one or with
+	// one of its own.
+	window TimeWindow
 }
 
 // MarketWindow returns the span the market data of q's results must lie in,
 // and whether q has one. Only Service sets it: a query with a market part
 // that did not come from Service has none, and no source may search with it.
 func (q StationQuery) MarketWindow() (TimeWindow, bool) {
-	return q.marketWindow, !q.marketWindow.From.IsZero()
+	return q.windowIf(q.Market != nil)
+}
+
+// ShipyardWindow returns the span the shipyard data of q's results must lie
+// in, and whether q has one. Only Service sets it, for a query with ships.
+func (q StationQuery) ShipyardWindow() (TimeWindow, bool) {
+	return q.windowIf(len(q.Ships) > 0)
+}
+
+// OutfittingWindow returns the span the outfitting data of q's results must
+// lie in, and whether q has one. Only Service sets it, for a query with
+// modules.
+func (q StationQuery) OutfittingWindow() (TimeWindow, bool) {
+	return q.windowIf(len(q.Modules) > 0)
+}
+
+// windowIf returns q's window when q asks for the data it covers and has
+// one.
+func (q StationQuery) windowIf(asks bool) (TimeWindow, bool) {
+	if !asks || q.window.From.IsZero() {
+		return TimeWindow{}, false
+	}
+	return q.window, true
+}
+
+// needsWindow reports whether q asks for data that must be fresh: a market
+// part, ships or modules.
+func (q StationQuery) needsWindow() bool {
+	return q.Market != nil || len(q.Ships) > 0 || len(q.Modules) > 0
 }
 
 // IncludesClass reports whether q's results may hold stations of class c:
@@ -164,6 +263,23 @@ type Station struct {
 	Market *MarketOffer
 	// MarketUpdatedAt is when the station's market data was last updated.
 	MarketUpdatedAt time.Time
+
+	// Ships are the station's offers for the ships the query asked for, and
+	// nothing else. Service keeps one per ship, in the query's order. Nil
+	// when the query asked for none.
+	Ships []ShipOffer
+	// ShipyardUpdatedAt is when the station's shipyard data was last updated.
+	ShipyardUpdatedAt time.Time
+	// Modules are the station's offers that answer the query's module
+	// filters, and nothing else. Nil when the query asked for none. Service
+	// keeps at most MaxModuleOffers of them.
+	Modules []ModuleOffer
+	// ModulesOmitted is how many offers answering the query's module filters
+	// Service left out of Modules to keep within MaxModuleOffers.
+	ModulesOmitted int
+	// OutfittingUpdatedAt is when the station's outfitting data was last
+	// updated.
+	OutfittingUpdatedAt time.Time
 }
 
 // StationPage is one page of a station search.

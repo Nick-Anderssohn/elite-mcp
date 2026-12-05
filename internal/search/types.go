@@ -11,6 +11,16 @@ const (
 	MaxLimit = 25
 	// MaxSuggestions is the most names Match offers when nothing matches.
 	MaxSuggestions = 5
+
+	// DefaultMarketMaxAgeDays is the age limit for market data when a query
+	// with a market part gives none.
+	DefaultMarketMaxAgeDays = 3
+	// MaxAgeDaysLimit is the greatest age limit a query may give.
+	MaxAgeDaysLimit = 365
+	// DefaultMinQuantity is the least supply or demand when a market part
+	// gives none. It is 1, not 0: Spansh lists a commodity at a station even
+	// when the station has none to trade.
+	DefaultMinQuantity = 1
 )
 
 // System is a star system.
@@ -18,6 +28,39 @@ type System struct {
 	ID      uint64
 	Name    string
 	X, Y, Z float64
+}
+
+// TimeWindow is a span of time, both ends included.
+type TimeWindow struct {
+	From, To time.Time
+}
+
+// Contains reports whether t lies inside w, ends included.
+func (w TimeWindow) Contains(t time.Time) bool {
+	return !t.Before(w.From) && !t.After(w.To)
+}
+
+// MarketFilter is the market part of a station query: a station must trade
+// one commodity on one side, in at least a given quantity.
+type MarketFilter struct {
+	// Commodity is the commodity's name. A caller writes it as it likes;
+	// Service replaces it with the source's exact spelling before searching.
+	Commodity string
+	// Side is buy when the station must sell the commodity to the player,
+	// and sell when the station must buy it from the player.
+	Side TradeSide
+	// MinQuantity is the least supply when buying and the least demand when
+	// selling. 0 means DefaultMinQuantity.
+	MinQuantity int
+}
+
+// MarketOffer is what one station's market says about one commodity.
+type MarketOffer struct {
+	Commodity string // the source's exact name
+	BuyPrice  int    // what the player pays per unit
+	SellPrice int    // what the player is paid per unit
+	Supply    int    // units the station has to sell
+	Demand    int    // units the station will buy
 }
 
 // StationQuery is a search for stations by the services they offer. A zero
@@ -34,8 +77,27 @@ type StationQuery struct {
 	Location             StationLocation // empty means any
 	IncludeFleetCarriers bool            // default false
 	IncludeSettlements   bool            // default false
-	Sort                 StationSort     // empty means distance
+	Sort                 StationSort     // empty means price with a market part, distance without
 	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
+
+	// Market, when set, asks for stations that trade one commodity. A query
+	// with a market part only runs inside a freshness window.
+	Market *MarketFilter
+	// MaxAgeDays is how old market data may be, in days. 0 means
+	// DefaultMarketMaxAgeDays. A query with no market part does not use it.
+	MaxAgeDays int
+
+	// marketWindow is the span the market data must lie in. Only Service
+	// sets it, from its clock, so no caller can run a market search without
+	// one or with one of its own.
+	marketWindow TimeWindow
+}
+
+// MarketWindow returns the span the market data of q's results must lie in,
+// and whether q has one. Only Service sets it: a query with a market part
+// that did not come from Service has none, and no source may search with it.
+func (q StationQuery) MarketWindow() (TimeWindow, bool) {
+	return q.marketWindow, !q.marketWindow.From.IsZero()
 }
 
 // IncludesClass reports whether q's results may hold stations of class c:
@@ -69,6 +131,13 @@ type Station struct {
 	MaterialTrader MaterialTrader   // empty when the station has none
 	TechBroker     TechBroker       // empty when the station has none
 	UpdatedAt      time.Time
+
+	// Market is the station's offer for the commodity the query asked
+	// about, and nothing else. It is nil when the query has no market part,
+	// or when the station's market does not list that commodity.
+	Market *MarketOffer
+	// MarketUpdatedAt is when the station's market data was last updated.
+	MarketUpdatedAt time.Time
 }
 
 // StationPage is one page of a station search.
@@ -78,4 +147,9 @@ type StationPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+
+	// Market is the query's market part as the search ran it, with the
+	// source's exact spelling of the commodity. Service fills it in, rows or
+	// none; it is nil for a query with no market part.
+	Market *MarketFilter
 }

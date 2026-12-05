@@ -47,6 +47,7 @@ var (
 	fieldServices         = listField{name: "services", named: true}
 	fieldMaterialTrader   = listField{name: "material_trader"}
 	fieldTechnologyBroker = listField{name: "technology_broker"}
+	fieldMarket           = listField{name: "market"} // the commodity names
 )
 
 // Client is the Spansh adapter. It is safe for concurrent use.
@@ -81,6 +82,21 @@ func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System,
 		return nil, failure("the system lookup", err)
 	}
 	return slices.Clone(found), nil
+}
+
+// Names returns Spansh's list for the open vocabulary v, fetching it on first
+// use and keeping it for the life of the process. Each call returns a new
+// slice, so a caller cannot change the kept list.
+func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, error) {
+	field, ok := vocabFields[v]
+	if !ok {
+		return nil, fmt.Errorf("spansh: no list for the vocabulary %q", v)
+	}
+	names, err := c.list(ctx, field)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(names), nil
 }
 
 // Stations runs a station search. q must be normalised, with its reference

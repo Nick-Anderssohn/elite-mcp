@@ -146,10 +146,39 @@ type StationSort string
 // The station sorts, in the order AllStationSorts returns them.
 const (
 	SortDistance StationSort = "distance" // nearest first
+	// SortPrice is the best price first: cheapest when buying, best-paying
+	// when selling. Only a query with a market part may use it.
+	SortPrice StationSort = "price"
 )
 
 // AllStationSorts returns every StationSort in a fixed order. Each call
 // returns a new slice.
 func AllStationSorts() []StationSort {
-	return []StationSort{SortDistance}
+	return []StationSort{SortDistance, SortPrice}
 }
+
+// TradeSide is the side of a trade the player takes.
+type TradeSide string
+
+// The trade sides, in the order AllTradeSides returns them.
+const (
+	SideBuy  TradeSide = "buy"  // the player buys: the station sells
+	SideSell TradeSide = "sell" // the player sells: the station buys
+)
+
+// AllTradeSides returns every TradeSide in a fixed order. Each call returns a
+// new slice.
+func AllTradeSides() []TradeSide {
+	return []TradeSide{SideBuy, SideSell}
+}
+
+// OpenVocabulary is a list of names that only the source knows, such as
+// commodity names. Unlike a closed set it is not written in this package:
+// Service fetches it from the source and matches the caller's text against
+// it, so a search never runs with a name the source does not list.
+type OpenVocabulary string
+
+// The open vocabularies.
+const (
+	VocabCommodity OpenVocabulary = "commodity"
+)

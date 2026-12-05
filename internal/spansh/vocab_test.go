@@ -121,10 +121,19 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 	t.Run("StationSort", func(t *testing.T) {
-		if len(sortKeys) != len(search.AllStationSorts()) {
-			t.Errorf("the table maps %d sorts; the domain has %d", len(sortKeys), len(search.AllStationSorts()))
+		// The price sort is not mapped yet: its key depends on the trade side
+		// and holds the commodity's exact name, so it cannot be a fixed entry
+		// in this table. Until it is mapped, a price-sorted query is refused
+		// before anything is sent (TestStationSearchRejectsUnnormalisedQuery).
+		// Mapping it must also remove this exception.
+		sorts := slices.DeleteFunc(search.AllStationSorts(), func(s search.StationSort) bool { return s == search.SortPrice })
+		if _, ok := sortKeys[search.SortPrice]; ok {
+			t.Error("the price sort has a fixed key; it depends on the side and the commodity")
 		}
-		for _, s := range search.AllStationSorts() {
+		if len(sortKeys) != len(sorts) {
+			t.Errorf("the table maps %d sorts; the domain has %d besides price", len(sortKeys), len(sorts))
+		}
+		for _, s := range sorts {
 			if _, ok := sortKeys[s]; !ok {
 				t.Errorf("%v has no sort key", s)
 			}

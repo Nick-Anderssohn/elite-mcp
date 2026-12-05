@@ -8,13 +8,21 @@ import (
 )
 
 // Normalize applies defaults and rejects invalid input. It returns a copy and
-// never changes q or the slices q holds.
+// never changes q or the slices and market part q holds.
 //
 // Defaults: the reference system's surrounding spaces are removed; an empty
-// Location is LocationAny; an empty Sort is SortDistance; a Limit of 0 is
-// DefaultLimit; repeated values in Services, MaterialTraders and TechBrokers
-// are dropped, keeping the first. Fleet carriers and settlements stay left
-// out unless the query includes them.
+// Location is LocationAny; an empty Sort is SortPrice with a market part and
+// SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
+// Services, MaterialTraders and TechBrokers are dropped, keeping the first.
+// Fleet carriers and settlements stay left out unless the query includes
+// them.
+//
+// With a market part: the commodity's surrounding spaces are removed; a
+// MinQuantity of 0 is DefaultMinQuantity; a MaxAgeDays of 0 is
+// DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
+// is no price to sort by, and MaxAgeDays is not used.
+//
+// Normalize does not set the market window: only Service does.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q StationQuery) Normalize() (StationQuery, error) {
@@ -50,10 +58,29 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("Location", ProblemNotInSet, string(q.Location))
 	}
 
+	if q.Market != nil {
+		m, err := q.Market.normalize()
+		if err != nil {
+			return StationQuery{}, err
+		}
+		n.Market = &m
+		switch {
+		case q.MaxAgeDays < 0:
+			return StationQuery{}, invalid("MaxAgeDays", ProblemNegative, strconv.Itoa(q.MaxAgeDays))
+		case q.MaxAgeDays > MaxAgeDaysLimit:
+			return StationQuery{}, invalid("MaxAgeDays", ProblemAboveMax, strconv.Itoa(q.MaxAgeDays))
+		case q.MaxAgeDays == 0:
+			n.MaxAgeDays = DefaultMarketMaxAgeDays
+		}
+	}
+
 	if n.Sort == "" {
 		n.Sort = SortDistance
+		if n.Market != nil {
+			n.Sort = SortPrice
+		}
 	}
-	if !slices.Contains(AllStationSorts(), n.Sort) {
+	if !slices.Contains(AllStationSorts(), n.Sort) || (n.Sort == SortPrice && n.Market == nil) {
 		return StationQuery{}, invalid("Sort", ProblemNotInSet, string(q.Sort))
 	}
 
@@ -70,6 +97,29 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("Page", ProblemNegative, strconv.Itoa(q.Page))
 	}
 
+	return n, nil
+}
+
+// normalize returns a normalised copy of m. Its errors name the fields by
+// their own Go names: Commodity, Side and MinQuantity.
+func (m MarketFilter) normalize() (MarketFilter, error) {
+	n := m
+	n.Commodity = strings.TrimSpace(m.Commodity)
+	if n.Commodity == "" {
+		return MarketFilter{}, invalid("Commodity", ProblemMissing, m.Commodity)
+	}
+	switch {
+	case m.Side == "":
+		return MarketFilter{}, invalid("Side", ProblemMissing, "")
+	case !slices.Contains(AllTradeSides(), m.Side):
+		return MarketFilter{}, invalid("Side", ProblemNotInSet, string(m.Side))
+	}
+	switch {
+	case m.MinQuantity < 0:
+		return MarketFilter{}, invalid("MinQuantity", ProblemNegative, strconv.Itoa(m.MinQuantity))
+	case m.MinQuantity == 0:
+		n.MinQuantity = DefaultMinQuantity
+	}
 	return n, nil
 }
 

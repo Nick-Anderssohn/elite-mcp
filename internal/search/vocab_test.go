@@ -63,7 +63,10 @@ func TestClosedSetsAreStable(t *testing.T) {
 		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
 	})
 	t.Run("StationSort", func(t *testing.T) {
-		closedSet(t, search.AllStationSorts, []string{"distance"})
+		closedSet(t, search.AllStationSorts, []string{"distance", "price"})
+	})
+	t.Run("TradeSide", func(t *testing.T) {
+		closedSet(t, search.AllTradeSides, []string{"buy", "sell"})
 	})
 }
 
@@ -73,5 +76,9 @@ func TestLimits(t *testing.T) {
 	}
 	if search.DefaultLimit < 1 || search.DefaultLimit > search.MaxLimit {
 		t.Errorf("DefaultLimit %d is outside 1 to MaxLimit %d", search.DefaultLimit, search.MaxLimit)
+	}
+	if search.DefaultMarketMaxAgeDays != 3 || search.MaxAgeDaysLimit != 365 || search.DefaultMinQuantity != 1 {
+		t.Errorf("DefaultMarketMaxAgeDays, MaxAgeDaysLimit, DefaultMinQuantity = %d, %d, %d, want 3, 365, 1",
+			search.DefaultMarketMaxAgeDays, search.MaxAgeDaysLimit, search.DefaultMinQuantity)
 	}
 }

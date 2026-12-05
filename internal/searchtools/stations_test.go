@@ -499,8 +499,10 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			}
 		}
 
-		// Every StationQuery field but Sort, which has one value, has a
-		// property; nothing else does.
+		// find_stations asks no market question, so its query has no market
+		// part. Every StationQuery field such a query uses has a property,
+		// but Sort, which has only one value it accepts; nothing else does.
+		// Market and MaxAgeDays belong to market queries.
 		wantProps := []string{"reference_system", "max_distance_ly", "services", "material_trader", "technology_broker",
 			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers", "include_settlements", "limit", "page"}
 		if len(props) != len(wantProps) {
@@ -511,8 +513,17 @@ func TestSchemaComesFromDomain(t *testing.T) {
 				t.Errorf("input has no property %q", name)
 			}
 		}
-		if n := len(search.AllStationSorts()); n != 1 {
-			t.Errorf("search has %d sorts; find_stations needs a sort property once there is a choice", n)
+		// The price sort needs a market part, so Normalize refuses it here.
+		// Count the sorts a query with no market part accepts: the day a
+		// second one is added, find_stations needs a sort property.
+		var accepted []search.StationSort
+		for _, s := range search.AllStationSorts() {
+			if _, err := (search.StationQuery{ReferenceSystem: "Sol", Sort: s}).Normalize(); err == nil {
+				accepted = append(accepted, s)
+			}
+		}
+		if len(accepted) != 1 {
+			t.Errorf("a query with no market part accepts the sorts %v; find_stations needs a sort property once there is a choice", accepted)
 		}
 	})
 }

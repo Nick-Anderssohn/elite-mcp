@@ -201,7 +201,7 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 	ctx := context.Background()
 	for name, q := range map[string]search.StationQuery{
 		"Location": {ReferenceSystem: "Sol", Sort: search.SortDistance, Location: "underwater"},
-		"Sort":     {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: "price"},
+		"Sort":     {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortPrice}, // no market part, so Normalize refuses it
 		"Service":  {ReferenceSystem: "Sol", Location: search.LocationAny, Sort: search.SortDistance, Services: []search.StationService{"spa"}},
 	} {
 		t.Run(name, func(t *testing.T) {

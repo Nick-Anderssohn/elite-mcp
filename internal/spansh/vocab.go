@@ -72,6 +72,11 @@ var sortKeys = map[search.StationSort]sortKey{
 	search.SortDistance: {field: "distance", direction: "asc"},
 }
 
+// vocabFields is the value list that holds each open vocabulary's names.
+var vocabFields = map[search.OpenVocabulary]listField{
+	search.VocabCommodity: fieldMarket,
+}
+
 // classOf returns the class of a station of Spansh's type t.
 func classOf(t string) search.StationClass {
 	for class, typ := range classTypes {

@@ -1,0 +1,24 @@
+{
+  "filters": {
+    "type": {
+      "value": [
+        "Star"
+      ]
+    },
+    "system_name": {
+      "value": [
+        "Sol"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

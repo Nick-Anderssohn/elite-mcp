@@ -220,7 +220,9 @@ var starSubtypes = map[search.StarKind][]string{
 // vocabFields is the value list that holds each open vocabulary's names.
 // Hotspot minerals come from ring_signals, not from signals, which also
 // holds the surface signal kinds. Power names come from controlling_power,
-// and faction states from the states of minor_faction_presences.
+// and faction states from the states of minor_faction_presences. Station
+// names have no list: search.VocabStation is resolved through
+// FindStationNames, so Names refuses it.
 var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabCommodity:    fieldMarket,
 	search.VocabShip:         fieldShips,
@@ -228,6 +230,8 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabMaterial:     fieldMaterials,
 	search.VocabRingHotspot:  fieldRingSignals,
 	search.VocabBodySubtype:  fieldSubtype,
+	search.VocabVolcanism:    fieldVolcanism,
+	search.VocabAtmosphere:   fieldAtmosphere,
 	search.VocabPower:        fieldControllingPower,
 	search.VocabFactionState: fieldFactionStates,
 }

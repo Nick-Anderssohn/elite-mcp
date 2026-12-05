@@ -1,0 +1,86 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 4792.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.219615,
+      "belts": [
+        {
+          "inner_radius": 308170000000.0,
+          "mass": 4060500000000.0,
+          "name": "Asteroid Belt",
+          "outer_radius": 489190000000.0,
+          "type": "Rocky"
+        }
+      ],
+      "body_id": 0,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1218,
+      "estimated_scan_value": 1218,
+      "id": "10477373803",
+      "id64": 10477373803,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "name": "Sol",
+      "rotational_period": 2.58327451196759,
+      "solar_masses": 1.0,
+      "solar_radius": 0.999999953989935,
+      "spectral_class": "G2",
+      "subtype": "G (White-Yellow) Star",
+      "surface_temperature": 5778.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0,
+      "type": "Star",
+      "updated_at": "2026-12-05T10:37:59Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "system_name": {
+        "value": [
+          "Sol"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "8F19C8DC-F09B-11F1-8F08-E9F00F5CB6B9",
+  "size": 3
+}

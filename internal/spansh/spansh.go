@@ -75,14 +75,18 @@ var (
 // list holds the surface signal kinds and also every ring hotspot mineral;
 // ring_signals holds the hotspot minerals alone, and is the one their names
 // come from. The subtype list holds the star subtypes as well as the planet
-// ones; the type list holds Planet and Star.
+// ones; the type list holds Planet and Star. The volcanism list names each
+// strength of a kind on its own, and holds No volcanism; the atmosphere list
+// holds No atmosphere, which is every star's.
 var (
-	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}    // the raw material names
-	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}      // the surface signal kinds
-	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"} // the hotspot minerals
-	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}        // the ring types
-	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
-	fieldBodyType    = listField{dir: bodyFieldValuesPath, name: "type"}         // the body types
+	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}      // the raw material names
+	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}        // the surface signal kinds
+	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"}   // the hotspot minerals
+	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}          // the ring types
+	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}        // the body subtypes
+	fieldBodyType    = listField{dir: bodyFieldValuesPath, name: "type"}           // the body types
+	fieldVolcanism   = listField{dir: bodyFieldValuesPath, name: "volcanism_type"} // the kinds of volcanism
+	fieldAtmosphere  = listField{dir: bodyFieldValuesPath, name: "atmosphere"}     // the kinds of atmosphere
 )
 
 // The value lists a system search needs. Spansh's security list also holds
@@ -103,6 +107,7 @@ var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
+	fieldVolcanism, fieldAtmosphere,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldFactionStates,
 }
 
@@ -194,10 +199,12 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 }
 
 // Stations runs a station search. q must be normalised, with its reference
-// system already resolved to the canonical name. Before anything is sent,
+// system already resolved to the canonical name and its station name, when
+// it has one, a name FindStationNames returned. Before anything is sent,
 // every value the request would carry is checked against Spansh's list for
 // its field; a value missing from its list is a *search.SourceContractError
-// and no search is sent.
+// and no search is sent. The two names have no list to be checked against:
+// each is written as given.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -211,13 +218,15 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 }
 
 // Bodies runs a body search. q must be normalised, with its reference system
-// resolved to the canonical name and its materials, hotspot minerals and
-// subtypes resolved to Spansh's own spellings. Before anything is sent,
+// resolved to the canonical name and its materials, hotspot minerals,
+// subtypes, kinds of volcanism and atmospheres resolved to Spansh's own
+// spellings. Before anything is sent,
 // every value the request would carry is checked against Spansh's list for
 // its field; a mapped value missing from its list is a
 // *search.SourceContractError and no search is sent. The rows hold every
 // material, ring and ring hotspot Spansh lists, with signal kinds and ring
-// types as the domain's values.
+// types as the domain's values, and the volcanism and atmosphere as Spansh
+// names them.
 func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
 	body, err := c.bodySearch(ctx, q)
 	if err != nil {
@@ -303,6 +312,7 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 	if q.MaxArrivalLS > 0 {
 		f.DistanceToArrival = between(0, q.MaxArrivalLS)
 	}
+	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return starSearch{
 		Filters:         f,
 		Sort:            []sortKey{nearestFirst.key("")},
@@ -357,6 +367,8 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	if q.MinPopulation > 0 {
 		f.Population = populationAtLeast(q.MinPopulation)
 	}
+	// A system row is the system itself, so its own name is filtered on.
+	f.Name = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return systemSearch{
 		Filters:         f,
 		Sort:            []sortKey{nearestFirst.key("")},
@@ -422,6 +434,19 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 	if q.MaxArrivalLS > 0 {
 		f.DistanceToArrival = between(0, q.MaxArrivalLS)
 	}
+	if len(q.Volcanism) > 0 {
+		if err := c.resolved(ctx, fieldVolcanism, q.Volcanism...); err != nil {
+			return bodySearch{}, err
+		}
+		f.VolcanismType = anyOf(q.Volcanism...)
+	}
+	if len(q.Atmospheres) > 0 {
+		if err := c.resolved(ctx, fieldAtmosphere, q.Atmospheres...); err != nil {
+			return bodySearch{}, err
+		}
+		f.Atmosphere = anyOf(q.Atmospheres...)
+	}
+	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return bodySearch{
 		Filters:         f,
 		Sort:            []sortKey{nearestFirst.key("")},
@@ -474,6 +499,12 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if q.MaxArrivalLS > 0 {
 		f.DistanceToArrival = between(0, q.MaxArrivalLS)
 	}
+	if q.StationName != "" {
+		// A name FindStationNames gave, written as given: the filter is
+		// exact, and there is no list of every station to check it against.
+		f.Name = anyOf(q.StationName)
+	}
+	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	loc, ok := locationRules[q.Location]
 	if !ok {
 		return stationSearch{}, fmt.Errorf("spansh: no mapping for the location %q; was the query normalised?", q.Location)
@@ -589,6 +620,19 @@ func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]mo
 		entries = append(entries, sellsModule(m.Name, m.Class, rating))
 	}
 	return entries, updatedWithin(window), nil
+}
+
+// inReference builds the filter that keeps a search inside the reference
+// system, or returns nil when only is false. reference is the canonical name
+// search.Service took from Spansh's own lookup, written as given: the filter
+// is exact, capitals included, and there is no list of every system to check
+// it against. A distance limit of 0 cannot stand in for it: Spansh ignores a
+// distance filter whose max is 0.
+func inReference(only bool, reference string) *groupFilter {
+	if !only {
+		return nil
+	}
+	return anyOf(reference)
 }
 
 // atLeastOne refuses a minimum count below 1, which would admit bodies with

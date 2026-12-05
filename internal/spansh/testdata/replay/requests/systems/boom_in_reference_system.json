@@ -1,0 +1,32 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "minor_faction_presences": [
+      {
+        "state": {
+          "value": [
+            "Boom"
+          ]
+        }
+      }
+    ],
+    "name": {
+      "value": [
+        "Sol"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

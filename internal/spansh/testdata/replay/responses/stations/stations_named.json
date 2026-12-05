@@ -1,0 +1,165 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 3932277478106,
+    "name": "Shinrarta Dezhra",
+    "x": 55.71875,
+    "y": 17.59375,
+    "z": 27.15625
+  },
+  "results": [
+    {
+      "distance": 0.0,
+      "distance_to_arrival": 322.897603,
+      "has_large_pad": true,
+      "id": "128666762",
+      "is_planetary": false,
+      "large_pads": 9,
+      "market_id": 128666762,
+      "market_updated_at": "2026-12-05T10:29:43Z",
+      "medium_pads": 18,
+      "name": "Jameson Memorial",
+      "outfitting_updated_at": "2026-12-05T10:29:43Z",
+      "primary_economy": "High Tech",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Technology Broker"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-05T10:29:54Z",
+      "small_pads": 17,
+      "system_id64": 3932277478106,
+      "system_name": "Shinrarta Dezhra",
+      "technology_broker": "Guardian",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-05T10:29:54Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "name": {
+        "value": [
+          "Jameson Memorial"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Shinrarta Dezhra",
+    "reference_system_details": {
+      "id64": 3932277478106,
+      "name": "Shinrarta Dezhra",
+      "x": 55.71875,
+      "y": 17.59375,
+      "z": 27.15625
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "8706BB50-F09B-11F1-8F08-E9F00F5CB6B9",
+  "size": 3
+}

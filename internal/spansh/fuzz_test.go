@@ -385,7 +385,8 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			bodies = append(bodies, s.name)
 		}
 		for _, f := range []string{"materials_filter_ignored.json", "stars_subtype_filter_ignored.json",
-			"planets_in_star_answer.json", "stars_unknown_subtype.json"} {
+			"planets_in_star_answer.json", "stars_unknown_subtype.json",
+			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json"} {
 			if !slices.Contains(bodies, "responses/bodies/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

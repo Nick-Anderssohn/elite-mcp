@@ -495,6 +495,31 @@ Two Fable agents at xhigh reviewed the seven plans, as the owner asked. Their fi
 - **`find_commodity_markets` defaults `min_quantity` to 1 when buying and 2 when selling.** Spansh writes "no supply" as 0 but "no demand" as 1: a station that exports a commodity lists it with demand 1 (`docs/research/verification/spansh-probes.md`, the `market` row). A default of 1 on the sell side would list exporters as buyers. This is a design detail, decided by Claude; say so if it should be otherwise.
 - **`find_bodies` returns stars, and says so.** The plan for cycle 6 left "stars as search targets" out of scope, but the adapter never filtered them out: a search with no body filter, by a star subtype, or by ring type returns stars (a brown dwarf can have rings). A review nit caught that the description promised only planets and moons. The description was corrected to match the behaviour, because searching for a kind of star is useful and already works. Checked live (`docs/research/verification/spansh-probes.md`, section 11): giving `landable`, true or false, or any material leaves stars out, and a moon's type is `Planet`. This is a design detail, decided by Claude; say so if stars should be filtered out instead.
 
+## 2026-12-05 — Stars are search targets
+
+### Owner decisions
+
+- **Stars must be supported as search targets**: "we need to support stars as search targets." The work goes on the feature branch whose standing PR targets `main`.
+- **The three star questions are approved as drafted** ("your proposed questions look good"):
+  - T1: Where is the nearest neutron star to Sol that is the main star of its system?
+  - T2: Which white dwarfs are within 100 ly of Achenar?
+  - T3: Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from?
+- **The plan was reviewed by an Opus agent at xhigh**, as the owner asked. Its six findings were checked against the code and applied to `plans/08-find-stars.md`.
+
+### The plan is approved (2026-12-05)
+
+The owner approved `plans/08-find-stars.md` with the five design details below as they stand ("approved"), and asked for the cycle to be launched. Claude proposed the five; the owner accepted them.
+
+- **A separate tool, `find_stars`**, as a fourth kind of search, in place of more filters on `find_bodies`.
+- **`find_bodies` keeps returning stars**, because ring and hotspot searches need them (brown dwarfs have rings). Its description points at `find_stars` for a search by kind or for a main star.
+- **Stars are asked for by kind**: 15 kinds over Spansh's 43 star subtypes. There is no filter for one exact subtype or spectral class; a row shows both.
+- **No `scoopable_only` switch.** The scoopable kinds are asked for as kinds, and each row says whether its star is scoopable.
+- **The supermassive black hole is a `black_hole`; MS-type and S-type stars are `carbon`.** The community wiki's star page groups them that way ("Carbon Stars (C, CH, CHd, CJ, CN, CS, MS, S)"). The tool's description says so, and a row's `subtype` tells them apart.
+
+### Checked outside Spansh (2026-12-05)
+
+- **Fuel can be scooped from O, B, A, F, G, K and M stars, their giants and supergiants included, and from no other kind.** Source: the fuel scoop and star pages of the Elite Dangerous community wiki (elite-dangerous.fandom.com). Spansh has no such field, so `search` owns this fact.
+
 ## Open items
 
 - Choose a licence before the repo is made public.

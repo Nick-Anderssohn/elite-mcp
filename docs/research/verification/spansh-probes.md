@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-04, 21:07 to 21:10 UTC.
 **Why:** `docs/research/verification/data-apis.md` left several points unchecked that the per-cycle plans depend on. A verification agent settled them with live calls before the plans were written.
-**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans. Section 11 adds 14 made after the build run, to check two review findings.
+**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans. Section 11 adds 14 made after the build run, to check two review findings. Section 12 adds 44 made to plan the star search.
 **Method:** 63 read-only calls to `https://spansh.co.uk/api/...` in two runs (47, then 16; value-list GETs, name lookups and searches), at least 1.2 s apart, `User-Agent: mcp-research/0.1`, no personal data, well-known public systems only. Every call returned HTTP 200. No 429. Every probe was compared with an unfiltered baseline, and the returned rows were inspected, because Spansh silently ignores a filter it does not understand.
 
 Where this file and `data-apis.md` disagree, this file is newer and wins. Everything below was seen in a response unless marked NOT SETTLED.
@@ -250,3 +250,67 @@ Sizes and times seen in these runs:
 | Is a system's controlling Power always in its `power` list? | In every row checked: 300 systems within 150 ly of Sol in the Exploited, Fortified or Stronghold state. The `power` lists held 4 to 9 Powers. |
 
 The same points were then checked through the built server, with seven tool calls: stars in an unfiltered `find_bodies` answer and none with `landable` or a material given, and the controlling Power in `powers` in all 25 rows of a `find_systems` answer.
+
+## 12. Seventh and eighth runs: stars as search targets
+
+**Date:** 2026-12-05, about 08:30 to 09:00 UTC. Forty-four read-only calls (five through the built server's `find_bodies`, 39 direct), made before the plan for a star search was written. One call got a 502 from Spansh and was repeated.
+
+### What a body search does with stars today
+
+| Call through the built server | Result |
+|---|---|
+| `subtypes` `["neutron star"]`, from Sol | 10,000 or more; nearest `18 Camelopardalis C` at 139 ly, 90,134 ls from its arrival point |
+| `subtypes` `["black hole"]` | 10,000 or more |
+| `subtypes` `["Wolf-Rayet Star"]` | 80 |
+| `subtypes` `["white dwarf"]` | Error: unknown name, with 5 of the 11 white dwarf subtypes offered |
+| `subtypes` `["K star"]` | Error: unknown name, with three carbon star subtypes offered |
+| three brown dwarf subtypes with all four ring types, within 80 ly | 98; a row lists its rings |
+| `M (Red dwarf) Star` within 15 ly with `max_gravity_g` 500 | 0: a gravity limit leaves stars out |
+| `M (Red dwarf) Star` within 15 ly with `max_arrival_ls` 1 | 32, all at 0 ls |
+
+### Value lists
+
+- `GET /api/bodies/field_values/type`: `Planet`, `Star`.
+- `GET /api/bodies/field_values/subtype`: 61 values, 43 of them stars. The star subtypes: `O (Blue-White) Star`; `B`, `A` (`Blue-White`), `F` (`White`) and `G` (`White-Yellow`), each as `X (…) Star` and `X (… super giant) Star`; `K (Yellow-Orange) Star` and `K (Yellow-Orange giant) Star`; `M (Red dwarf) Star`, `M (Red giant) Star`, `M (Red super giant) Star`; `L`, `T` and `Y (Brown dwarf) Star`; `T Tauri Star`; `Herbig Ae/Be Star`; `C Star`, `CJ Star`, `CN Star`, `MS-type Star`, `S-type Star`; `Wolf-Rayet Star` and `Wolf-Rayet C`, `N`, `NC` and `O Star`; `White Dwarf (D) Star` and the same with `DA`, `DAB`, `DAV`, `DAZ`, `DB`, `DBV`, `DBZ`, `DC`, `DCV`, `DQ`; `Neutron Star`; `Black Hole`; `Supermassive Black Hole`. `Water giant` is a planet.
+- `spectral_class` has 220 values and `luminosity_class` 25.
+- `GET /api/bodies/field_values/is_main_star` answers 500.
+
+### Filters
+
+| Filter | Result |
+|---|---|
+| `"type": {"value": ["Star"]}`, within 10 ly of Sol | 20, all stars. With `["Planet"]`: 111, all planets. With no type filter: 131. |
+| `type` `Star` with a planet subtype, or `Planet` with a star subtype | 0 |
+| `"is_main_star": {"value": true}`, within 10 ly | 12, all stars |
+| `"is_main_star": {"value": false}`, within 10 ly | 0, although the 20 stars there include stars that are not main stars |
+| `type` `Star` with a `rings` filter, within 100 ly | 182; the first ten are all `Y (Brown dwarf) Star` |
+| `type` `Star` with a Painite `ring_signals` filter, within 1,000 ly | 1,981. With Platinum, within 300 ly: 686. Brown dwarfs' rings have hotspots. |
+
+`distance_to_arrival` needs the range shape `{"comparison": "<=>", "value": [min, max]}`. Given `min` and `max` keys, as `distance` takes them, Spansh ignored it without an error.
+
+### The main-star flag
+
+Within 60 ly of Sol there are 3,429 stars: 2,091 with `is_main_star` true, 278 with it false, and the rest with it `null`. Of the first 500, 297 were true, 21 false and 182 `null`.
+
+- 2,089 stars are at an arrival distance of 0, and every one of them is a main star.
+- Two main stars are not at 0: `Mombaluma B` at 4.3 ls and `LP 673-13 B` at 7.1 ls.
+- No star at 0 ls has the flag false.
+- No system among the first 500 stars has two main stars, and every one of those systems has one.
+
+So `is_main_star: true` is reliable, and "not a main star" is `false` or `null`.
+
+### Star records
+
+A star record has `is_main_star`, `spectral_class`, `luminosity_class`, `solar_masses`, `solar_radius`, `surface_temperature`, `age`, `belts`, and the keys every body has. It has no `is_landable`, `gravity`, `materials` or `signals`. Examples of `spectral_class` and `luminosity_class`: `G2` and `V` (Sol), `N0` and `VII` (a neutron star), `H0` and `VII` (a black hole), `DA2` and `VII` (a white dwarf), `W5` and `I` (a Wolf-Rayet star), `TTS7` and `VI` (a T Tauri star).
+
+Every one of the 200 stars nearest Sol has a subtype and the `is_main_star` key. Their subtypes: 109 `M (Red dwarf) Star`, 40 brown dwarfs, 25 `K`, 11 `G`, 8 white dwarfs, 4 `F`, 2 `A`, 1 `K` giant.
+
+Counts for one subtype alone, from Sol, with no distance limit: 10,000 or more for `Neutron Star`, `Black Hole`, `White Dwarf (DA) Star`, `T Tauri Star`, `M (Red giant) Star`, `T` and `L (Brown dwarf) Star`, `Herbig Ae/Be Star`, `S-type Star`, `MS-type Star` and `O (Blue-White) Star`; 187 for `C Star`; 80 for `Wolf-Rayet Star`; 1 for `Supermassive Black Hole` (Sagittarius A*). Each call took about a second.
+
+### The calls the star scenarios make
+
+| Call | Rows |
+|---|---|
+| Neutron stars that are main stars, from Sol | 10,000 or more; nearest `Jackson's Lighthouse` at 174 ly |
+| The eleven white dwarf subtypes within 100 ly of Achenar | 14 |
+| The fourteen scoopable subtypes, main stars only, within 15 ly of Barnard's Star | 36 |

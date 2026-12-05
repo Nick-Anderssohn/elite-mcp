@@ -520,6 +520,91 @@ The owner approved `plans/08-find-stars.md` with the five design details below a
 
 - **Fuel can be scooped from O, B, A, F, G, K and M stars, their giants and supergiants included, and from no other kind.** Source: the fuel scoop and star pages of the Elite Dangerous community wiki (elite-dangerous.fandom.com). Spansh has no such field, so `search` owns this fact.
 
+## 2026-12-05 — More features, from a play session
+
+The owner gave `docs/features.md` to the chat session they use while playing and asked what was missing. Claude checked its 17 requests against the journal files and Spansh and proposed where each fits (`docs/feature-requests.md`). The five decisions that proposal asked for were put to the owner one at a time, with a recommendation each. All five follow the recommendation.
+
+### Owner decisions
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | In what order are the three groups built? | **The proposed order.** The search additions run as small unattended cycles while milestone 2 is researched and planned. Inside milestone 2, the engineering steps come before missions, ranks and the fleet. The engineering planner follows the milestone 2 steps it reads from. |
+| 2 | Is a table of stock power plant capacities bundled? | **Yes.** About 40 rows, one per class and rating, so the server can show power used against power available. No other module figures are bundled; this does not become a build planner. |
+| 3 | How far does "jumps between two systems" go? | **The distance and the least possible jumps**, at a given range. Milestone 2 also reads the route plotted in the galaxy map. Spansh's route plotters stay out, as the approved plan has it. |
+| 4 | What is added for questions about one named place? | **A station-name filter on `find_stations`, and a switch that keeps a search inside the reference system.** The second needs a probe first. No system summary tool. |
+| 5 | When does the research into table sources and licences start? | **Now, in the background.** One Opus agent at xhigh, read-only. Its report is `docs/research/reference-data-sources.md`. The choice of source stays the owner's. |
+
+### What follows from them, as Claude reads it
+
+- **Search additions**, each its own small cycle:
+  - volcanism and atmosphere filters on `find_bodies`;
+  - the station-name filter and the in-system switch;
+  - the faction states in `find_systems`: confirm `None` end to end, and probe for secondary states;
+  - the distance between two named systems, with the least possible jumps at a range.
+- **Milestone 2 gains**, in the steps it already has:
+  - each module's blueprint, grade, progress and experimental effect;
+  - jump range, power used and power available, and credits;
+  - engineer rank progress in percent;
+  - caps and room left beside material counts;
+  - stolen cargo and the legal state;
+  - unclaimed bounties and combat bonds;
+  - the plotted route.
+- **The engineering planner** is a new group after those steps: experimental effects, the whole-plan shopping list, trader sums and the engineer reference. Its tables wait for the owner's choice of sources.
+- **Two requests cannot be met from the data found so far:** pinned blueprints and whether a stored ship was bought pre-built. The research agent checks the journal manual for both.
+- **Still out of scope:** route plotting, game mechanics, the current meta and damage calculations.
+
+## 2026-12-05 — The star search is merged; the search additions are planned
+
+### The star cycle
+
+- The run finished: PR #11 merged `find_stars` into `feat/searches` (`c5ed3be`), and the standing PR #12 was opened into `main`. All 22 validation steps passed in round 1, live ones included.
+- **The owner merged PR #12 on 2026-12-05** (merge commit `47e8e1c`). `main` holds six tools.
+- The run left one wording fault in the `find_stars` description: it joins the scoopable kinds with "and" where it means "or". Asked whether to fix it before merging, the owner said: "leave for plan 09". Plan 09 carries the fix.
+
+### The search additions: what the probes settled
+
+On the owner's instruction ("run those probes and draft the two plans"). 95 read-only calls; the record is `docs/research/verification/spansh-probes.md`, section 14.
+
+- **Atmosphere and volcanism filters work.** Every body has an atmosphere value, and every star's is `No atmosphere`. About half of all bodies have no volcanism recorded. A body that can be landed on has no atmosphere or a thin one.
+- **A search is kept inside one system with a filter on the system's name.** It works for stations, bodies, stars and systems. A distance limit of 0 does not: Spansh ignores it.
+- **The station-name filter is exact and case-sensitive.** `jameson memorial` finds nothing. Spansh has a name lookup that ignores case and returns the 20 best names.
+- **A faction's secondary states cannot be searched.** The state filter matches the main state only, and no other filter was found. This request is closed. `None` does work as a state.
+- **The distance worked out from two system lookups is the distance Spansh reports**, to six decimals, over four pairs up to 25,900 ly.
+
+### The two plans
+
+`plans/09-search-filters.md` and `plans/10-system-distance.md`. **Approved by the owner on 2026-12-05, after the two review rounds below** ("plans are approved. commit/push the docs."). The approval covers the design details in the table below and the six new acceptance questions. The owner runs a `/compact` before the launch; the run is not started until then.
+
+Two cycles, not one for each addition: the owner was told the additions would be grouped this way before asking for the plans.
+
+The design details each plan put to the owner, and which the owner approved, because they go beyond the words of decision 4 or settle what it left open:
+
+| Plan | Detail |
+|---|---|
+| 09 | A station name is resolved through Spansh's name lookup before the search, so capitals do not matter. One more request for each named search. |
+| 09 | `reference_system_only` is on all six tools. On `find_systems` it returns the system's own row. No system summary tool is added. |
+| 09 | Each `find_bodies` row always shows volcanism and atmosphere. |
+| 09 | The answer budget rises from 40,000 to 45,000 characters. The largest `find_bodies` answer was already at 39,713. The line it must stay under is 50,000, where Claude Code moves a result to a file. It does not promise to stay under Claude Code's warning at 10,000 tokens in the worst case the tests build, which was already so; a real full page is about half the budget. |
+| 09 | Four new acceptance questions: S4, S5, B4, Y4. |
+| 10 | The tool is `system_distance`, in `search` and `searchtools`, with no new package. |
+| 10 | A jump range must be at least 1 ly. |
+| 10 | `min_jumps` counts jumps no longer than the range, with no boost; the description says a real route can need more and a boosted one fewer. |
+| 10 | Two new acceptance questions: D1, D2. |
+
+### The review of the plans
+
+The owner asked for it: "when you are done drafting the plans, have an opus agent on xhigh effort review the plans". One Opus agent at xhigh read both plans against the merged code and the probes.
+
+- **First round:** 2 blockers, 16 findings to fix, and a list of nits. Each was checked against the code before it was acted on. All held but one nit.
+  - Blocker: two new row properties would have taken the largest `find_bodies` answer past the answer budget, and the plan left the way out to an unattended agent. The plan now decides it.
+  - Blocker: the plan told the distance tool's description to call `min_jumps` a lower bound. With a neutron star boost a route needs fewer jumps, so that is false. The plan now says what the figure counts.
+  - Among the rest: a Validation step that a correct cycle would have failed; a jump range near 0 that overflowed the jump count; a check for player-chosen station names that was too weak; counts in six tests that the cycle changes on purpose.
+- **Second round:** asked of the owner as a question ("should we give the plans another review round?"). Claude recommended a narrow one with the same reviewer, to confirm the fixes and read the new material, because the workflow's own reviewers check code against the plan and cannot catch a plan that is wrong. It ran the same day. Its verdict: both plans are ready for the owner; every first-round finding is resolved but the one that happens at launch (the docs the plans cite must be on the branch first). It added one finding and six nits, all checked and applied. The finding: the case for the larger answer budget left out Claude Code's second line, a warning above 10,000 tokens, which the worst case the tests build can pass, as it already could; the plan now says so.
+
+### The research on reference tables
+
+The background research reported: `docs/research/reference-data-sources.md`, with Claude's spot-check of six of its claims in `docs/research/verification/reference-data-sources.md`. It recommends the project's own tables, seeded only from the two sources whose compilers allow copying (EDDI, Apache-2.0; EDEngineer, MIT). It found no Frontier document that allows game data to be redistributed. Two findings change earlier notes: rolls per grade have been fixed, not random, since August 2024; and coriolis-data's JSON is not MIT-licensed. **Seven decisions are the owner's and are not yet made**; they are listed at the end of the report's summary.
+
 ## Open items
 
 - Choose a licence before the repo is made public.

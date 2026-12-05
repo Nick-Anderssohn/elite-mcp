@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-04, 21:07 to 21:10 UTC.
 **Why:** `docs/research/verification/data-apis.md` left several points unchecked that the per-cycle plans depend on. A verification agent settled them with live calls before the plans were written.
-**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans. Section 11 adds 14 made after the build run, to check two review findings. Section 12 adds 44 made to plan the star search.
+**Later runs:** section 10 adds 25 calls made the same evening, after the review of the cycle plans. Section 11 adds 14 made after the build run, to check two review findings. Section 12 adds 44 made to plan the star search. Section 13 adds 10 made to check feature requests from play. Section 14 adds 95 made to plan the search additions.
 **Method:** 63 read-only calls to `https://spansh.co.uk/api/...` in two runs (47, then 16; value-list GETs, name lookups and searches), at least 1.2 s apart, `User-Agent: mcp-research/0.1`, no personal data, well-known public systems only. Every call returned HTTP 200. No 429. Every probe was compared with an unfiltered baseline, and the returned rows were inspected, because Spansh silently ignores a filter it does not understand.
 
 Where this file and `data-apis.md` disagree, this file is newer and wins. Everything below was seen in a response unless marked NOT SETTLED.
@@ -314,3 +314,122 @@ Counts for one subtype alone, from Sol, with no distance limit: 10,000 or more f
 | Neutron stars that are main stars, from Sol | 10,000 or more; nearest `Jackson's Lighthouse` at 174 ly |
 | The eleven white dwarf subtypes within 100 ly of Achenar | 14 |
 | The fourteen scoopable subtypes, main stars only, within 15 ly of Barnard's Star | 36 |
+
+## 13. Feature requests from play (2026-12-05)
+
+**Why:** `docs/feature-requests.md` proposes search additions. These calls check that Spansh can answer them. 10 read-only calls, 1.5 s apart, same `User-Agent`, all HTTP 200.
+
+| Probe | Result |
+|---|---|
+| `GET /api/bodies/field_values/volcanism_type` | 22 values, among them `No volcanism`, `Water Geysers`, `Major Silicate Vapour Geysers`, `Minor Rocky Magma`. |
+| `GET /api/bodies/field_values/atmosphere` | 78 values, such as `Ammonia`, `Carbon dioxide`, `Hot Argon-rich`. |
+| Landable bodies within 30 ly of Sol | 1,973 (baseline). |
+| The same with `"volcanism_type": {"value": ["Carbon Dioxide Geysers", "Major Carbon Dioxide Geysers"]}` | 35. Every one of the 10 rows returned has one of the two values. The filter works. |
+| The same with `"volcanism_type": {"value": ["No volcanism"]}` | 321, and every row returned has it. Most landable bodies therefore carry no volcanism value at all: 1,973 against 35 and 321. |
+| The same with `"atmosphere": {"value": ["Ammonia"]}` | 0. The filter is accepted. Settled in section 14: the filter works, and no landable body near Sol has that value. |
+| Stations, `"name": {"value": ["Jameson Memorial"]}` (a list) | 1: `Jameson Memorial` in `Shinrarta Dezhra`. A list is an exact match. |
+| Stations, `"name": {"value": "Jameson Memorial"}` (a string) | 989, the nearest of them other stations with `Memorial` in the name. A string is a loose text match. |
+| Systems within 25 ly of Sol | 172 (baseline). |
+| The same with `"minor_faction_presences": [{"state": {"value": ["None"]}}]` | 158, and each of the 10 rows returned has a faction whose `state` is `None`. `None` is a state Spansh filters on. |
+
+Whether any filter matches a faction's `active_states` is settled in section 14: none found does.
+
+## 14. Search additions: filters, one system, distance (2026-12-05)
+
+**Why:** two cycle plans add filters to the existing tools and a distance tool. These calls settle what the plans state about Spansh. 95 read-only calls in four runs, 1.5 s apart, same `User-Agent`, all HTTP 200. Reference system Sol unless a row says otherwise.
+
+### Value lists
+
+- **`volcanism_type`, 22 values:** `Carbon Dioxide Geysers`, `Major Carbon Dioxide Geysers`, `Major Metallic Magma`, `Major Rocky Magma`, `Major Silicate Vapour Geysers`, `Major Water Geysers`, `Major Water Magma`, `Metallic Magma`, `Minor Ammonia Magma`, `Minor Carbon Dioxide Geysers`, `Minor Metallic Magma`, `Minor Methane Magma`, `Minor Nitrogen Magma`, `Minor Rocky Magma`, `Minor Silicate Vapour Geysers`, `Minor Water Geysers`, `Minor Water Magma`, `No volcanism`, `Rocky Magma`, `Silicate Vapour Geysers`, `Water Geysers`, `Water Magma`.
+- **`atmosphere`, 78 values.** Most are a gas with an optional prefix: `Ammonia`, `Thin Ammonia`, `Thick Ammonia`, `Hot thick Ammonia`. The gases seen: `Ammonia`, `Ammonia and Oxygen`, `Ammonia-rich`, `Argon`, `Argon-rich`, `Carbon dioxide`, `Carbon dioxide-rich`, `Helium`, `Metallic vapour`, `Methane`, `Methane-rich`, `Neon`, `Neon-rich`, `Nitrogen`, `Oxygen`, `Silicate vapour`, `Sulphur dioxide`, `Water`, `Water-rich`. The list also holds `No atmosphere`, `Suitable for water-based life`, and two odd values, `Thick No atmosphere` and `Thick Suitable for water-based life`.
+
+### The atmosphere and volcanism filters
+
+Both are group filters: `{"value": [...]}`, any of the values.
+
+| Probe | Result |
+|---|---|
+| Bodies within 50 ly, `atmosphere` `["Thin Ammonia"]` | 33. All 10 rows returned have that value and are landable planets. |
+| The same with `["Ammonia"]` | 1, a planet that cannot be landed on. The 0 of section 13 was a true answer. |
+| The same with `["No atmosphere"]` | 10,000 or more. The rows are planets, landable and not, and a star. |
+| Landable, `atmosphere` `["Thin Ammonia", "Thin Carbon dioxide"]` | 127; the rows hold both values. Two values in one filter are OR. |
+| Bodies within 30 ly: no filter, and `atmosphere` holding all 78 values | 3,743 both times. **Every body has an atmosphere value.** |
+| Stars within 30 ly: all, and with `atmosphere` `["No atmosphere"]` | 482 both times. **Every star's atmosphere is `No atmosphere`.** |
+| M red dwarfs within 30 ly: alone; with `["No atmosphere"]`; with the other 77 values | 248; 248; 0. An atmosphere filter leaves stars out unless it names `No atmosphere`. |
+| M red dwarfs within 30 ly with `volcanism_type` holding all 22 values | 0. **A volcanism filter always leaves stars out.** |
+| Landable bodies within 30 ly: all; with any of the 22 volcanism values; with any value but `No volcanism` | 1,973; 859; 538. |
+| Planets and moons within 30 ly: all; with any of the 22 values | 3,261; 1,604. **About half of all bodies carry no volcanism value**, so a volcanism search finds only bodies whose volcanism was recorded. |
+| Landable, the three water geyser values, `No atmosphere`, within 100 ly | 5,091. The nearest rows are moons of Saturn, with `volcanism_type` `Major Water Geysers` and `Water Geysers`. |
+| Landable bodies within 200 ly: with `No atmosphere`; with any of the 21 values that start `Thin` or `Hot thin`; with any of the other 56 values | 10,000 or more; 10,000 or more; 0. **A body that can be landed on has no atmosphere or a thin one.** |
+
+A body row holds `atmosphere` and, when it has one, `volcanism_type`, each a string. A row whose volcanism was not recorded has no `volcanism_type` key.
+
+### Keeping a search inside one system
+
+| Probe | Result |
+|---|---|
+| Stations, `"system_name": {"value": ["Sol"]}` | 67, every row in Sol, each at distance 0.0. From Achenar with `["Achenar"]`: 24, all in Achenar. |
+| Bodies, the same filter | 40 in Sol; 15 in Achenar. Every row is in the system, at distance 0.0. |
+| Stars (`type` `["Star"]`) with `system_name` `["Achenar"]` | 1: Achenar's one star. |
+| Systems, `"name": {"value": ["Sol"]}` | 1: Sol, at distance 0.0. The same for Achenar. |
+| Stations, `system_name` `["sol"]` | 0. **The match is exact and case-sensitive.** |
+| Stations, `system_name` `["Sol"]`, measured from Achenar | 67, each at 139.45 ly. The filter does not depend on the reference system. |
+| Stations, `system_name` `["Sol"]` with `distance` up to 10 | 67. The two filters combine. |
+| Any of the three searches with `"distance": {"min": 0, "max": 0}` | 10,000 or more. **A distance limit of 0 is ignored**; it is not a way to say "this system". |
+| Stations, `distance` up to 0.001 | 67, all in Sol. It works for stations, but a system search from Sol also returns a junk system named `Test` at distance 0, so a distance limit is not exact. |
+| Stations, `"system_id64": {"value": [10477373803]}` | 67, all in Sol. A filter by id works too. |
+| Stations in Sol of nine ordinary types | 17. The other 50 are fleet carriers and settlements. |
+
+### Station names
+
+| Probe | Result |
+|---|---|
+| Stations, `"name": {"value": ["Jameson Memorial"]}` | 1 (as in section 13). |
+| `["jameson memorial"]`, `["JAMESON MEMORIAL"]`, `["Jameson"]` | 0 each. **The filter is exact and case-sensitive.** |
+| `["Jameson Memorial", "Abraham Lincoln"]` | 2: one of each. Two values are OR. |
+| `name` `["Jameson Memorial"]` with `system_name` `["Shinrarta Dezhra"]` | 1. With `system_name` `["Sol"]`: 0. |
+
+**A lookup for station names exists:** `GET /api/stations/field_values/name?q=<text>`. Without `q` it returns an empty list.
+
+- The answer is `{"min_max": [...], "values": [...]}`. `values` is a list of at most 20 names, best first. `min_max` holds one record for each: `{"market_id": 128666762, "name": "Jameson Memorial", "system_id64": 3932277478106, "system_x": 55.71875, "system_y": 17.59375, "system_z": 27.15625}`.
+- It ignores case: `jameson memorial` and `the jet's hole` return `Jameson Memorial` and `The Jet's Hole` first.
+- It matches whole words loosely, like the system lookup: `Jameson Memorail` returns 17 names with `Jameson Base` first and `Jameson Memorial` second; `jamesonmemorial` and `zzzqqqx` return none.
+- A name can come twice, once for each station that has it: `Hamilton Station` and `Daedalus` each came twice.
+- Fleet carriers and settlements are in it: `K7Q` returned 20 carrier callsigns.
+- For each of the eight real names tried, the exact name was the first result. NOT SETTLED: that it always is among the 20.
+
+`GET /api/search?q=` also finds stations by name, but its answer for one name was 1.27 MB. `GET /api/search/stations?q=` is a 404.
+
+### Faction states
+
+| Probe | Result |
+|---|---|
+| Systems within 40 ly, 12 rows read: 63 factions | 35 have `active_states`, and for all 35 the main `state` is one of them. No faction whose main state is `None` has active states. |
+| One system by name, with `state` holding the main state of one of its factions | 1. |
+| The same system, with `state` holding a state that one faction has only among its `active_states` | 0. **The `state` filter matches the main state only.** This settles the point section 5 left open. |
+| The same system, an entry `{"active_states": {"value": [...]}}`, once with a state a faction has and once with a state no faction has | 1 both times: the entry is ignored. The same for `{"active_states": [...]}` and `{"active_states": {"value": "..."}}`. |
+
+**No filter found matches a faction's secondary states.** The value list of `minor_faction_presences` (section 1) names no such part either.
+
+### Distance between two systems
+
+The system lookup (section 4) gives each system's coordinates in light years:
+
+| System | x | y | z |
+|---|---|---|---|
+| Sol | 0 | 0 | 0 |
+| Achenar | 67.5 | −119.46875 | 24.84375 |
+| Colonia | −9530.5 | −910.28125 | 19808.125 |
+| Sagittarius A* | 25.21875 | −20.90625 | 25899.96875 |
+| Barnard's Star | −3.03125 | 1.375 | 4.9375 |
+
+Every coordinate seen is a multiple of 1/32 ly.
+
+| Pair | From the coordinates | Spansh's own `distance` |
+|---|---|---|
+| Sol to Achenar | 139.449791 | 139.449790751456 |
+| Sol to Colonia | 22000.474045 | 22000.4740453411 |
+| Achenar to Colonia | 22002.845394 | 22002.8453938748 |
+| Sol to Sagittarius A* | 25899.989465 | 25899.9894653959 |
+
+Spansh's own figure came from a system search measured from the first system, filtered by the second's name. The straight-line distance worked out from two lookups is the distance Spansh reports.

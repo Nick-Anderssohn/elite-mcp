@@ -1,6 +1,6 @@
 # High-level plan
 
-**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it.
+**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it. **Extended on 2026-12-05** by three more cycles the owner approved after the first run: a star search (cycle 8, built), new filters on the search tools (cycle 9) and the distance between two systems (cycle 10). They are marked where they appear below; the record of each approval is in `docs/decisions.md`.
 
 This plan says what gets built, how it is split into packages, which package owns which data, how it is tested, and in what order the build cycles run. It is the source for the per-cycle plan files that `run-pr-cycles` takes. Decisions already made are in `docs/decisions.md` and are not reopened here. The facts behind the design are in `docs/research/`; this plan cites them, it does not repeat them.
 
@@ -9,6 +9,7 @@ Two independent reviews of the first draft are folded in: one against the owner'
 ## 1. Summary
 
 - **Milestone 1, searches** is planned in full: five search tools backed by Spansh, built in seven cycles in one unattended run, followed by the owner's hands-on check.
+- **Added on 2026-12-05:** a sixth search tool, `find_stars` (cycle 8, built and merged); new filters on the existing tools (cycle 9); and a seventh tool that is not a search, `system_distance` (cycle 10). Sections 4 and 8 list them.
 - **Because the owner's check comes at the end, the automated checks carry more weight.** Every cycle's Validation section follows a fixed, thorough list (section 7.1), and the owner's own questions run as scripted scenarios in every tool's cycle.
 - **Milestone 2, player state** is outlined: package boundaries, data ownership and a provisional cycle list. It gets its own plan for review before its cycles start, because two inputs are still missing (section 9).
 - The design is driven by one finding from the research: **Spansh accepts almost any request and silently ignores what it does not understand.** A wrong filter does not fail; it returns unfiltered results that look right. Section 5 shows where each such case is stopped.
@@ -118,10 +119,12 @@ One `StationQuery` type serves three tools. A station search has optional parts 
 | `find_ships_and_modules` | "Who sells an Anaconda?" "Nearest 5A frame shift drive?" | Spansh stations search |
 | `find_bodies` | "Landable bodies with at least 1% Polonium?" "Bodies with 3 or more biological signals?" "Painite hotspots?" | Spansh bodies search |
 | `find_systems` | "Systems nearby where a faction is in Boom?" "High-security Empire systems near here?" "Which nearby systems does this Power control?" | Spansh systems search |
+| `find_stars` (cycle 8) | "Nearest neutron star that is a main star?" "White dwarfs within 100 ly?" "Main stars I can scoop fuel from?" | Spansh bodies search |
+| `system_distance` (cycle 10) | "How far is Colonia from Sol, and how many jumps at 60 ly?" | Spansh system lookup |
 
-The owner's full list of questions, three per tool, is in `docs/acceptance-questions.md`.
+The owner's full list of questions is in `docs/acceptance-questions.md`.
 
-Common to all five:
+`system_distance` is not a search: it takes two system names and an optional jump range, and returns one answer with no rows and no paging. What follows is common to the six search tools:
 
 - **Inputs:** `reference_system` (required in milestone 1), `max_distance_ly`, `limit` (default 10, small hard cap), `page`. Closed sets are schema enums. Open names (commodities, ships, modules, materials, Powers) are free text that the server matches for the model.
 - **Outputs:** rows with names, `distance_ly` and how old the data is, plus `arrival_ls` for stations and bodies; `total`, `total_is_capped` (Spansh stops counting at 10,000) and `next_page`. Units are in the field names. Rows carry names, not ids. If an id is ever exposed it is a plain string field, because ids exceed what JavaScript clients hold exactly.
@@ -281,12 +284,15 @@ One cycle is one plan file and one pull request into the feature branch `feat/se
 | 5 | Ships and modules | The shipyard and outfitting parts of `StationQuery`, ship and module name resolution, class and rating, `find_ships_and_modules` | Levels 1 to 6 pass | Yes |
 | 6 | Bodies | `BodyQuery`, the Spansh bodies search (materials, signals, ring hotspots, ring types, physical filters), `find_bodies` | Levels 1 to 6 pass | Yes |
 | 7 | Systems | `SystemQuery`, the Spansh systems search (faction state, allegiance, security, Powerplay), `find_systems` | Levels 1 to 6 pass | Yes |
+| 8 | Stars (added 2026-12-05, merged) | `StarQuery`, star kinds as a closed set, the main-star filter, `find_stars` | Levels 1 to 6 pass | Yes |
+| 9 | New filters (added 2026-12-05) | Volcanism and atmosphere on `find_bodies`; a station name on `find_stations`, resolved through Spansh's name lookup; `reference_system_only` on every search tool; the answer budget raised to 45,000 characters | Levels 1 to 6 pass for each addition | Yes |
+| 10 | Distance (added 2026-12-05) | `Service.Distance`, `MinJumps`, `system_distance` | Levels 1 to 6 pass | Yes |
 
 ### After the run
 
 1. **Blind test, by Claude.** A fresh agent is given only the server's tool list (names, descriptions, schemas) and the owner's questions, and writes the tool call it would make for each. Those calls are run against the built server and checked with the same assertions as the scenarios. A question that leads to the wrong tool or a wrong argument is a finding about a description, found before the owner spends time.
 2. **The owner's check.** The owner merges the standing pull request, builds the `.exe` from `main` into a folder outside the repo and every worktree, registers it in Claude Desktop, and asks the real questions. Claude Desktop keeps the `.exe` open while it runs, so the registered copy must never be one inside a worktree.
-3. **Tuning.** Whatever the two checks find (descriptions, defaults, output shapes) becomes cycle 8, planned afterwards.
+3. **Tuning.** Whatever the two checks find (descriptions, defaults, output shapes) becomes a further cycle, planned afterwards. (It was to be cycle 8; cycles 8 to 10 were taken by the additions of 2026-12-05.)
 
 Notes on the order:
 

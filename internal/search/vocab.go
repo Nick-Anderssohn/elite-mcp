@@ -233,6 +233,64 @@ func AllRingTypes() []RingType {
 	return []RingType{RingIcy, RingMetalRich, RingMetallic, RingRocky}
 }
 
+// Allegiance is the superpower or other body a star system is aligned with.
+type Allegiance string
+
+// The allegiances, in the order AllAllegiances returns them.
+const (
+	AllegianceAlliance         Allegiance = "alliance"
+	AllegianceEmpire           Allegiance = "empire"
+	AllegianceFederation       Allegiance = "federation"
+	AllegianceIndependent      Allegiance = "independent"
+	AllegiancePilotsFederation Allegiance = "pilots_federation"
+	AllegianceThargoid         Allegiance = "thargoid"
+	AllegianceGuardian         Allegiance = "guardian"
+)
+
+// AllAllegiances returns every Allegiance in a fixed order. Each call returns
+// a new slice.
+func AllAllegiances() []Allegiance {
+	return []Allegiance{
+		AllegianceAlliance, AllegianceEmpire, AllegianceFederation, AllegianceIndependent,
+		AllegiancePilotsFederation, AllegianceThargoid, AllegianceGuardian,
+	}
+}
+
+// Security is a star system's security level.
+type Security string
+
+// The security levels, in the order AllSecurities returns them.
+const (
+	SecurityAnarchy Security = "anarchy"
+	SecurityLow     Security = "low"
+	SecurityMedium  Security = "medium"
+	SecurityHigh    Security = "high"
+)
+
+// AllSecurities returns every Security in a fixed order, from none to the
+// most. Each call returns a new slice.
+func AllSecurities() []Security {
+	return []Security{SecurityAnarchy, SecurityLow, SecurityMedium, SecurityHigh}
+}
+
+// PowerState is a star system's Powerplay state: how firmly a Power holds it.
+// It is not a faction's state, which is an open vocabulary.
+type PowerState string
+
+// The Powerplay states, in the order AllPowerStates returns them.
+const (
+	PowerStateExploited  PowerState = "exploited"
+	PowerStateFortified  PowerState = "fortified"
+	PowerStateStronghold PowerState = "stronghold"
+	PowerStateUnoccupied PowerState = "unoccupied"
+)
+
+// AllPowerStates returns every PowerState in a fixed order. Each call returns
+// a new slice.
+func AllPowerStates() []PowerState {
+	return []PowerState{PowerStateExploited, PowerStateFortified, PowerStateStronghold, PowerStateUnoccupied}
+}
+
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
@@ -249,4 +307,8 @@ const (
 	VocabMaterial    OpenVocabulary = "material"             // a raw material on a body's surface
 	VocabRingHotspot OpenVocabulary = "ring hotspot mineral" // a mineral a ring's hotspot is for
 	VocabBodySubtype OpenVocabulary = "body subtype"         // a kind of body, such as an Earth-like world
+	VocabPower       OpenVocabulary = "Power"                // a Powerplay Power, such as Jerome Archer
+	// VocabFactionState is a state a minor faction can be in, such as Boom
+	// or Civil War. It is not a system's PowerState.
+	VocabFactionState OpenVocabulary = "faction state"
 )

@@ -77,6 +77,17 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("RingType", func(t *testing.T) {
 		closedSet(t, search.AllRingTypes, []string{"icy", "metal_rich", "metallic", "rocky"})
 	})
+	t.Run("Allegiance", func(t *testing.T) {
+		closedSet(t, search.AllAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid", "guardian",
+		})
+	})
+	t.Run("Security", func(t *testing.T) {
+		closedSet(t, search.AllSecurities, []string{"anarchy", "low", "medium", "high"})
+	})
+	t.Run("PowerState", func(t *testing.T) {
+		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})
+	})
 }
 
 func TestLimits(t *testing.T) {

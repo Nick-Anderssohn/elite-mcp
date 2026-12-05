@@ -52,6 +52,7 @@ var (
 	floorAboveZero = 0.0 // an exclusive floor: a distance above 0
 	floorLimit     = 1.0
 	floorPage      = 0.0
+	floorAgeDays   = 1.0 // max_age_days: Normalize reads 0 as the default
 )
 
 // stationArgProps returns the schema refinements of stationArgs. Every enum
@@ -233,6 +234,12 @@ func emptyHint(p search.StationPage, widen []string) string {
 // clock that runs behind the source's can give, is 0 hours old.
 func ageHours(updated, now time.Time) int64 {
 	return max(0, int64(now.Sub(updated)/time.Hour))
+}
+
+// ageDays is the whole days from updated to now. A time after now is 0 days
+// old.
+func ageDays(updated, now time.Time) int64 {
+	return max(0, int64(now.Sub(updated)/(24*time.Hour)))
 }
 
 // timestamp writes t as an answer does: in UTC, RFC 3339.

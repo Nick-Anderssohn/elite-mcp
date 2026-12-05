@@ -75,15 +75,11 @@ var marketQueryFields = with(stationArgFields, map[string]string{
 	"Sort":        "sort_by",
 })
 
-// The floors of the market properties. Normalize reads 0 as the default and
-// rejects negatives, so a floor of 1 cannot disagree with it. A minimum
-// quantity of 0 would admit stations that list the commodity with none.
-// min_quantity has no schema default: it depends on intent, so the
-// description states it.
-var (
-	floorQuantity = 1.0
-	floorAgeDays  = 1.0
-)
+// The floor of min_quantity. Normalize reads 0 as the default and rejects
+// negatives, so a floor of 1 cannot disagree with it. A minimum quantity of
+// 0 would admit stations that list the commodity with none. min_quantity has
+// no schema default: it depends on intent, so the description states it.
+var floorQuantity = 1.0
 
 // findCommodityMarketsDef returns the tool's Def. Every enum list, limit and
 // default comes from package search.

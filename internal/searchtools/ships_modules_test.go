@@ -1,0 +1,757 @@
+package searchtools_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// findShipsAndModules is the tool's name, as a client calls it.
+const findShipsAndModules = "find_ships_and_modules"
+
+// shipArgs are the arguments a find_ships_and_modules call in these tests
+// starts from: the reference system and one ship.
+func shipArgs(extra map[string]any) map[string]any {
+	args := map[string]any{"reference_system": "Sol", "ships": []string{"Python Mk II"}}
+	for k, v := range extra {
+		args[k] = v
+	}
+	return args
+}
+
+// shipPage is a one-row page of a search for the Python MkII from Sol,
+// enough for a ship call to succeed.
+func shipPage() search.StationPage {
+	return search.StationPage{
+		Reference: search.System{Name: "Sol"},
+		Stations: []search.Station{{
+			Name: "Abraham Lincoln", Type: "Orbis Starport", Class: search.ClassStation, SystemName: "Sol",
+			LargestPad: search.PadLarge, UpdatedAt: fixedNow.Add(-time.Hour),
+			Ships:             []search.ShipOffer{{Name: "Python MkII", Price: intPtr(66000000)}},
+			ShipyardUpdatedAt: fixedNow.Add(-time.Hour),
+		}},
+		Total: 1, Limit: search.DefaultLimit,
+	}
+}
+
+// modulePage is a one-row page of a search for a 5A Frame Shift Drive from
+// Sol, enough for a module call to succeed.
+func modulePage() search.StationPage {
+	p := shipPage()
+	p.Stations[0].Ships, p.Stations[0].ShipyardUpdatedAt = nil, time.Time{}
+	p.Stations[0].Modules = []search.ModuleOffer{{Name: "Frame Shift Drive", Class: 5, Rating: search.RatingA, Price: intPtr(5103953)}}
+	p.Stations[0].OutfittingUpdatedAt = fixedNow.Add(-time.Hour)
+	return p
+}
+
+func intPtr(v int) *int { return &v }
+
+func TestFindShipsAndModulesBuildsQuery(t *testing.T) {
+	cases := []struct {
+		name  string
+		args  map[string]any // over shipArgs; a nil value removes the key
+		page  func() search.StationPage
+		check func(t *testing.T, q search.StationQuery)
+	}{
+		{"reference_system", nil, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.ReferenceSystem != "Sol" {
+				t.Errorf("ReferenceSystem = %q, want Sol", q.ReferenceSystem)
+			}
+		}},
+		{"ships", map[string]any{"ships": []string{"python mk ii", "Anaconda"}}, shipPage, func(t *testing.T, q search.StationQuery) {
+			// The tool passes the caller's text on; the service resolves it.
+			if want := []string{"python mk ii", "Anaconda"}; !reflect.DeepEqual(q.Ships, want) {
+				t.Errorf("Ships = %q, want %q", q.Ships, want)
+			}
+			if q.Modules != nil {
+				t.Errorf("Modules = %+v, want none", q.Modules)
+			}
+		}},
+		{"modules", map[string]any{"ships": nil, "modules": []any{
+			map[string]any{"name": "frame shift drive", "class": 5, "rating": "A"},
+			map[string]any{"name": "Fuel Scoop", "class": 0},
+			map[string]any{"name": "Life Support", "rating": "D"},
+		}}, modulePage, func(t *testing.T, q search.StationQuery) {
+			want := []search.ModuleFilter{
+				{Name: "frame shift drive", Class: intPtr(5), Rating: search.RatingA},
+				{Name: "Fuel Scoop", Class: intPtr(0)}, // class 0 is a class, not "any"
+				{Name: "Life Support", Rating: search.RatingD},
+			}
+			if !reflect.DeepEqual(q.Modules, want) {
+				t.Errorf("Modules = %s, want %s", modules(q.Modules), modules(want))
+			}
+			if q.Ships != nil {
+				t.Errorf("Ships = %q, want none", q.Ships)
+			}
+		}},
+		{"module_name_only", map[string]any{"ships": nil, "modules": []any{
+			map[string]any{"name": "Frame Shift Drive", "class": nil},
+		}}, modulePage, func(t *testing.T, q search.StationQuery) {
+			want := []search.ModuleFilter{{Name: "Frame Shift Drive"}}
+			if !reflect.DeepEqual(q.Modules, want) {
+				t.Errorf("Modules = %s, want %s", modules(q.Modules), modules(want))
+			}
+		}},
+		{"ships_and_modules", map[string]any{"modules": []any{map[string]any{"name": "Frame Shift Drive"}}}, func() search.StationPage {
+			p := shipPage()
+			p.Stations[0].Modules, p.Stations[0].OutfittingUpdatedAt = modulePage().Stations[0].Modules, fixedNow
+			return p
+		}, func(t *testing.T, q search.StationQuery) {
+			if len(q.Ships) != 1 || len(q.Modules) != 1 {
+				t.Errorf("Ships, Modules = %q, %s; want one of each", q.Ships, modules(q.Modules))
+			}
+		}},
+		{"max_age_days", map[string]any{"max_age_days": search.MaxAgeDaysLimit}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.MaxAgeDays != search.MaxAgeDaysLimit {
+				t.Errorf("MaxAgeDays = %d, want %d", q.MaxAgeDays, search.MaxAgeDaysLimit)
+			}
+		}},
+		{"max_distance_ly", map[string]any{"max_distance_ly": 42.5}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.MaxDistanceLY != 42.5 {
+				t.Errorf("MaxDistanceLY = %v, want 42.5", q.MaxDistanceLY)
+			}
+		}},
+		{"large_pad_only", map[string]any{"large_pad_only": true}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if !q.LargePadOnly {
+				t.Error("LargePadOnly = false, want true")
+			}
+		}},
+		{"max_arrival_ls", map[string]any{"max_arrival_ls": 2000}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.MaxArrivalLS != 2000 {
+				t.Errorf("MaxArrivalLS = %v, want 2000", q.MaxArrivalLS)
+			}
+		}},
+		{"location", map[string]any{"location": "orbital"}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.Location != search.LocationOrbital {
+				t.Errorf("Location = %q, want %q", q.Location, search.LocationOrbital)
+			}
+		}},
+		{"include_fleet_carriers", map[string]any{"include_fleet_carriers": true}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if !q.IncludeFleetCarriers || q.IncludeSettlements {
+				t.Errorf("IncludeFleetCarriers, IncludeSettlements = %t, %t; want true, false", q.IncludeFleetCarriers, q.IncludeSettlements)
+			}
+		}},
+		{"limit", map[string]any{"limit": search.MaxLimit}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.Limit != search.MaxLimit {
+				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
+			}
+		}},
+		{"page", map[string]any{"page": 3}, shipPage, func(t *testing.T, q search.StationQuery) {
+			if q.Page != 3 {
+				t.Errorf("Page = %d, want 3", q.Page)
+			}
+		}},
+		{"absent_values", nil, shipPage, func(t *testing.T, q search.StationQuery) {
+			// Absent values mean "no limit" and "the default". Whether the
+			// SDK filled a schema default in or not, the query must
+			// normalise to the same as one that gives only the system and
+			// the ship.
+			got, err := q.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			want, err := search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Python Mk II"}}.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("normalised query = %+v, want %+v", got, want)
+			}
+			if q.MaxDistanceLY != 0 || q.MaxArrivalLS != 0 || q.LargePadOnly || q.IncludeFleetCarriers || q.IncludeSettlements {
+				t.Errorf("query has a filter that was not asked for: %+v", q)
+			}
+			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.Market != nil || q.Sort != "" {
+				t.Errorf("query asks about services, a market or a sort: %+v", q)
+			}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := &fakeSearcher{page: c.page()}
+			cs, _ := connect(t, fake, fixedNow)
+			args := shipArgs(nil)
+			for k, v := range c.args {
+				if v == nil {
+					delete(args, k)
+					continue
+				}
+				args[k] = v
+			}
+			answer(t, callTool(t, cs, findShipsAndModules, args))
+			c.check(t, fake.lastQuery(t))
+		})
+	}
+}
+
+// modules writes module filters for a test message.
+func modules(fs []search.ModuleFilter) string {
+	parts := make([]string, len(fs))
+	for i, f := range fs {
+		class := "any"
+		if f.Class != nil {
+			class = fmt.Sprint(*f.Class)
+		}
+		parts[i] = fmt.Sprintf("{%s class %s rating %q}", f.Name, class, f.Rating)
+	}
+	return "[" + strings.Join(parts, " ") + "]"
+}
+
+func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
+	// A time zone other than UTC, to show the times are written in UTC.
+	cet := time.FixedZone("CET", 3600)
+	station := search.Station{
+		MarketID: 128016640, Name: "Abraham Lincoln", Type: "Orbis Starport", Class: search.ClassStation,
+		SystemName: "Sol", DistanceLY: 0, ArrivalLS: 496.5, LargestPad: search.PadLarge,
+		Services:  []search.StationService{search.ServiceShipyard, search.ServiceOutfitting},
+		UpdatedAt: fixedNow.Add(-10 * time.Minute),
+		Ships: []search.ShipOffer{
+			{Name: "Python MkII", Price: intPtr(66000000)},
+			{Name: "Anaconda"}, // no price
+		},
+		ShipyardUpdatedAt: fixedNow.Add(-(49*time.Hour + 59*time.Minute)).In(cet),
+		Modules: []search.ModuleOffer{
+			{Name: "Fuel Scoop", Class: 6, Rating: search.RatingA, Price: intPtr(28763610)},
+			{Name: "Life Support", Class: 5, Rating: search.RatingD}, // no price
+		},
+		ModulesOmitted:      7,
+		OutfittingUpdatedAt: fixedNow.Add(-(23*time.Hour + 59*time.Minute)),
+	}
+	carrier := search.Station{
+		MarketID: 3700000000, Name: "Test Carrier XKX-00Q", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
+		SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
+		UpdatedAt:         fixedNow,
+		Ships:             []search.ShipOffer{{Name: "Python MkII", Price: intPtr(0)}, {Name: "Anaconda", Price: intPtr(146969450)}},
+		ShipyardUpdatedAt: fixedNow.Add(10 * time.Minute), // a source clock ahead of ours: 0 days old
+		Modules: []search.ModuleOffer{
+			{Name: "Fuel Scoop", Class: 6, Rating: search.RatingA, Price: intPtr(28763610)},
+			{Name: "Life Support", Class: 5, Rating: search.RatingD, Price: intPtr(57000)},
+		},
+		OutfittingUpdatedAt: fixedNow.Add(10 * time.Minute),
+	}
+	base := map[string]any{
+		"name": "Abraham Lincoln", "system": "Sol", "type": "Orbis Starport", "kind": "station",
+		"distance_ly": 0.0, "arrival_ls": 497.0, "largest_pad": "large", "planetary": false,
+	}
+	carrierBase := map[string]any{
+		"name": "Test Carrier XKX-00Q", "system": "Alpha Centauri", "type": "Drake-Class Carrier", "kind": "fleet_carrier",
+		"distance_ly": 4.38, "arrival_ls": 12.0, "largest_pad": "large", "planetary": false,
+	}
+	shipPart := map[string]any{
+		"ships":               []any{map[string]any{"name": "Python MkII", "price_cr": 66000000.0}, map[string]any{"name": "Anaconda"}},
+		"shipyard_updated_at": "3311-03-12T10:01:00Z", "shipyard_age_days": 2.0,
+	}
+	carrierShipPart := map[string]any{
+		"ships":               []any{map[string]any{"name": "Python MkII", "price_cr": 0.0}, map[string]any{"name": "Anaconda", "price_cr": 146969450.0}},
+		"shipyard_updated_at": "3311-03-14T12:10:00Z", "shipyard_age_days": 0.0,
+	}
+	modulePart := map[string]any{
+		"modules": []any{
+			map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A", "price_cr": 28763610.0},
+			map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"},
+		},
+		"modules_omitted":       7.0,
+		"outfitting_updated_at": "3311-03-13T12:01:00Z", "outfitting_age_days": 0.0,
+	}
+	carrierModulePart := map[string]any{
+		"modules": []any{
+			map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A", "price_cr": 28763610.0},
+			map[string]any{"name": "Life Support", "class": 5.0, "rating": "D", "price_cr": 57000.0},
+		},
+		// No modules_omitted: none was left out.
+		"outfitting_updated_at": "3311-03-14T12:10:00Z", "outfitting_age_days": 0.0,
+	}
+	merge := func(parts ...map[string]any) map[string]any {
+		out := map[string]any{}
+		for _, p := range parts {
+			for k, v := range p {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	shipsAsked := []string{"Python Mk II", "Anaconda"}
+	modulesAsked := []any{
+		map[string]any{"name": "Fuel Scoop", "class": 6, "rating": "A"},
+		map[string]any{"name": "Life Support", "class": 5, "rating": "D"},
+	}
+
+	cases := []struct {
+		name string
+		args map[string]any
+		want []any
+	}{
+		// Each part is present only when it was asked for, whatever else the
+		// page's rows hold.
+		{"ships", map[string]any{"ships": shipsAsked}, []any{
+			merge(base, shipPart), merge(carrierBase, carrierShipPart),
+		}},
+		{"modules", map[string]any{"modules": modulesAsked}, []any{
+			merge(base, modulePart), merge(carrierBase, carrierModulePart),
+		}},
+		{"ships_and_modules", map[string]any{"ships": shipsAsked, "modules": modulesAsked}, []any{
+			merge(base, shipPart, modulePart), merge(carrierBase, carrierShipPart, carrierModulePart),
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			page := search.StationPage{
+				Reference: search.System{ID: 10477373803, Name: "Sol"},
+				Stations:  []search.Station{station, carrier}, Total: 31, Page: 1, Limit: 2,
+			}
+			cs, _ := connect(t, &fakeSearcher{page: page}, fixedNow)
+			args := map[string]any{"reference_system": "sol", "page": 1, "limit": 2, "include_fleet_carriers": true}
+			for k, v := range c.args {
+				args[k] = v
+			}
+			_, got := answer(t, callTool(t, cs, findShipsAndModules, args))
+			want := map[string]any{
+				"reference_system": "Sol",
+				"stations":         c.want,
+				"total":            31.0,
+				"total_is_capped":  false,
+				"page":             1.0,
+				"next_page":        2.0,
+				"data_source":      got["data_source"], // checked below
+			}
+			if !reflect.DeepEqual(got, want) {
+				gb, _ := json.MarshalIndent(got, "", "  ")
+				wb, _ := json.MarshalIndent(want, "", "  ")
+				t.Errorf("output:\n%s\nwant:\n%s", gb, wb)
+			}
+			if ds, _ := got["data_source"].(string); !strings.Contains(ds, "Spansh") || !strings.Contains(ds, "players") {
+				t.Errorf("data_source = %q, want it to name Spansh and say the data is reported by players", ds)
+			}
+			if s := fmt.Sprint(got); strings.Contains(s, "128016640") || strings.Contains(s, "10477373803") {
+				t.Errorf("output carries an id: %v", got)
+			}
+		})
+	}
+
+	t.Run("output_shares_nothing_with_the_page", func(t *testing.T) {
+		page := shipPage()
+		fake := &fakeSearcher{page: page}
+		cs, _ := connect(t, fake, fixedNow)
+		answer(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
+		if *page.Stations[0].Ships[0].Price != 66000000 {
+			t.Errorf("the page's price changed to %d", *page.Stations[0].Ships[0].Price)
+		}
+	})
+
+	t.Run("empty_page", func(t *testing.T) {
+		p := search.StationPage{Reference: search.System{Name: "Deciat"}, Limit: search.DefaultLimit}
+		cs, logs := connect(t, &fakeSearcher{page: p}, fixedNow)
+		text, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+			"reference_system": "Deciat", "max_distance_ly": 20, "large_pad_only": true,
+			"ships":   []string{"Anaconda"},
+			"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
+		}))
+		if !strings.Contains(text, `"stations":[]`) {
+			t.Errorf("result text has no empty stations list:\n%s", text)
+		}
+		if _, ok := got["next_page"]; ok {
+			t.Errorf("next_page = %v, want it absent", got["next_page"])
+		}
+		hint, _ := got["hint"].(string)
+		for _, w := range []string{"No station matched", "Deciat", "max_distance_ly", "max_age_days", "fewer ships or modules",
+			"class or rating", "large_pad_only", "include_fleet_carriers"} {
+			if !strings.Contains(hint, w) {
+				t.Errorf("hint %q does not mention %q", hint, w)
+			}
+		}
+		// The tool has no settlements switch, so the hint never offers one.
+		for _, w := range []string{"include_settlements", "services", "location", "max_arrival_ls", "min_quantity"} {
+			if strings.Contains(hint, w) {
+				t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
+			}
+		}
+		if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+			t.Errorf("log lines = %v, want one with outcome ok", recs)
+		}
+	})
+
+	t.Run("hint_when_nothing_left_to_widen", func(t *testing.T) {
+		p := search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit}
+		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+		_, got := answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{
+			"max_age_days": search.MaxAgeDaysLimit, "include_fleet_carriers": true,
+		})))
+		if hint, _ := got["hint"].(string); !strings.Contains(hint, "no filter left to widen") {
+			t.Errorf("hint = %q, want it to say there is no filter left to widen", hint)
+		}
+	})
+
+	t.Run("next_page", func(t *testing.T) {
+		p := shipPage()
+		p.Total, p.Limit = 30, 1
+		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+		_, got := answer(t, callTool(t, cs, findShipsAndModules, shipArgs(map[string]any{"limit": 1})))
+		if got["next_page"] != 1.0 {
+			t.Errorf("next_page = %v, want 1", got["next_page"])
+		}
+		if _, ok := got["hint"]; ok {
+			t.Errorf("a page with rows has a hint: %v", got["hint"])
+		}
+	})
+
+	// Neither page can come from search.Service, which verifies that every
+	// row sells what was asked for. The tool does not guess.
+	for _, c := range []struct {
+		name string
+		args map[string]any
+		page func() search.StationPage
+	}{
+		{"ship_row_without_ship_offer", shipArgs(nil), func() search.StationPage {
+			p := shipPage()
+			p.Stations[0].Ships = nil
+			return p
+		}},
+		{"module_row_without_module_offer", map[string]any{
+			"reference_system": "Sol", "modules": []any{map[string]any{"name": "Frame Shift Drive"}},
+		}, func() search.StationPage {
+			p := modulePage()
+			p.Stations[0].Modules = nil
+			return p
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{page: c.page()}, fixedNow)
+			res := callTool(t, cs, findShipsAndModules, c.args)
+			if !res.IsError || onlyText(t, res) != toolkit.GenericFailure {
+				t.Errorf("result = %s (error %t), want the generic failure", onlyText(t, res), res.IsError)
+			}
+			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+				t.Errorf("log lines = %v, want one at error level", recs)
+			}
+		})
+	}
+}
+
+// TestFindShipsAndModulesNeedsOne checks that a call naming no ship and no
+// module is an error the model can act on, naming both properties, and that
+// no search runs.
+func TestFindShipsAndModulesNeedsOne(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"neither_given", map[string]any{"reference_system": "Sol"}},
+		{"both_empty", map[string]any{"reference_system": "Sol", "ships": []string{}, "modules": []any{}}},
+		{"both_null", map[string]any{"reference_system": "Sol", "ships": nil, "modules": nil}},
+		{"other_filters_only", map[string]any{"reference_system": "Sol", "large_pad_only": true, "max_distance_ly": 50}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fake := &fakeSearcher{page: shipPage()}
+			cs, logs := connect(t, fake, fixedNow)
+			res := callTool(t, cs, findShipsAndModules, c.args)
+			text := onlyText(t, res)
+			if !res.IsError {
+				t.Fatalf("result is not an error: %s", text)
+			}
+			for _, want := range []string{"no ship and no module", "ships", "modules", "call again"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("error %q does not say %q", text, want)
+				}
+			}
+			if res.StructuredContent != nil {
+				t.Errorf("an error result has structured content: %v", res.StructuredContent)
+			}
+			fake.mu.Lock()
+			n := len(fake.queries)
+			fake.mu.Unlock()
+			if n != 0 {
+				t.Errorf("the searcher got %d queries, want none", n)
+			}
+			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "error" || recs[0]["level"] != "INFO" {
+				t.Errorf("log lines = %v, want one error at info level", recs)
+			}
+		})
+	}
+}
+
+// TestShipsAndModulesErrorWording checks the wording of the domain's errors
+// that this tool's calls can reach: the schema lets a blank name through,
+// and only the source knows which names exist.
+func TestShipsAndModulesErrorWording(t *testing.T) {
+	cases := []struct {
+		name string
+		args map[string]any
+		err  error
+		want string
+	}{
+		{
+			name: "blank_ship",
+			args: shipArgs(map[string]any{"ships": []string{"Anaconda", "  "}}),
+			want: `The argument ships has the value "  ", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
+			name: "blank_module_name",
+			args: map[string]any{"reference_system": "Sol", "modules": []any{map[string]any{"name": " ", "class": 5}}},
+			want: `The argument modules.name has the value " ", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
+			name: "unknown_ship",
+			args: shipArgs(map[string]any{"ships": []string{"Pythn"}}),
+			err:  &search.UnknownNameError{Vocabulary: search.VocabShip, Name: "Pythn", Suggestions: []string{"Python", "Python MkII"}},
+			want: `No ship is named "Pythn". The closest names Spansh lists are: "Python", "Python MkII". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+		{
+			name: "unknown_module",
+			args: map[string]any{"reference_system": "Sol", "modules": []any{map[string]any{"name": "Fuel Scop"}}},
+			err:  &search.UnknownNameError{Vocabulary: search.VocabModule, Name: "Fuel Scop", Suggestions: []string{"Fuel Scoop"}},
+			want: `No module is named "Fuel Scop". The closest names Spansh lists are: "Fuel Scoop". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
+			res := callTool(t, cs, findShipsAndModules, c.args)
+			if !res.IsError {
+				t.Fatalf("result is not an error: %s", onlyText(t, res))
+			}
+			if got := onlyText(t, res); got != c.want {
+				t.Errorf("text = %q\nwant   %q", got, c.want)
+			}
+			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+				t.Errorf("log lines = %v, want one at info level", recs)
+			}
+		})
+	}
+
+	// Every field name the domain gives a ship or module error has a
+	// property to name, so no wording falls back to a Go name.
+	for _, q := range []search.StationQuery{
+		{ReferenceSystem: "Sol", Ships: []string{""}},
+		{ReferenceSystem: "Sol", Ships: []string{"a", "b", "c", "d"}},
+		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "d"}}},
+		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: ""}}},
+		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "a", Class: intPtr(search.MaxModuleClass + 1)}}},
+		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "a", Rating: "Z"}}},
+		{ReferenceSystem: "Sol", Ships: []string{"a"}, MaxAgeDays: search.MaxAgeDaysLimit + 1},
+	} {
+		_, err := q.Normalize()
+		if err == nil {
+			t.Errorf("Normalize accepted %+v", q)
+			continue
+		}
+		cs, _ := connect(t, &fakeSearcher{err: err}, fixedNow)
+		text := onlyText(t, callTool(t, cs, findShipsAndModules, shipArgs(nil)))
+		field := err.(*search.InvalidQueryError).Field
+		if strings.Contains(text, "argument "+field+" ") {
+			t.Errorf("the wording of %v names the Go field: %s", err, text)
+		}
+	}
+}
+
+// testShipsSchemaComesFromDomain is TestSchemaComesFromDomain for
+// find_ships_and_modules.
+func testShipsSchemaComesFromDomain(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{page: shipPage()}, fixedNow)
+	schema := viewOf(t, listedToolNamed(t, cs, findShipsAndModules).InputSchema)
+	props := schema.Properties
+
+	// Neither list is required: the tool needs one of the two, which a
+	// schema cannot say.
+	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
+		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	}
+	ships := props["ships"]
+	if ships.MaxItems == nil || *ships.MaxItems != search.MaxShips {
+		t.Errorf("ships maxItems = %v, want %d", ships.MaxItems, search.MaxShips)
+	}
+	if ships.Items == nil || ships.Items.Type != "string" || ships.Items.Enum != nil {
+		t.Errorf("ships items = %+v, want free strings", ships.Items)
+	}
+	mods := props["modules"]
+	if mods.MaxItems == nil || *mods.MaxItems != search.MaxModules {
+		t.Errorf("modules maxItems = %v, want %d", mods.MaxItems, search.MaxModules)
+	}
+	if mods.Items == nil {
+		t.Fatalf("modules has no item schema: %+v", mods)
+	}
+	if !reflect.DeepEqual(mods.Items.Required, []string{"name"}) {
+		t.Errorf("modules items required = %v, want [name]", mods.Items.Required)
+	}
+	item := mods.Items.Properties
+	if len(item) != 3 {
+		t.Errorf("a module has %d properties, want name, class and rating: %v", len(item), item)
+	}
+	if !reflect.DeepEqual(item["rating"].Enum, anyStrings(search.AllModuleRatings())) {
+		t.Errorf("modules.rating enum = %v, want %v", item["rating"].Enum, search.AllModuleRatings())
+	}
+	class := item["class"]
+	if class.Minimum == nil || *class.Minimum != search.MinModuleClass || class.Maximum == nil || *class.Maximum != search.MaxModuleClass {
+		t.Errorf("modules.class bounds = %v..%v, want %d..%d", class.Minimum, class.Maximum, search.MinModuleClass, search.MaxModuleClass)
+	}
+	if name := item["name"]; name.Type != "string" || name.Enum != nil {
+		t.Errorf("modules.name = %+v, want a free string", name)
+	}
+
+	// The default age is what Normalize applies to a query with ships or
+	// modules.
+	for _, q := range []search.StationQuery{
+		{ReferenceSystem: "Sol", Ships: []string{"Anaconda"}},
+		{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "Fuel Scoop"}}},
+	} {
+		n, err := q.Normalize()
+		if err != nil {
+			t.Fatalf("Normalize: %v", err)
+		}
+		if age := props["max_age_days"]; age.Default != float64(n.MaxAgeDays) {
+			t.Errorf("max_age_days default = %v, want %d, the age Normalize applies", age.Default, n.MaxAgeDays)
+		}
+	}
+	age := props["max_age_days"]
+	if age.Minimum == nil || *age.Minimum != 1 || age.Maximum == nil || *age.Maximum != search.MaxAgeDaysLimit {
+		t.Errorf("max_age_days bounds = %v..%v, want 1..%d", age.Minimum, age.Maximum, search.MaxAgeDaysLimit)
+	}
+	if age.Default != float64(search.DefaultShipsAndModulesMaxAgeDays) {
+		t.Errorf("max_age_days default = %v, want %d", age.Default, search.DefaultShipsAndModulesMaxAgeDays)
+	}
+
+	// The shared properties are built by the same code as find_stations'
+	// own, so their schemas are the same. The settlements switch is not
+	// among them.
+	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
+	shared := []string{"reference_system", "max_distance_ly", "large_pad_only", "max_arrival_ls", "location",
+		"include_fleet_carriers", "limit", "page"}
+	for _, name := range shared {
+		if !reflect.DeepEqual(props[name], stations[name]) {
+			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
+		}
+	}
+	wantProps := append(shared, "ships", "modules", "max_age_days")
+	if len(props) != len(wantProps) {
+		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
+	}
+	for _, name := range wantProps {
+		if _, ok := props[name]; !ok {
+			t.Errorf("input has no property %q", name)
+		}
+	}
+	if _, ok := props["include_settlements"]; ok {
+		t.Error("input has include_settlements; settlements are not searched")
+	}
+}
+
+// testShipsDescriptionRules is TestDescriptionRules for
+// find_ships_and_modules.
+func testShipsDescriptionRules(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{page: modulePage()}, fixedNow)
+	d := listedToolNamed(t, cs, findShipsAndModules).Description
+
+	if len(d) >= 4000 {
+		t.Errorf("description is %d characters, want under 4000", len(d))
+	}
+	if !strings.HasPrefix(d, "Finds Elite Dangerous stations") {
+		t.Errorf("description does not start with what the tool finds: %q", d)
+	}
+	body, example, ok := strings.Cut(d, "\nExample: ")
+	if !ok {
+		t.Fatalf("description does not end with an example call: %q", d)
+	}
+	if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
+		t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
+	}
+	for _, want := range []string{
+		"at least one ship", "every one of them", // the rule the schema cannot state, and what several mean
+		`"python mk ii" finds spansh's "python mkii"`, "python and python mkii are different ships", // loose names
+		"supercruise overcharge",                                                           // a separate module name
+		"class", "rating", "optional", "match the name, the class and the rating together", // class and rating
+		fmt.Sprintf("at most %d ships and %d modules", search.MaxShips, search.MaxModules), // the input caps
+		fmt.Sprintf("at most %d module offers", search.MaxModuleOffers), "modules_omitted", // the trim
+		"older than max_age_days is never shown",                             // the freshness rule
+		"fleet carriers are left out unless", "settlements are not searched", // what is left out
+		"reported by players", "shipyard_updated_at", "shipyard_age_days", "outfitting_updated_at", "outfitting_age_days",
+		"reference system must be named",
+	} {
+		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
+			t.Errorf("description does not say %q", want)
+		}
+	}
+	ratings := search.AllModuleRatings()
+	if want := fmt.Sprintf("rating, from %s to %s", ratings[0], ratings[len(ratings)-1]); !strings.Contains(body, want) {
+		t.Errorf("description does not say %q", want)
+	}
+	if !strings.Contains(body, fmt.Sprintf("class, from %d to %d", search.MinModuleClass, search.MaxModuleClass)) {
+		t.Errorf("description does not give the classes from %d to %d", search.MinModuleClass, search.MaxModuleClass)
+	}
+
+	if strings.Contains(example, "\n") {
+		t.Errorf("example is more than one line: %q", example)
+	}
+	var args map[string]any
+	if err := json.Unmarshal([]byte(example), &args); err != nil {
+		t.Fatalf("example is not a JSON object: %v: %q", err, example)
+	}
+	if _, ok := args["reference_system"]; !ok {
+		t.Errorf("example names no reference_system: %q", example)
+	}
+	answer(t, callTool(t, cs, findShipsAndModules, args))
+}
+
+// testShipsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
+// find_ships_and_modules. It builds the true maximum the domain's bounds
+// allow: the most rows, ships and modules both asked for, the most ships
+// with an offer each, the most module offers a row keeps, every price,
+// time and count at its widest, and names longer than any in the game.
+func testShipsLargestAnswerFitsBudget(t *testing.T) {
+	long := strings.Repeat("W", 60)
+	p := search.StationPage{
+		Reference: search.System{Name: long},
+		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+	}
+	var ships []string
+	var shipOffers []search.ShipOffer
+	for i := range search.MaxShips {
+		name := fmt.Sprintf("%s%d", long, i)
+		ships = append(ships, name)
+		shipOffers = append(shipOffers, search.ShipOffer{Name: name, Price: intPtr(999999999)})
+	}
+	var modulesAsked []any
+	for i := range search.MaxModules {
+		modulesAsked = append(modulesAsked, map[string]any{"name": fmt.Sprintf("%s%d", long, i)})
+	}
+	var moduleOffers []search.ModuleOffer
+	for i := range search.MaxModuleOffers {
+		moduleOffers = append(moduleOffers, search.ModuleOffer{
+			Name: fmt.Sprintf("%s%d", long, i%search.MaxModules), Class: search.MaxModuleClass, Rating: search.RatingI, Price: intPtr(999999999),
+		})
+	}
+	for i := range search.MaxLimit {
+		p.Stations = append(p.Stations, search.Station{
+			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
+			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
+			Services: search.AllStationServices(), UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			Ships: shipOffers, ShipyardUpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			Modules: moduleOffers, ModulesOmitted: 999999, OutfittingUpdatedAt: fixedNow.Add(-99999 * time.Hour),
+		})
+	}
+	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+	text, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+		"reference_system": long, "ships": ships, "modules": modulesAsked,
+		"limit": search.MaxLimit, "include_fleet_carriers": true,
+	}))
+	rows, _ := got["stations"].([]any)
+	if len(rows) != search.MaxLimit {
+		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	row, _ := rows[0].(map[string]any)
+	if s, _ := row["ships"].([]any); len(s) != search.MaxShips {
+		t.Fatalf("a row has %d ship offers, want %d", len(s), search.MaxShips)
+	}
+	if m, _ := row["modules"].([]any); len(m) != search.MaxModuleOffers {
+		t.Fatalf("a row has %d module offers, want %d", len(m), search.MaxModuleOffers)
+	}
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}

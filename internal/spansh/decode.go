@@ -594,6 +594,27 @@ func isNull(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "null"
 }
 
+// stationNamesResponse is the answer to a station name lookup:
+// {"min_max": [...], "values": ["Jameson Memorial", ...]}. It looks like a
+// simple value list and is not one: an empty list is the normal answer for a
+// name no station has, where an empty value list is a broken answer. Only
+// values is read; min_max holds one record for each name.
+type stationNamesResponse struct {
+	Values []string `json:"values"` // at most 20, best first; one name can come twice
+}
+
+// decodeStationNames decodes a station name lookup's answer into its names,
+// in its order, a repeated name kept. A missing, null or empty values is no
+// names and no error. An answer that does not decode is a
+// *search.SourceContractError.
+func decodeStationNames(data []byte) ([]string, error) {
+	var resp stationNamesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, contractError("the station name lookup answer does not decode", err)
+	}
+	return resp.Values, nil
+}
+
 // systemLookupResponse is the answer to a system name lookup.
 type systemLookupResponse struct {
 	Results []lookupRow `json:"results"` // at most 10, best first

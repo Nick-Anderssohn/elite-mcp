@@ -39,6 +39,10 @@ const (
 	bodySearchPath         = "/api/bodies/search"          // POST
 	systemFieldValuesPath  = "/api/systems/field_values/"  // GET <field>
 	systemSearchPath       = "/api/systems/search"         // POST
+
+	// stationNameLookupPath sits among the station value lists but is not
+	// one: it answers a name with the names of stations like it.
+	stationNameLookupPath = stationFieldValuesPath + "name" // GET ?q=<name>
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -158,6 +162,20 @@ func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System,
 		return nil, failure("the system lookup", err)
 	}
 	return slices.Clone(found), nil
+}
+
+// FindStationNames looks name up with Spansh's station name lookup, which
+// ignores case and matches whole words loosely. It returns at most 20 names,
+// best first, and gives a name once for each station that has it. A name
+// with no station like it gets no names and no error. Unlike a system lookup
+// the answer is not kept: stations are added every day, and a kept miss
+// would hide a new station for the life of the process.
+func (c *Client) FindStationNames(ctx context.Context, name string) ([]string, error) {
+	var raw json.RawMessage
+	if err := c.http.GetJSON(ctx, c.base+stationNameLookupPath+"?q="+queryEscape(name), &raw); err != nil {
+		return nil, failure("the station name lookup", err)
+	}
+	return decodeStationNames(raw)
 }
 
 // Names returns Spansh's list for the open vocabulary v, fetching it on first

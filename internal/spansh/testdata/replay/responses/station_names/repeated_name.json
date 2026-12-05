@@ -1,0 +1,33 @@
+{
+  "min_max": [
+    {
+      "market_id": 128016384,
+      "name": "Example Station",
+      "system_id64": 10477373803,
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0
+    },
+    {
+      "market_id": 4319209219,
+      "name": "Example Station",
+      "system_id64": 633541235370,
+      "system_x": -57.875,
+      "system_y": 11.3125,
+      "system_z": -187.21875
+    },
+    {
+      "market_id": 4339214595,
+      "name": "Example Port",
+      "system_id64": 972516510075,
+      "system_x": -190.34375,
+      "system_y": 65.59375,
+      "system_z": 166.65625
+    }
+  ],
+  "values": [
+    "Example Station",
+    "Example Station",
+    "Example Port"
+  ]
+}

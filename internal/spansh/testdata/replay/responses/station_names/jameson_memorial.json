@@ -1,0 +1,33 @@
+{
+  "min_max": [
+    {
+      "market_id": 128666762,
+      "name": "Jameson Memorial",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "market_id": 4308829187,
+      "name": "Example Memorial",
+      "system_id64": 2832430207666,
+      "system_x": -107.53125,
+      "system_y": -95.375,
+      "system_z": -155.40625
+    },
+    {
+      "market_id": 4284028675,
+      "name": "Example Base",
+      "system_id64": 7270707963217,
+      "system_x": 208.1875,
+      "system_y": -194.3125,
+      "system_z": -214.6875
+    }
+  ],
+  "values": [
+    "Jameson Memorial",
+    "Example Memorial",
+    "Example Base"
+  ]
+}

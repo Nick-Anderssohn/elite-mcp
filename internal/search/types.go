@@ -232,6 +232,10 @@ type StationQuery struct {
 	// modules. A query with none of the three does not use it.
 	MaxAgeDays int
 
+	// StationName asks for stations of this name. A caller writes it as it
+	// likes; Service replaces it with the source's exact spelling before
+	// searching. Empty means any station.
+	StationName string
 	// ReferenceSystemOnly asks only for stations in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool

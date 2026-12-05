@@ -15,7 +15,8 @@ import (
 // SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
 // Services, MaterialTraders and TechBrokers are dropped, keeping the first.
 // Fleet carriers and settlements stay left out unless the query includes
-// them.
+// them. The station name's surrounding spaces are removed; a blank one means
+// any station and is not an error.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -43,6 +44,7 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	if n.ReferenceSystem == "" {
 		return StationQuery{}, invalid("ReferenceSystem", ProblemMissing, q.ReferenceSystem)
 	}
+	n.StationName = strings.TrimSpace(q.StationName)
 
 	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
 		return StationQuery{}, err

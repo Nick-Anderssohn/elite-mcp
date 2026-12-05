@@ -26,7 +26,8 @@ const replayDir = "testdata/replay"
 // fuzz target takes every file of its kind as a seed.
 const (
 	kindStations          = "stations"
-	kindFieldValues       = "field_values" // the station value lists
+	kindFieldValues       = "field_values"  // the station value lists
+	kindStationNames      = "station_names" // the station name lookups
 	kindBodies            = "bodies"
 	kindBodyFieldValues   = "body_field_values"
 	kindSystemLookup      = "system_lookup" // the system name lookups
@@ -216,7 +217,8 @@ func seededClient(t testing.TB) *Client {
 var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
 // querySource is a search.Source that answers each open vocabulary from its
-// recorded list, resolves every system name to itself, and keeps the query
+// recorded list, resolves every system and station name to itself, and keeps
+// the query
 // the service hands to Stations, Bodies, Systems or Stars, answering it with
 // no rows.
 type querySource struct {
@@ -229,6 +231,12 @@ type querySource struct {
 
 func (s *querySource) FindSystems(_ context.Context, name string) ([]search.System, error) {
 	return []search.System{{Name: strings.TrimSpace(name)}}, nil
+}
+
+// FindStationNames offers name as the one station like it, so a station name
+// resolves to itself.
+func (s *querySource) FindStationNames(_ context.Context, name string) ([]string, error) {
+	return []string{strings.TrimSpace(name)}, nil
 }
 
 func (s *querySource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {

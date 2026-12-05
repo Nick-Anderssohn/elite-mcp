@@ -311,6 +311,27 @@ func FuzzDecodeValueList(f *testing.F) {
 	})
 }
 
+// FuzzDecodeStationNames checks that no input makes the station name lookup's
+// decoder panic, and that a failure is always a contract error with no names.
+// Its seeds are the recorded lookups, which have a folder of their own.
+func FuzzDecodeStationNames(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindStationNames) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		names, err := decodeStationNames(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if names != nil {
+				t.Errorf("%d names returned with the error", len(names))
+			}
+		}
+	})
+}
+
 // TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
 // recorded answers: every answer the manifest serves is in the folder of its
 // kind, so it is a seed, and a file added to a folder becomes a seed with no
@@ -324,13 +345,14 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		byKind := map[string][]string{}
-		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemLookup,
-			kindSystemSearch, kindSystemFieldValues, kindErrors} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
+			kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
-		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemSearch, kindSystemFieldValues} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
+			kindSystemSearch, kindSystemFieldValues} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -405,6 +427,9 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindErrors
 	case r.Path == stationSearchPath:
 		return kindStations
+	case r.Path == stationNameLookupPath:
+		// It sits among the station value lists but answers in its own way.
+		return kindStationNames
 	case strings.HasPrefix(r.Path, stationFieldValuesPath):
 		return kindFieldValues
 	case r.Path == bodySearchPath:

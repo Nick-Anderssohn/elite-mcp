@@ -43,11 +43,16 @@ func (e *UnknownSystemError) Error() string {
 }
 
 // UnknownNameError reports that a name the caller gave is not in the source's
-// list for its open vocabulary, so no search was made.
+// list for its open vocabulary, so no search was made. For VocabStation,
+// which has no list, it reports that the source's station-name lookup did
+// not offer the name.
 type UnknownNameError struct {
-	Vocabulary  OpenVocabulary // the list the name was looked for in
-	Name        string         // the name given
-	Suggestions []string       // the closest names in the list, best first; at most MaxSuggestions
+	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation
+	Name       string         // the name given
+	// Suggestions are the closest names, best first, each once; at most
+	// MaxSuggestions. For VocabStation they are the lookup's own names, in
+	// its order.
+	Suggestions []string
 }
 
 func (e *UnknownNameError) Error() string {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -37,8 +38,10 @@ func TestProcess(t *testing.T) {
 			if err != nil {
 				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
 			}
-			if len(res.Tools) != 0 {
-				t.Errorf("tools/list returned %d tools, want none", len(res.Tools))
+			// Only that the list is served and holds a known tool: the exact
+			// list is app's TestToolSchemasMatchGolden, and grows each cycle.
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
+				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())

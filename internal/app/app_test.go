@@ -1,14 +1,13 @@
 package app
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
@@ -17,18 +16,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func newServer(t *testing.T) *mcp.Server {
-	t.Helper()
-	cfg, err := config.Parse(nil)
-	if err != nil {
-		t.Fatalf("config.Parse(nil): %v", err)
-	}
-	s, err := New(Options{Config: cfg})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	return s
-}
+// maxInstructionsChars is the most characters the server instructions may
+// have.
+const maxInstructionsChars = 2000
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -55,7 +45,35 @@ func TestInstructionsAreSent(t *testing.T) {
 	})
 }
 
-func TestListsNoToolsWithStaticList(t *testing.T) {
+// TestInstructionsRules checks the server instructions against the rules
+// they are written to: key words first, under the length limit, and each
+// thing a model must know before it calls a tool.
+func TestInstructionsRules(t *testing.T) {
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	if !strings.HasPrefix(instructions, "Elite Dangerous") {
+		t.Errorf("the instructions do not start with their key words, Elite Dangerous: %q", instructions)
+	}
+	for _, want := range []string{
+		"finds stations",                     // what the server is for
+		"Spansh",                             // where the data comes from
+		"reported by players",                // who reports it
+		"hours or days old",                  // how old it can be
+		"reference system named by the user", // what every search needs
+		"does not know where the player is",  // and why
+	} {
+		if !strings.Contains(instructions, want) {
+			t.Errorf("the instructions lack %q: %q", want, instructions)
+		}
+	}
+}
+
+// TestToolListIsStatic checks that the server advertises a tools capability
+// without list-changed notifications and serves the same list each time.
+// It replaces cycle 1's TestListsNoToolsWithStaticList, whose other half,
+// that the list is empty, stopped being true when the first tool arrived.
+func TestToolListIsStatic(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		cs := mcptest.Connect(t, newServer(t), p)
 
@@ -67,14 +85,37 @@ func TestListsNoToolsWithStaticList(t *testing.T) {
 			t.Error("the tools capability announces list-changed notifications; the list is static")
 		}
 
-		res, err := cs.ListTools(context.Background(), nil)
-		if err != nil {
-			t.Fatalf("tools/list: %v", err)
+		first, second := toolNames(listTools(t, cs)), toolNames(listTools(t, cs))
+		if len(first) == 0 {
+			t.Fatal("tools/list returned no tools")
 		}
-		if len(res.Tools) != 0 {
-			t.Errorf("tools/list returned %d tools, want none", len(res.Tools))
+		if !slices.Equal(first, second) {
+			t.Errorf("tools/list changed between two calls: %v, then %v", first, second)
 		}
 	})
+}
+
+// TestToolAnnotations checks that every tool is marked read-only and
+// open-world: each one only reads, from an outside service.
+func TestToolAnnotations(t *testing.T) {
+	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
+	for _, tool := range listTools(t, cs) {
+		t.Run(tool.Name, func(t *testing.T) {
+			a := tool.Annotations
+			if a == nil {
+				t.Fatal("the tool has no annotations")
+			}
+			if !a.ReadOnlyHint {
+				t.Error("the tool is not marked read-only")
+			}
+			if a.OpenWorldHint == nil || !*a.OpenWorldHint {
+				t.Errorf("the tool is not marked open-world: %v", a.OpenWorldHint)
+			}
+			if a.DestructiveHint != nil && *a.DestructiveHint {
+				t.Error("the tool is marked destructive")
+			}
+		})
+	}
 }
 
 // TestNewWithoutLogger checks that a nil logger is allowed: New must not
@@ -112,47 +153,17 @@ func TestEveryRequestIsProtected(t *testing.T) {
 			t.Fatalf("calling an unknown tool: result %+v, error %T (%v); want a *jsonrpc.Error", res, err, err)
 		}
 
-		var calls []map[string]any
-		for _, r := range logs.records(t) {
-			if r["msg"] == "tool call" {
-				calls = append(calls, r)
-			}
-		}
+		calls := logs.toolCalls(t)
 		if len(calls) != 1 || calls[0]["tool"] != "no_such_tool" || calls[0]["outcome"] != "error" {
 			t.Errorf("tool call log lines = %v, want one for no_such_tool with outcome error", calls)
 		}
 	})
 }
 
-// logBuffer collects the server's JSON log lines. The server writes from its
-// own goroutine, so access is locked.
-type logBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *logBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-// records returns each log line decoded.
-func (b *logBuffer) records(t *testing.T) []map[string]any {
-	t.Helper()
-	b.mu.Lock()
-	text := b.buf.String()
-	b.mu.Unlock()
-	var out []map[string]any
-	for _, line := range strings.Split(text, "\n") {
-		if line == "" {
-			continue
-		}
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("log line is not JSON: %v: %s", err, line)
-		}
-		out = append(out, m)
+func toolNames(tools []*mcp.Tool) []string {
+	names := make([]string, len(tools))
+	for i, tool := range tools {
+		names[i] = tool.Name
 	}
-	return out
+	return names
 }

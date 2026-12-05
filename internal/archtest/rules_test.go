@@ -20,7 +20,10 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/app": {
-			Project:    []string{"internal/config", "internal/buildinfo", "internal/toolkit"},
+			Project: []string{
+				"internal/config", "internal/buildinfo", "internal/toolkit",
+				"internal/searchtools", "internal/search", "internal/spansh", "internal/upstream",
+			},
 			ThirdParty: []string{sdk},
 		},
 		"internal/buildinfo": {},

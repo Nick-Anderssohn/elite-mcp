@@ -17,7 +17,7 @@ type requests struct{ systems, types, traders, brokers, searches int }
 
 func (r replay) requests() requests {
 	return requests{
-		systems:  r.srv.RequestsTo(systemsPath),
+		systems:  r.srv.RequestsTo(systemLookupPath),
 		types:    r.srv.RequestsTo(stationFieldValuesPath + fieldType.name),
 		traders:  r.srv.RequestsTo(stationFieldValuesPath + fieldMaterialTrader.name),
 		brokers:  r.srv.RequestsTo(stationFieldValuesPath + fieldTechnologyBroker.name),
@@ -92,8 +92,8 @@ func TestLookupCache(t *testing.T) {
 	})
 	t.Run("FailedSystemLookupIsRetriedNextTime", func(t *testing.T) {
 		r := newReplay(t)
-		r.answerGet(t, systemsPath, "q=Sol",
-			spanshtest.Answer{Status: 500}, spanshtest.Answer{Status: 500}, file(200, "systems/sol.json"))
+		r.answerGet(t, systemLookupPath, "q=Sol",
+			spanshtest.Answer{Status: 500}, spanshtest.Answer{Status: 500}, file(200, "system_lookup/sol.json"))
 
 		_, err := r.svc.Stations(ctx, rawTraderQuery(0))
 		asUnavailable(t, err)
@@ -281,7 +281,7 @@ func TestFindSystemsKeepsEachName(t *testing.T) {
 	if _, err := r.svc.Stations(ctx, rawTraderQuery(0)); err != nil {
 		t.Fatal(err)
 	}
-	if n := r.srv.RequestsTo(systemsPath); n != 1 {
+	if n := r.srv.RequestsTo(systemLookupPath); n != 1 {
 		t.Errorf("%d lookups, want 1", n)
 	}
 }

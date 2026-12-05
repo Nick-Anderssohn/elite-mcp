@@ -421,12 +421,13 @@ func isNull(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "null"
 }
 
-// systemsResponse is the answer to a system name lookup.
-type systemsResponse struct {
-	Results []systemRow `json:"results"` // at most 10, best first
+// systemLookupResponse is the answer to a system name lookup.
+type systemLookupResponse struct {
+	Results []lookupRow `json:"results"` // at most 10, best first
 }
 
-type systemRow struct {
+// lookupRow is one system in a name lookup's answer.
+type lookupRow struct {
 	ID64 uint64  `json:"id64"`
 	Name string  `json:"name"`
 	X    float64 `json:"x"`
@@ -434,10 +435,10 @@ type systemRow struct {
 	Z    float64 `json:"z"`
 }
 
-// decodeSystems decodes a system name lookup's answer. An answer that does
-// not decode is a *search.SourceContractError.
-func decodeSystems(data []byte) ([]search.System, error) {
-	var resp systemsResponse
+// decodeSystemLookup decodes a system name lookup's answer. An answer that
+// does not decode is a *search.SourceContractError.
+func decodeSystemLookup(data []byte) ([]search.System, error) {
+	var resp systemLookupResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, contractError("the system lookup answer does not decode", err)
 	}

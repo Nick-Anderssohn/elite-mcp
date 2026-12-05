@@ -29,7 +29,7 @@ const (
 	kindFieldValues     = "field_values" // the station value lists
 	kindBodies          = "bodies"
 	kindBodyFieldValues = "body_field_values"
-	kindSystems         = "systems"
+	kindSystemLookup    = "system_lookup" // the system name lookups
 	kindErrors          = "errors"
 )
 

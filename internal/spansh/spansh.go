@@ -32,7 +32,7 @@ import (
 // The paths of the requests this package makes, below the base URL. Each
 // kind of search has its own value lists, under its own path.
 const (
-	systemsPath            = "/api/search/systems"         // GET ?q=<name>
+	systemLookupPath       = "/api/search/systems"         // GET ?q=<name>
 	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
 	stationSearchPath      = "/api/stations/search"        // POST
 	bodyFieldValuesPath    = "/api/bodies/field_values/"   // GET <field>
@@ -131,10 +131,10 @@ func New(http *upstream.Client, baseURL string) *Client {
 func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System, error) {
 	found, err := c.systems.get(ctx, name, func(ctx context.Context) ([]search.System, error) {
 		var raw json.RawMessage
-		if err := c.http.GetJSON(ctx, c.base+systemsPath+"?q="+queryEscape(name), &raw); err != nil {
+		if err := c.http.GetJSON(ctx, c.base+systemLookupPath+"?q="+queryEscape(name), &raw); err != nil {
 			return nil, err
 		}
-		return decodeSystems(raw)
+		return decodeSystemLookup(raw)
 	})
 	if err != nil {
 		return nil, failure("the system lookup", err)

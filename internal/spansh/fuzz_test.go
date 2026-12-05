@@ -236,7 +236,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		byKind := map[string][]string{}
-		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystems, kindErrors} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemLookup, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
@@ -309,8 +309,8 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindBodies
 	case strings.HasPrefix(r.Path, bodyFieldValuesPath):
 		return kindBodyFieldValues
-	case r.Path == systemsPath:
-		return kindSystems
+	case r.Path == systemLookupPath:
+		return kindSystemLookup
 	default:
 		return "unknown"
 	}

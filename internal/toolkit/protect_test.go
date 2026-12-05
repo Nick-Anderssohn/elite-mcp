@@ -61,6 +61,51 @@ func TestUserErrorIsShownAsWritten(t *testing.T) {
 	})
 }
 
+func TestUserErrorCauseIsLogged(t *testing.T) {
+	const (
+		msg   = "The source answered something that does not match the search. The details are in the server's log."
+		cause = "spansh broke its contract: row 3 is out of order"
+	)
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		s, logs := newServer(t, toolkit.Options{})
+		mustAdd(t, s, toolkit.Def{Name: "with_cause"}, func(context.Context, noInput) (okOutput, error) {
+			return okOutput{}, toolkit.UserErrorWithCause(msg, errors.New(cause))
+		})
+		mustAdd(t, s, toolkit.Def{Name: "wrapped_with_cause"}, func(context.Context, noInput) (okOutput, error) {
+			return okOutput{}, fmt.Errorf("searching: %w", toolkit.UserErrorWithCause(msg, errors.New(cause)))
+		})
+		mustAdd(t, s, toolkit.Def{Name: "nil_cause"}, func(context.Context, noInput) (okOutput, error) {
+			return okOutput{}, toolkit.UserErrorWithCause(msg, nil)
+		})
+		addOK(t, s)
+		cs := mcptest.Connect(t, s, p)
+
+		for _, name := range []string{"with_cause", "wrapped_with_cause"} {
+			// The model sees the text unchanged, never the cause.
+			wantErrorResult(t, call(t, cs, name, map[string]any{}), msg)
+
+			recs := logs.toolCalls(t, name)
+			if len(recs) != 1 {
+				t.Fatalf("%s: got %d log lines, want 1", name, len(recs))
+			}
+			r := recs[0]
+			if r["error"] != cause || r["outcome"] != "error" || r["level"] != "WARN" {
+				t.Errorf("%s: log line = %v, want error %q, outcome error, level WARN", name, r, cause)
+			}
+		}
+
+		wantErrorResult(t, call(t, cs, "nil_cause", map[string]any{}), msg)
+		recs := logs.toolCalls(t, "nil_cause")
+		if len(recs) != 1 {
+			t.Fatalf("nil_cause: got %d log lines, want 1", len(recs))
+		}
+		if _, ok := recs[0]["error"]; ok || recs[0]["level"] != "INFO" {
+			t.Errorf("nil_cause: log line = %v, want no error and level INFO, as for a plain UserError", recs[0])
+		}
+		wantOK(t, cs)
+	})
+}
+
 func TestUnexpectedErrorShowsGenericMessage(t *testing.T) {
 	const detail = "decoding upstream reply: unexpected field at offset 4711"
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {

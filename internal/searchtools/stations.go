@@ -24,10 +24,11 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}`
 
-// findStationsInput is the tool's arguments: the shared station arguments
-// and the services a station must offer.
+// findStationsInput is the tool's arguments: the shared station arguments,
+// the settlements switch, and the services a station must offer.
 type findStationsInput struct {
 	stationArgs
+	settlementArg
 	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one."`
 	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
 	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`
@@ -65,7 +66,7 @@ func findStationsDef() toolkit.Def {
 		Name:        findStationsName,
 		Description: findStationsDescription,
 		OpenWorld:   true,
-		Props: with(stationArgProps(), map[string]toolkit.Prop{
+		Props: with(stationArgProps(), settlementArgProps(), map[string]toolkit.Prop{
 			"services":          {Enum: strs(search.AllStationServices())},
 			"material_trader":   {Enum: strs(search.AllMaterialTraders())},
 			"technology_broker": {Enum: strs(search.AllTechBrokers())},
@@ -86,6 +87,7 @@ func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time) error {
 // stationQuery maps the arguments to the domain query, field by field.
 func stationQuery(in findStationsInput) search.StationQuery {
 	q := in.stationArgs.query()
+	in.settlementArg.apply(&q)
 	q.Services = in.Services
 	q.MaterialTraders = in.MaterialTrader
 	q.TechBrokers = in.TechnologyBroker
@@ -132,5 +134,5 @@ func widenStations(in findStationsInput) []string {
 	if n := len(in.TechnologyBroker); n > 0 && n < len(search.AllTechBrokers()) {
 		own = append(own, "allow more kinds of technology_broker")
 	}
-	return in.stationArgs.widen(own...)
+	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)
 }

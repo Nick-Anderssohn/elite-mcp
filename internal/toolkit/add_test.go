@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -22,7 +23,9 @@ type schemaView struct {
 	Minimum              *float64              `json:"minimum"`
 	ExclusiveMinimum     *float64              `json:"exclusiveMinimum"`
 	Maximum              *float64              `json:"maximum"`
+	MaxItems             *int                  `json:"maxItems"`
 	Default              any                   `json:"default"`
+	Required             []string              `json:"required"`
 	Properties           map[string]schemaView `json:"properties"`
 	AdditionalProperties any                   `json:"additionalProperties"`
 }
@@ -278,6 +281,13 @@ func TestAddRejectsDefsThatDoNotFit(t *testing.T) {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"name": {Min: ptr(1.0)}}),
 				func(context.Context, text) (okOutput, error) { return okOutput{}, nil })
 		}, []string{`property "name"`, "need a number property"}},
+		{"max_items_on_number", func(s *mcp.Server) error {
+			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {MaxItems: ptr(2)}}), nop)
+		}, []string{`property "limit"`, "MaxItems needs a list property"}},
+		{"max_items_below_zero", func(s *mcp.Server) error {
+			return toolkit.Add(s, def(map[string]toolkit.Prop{"ns": {MaxItems: ptr(-1)}}),
+				func(context.Context, intList) (okOutput, error) { return okOutput{}, nil })
+		}, []string{`property "ns"`, "below 0"}},
 		{"least_above_greatest", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Min: ptr(5.0), Max: ptr(1.0)}}), nop)
 		}, []string{`property "limit"`, "is above the greatest"}},
@@ -291,6 +301,14 @@ func TestAddRejectsDefsThatDoNotFit(t *testing.T) {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"name": {Enum: []string{"a"}, Default: "b"}}),
 				func(context.Context, text) (okOutput, error) { return okOutput{}, nil })
 		}, []string{"input schema", "/properties/name", "enum"}},
+		{"item_default_not_in_enum", func(s *mcp.Server) error {
+			return toolkit.Add(s, def(map[string]toolkit.Prop{"parts.grade": {Enum: []string{"A"}, Default: "B"}}),
+				func(context.Context, orderInput) (okOutput, error) { return okOutput{}, nil })
+		}, []string{"input schema", "/properties/parts/items/properties/grade", "enum"}},
+		{"item_bound_on_string", func(s *mcp.Server) error {
+			return toolkit.Add(s, def(map[string]toolkit.Prop{"parts.name": {Min: ptr(1.0)}}),
+				func(context.Context, orderInput) (okOutput, error) { return okOutput{}, nil })
+		}, []string{`property "parts.name"`, "need a number property"}},
 		{"default_not_encodable", func(s *mcp.Server) error {
 			return toolkit.Add(s, def(map[string]toolkit.Prop{"limit": {Default: func() {}}}), nop)
 		}, []string{`property "limit"`, "Default:"}},
@@ -398,5 +416,151 @@ func TestUserErrorText(t *testing.T) {
 	}
 	if errors.Unwrap(err) != nil {
 		t.Error("a UserError wraps nothing")
+	}
+}
+
+// orderInput has a list of objects, as a tool that takes several filters
+// does, beside a plain list and a plain property.
+type orderInput struct {
+	Customer string      `json:"customer"`
+	Tags     []string    `json:"tags,omitempty"`
+	Parts    []orderPart `json:"parts,omitempty"`
+}
+
+type orderPart struct {
+	Name   string  `json:"name"`
+	Size   *int    `json:"size,omitempty"` // nil means any size; 0 is a size
+	Grade  string  `json:"grade,omitempty"`
+	Weight float64 `json:"weight,omitempty"`
+}
+
+// TestSchemaRefinesItemsOfObjectList checks that a dotted Props key refines
+// the property of every item of a list of objects, with each kind of Prop,
+// and that the server holds calls to the refined schema.
+func TestSchemaRefinesItemsOfObjectList(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		var runs atomic.Int32
+		s, _ := newServer(t, toolkit.Options{})
+		mustAdd(t, s, toolkit.Def{
+			Name: "order",
+			Props: map[string]toolkit.Prop{
+				"parts":        {MaxItems: ptr(2)},
+				"tags":         {MaxItems: ptr(3)},
+				"parts.size":   {Min: ptr(0.0), Max: ptr(8.0)},
+				"parts.grade":  {Enum: []string{"A", "B"}, Default: "B"},
+				"parts.weight": {ExclusiveMin: ptr(0.0)},
+			},
+		}, func(context.Context, orderInput) (okOutput, error) {
+			runs.Add(1)
+			return okOutput{Message: "fine"}, nil
+		})
+		cs := mcptest.Connect(t, s, p)
+
+		schema := inputSchemaOf(t, cs, "order")
+		parts := schema.Properties["parts"]
+		if parts.MaxItems == nil || *parts.MaxItems != 2 {
+			t.Errorf("parts maxItems = %v, want 2", parts.MaxItems)
+		}
+		if tags := schema.Properties["tags"]; tags.MaxItems == nil || *tags.MaxItems != 3 {
+			t.Errorf("tags maxItems = %v, want 3", tags.MaxItems)
+		}
+		if parts.Items == nil {
+			t.Fatalf("parts has no item schema: %+v", parts)
+		}
+		item := parts.Items.Properties
+		if !reflect.DeepEqual(parts.Items.Required, []string{"name"}) {
+			t.Errorf("parts items required = %v, want [name]", parts.Items.Required)
+		}
+		if size := item["size"]; size.Minimum == nil || *size.Minimum != 0 || size.Maximum == nil || *size.Maximum != 8 {
+			t.Errorf("parts.size bounds = %v..%v, want 0..8", size.Minimum, size.Maximum)
+		}
+		if grade := item["grade"]; !reflect.DeepEqual(grade.Enum, []any{"A", "B"}) || grade.Default != "B" {
+			t.Errorf("parts.grade enum, default = %v, %v; want [A B], B", grade.Enum, grade.Default)
+		}
+		if w := item["weight"]; w.ExclusiveMinimum == nil || *w.ExclusiveMinimum != 0 {
+			t.Errorf("parts.weight exclusiveMinimum = %v, want 0", w.ExclusiveMinimum)
+		}
+		if name := item["name"]; name.Enum != nil || name.Minimum != nil || name.Default != nil {
+			t.Errorf("parts.name was refined: %+v", name)
+		}
+		// The top-level properties are untouched by the item keys.
+		if c := schema.Properties["customer"]; c.Enum != nil || c.Default != nil {
+			t.Errorf("customer was refined: %+v", c)
+		}
+
+		part := func(fields map[string]any) map[string]any {
+			out := map[string]any{"name": "bolt"}
+			for k, v := range fields {
+				out[k] = v
+			}
+			return out
+		}
+		for name, args := range map[string]map[string]any{
+			"size_above_max":        {"customer": "x", "parts": []any{part(map[string]any{"size": 9})}},
+			"size_below_min":        {"customer": "x", "parts": []any{part(map[string]any{"size": -1})}},
+			"grade_not_in_enum":     {"customer": "x", "parts": []any{part(map[string]any{"grade": "C"})}},
+			"weight_not_above_zero": {"customer": "x", "parts": []any{part(map[string]any{"weight": 0})}},
+			"second_item_wrong":     {"customer": "x", "parts": []any{part(nil), part(map[string]any{"size": 9})}},
+			"too_many_items":        {"customer": "x", "parts": []any{part(nil), part(nil), part(nil)}},
+			"too_many_tags":         {"customer": "x", "tags": []string{"a", "b", "c", "d"}},
+			"item_without_name":     {"customer": "x", "parts": []any{map[string]any{"size": 1}}},
+			"unknown_item_property": {"customer": "x", "parts": []any{part(map[string]any{"colour": "red"})}},
+		} {
+			if res := call(t, cs, "order", args); !res.IsError {
+				t.Errorf("%s: arguments %v were accepted", name, args)
+			}
+		}
+		if n := runs.Load(); n != 0 {
+			t.Errorf("the handler ran %d times for rejected arguments", n)
+		}
+		valid := map[string]any{"customer": "x", "tags": []string{"a"}, "parts": []any{
+			part(map[string]any{"size": 0, "grade": "A", "weight": 0.5}), part(nil),
+		}}
+		if res := call(t, cs, "order", valid); res.IsError {
+			t.Errorf("valid arguments were rejected: %s", onlyText(t, res))
+		}
+	})
+}
+
+// TestAddRejectsUnknownItemProperty checks that a dotted Props key that
+// names nothing is an error from Add that names the key, and that nothing is
+// registered.
+func TestAddRejectsUnknownItemProperty(t *testing.T) {
+	cases := []struct {
+		name string
+		key  string
+		want string
+	}{
+		{"no_such_item_property", "parts.colour", `"colour" is not a property of the items of "parts"`},
+		{"no_such_list", "partz.size", `"partz" is not a property of the input type`},
+		{"not_a_list", "customer.size", `"customer" is not a list of objects`},
+		{"list_of_strings", "tags.size", `"tags" is not a list of objects`},
+		{"two_levels", "parts.size.max", `"size.max" is not a property of the items of "parts"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := newServer(t, toolkit.Options{})
+			err := toolkit.Add(s, toolkit.Def{
+				Name:        "order",
+				Description: "A test tool.",
+				Props:       map[string]toolkit.Prop{c.key: {Max: ptr(5.0)}},
+			}, func(context.Context, orderInput) (okOutput, error) { return okOutput{}, nil })
+			if err == nil {
+				t.Fatalf("Add accepted the Props key %q", c.key)
+			}
+			for _, part := range []string{fmt.Sprintf("%q", c.key), c.want} {
+				if !strings.Contains(err.Error(), part) {
+					t.Errorf("error %q does not contain %q", err, part)
+				}
+			}
+			cs := mcptest.Connect(t, s, mcptest.Newest)
+			res, lerr := cs.ListTools(context.Background(), nil)
+			if lerr != nil {
+				t.Fatalf("ListTools: %v", lerr)
+			}
+			if len(res.Tools) != 0 {
+				t.Errorf("the rejected tool was registered: %d tools listed", len(res.Tools))
+			}
+		})
 	}
 }

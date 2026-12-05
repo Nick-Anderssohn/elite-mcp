@@ -1,0 +1,7 @@
+{
+  "data_source": "Spansh (spansh.co.uk), which gives each system's coordinates.",
+  "distance_ly": 22000.47,
+  "from_system": "Sol",
+  "min_jumps": 367,
+  "to_system": "Colonia"
+}

@@ -24,9 +24,10 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 105 calls,
+// and lookups it caches are fetched once. The suite makes about 115 calls,
 // and every search asks for a page of 3, apart from the star search for any
-// star, which asks for 10. Later cycles add their live tests
+// star, which asks for 10, and the two system searches of
+// TestLiveDistanceMatchesSpansh, which ask for 4. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
 //
@@ -711,4 +712,55 @@ func TestLiveSearchAdditions(t *testing.T) {
 		}
 		t.Logf("none of %d atmospheres on a landable body", len(others))
 	})
+}
+
+// TestLiveDistanceMatchesSpansh checks Service.Distance against Spansh's own
+// figure. A system search reports each row's distance from its reference
+// system; for the systems within 10 ly of Sol, and of Colonia, that figure
+// must equal, to within 0.01 ly, the distance Service.Distance works out from
+// the reference system to the row's system. Colonia is there because its
+// coordinates are large, which is where arithmetic would lose precision.
+//
+// A row's name goes back through the lookup, which is fuzzy: a junk system
+// near Sol may not come back by its own name. Such a row is skipped, and the
+// subtest fails only when fewer than two rows could be compared. The
+// reference system's own row, at 0 ly, is not counted.
+func TestLiveDistanceMatchesSpansh(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range []struct{ name, reference string }{
+		{"near_sol", "Sol"},
+		{"near_colonia", "Colonia"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Systems(ctx, search.SystemQuery{ReferenceSystem: c.reference, MaxDistanceLY: 10, Limit: 4})
+			if err != nil {
+				t.Fatalf("Systems: %v", err)
+			}
+			compared := 0
+			for _, row := range page.Systems {
+				if row.Name == page.Reference.Name {
+					continue
+				}
+				d, err := svc.Distance(ctx, search.DistanceQuery{From: c.reference, To: row.Name})
+				var unknown *search.UnknownSystemError
+				if errors.As(err, &unknown) {
+					t.Logf("skipped %q: the lookup returned %q", row.Name, unknown.Candidates)
+					continue
+				}
+				if err != nil {
+					t.Fatalf("Distance to %q: %v", row.Name, err)
+				}
+				if math.Abs(d.LY-row.DistanceLY) > 0.01 {
+					t.Errorf("%s to %s: Service.Distance gives %.4f ly, Spansh's search %.4f ly; want them within 0.01",
+						c.reference, row.Name, d.LY, row.DistanceLY)
+				}
+				compared++
+				t.Logf("%s to %s: %.4f ly by Service.Distance, %.4f ly by Spansh's search", c.reference, d.To.Name, d.LY, row.DistanceLY)
+			}
+			if compared < 2 {
+				t.Fatalf("%d of %d rows compared, want at least 2", compared, len(page.Systems))
+			}
+		})
+	}
 }

@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-12-05T12:17:02Z",
+  "note": "The two system lookups the program sends for scenario D1, and nothing else: a distance makes no search. responses/colonia_lookup.json was recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 12:17 UTC on 2026-12-05, by sending the lookup the program sends for Colonia, GET /api/search/systems?q=Colonia, and is kept whole: all ten of its results, with every field Spansh sent; only its layout was changed, from one line to indented JSON. responses/sol_lookup.json is a copy of the lookup of Sol recorded at 00:11 UTC on 2026-12-05 for scenario S1 (testdata/S1/responses/systems.json), cut there to three results. System names are the game's own, and a system's coordinates do not change from day to day. recorded_at is when the lookup of Colonia was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/sol_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Colonia",
+      "answers": [{"file": "responses/colonia_lookup.json"}]
+    }
+  ]
+}

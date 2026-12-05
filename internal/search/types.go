@@ -91,6 +91,11 @@ const (
 	// keeps the states the query asked for first, then the rest in the
 	// source's order. No count is kept of the states left out.
 	MaxActiveStates = 2
+
+	// MinJumpRangeLY is the least jump range a distance query may give, in
+	// light years. Without a floor, a range close to 0 would give a jump
+	// count too large to hold.
+	MinJumpRangeLY = 1
 )
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
@@ -104,7 +109,8 @@ func (s TradeSide) DefaultMinQuantity() int {
 	return DefaultMinSupply
 }
 
-// System is a star system.
+// System is a star system. X, Y and Z are its galactic coordinates, in light
+// years.
 type System struct {
 	ID      uint64
 	Name    string

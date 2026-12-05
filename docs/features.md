@@ -30,7 +30,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Find stars by kind, scoopable stars, main stars | 1 | Built |
 | Volcanism and atmosphere filters for bodies | 1, additions | Built |
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
-| Distance between two systems, and the least jumps at a range | 1, additions | Planned; plan approved |
+| Distance between two systems, and the least jumps at a range | 1, additions | Built |
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Planned |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
 | Engineer progress, with rank progress in percent | 2 | Planned |
@@ -150,16 +150,20 @@ The tool names below are provisional. They may change after the owner's hands-on
   - Star mass, radius, temperature and age are not shown.
   - Stars with rings or hotspots are searched through `find_bodies`.
 
-### Planned additions to the searches
+### `system_distance` (built)
 
-Approved on 2026-12-05 as two builds. The first, the volcanism, atmosphere, station-name and one-system filters, is built and described above. The second has not run yet; the details below are its approved plan, and a name can still change while it is built.
+**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?"
 
-- **A new tool for the distance between two named systems.**
-  - Gives the straight-line distance and, with a jump range, the least number of jumps of that range.
-  - A real route goes from star to star, so it can take more jumps. A neutron star or white dwarf boost can make it fewer.
-  - It is not a route.
+It is not a search: it measures between two named systems, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
 
-Not possible: searching a faction's secondary states. Spansh has no filter for them.
+- **Inputs:**
+  - The two systems, each by its exact name. Both must be named, because the server does not know where the player is. A misspelt name gets the closest names back, with the input it came from.
+  - The ship's jump range in light years, optional and at least 1 ly.
+- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range.
+- **Limits:**
+  - It is not a route. A real route goes from star to star, so it can take more jumps; a neutron star or white dwarf boost makes a jump longer than the range, so a boosted route can take fewer. The game's galaxy map plots the real route.
+  - It knows nothing of fuel or refuelling stops.
+  - It measures between systems only. For a station or a body, name its system.
 
 ## Part 2: Player state (milestone 2, planned)
 
@@ -230,9 +234,9 @@ No new gameplay features. A licence, an install guide, and a package that instal
 
 These are in no milestone.
 
-- **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The planned distance answer gives the least number of jumps at a range, not a route.
+- **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
 - **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
-- **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts (all planned). There is no single "show me everything about this system" answer.
+- **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.
 - **Synthesis and technology broker recipes.** Blueprint and experimental recipes are planned; these two are not.
 - **Ship builds.** No build planner, no damage figures, no import from or export to Coriolis or EDSY. The server reports the current ship's jump range and power as the game states them; it does not work out what a different build would give.
 - **Odyssey on-foot shopping.** No search for suits, hand weapons or their upgrades for sale, and no search for on-foot materials.

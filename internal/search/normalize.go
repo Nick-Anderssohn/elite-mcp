@@ -378,6 +378,37 @@ func (q StarQuery) Normalize() (StarQuery, error) {
 	return n, nil
 }
 
+// Normalize applies defaults and rejects invalid input. It returns a copy and
+// never changes q.
+//
+// Defaults: both names' surrounding spaces are removed. A JumpRangeLY of 0
+// means no range was given and stays 0.
+//
+// Rejected: an empty From or To; a negative, NaN or infinite jump range; a
+// jump range above 0 and below MinJumpRangeLY.
+//
+// The first problem found is returned as an *InvalidQueryError naming From,
+// To or JumpRangeLY.
+func (q DistanceQuery) Normalize() (DistanceQuery, error) {
+	n := q
+
+	n.From = strings.TrimSpace(q.From)
+	if n.From == "" {
+		return DistanceQuery{}, invalid("From", ProblemMissing, q.From)
+	}
+	n.To = strings.TrimSpace(q.To)
+	if n.To == "" {
+		return DistanceQuery{}, invalid("To", ProblemMissing, q.To)
+	}
+	if err := checkRange("JumpRangeLY", q.JumpRangeLY); err != nil {
+		return DistanceQuery{}, err
+	}
+	if q.JumpRangeLY > 0 && q.JumpRangeLY < MinJumpRangeLY {
+		return DistanceQuery{}, invalid("JumpRangeLY", ProblemBelowMin, floatText(q.JumpRangeLY))
+	}
+	return n, nil
+}
+
 // normalizeMaterials returns a normalised copy of fs, nil for none. Its
 // errors name the fields Materials, Materials.Name and Materials.MinPercent.
 func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {
@@ -394,7 +425,7 @@ func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {
 			return nil, err
 		}
 		if f.MinPercent > MaxMaterialPercent {
-			return nil, invalid("Materials.MinPercent", ProblemAboveMax, strconv.FormatFloat(f.MinPercent, 'g', -1, 64))
+			return nil, invalid("Materials.MinPercent", ProblemAboveMax, floatText(f.MinPercent))
 		}
 		out = append(out, m)
 	}
@@ -492,11 +523,16 @@ func invalid(field string, p Problem, value string) *InvalidQueryError {
 func checkRange(field string, v float64) error {
 	switch {
 	case math.IsNaN(v) || math.IsInf(v, 0):
-		return invalid(field, ProblemNotFinite, strconv.FormatFloat(v, 'g', -1, 64))
+		return invalid(field, ProblemNotFinite, floatText(v))
 	case v < 0:
-		return invalid(field, ProblemNegative, strconv.FormatFloat(v, 'g', -1, 64))
+		return invalid(field, ProblemNegative, floatText(v))
 	}
 	return nil
+}
+
+// floatText is a number as an InvalidQueryError's Value holds it.
+func floatText(v float64) string {
+	return strconv.FormatFloat(v, 'g', -1, 64)
 }
 
 // uniqueInSet returns vs without repeats, in their first order, after

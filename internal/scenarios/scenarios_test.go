@@ -30,14 +30,25 @@ func TestAllIsComplete(t *testing.T) {
 			t.Errorf("scenario id %s is used twice", s.ID)
 		}
 		seen[s.ID] = true
-		if _, ok := s.Args["reference_system"].(string); !ok {
-			t.Errorf("%s: the call names no reference_system", s.ID)
+		if !namesItsSystems(s.Args) {
+			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system", s.ID)
 		}
 		// The arguments go to a client as JSON.
 		if _, err := json.Marshal(s.Args); err != nil {
 			t.Errorf("%s: the arguments do not encode: %v", s.ID, err)
 		}
 	}
+}
+
+// namesItsSystems reports whether a call names the systems it needs: a
+// search its reference system, a distance both of its ends. Each is a
+// non-empty string.
+func namesItsSystems(args map[string]any) bool {
+	named := func(key string) bool {
+		v, ok := args[key].(string)
+		return ok && v != ""
+	}
+	return named("reference_system") || (named("from_system") && named("to_system"))
 }
 
 // TestEveryScenarioHasASet checks that each scenario's recorded set is a
@@ -158,6 +169,10 @@ func TestChecks(t *testing.T) {
 	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
 	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
+
+	// A distance is one answer, not a list of rows.
+	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
+	d2 := map[string]any{"from_system": "Sol", "to_system": "Achenar", "distance_ly": 139.45, "data_source": "Spansh"}
 
 	cases := []struct {
 		id     string
@@ -376,6 +391,32 @@ func TestChecks(t *testing.T) {
 		{"T3", "no_scoopable", stars(row(t3, map[string]any{"kind": nil, "scoopable": nil})), false},
 		{"T3", "not_the_main_star", stars(row(t3, map[string]any{"main_star": false})), false},
 		{"T3", "too_far", stars(row(t3, map[string]any{"distance_ly": 15.01})), false},
+
+		{"D1", "right", d1, true},
+		// Shown unrounded, as the tool does where rounding would change the count.
+		{"D1", "unrounded", row(d1, map[string]any{"distance_ly": 22000.474}), true},
+		{"D1", "within_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.465}), true},
+		{"D1", "beyond_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.49}), false},
+		{"D1", "short_by_more_than_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.45}), false},
+		{"D1", "no_distance", row(d1, map[string]any{"distance_ly": nil}), false},
+		{"D1", "distance_as_text", row(d1, map[string]any{"distance_ly": "22000.47"}), false},
+		{"D1", "one_jump_more", row(d1, map[string]any{"min_jumps": 368.0}), false},
+		{"D1", "one_jump_less", row(d1, map[string]any{"min_jumps": 366.0}), false},
+		{"D1", "no_min_jumps", row(d1, map[string]any{"min_jumps": nil}), false},
+		{"D1", "ends_swapped", row(d1, map[string]any{"from_system": "Colonia", "to_system": "Sol"}), false},
+		{"D1", "other_capitals", row(d1, map[string]any{"to_system": "colonia"}), false},
+		{"D1", "no_from_system", row(d1, map[string]any{"from_system": nil}), false},
+		{"D1", "no_to_system", row(d1, map[string]any{"to_system": nil}), false},
+
+		{"D2", "right", d2, true},
+		{"D2", "unrounded", row(d2, map[string]any{"distance_ly": 139.4498}), true},
+		{"D2", "too_far", row(d2, map[string]any{"distance_ly": 139.47}), false},
+		{"D2", "too_near", row(d2, map[string]any{"distance_ly": 139.43}), false},
+		{"D2", "no_distance", row(d2, map[string]any{"distance_ly": nil}), false},
+		{"D2", "has_min_jumps", row(d2, map[string]any{"min_jumps": 3.0}), false},
+		{"D2", "has_zero_min_jumps", row(d2, map[string]any{"min_jumps": 0.0}), false},
+		{"D2", "other_system", row(d2, map[string]any{"to_system": "Achuar"}), false},
+		{"D2", "no_from_system", row(d2, map[string]any{"from_system": nil}), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

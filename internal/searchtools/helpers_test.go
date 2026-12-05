@@ -17,7 +17,7 @@ import (
 )
 
 // fakeSearcher records the queries it is given and answers with page,
-// bodyPage, systemPage or starPage, or err. Like search.Service, it
+// bodyPage, systemPage, starPage or distance, or err. Like search.Service, it
 // normalises a query first and returns the domain's error for one that is
 // invalid.
 type fakeSearcher struct {
@@ -30,6 +30,8 @@ type fakeSearcher struct {
 	systemPage  search.SystemPage
 	starQueries []search.StarQuery
 	starPage    search.StarPage
+	distQueries []search.DistanceQuery
+	distance    search.SystemDistance
 	err         error
 }
 
@@ -83,6 +85,32 @@ func (f *fakeSearcher) Stars(_ context.Context, q search.StarQuery) (search.Star
 		return search.StarPage{}, f.err
 	}
 	return f.starPage, nil
+}
+
+func (f *fakeSearcher) Distance(_ context.Context, q search.DistanceQuery) (search.SystemDistance, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.distQueries = append(f.distQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.SystemDistance{}, err
+	}
+	if f.err != nil {
+		return search.SystemDistance{}, f.err
+	}
+	return f.distance, nil
+}
+
+// lastDistanceQuery returns the one distance query the fake was given,
+// failing the test when it was also given any search query.
+func (f *fakeSearcher) lastDistanceQuery(t *testing.T) search.DistanceQuery {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.distQueries) != 1 || len(f.queries)+len(f.bodyQueries)+len(f.sysQueries)+len(f.starQueries) != 0 {
+		t.Fatalf("the searcher got %d distance queries and %d search queries, want 1 and 0",
+			len(f.distQueries), len(f.queries)+len(f.bodyQueries)+len(f.sysQueries)+len(f.starQueries))
+	}
+	return f.distQueries[0]
 }
 
 // lastStarQuery returns the one star query the fake was given, failing the

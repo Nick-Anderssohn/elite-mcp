@@ -282,11 +282,14 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 	t.Run("hint_when_nothing_left_to_widen", func(t *testing.T) {
 		p := search.StationPage{
 			Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit,
-			Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinQuantity: 1},
+			Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinQuantity: search.DefaultMinDemand},
 		}
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+		// min_quantity at the selling default, given outright: nothing to
+		// lower, although it is above the buying default.
 		_, got := answer(t, callTool(t, cs, findCommodityMarkets, marketArgs(map[string]any{
-			"intent": "sell", "max_age_days": search.MaxAgeDaysLimit, "include_fleet_carriers": true, "include_settlements": true,
+			"intent": "sell", "min_quantity": search.SideSell.DefaultMinQuantity(),
+			"max_age_days": search.MaxAgeDaysLimit, "include_fleet_carriers": true, "include_settlements": true,
 		})))
 		if hint, _ := got["hint"].(string); !strings.Contains(hint, "no filter left to widen") {
 			t.Errorf("hint = %q, want it to say there is no filter left to widen", hint)
@@ -362,8 +365,25 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	if minQ.Minimum == nil || *minQ.Minimum != 1 || minQ.Maximum != nil {
 		t.Errorf("min_quantity minimum, maximum = %v, %v; want 1, none", minQ.Minimum, minQ.Maximum)
 	}
-	if minQ.Default != float64(n.Market.MinQuantity) || n.Market.MinQuantity != search.DefaultMinQuantity {
-		t.Errorf("min_quantity default = %v, want %d", minQ.Default, search.DefaultMinQuantity)
+	// The default depends on intent, which a schema default cannot express:
+	// the schema gives none, and the description states both, as Normalize
+	// applies them.
+	if minQ.Default != nil {
+		t.Errorf("min_quantity default = %v, want none: it depends on intent", minQ.Default)
+	}
+	d := listedToolNamed(t, cs, findCommodityMarkets).Description
+	for _, side := range search.AllTradeSides() {
+		ns, err := search.StationQuery{
+			ReferenceSystem: "Sol",
+			Market:          &search.MarketFilter{Commodity: "Tritium", Side: side},
+		}.Normalize()
+		if err != nil {
+			t.Fatalf("Normalize: %v", err)
+		}
+		want := fmt.Sprintf("%d when %sing", ns.Market.MinQuantity, side)
+		if !strings.Contains(d, want) {
+			t.Errorf("description does not give the %s default of min_quantity: want %q in %q", side, want, d)
+		}
 	}
 	age := props["max_age_days"]
 	if age.Minimum == nil || *age.Minimum != 1 {

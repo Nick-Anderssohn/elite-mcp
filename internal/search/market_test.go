@@ -74,7 +74,20 @@ func TestNormalizeMarketDefaults(t *testing.T) {
 			in:   marketQuery("  Tritium\t", search.SideBuy, 0),
 			want: search.StationQuery{
 				ReferenceSystem: "Sol",
-				Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: search.DefaultMinQuantity},
+				Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy, MinQuantity: search.DefaultMinSupply},
+				MaxAgeDays:      search.DefaultMarketMaxAgeDays,
+				Location:        search.LocationAny,
+				Sort:            search.SortPrice,
+				Limit:           search.DefaultLimit,
+			},
+		},
+		{
+			// Spansh writes "no demand" as 1, so selling defaults above it.
+			name: "bare market part, selling",
+			in:   marketQuery("Tritium", search.SideSell, 0),
+			want: search.StationQuery{
+				ReferenceSystem: "Sol",
+				Market:          &search.MarketFilter{Commodity: "Tritium", Side: search.SideSell, MinQuantity: search.DefaultMinDemand},
 				MaxAgeDays:      search.DefaultMarketMaxAgeDays,
 				Location:        search.LocationAny,
 				Sort:            search.SortPrice,
@@ -389,7 +402,7 @@ func TestResolveCommodity(t *testing.T) {
 			if got := src.queries[0].Market.Commodity; got != tc.want {
 				t.Errorf("source searched for %q, want the source's spelling %q", got, tc.want)
 			}
-			want := search.MarketFilter{Commodity: tc.want, Side: search.SideBuy, MinQuantity: search.DefaultMinQuantity}
+			want := search.MarketFilter{Commodity: tc.want, Side: search.SideBuy, MinQuantity: search.DefaultMinSupply}
 			if p.Market == nil || *p.Market != want {
 				t.Errorf("page market = %+v, want %+v on a page with no rows", p.Market, want)
 			}
@@ -511,6 +524,15 @@ func sellQuery(t *testing.T) search.StationQuery {
 	return windowed(t, q, fixedNow)
 }
 
+// defaultSellQuery is sellQuery with no minimum demand given, so Normalize
+// applies the selling default.
+func defaultSellQuery(t *testing.T) search.StationQuery {
+	t.Helper()
+	q := marketQuery("Platinum", search.SideSell, 0)
+	q.Limit = 5
+	return windowed(t, q, fixedNow)
+}
+
 func buyPage() search.StationPage {
 	return search.StationPage{Stations: []search.Station{
 		marketRow(1, 30, search.MarketOffer{Commodity: "Tritium", BuyPrice: 40000, Supply: 1000}, 2*time.Hour),
@@ -584,6 +606,11 @@ func TestVerifyMarketRejects(t *testing.T) {
 		{"too little demand when selling", sellQuery, sellPage, func(_ search.StationQuery, p *search.StationPage) {
 			p.Stations[2].Market.Demand = 499
 		}, "demand 499 is below the minimum of 500"},
+		// Spansh writes "no demand" as 1: an exporter's row. The default
+		// minimum when selling keeps it out.
+		{"no demand when selling with the default minimum", defaultSellQuery, sellPage, func(_ search.StationQuery, p *search.StationPage) {
+			p.Stations[2].Market.Demand = 1
+		}, "demand 1 is below the minimum of 2"},
 		{"market data older than the window", buyQuery, buyPage, func(q search.StationQuery, p *search.StationPage) {
 			w, _ := q.MarketWindow()
 			p.Stations[2].MarketUpdatedAt = w.From.Add(-time.Second)

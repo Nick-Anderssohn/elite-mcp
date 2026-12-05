@@ -77,8 +77,26 @@ func TestLimits(t *testing.T) {
 	if search.DefaultLimit < 1 || search.DefaultLimit > search.MaxLimit {
 		t.Errorf("DefaultLimit %d is outside 1 to MaxLimit %d", search.DefaultLimit, search.MaxLimit)
 	}
-	if search.DefaultMarketMaxAgeDays != 3 || search.MaxAgeDaysLimit != 365 || search.DefaultMinQuantity != 1 {
-		t.Errorf("DefaultMarketMaxAgeDays, MaxAgeDaysLimit, DefaultMinQuantity = %d, %d, %d, want 3, 365, 1",
-			search.DefaultMarketMaxAgeDays, search.MaxAgeDaysLimit, search.DefaultMinQuantity)
+	if search.DefaultMarketMaxAgeDays != 3 || search.MaxAgeDaysLimit != 365 {
+		t.Errorf("DefaultMarketMaxAgeDays, MaxAgeDaysLimit = %d, %d, want 3, 365",
+			search.DefaultMarketMaxAgeDays, search.MaxAgeDaysLimit)
+	}
+	// Spansh writes "no supply" as 0 and "no demand" as 1, so each side's
+	// default sits one above its "none".
+	if search.DefaultMinSupply != 1 || search.DefaultMinDemand != 2 {
+		t.Errorf("DefaultMinSupply, DefaultMinDemand = %d, %d, want 1, 2", search.DefaultMinSupply, search.DefaultMinDemand)
+	}
+}
+
+func TestDefaultMinQuantity(t *testing.T) {
+	want := map[search.TradeSide]int{search.SideBuy: search.DefaultMinSupply, search.SideSell: search.DefaultMinDemand}
+	for _, side := range search.AllTradeSides() {
+		w, ok := want[side]
+		if !ok {
+			t.Fatalf("no expected default for side %q; add one", side)
+		}
+		if got := side.DefaultMinQuantity(); got != w {
+			t.Errorf("%s.DefaultMinQuantity() = %d, want %d", side, got, w)
+		}
 	}
 }

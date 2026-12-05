@@ -15,10 +15,14 @@ const findCommodityMarketsName = "find_commodity_markets"
 
 // findCommodityMarketsDescription is what the model reads to decide when and
 // how to call the tool. Key words come first; it ends with one example call.
-const findCommodityMarketsDescription = "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, " +
+// The per-side defaults of min_quantity are stated here, from package search,
+// because a schema default cannot depend on intent.
+var findCommodityMarketsDescription = "Finds Elite Dangerous station markets near a reference system where the player can buy or sell a commodity, " +
 	"best price first unless sort_by is distance: cheapest when buying, best-paying when selling. " +
 	"With intent buy, a row is a station that sells the commodity: price_cr is what the player pays per unit, and quantity is the station's stock. " +
 	"With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. " +
+	fmt.Sprintf("Left out, min_quantity is %d when buying and %d when selling: ", search.SideBuy.DefaultMinQuantity(), search.SideSell.DefaultMinQuantity()) +
+	"Spansh reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. " +
 	"The commodity is matched against Spansh's list of names, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
 	"Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from Spansh and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. " +
@@ -35,7 +39,7 @@ type findCommodityMarketsInput struct {
 	stationArgs
 	Commodity   string             `json:"commodity" jsonschema:"The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation."`
 	Intent      search.TradeSide   `json:"intent" jsonschema:"buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it."`
-	MinQuantity int                `json:"min_quantity,omitempty" jsonschema:"Least stock when buying, or least demand when selling, in units."`
+	MinQuantity int                `json:"min_quantity,omitempty" jsonschema:"Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says."`
 	MaxAgeDays  int                `json:"max_age_days,omitempty" jsonschema:"How old the market data may be, in days. Older data is never shown."`
 	SortBy      search.StationSort `json:"sort_by,omitempty" jsonschema:"price: cheapest first when buying, best-paying first when selling. distance: nearest first."`
 }
@@ -73,6 +77,8 @@ var marketQueryFields = with(stationArgFields, map[string]string{
 // The floors of the market properties. Normalize reads 0 as the default and
 // rejects negatives, so a floor of 1 cannot disagree with it. A minimum
 // quantity of 0 would admit stations that list the commodity with none.
+// min_quantity has no schema default: it depends on intent, so the
+// description states it.
 var (
 	floorQuantity = 1.0
 	floorAgeDays  = 1.0
@@ -88,7 +94,7 @@ func findCommodityMarketsDef() toolkit.Def {
 		OpenWorld:   true,
 		Props: with(stationArgProps(), map[string]toolkit.Prop{
 			"intent":       {Enum: strs(search.AllTradeSides())},
-			"min_quantity": {Min: &floorQuantity, Default: search.DefaultMinQuantity},
+			"min_quantity": {Min: &floorQuantity},
 			"max_age_days": {Min: &floorAgeDays, Max: &maxAge, Default: search.DefaultMarketMaxAgeDays},
 			// Normalize makes price the default for a query with a market part.
 			"sort_by": {Enum: strs(search.AllStationSorts()), Default: string(search.SortPrice)},
@@ -162,7 +168,7 @@ func widenMarkets(in findCommodityMarketsInput) []string {
 	if in.MaxAgeDays < search.MaxAgeDaysLimit {
 		own = append(own, fmt.Sprintf("raise max_age_days, up to %d, though older prices may have changed", search.MaxAgeDaysLimit))
 	}
-	if in.MinQuantity > search.DefaultMinQuantity {
+	if in.MinQuantity > in.Intent.DefaultMinQuantity() {
 		own = append(own, "lower min_quantity")
 	}
 	return in.stationArgs.widen(own...)

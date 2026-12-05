@@ -17,11 +17,27 @@ const (
 	DefaultMarketMaxAgeDays = 3
 	// MaxAgeDaysLimit is the greatest age limit a query may give.
 	MaxAgeDaysLimit = 365
-	// DefaultMinQuantity is the least supply or demand when a market part
-	// gives none. It is 1, not 0: Spansh lists a commodity at a station even
-	// when the station has none to trade.
-	DefaultMinQuantity = 1
+	// DefaultMinSupply is the least supply when buying and a market part
+	// gives no minimum. It is 1, not 0: Spansh lists a commodity at a station
+	// that has none to sell with a supply of 0.
+	DefaultMinSupply = 1
+	// DefaultMinDemand is the least demand when selling and a market part
+	// gives no minimum. It is 2, not 1: Spansh writes "no demand" as a demand
+	// of 1, not 0. Every recorded row of a station that exports a commodity
+	// lists it with demand 1.
+	DefaultMinDemand = 2
 )
+
+// DefaultMinQuantity returns the least supply (buying) or demand (selling)
+// a market part on side s gets when it gives none. It is the one place the
+// per-side default is chosen: Normalize applies it, and the tool describes
+// it from here.
+func (s TradeSide) DefaultMinQuantity() int {
+	if s == SideSell {
+		return DefaultMinDemand
+	}
+	return DefaultMinSupply
+}
 
 // System is a star system.
 type System struct {
@@ -50,7 +66,7 @@ type MarketFilter struct {
 	// and sell when the station must buy it from the player.
 	Side TradeSide
 	// MinQuantity is the least supply when buying and the least demand when
-	// selling. 0 means DefaultMinQuantity.
+	// selling. 0 means Side.DefaultMinQuantity().
 	MinQuantity int
 }
 

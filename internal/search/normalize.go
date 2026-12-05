@@ -18,7 +18,7 @@ import (
 // them.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
-// MinQuantity of 0 is DefaultMinQuantity; a MaxAgeDays of 0 is
+// MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
 // DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
 // is no price to sort by, and MaxAgeDays is not used.
 //
@@ -118,7 +118,7 @@ func (m MarketFilter) normalize() (MarketFilter, error) {
 	case m.MinQuantity < 0:
 		return MarketFilter{}, invalid("MinQuantity", ProblemNegative, strconv.Itoa(m.MinQuantity))
 	case m.MinQuantity == 0:
-		n.MinQuantity = DefaultMinQuantity
+		n.MinQuantity = m.Side.DefaultMinQuantity()
 	}
 	return n, nil
 }

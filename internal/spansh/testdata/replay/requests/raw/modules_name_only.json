@@ -1,0 +1,58 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "modules": [
+      {
+        "name": {
+          "value": [
+            "Fuel Scoop"
+          ]
+        }
+      },
+      {
+        "name": {
+          "value": [
+            "Life Support"
+          ]
+        }
+      }
+    ],
+    "outfitting_updated_at": {
+      "comparison": "\u003c=\u003e",
+      "value": [
+        "2026-11-05T02:01:33Z",
+        "2026-12-06T02:01:32Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Shinrarta Dezhra"
+}

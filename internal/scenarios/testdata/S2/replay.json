@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T00:11:51Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev, by sending the requests the program builds for scenario S2, then trimmed by hand: the system lookup keeps at most three systems, the station search keeps its first three rows, and each row keeps only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). requests/stations.json is the body the program sent. recorded_at is when the station search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Shinrarta%20Dezhra",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/technology_broker",
+      "answers": [{"file": "responses/technology_broker.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

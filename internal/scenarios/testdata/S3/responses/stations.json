@@ -1,0 +1,307 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 6681123623626,
+    "name": "Deciat",
+    "x": 122.625,
+    "y": -0.8125,
+    "z": -47.28125
+  },
+  "results": [
+    {
+      "market_id": 4345692675,
+      "id": "4345692675",
+      "name": "Zeppelin Point",
+      "type": "Outpost",
+      "system_name": "Col 285 Sector EG-N c7-28",
+      "system_id64": 7780635251402,
+      "distance": 5.24599921964348,
+      "distance_to_arrival": 6460.587116,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Military",
+      "updated_at": "2026-11-24T02:29:19Z"
+    },
+    {
+      "market_id": 4211007747,
+      "id": "4211007747",
+      "name": "Kissinger City",
+      "type": "Outpost",
+      "system_name": "Col 285 Sector EG-N c7-28",
+      "system_id64": 7780635251402,
+      "distance": 5.24599921964348,
+      "distance_to_arrival": 9.197855,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-11-30T02:29:51Z",
+      "market_updated_at": "2026-10-14T19:26:44Z"
+    },
+    {
+      "market_id": 4233885443,
+      "id": "4233885443",
+      "name": "Example Starport",
+      "type": "Coriolis Starport",
+      "system_name": "Col 285 Sector EG-N c7-23",
+      "system_id64": 6406245716682,
+      "distance": 5.70994882857982,
+      "distance_to_arrival": 9.01992,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 11,
+      "small_pads": 7,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Military",
+      "updated_at": "2026-12-04T21:09:37Z",
+      "market_updated_at": "2026-12-04T21:09:37Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "services": [
+        {
+          "name": {
+            "value": [
+              "Interstellar Factors Contact"
+            ]
+          }
+        }
+      ],
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Deciat",
+    "reference_system_details": {
+      "id64": 6681123623626,
+      "name": "Deciat",
+      "x": 122.625,
+      "y": -0.8125,
+      "z": -47.28125
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "7B676124-F040-11F1-A9A6-FA8A1CE6B3B1",
+  "size": 10
+}

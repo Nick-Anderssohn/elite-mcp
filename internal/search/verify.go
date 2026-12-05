@@ -20,6 +20,17 @@ func atMost(v, limit float64) bool {
 	return v <= limit+max(absTolerance, relTolerance*limit)
 }
 
+// verifyDistanceOrder reports whether rows are in order of distance, nearest
+// first.
+func verifyDistanceOrder[T any](rows []T, distance func(T) float64) error {
+	for i := 1; i < len(rows); i++ {
+		if a, b := distance(rows[i-1]), distance(rows[i]); !atMost(a, b) {
+			return breach("rows %d and %d are not in order of distance: %g ly before %g ly", i-1, i, a, b)
+		}
+	}
+	return nil
+}
+
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, and a query with a market
 // part, ships or modules must carry its freshness window. A breach is a
@@ -176,13 +187,7 @@ func verifyMarket(q StationQuery, s Station) string {
 func verifyStationOrder(q StationQuery, rows []Station) error {
 	switch {
 	case q.Sort == SortDistance:
-		for i := 1; i < len(rows); i++ {
-			if !atMost(rows[i-1].DistanceLY, rows[i].DistanceLY) {
-				return breach("rows %d and %d are not in order of distance: %g ly before %g ly",
-					i-1, i, rows[i-1].DistanceLY, rows[i].DistanceLY)
-			}
-		}
-		return nil
+		return verifyDistanceOrder(rows, func(s Station) float64 { return s.DistanceLY })
 	case q.Sort == SortPrice && q.Market != nil:
 		// Every row has an offer for the commodity: verifyStation checked it.
 		for i := 1; i < len(rows); i++ {

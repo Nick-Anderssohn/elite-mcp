@@ -110,20 +110,27 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("Sort", ProblemNotInSet, string(q.Sort))
 	}
 
-	switch {
-	case q.Limit < 0:
-		return StationQuery{}, invalid("Limit", ProblemNegative, strconv.Itoa(q.Limit))
-	case q.Limit > MaxLimit:
-		return StationQuery{}, invalid("Limit", ProblemAboveMax, strconv.Itoa(q.Limit))
-	case q.Limit == 0:
-		n.Limit = DefaultLimit
+	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
+		return StationQuery{}, err
 	}
-
-	if q.Page < 0 {
-		return StationQuery{}, invalid("Page", ProblemNegative, strconv.Itoa(q.Page))
-	}
-
 	return n, nil
+}
+
+// normalizePaging returns the page size for limit, DefaultLimit when it is
+// 0, after checking limit and page. Its errors name the fields Limit and
+// Page.
+func normalizePaging(limit, page int) (int, error) {
+	switch {
+	case limit < 0:
+		return 0, invalid("Limit", ProblemNegative, strconv.Itoa(limit))
+	case limit > MaxLimit:
+		return 0, invalid("Limit", ProblemAboveMax, strconv.Itoa(limit))
+	case page < 0:
+		return 0, invalid("Page", ProblemNegative, strconv.Itoa(page))
+	case limit == 0:
+		return DefaultLimit, nil
+	}
+	return limit, nil
 }
 
 // normalize returns a normalised copy of m. Its errors name the fields by
@@ -156,11 +163,18 @@ func normalizeShips(ships []string) ([]string, error) {
 	if len(ships) > MaxShips {
 		return nil, invalid("Ships", ProblemAboveMax, strconv.Itoa(len(ships)))
 	}
+	return uniqueNames("Ships", ships)
+}
+
+// uniqueNames returns names with each one's surrounding spaces removed and
+// repeats dropped, keeping the first, in a new slice. It returns nil for no
+// names. An empty name is an error naming field.
+func uniqueNames(field string, names []string) ([]string, error) {
 	var out []string
-	for _, s := range ships {
+	for _, s := range names {
 		name := strings.TrimSpace(s)
 		if name == "" {
-			return nil, invalid("Ships", ProblemMissing, s)
+			return nil, invalid(field, ProblemMissing, s)
 		}
 		if !slices.Contains(out, name) {
 			out = append(out, name)

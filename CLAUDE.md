@@ -25,6 +25,8 @@ The live tests call the real Spansh API, read-only, and are skipped without thei
 
 ```sh
 go test ./internal/spansh -run '^TestLive' -v -args -live
+go build -o bin/elite-mcp.exe ./cmd/elite-mcp
+go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
 ```
 
 ## Package layout
@@ -35,9 +37,11 @@ go test ./internal/spansh -run '^TestLive' -v -args -live
 - `internal/config`: command-line flags, their defaults and validation.
 - `internal/toolkit`: the rules every tool shares: schema, annotations, call deadline, panic and error handling, the per-call log line.
 - `internal/search`: the search domain: query and result types, closed vocabularies, every limit and default, validation, name matching, the check that results satisfy the query, typed errors, and the `Source` interface a data source implements. Imports no HTTP, no MCP and no adapter.
+- `internal/searchtools`: the search tools, the edge between the search domain and the model. Each tool turns its arguments into a domain query, runs it through a `Searcher` (which `*search.Service` satisfies), and turns the page or the domain error into what the model reads. Every enum list, limit and default in a tool's schema comes from `search`. Reaches data only through `search`, never an adapter.
 - `internal/upstream`: the polite HTTP JSON caller: User-Agent, pacing between request starts, per-attempt timeout, one retry, response size cap, typed errors. Every wait goes through its `Clock`, so tests never wait real seconds. Knows nothing about any one data source.
 - `internal/spansh`: the Spansh adapter; implements `search.Source`. Owns the mapping between the domain's closed sets and Spansh's strings, builds every filter with the one typed builder for its kind, writes no value Spansh's own list for its field lacks, keeps the value lists and system lookups for the life of the process, and decodes answers into the domain's types. Makes its HTTP calls through `upstream`. Its recorded answers and golden request bodies are in `internal/spansh/testdata/replay`, whose manifest says how each was recorded or edited.
 - `internal/spansh/spanshtest`: the replay server that stands in for Spansh in every test. Serves a set of recorded files by request path and body, fails the test on a request body that differs from its golden file, ignores timestamp values when comparing, can re-base response timestamps for tests on the real clock, and serves non-200 statuses and series of answers. It is the only source of HTTP answers for test files whose package may not import `net/http`. Test files only.
+- `internal/scenarios`: the owner's questions from `docs/acceptance-questions.md` as executable scenarios: each one's tool call, the `Check` any correct answer passes, and its recorded Spansh answers in `internal/scenarios/testdata/<id>/`, read through `Set`. The in-process tests in `app`, the child-process tests and the live tests in `cmd/elite-mcp` all run these. Imports no project package. Test files only.
 - `internal/mcptest`: test helpers that connect a client to the server, in-process or as a child process, on either protocol path. Test files only.
 - `internal/archtest`: the test that enforces the package boundaries and the no-goroutine rule.
 

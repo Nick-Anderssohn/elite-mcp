@@ -821,6 +821,26 @@ func TestServiceTrimsSystems(t *testing.T) {
 			t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 3", got.Powers, got.PowersOmitted, want)
 		}
 	})
+	t.Run("Powers beyond the most without a listed controlling Power keep the first, in the source's order", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, controlling string
+			state             search.PowerState
+		}{
+			{"no controlling Power", "", search.PowerStateUnoccupied},
+			{"controlling Power not listed", "Li Yong-Rui", search.PowerStateFortified},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				s := strictSystem(1, 4.5)
+				s.ControllingPower, s.PowerState = tc.controlling, tc.state
+				s.Powers = []string{"Aisling Duval", "Archon Delaine", "Denton Patreus", "Edmund Mahon", "Jerome Archer"}
+				got := trimmed(t, search.SystemQuery{}, s)
+				want := []string{"Aisling Duval", "Archon Delaine"}
+				if !slices.Equal(got.Powers, want) || got.PowersOmitted != 3 {
+					t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 3", got.Powers, got.PowersOmitted, want)
+				}
+			})
+		}
+	})
 	t.Run("Powers within the most are kept whole", func(t *testing.T) {
 		got := trimmed(t, search.SystemQuery{}, strictSystem(1, 4.5))
 		if !slices.Equal(got.Powers, strictSystem(1, 4.5).Powers) || got.PowersOmitted != 0 {

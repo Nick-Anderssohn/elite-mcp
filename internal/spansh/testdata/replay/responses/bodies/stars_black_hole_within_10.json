@@ -1,0 +1,50 @@
+{
+  "count": 0,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 10,
+        "min": 0
+      },
+      "subtype": {
+        "value": [
+          "Black Hole",
+          "Supermassive Black Hole"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F73045B6-F08E-11F1-AA50-DFF1D08537A8",
+  "size": 3
+}

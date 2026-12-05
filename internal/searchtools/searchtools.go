@@ -23,6 +23,7 @@ type Searcher interface {
 	Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error)
 	Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error)
 	Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error)
+	Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error)
 }
 
 // sourceName is the name of the data source, as the model reads it in the
@@ -57,5 +58,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if err := addFindBodies(s, svc, now); err != nil {
 		return err
 	}
-	return addFindSystems(s, svc, now)
+	if err := addFindSystems(s, svc, now); err != nil {
+		return err
+	}
+	return addFindStars(s, svc, now)
 }

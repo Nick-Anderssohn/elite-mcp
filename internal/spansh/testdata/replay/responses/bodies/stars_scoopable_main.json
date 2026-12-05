@@ -1,0 +1,195 @@
+{
+  "count": 43,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 4792.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.219615,
+      "belts": [
+        {
+          "inner_radius": 308170000000.0,
+          "mass": 4060500000000.0,
+          "name": "Asteroid Belt",
+          "outer_radius": 489190000000.0,
+          "type": "Rocky"
+        }
+      ],
+      "body_id": 0,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1218,
+      "estimated_scan_value": 1218,
+      "id": "10477373803",
+      "id64": 10477373803,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "name": "Sol",
+      "rotational_period": 2.58327451196759,
+      "solar_masses": 1.0,
+      "solar_radius": 0.999999953989935,
+      "spectral_class": "G2",
+      "subtype": "G (White-Yellow) Star",
+      "surface_temperature": 5778.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:07:04Z"
+    },
+    {
+      "age": 9440.0,
+      "arg_of_periapsis": 116.656503,
+      "ascending_node": -155.150097,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.175421,
+      "body_id": 2,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1221,
+      "estimated_scan_value": 1221,
+      "id": "72058772746406251",
+      "id64": 72058772746406251,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "mean_anomaly": 43.395931,
+      "name": "Alpha Centauri",
+      "orbital_eccentricity": 0.5179,
+      "orbital_inclination": 79.205114,
+      "orbital_period": 9348.90664562031,
+      "orbital_synchronicity": 9344.74719535616,
+      "parents": [
+        {
+          "id64": 36029975727442283,
+          "type": "Null"
+        },
+        {
+          "id64": 1178708478315,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 4.15945026415509,
+      "semi_major_axis": 4.63270124958408,
+      "solar_masses": 1.175781,
+      "solar_radius": 1.10260009777139,
+      "spectral_class": "G2",
+      "subtype": "G (White-Yellow) Star",
+      "surface_temperature": 6557.0,
+      "system_controlling_power": "Aisling Duval",
+      "system_id64": 1178708478315,
+      "system_name": "Alpha Centauri",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 3.03125,
+      "system_y": -0.09375,
+      "system_z": 3.15625,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:00:36Z"
+    },
+    {
+      "age": 8098.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.131501,
+      "belts": [
+        {
+          "inner_radius": 524900000.0,
+          "mass": 63150000000000.0,
+          "name": "Barnard's Star A Belt",
+          "outer_radius": 1677500000.0,
+          "type": "Metal Rich"
+        }
+      ],
+      "body_id": 0,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1206,
+      "estimated_scan_value": 1206,
+      "id": "18263140541865",
+      "id64": 18263140541865,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "name": "Barnard's Star",
+      "rotational_period": 1.98453389388889,
+      "solar_masses": 0.335938,
+      "solar_radius": 0.500152546369518,
+      "spectral_class": "M4",
+      "subtype": "M (Red dwarf) Star",
+      "surface_temperature": 2936.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 18263140541865,
+      "system_name": "Barnard's Star",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": -3.03125,
+      "system_y": 1.375,
+      "system_z": 4.9375,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:24:16Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 15,
+        "min": 0
+      },
+      "is_main_star": {
+        "value": true
+      },
+      "subtype": {
+        "value": [
+          "O (Blue-White) Star",
+          "B (Blue-White) Star",
+          "B (Blue-White super giant) Star",
+          "A (Blue-White) Star",
+          "A (Blue-White super giant) Star",
+          "F (White) Star",
+          "F (White super giant) Star",
+          "G (White-Yellow) Star",
+          "G (White-Yellow super giant) Star",
+          "K (Yellow-Orange) Star",
+          "K (Yellow-Orange giant) Star",
+          "M (Red dwarf) Star",
+          "M (Red giant) Star",
+          "M (Red super giant) Star"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F29920E0-F08E-11F1-BCE7-C76553E87E14",
+  "size": 3
+}

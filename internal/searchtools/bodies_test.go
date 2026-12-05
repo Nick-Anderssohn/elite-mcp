@@ -812,6 +812,52 @@ func testBodiesDescriptionRules(t *testing.T) {
 	}
 }
 
+// TestBodiesDescriptionSaysWhatLeavesStarsOut checks the find_bodies
+// description's sentences about stars: the one that names every filter that
+// leaves stars out (each checked live by spansh's
+// TestLiveBodyFiltersThatLeaveStarsOut), and the one that sends a search by
+// star kind or for a main star to find_stars without sending ring and
+// hotspot searches away, as find_stars cannot answer them.
+func TestBodiesDescriptionSaysWhatLeavesStarsOut(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{bodyPage: emptyBodyPage()}, fixedNow)
+	d := listedToolNamed(t, cs, findBodies).Description
+
+	sentence := func(start string) string {
+		t.Helper()
+		i := strings.Index(d, start)
+		if i < 0 {
+			t.Fatalf("the description has no sentence starting %q: %q", start, d)
+		}
+		end := strings.Index(d[i:], ". ")
+		if end < 0 {
+			t.Fatalf("the sentence starting %q does not end: %q", start, d[i:])
+		}
+		return d[i : i+end+1]
+	}
+
+	leaves := sentence("Stars are bodies too")
+	for _, filter := range []string{"landable, true or false", "a gravity limit", "any material", "any surface signal"} {
+		if !strings.Contains(leaves, filter) {
+			t.Errorf("the sentence on what leaves stars out does not name %q: %q", filter, leaves)
+		}
+	}
+	if !strings.HasSuffix(leaves, "leaves stars out.") {
+		t.Errorf("the sentence does not say the filters leave stars out: %q", leaves)
+	}
+
+	pointer := sentence("To find stars by kind")
+	for _, want := range []string{"or a system's main star", "use find_stars", "ring and hotspot searches here include stars", "brown dwarfs with rings"} {
+		if !strings.Contains(pointer, want) {
+			t.Errorf("the sentence pointing at find_stars does not say %q: %q", want, pointer)
+		}
+	}
+	// find_stars is named only in that sentence, so no ring or hotspot
+	// search is sent to it.
+	if n := strings.Count(d, "find_stars"); n != 1 {
+		t.Errorf("the description names find_stars %d times, want once: %q", n, d)
+	}
+}
+
 // testBodiesLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
 // find_bodies. It builds the true maximum the domain's bounds allow: the
 // most rows; the most materials and ring hotspot minerals asked for, with

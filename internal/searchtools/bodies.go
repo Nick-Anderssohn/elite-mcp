@@ -23,8 +23,9 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"bodies whose rings have hotspots of a mineral such as Painite, bodies with rings of a given type, and bodies of a given kind such as an Earth-like world. " +
 	"Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. " +
 	"Only bodies that can be landed on have material shares, so a search by material finds only landable bodies. " +
-	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, or any material leaves stars out. " +
+	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. " +
 	"A row's type is Planet or Star, and a moon is a Planet. " +
+	"To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. " +
 	fmt.Sprintf("Give at most %d materials, each with the least share in percent, and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
 	"with several materials, signals or minerals, each row is a body that has every one of them. " +
 	"Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. " +

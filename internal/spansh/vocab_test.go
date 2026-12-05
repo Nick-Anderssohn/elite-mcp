@@ -254,6 +254,34 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			}
 		}
 	})
+	t.Run("StarKind", func(t *testing.T) {
+		// One kind to many subtypes: every kind has at least one, the table
+		// holds no other kind, and every subtype is in the recorded subtype
+		// list. TestEveryStarSubtypeHasOneKind checks that no subtype has two
+		// kinds.
+		if len(starSubtypes) != len(search.AllStarKinds()) {
+			t.Errorf("the table maps %d kinds; the domain has %d", len(starSubtypes), len(search.AllStarKinds()))
+		}
+		list := recordedList(t, fieldSubtype)
+		for _, k := range search.AllStarKinds() {
+			subtypes, ok := starSubtypes[k]
+			if !ok || len(subtypes) == 0 {
+				t.Errorf("%v has no Spansh subtype", k)
+			}
+			for _, s := range subtypes {
+				if !slices.Contains(list, s) {
+					t.Errorf("%v maps to %q, which the recorded list does not hold", k, s)
+				}
+				if got := starKindsBySubtype[s]; got != k {
+					t.Errorf("decoding %q gives %v, want %v", s, got, k)
+				}
+			}
+		}
+		// Every star search asks for the one type the type list must hold.
+		if !slices.Contains(recordedList(t, fieldBodyType), starType) {
+			t.Errorf("the recorded type list lacks %q", starType)
+		}
+	})
 	t.Run("ModuleClass", func(t *testing.T) {
 		// Every class the domain allows is in the recorded class list, as a
 		// number.

@@ -2,6 +2,7 @@
   "find_bodies",
   "find_commodity_markets",
   "find_ships_and_modules",
+  "find_stars",
   "find_stations",
   "find_systems"
 ]

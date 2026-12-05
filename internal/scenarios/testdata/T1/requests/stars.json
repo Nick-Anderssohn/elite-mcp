@@ -1,0 +1,27 @@
+{
+  "filters": {
+    "type": {
+      "value": [
+        "Star"
+      ]
+    },
+    "subtype": {
+      "value": [
+        "Neutron Star"
+      ]
+    },
+    "is_main_star": {
+      "value": true
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

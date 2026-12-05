@@ -88,6 +88,12 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("PowerState", func(t *testing.T) {
 		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})
 	})
+	t.Run("StarKind", func(t *testing.T) {
+		closedSet(t, search.AllStarKinds, []string{
+			"o", "b", "a", "f", "g", "k", "m", "brown_dwarf", "t_tauri", "herbig_ae_be",
+			"carbon", "wolf_rayet", "white_dwarf", "neutron_star", "black_hole",
+		})
+	})
 }
 
 func TestLimits(t *testing.T) {

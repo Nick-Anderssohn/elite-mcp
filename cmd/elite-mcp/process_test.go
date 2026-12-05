@@ -45,7 +45,7 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
 // call a tool put the replay server, serving scenario S1's, M1's, P2's,
-// B1's or Y3's recorded set, behind the program in place of Spansh.
+// B1's, Y3's or T1's recorded set, behind the program in place of Spansh.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -218,6 +218,24 @@ func TestProcess(t *testing.T) {
 			checkAnswer(t, sc, got)
 			if srv.RequestsTo("/api/systems/search") != 1 {
 				t.Errorf("%d system searches reached the replay server, want 1", srv.RequestsTo("/api/systems/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A star search is a body search, sent to the same path, and has no
+		// freshness window either; the set is served a year earlier for the
+		// same reason as B1's.
+		t.Run("find_stars_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "T1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/bodies/search") != 1 {
+				t.Errorf("%d star searches reached the replay server, want 1", srv.RequestsTo("/api/bodies/search"))
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())

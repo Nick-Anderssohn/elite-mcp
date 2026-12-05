@@ -217,13 +217,14 @@ var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
 // querySource is a search.Source that answers each open vocabulary from its
 // recorded list, resolves every system name to itself, and keeps the query
-// the service hands to Stations, Bodies or Systems, answering it with no
-// rows.
+// the service hands to Stations, Bodies, Systems or Stars, answering it with
+// no rows.
 type querySource struct {
 	names     map[search.OpenVocabulary][]string
 	got       *search.StationQuery
 	gotBody   *search.BodyQuery
 	gotSystem *search.SystemQuery
+	gotStar   *search.StarQuery
 }
 
 func (s *querySource) FindSystems(_ context.Context, name string) ([]search.System, error) {
@@ -247,6 +248,11 @@ func (s *querySource) Bodies(_ context.Context, q search.BodyQuery) (search.Body
 func (s *querySource) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	s.gotSystem = &q
 	return search.SystemPage{}, nil
+}
+
+func (s *querySource) Stars(_ context.Context, q search.StarQuery) (search.StarPage, error) {
+	s.gotStar = &q
+	return search.StarPage{}, nil
 }
 
 // recordedSource is a querySource whose names are the recorded lists.
@@ -303,6 +309,20 @@ func servicedSystem(t testing.TB, q search.SystemQuery) search.SystemQuery {
 		t.Fatal("no search reached the source")
 	}
 	return *src.gotSystem
+}
+
+// servicedStar returns q as search.Service hands it to a source: normalised,
+// with its reference system resolved.
+func servicedStar(t testing.TB, q search.StarQuery) search.StarQuery {
+	t.Helper()
+	src := recordedSource(t)
+	if _, err := search.NewService(src, nil).Stars(context.Background(), q); err != nil {
+		t.Fatalf("Service.Stars: %v", err)
+	}
+	if src.gotStar == nil {
+		t.Fatal("no search reached the source")
+	}
+	return *src.gotStar
 }
 
 // sameJSON fails the test unless got and want are the same JSON value, with

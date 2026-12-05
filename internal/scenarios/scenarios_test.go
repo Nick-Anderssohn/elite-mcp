@@ -95,6 +95,10 @@ func systems(rows ...map[string]any) map[string]any {
 	return map[string]any{"systems": result(rows...)["stations"]}
 }
 
+func stars(rows ...map[string]any) map[string]any {
+	return map[string]any{"stars": result(rows...)["stations"]}
+}
+
 // TestChecks checks each scenario's Check against answers that are right
 // and answers that each break one rule. Rows are built as the JSON of a
 // result decodes: numbers are float64 and lists are []any.
@@ -145,6 +149,10 @@ func TestChecks(t *testing.T) {
 	y1 := map[string]any{"name": "A", "distance_ly": 4.38, "factions": []any{faction("None"), faction("Boom", "Boom")}}
 	y2 := map[string]any{"name": "A", "distance_ly": 49.99, "allegiance": "empire", "security": "high"}
 	y3 := map[string]any{"name": "A", "distance_ly": 40.0, "controlling_power": "Jerome Archer", "power_state": "stronghold"}
+
+	t1 := map[string]any{"name": "A", "kind": "neutron_star", "subtype": "Neutron Star", "main_star": true, "scoopable": false, "distance_ly": 174.01}
+	t2 := map[string]any{"name": "A", "kind": "white_dwarf", "subtype": "White Dwarf (DA) Star", "main_star": true, "scoopable": false, "distance_ly": 100.0}
+	t3 := map[string]any{"name": "A", "kind": "m", "subtype": "M (Red dwarf) Star", "main_star": true, "scoopable": true, "distance_ly": 15.0}
 
 	cases := []struct {
 		id     string
@@ -294,6 +302,32 @@ func TestChecks(t *testing.T) {
 		{"Y3", "no_controlling_power", systems(row(y3, map[string]any{"controlling_power": nil})), false},
 		{"Y3", "too_far", systems(row(y3, map[string]any{"distance_ly": 40.01})), false},
 		{"Y3", "no_distance", systems(row(y3, map[string]any{"distance_ly": nil})), false},
+
+		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
+		{"T1", "empty", stars(), true},
+		{"T1", "no_stars_list", map[string]any{}, false},
+		{"T1", "rows_under_bodies", bodies(t1), false},
+		{"T1", "white_dwarf", stars(row(t1, map[string]any{"kind": "white_dwarf"})), false},
+		{"T1", "no_kind", stars(row(t1, map[string]any{"kind": nil})), false},
+		{"T1", "not_the_main_star", stars(row(t1, map[string]any{"main_star": false})), false},
+		{"T1", "no_main_star", stars(row(t1, map[string]any{"main_star": nil})), false},
+		{"T1", "out_of_order", stars(row(t1, map[string]any{"distance_ly": 200.0}), t1), false},
+
+		// A white dwarf need not be a main star, and the rows may come in any
+		// order.
+		{"T2", "right", stars(t2, row(t2, map[string]any{"subtype": "White Dwarf (DAB) Star", "main_star": false, "distance_ly": 62.91})), true},
+		{"T2", "empty", stars(), true},
+		{"T2", "neutron_star", stars(row(t2, map[string]any{"kind": "neutron_star"})), false},
+		{"T2", "no_kind", stars(row(t2, map[string]any{"kind": nil})), false},
+		{"T2", "too_far", stars(row(t2, map[string]any{"distance_ly": 100.01})), false},
+		{"T2", "no_distance", stars(row(t2, map[string]any{"distance_ly": nil})), false},
+
+		{"T3", "right", stars(t3, row(t3, map[string]any{"kind": "g", "subtype": "G (White-Yellow) Star", "distance_ly": 5.96})), true},
+		{"T3", "empty", stars(), true},
+		{"T3", "not_scoopable", stars(row(t3, map[string]any{"kind": "white_dwarf", "scoopable": false})), false},
+		{"T3", "no_scoopable", stars(row(t3, map[string]any{"kind": nil, "scoopable": nil})), false},
+		{"T3", "not_the_main_star", stars(row(t3, map[string]any{"main_star": false})), false},
+		{"T3", "too_far", stars(row(t3, map[string]any{"distance_ly": 15.01})), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

@@ -108,6 +108,47 @@ func (e namedEntry) MarshalJSON() ([]byte, error) {
 	}{e.name})
 }
 
+// moduleEntry is one entry of the modules filter:
+// {"name": {"value": ["<name>"]}, "class": {"value": [<number>]},
+// "rating": {"value": ["<letter>"]}}. Class and rating are written only when
+// given, and inside the one entry, so that both must match the same module.
+// The class is a number, as in Spansh's records. Two entries in one list
+// must both match.
+type moduleEntry struct {
+	name     string
+	class    int
+	hasClass bool
+	rating   string // "" for any rating
+}
+
+// sellsModule builds a modules-filter entry for name, with class when it is
+// not nil and rating when it is not "". The class is copied.
+func sellsModule(name string, class *int, rating string) moduleEntry {
+	e := moduleEntry{name: name, rating: rating}
+	if class != nil {
+		e.class, e.hasClass = *class, true
+	}
+	return e
+}
+
+func (e moduleEntry) MarshalJSON() ([]byte, error) {
+	type numbers struct {
+		Value []int `json:"value"`
+	}
+	entry := struct {
+		Name   groupFilter  `json:"name"`
+		Class  *numbers     `json:"class,omitempty"`
+		Rating *groupFilter `json:"rating,omitempty"`
+	}{Name: groupFilter{values: []string{e.name}}}
+	if e.hasClass {
+		entry.Class = &numbers{Value: []int{e.class}}
+	}
+	if e.rating != "" {
+		entry.Rating = anyOf(e.rating)
+	}
+	return json.Marshal(entry)
+}
+
 // quantityField is the part of a market entry that holds a quantity range.
 type quantityField string
 
@@ -180,16 +221,20 @@ func (k sortKey) MarshalJSON() ([]byte, error) {
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance          *distanceFilter         `json:"distance,omitempty"`
-	Services          []namedEntry            `json:"services,omitempty"`
-	MaterialTrader    *groupFilter            `json:"material_trader,omitempty"`
-	TechnologyBroker  *groupFilter            `json:"technology_broker,omitempty"`
-	HasLargePad       *boolFilter             `json:"has_large_pad,omitempty"`
-	DistanceToArrival *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
-	IsPlanetary       *boolFilter             `json:"is_planetary,omitempty"`
-	Market            []marketEntry           `json:"market,omitempty"`
-	MarketUpdatedAt   *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
-	Type              *groupFilter            `json:"type"`
+	Distance            *distanceFilter         `json:"distance,omitempty"`
+	Services            []namedEntry            `json:"services,omitempty"`
+	MaterialTrader      *groupFilter            `json:"material_trader,omitempty"`
+	TechnologyBroker    *groupFilter            `json:"technology_broker,omitempty"`
+	HasLargePad         *boolFilter             `json:"has_large_pad,omitempty"`
+	DistanceToArrival   *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
+	IsPlanetary         *boolFilter             `json:"is_planetary,omitempty"`
+	Market              []marketEntry           `json:"market,omitempty"`
+	MarketUpdatedAt     *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
+	Ships               []namedEntry            `json:"ships,omitempty"`
+	ShipyardUpdatedAt   *rangeFilter[rangeTime] `json:"shipyard_updated_at,omitempty"`
+	Modules             []moduleEntry           `json:"modules,omitempty"`
+	OutfittingUpdatedAt *rangeFilter[rangeTime] `json:"outfitting_updated_at,omitempty"`
+	Type                *groupFilter            `json:"type"`
 }
 
 // stationSearch is the body of a station search request.

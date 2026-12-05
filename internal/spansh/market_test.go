@@ -98,7 +98,7 @@ func TestUnknownCommodityIsNotSearched(t *testing.T) {
 // in the simple shape, whole, with Spansh's own spellings.
 func TestDecodeCommodityNames(t *testing.T) {
 	data := readFile(t, "responses/field_values/"+fieldMarket.name+".json")
-	names, err := decodeValueList(data, fieldMarket.named)
+	names, err := decodeValueList(data, fieldMarket)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestDecodeCommodityNames(t *testing.T) {
 			t.Errorf("the list lacks %q", want)
 		}
 	}
-	if _, err := decodeValueList(data, true); err == nil {
+	if _, err := decodeValueList(data, fieldServices); err == nil {
 		t.Error("the market list decoded in the combined shape")
 	}
 }

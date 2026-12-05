@@ -2,6 +2,7 @@ package spansh
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -173,11 +174,35 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 	})
 	t.Run("OpenVocabulary", func(t *testing.T) {
 		// Each open vocabulary is read from a list that holds its names.
-		if field := vocabFields[search.VocabCommodity]; field != fieldMarket {
-			t.Errorf("commodity names come from %+v, want the market list", field)
+		for v, want := range map[search.OpenVocabulary]listField{
+			search.VocabCommodity: fieldMarket,
+			search.VocabShip:      fieldShips,
+			search.VocabModule:    fieldModules,
+		} {
+			if field := vocabFields[v]; field != want {
+				t.Errorf("%s names come from %+v, want %+v", v, field, want)
+			}
 		}
-		if len(vocabFields) != 1 {
-			t.Errorf("the table maps %d vocabularies; the domain has 1", len(vocabFields))
+		if len(vocabFields) != 3 {
+			t.Errorf("the table maps %d vocabularies; the domain has 3", len(vocabFields))
+		}
+	})
+	t.Run("ModuleRating", func(t *testing.T) {
+		namesMapped(t, search.AllModuleRatings(), ratingNames, recordedList(t, fieldModuleRating))
+		for name, rating := range ratingsByName {
+			if ratingNames[rating] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, rating, ratingNames[rating])
+			}
+		}
+	})
+	t.Run("ModuleClass", func(t *testing.T) {
+		// Every class the domain allows is in the recorded class list, as a
+		// number.
+		classes := recordedList(t, fieldModuleClass)
+		for class := search.MinModuleClass; class <= search.MaxModuleClass; class++ {
+			if !slices.Contains(classes, strconv.Itoa(class)) {
+				t.Errorf("class %d is not in the recorded class list %q", class, classes)
+			}
 		}
 	})
 }

@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T02:16:24Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 02:16 UTC on 2026-12-05, by sending the requests the program builds for scenario P1 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the ship list (responses/ships.json) and the station type list are whole; the station search keeps its first three rows, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at, has_shipyard, has_outfitting). Each row's market and outfitting are removed, as a ship search reads neither, and its shipyard is cut to its first two entries and any Python MkII or Python; none of the three sells the plain Python. No station name in these rows was chosen by a player. requests/stations.json is the body the program sent: its shipyard_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's shipyard data lies at least an hour inside the 30-day window cut from it (the default age limit): the oldest, 2026-11-29T00:50:02Z (shipyard_updated_at), is more than 24 days inside.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/ships",
+      "answers": [{"file": "responses/ships.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

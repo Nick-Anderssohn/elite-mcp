@@ -232,6 +232,10 @@ type StationQuery struct {
 	// modules. A query with none of the three does not use it.
 	MaxAgeDays int
 
+	// ReferenceSystemOnly asks only for stations in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part with ships or modules, and the
 	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
@@ -395,7 +399,10 @@ type BodyQuery struct {
 	// writes each as it likes; Service replaces it with the source's exact
 	// spelling before searching.
 	Atmospheres []string
-	Limit, Page int // Limit 0 means DefaultLimit; Page is 0-based
+	// ReferenceSystemOnly asks only for bodies in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // Body is one row of a body search.
@@ -496,7 +503,10 @@ type SystemQuery struct {
 	ControllingPowers []string
 	PowerStates       []PowerState // any of these
 	MinPopulation     int64        // 0 means no limit
-	Limit, Page       int          // Limit 0 means DefaultLimit; Page is 0-based
+	// ReferenceSystemOnly asks only for the reference system's own row.
+	// verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // SystemInfo is one row of a system search.
@@ -576,7 +586,10 @@ type StarQuery struct {
 	// into the system.
 	MainStarOnly bool
 	MaxArrivalLS float64 // 0 means no limit
-	Limit, Page  int     // Limit 0 means DefaultLimit; Page is 0-based
+	// ReferenceSystemOnly asks only for stars in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // Star is one row of a star search.

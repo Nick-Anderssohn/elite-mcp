@@ -1,0 +1,327 @@
+package scenarios
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// rowRule reports what is wrong with one row, or nil.
+type rowRule func(row map[string]any) error
+
+// order reports what is wrong with the order of the rows, or nil. A nil
+// order accepts any.
+type order func(rows []map[string]any) error
+
+// The orders the scenarios ask for.
+var (
+	anyOrder   order // any order
+	byDistance = rising("distance_ly")
+)
+
+// eachRow returns a Check that requires every row of the result's stations
+// list to pass every rule, and the rows to be in the order o.
+func eachRow(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(stationRows, o, rules...)
+}
+
+// eachBody is eachRow for the result's bodies list.
+func eachBody(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(bodyRows, o, rules...)
+}
+
+// eachSystem is eachRow for the result's systems list.
+func eachSystem(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(systemRows, o, rules...)
+}
+
+// eachRowOf returns a Check that requires every row of the result's list of
+// rows under key to pass every rule, and the rows to be in the order o.
+func eachRowOf(key string, o order, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			for _, rule := range rules {
+				if err := rule(row); err != nil {
+					return fmt.Errorf("row %d (%v): %w", i, row["name"], err)
+				}
+			}
+		}
+		if o != nil {
+			return o(rows)
+		}
+		return nil
+	}
+}
+
+// all returns a Check that requires every one of checks to pass.
+func all(checks ...func(map[string]any) error) func(map[string]any) error {
+	return func(result map[string]any) error {
+		for _, c := range checks {
+			if err := c(result); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// resultIs returns a Check that requires the result's own field, outside
+// the rows, to equal want.
+func resultIs(field string, want any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		if err := fieldIs(field, want)(result); err != nil {
+			return fmt.Errorf("the result %w", err)
+		}
+		return nil
+	}
+}
+
+// rowsUnder returns the result's list of rows under key. A correct answer
+// always has one, empty when nothing matched.
+func rowsUnder(result map[string]any, key string) ([]map[string]any, error) {
+	raw, ok := result[key]
+	if !ok {
+		return nil, fmt.Errorf("the result has no %s list", key)
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return nil, fmt.Errorf("%s is %T, want a list", key, raw)
+	}
+	rows := make([]map[string]any, len(list))
+	for i, v := range list {
+		row, ok := v.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("row %d is %T, want an object", i, v)
+		}
+		rows[i] = row
+	}
+	return rows, nil
+}
+
+// rising requires the rows in rising order of the numeric field: each no
+// more than the next.
+func rising(field string) order {
+	return inOrder(field, "rising", func(a, b float64) bool { return a <= b })
+}
+
+// falling requires the rows in falling order of the numeric field: each no
+// less than the next.
+func falling(field string) order {
+	return inOrder(field, "falling", func(a, b float64) bool { return a >= b })
+}
+
+// inOrder requires ok to hold for the field of every row and the next.
+func inOrder(field, name string, ok func(a, b float64) bool) order {
+	return func(rows []map[string]any) error {
+		for i := 1; i < len(rows); i++ {
+			a, err := number(rows[i-1], field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i-1, err)
+			}
+			b, err := number(rows[i], field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i, err)
+			}
+			if !ok(a, b) {
+				return fmt.Errorf("rows %d and %d are not in %s order of %s: %v before %v", i-1, i, name, field, a, b)
+			}
+		}
+		return nil
+	}
+}
+
+// fieldIs requires the row's field to equal want.
+func fieldIs(field string, want any) rowRule {
+	return func(row map[string]any) error {
+		got, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want %v", field, want)
+		}
+		if got != want {
+			return fmt.Errorf("%s is %v, want %v", field, got, want)
+		}
+		return nil
+	}
+}
+
+// fieldIsNot requires the row's field to differ from unwanted.
+func fieldIsNot(field string, unwanted any) rowRule {
+	return func(row map[string]any) error {
+		if got, ok := row[field]; ok && got == unwanted {
+			return fmt.Errorf("%s is %v", field, got)
+		}
+		return nil
+	}
+}
+
+// atMost requires the row's numeric field to be no more than limit.
+func atMost(field string, limit float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		if v > limit {
+			return fmt.Errorf("%s is %v, above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// atLeast requires the row's numeric field to be no less than limit.
+func atLeast(field string, limit float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		if v < limit {
+			return fmt.Errorf("%s is %v, below %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// listHas requires the row's list field to contain want.
+func listHas(field, want string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s list", field)
+		}
+		list, ok := raw.([]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want a list", field, raw)
+		}
+		if !slices.Contains(list, any(want)) {
+			return fmt.Errorf("%s %v lacks %s", field, list, want)
+		}
+		return nil
+	}
+}
+
+// listHasEntry requires the row's list field to hold one object whose fields
+// include every field of want, with the same values: a module's name, class
+// and rating must all be on the one entry. Numbers in want are float64, as
+// JSON decodes them.
+func listHasEntry(field string, want map[string]any) rowRule {
+	return listHasEntryThat(field, fieldsAre(want))
+}
+
+// entryTest reports what is wrong with one entry of a list, or nil when it
+// is the entry sought.
+type entryTest func(entry map[string]any) error
+
+// listHasEntryThat requires the row's list field to hold one object that
+// passes every one of tests: all of them on the one entry.
+func listHasEntryThat(field string, tests ...entryTest) rowRule {
+	return func(row map[string]any) error {
+		return hasEntry(row, field, tests)
+	}
+}
+
+// holding is an entryTest that requires the entry's own list field to hold
+// one object that passes every one of tests, as a ring must hold a hotspot.
+func holding(field string, tests ...entryTest) entryTest {
+	return func(entry map[string]any) error {
+		return hasEntry(entry, field, tests)
+	}
+}
+
+// hasEntry reports what keeps obj's list field from holding one object that
+// passes every one of tests, or nil when it holds one.
+func hasEntry(obj map[string]any, field string, tests []entryTest) error {
+	raw, ok := obj[field]
+	if !ok {
+		return fmt.Errorf("has no %s list", field)
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return fmt.Errorf("%s is %T, want a list", field, raw)
+	}
+	var why []error
+	for _, v := range list {
+		entry, ok := v.(map[string]any)
+		if !ok {
+			return fmt.Errorf("an entry of %s is %T, want an object", field, v)
+		}
+		err := passes(entry, tests)
+		if err == nil {
+			return nil
+		}
+		why = append(why, err)
+	}
+	if len(why) == 0 {
+		return fmt.Errorf("%s is empty", field)
+	}
+	return fmt.Errorf("no entry of %s %v passes: %w", field, list, errors.Join(why...))
+}
+
+// passes reports the first of tests that entry fails, or nil.
+func passes(entry map[string]any, tests []entryTest) error {
+	for _, test := range tests {
+		if err := test(entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// fieldsAre is an entryTest that requires the entry to have every field of
+// want, each with the same value.
+func fieldsAre(want map[string]any) entryTest {
+	return func(entry map[string]any) error {
+		for k, w := range want {
+			if got, ok := entry[k]; !ok || got != w {
+				return fmt.Errorf("%v has not %s %v", entry, k, w)
+			}
+		}
+		return nil
+	}
+}
+
+// either is an entryTest that requires the entry to pass at least one of
+// tests, as a faction is in a state through its main state or through one
+// of its active states.
+func either(tests ...entryTest) entryTest {
+	return func(entry map[string]any) error {
+		var why []error
+		for _, test := range tests {
+			err := test(entry)
+			if err == nil {
+				return nil
+			}
+			why = append(why, err)
+		}
+		return fmt.Errorf("%v passes none of %d tests: %w", entry, len(tests), errors.Join(why...))
+	}
+}
+
+// entryListHas is an entryTest that requires the entry's own list field to
+// contain want.
+func entryListHas(field, want string) entryTest {
+	return entryTest(listHas(field, want))
+}
+
+// numberAtLeast is an entryTest that requires the entry's numeric field to
+// be no less than limit.
+func numberAtLeast(field string, limit float64) entryTest {
+	return entryTest(atLeast(field, limit))
+}
+
+// number returns the row's field as a number, as JSON decodes one.
+func number(row map[string]any, field string) (float64, error) {
+	raw, ok := row[field]
+	if !ok {
+		return 0, fmt.Errorf("has no %s", field)
+	}
+	v, ok := raw.(float64)
+	if !ok {
+		return 0, fmt.Errorf("%s is %T, want a number", field, raw)
+	}
+	return v, nil
+}

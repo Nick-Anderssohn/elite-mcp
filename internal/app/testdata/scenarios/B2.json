@@ -1,0 +1,72 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 1816,
+      "distance_ly": 6.57,
+      "gravity_g": 0.26,
+      "landable": true,
+      "name": "Luhman 16 B 3",
+      "signals": [
+        {
+          "count": 4,
+          "kind": "biological"
+        }
+      ],
+      "subtype": "Rocky Ice world",
+      "system": "Luhman 16",
+      "type": "Planet",
+      "updated_at": "2026-12-04T21:51:08Z"
+    },
+    {
+      "age_days": 1,
+      "arrival_ls": 116197,
+      "distance_ly": 14.56,
+      "gravity_g": 0.17,
+      "landable": true,
+      "name": "Mildeptu B 1 a",
+      "signals": [
+        {
+          "count": 5,
+          "kind": "biological"
+        },
+        {
+          "count": 8,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Rocky body",
+      "system": "Mildeptu",
+      "type": "Planet",
+      "updated_at": "2026-12-03T05:07:02Z"
+    },
+    {
+      "age_days": 5,
+      "arrival_ls": 1714,
+      "distance_ly": 15.79,
+      "gravity_g": 0.11,
+      "landable": true,
+      "name": "Kokary 4 c",
+      "signals": [
+        {
+          "count": 5,
+          "kind": "biological"
+        },
+        {
+          "count": 10,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Rocky body",
+      "system": "Kokary",
+      "type": "Planet",
+      "updated_at": "2026-11-29T20:34:32Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 902,
+  "total_is_capped": false
+}

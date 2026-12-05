@@ -1,0 +1,381 @@
+package spansh
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
+)
+
+// seed is one recorded answer used as a fuzz seed.
+type seed struct {
+	name string // the file's path within the set
+	data []byte
+}
+
+// seeds lists every recorded answer of a kind: each .json file in the set's
+// responses/<kind> folder. The folder is listed, not named file by file, so
+// a fixture added later becomes a seed with no change here.
+func seeds(t testing.TB, set, kind string) []seed {
+	t.Helper()
+	dir := path.Join("responses", kind)
+	entries, err := os.ReadDir(path.Join(set, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []seed
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		name := path.Join(dir, e.Name())
+		data, err := os.ReadFile(path.Join(set, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, seed{name: name, data: data})
+	}
+	return out
+}
+
+// FuzzDecodeStations checks that no input makes the station decoder panic,
+// that a failure is always a contract error, and that a decoded row only
+// ever holds values of the domain's closed sets and, at most, the offers
+// asked for: the offer for the commodity, offers for the ship, and module
+// offers that answer the module filter.
+func FuzzDecodeStations(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindStations) {
+		for _, sel := range seedSelections {
+			f.Add(s.data, sel.commodity, sel.ship, sel.module, sel.class, sel.rating)
+		}
+	}
+	f.Fuzz(func(t *testing.T, data []byte, commodity, ship, module string, class int, rating string) {
+		sel := seedSelection{commodity, ship, module, class, rating}
+		want := sel.selection()
+		page, err := decodeStations(data, want)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		for _, s := range page.Stations {
+			if !slices.Contains(search.AllStationClasses(), s.Class) {
+				t.Errorf("class %q", s.Class)
+			}
+			if !slices.Contains(search.AllPadSizes(), s.LargestPad) {
+				t.Errorf("pad %q", s.LargestPad)
+			}
+			if s.MaterialTrader != "" && !slices.Contains(search.AllMaterialTraders(), s.MaterialTrader) {
+				t.Errorf("trader %q", s.MaterialTrader)
+			}
+			if s.TechBroker != "" && !slices.Contains(search.AllTechBrokers(), s.TechBroker) {
+				t.Errorf("broker %q", s.TechBroker)
+			}
+			for i, svc := range s.Services {
+				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
+					t.Errorf("services %q", s.Services)
+				}
+			}
+			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
+				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
+			}
+			for _, o := range s.Ships {
+				if !slices.Contains(want.ships, o.Name) {
+					t.Errorf("ship offer %+v, when %q was asked for", o, want.ships)
+				}
+			}
+			for _, o := range s.Modules {
+				if !slices.Contains(search.AllModuleRatings(), o.Rating) {
+					t.Errorf("module offer %+v has a rating outside the domain's", o)
+				}
+				if !slices.ContainsFunc(want.modules, func(f search.ModuleFilter) bool { return f.Matches(o) }) {
+					t.Errorf("module offer %+v answers none of %+v", o, want.modules)
+				}
+			}
+		}
+	})
+}
+
+// seedSelection is a selection in the fuzz target's arguments: a commodity,
+// a ship and one module filter, each empty for none, with no class when
+// class is negative.
+type seedSelection struct {
+	commodity, ship, module string
+	class                   int
+	rating                  string
+}
+
+// selection returns the selection s stands for.
+func (s seedSelection) selection() selection {
+	sel := selection{commodity: s.commodity}
+	if s.ship != "" {
+		sel.ships = []string{s.ship}
+	}
+	if s.module != "" {
+		m := search.ModuleFilter{Name: s.module, Rating: search.ModuleRating(s.rating)}
+		if s.class >= 0 {
+			class := s.class
+			m.Class = &class
+		}
+		sel.modules = []search.ModuleFilter{m}
+	}
+	return sel
+}
+
+// seedSelections are the selections each recorded answer is fuzzed with:
+// none, as for a search that asks for no offer; each commodity the recorded
+// market answers were searched for; and the ships and modules the recorded
+// ship and module answers were searched for, with a module named alone.
+var seedSelections = []seedSelection{
+	{class: -1},
+	{commodity: "Tritium", class: -1},
+	{commodity: "Gold", class: -1},
+	{ship: "Anaconda", class: -1},
+	{ship: "Python", class: -1},
+	{ship: "Python MkII", class: -1},
+	{module: "Frame Shift Drive", class: 5, rating: "A"},
+	{module: "Fuel Scoop", class: 6, rating: "A"},
+	{module: "Life Support", class: 5, rating: "D"},
+	{module: "Fuel Scoop", class: -1},
+}
+
+// FuzzDecodeBodies checks that no input makes the body decoder panic, that
+// a failure is always a contract error, and that a decoded row only ever
+// holds values of the domain's closed sets: every signal of a kind the
+// domain knows, and every ring of a known type or of none.
+func FuzzDecodeBodies(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindBodies) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		page, err := decodeBodies(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		if page.Bodies == nil {
+			t.Error("rows are nil, not an empty list")
+		}
+		for _, b := range page.Bodies {
+			for _, s := range b.Signals {
+				if !slices.Contains(search.AllBodySignals(), s.Kind) {
+					t.Errorf("signal kind %q", s.Kind)
+				}
+			}
+			for _, r := range b.Rings {
+				if r.Type != "" && !slices.Contains(search.AllRingTypes(), r.Type) {
+					t.Errorf("ring type %q", r.Type)
+				}
+			}
+		}
+	})
+}
+
+// FuzzDecodeSystems checks that no input makes the system search decoder
+// panic, that a failure is always a contract error, and that a decoded row
+// only ever holds values of the domain's closed sets or none: allegiance,
+// security and Power state. A list Spansh sends empty is no list. It runs
+// decodeSystemSearch, the systems search's decoder, not the name lookup's.
+func FuzzDecodeSystems(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindSystemSearch) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		page, err := decodeSystemSearch(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		if page.Systems == nil {
+			t.Error("rows are nil, not an empty list")
+		}
+		for _, s := range page.Systems {
+			if s.Allegiance != "" && !slices.Contains(search.AllAllegiances(), s.Allegiance) {
+				t.Errorf("allegiance %q", s.Allegiance)
+			}
+			if s.Security != "" && !slices.Contains(search.AllSecurities(), s.Security) {
+				t.Errorf("security %q", s.Security)
+			}
+			if s.PowerState != "" && !slices.Contains(search.AllPowerStates(), s.PowerState) {
+				t.Errorf("Power state %q", s.PowerState)
+			}
+			if s.Powers != nil && len(s.Powers) == 0 {
+				t.Error("Powers is an empty list, not nil")
+			}
+			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 {
+				t.Errorf("omitted counts %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted)
+			}
+			for _, f := range s.Factions {
+				if f.ActiveStates != nil && len(f.ActiveStates) == 0 {
+					t.Errorf("faction %q: active states are an empty list, not nil", f.Name)
+				}
+			}
+		}
+	})
+}
+
+// FuzzDecodeValueList checks that no input makes the value-list decoder
+// panic, for any list this package reads, and that a failure is always a
+// contract error.
+func FuzzDecodeValueList(f *testing.F) {
+	for _, kind := range []string{kindFieldValues, kindBodyFieldValues, kindSystemFieldValues} {
+		for _, s := range seeds(f, replayDir, kind) {
+			for i := range listFields {
+				f.Add(s.data, uint8(i))
+			}
+		}
+	}
+	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
+		field := listFields[int(which)%len(listFields)]
+		values, err := decodeValueList(data, field)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if len(values) == 0 {
+			t.Errorf("%s: no values and no error", field)
+		}
+		if field.numbers {
+			for _, v := range values {
+				if _, err := strconv.Atoi(v); err != nil {
+					t.Errorf("%s: %q is not a whole number", field, v)
+				}
+			}
+		}
+	})
+}
+
+// TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
+// recorded answers: every answer the manifest serves is in the folder of its
+// kind, so it is a seed, and a file added to a folder becomes a seed with no
+// change to the code.
+func TestFuzzSeedsComeFromFixtures(t *testing.T) {
+	t.Run("ManifestAnswersAreSeeds", func(t *testing.T) {
+		var m struct {
+			Routes []spanshtest.Route `json:"routes"`
+		}
+		if err := json.Unmarshal(readFile(t, spanshtest.ManifestName), &m); err != nil {
+			t.Fatal(err)
+		}
+		byKind := map[string][]string{}
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemLookup,
+			kindSystemSearch, kindSystemFieldValues, kindErrors} {
+			for _, s := range seeds(t, replayDir, kind) {
+				byKind[kind] = append(byKind[kind], s.name)
+			}
+		}
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemSearch, kindSystemFieldValues} {
+			if len(byKind[kind]) == 0 {
+				t.Errorf("no %s seeds", kind)
+			}
+		}
+		for _, r := range m.Routes {
+			for _, a := range r.Answers {
+				if a.File == "" {
+					continue
+				}
+				kind := answerKind(r, a)
+				if !slices.Contains(byKind[kind], a.File) {
+					t.Errorf("%s %s answers with %s, which is not in responses/%s", r.Method, r.Path, a.File, kind)
+				}
+			}
+		}
+	})
+	t.Run("HandEditedAnswersAreSeeds", func(t *testing.T) {
+		var names []string
+		for _, s := range seeds(t, replayDir, kindStations) {
+			names = append(names, s.name)
+		}
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json"} {
+			if !slices.Contains(names, "responses/stations/"+f) {
+				t.Errorf("%s is not a seed", f)
+			}
+		}
+		// The answer no golden request gets is a seed too.
+		var bodies []string
+		for _, s := range seeds(t, replayDir, kindBodies) {
+			bodies = append(bodies, s.name)
+		}
+		if !slices.Contains(bodies, "responses/bodies/materials_filter_ignored.json") {
+			t.Error("materials_filter_ignored.json is not a seed")
+		}
+		// So are the system answers no golden request gets.
+		var systems []string
+		for _, s := range seeds(t, replayDir, kindSystemSearch) {
+			systems = append(systems, s.name)
+		}
+		for _, f := range []string{"allegiance_filter_ignored.json", "junk_security.json", "unoccupied.json", "empty_system.json"} {
+			if !slices.Contains(systems, "responses/system_search/"+f) {
+				t.Errorf("%s is not a seed", f)
+			}
+		}
+	})
+	t.Run("AddedFileBecomesSeed", func(t *testing.T) {
+		set := t.TempDir()
+		dir := path.Join(set, "responses", kindStations)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"added_later.json", "notes.txt"} {
+			if err := os.WriteFile(path.Join(dir, name), []byte(`{"count":0}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := seeds(t, set, kindStations)
+		if len(got) != 1 || got[0].name != "responses/stations/added_later.json" {
+			t.Errorf("seeds = %v, want only the added .json file", got)
+		}
+	})
+}
+
+// answerKind is the folder an answer belongs in: an error status in errors;
+// otherwise the kind of request it answers.
+func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
+	switch {
+	case a.Status >= 300:
+		return kindErrors
+	case r.Path == stationSearchPath:
+		return kindStations
+	case strings.HasPrefix(r.Path, stationFieldValuesPath):
+		return kindFieldValues
+	case r.Path == bodySearchPath:
+		return kindBodies
+	case strings.HasPrefix(r.Path, bodyFieldValuesPath):
+		return kindBodyFieldValues
+	case r.Path == systemLookupPath:
+		return kindSystemLookup
+	case r.Path == systemSearchPath:
+		return kindSystemSearch
+	case strings.HasPrefix(r.Path, systemFieldValuesPath):
+		return kindSystemFieldValues
+	default:
+		return "unknown"
+	}
+}

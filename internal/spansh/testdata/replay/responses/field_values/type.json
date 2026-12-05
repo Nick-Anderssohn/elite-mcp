@@ -1,0 +1,36 @@
+{
+  "min_max": {
+    "Asteroid base": 7520,
+    "Coriolis Starport": 43950,
+    "Dockable Planet Station": 4,
+    "Dodec Starport": 10061,
+    "Drake-Class Carrier": 56607,
+    "Mega ship": 283,
+    "Ocellus Starport": 4489,
+    "Orbis Starport": 13245,
+    "Outpost": 128352,
+    "Planetary Construction Depot": 50511,
+    "Planetary Outpost": 81623,
+    "Planetary Port": 5254,
+    "Settlement": 322313,
+    "Space Construction Depot": 47112,
+    "Surface Settlement": 4
+  },
+  "values": [
+    "Asteroid base",
+    "Coriolis Starport",
+    "Dockable Planet Station",
+    "Dodec Starport",
+    "Drake-Class Carrier",
+    "Mega ship",
+    "Ocellus Starport",
+    "Orbis Starport",
+    "Outpost",
+    "Planetary Construction Depot",
+    "Planetary Outpost",
+    "Planetary Port",
+    "Settlement",
+    "Space Construction Depot",
+    "Surface Settlement"
+  ]
+}

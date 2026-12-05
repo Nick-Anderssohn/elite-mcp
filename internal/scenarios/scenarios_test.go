@@ -1,0 +1,309 @@
+package scenarios_test
+
+import (
+	"encoding/json"
+	"maps"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
+)
+
+func byID(t *testing.T, id string) scenarios.Scenario {
+	t.Helper()
+	for _, s := range scenarios.All() {
+		if s.ID == id {
+			return s
+		}
+	}
+	t.Fatalf("no scenario %s", id)
+	return scenarios.Scenario{}
+}
+
+func TestAllIsComplete(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range scenarios.All() {
+		if s.ID == "" || s.Question == "" || s.Tool == "" || s.Check == nil {
+			t.Errorf("scenario %+v lacks an id, a question, a tool or a check", s)
+		}
+		if seen[s.ID] {
+			t.Errorf("scenario id %s is used twice", s.ID)
+		}
+		seen[s.ID] = true
+		if _, ok := s.Args["reference_system"].(string); !ok {
+			t.Errorf("%s: the call names no reference_system", s.ID)
+		}
+		// The arguments go to a client as JSON.
+		if _, err := json.Marshal(s.Args); err != nil {
+			t.Errorf("%s: the arguments do not encode: %v", s.ID, err)
+		}
+	}
+}
+
+// TestEveryScenarioHasASet checks that each scenario's recorded set is a
+// set the replay server can serve.
+func TestEveryScenarioHasASet(t *testing.T) {
+	for _, s := range scenarios.All() {
+		t.Run(s.ID, func(t *testing.T) {
+			set, err := scenarios.Set(s.ID)
+			if err != nil {
+				t.Fatalf("Set: %v", err)
+			}
+			srv := spanshtest.New(t, set, spanshtest.Options{})
+			if srv.RecordedAt().IsZero() {
+				t.Error("the set has no recording time")
+			}
+		})
+	}
+}
+
+func TestSetOfAnUnknownID(t *testing.T) {
+	for _, id := range []string{"X9", "", "../S1"} {
+		if _, err := scenarios.Set(id); err == nil {
+			t.Errorf("Set(%q) gave no error", id)
+		}
+	}
+}
+
+// row returns a copy of base with the changes applied; a nil value removes
+// the key.
+func row(base map[string]any, changes map[string]any) map[string]any {
+	r := maps.Clone(base)
+	for k, v := range changes {
+		if v == nil {
+			delete(r, k)
+		} else {
+			r[k] = v
+		}
+	}
+	return r
+}
+
+func result(rows ...map[string]any) map[string]any {
+	list := make([]any, len(rows))
+	for i, r := range rows {
+		list[i] = r
+	}
+	return map[string]any{"stations": list}
+}
+
+func bodies(rows ...map[string]any) map[string]any {
+	return map[string]any{"bodies": result(rows...)["stations"]}
+}
+
+func systems(rows ...map[string]any) map[string]any {
+	return map[string]any{"systems": result(rows...)["stations"]}
+}
+
+// TestChecks checks each scenario's Check against answers that are right
+// and answers that each break one rule. Rows are built as the JSON of a
+// result decodes: numbers are float64 and lists are []any.
+func TestChecks(t *testing.T) {
+	s1 := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
+	s2 := map[string]any{"name": "A", "technology_broker": "guardian", "distance_ly": 99.99, "planetary": false, "arrival_ls": 2000.0}
+	s3 := map[string]any{"name": "A", "services": []any{"dock", "interstellar_factors"}, "kind": "station", "distance_ly": 3.0}
+	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
+	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
+	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
+	python := map[string]any{"name": "Python MkII", "price_cr": 67527360.0}
+	p1 := map[string]any{"name": "A", "ships": []any{python}, "shipyard_age_days": 30.0, "distance_ly": 0.0}
+	fsd := func(class float64, rating string) map[string]any {
+		return map[string]any{"name": "Frame Shift Drive", "class": class, "rating": rating, "price_cr": 5103953.0}
+	}
+	p2 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "outfitting_age_days": 30.0, "distance_ly": 5.97}
+	scoop := map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}
+	life := map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}
+	p3 := map[string]any{"name": "A", "modules": []any{scoop, life}, "largest_pad": "large", "distance_ly": 4.38}
+	// market returns a result whose own commodity is the one given; nil leaves it out.
+	market := func(commodity any, rows ...map[string]any) map[string]any {
+		r := result(rows...)
+		if commodity != nil {
+			r["commodity"] = commodity
+		}
+		return r
+	}
+
+	share := func(name string, percent any) map[string]any { return map[string]any{"name": name, "percent": percent} }
+	b1 := map[string]any{"name": "A", "landable": true, "distance_ly": 4.38, "materials": []any{share("Polonium", 1.0)}}
+	signal := func(kind string, count any) map[string]any { return map[string]any{"kind": kind, "count": count} }
+	b2 := map[string]any{"name": "A", "distance_ly": 100.0, "signals": []any{signal("geological", 5.0), signal("biological", 3.0)}}
+	ring := func(hotspots ...any) map[string]any {
+		return map[string]any{"name": "A Ring", "type": "metallic", "hotspots": hotspots}
+	}
+	hotspot := func(mineral string, count any) map[string]any {
+		return map[string]any{"mineral": mineral, "count": count}
+	}
+	b3 := map[string]any{"name": "A", "distance_ly": 5.0, "rings": []any{ring(hotspot("Platinum", 2.0), hotspot("Painite", 1.0))}}
+
+	faction := func(state string, active ...any) map[string]any {
+		f := map[string]any{"name": "F", "state": state, "influence_percent": 20.0}
+		if active != nil {
+			f["active_states"] = active
+		}
+		return f
+	}
+	y1 := map[string]any{"name": "A", "distance_ly": 4.38, "factions": []any{faction("None"), faction("Boom", "Boom")}}
+	y2 := map[string]any{"name": "A", "distance_ly": 49.99, "allegiance": "empire", "security": "high"}
+	y3 := map[string]any{"name": "A", "distance_ly": 40.0, "controlling_power": "Jerome Archer", "power_state": "stronghold"}
+
+	cases := []struct {
+		id     string
+		name   string
+		result map[string]any
+		ok     bool
+	}{
+		{"S1", "right", result(s1, row(s1, map[string]any{"distance_ly": 2.0})), true},
+		{"S1", "empty", result(), true},
+		{"S1", "no_stations_list", map[string]any{}, false},
+		{"S1", "stations_not_a_list", map[string]any{"stations": "none"}, false},
+		{"S1", "row_not_an_object", map[string]any{"stations": []any{"x"}}, false},
+		{"S1", "other_trader", result(row(s1, map[string]any{"material_trader": "encoded"})), false},
+		{"S1", "no_trader", result(row(s1, map[string]any{"material_trader": nil})), false},
+		{"S1", "medium_pad", result(row(s1, map[string]any{"largest_pad": "medium"})), false},
+		{"S1", "settlement", result(row(s1, map[string]any{"kind": "settlement"})), false},
+		{"S1", "out_of_order", result(s1, row(s1, map[string]any{"distance_ly": 1.0})), false},
+		{"S1", "distance_not_a_number", result(s1, row(s1, map[string]any{"distance_ly": "2"})), false},
+		{"S1", "no_distance", result(s1, row(s1, map[string]any{"distance_ly": nil})), false},
+
+		{"S2", "right", result(s2, row(s2, map[string]any{"distance_ly": 5.0})), true},
+		{"S2", "other_broker", result(row(s2, map[string]any{"technology_broker": "human"})), false},
+		{"S2", "too_far", result(row(s2, map[string]any{"distance_ly": 100.01})), false},
+		{"S2", "planetary", result(row(s2, map[string]any{"planetary": true})), false},
+		{"S2", "arrival_too_far", result(row(s2, map[string]any{"arrival_ls": 2001.0})), false},
+		{"S2", "no_arrival", result(row(s2, map[string]any{"arrival_ls": nil})), false},
+
+		{"S3", "right", result(s3, row(s3, map[string]any{"distance_ly": 4.0})), true},
+		{"S3", "no_interstellar_factors", result(row(s3, map[string]any{"services": []any{"dock"}})), false},
+		{"S3", "no_services_list", result(row(s3, map[string]any{"services": nil})), false},
+		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
+		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},
+		{"S3", "out_of_order", result(s3, row(s3, map[string]any{"distance_ly": 2.0})), false},
+
+		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
+		{"M1", "empty", market("Tritium"), true},
+		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
+		{"M1", "no_commodity", market(nil, m1), false},
+		{"M1", "too_little_stock", market("Tritium", row(m1, map[string]any{"quantity": 999.0})), false},
+		{"M1", "too_far", market("Tritium", row(m1, map[string]any{"distance_ly": 50.01})), false},
+		{"M1", "too_old", market("Tritium", row(m1, map[string]any{"market_age_hours": 73.0})), false},
+		{"M1", "settlement", market("Tritium", row(m1, map[string]any{"kind": "settlement"})), false},
+		{"M1", "dearer_first", market("Tritium", m1, row(m1, map[string]any{"price_cr": 46999.0})), false},
+		{"M1", "no_price", market("Tritium", m1, row(m1, map[string]any{"price_cr": nil})), false},
+
+		{"M2", "right", market("Platinum", m2, row(m2, map[string]any{"price_cr": 300000.0}), row(m2, map[string]any{"price_cr": 290000.0})), true},
+		{"M2", "other_commodity", market("Platinum Alloy", m2), false},
+		{"M2", "too_little_demand", market("Platinum", row(m2, map[string]any{"quantity": 499.0})), false},
+		{"M2", "too_far", market("Platinum", row(m2, map[string]any{"distance_ly": 100.5})), false},
+		{"M2", "medium_pad", market("Platinum", row(m2, map[string]any{"largest_pad": "medium"})), false},
+		{"M2", "worse_paying_first", market("Platinum", m2, row(m2, map[string]any{"price_cr": 300001.0})), false},
+
+		{"M3", "right", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 7.0})), true},
+		{"M3", "empty", market("Agronomic Treatment"), true},
+		{"M3", "too_little_stock", market("Agronomic Treatment", row(m3, map[string]any{"quantity": 199.0})), false},
+		{"M3", "too_old", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": 25.0})), false},
+		{"M3", "no_age", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": nil})), false},
+		{"M3", "out_of_order", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 1.0})), false},
+
+		{"P1", "right", result(p1, row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python MkII"}}, "distance_ly": 4.0})), true},
+		{"P1", "empty", result(), true},
+		{"P1", "plain_python", result(row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python", "price_cr": 56978180.0}}})), false},
+		{"P1", "no_ships_list", result(row(p1, map[string]any{"ships": nil})), false},
+		{"P1", "ships_not_a_list", result(row(p1, map[string]any{"ships": "Python MkII"})), false},
+		{"P1", "ship_not_an_object", result(row(p1, map[string]any{"ships": []any{"Python MkII"}})), false},
+		{"P1", "too_old", result(row(p1, map[string]any{"shipyard_age_days": 31.0})), false},
+		{"P1", "no_age", result(row(p1, map[string]any{"shipyard_age_days": nil})), false},
+		{"P1", "out_of_order", result(row(p1, map[string]any{"distance_ly": 1.0}), p1), false},
+
+		{"P2", "right", result(p2, row(p2, map[string]any{"modules": []any{fsd(4, "A"), fsd(5, "A")}, "distance_ly": 6.98})), true},
+		{"P2", "other_class", result(row(p2, map[string]any{"modules": []any{fsd(6, "A")}})), false},
+		{"P2", "other_rating", result(row(p2, map[string]any{"modules": []any{fsd(5, "B")}})), false},
+		{"P2", "class_and_rating_on_different_offers", result(row(p2, map[string]any{"modules": []any{fsd(5, "B"), fsd(4, "A")}})), false},
+		{"P2", "other_module", result(row(p2, map[string]any{"modules": []any{map[string]any{"name": "Fuel Scoop", "class": 5.0, "rating": "A"}}})), false},
+		{"P2", "class_as_text", result(row(p2, map[string]any{"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": "5", "rating": "A"}}})), false},
+		{"P2", "too_old", result(row(p2, map[string]any{"outfitting_age_days": 31.0})), false},
+		{"P2", "out_of_order", result(row(p2, map[string]any{"distance_ly": 7.0}), p2), false},
+
+		{"P3", "right", result(p3, row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A", "price_cr": 1.0}}})), true},
+		{"P3", "no_life_support", result(row(p3, map[string]any{"modules": []any{scoop}})), false},
+		{"P3", "no_fuel_scoop", result(row(p3, map[string]any{"modules": []any{life}})), false},
+		{"P3", "scoop_of_other_rating", result(row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "B"}}})), false},
+		{"P3", "medium_pad", result(row(p3, map[string]any{"largest_pad": "medium"})), false},
+
+		{"B1", "right", bodies(b1, row(b1, map[string]any{"distance_ly": 49.99, "materials": []any{share("Iron", 30.0), share("Polonium", 1.5)}})), true},
+		{"B1", "empty", bodies(), true},
+		{"B1", "no_bodies_list", map[string]any{}, false},
+		{"B1", "rows_under_stations", result(b1), false},
+		{"B1", "not_landable", bodies(row(b1, map[string]any{"landable": false})), false},
+		{"B1", "no_landable", bodies(row(b1, map[string]any{"landable": nil})), false},
+		{"B1", "too_far", bodies(row(b1, map[string]any{"distance_ly": 50.01})), false},
+		{"B1", "no_materials", bodies(row(b1, map[string]any{"materials": nil})), false},
+		{"B1", "empty_materials", bodies(row(b1, map[string]any{"materials": []any{}})), false},
+		{"B1", "other_material", bodies(row(b1, map[string]any{"materials": []any{share("Tin", 2.0)}})), false},
+		{"B1", "too_little_polonium", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", 0.99)}})), false},
+		{"B1", "share_on_another_entry", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", 0.5), share("Tin", 2.0)}})), false},
+		{"B1", "share_as_text", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", "1.5")}})), false},
+		{"B1", "out_of_order", bodies(row(b1, map[string]any{"distance_ly": 5.0}), b1), false},
+
+		{"B2", "right", bodies(b2, row(b2, map[string]any{"distance_ly": 6.0, "signals": []any{signal("biological", 12.0)}})), true},
+		{"B2", "empty", bodies(), true},
+		{"B2", "too_far", bodies(row(b2, map[string]any{"distance_ly": 100.01})), false},
+		{"B2", "too_few", bodies(row(b2, map[string]any{"signals": []any{signal("biological", 2.0)}})), false},
+		{"B2", "count_on_another_kind", bodies(row(b2, map[string]any{"signals": []any{signal("biological", 1.0), signal("geological", 5.0)}})), false},
+		{"B2", "no_signals", bodies(row(b2, map[string]any{"signals": nil})), false},
+		{"B2", "signal_not_an_object", bodies(row(b2, map[string]any{"signals": []any{"biological"}})), false},
+
+		{"B3", "right", bodies(b3, row(b3, map[string]any{"distance_ly": 6.0})), true},
+		{"B3", "in_the_second_ring", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Platinum", 2.0)), ring(hotspot("Painite", 4.0))}})), true},
+		{"B3", "empty", bodies(), true},
+		{"B3", "no_rings", bodies(row(b3, map[string]any{"rings": nil})), false},
+		{"B3", "no_painite", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Platinum", 2.0))}})), false},
+		{"B3", "no_hotspots", bodies(row(b3, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "icy"}}})), false},
+		{"B3", "hotspots_not_a_list", bodies(row(b3, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "hotspots": "Painite"}}})), false},
+		{"B3", "no_painite_count", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Painite", 0.0))}})), false},
+		{"B3", "out_of_order", bodies(row(b3, map[string]any{"distance_ly": 7.0}), b3), false},
+
+		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
+		{"Y1", "empty", systems(), true},
+		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
+		{"Y1", "active_state_only", systems(row(y1, map[string]any{"factions": []any{faction("War", "War", "Boom")}})), true},
+		{"Y1", "no_systems_list", map[string]any{}, false},
+		{"Y1", "rows_under_bodies", bodies(y1), false},
+		{"Y1", "too_far", systems(row(y1, map[string]any{"distance_ly": 30.01})), false},
+		{"Y1", "no_faction_in_boom", systems(row(y1, map[string]any{"factions": []any{faction("None"), faction("War", "War")}})), false},
+		{"Y1", "other_states_only", systems(row(y1, map[string]any{"factions": []any{faction("Bust", "Bust", "Election")}})), false},
+		{"Y1", "no_factions", systems(row(y1, map[string]any{"factions": nil})), false},
+		{"Y1", "empty_factions", systems(row(y1, map[string]any{"factions": []any{}})), false},
+		{"Y1", "active_states_not_a_list", systems(row(y1, map[string]any{"factions": []any{
+			map[string]any{"name": "F", "state": "War", "active_states": "Boom"},
+		}})), false},
+		{"Y1", "faction_not_an_object", systems(row(y1, map[string]any{"factions": []any{"Boom"}})), false},
+		{"Y1", "out_of_order", systems(row(y1, map[string]any{"distance_ly": 5.0}), y1), false},
+
+		{"Y2", "right", systems(y2, row(y2, map[string]any{"distance_ly": 3.0})), true},
+		{"Y2", "empty", systems(), true},
+		{"Y2", "federation", systems(row(y2, map[string]any{"allegiance": "federation"})), false},
+		{"Y2", "no_allegiance", systems(row(y2, map[string]any{"allegiance": nil})), false},
+		{"Y2", "medium_security", systems(row(y2, map[string]any{"security": "medium"})), false},
+		{"Y2", "no_security", systems(row(y2, map[string]any{"security": nil})), false},
+		{"Y2", "too_far", systems(row(y2, map[string]any{"distance_ly": 50.01})), false},
+		{"Y2", "spansh_spelling", systems(row(y2, map[string]any{"allegiance": "Empire"})), false},
+
+		{"Y3", "right", systems(y3, row(y3, map[string]any{"distance_ly": 5.0})), true},
+		{"Y3", "empty", systems(), true},
+		{"Y3", "other_power", systems(row(y3, map[string]any{"controlling_power": "Li Yong-Rui"})), false},
+		{"Y3", "no_controlling_power", systems(row(y3, map[string]any{"controlling_power": nil})), false},
+		{"Y3", "too_far", systems(row(y3, map[string]any{"distance_ly": 40.01})), false},
+		{"Y3", "no_distance", systems(row(y3, map[string]any{"distance_ly": nil})), false},
+	}
+	for _, c := range cases {
+		t.Run(c.id+"/"+c.name, func(t *testing.T) {
+			err := byID(t, c.id).Check(c.result)
+			if c.ok && err != nil {
+				t.Errorf("Check rejected a right answer: %v", err)
+			}
+			if !c.ok && err == nil {
+				t.Error("Check accepted a wrong answer")
+			}
+		})
+	}
+}

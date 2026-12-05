@@ -1,0 +1,52 @@
+{
+  "count": 0,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      },
+      "materials": [
+        {
+          "comparison": "<=>",
+          "name": "Polonium",
+          "share": [
+            1.5,
+            100
+          ]
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E5741102-F059-11F1-8FE3-FF393B12C705",
+  "size": 3
+}

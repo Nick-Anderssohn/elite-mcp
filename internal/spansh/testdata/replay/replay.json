@@ -1,0 +1,301 @@
+{
+  "recorded_at": "2026-12-04T23:25:00Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 23:24 and 23:26 UTC, then trimmed: at most three records per answer, and each station row keeps only the fields this package reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at). One station name a player chose was replaced with 'Example Outpost'. No fleet carrier record is in the set. requests/stations holds the golden bodies the adapter builds. requests/raw holds bodies sent by hand to record the negative cases; the adapter never builds them: services_wrong_shape gave responses/stations/services_filter_ignored.json, unknown_sort gave responses/stations/unknown_sort_unordered.json, mega_ships gave responses/stations/no_pad_counts.json, and unknown_reference gave responses/errors/invalid_request.json (HTTP 400). Files edited or written by hand: responses/stations/large_market_id.json is raw_trader.json with the first row's market_id and id edited to 18446744073709551557, above 2^53, because real station ids are smaller; responses/stations/no_results_key.json is empty_results.json with its results key removed by hand, the shape the reference project reported for an empty result; each responses/field_values/*_without_*.json is the recorded list with the one value its name says removed by hand. The commodity list, responses/field_values/market.json, was recorded at 00:53 UTC on 2026-12-05 and trimmed: its values (411 names) are complete, and its min_max keeps only the entry for Tritium. The market searches were recorded at 00:57 UTC on 2026-12-05, each body built by the adapter from the query search.Service gave it on the real clock, so the window in each golden body is the one sent. recorded_at was left at 23:25 on 2026-12-04, which the replay tests use as their clock: every row of the three market answers has its market_updated_at at least an hour inside the window cut from it, 2026-12-01T23:25:00Z to 2026-12-05T23:25:00Z (the oldest is 2026-12-03T02:22:48Z). Each market row is trimmed like the others and its market list is cut to the commodity searched for and two other entries. Two station names that players chose, in a colonised system of the sell_gold answer, were replaced with 'Example Starport' and 'Example Fortress'. requests/raw/market_without_window.json is the buy_tritium body with its market_updated_at filter removed; it gave responses/stations/market_window_ignored.json, whose rows are months old, the answer Spansh gives when the window is missing. buy_tritium_by_distance's answer is out of price order, and stands for a price sort Spansh ignored. The ship and module set was recorded at 02:01 UTC on 2026-12-05, each search body built by the adapter from the query search.Service gave it on the real clock, so the shipyard_updated_at or outfitting_updated_at window in each golden body is the one sent: responses/field_values/ships.json and modules.json are whole; responses/system_lookup/shinrarta_dezhra.json is the lookup of the searches' reference system; requests/stations/anaconda, anaconda_and_python, fsd_5a, fuel_scoop_6a_and_life_support_5d and python_mk_ii_and_fsd_5a are the golden bodies, and responses/stations/ holds their answers under the same names. recorded_at was left at 23:25 on 2026-12-04 for these too: every shipyard_updated_at of a ship answer and every outfitting_updated_at of a module answer lies at least an hour inside the 30-day window cut from it, 2026-11-04T23:25:00Z to 2026-12-05T23:25:00Z (the oldest is 2026-11-27T19:37:32Z, the newest 2026-12-05T01:27:13Z). Each row of these answers is trimmed to the fields this package reads plus a few (id, system_id64, large_pads, primary_economy, has_shipyard, has_outfitting); its market is removed, as these searches do not read it; its ships are cut to the first two entries and any Anaconda, Python or Python MkII; and its modules, which ran to over a thousand entries, are cut to the entries with a name the search asked for and its class or its rating, plus the first three entries (armour, one with no price), the first other entry with no price and the first weapon. No station name in these answers was chosen by a player. requests/raw/modules_name_only.json is the fuel_scoop_6a_and_life_support_5d body with class and rating removed from both module entries; it gave responses/stations/modules_class_and_rating_ignored.json, trimmed as if its search had asked for the 6A Fuel Scoop and the 5D Life Support: its second row sells a 6B and a 6D Fuel Scoop and A-rated Fuel Scoops in other classes, and no 6A. responses/field_values/modules_without_class_5.json and modules_without_rating_a.json are the modules list with the class 5 or the rating A removed by hand. The body set was recorded at 03:09 to 03:15 UTC on 2026-12-05. responses/body_field_values/ holds the five bodies value lists, whole and as sent. requests/bodies holds the golden bodies the adapter builds, and responses/bodies their answers under the same names. Each body row is trimmed to the fields this package reads plus a few (id, body_id, system_id64, signal_count, signals_updated_at, and each ring's and belt's other keys); the rest, including the stations a row embeds and is_main_star, which Spansh sends as null on a planet, is removed. No body name in these answers was chosen by a player. The rows' updated_at times are later than recorded_at; a body search has no freshness window, so nothing reads them against the clock. polonium_1_5 is the Polonium search with a minimum share of 1.5%, which has no match. requests/raw/materials_misnamed.json is the polonium_landable body with its materials filter sent under the unknown key material; Spansh ignored it and gave responses/bodies/materials_filter_ignored.json, landable bodies with no Polonium. (The same entry sent as an object instead of a list was not ignored: it gave the four rows of polonium_landable, and is not kept.) responses/body_field_values/signals_without_biological.json and rings_without_metal_rich.json are the recorded lists with the one value their names say removed by hand. The system set was recorded at 04:10 to 04:13 UTC on 2026-12-05. responses/system_field_values/ holds the five systems value lists, whole and as sent; today's security list holds one junk value, $GALAXY_MAP_SECURITY_low_criminal;, where the research of 2026-12-04 saw two. responses/system_lookup/achenar.json is the lookup of the Empire search's reference system, cut to three results. requests/systems holds the golden bodies the adapter builds, and responses/system_search their answers under the same names. Each system row is trimmed to the fields this package reads plus a few (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations a row embeds, is removed, except that the first row of boom.json keeps its first body whole and its first station with each of its lists cut to two entries, so the tests show that both are skipped. Faction names are the game's own minor factions, as Spansh lists them; no station or body name a player chose is kept. thargoid_within_50 has no match. requests/raw holds the system bodies sent by hand: allegiance_misnamed.json is the empire_high body, with a page of 10, its allegiance filter sent under the unknown key allegiances; Spansh ignored it and gave responses/system_search/allegiance_filter_ignored.json, which keeps the first, second and seventh of the 10 rows; the seventh is an Independent system. A system search has no freshness window, so nothing reads its times against the clock. junk_security.json asks for the junk security value and gave junk_security.json, both systems that hold it. unoccupied.json asks for the Power state Unoccupied within 50 ly of Sol and gave unoccupied.json, whose systems have power and power_state but no controlling_power. population_zero.json asks for a population of 0 within 10 ly of Sol and gave empty_system.json, the junk system Test, which has no allegiance, government, security, economy, factions or Powerplay keys. responses/system_field_values/*_without_*.json are the recorded lists with the one value their names say removed by hand.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup/sol.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Shinrarta%20Dezhra",
+      "answers": [{"file": "responses/system_lookup/shinrarta_dezhra.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Achenar",
+      "answers": [{"file": "responses/system_lookup/achenar.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/field_values/type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/services",
+      "answers": [{"file": "responses/field_values/services.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/material_trader",
+      "answers": [{"file": "responses/field_values/material_trader.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/technology_broker",
+      "answers": [{"file": "responses/field_values/technology_broker.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/field_values/market.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/ships",
+      "answers": [{"file": "responses/field_values/ships.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/modules",
+      "answers": [{"file": "responses/field_values/modules.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/raw_trader.json",
+      "answers": [{"file": "responses/stations/raw_trader.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/raw_trader_page_1.json",
+      "answers": [{"file": "responses/stations/raw_trader_page_1.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/guardian_broker.json",
+      "answers": [{"file": "responses/stations/guardian_broker.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/interstellar_factors.json",
+      "answers": [{"file": "responses/stations/interstellar_factors.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/two_services.json",
+      "answers": [{"file": "responses/stations/two_services.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/orbital_arrival.json",
+      "answers": [{"file": "responses/stations/orbital_arrival.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/fleet_carriers.json",
+      "answers": [{"file": "responses/stations/fleet_carriers.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/guardian_broker_within_5.json",
+      "answers": [{"file": "responses/stations/empty_results.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/within_200.json",
+      "answers": [{"file": "responses/stations/capped_count.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/buy_tritium.json",
+      "answers": [{"file": "responses/stations/buy_tritium.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/buy_tritium_by_distance.json",
+      "answers": [{"file": "responses/stations/buy_tritium_by_distance.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/sell_gold.json",
+      "answers": [{"file": "responses/stations/sell_gold.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/anaconda.json",
+      "answers": [{"file": "responses/stations/anaconda.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/anaconda_and_python.json",
+      "answers": [{"file": "responses/stations/anaconda_and_python.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/fsd_5a.json",
+      "answers": [{"file": "responses/stations/fsd_5a.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/fuel_scoop_6a_and_life_support_5d.json",
+      "answers": [{"file": "responses/stations/fuel_scoop_6a_and_life_support_5d.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations/python_mk_ii_and_fsd_5a.json",
+      "answers": [{"file": "responses/stations/python_mk_ii_and_fsd_5a.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/materials",
+      "answers": [{"file": "responses/body_field_values/materials.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/signals",
+      "answers": [{"file": "responses/body_field_values/signals.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/ring_signals",
+      "answers": [{"file": "responses/body_field_values/ring_signals.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/rings",
+      "answers": [{"file": "responses/body_field_values/rings.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/subtype",
+      "answers": [{"file": "responses/body_field_values/subtype.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/polonium_landable.json",
+      "answers": [{"file": "responses/bodies/polonium_landable.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/biological_signals.json",
+      "answers": [{"file": "responses/bodies/biological_signals.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/painite_hotspots.json",
+      "answers": [{"file": "responses/bodies/painite_hotspots.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/metal_rich_rings.json",
+      "answers": [{"file": "responses/bodies/metal_rich_rings.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/earth_like_world.json",
+      "answers": [{"file": "responses/bodies/earth_like_world.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/polonium_and_tungsten.json",
+      "answers": [{"file": "responses/bodies/polonium_and_tungsten.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/gravity_limit.json",
+      "answers": [{"file": "responses/bodies/gravity_limit.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/arrival_limit.json",
+      "answers": [{"file": "responses/bodies/arrival_limit.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies/polonium_1_5.json",
+      "answers": [{"file": "responses/bodies/polonium_1_5.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/allegiance",
+      "answers": [{"file": "responses/system_field_values/allegiance.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/security",
+      "answers": [{"file": "responses/system_field_values/security.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/power_state",
+      "answers": [{"file": "responses/system_field_values/power_state.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/controlling_power",
+      "answers": [{"file": "responses/system_field_values/controlling_power.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/minor_faction_presences",
+      "answers": [{"file": "responses/system_field_values/minor_faction_presences.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/boom.json",
+      "answers": [{"file": "responses/system_search/boom.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/empire_high.json",
+      "answers": [{"file": "responses/system_search/empire_high.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/jerome_archer.json",
+      "answers": [{"file": "responses/system_search/jerome_archer.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/jerome_archer_stronghold.json",
+      "answers": [{"file": "responses/system_search/jerome_archer_stronghold.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/population_1_billion.json",
+      "answers": [{"file": "responses/system_search/population_1_billion.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems/thargoid_within_50.json",
+      "answers": [{"file": "responses/system_search/thargoid_within_50.json"}]
+    }
+  ]
+}

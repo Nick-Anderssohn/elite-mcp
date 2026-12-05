@@ -1,0 +1,111 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 4576,
+      "distance_ly": 4.38,
+      "gravity_g": 1.47,
+      "landable": true,
+      "materials": [
+        {
+          "name": "Polonium",
+          "percent": 1.02
+        }
+      ],
+      "name": "Alpha Centauri B 1",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 15,
+          "kind": "human"
+        },
+        {
+          "count": 1,
+          "kind": "other"
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "system": "Alpha Centauri",
+      "type": "Planet",
+      "updated_at": "2026-12-04T18:56:40Z"
+    },
+    {
+      "age_days": 6,
+      "arrival_ls": 99,
+      "distance_ly": 19.34,
+      "gravity_g": 0.85,
+      "landable": true,
+      "materials": [
+        {
+          "name": "Polonium",
+          "percent": 1.07
+        }
+      ],
+      "name": "36 Ophiuchi B 1",
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "system": "36 Ophiuchi",
+      "type": "Planet",
+      "updated_at": "2026-11-28T10:01:55Z"
+    },
+    {
+      "age_days": 1,
+      "arrival_ls": 1648,
+      "distance_ly": 28.98,
+      "gravity_g": 1.21,
+      "landable": true,
+      "materials": [
+        {
+          "name": "Polonium",
+          "percent": 1.09
+        }
+      ],
+      "name": "Xi Ursae Majoris B 1",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 3,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Metal-rich body",
+      "system": "Xi Ursae Majoris",
+      "type": "Planet",
+      "updated_at": "2026-12-03T17:08:05Z"
+    },
+    {
+      "age_days": 4,
+      "arrival_ls": 373,
+      "distance_ly": 42.83,
+      "gravity_g": 0.59,
+      "landable": true,
+      "materials": [
+        {
+          "name": "Polonium",
+          "percent": 1.01
+        }
+      ],
+      "name": "Capella A 1",
+      "subtype": "Metal-rich body",
+      "system": "Capella",
+      "type": "Planet",
+      "updated_at": "2026-12-01T02:15:41Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 4,
+  "total_is_capped": false
+}

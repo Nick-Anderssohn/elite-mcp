@@ -1,0 +1,209 @@
+package searchtools
+
+import (
+	"fmt"
+	"maps"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// This file holds what every search tool shares, whatever kind of thing it
+// searches for: the reference system and the distance limit, the paging
+// arguments, and the computing and wording of the page envelope of an
+// answer. The station tools add their own shared parts in shared.go.
+
+// originArgs are the arguments that place a search: the system distances are
+// measured from, and how far from it to look.
+type originArgs struct {
+	ReferenceSystem string  `json:"reference_system" jsonschema:"The star system to measure distance from, by its exact name, for example Sol."`
+	MaxDistanceLY   float64 `json:"max_distance_ly,omitempty" jsonschema:"Greatest distance from the reference system, in light years. No limit when absent."`
+}
+
+// originArgFields maps each query field originArgs sets, by its Go name, to
+// the property that sets it, for error wording.
+var originArgFields = map[string]string{
+	"ReferenceSystem": "reference_system",
+	"MaxDistanceLY":   "max_distance_ly",
+}
+
+// originArgProps returns the schema refinements of originArgs.
+func originArgProps() map[string]toolkit.Prop {
+	return map[string]toolkit.Prop{
+		"max_distance_ly": {ExclusiveMin: &floorAboveZero},
+	}
+}
+
+// widen returns what to change in the distance limit to widen a search that
+// found nothing.
+func (a originArgs) widen() []string {
+	if a.MaxDistanceLY > 0 {
+		return []string{"raise max_distance_ly or leave it out"}
+	}
+	return nil
+}
+
+// pageArgs are the arguments that page through the results.
+type pageArgs struct {
+	Limit int `json:"limit,omitempty" jsonschema:"Most rows on one page."`
+	Page  int `json:"page,omitempty" jsonschema:"Which page of results, from 0."`
+}
+
+// pageArgFields maps each query field pageArgs sets, by its Go name, to the
+// property that sets it, for error wording.
+var pageArgFields = map[string]string{
+	"Limit": "limit",
+	"Page":  "page",
+}
+
+// pageArgProps returns the schema refinements of pageArgs. The limits and
+// the default come from package search; the default page is the zero page
+// every query starts from.
+func pageArgProps() map[string]toolkit.Prop {
+	maxLimit := float64(search.MaxLimit)
+	return map[string]toolkit.Prop{
+		"limit": {Min: &floorLimit, Max: &maxLimit, Default: search.DefaultLimit},
+		"page":  {Min: &floorPage, Default: search.StationQuery{}.Page},
+	}
+}
+
+// The floors of the shared numeric properties. Each is a bound the domain's
+// Normalize already implies (it rejects negatives and reads 0 as "no limit"
+// or "the default"), so the schema and the domain cannot disagree.
+var (
+	floorAboveZero = 0.0 // an exclusive floor: a distance above 0
+	floorLimit     = 1.0
+	floorPage      = 0.0
+)
+
+// searchKind names what a search finds, for the wording of the envelope.
+type searchKind struct {
+	one, many string // "station" and "stations"
+	// emptyNote is said after "No <one> matched" when a search finds
+	// nothing, before how to widen it; "" for nothing.
+	emptyNote string
+}
+
+// pageFacts is what the envelope needs to know of a page, whatever its rows
+// are.
+type pageFacts struct {
+	reference     string // the canonical name of the reference system
+	total         int
+	totalIsCapped bool
+	page, limit   int
+	rows          int // how many rows the page holds
+}
+
+// pageNav is the part of the envelope that is worded the same for every
+// kind of search: everything but the total, whose description names what
+// matched.
+type pageNav struct {
+	TotalIsCapped bool   `json:"total_is_capped" jsonschema:"True when Spansh stopped counting; total is then a lower bound."`
+	Page          int    `json:"page" jsonschema:"This page, from 0."`
+	NextPage      *int   `json:"next_page,omitempty" jsonschema:"The page to ask for next. Absent when there are no more results."`
+	Hint          string `json:"hint,omitempty" jsonschema:"Advice on the answer, for example how to widen a search that found nothing."`
+	DataSource    string `json:"data_source" jsonschema:"Where the data comes from."`
+}
+
+// nav describes the page f for a search of kind k. widen is what the tool
+// suggests to widen the search, used only when the page has no rows.
+func (f pageFacts) nav(k searchKind, widen []string) pageNav {
+	nav := pageNav{
+		TotalIsCapped: f.totalIsCapped,
+		Page:          f.page,
+		DataSource:    dataSource,
+	}
+	if f.hasMore() {
+		next := f.page + 1
+		nav.NextPage = &next
+	}
+	if f.rows == 0 {
+		nav.Hint = f.emptyHint(k, widen)
+	}
+	return nav
+}
+
+// hasMore reports whether a page after f holds results. When Spansh stopped
+// counting, a full page may be followed by more even where the total says
+// not.
+func (f pageFacts) hasMore() bool {
+	if f.limit <= 0 || f.rows == 0 {
+		return false
+	}
+	end := (f.page + 1) * f.limit
+	return end < f.total || (f.totalIsCapped && f.rows == f.limit)
+}
+
+// emptyHint says what to do about a page with no rows: go back when the page
+// is past the end, otherwise how to widen the search.
+func (f pageFacts) emptyHint(k searchKind, widen []string) string {
+	if f.total > 0 && f.limit > 0 {
+		last := (f.total - 1) / f.limit
+		return fmt.Sprintf("Page %d is past the end: %d %s matched, on pages 0 to %d. Ask for an earlier page.", f.page, f.total, k.many, last)
+	}
+	msg := fmt.Sprintf("No %s matched this search from %s.", k.one, f.reference)
+	if k.emptyNote != "" {
+		msg += " " + k.emptyNote
+	}
+	if len(widen) == 0 {
+		return msg + " The search has no filter left to widen."
+	}
+	return msg + " To widen it: " + strings.Join(widen, "; ") + "."
+}
+
+// narrows reports whether asked, values from the closed set all, rules any
+// value of the set out: it names at least one value and not every one. A
+// repeat counts once, as the domain drops repeats, so naming one value
+// several times still narrows.
+func narrows[T comparable](asked, all []T) bool {
+	distinct := map[T]struct{}{}
+	for _, v := range asked {
+		distinct[v] = struct{}{}
+	}
+	return len(distinct) > 0 && len(distinct) < len(all)
+}
+
+// round2 rounds v to two decimals, as an answer shows a distance.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// with returns a new map holding the entries of each of ms in turn; a later
+// map's entry replaces an earlier one's.
+func with[V any](ms ...map[string]V) map[string]V {
+	out := map[string]V{}
+	for _, m := range ms {
+		maps.Copy(out, m)
+	}
+	return out
+}
+
+// ageHours is the whole hours from updated to now. A time after now, which a
+// clock that runs behind the source's can give, is 0 hours old.
+func ageHours(updated, now time.Time) int64 {
+	return max(0, int64(now.Sub(updated)/time.Hour))
+}
+
+// ageDays is the whole days from updated to now. A time after now is 0 days
+// old.
+func ageDays(updated, now time.Time) int64 {
+	return max(0, int64(now.Sub(updated)/(24*time.Hour)))
+}
+
+// timestamp writes t as an answer does: in UTC, RFC 3339.
+func timestamp(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
+}
+
+// strs returns the values of a closed set as plain strings, for a schema
+// enum.
+func strs[T ~string](vs []T) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = string(v)
+	}
+	return out
+}

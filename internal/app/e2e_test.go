@@ -1,0 +1,522 @@
+package app
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// The paths of the Spansh requests the tests count.
+const (
+	systemsPath    = "/api/search/systems"
+	searchPath     = "/api/stations/search"
+	marketListPath = "/api/stations/field_values/market"
+)
+
+// acceptanceQuestions is the owner's list of questions, relative to this
+// package.
+const acceptanceQuestions = "../../docs/acceptance-questions.md"
+
+// scenarioGolden is the golden output of one scenario, as the in-process
+// server answers it on a clock fixed at the time its set was recorded.
+func scenarioGolden(id string) string {
+	return filepath.Join("testdata", "scenarios", id+".json")
+}
+
+// TestScenarios runs each of the owner's questions through the real server
+// against the Spansh answers recorded for it. Each answer must pass the
+// scenario's Check and match its golden output.
+func TestScenarios(t *testing.T) {
+	for _, sc := range scenarios.All() {
+		t.Run(sc.ID, func(t *testing.T) {
+			set, err := scenarios.Set(sc.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+				cs, _ := connectTo(t, replay(t, set), p)
+				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
+				if err := sc.Check(got); err != nil {
+					t.Errorf("the answer fails the scenario's check: %v", err)
+				}
+				if sc.WantRows && len(sc.Rows(got)) == 0 {
+					t.Error("the answer has no rows, and the recorded data has some")
+				}
+				matchGolden(t, scenarioGolden(sc.ID), p, got)
+			})
+		})
+	}
+}
+
+// TestEveryQuestionHasAScenario checks that every question in
+// docs/acceptance-questions.md for a tool this server offers has a scenario
+// with the same tool and the same words, and that every scenario is in that
+// file.
+func TestEveryQuestionHasAScenario(t *testing.T) {
+	questions := readQuestions(t)
+	offered := map[string]bool{}
+	for _, name := range toolNames(listTools(t, mcptest.Connect(t, newServer(t), mcptest.Newest))) {
+		offered[name] = true
+	}
+	byID := map[string]scenarios.Scenario{}
+	for _, sc := range scenarios.All() {
+		byID[sc.ID] = sc
+	}
+
+	asked := 0
+	for _, q := range questions {
+		if !offered[q.tool] {
+			continue
+		}
+		asked++
+		sc, ok := byID[q.id]
+		if !ok {
+			t.Errorf("question %s for %s has no scenario", q.id, q.tool)
+			continue
+		}
+		if sc.Tool != q.tool {
+			t.Errorf("scenario %s calls %s; its question is under %s", q.id, sc.Tool, q.tool)
+		}
+		if sc.Question != q.text {
+			t.Errorf("scenario %s asks %q; the file asks %q", q.id, sc.Question, q.text)
+		}
+	}
+	if asked == 0 {
+		t.Fatalf("found no question in %s for the tools offered, %v", acceptanceQuestions, offered)
+	}
+
+	inFile := map[string]bool{}
+	for _, q := range questions {
+		inFile[q.id] = true
+	}
+	for _, sc := range scenarios.All() {
+		if !inFile[sc.ID] {
+			t.Errorf("scenario %s is not in %s", sc.ID, acceptanceQuestions)
+		}
+		if !offered[sc.Tool] {
+			t.Errorf("scenario %s calls %s, which the server does not offer", sc.ID, sc.Tool)
+		}
+	}
+}
+
+// TestServerOffersTheFiveTools checks that the server offers exactly the
+// tools docs/acceptance-questions.md has a section for, on both paths.
+func TestServerOffersTheFiveTools(t *testing.T) {
+	var want []string
+	for _, q := range readQuestions(t) {
+		if !slices.Contains(want, q.tool) {
+			want = append(want, q.tool)
+		}
+	}
+	slices.Sort(want)
+	if len(want) != 5 {
+		t.Fatalf("%s names %d tools, want 5: %v", acceptanceQuestions, len(want), want)
+	}
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("the server offers %v, want %v", got, want)
+		}
+	})
+}
+
+type question struct{ tool, id, text string }
+
+var (
+	toolHeading = regexp.MustCompile("^## `([a-z_]+)`$")
+	questionRow = regexp.MustCompile(`^\| *([A-Z][0-9]+) *\| *([^|]*[^| ]) *\|`)
+)
+
+// readQuestions reads every question from the acceptance file, with the tool
+// whose section it is in.
+func readQuestions(t *testing.T) []question {
+	t.Helper()
+	f, err := os.Open(acceptanceQuestions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var (
+		out  []question
+		tool string
+	)
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if m := toolHeading.FindStringSubmatch(line); m != nil {
+			tool = m[1]
+			continue
+		}
+		if strings.HasPrefix(line, "## ") {
+			tool = ""
+			continue
+		}
+		if m := questionRow.FindStringSubmatch(line); m != nil && tool != "" {
+			out = append(out, question{tool: tool, id: m[1], text: m[2]})
+		}
+	}
+	if err := sc.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestZeroResultsEndToEnd checks that a search that finds nothing is a
+// normal answer: an empty list, never null, a hint, and no error.
+func TestZeroResultsEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		cs, _ := connectTo(t, replay(t, appSet()), p)
+		text, got := mcptest.Answer(t, callTool(t, cs, "find_stations", map[string]any{
+			"reference_system":  "Sol",
+			"technology_broker": []string{"guardian"},
+			"max_distance_ly":   5,
+		}))
+		if !strings.Contains(text, `"stations":[]`) {
+			t.Errorf("the answer lacks an empty stations list: %s", text)
+		}
+		if hint, _ := got["hint"].(string); hint == "" {
+			t.Errorf("the answer has no hint: %s", text)
+		}
+		if got["total"] != 0.0 {
+			t.Errorf("total = %v, want 0", got["total"])
+		}
+		if _, ok := got["next_page"]; ok {
+			t.Errorf("the answer has a next_page: %s", text)
+		}
+	})
+}
+
+// TestUnknownSystemEndToEnd checks that a reference system with no exact
+// match is an error result naming the systems Spansh offered, and that no
+// search is sent.
+func TestUnknownSystemEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, _ := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_stations", map[string]any{"reference_system": "Shinrata Dezhra"}))
+		for _, want := range []string{`"Shinrata Dezhra"`, `"Shinrarta Dezhra"`} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %s: %s", want, text)
+			}
+		}
+		if n := srv.RequestsTo(searchPath); n != 0 {
+			t.Errorf("%d station searches were sent, want none", n)
+		}
+	})
+}
+
+// TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list
+// is an error result naming the closest names in Spansh's list, and that no
+// search is sent.
+func TestUnknownCommodityEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_commodity_markets", map[string]any{
+			"reference_system": "Sol",
+			"commodity":        "Tritum",
+			"intent":           "buy",
+		}))
+		want := `No commodity is named "Tritum". The closest names Spansh lists are: "Tritium"`
+		if !strings.HasPrefix(text, want) {
+			t.Errorf("the error does not start %q: %s", want, text)
+		}
+		if !strings.Contains(text, "call again with that name") {
+			t.Errorf("the error does not say to call again with a listed name: %s", text)
+		}
+		if n := srv.RequestsTo(marketListPath); n != 1 {
+			t.Errorf("the commodity list was fetched %d times, want 1", n)
+		}
+		if n := srv.RequestsTo(searchPath); n != 0 {
+			t.Errorf("%d station searches were sent, want none", n)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
+// TestIgnoredFilterEndToEnd serves a recorded answer in which Spansh ignored
+// the services filter. The rows must not reach the model: the call is an
+// error result with no rows, and the breach goes to the log for the owner.
+func TestIgnoredFilterEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_stations", map[string]any{
+			"reference_system": "Sol",
+			"services":         []string{string(search.ServiceInterstellarFactors)},
+			"max_distance_ly":  15,
+			"limit":            3,
+		}))
+		if srv.RequestsTo(searchPath) != 1 {
+			t.Fatalf("%d station searches were sent, want 1", srv.RequestsTo(searchPath))
+		}
+		for _, want := range []string{"does not match the search", "nothing is shown", "server's log"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %q: %s", want, text)
+			}
+		}
+		// A name from the recorded rows.
+		if strings.Contains(text, "Ehrlich City") {
+			t.Errorf("the error shows a row: %s", text)
+		}
+
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 {
+			t.Fatalf("%d tool call log lines, want 1: %v", len(calls), calls)
+		}
+		detail, _ := calls[0]["error"].(string)
+		if calls[0]["level"] != "WARN" || !strings.Contains(detail, "does not offer the service") {
+			t.Errorf("the log line does not carry the breach at warn level: %v", calls[0])
+		}
+	})
+}
+
+// TestNeitherShipsNorModulesEndToEnd checks that a find_ships_and_modules
+// call that names no ship and no module is an error result naming both
+// properties, and that nothing is sent to Spansh: not the system lookup,
+// not a name list, not a search.
+func TestNeitherShipsNorModulesEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_ships_and_modules", map[string]any{
+			"reference_system": "Sol",
+			"large_pad_only":   true,
+		}))
+		for _, want := range []string{"no ship and no module", "ships", "modules", "call again"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %q: %s", want, text)
+			}
+		}
+		if n := srv.Requests(); n != 0 {
+			t.Errorf("%d requests reached Spansh, want none", n)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
+// TestOutageEndToEnd checks that a Spansh that fails, or cannot be reached,
+// gives an error result that says to try again, and no rows.
+func TestOutageEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		for _, c := range []struct {
+			name string
+			fail func(*spanshtest.Server)
+		}{
+			{"status_503", func(srv *spanshtest.Server) {
+				srv.Handle(spanshtest.Route{Method: "GET", Path: systemsPath, Query: "q=Sol", Answers: []spanshtest.Answer{{Status: 503}}})
+			}},
+			{"unreachable", func(srv *spanshtest.Server) { srv.Close() }},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				srv := replay(t, appSet())
+				cs, _ := connectTo(t, srv, p)
+				c.fail(srv)
+				text := errorText(t, callTool(t, cs, "find_stations", map[string]any{"reference_system": "Sol"}))
+				for _, want := range []string{"could not be reached", "Try again"} {
+					if !strings.Contains(text, want) {
+						t.Errorf("the error lacks %q: %s", want, text)
+					}
+				}
+				if n := srv.RequestsTo(searchPath); n != 0 {
+					t.Errorf("%d station searches were sent, want none", n)
+				}
+			})
+		}
+	})
+}
+
+// TestBadArgumentsSendNoRequest checks that arguments outside the tool's
+// schema are rejected, by the SDK and in its own words, before any request
+// reaches Spansh.
+func TestBadArgumentsSendNoRequest(t *testing.T) {
+	market := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	ships := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	module := func(fields map[string]any) []any {
+		m := map[string]any{"name": "Frame Shift Drive"}
+		for k, v := range fields {
+			m[k] = v
+		}
+		return []any{m}
+	}
+	tooMany := func(n int) []any {
+		out := make([]any, n)
+		for i := range out {
+			out[i] = map[string]any{"name": fmt.Sprintf("Module %d", i)}
+		}
+		return out
+	}
+	const shipsTool = "find_ships_and_modules"
+	const bodiesTool = "find_bodies"
+	bodies := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	const systemsTool = "find_systems"
+	systems := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	materials := func(n int, fields map[string]any) []any {
+		out := make([]any, n)
+		for i := range out {
+			m := map[string]any{"name": fmt.Sprintf("Material %d", i)}
+			for k, v := range fields {
+				m[k] = v
+			}
+			out[i] = m
+		}
+		return out
+	}
+	cases := []struct {
+		name string
+		tool string // "" means find_stations
+		args map[string]any
+	}{
+		{"no_reference_system", "", map[string]any{"services": []string{"refuel"}}},
+		{"reference_system_not_a_string", "", map[string]any{"reference_system": 5}},
+		{"unknown_property", "", map[string]any{"reference_system": "Sol", "colour": "red"}},
+		{"unknown_service", "", map[string]any{"reference_system": "Sol", "services": []string{"sauna"}}},
+		{"unknown_material_trader", "", map[string]any{"reference_system": "Sol", "material_trader": []string{"cheese"}}},
+		{"unknown_location", "", map[string]any{"reference_system": "Sol", "location": "moon"}},
+		{"zero_distance", "", map[string]any{"reference_system": "Sol", "max_distance_ly": 0}},
+		{"negative_arrival", "", map[string]any{"reference_system": "Sol", "max_arrival_ls": -1}},
+		{"limit_zero", "", map[string]any{"reference_system": "Sol", "limit": 0}},
+		{"limit_above_max", "", map[string]any{"reference_system": "Sol", "limit": search.MaxLimit + 1}},
+		{"negative_page", "", map[string]any{"reference_system": "Sol", "page": -1}},
+		{"fractional_page", "", map[string]any{"reference_system": "Sol", "page": 1.5}},
+		{"market_no_commodity", "find_commodity_markets", map[string]any{"reference_system": "Sol", "intent": "buy"}},
+		{"market_no_intent", "find_commodity_markets", map[string]any{"reference_system": "Sol", "commodity": "Tritium"}},
+		{"market_unknown_intent", "find_commodity_markets", market(map[string]any{"intent": "trade"})},
+		{"market_min_quantity_zero", "find_commodity_markets", market(map[string]any{"min_quantity": 0})},
+		{"market_max_age_zero", "find_commodity_markets", market(map[string]any{"max_age_days": 0})},
+		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
+		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
+		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
+		{"ships_too_many", shipsTool, ships(map[string]any{"ships": []string{"Anaconda", "Python", "Cutter", "Corvette"}})},
+		{"ships_not_strings", shipsTool, ships(map[string]any{"ships": []any{5}})},
+		{"modules_too_many", shipsTool, ships(map[string]any{"modules": tooMany(search.MaxModules + 1)})},
+		{"module_without_name", shipsTool, ships(map[string]any{"modules": []any{map[string]any{"class": 5}}})},
+		{"module_class_above_max", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": search.MaxModuleClass + 1})})},
+		{"module_class_negative", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": -1})})},
+		{"module_class_fractional", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": 5.5})})},
+		{"module_unknown_rating", shipsTool, ships(map[string]any{"modules": module(map[string]any{"rating": "Z"})})},
+		{"module_unknown_property", shipsTool, ships(map[string]any{"modules": module(map[string]any{"mount": "fixed"})})},
+		{"ships_max_age_zero", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "max_age_days": 0})},
+		{"ships_include_settlements", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "include_settlements": true})},
+		{"ships_services", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "services": []string{"refuel"}})},
+		{"bodies_no_reference_system", bodiesTool, map[string]any{"landable": true}},
+		{"bodies_landable_not_a_boolean", bodiesTool, bodies(map[string]any{"landable": "yes"})},
+		{"bodies_materials_too_many", bodiesTool, bodies(map[string]any{"materials": materials(search.MaxMaterials+1, nil)})},
+		{"bodies_material_without_name", bodiesTool, bodies(map[string]any{"materials": []any{map[string]any{"min_percent": 1}}})},
+		{"bodies_material_percent_above_max", bodiesTool, bodies(map[string]any{"materials": materials(1, map[string]any{"min_percent": search.MaxMaterialPercent + 1})})},
+		{"bodies_material_percent_negative", bodiesTool, bodies(map[string]any{"materials": materials(1, map[string]any{"min_percent": -1})})},
+		{"bodies_unknown_signal_kind", bodiesTool, bodies(map[string]any{"signals": []any{map[string]any{"kind": "alien"}}})},
+		{"bodies_signal_count_zero", bodiesTool, bodies(map[string]any{"signals": []any{map[string]any{"kind": "biological", "min_count": 0}}})},
+		{"bodies_hotspots_too_many", bodiesTool, bodies(map[string]any{"ring_hotspots": []any{
+			map[string]any{"mineral": "Painite"}, map[string]any{"mineral": "Platinum"}, map[string]any{"mineral": "Monazite"},
+		}})},
+		{"bodies_hotspot_without_mineral", bodiesTool, bodies(map[string]any{"ring_hotspots": []any{map[string]any{"min_count": 2}}})},
+		{"bodies_unknown_ring_type", bodiesTool, bodies(map[string]any{"ring_types": []string{"golden"}})},
+		{"bodies_zero_gravity", bodiesTool, bodies(map[string]any{"max_gravity_g": 0})},
+		{"bodies_large_pad_only", bodiesTool, bodies(map[string]any{"large_pad_only": true})},
+		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
+		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
+		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},
+		{"systems_unknown_power_state", systemsTool, systems(map[string]any{"power_state": []string{"controlled"}})},
+		{"systems_faction_states_not_strings", systemsTool, systems(map[string]any{"faction_states": []any{1}})},
+		{"systems_controlling_power_not_a_list", systemsTool, systems(map[string]any{"controlling_power": "Jerome Archer"})},
+		{"systems_min_population_zero", systemsTool, systems(map[string]any{"min_population": 0})},
+		{"systems_min_population_fractional", systemsTool, systems(map[string]any{"min_population": 1.5})},
+		{"systems_zero_distance", systemsTool, systems(map[string]any{"max_distance_ly": 0})},
+		{"systems_large_pad_only", systemsTool, systems(map[string]any{"large_pad_only": true})},
+	}
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, _ := connectTo(t, srv, p)
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				tool := c.tool
+				if tool == "" {
+					tool = "find_stations"
+				}
+				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: c.args})
+				if err == nil && !res.IsError {
+					t.Errorf("the call was accepted: %s", describe(res))
+				}
+				if n := srv.Requests(); n != 0 {
+					t.Fatalf("%d requests reached Spansh, want none", n)
+				}
+			})
+		}
+	})
+}
+
+// TestNoRequestBeforeFirstToolCall checks that building the server, the
+// handshake and listing the tools send nothing to Spansh, and that the
+// first tool call does.
+func TestNoRequestBeforeFirstToolCall(t *testing.T) {
+	sc := scenarios.All()[0]
+	set, err := scenarios.Set(sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, set)
+		cs, _ := connectTo(t, srv, p)
+		listTools(t, cs)
+		if n := srv.Requests(); n != 0 {
+			t.Fatalf("%d requests reached Spansh before the first tool call, want none", n)
+		}
+		mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
+		if srv.Requests() == 0 {
+			t.Error("the first tool call sent no request to Spansh")
+		}
+	})
+}
+
+func describe(res *mcp.CallToolResult) string {
+	if len(res.Content) == 1 {
+		if tc, ok := res.Content[0].(*mcp.TextContent); ok {
+			return tc.Text
+		}
+	}
+	return fmt.Sprintf("%+v", res)
+}

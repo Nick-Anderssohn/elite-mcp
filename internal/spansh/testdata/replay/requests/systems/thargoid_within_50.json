@@ -1,0 +1,23 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "allegiance": {
+      "value": [
+        "Thargoid"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

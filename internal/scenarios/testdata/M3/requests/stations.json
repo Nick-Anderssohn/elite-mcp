@@ -1,0 +1,50 @@
+{
+  "filters": {
+    "market": [
+      {
+        "name": "Agronomic Treatment",
+        "supply": {
+          "comparison": "<=>",
+          "value": [
+            200,
+            999999999
+          ]
+        }
+      }
+    ],
+    "market_updated_at": {
+      "comparison": "<=>",
+      "value": [
+        "2026-12-04T01:08:59Z",
+        "2026-12-06T01:08:58Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Lave"
+}

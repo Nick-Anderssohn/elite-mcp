@@ -1,0 +1,118 @@
+{
+  "count": 919,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 108086401534265707,
+      "id": "108086401534265707",
+      "body_id": 3,
+      "name": "Earth",
+      "type": "Planet",
+      "subtype": "Earth-like world",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 507.326007,
+      "is_landable": false,
+      "gravity": 0.999057713877842,
+      "signal_count": 8,
+      "signals": [
+        {
+          "count": 5,
+          "name": "Human"
+        },
+        {
+          "count": 3,
+          "name": "Other"
+        }
+      ],
+      "signals_updated_at": "2022-11-29T06:56:13Z",
+      "updated_at": "2026-12-05T00:25:13Z"
+    },
+    {
+      "id64": 180143995572193643,
+      "id": "180143995572193643",
+      "body_id": 5,
+      "name": "Mars",
+      "type": "Planet",
+      "subtype": "Earth-like world",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 830.423532,
+      "is_landable": false,
+      "gravity": 0.377025390027531,
+      "signal_count": 8,
+      "signals": [
+        {
+          "count": 8,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-25T22:39:41Z",
+      "updated_at": "2026-12-05T00:25:13Z"
+    },
+    {
+      "id64": 216180050138047913,
+      "id": "216180050138047913",
+      "body_id": 6,
+      "name": "Merlin",
+      "type": "Planet",
+      "subtype": "Earth-like world",
+      "system_name": "Ross 154",
+      "system_id64": 7268024264105,
+      "distance": 9.68896158329158,
+      "distance_to_arrival": 12.52453,
+      "is_landable": false,
+      "gravity": 0.325224839400428,
+      "signal_count": 12,
+      "signals": [
+        {
+          "count": 12,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-10-13T18:10:42Z",
+      "updated_at": "2026-12-04T03:19:28Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "subtype": {
+        "value": [
+          "Earth-like world"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E0DCA054-F028-11F1-ABE6-EDAEBAE2B716",
+  "size": 3
+}

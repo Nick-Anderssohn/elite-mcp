@@ -1,0 +1,300 @@
+{
+  "name": "find_systems",
+  "description": "Finds Elite Dangerous star systems near a reference system, nearest first: systems where a minor faction is in a given state such as Boom or Civil War, systems of a given allegiance and security level, systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. Several values in one list mean any of them; different properties must all hold. A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. power_state is the system's Powerplay state, which is not a faction's state. Faction states and Power names are matched against Spansh's lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. A row lists factions only when faction_states were asked for: at most 2 factions in an asked state, those whose main state was asked for chosen first, each with at most 2 of its active states, the asked ones kept; factions_omitted counts the factions left out. controlling_power names the Power that controls the system. powers lists at most 2 of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. The data comes from Spansh and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 30, \"faction_states\": [\"Boom\"]}\nExample: {\"reference_system\": \"Sol\", \"max_distance_ly\": 40, \"controlling_power\": [\"Jerome Archer\"], \"power_state\": [\"fortified\", \"stronghold\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "allegiance": {
+        "description": "Allegiances; the system must have one of them.",
+        "items": {
+          "enum": [
+            "alliance",
+            "empire",
+            "federation",
+            "independent",
+            "pilots_federation",
+            "thargoid",
+            "guardian"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "controlling_power": {
+        "description": "Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "faction_states": {
+        "description": "States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "limit": {
+        "default": 10,
+        "description": "Most rows on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_distance_ly": {
+        "description": "Greatest distance from the reference system, in light years. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "min_population": {
+        "description": "Least population. No limit when absent.",
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of results, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "power_state": {
+        "description": "Powerplay states of the system; it must be in one of them. Not a faction's state.",
+        "items": {
+          "enum": [
+            "exploited",
+            "fortified",
+            "stronghold",
+            "unoccupied"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "reference_system": {
+        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "type": "string"
+      },
+      "security": {
+        "description": "Security levels; the system must have one of them.",
+        "items": {
+          "enum": [
+            "anarchy",
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "reference_system"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "hint": {
+        "description": "Advice on the answer, for example how to widen a search that found nothing.",
+        "type": "string"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more results.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The canonical name of the system the search measured distance from.",
+        "type": "string"
+      },
+      "systems": {
+        "description": "The systems found, nearest first. Empty when nothing matched.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "age_hours": {
+              "description": "Whole hours since updated_at.",
+              "type": "integer"
+            },
+            "allegiance": {
+              "description": "The system's allegiance, as the input's allegiance names it. Absent when Spansh gives none, or one this server does not know.",
+              "type": "string"
+            },
+            "controlling_faction": {
+              "description": "The minor faction that controls the system. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "controlling_power": {
+              "description": "Spansh's name for the Power that controls the system. Absent when no Power controls it.",
+              "type": "string"
+            },
+            "distance_ly": {
+              "description": "Distance from the reference system, in light years.",
+              "type": "number"
+            },
+            "factions": {
+              "description": "The system's factions in a state asked for. When there are more than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when no faction state was asked for.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "active_states": {
+                    "description": "Spansh's names for the faction's active states. When there are more than fit, those asked for are kept. Absent when it has none.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "influence_percent": {
+                    "description": "The faction's influence in the system, in percent, to one decimal.",
+                    "type": "number"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "Spansh's name for the faction's main state.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "state",
+                  "influence_percent"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "factions_omitted": {
+              "description": "How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out.",
+              "type": "integer"
+            },
+            "government": {
+              "description": "Spansh's name for the system's government. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population": {
+              "type": "integer"
+            },
+            "power_control_percent": {
+              "description": "The controlling Power's progress in its Powerplay state, in percent, to one decimal. Absent when no Power controls the system.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "power_reinforcement": {
+              "description": "Reinforcement of the controlling Power in this cycle. Absent when no Power controls the system.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "power_state": {
+              "description": "The system's Powerplay state, as the input's power_state names it. Absent when the system has no Powerplay, or Spansh gives a state this server does not know.",
+              "type": "string"
+            },
+            "power_undermining": {
+              "description": "Undermining of the controlling Power in this cycle. Absent when no Power controls the system.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "powers": {
+              "description": "Spansh's names for the Powers present in the system. When there are more than fit, the controlling Power is kept if it is among them. Absent when the system has no Powerplay.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "powers_omitted": {
+              "description": "How many more Powers are present, left out to keep the answer short. Absent when none was left out.",
+              "type": "integer"
+            },
+            "primary_economy": {
+              "description": "Spansh's name for the system's primary economy. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "security": {
+              "description": "The system's security level, as the input's security names it. Absent when Spansh gives none, or one this server does not know.",
+              "type": "string"
+            },
+            "updated_at": {
+              "description": "When the system's data was last reported, in UTC (RFC 3339).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "distance_ly",
+            "population",
+            "updated_at",
+            "age_hours"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many systems matched.",
+        "type": "integer"
+      },
+      "total_is_capped": {
+        "description": "True when Spansh stopped counting; total is then a lower bound.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "reference_system",
+      "systems",
+      "total",
+      "total_is_capped",
+      "page",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

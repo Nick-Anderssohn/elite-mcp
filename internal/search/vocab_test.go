@@ -1,0 +1,151 @@
+package search_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
+
+// closedSet checks one closed set: its values and their order are exactly
+// want, no value repeats, and each call returns a slice the caller may change.
+func closedSet[T ~string](t *testing.T, all func() []T, want []string) {
+	t.Helper()
+	got := all()
+	gotStrings := make([]string, len(got))
+	for i, v := range got {
+		gotStrings[i] = string(v)
+	}
+	if !slices.Equal(gotStrings, want) {
+		t.Fatalf("values = %q, want %q", gotStrings, want)
+	}
+	seen := map[T]bool{}
+	for _, v := range got {
+		if seen[v] {
+			t.Errorf("value %q repeats", v)
+		}
+		seen[v] = true
+	}
+	if len(got) > 0 {
+		got[0] = "changed"
+		if again := all(); string(again[0]) != want[0] {
+			t.Errorf("changing a returned slice changed the set: first value is now %q", again[0])
+		}
+	}
+}
+
+// TestClosedSetsAreStable pins every closed set's values and order. The tool
+// schemas take their enum lists from these functions, so a change here is a
+// change to the tools' contract and must be deliberate.
+func TestClosedSetsAreStable(t *testing.T) {
+	t.Run("StationService", func(t *testing.T) {
+		closedSet(t, search.AllStationServices, []string{
+			"apex_interstellar", "bartender", "black_market", "frontline_solutions",
+			"interstellar_factors", "market", "material_trader", "outfitting",
+			"pioneer_supplies", "redemption_office", "refuel", "repair", "restock",
+			"search_and_rescue", "shipyard", "technology_broker",
+			"universal_cartographics", "vista_genomics",
+		})
+	})
+	t.Run("MaterialTrader", func(t *testing.T) {
+		closedSet(t, search.AllMaterialTraders, []string{"raw", "manufactured", "encoded"})
+	})
+	t.Run("TechBroker", func(t *testing.T) {
+		closedSet(t, search.AllTechBrokers, []string{"guardian", "human"})
+	})
+	t.Run("StationLocation", func(t *testing.T) {
+		closedSet(t, search.AllStationLocations, []string{"any", "orbital", "planetary"})
+	})
+	t.Run("StationClass", func(t *testing.T) {
+		closedSet(t, search.AllStationClasses, []string{"station", "fleet_carrier", "settlement"})
+	})
+	t.Run("PadSize", func(t *testing.T) {
+		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
+	})
+	t.Run("StationSort", func(t *testing.T) {
+		closedSet(t, search.AllStationSorts, []string{"distance", "price"})
+	})
+	t.Run("TradeSide", func(t *testing.T) {
+		closedSet(t, search.AllTradeSides, []string{"buy", "sell"})
+	})
+	t.Run("ModuleRating", func(t *testing.T) {
+		closedSet(t, search.AllModuleRatings, []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"})
+	})
+	t.Run("BodySignal", func(t *testing.T) {
+		closedSet(t, search.AllBodySignals, []string{"biological", "geological", "human", "guardian", "thargoid", "other"})
+	})
+	t.Run("RingType", func(t *testing.T) {
+		closedSet(t, search.AllRingTypes, []string{"icy", "metal_rich", "metallic", "rocky"})
+	})
+	t.Run("Allegiance", func(t *testing.T) {
+		closedSet(t, search.AllAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid", "guardian",
+		})
+	})
+	t.Run("Security", func(t *testing.T) {
+		closedSet(t, search.AllSecurities, []string{"anarchy", "low", "medium", "high"})
+	})
+	t.Run("PowerState", func(t *testing.T) {
+		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})
+	})
+}
+
+func TestLimits(t *testing.T) {
+	if search.DefaultLimit != 10 || search.MaxLimit != 25 {
+		t.Errorf("DefaultLimit, MaxLimit = %d, %d, want 10, 25", search.DefaultLimit, search.MaxLimit)
+	}
+	if search.DefaultLimit < 1 || search.DefaultLimit > search.MaxLimit {
+		t.Errorf("DefaultLimit %d is outside 1 to MaxLimit %d", search.DefaultLimit, search.MaxLimit)
+	}
+	if search.DefaultMarketMaxAgeDays != 3 || search.MaxAgeDaysLimit != 365 {
+		t.Errorf("DefaultMarketMaxAgeDays, MaxAgeDaysLimit = %d, %d, want 3, 365",
+			search.DefaultMarketMaxAgeDays, search.MaxAgeDaysLimit)
+	}
+	// Spansh writes "no supply" as 0 and "no demand" as 1, so each side's
+	// default sits one above its "none".
+	if search.DefaultMinSupply != 1 || search.DefaultMinDemand != 2 {
+		t.Errorf("DefaultMinSupply, DefaultMinDemand = %d, %d, want 1, 2", search.DefaultMinSupply, search.DefaultMinDemand)
+	}
+	if search.DefaultShipsAndModulesMaxAgeDays != 30 || search.DefaultShipsAndModulesMaxAgeDays > search.MaxAgeDaysLimit {
+		t.Errorf("DefaultShipsAndModulesMaxAgeDays = %d, want 30, within MaxAgeDaysLimit", search.DefaultShipsAndModulesMaxAgeDays)
+	}
+	// Class 0 is a real class, so the range starts there.
+	if search.MinModuleClass != 0 || search.MaxModuleClass != 8 {
+		t.Errorf("MinModuleClass, MaxModuleClass = %d, %d, want 0, 8", search.MinModuleClass, search.MaxModuleClass)
+	}
+	// The bounds keep a full page of offers inside the tools' result budget.
+	if search.MaxShips != 3 || search.MaxModules != 3 || search.MaxModuleOffers != 4 {
+		t.Errorf("MaxShips, MaxModules, MaxModuleOffers = %d, %d, %d, want 3, 3, 4",
+			search.MaxShips, search.MaxModules, search.MaxModuleOffers)
+	}
+	if search.MaxMaterialPercent != 100 || search.DefaultMinCount != 1 {
+		t.Errorf("MaxMaterialPercent, DefaultMinCount = %d, %d, want 100, 1", search.MaxMaterialPercent, search.DefaultMinCount)
+	}
+	// The bounds keep a full page of bodies inside the tools' result budget.
+	if search.MaxMaterials != 3 || search.MaxHotspots != 2 || search.MaxRings != 2 {
+		t.Errorf("MaxMaterials, MaxHotspots, MaxRings = %d, %d, %d, want 3, 2, 2",
+			search.MaxMaterials, search.MaxHotspots, search.MaxRings)
+	}
+	// Every hotspot filter keeps the ring that shows it.
+	if search.MaxRings < search.MaxHotspots {
+		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
+	}
+	// The bounds keep a full page of systems inside the tools' result budget.
+	if search.MaxPowers != 2 || search.MaxFactions != 2 || search.MaxActiveStates != 2 {
+		t.Errorf("MaxPowers, MaxFactions, MaxActiveStates = %d, %d, %d, want 2, 2, 2",
+			search.MaxPowers, search.MaxFactions, search.MaxActiveStates)
+	}
+}
+
+func TestDefaultMinQuantity(t *testing.T) {
+	want := map[search.TradeSide]int{search.SideBuy: search.DefaultMinSupply, search.SideSell: search.DefaultMinDemand}
+	for _, side := range search.AllTradeSides() {
+		w, ok := want[side]
+		if !ok {
+			t.Fatalf("no expected default for side %q; add one", side)
+		}
+		if got := side.DefaultMinQuantity(); got != w {
+			t.Errorf("%s.DefaultMinQuantity() = %d, want %d", side, got, w)
+		}
+	}
+}

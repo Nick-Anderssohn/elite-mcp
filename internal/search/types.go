@@ -1,0 +1,556 @@
+package search
+
+import (
+	"slices"
+	"time"
+)
+
+// Limits and defaults. Each has its home here and nowhere else: validation
+// uses them, and the tool schemas read them.
+const (
+	// DefaultLimit is the page size when a query gives none.
+	DefaultLimit = 10
+	// MaxLimit is the largest page size a query may ask for.
+	MaxLimit = 25
+	// MaxSuggestions is the most names Match offers when nothing matches.
+	MaxSuggestions = 5
+
+	// DefaultMarketMaxAgeDays is the age limit for market data when a query
+	// with a market part gives none.
+	DefaultMarketMaxAgeDays = 3
+	// DefaultShipsAndModulesMaxAgeDays is the age limit for shipyard and
+	// outfitting data when a query that asks for ships or modules gives none.
+	DefaultShipsAndModulesMaxAgeDays = 30
+	// MaxAgeDaysLimit is the greatest age limit a query may give.
+	MaxAgeDaysLimit = 365
+	// DefaultMinSupply is the least supply when buying and a market part
+	// gives no minimum. It is 1, not 0: Spansh lists a commodity at a station
+	// that has none to sell with a supply of 0.
+	DefaultMinSupply = 1
+	// DefaultMinDemand is the least demand when selling and a market part
+	// gives no minimum. It is 2, not 1: Spansh writes "no demand" as a demand
+	// of 1, not 0. Every recorded row of a station that exports a commodity
+	// lists it with demand 1.
+	DefaultMinDemand = 2
+
+	// MinModuleClass and MaxModuleClass bound a module's class. Class 0 is a
+	// real class.
+	MinModuleClass = 0
+	MaxModuleClass = 8
+
+	// MaxShips is the most ships one query may ask for, and MaxModules the
+	// most module filters. With MaxModuleOffers they bound how long a row's
+	// offer lists can be, so that a full page of answers stays small.
+	MaxShips   = 3
+	MaxModules = 3
+	// MaxModuleOffers is the most module offers a row keeps. A filter with
+	// no class or rating can match dozens of a station's modules; Service
+	// keeps at least one offer for every filter, fills the rest best first,
+	// and counts the offers it left out in Station.ModulesOmitted. It is at
+	// least MaxModules, so every filter keeps an offer.
+	MaxModuleOffers = 4
+
+	// MaxMaterialPercent is the greatest share of a body's surface a
+	// material filter may ask for, in percent.
+	MaxMaterialPercent = 100
+	// DefaultMinCount is the least count a signal or ring hotspot filter
+	// gets when it gives none.
+	DefaultMinCount = 1
+	// MaxMaterials is the most material filters one body query may give,
+	// and MaxHotspots the most ring hotspot filters. With MaxRings they bound
+	// how long a body row's lists can be, so that a full page of answers
+	// stays small: a row keeps only the materials asked for, and only the
+	// hotspots of the minerals asked for.
+	MaxMaterials = 3
+	MaxHotspots  = 2
+	// MaxRings is the most rings a body row keeps. Service keeps, first, the
+	// ring that best shows each hotspot filter, then a ring of an asked type,
+	// then the rest in the source's order, and counts the rings it left out
+	// in Body.RingsOmitted. It is at least MaxHotspots, so every hotspot
+	// filter keeps its ring.
+	MaxRings = 2
+
+	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
+	// row's lists can be, so that a full page of answers stays small. A
+	// system can hold every Power and many factions, and a faction can be in
+	// many states at once; the query does not bound any of them. They are
+	// the most that keep a full page inside the tools' result budget with
+	// every name at 60 characters (searchtools' TestLargestAnswerFitsBudget).
+	//
+	// MaxPowers is the most Powers a system row keeps. Service keeps the
+	// controlling Power first, then the rest in the source's order, and counts
+	// the Powers it left out in SystemInfo.PowersOmitted.
+	MaxPowers = 2
+	// MaxFactions is the most factions a system row keeps. Service keeps
+	// only the factions in a state the query asked for: those whose main state
+	// was asked for first, then those matched only through an active state,
+	// each by influence, largest first. It counts the matching factions it
+	// left out in SystemInfo.FactionsOmitted.
+	MaxFactions = 2
+	// MaxActiveStates is the most active states a kept faction keeps. Service
+	// keeps the states the query asked for first, then the rest in the
+	// source's order. No count is kept of the states left out.
+	MaxActiveStates = 2
+)
+
+// DefaultMinQuantity returns the least supply (buying) or demand (selling)
+// a market part on side s gets when it gives none. It is the one place the
+// per-side default is chosen: Normalize applies it, and the tool describes
+// it from here.
+func (s TradeSide) DefaultMinQuantity() int {
+	if s == SideSell {
+		return DefaultMinDemand
+	}
+	return DefaultMinSupply
+}
+
+// System is a star system.
+type System struct {
+	ID      uint64
+	Name    string
+	X, Y, Z float64
+}
+
+// TimeWindow is a span of time, both ends included.
+type TimeWindow struct {
+	From, To time.Time
+}
+
+// Contains reports whether t lies inside w, ends included.
+func (w TimeWindow) Contains(t time.Time) bool {
+	return !t.Before(w.From) && !t.After(w.To)
+}
+
+// MarketFilter is the market part of a station query: a station must trade
+// one commodity on one side, in at least a given quantity.
+type MarketFilter struct {
+	// Commodity is the commodity's name. A caller writes it as it likes;
+	// Service replaces it with the source's exact spelling before searching.
+	Commodity string
+	// Side is buy when the station must sell the commodity to the player,
+	// and sell when the station must buy it from the player.
+	Side TradeSide
+	// MinQuantity is the least supply when buying and the least demand when
+	// selling. 0 means Side.DefaultMinQuantity().
+	MinQuantity int
+}
+
+// MarketOffer is what one station's market says about one commodity.
+type MarketOffer struct {
+	Commodity string // the source's exact name
+	BuyPrice  int    // what the player pays per unit
+	SellPrice int    // what the player is paid per unit
+	Supply    int    // units the station has to sell
+	Demand    int    // units the station will buy
+}
+
+// For returns the price and quantity of o that matter to a player on side
+// s: the buy price and supply when buying, the sell price and demand when
+// selling. It is the one place that pairing is written.
+func (o MarketOffer) For(s TradeSide) (price, quantity int) {
+	if s == SideSell {
+		return o.SellPrice, o.Demand
+	}
+	return o.BuyPrice, o.Supply
+}
+
+// ModuleFilter asks for a station that sells one outfitting module. Class
+// and rating are optional; when given, one offer must match the name, the
+// class and the rating together.
+type ModuleFilter struct {
+	// Name is the module's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Name string
+	// Class is the module's class, from MinModuleClass to MaxModuleClass.
+	// nil means any class: 0 is a real class.
+	Class *int
+	// Rating is the module's rating. Empty means any rating.
+	Rating ModuleRating
+}
+
+// Matches reports whether o answers f: the same name, and the same class and
+// rating where f gives them, all on the one offer. It is the one place the
+// rule is written; a source keeps the offers it matches, and VerifyStations
+// checks rows with it.
+func (f ModuleFilter) Matches(o ModuleOffer) bool {
+	return o.Name == f.Name &&
+		(f.Class == nil || *f.Class == o.Class) &&
+		(f.Rating == "" || f.Rating == o.Rating)
+}
+
+// ShipOffer is a ship a station's shipyard sells.
+type ShipOffer struct {
+	Name  string // the source's exact name
+	Price *int   // in credits; nil when the source gives no price
+}
+
+// ModuleOffer is a module a station's outfitting sells. Ship and Mount tell
+// apart offers that share a name, class and rating: armour is sold once per
+// ship, and a weapon once per mount. Neither takes part in
+// ModuleFilter.Matches.
+type ModuleOffer struct {
+	Name   string // the source's exact name
+	Class  int
+	Rating ModuleRating
+	Price  *int   // in credits; nil when the source gives no price
+	Ship   string // the ship an armour offer fits; empty for any other module
+	Mount  string // a weapon's mount, such as Fixed, Gimbal or Turret; empty for any other module
+}
+
+// StationQuery is a search for stations by the services they offer. A zero
+// number or an empty value means "no limit" or "the default"; Normalize
+// fills in the defaults.
+type StationQuery struct {
+	ReferenceSystem      string
+	MaxDistanceLY        float64          // 0 means no limit
+	Services             []StationService // a station must offer every one
+	MaterialTraders      []MaterialTrader // a station must have one of these kinds
+	TechBrokers          []TechBroker     // a station must have one of these kinds
+	LargePadOnly         bool
+	MaxArrivalLS         float64         // 0 means no limit
+	Location             StationLocation // empty means any
+	IncludeFleetCarriers bool            // default false
+	IncludeSettlements   bool            // default false
+	Sort                 StationSort     // empty means price with a market part, distance without
+	Limit, Page          int             // Limit 0 means DefaultLimit; Page is 0-based
+
+	// Market, when set, asks for stations that trade one commodity. A query
+	// with a market part only runs inside a freshness window.
+	Market *MarketFilter
+	// Ships asks for stations whose shipyard sells every one of these ships.
+	// A query with ships only runs inside a freshness window on the
+	// shipyard data.
+	Ships []string
+	// Modules asks for stations whose outfitting sells a module answering
+	// every one of these filters. A query with modules only runs inside a
+	// freshness window on the outfitting data.
+	Modules []ModuleFilter
+	// MaxAgeDays is how old the data the query asks about may be, in days:
+	// the market data with a market part, the shipyard data with ships, the
+	// outfitting data with modules. 0 means DefaultMarketMaxAgeDays with a
+	// market part and DefaultShipsAndModulesMaxAgeDays with ships or
+	// modules. A query with none of the three does not use it.
+	MaxAgeDays int
+
+	// window is the span the data the query asks about must lie in. One is
+	// enough: Normalize refuses a market part with ships or modules, and the
+	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
+	// from its clock, so no caller can run such a search without one or with
+	// one of its own.
+	window TimeWindow
+}
+
+// MarketWindow returns the span the market data of q's results must lie in,
+// and whether q has one. Only Service sets it: a query with a market part
+// that did not come from Service has none, and no source may search with it.
+func (q StationQuery) MarketWindow() (TimeWindow, bool) {
+	return q.windowIf(q.Market != nil)
+}
+
+// ShipyardWindow returns the span the shipyard data of q's results must lie
+// in, and whether q has one. Only Service sets it, for a query with ships.
+func (q StationQuery) ShipyardWindow() (TimeWindow, bool) {
+	return q.windowIf(len(q.Ships) > 0)
+}
+
+// OutfittingWindow returns the span the outfitting data of q's results must
+// lie in, and whether q has one. Only Service sets it, for a query with
+// modules.
+func (q StationQuery) OutfittingWindow() (TimeWindow, bool) {
+	return q.windowIf(len(q.Modules) > 0)
+}
+
+// windowIf returns q's window when q asks for the data it covers and has
+// one.
+func (q StationQuery) windowIf(asks bool) (TimeWindow, bool) {
+	if !asks || q.window.From.IsZero() {
+		return TimeWindow{}, false
+	}
+	return q.window, true
+}
+
+// needsWindow reports whether q asks for data that must be fresh: a market
+// part, ships or modules.
+func (q StationQuery) needsWindow() bool {
+	return q.Market != nil || len(q.Ships) > 0 || len(q.Modules) > 0
+}
+
+// IncludesClass reports whether q's results may hold stations of class c:
+// fleet carriers only when IncludeFleetCarriers is set, settlements only
+// when IncludeSettlements is set, and every other class always. This is the
+// one place the rule is written; a source builds its request from it and
+// VerifyStations checks rows against it.
+func (q StationQuery) IncludesClass(c StationClass) bool {
+	switch c {
+	case ClassFleetCarrier:
+		return q.IncludeFleetCarriers
+	case ClassSettlement:
+		return q.IncludeSettlements
+	default:
+		return true
+	}
+}
+
+// Station is one row of a station search.
+type Station struct {
+	MarketID       uint64
+	Name           string
+	Type           string // the source's own type name, for display
+	Class          StationClass
+	SystemName     string
+	DistanceLY     float64
+	ArrivalLS      float64
+	Planetary      bool
+	LargestPad     PadSize
+	Services       []StationService // the ones the domain knows; others are dropped
+	MaterialTrader MaterialTrader   // empty when the station has none
+	TechBroker     TechBroker       // empty when the station has none
+	UpdatedAt      time.Time
+
+	// Market is the station's offer for the commodity the query asked
+	// about, and nothing else. It is nil when the query has no market part,
+	// or when the station's market does not list that commodity.
+	Market *MarketOffer
+	// MarketUpdatedAt is when the station's market data was last updated.
+	MarketUpdatedAt time.Time
+
+	// Ships are the station's offers for the ships the query asked for, and
+	// nothing else. Service keeps one per ship, in the query's order. Nil
+	// when the query asked for none.
+	Ships []ShipOffer
+	// ShipyardUpdatedAt is when the station's shipyard data was last updated.
+	ShipyardUpdatedAt time.Time
+	// Modules are the station's offers that answer the query's module
+	// filters, and nothing else. Nil when the query asked for none. Service
+	// keeps at most MaxModuleOffers of them.
+	Modules []ModuleOffer
+	// ModulesOmitted is how many offers answering the query's module filters
+	// Service left out of Modules to keep within MaxModuleOffers.
+	ModulesOmitted int
+	// OutfittingUpdatedAt is when the station's outfitting data was last
+	// updated.
+	OutfittingUpdatedAt time.Time
+}
+
+// StationPage is one page of a station search.
+type StationPage struct {
+	Reference     System
+	Stations      []Station
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
+
+	// Market is the query's market part as the search ran it, with the
+	// source's exact spelling of the commodity. Service fills it in, rows or
+	// none; it is nil for a query with no market part.
+	Market *MarketFilter
+}
+
+// MaterialFilter asks for a body whose surface holds a raw material.
+type MaterialFilter struct {
+	// Name is the material's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Name string
+	// MinPercent is the least share of the surface, in percent, from 0 to
+	// MaxMaterialPercent. 0 asks only that the material is listed.
+	MinPercent float64
+}
+
+// SignalFilter asks for a body with at least MinCount surface signals of one
+// kind.
+type SignalFilter struct {
+	Kind     BodySignal
+	MinCount int // 0 means DefaultMinCount
+}
+
+// HotspotFilter asks for a body with a ring that holds at least MinCount
+// hotspots of one mineral. The count must be met by one ring: hotspots in two
+// rings are not added together.
+type HotspotFilter struct {
+	// Mineral is the mineral's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Mineral  string
+	MinCount int // 0 means DefaultMinCount
+}
+
+// BodyQuery is a search for bodies near a system: planets, moons and stars.
+// A zero number or an empty value means "no limit" or "the default";
+// Normalize fills in the defaults. Bodies are always sorted by distance, nearest first.
+type BodyQuery struct {
+	ReferenceSystem string
+	MaxDistanceLY   float64          // 0 means no limit
+	Landable        *bool            // nil means either
+	Subtypes        []string         // a body of any of these kinds
+	Materials       []MaterialFilter // every one must be met
+	Signals         []SignalFilter   // every one must be met
+	Hotspots        []HotspotFilter  // every one must be met, each in one of the body's rings
+	RingTypes       []RingType       // the body has a ring of any of these types
+	MaxGravityG     float64          // 0 means no limit
+	MaxArrivalLS    float64          // 0 means no limit
+	Limit, Page     int              // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// Body is one row of a body search.
+type Body struct {
+	ID         uint64
+	Name       string
+	SystemName string
+	Type       string // "Planet" or "Star", as the source names it
+	Subtype    string
+	DistanceLY float64
+	ArrivalLS  float64
+	Landable   bool
+	GravityG   float64 // 0 when the source gives none
+	// Materials are the body's shares of the materials the query asked for,
+	// in the source's order, which is alphabetical. Nil when the query asked
+	// for none. A source returns every material it lists for the body;
+	// Service cuts the list after verification.
+	Materials []MaterialShare
+	// Signals are the body's surface signals of the kinds the domain knows;
+	// the source drops the others.
+	Signals []SignalCount
+	// Rings are the body's rings that answer the query's ring types or
+	// hotspot filters, each with only the hotspots of the minerals the query
+	// asked for. Nil when the query asked about neither. A source returns
+	// every ring with every hotspot; Service cuts them after verification and
+	// keeps at most MaxRings.
+	Rings []Ring
+	// RingsOmitted is how many rings answering the query Service left out of
+	// Rings to keep within MaxRings.
+	RingsOmitted int
+	UpdatedAt    time.Time
+}
+
+// MaterialShare is the share of a body's surface one raw material makes up.
+type MaterialShare struct {
+	Name    string  // the source's exact name
+	Percent float64 // in percent, from 0 to 100
+}
+
+// SignalCount is how many surface signals of one kind a body has.
+type SignalCount struct {
+	Kind  BodySignal
+	Count int
+}
+
+// HotspotCount is how many hotspots of one mineral a ring has.
+type HotspotCount struct {
+	Mineral string // the source's exact name
+	Count   int
+}
+
+// Ring is one of a body's rings.
+type Ring struct {
+	Name     string
+	Type     RingType // empty when the source names a type the domain does not know
+	Hotspots []HotspotCount
+}
+
+// hotspots returns how many hotspots of mineral r has: the largest count r
+// lists for it, or 0 when it lists none.
+func (r Ring) hotspots(mineral string) int {
+	most := 0
+	for _, h := range r.Hotspots {
+		if h.Mineral == mineral {
+			most = max(most, h.Count)
+		}
+	}
+	return most
+}
+
+// BodyPage is one page of a body search.
+type BodyPage struct {
+	Reference     System
+	Bodies        []Body
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
+}
+
+// SystemQuery is a search for star systems near a system. A zero number or
+// an empty value means "no limit" or "the default"; Normalize fills in the
+// defaults. Several values in one list mean any of them. Systems are always
+// sorted by distance, nearest first.
+type SystemQuery struct {
+	ReferenceSystem string
+	MaxDistanceLY   float64      // 0 means no limit
+	Allegiances     []Allegiance // any of these
+	Securities      []Security   // any of these
+	// FactionStates asks for a system with some faction in any of these
+	// states. A caller writes each as it likes; Service replaces it with the
+	// source's exact spelling before searching.
+	FactionStates []string
+	// ControllingPowers asks for a system controlled by any of these Powers.
+	// A caller writes each as it likes; Service replaces it with the source's
+	// exact spelling before searching.
+	ControllingPowers []string
+	PowerStates       []PowerState // any of these
+	MinPopulation     int64        // 0 means no limit
+	Limit, Page       int          // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// SystemInfo is one row of a system search.
+type SystemInfo struct {
+	ID                 uint64
+	Name               string
+	DistanceLY         float64
+	Allegiance         Allegiance // empty when the source gives none, or one the domain does not know
+	Government         string     // the source's own name, for display
+	Security           Security   // empty when the source gives none, or one the domain does not know
+	PrimaryEconomy     string     // the source's own name, for display
+	Population         int64
+	ControllingFaction string
+	// Factions are the system's factions in a state the query asked for;
+	// nil when the query asked for none. A source returns every faction it
+	// lists for the system; Service cuts the list after verification and
+	// keeps at most MaxFactions.
+	Factions []FactionPresence
+	// FactionsOmitted is how many factions in an asked state Service left out
+	// of Factions to keep within MaxFactions.
+	FactionsOmitted int
+	// ControllingPower is the source's own name; empty without Powerplay.
+	ControllingPower string
+	// Powers are the Powers the source lists for the system, in its own
+	// spelling. A source returns every one; Service keeps at most MaxPowers.
+	Powers []string
+	// PowersOmitted is how many Powers Service left out of Powers to keep
+	// within MaxPowers.
+	PowersOmitted        int
+	PowerState           PowerState // empty without Powerplay, or one the domain does not know
+	PowerControlProgress float64    // a fraction of 1
+	PowerReinforcement   int64
+	PowerUndermining     int64
+	UpdatedAt            time.Time
+}
+
+// FactionPresence is a minor faction's presence in a system.
+type FactionPresence struct {
+	Name  string
+	State string // the faction's main state, in the source's own spelling
+	// ActiveStates are the faction's active states, in the source's own
+	// spelling; empty when the source gives none. Service keeps at most
+	// MaxActiveStates of them.
+	ActiveStates []string
+	Influence    float64 // a fraction of 1
+}
+
+// InAnyState reports whether f is in any of states: its main state is one
+// of them, or its active states include one. It is the one place the rule is
+// written: VerifySystems checks rows with it and Service keeps factions by
+// it. The source's filter is only known to match a faction's main state;
+// accepting an active state as well keeps verification from rejecting
+// correct data either way.
+func (f FactionPresence) InAnyState(states []string) bool {
+	return slices.Contains(states, f.State) || slices.ContainsFunc(f.ActiveStates, func(s string) bool {
+		return slices.Contains(states, s)
+	})
+}
+
+// SystemPage is one page of a system search.
+type SystemPage struct {
+	Reference     System
+	Systems       []SystemInfo
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
+}

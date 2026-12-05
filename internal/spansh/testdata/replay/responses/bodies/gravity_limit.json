@@ -1,0 +1,170 @@
+{
+  "count": 703,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 36028807496337771,
+      "id": "36028807496337771",
+      "body_id": 1,
+      "name": "Mercury",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 183.490028,
+      "is_landable": true,
+      "gravity": 0.375546038543897,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 10.810926
+        },
+        {
+          "name": "Chromium",
+          "share": 10.572534
+        },
+        {
+          "name": "Germanium",
+          "share": 3.806087
+        },
+        {
+          "name": "Iron",
+          "share": 23.508457
+        },
+        {
+          "name": "Manganese",
+          "share": 9.708753
+        },
+        {
+          "name": "Mercury",
+          "share": 1.026576
+        },
+        {
+          "name": "Nickel",
+          "share": 17.780811
+        },
+        {
+          "name": "Phosphorus",
+          "share": 6.92134
+        },
+        {
+          "name": "Ruthenium",
+          "share": 1.451797
+        },
+        {
+          "name": "Sulphur",
+          "share": 12.85643
+        },
+        {
+          "name": "Tin",
+          "share": 1.556283
+        }
+      ],
+      "signal_count": 12,
+      "signals": [
+        {
+          "count": 6,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T00:29:40Z",
+      "updated_at": "2026-12-05T00:25:13Z"
+    },
+    {
+      "id64": 144115198553229675,
+      "id": "144115198553229675",
+      "body_id": 4,
+      "name": "Moon",
+      "type": "Planet",
+      "subtype": "Rocky body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 507.202491,
+      "is_landable": false,
+      "gravity": 0.165513612725604,
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        },
+        {
+          "count": 1,
+          "name": "Other"
+        }
+      ],
+      "signals_updated_at": "2022-11-29T06:56:22Z",
+      "updated_at": "2026-12-05T00:25:13Z"
+    },
+    {
+      "id64": 180143995572193643,
+      "id": "180143995572193643",
+      "body_id": 5,
+      "name": "Mars",
+      "type": "Planet",
+      "subtype": "Earth-like world",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 830.423532,
+      "is_landable": false,
+      "gravity": 0.377025390027531,
+      "signal_count": 8,
+      "signals": [
+        {
+          "count": 8,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-25T22:39:41Z",
+      "updated_at": "2026-12-05T00:25:13Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "gravity": {
+        "comparison": "<=>",
+        "value": [
+          0,
+          0.5
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "DE2F3542-F028-11F1-959B-DFAA09538495",
+  "size": 3
+}

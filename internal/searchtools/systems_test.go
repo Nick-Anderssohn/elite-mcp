@@ -1,0 +1,716 @@
+package searchtools_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"math"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// findSystems is the tool's name, as a client calls it.
+const findSystems = "find_systems"
+
+// emptySystemPage is a page from Sol with no rows, which answers any call.
+func emptySystemPage() search.SystemPage {
+	return search.SystemPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit}
+}
+
+func TestFindSystemsBuildsQuery(t *testing.T) {
+	cases := []struct {
+		name  string
+		args  map[string]any // over {"reference_system": "Sol"}
+		check func(t *testing.T, q search.SystemQuery)
+	}{
+		{"reference_system", nil, func(t *testing.T, q search.SystemQuery) {
+			if q.ReferenceSystem != "Sol" {
+				t.Errorf("ReferenceSystem = %q, want Sol", q.ReferenceSystem)
+			}
+		}},
+		{"max_distance_ly", map[string]any{"max_distance_ly": 42.5}, func(t *testing.T, q search.SystemQuery) {
+			if q.MaxDistanceLY != 42.5 {
+				t.Errorf("MaxDistanceLY = %v, want 42.5", q.MaxDistanceLY)
+			}
+		}},
+		{"allegiance", map[string]any{"allegiance": []string{"empire", "pilots_federation"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []search.Allegiance{search.AllegianceEmpire, search.AllegiancePilotsFederation}; !reflect.DeepEqual(q.Allegiances, want) {
+				t.Errorf("Allegiances = %v, want %v", q.Allegiances, want)
+			}
+		}},
+		{"security", map[string]any{"security": []string{"high", "anarchy"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []search.Security{search.SecurityHigh, search.SecurityAnarchy}; !reflect.DeepEqual(q.Securities, want) {
+				t.Errorf("Securities = %v, want %v", q.Securities, want)
+			}
+		}},
+		{"faction_states", map[string]any{"faction_states": []string{" boom ", "CIVIL WAR"}}, func(t *testing.T, q search.SystemQuery) {
+			// The tool passes the caller's text on; the service resolves it.
+			if want := []string{" boom ", "CIVIL WAR"}; !reflect.DeepEqual(q.FactionStates, want) {
+				t.Errorf("FactionStates = %q, want %q", q.FactionStates, want)
+			}
+		}},
+		{"controlling_power", map[string]any{"controlling_power": []string{"lavigny duval", "Jerome Archer"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []string{"lavigny duval", "Jerome Archer"}; !reflect.DeepEqual(q.ControllingPowers, want) {
+				t.Errorf("ControllingPowers = %q, want %q", q.ControllingPowers, want)
+			}
+		}},
+		{"power_state", map[string]any{"power_state": []string{"stronghold", "unoccupied"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}; !reflect.DeepEqual(q.PowerStates, want) {
+				t.Errorf("PowerStates = %v, want %v", q.PowerStates, want)
+			}
+		}},
+		{"min_population", map[string]any{"min_population": 5000000000}, func(t *testing.T, q search.SystemQuery) {
+			// Above 2^31, so the property is not read as a 32-bit integer.
+			if q.MinPopulation != 5000000000 {
+				t.Errorf("MinPopulation = %d, want 5000000000", q.MinPopulation)
+			}
+		}},
+		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.SystemQuery) {
+			if q.Limit != search.MaxLimit {
+				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
+			}
+		}},
+		{"page", map[string]any{"page": 3}, func(t *testing.T, q search.SystemQuery) {
+			if q.Page != 3 {
+				t.Errorf("Page = %d, want 3", q.Page)
+			}
+		}},
+		{"absent_values", nil, func(t *testing.T, q search.SystemQuery) {
+			// Absent values mean "no limit", "any" and "the default".
+			// Whether the SDK filled a schema default in or not, the query
+			// must normalise to the same as one that gives only the system.
+			got, err := q.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			want, err := search.SystemQuery{ReferenceSystem: "Sol"}.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("normalised query = %+v, want %+v", got, want)
+			}
+			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.PowerStates != nil || q.MinPopulation != 0 {
+				t.Errorf("query has a filter that was not asked for: %+v", q)
+			}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := &fakeSearcher{systemPage: emptySystemPage()}
+			cs, _ := connect(t, fake, fixedNow)
+			args := map[string]any{"reference_system": "Sol"}
+			for k, v := range c.args {
+				args[k] = v
+			}
+			mcptest.Answer(t, callTool(t, cs, findSystems, args))
+			c.check(t, fake.lastSystemQuery(t))
+		})
+	}
+}
+
+// systemsPage returns a three-row page of systems from Sol, holding
+// everything a row can show, whatever the call asked for, as search.Service
+// returns it after its trim. The first system is a real one with made-up
+// factions; the others are made up.
+func systemsPage() search.SystemPage {
+	// A time zone other than UTC, to show updated_at is written in UTC.
+	cet := time.FixedZone("CET", 3600)
+	return search.SystemPage{
+		Reference: search.System{ID: 10477373803, Name: "Sol"},
+		Systems: []search.SystemInfo{
+			{
+				// Powerplay, a Power in control, and a faction in Boom as its
+				// main state, with one more matching faction left out.
+				ID: 18263140541865, Name: "Barnard's Star", DistanceLY: 5.95466269510709,
+				Allegiance: search.AllegianceIndependent, Government: "Cooperative", Security: search.SecurityMedium,
+				PrimaryEconomy: "Refinery", Population: 1256069, ControllingFaction: "Test Faction One",
+				Factions: []search.FactionPresence{
+					{Name: "Test Faction One", State: "Boom", ActiveStates: []string{"Boom", "Civil Liberty"}, Influence: 0.584585},
+				},
+				FactionsOmitted:      1,
+				ControllingPower:     "Jerome Archer",
+				Powers:               []string{"Edmund Mahon", "Jerome Archer"},
+				PowersOmitted:        4,
+				PowerState:           search.PowerStateStronghold,
+				PowerControlProgress: 0.849143,
+				PowerReinforcement:   29973,
+				PowerUndermining:     150030,
+				UpdatedAt:            fixedNow.Add(-(49*time.Hour + 59*time.Minute)).In(cet),
+			},
+			{
+				// No Powerplay at all, nothing Spansh may leave out, and a
+				// faction matched only through an active state.
+				ID: 1, Name: "Test System", DistanceLY: 7.0,
+				Factions: []search.FactionPresence{
+					{Name: "Test Faction Two", State: "War", ActiveStates: []string{"Boom"}, Influence: 0.10049},
+				},
+				// A source clock ahead of ours: the row is 0 hours old.
+				UpdatedAt: fixedNow.Add(10 * time.Minute),
+			},
+			{
+				// Unoccupied: Powers present, none in control, so none of
+				// the three figures; a faction in Boom with no active state.
+				ID: 2, Name: "Test System 2", DistanceLY: 9.999,
+				Allegiance: search.AllegianceFederation, Government: "Democracy", Security: search.SecurityLow,
+				PrimaryEconomy: "Agriculture", Population: 7000, ControllingFaction: "Test Faction Three",
+				Factions: []search.FactionPresence{
+					{Name: "Test Faction Three", State: "Boom", Influence: 1},
+				},
+				Powers:     []string{"Yuri Grom"},
+				PowerState: search.PowerStateUnoccupied,
+				UpdatedAt:  fixedNow.Add(-time.Hour),
+			},
+		},
+		Total: 31, Page: 1, Limit: 3,
+	}
+}
+
+func TestFindSystemsBuildsOutput(t *testing.T) {
+	base := []map[string]any{
+		{
+			"name": "Barnard's Star", "distance_ly": 5.95, "allegiance": "independent", "security": "medium",
+			"government": "Cooperative", "primary_economy": "Refinery", "population": 1256069.0,
+			"controlling_faction": "Test Faction One",
+			"controlling_power":   "Jerome Archer", "powers": []any{"Edmund Mahon", "Jerome Archer"},
+			"powers_omitted": 4.0, "power_state": "stronghold",
+			"power_control_percent": 84.9, "power_reinforcement": 29973.0, "power_undermining": 150030.0,
+			"updated_at": "3311-03-12T10:01:00Z", "age_hours": 49.0,
+		},
+		{
+			// No allegiance, security, government, economy, controlling
+			// faction or Powerplay property: the source gives none.
+			"name": "Test System", "distance_ly": 7.0, "population": 0.0,
+			"updated_at": "3311-03-14T12:10:00Z", "age_hours": 0.0,
+		},
+		{
+			// Powers and a Power state, but no Power in control, so none of
+			// the three figures.
+			"name": "Test System 2", "distance_ly": 10.0, "allegiance": "federation", "security": "low",
+			"government": "Democracy", "primary_economy": "Agriculture", "population": 7000.0,
+			"controlling_faction": "Test Faction Three",
+			"powers":              []any{"Yuri Grom"}, "power_state": "unoccupied",
+			"updated_at": "3311-03-14T11:00:00Z", "age_hours": 1.0,
+		},
+	}
+	factionPart := []map[string]any{
+		{"factions": []any{map[string]any{
+			"name": "Test Faction One", "state": "Boom", "active_states": []any{"Boom", "Civil Liberty"}, "influence_percent": 58.5,
+		}}, "factions_omitted": 1.0},
+		{"factions": []any{map[string]any{
+			"name": "Test Faction Two", "state": "War", "active_states": []any{"Boom"}, "influence_percent": 10.0,
+		}}},
+		{"factions": []any{map[string]any{
+			// No active states: the key is absent.
+			"name": "Test Faction Three", "state": "Boom", "influence_percent": 100.0,
+		}}},
+	}
+	merge := func(i int, parts ...[]map[string]any) map[string]any {
+		out := map[string]any{}
+		for _, p := range append([][]map[string]any{base}, parts...) {
+			for k, v := range p[i] {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	rows := func(parts ...[]map[string]any) []any {
+		var out []any
+		for i := range base {
+			out = append(out, merge(i, parts...))
+		}
+		return out
+	}
+
+	cases := []struct {
+		name string
+		args map[string]any
+		want []any
+	}{
+		// Factions are present only when faction states were asked for,
+		// whatever the page's rows hold.
+		{"no_faction_states", nil, rows()},
+		{"other_filters", map[string]any{"allegiance": []string{"independent"}, "controlling_power": []string{"jerome archer"}}, rows()},
+		// The caller writes the state differently from Spansh. The tool shows
+		// what the page holds, which search.Service cut to the factions in
+		// an asked state.
+		{"faction_states", map[string]any{"faction_states": []string{" boom "}}, rows(factionPart)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, _ := connect(t, &fakeSearcher{systemPage: systemsPage()}, fixedNow)
+			args := map[string]any{"reference_system": "sol", "page": 1, "limit": 3}
+			for k, v := range c.args {
+				args[k] = v
+			}
+			_, got := mcptest.Answer(t, callTool(t, cs, findSystems, args))
+			want := map[string]any{
+				"reference_system": "Sol",
+				"systems":          c.want,
+				"total":            31.0,
+				"total_is_capped":  false,
+				"page":             1.0,
+				"next_page":        2.0,
+				"data_source":      got["data_source"], // checked below
+			}
+			if !reflect.DeepEqual(got, want) {
+				gb, _ := json.MarshalIndent(got, "", "  ")
+				wb, _ := json.MarshalIndent(want, "", "  ")
+				t.Errorf("output:\n%s\nwant:\n%s", gb, wb)
+			}
+			if ds, _ := got["data_source"].(string); !strings.Contains(ds, "Spansh") || !strings.Contains(ds, "players") {
+				t.Errorf("data_source = %q, want it to name Spansh and say the data is reported by players", ds)
+			}
+			s := fmt.Sprint(got)
+			for _, id := range []string{"10477373803", "18263140541865"} {
+				if strings.Contains(s, id) {
+					t.Errorf("output carries the id %s: %v", id, got)
+				}
+			}
+		})
+	}
+
+	t.Run("zero_figures_are_shown", func(t *testing.T) {
+		// A Power in control with figures of 0: they are true values, so
+		// they are shown, not left out as if absent.
+		p := systemsPage()
+		p.Systems = p.Systems[:1]
+		p.Systems[0].PowerControlProgress, p.Systems[0].PowerReinforcement, p.Systems[0].PowerUndermining = 0, 0, 0
+		cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+		_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
+		row := got["systems"].([]any)[0].(map[string]any)
+		for _, key := range []string{"power_control_percent", "power_reinforcement", "power_undermining"} {
+			if v, ok := row[key]; !ok || v != 0.0 {
+				t.Errorf("%s = %v (present %t), want 0", key, v, ok)
+			}
+		}
+	})
+
+	t.Run("percent_to_one_decimal", func(t *testing.T) {
+		for _, c := range []struct {
+			progress, influence  float64
+			wantControl, wantInf float64
+		}{
+			{0.849143, 0.584585, 84.9, 58.5},
+			{1.23456, 0.00049, 123.5, 0.0},
+			{-0.0123, 0.99999, -1.2, 100.0},
+		} {
+			p := systemsPage()
+			p.Systems = p.Systems[:1]
+			p.Systems[0].PowerControlProgress = c.progress
+			p.Systems[0].Factions[0].Influence = c.influence
+			cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+			_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}}))
+			row := got["systems"].([]any)[0].(map[string]any)
+			if row["power_control_percent"] != c.wantControl {
+				t.Errorf("progress %v shows as %v, want %v", c.progress, row["power_control_percent"], c.wantControl)
+			}
+			if inf := row["factions"].([]any)[0].(map[string]any)["influence_percent"]; inf != c.wantInf {
+				t.Errorf("influence %v shows as %v, want %v", c.influence, inf, c.wantInf)
+			}
+		}
+	})
+
+	// This page cannot come from search.Service, which verifies that every
+	// row of a faction state search has a faction in an asked state. The
+	// tool does not guess.
+	t.Run("faction_row_without_faction", func(t *testing.T) {
+		p := systemsPage()
+		p.Systems[1].Factions = nil
+		cs, logs := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+		res := callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}})
+		if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+			t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
+		}
+		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
+			t.Errorf("log lines = %v, want one at error level", recs)
+		}
+	})
+
+	t.Run("next_page", func(t *testing.T) {
+		for _, c := range []struct {
+			name         string
+			total, page  int
+			rows, limit  int
+			capped       bool
+			wantNextPage any // nil when absent
+		}{
+			{"more_after_first", 30, 0, 2, 2, false, 1.0},
+			{"last_page_full", 4, 1, 2, 2, false, nil},
+			{"capped_full_page", 4, 1, 2, 2, true, 2.0},
+			{"capped_short_page", 5, 2, 1, 2, true, nil},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				p := systemsPage()
+				p.Systems = p.Systems[:c.rows]
+				p.Total, p.TotalIsCapped, p.Page, p.Limit = c.total, c.capped, c.page, c.limit
+				cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+				_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "page": c.page, "limit": c.limit}))
+				next, present := got["next_page"]
+				if c.wantNextPage == nil && present {
+					t.Errorf("next_page = %v, want it absent", next)
+				}
+				if c.wantNextPage != nil && next != c.wantNextPage {
+					t.Errorf("next_page = %v, want %v", next, c.wantNextPage)
+				}
+				if got["total_is_capped"] != c.capped {
+					t.Errorf("total_is_capped = %v, want %v", got["total_is_capped"], c.capped)
+				}
+				if _, ok := got["hint"]; ok {
+					t.Errorf("a page with rows has a hint: %v", got["hint"])
+				}
+			})
+		}
+	})
+}
+
+func TestFindSystemsZeroResults(t *testing.T) {
+	cases := []struct {
+		name     string
+		args     map[string]any
+		page     search.SystemPage
+		wantHint []string // each must appear in the hint
+		notHint  []string // none may appear in the hint
+	}{
+		{
+			name: "narrow_search",
+			args: map[string]any{
+				"reference_system": "Sol", "max_distance_ly": 10, "min_population": 1000,
+				"allegiance": []string{"empire"}, "security": []string{"high"},
+				"faction_states": []string{"Boom"}, "controlling_power": []string{"Jerome Archer"},
+				"power_state": []string{"stronghold"},
+			},
+			page: emptySystemPage(),
+			wantHint: []string{"No system matched", "Sol", "max_distance_ly", "min_population", "allegiance",
+				"security", "faction_states", "controlling_power", "power_state"},
+			notHint: []string{"station", "body"},
+		},
+		{
+			name: "every_value_allowed",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"allegiance":       strs(search.AllAllegiances()),
+				"security":         strs(search.AllSecurities()),
+				"power_state":      strs(search.AllPowerStates()),
+			},
+			page:     emptySystemPage(),
+			wantHint: []string{"No system matched", "no filter left to widen"},
+			notHint:  []string{"allegiance", "security", "power_state"},
+		},
+		{
+			// One value named as often as its set has values is still one
+			// value.
+			name: "repeated_values_still_narrow",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"allegiance":       repeated(search.AllAllegiances()[0], len(search.AllAllegiances())),
+				"security":         repeated(search.AllSecurities()[0], len(search.AllSecurities())),
+				"power_state":      repeated(search.AllPowerStates()[0], len(search.AllPowerStates())),
+			},
+			page:     emptySystemPage(),
+			wantHint: []string{"allow more allegiance values", "allow more security levels", "allow more power_state values"},
+			notHint:  []string{"no filter left to widen"},
+		},
+		{
+			name:     "page_past_the_end",
+			args:     map[string]any{"reference_system": "Sol", "page": 5},
+			page:     search.SystemPage{Reference: search.System{Name: "Sol"}, Total: 12, Page: 5, Limit: search.DefaultLimit},
+			wantHint: []string{"Page 5 is past the end", "12 systems", "pages 0 to 1"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{systemPage: c.page}, fixedNow)
+			text, got := mcptest.Answer(t, callTool(t, cs, findSystems, c.args)) // not an error, and it passed the output schema
+
+			// A nil slice would encode as null and still pass the schema.
+			if !strings.Contains(text, `"systems":[]`) {
+				t.Errorf("result text has no empty systems list:\n%s", text)
+			}
+			if _, ok := got["next_page"]; ok {
+				t.Errorf("next_page = %v, want it absent", got["next_page"])
+			}
+			hint, _ := got["hint"].(string)
+			if hint == "" {
+				t.Fatalf("no hint in %s", text)
+			}
+			for _, w := range c.wantHint {
+				if !strings.Contains(hint, w) {
+					t.Errorf("hint %q does not mention %q", hint, w)
+				}
+			}
+			for _, w := range c.notHint {
+				if strings.Contains(hint, w) {
+					t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
+				}
+			}
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+				t.Errorf("log lines = %v, want one with outcome ok", recs)
+			}
+		})
+	}
+}
+
+// TestSystemsErrorWording checks the wording of the domain's errors that
+// find_systems' calls can reach: the schema lets a blank name through, and
+// only the source knows which names exist.
+func TestSystemsErrorWording(t *testing.T) {
+	cases := []struct {
+		name string
+		args map[string]any
+		err  error
+		want string
+	}{
+		{
+			name: "blank_faction_state",
+			args: map[string]any{"reference_system": "Sol", "faction_states": []string{"  "}},
+			want: `The argument faction_states has the value "  ", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
+			name: "blank_power",
+			args: map[string]any{"reference_system": "Sol", "controlling_power": []string{""}},
+			want: `The argument controlling_power has the value "", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
+			name: "unknown_faction_state",
+			args: map[string]any{"reference_system": "Sol", "faction_states": []string{"Boon"}},
+			err:  &search.UnknownNameError{Vocabulary: search.VocabFactionState, Name: "Boon", Suggestions: []string{"Boom"}},
+			want: `No faction state is named "Boon". The closest names Spansh lists are: "Boom". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+		{
+			name: "unknown_power",
+			args: map[string]any{"reference_system": "Sol", "controlling_power": []string{"Lavigny Duval"}},
+			err:  &search.UnknownNameError{Vocabulary: search.VocabPower, Name: "Lavigny Duval", Suggestions: []string{"A. Lavigny-Duval"}},
+			want: `No Power is named "Lavigny Duval". The closest names Spansh lists are: "A. Lavigny-Duval". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
+			res := callTool(t, cs, findSystems, c.args)
+			if !res.IsError {
+				t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
+			}
+			if got := mcptest.OnlyText(t, res); got != c.want {
+				t.Errorf("text = %q\nwant   %q", got, c.want)
+			}
+			if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+				t.Errorf("log lines = %v, want one at info level", recs)
+			}
+		})
+	}
+
+	// Every field name the domain gives a system query error has a property
+	// to name, so no wording falls back to a Go name.
+	for _, q := range []search.SystemQuery{
+		{ReferenceSystem: ""},
+		{ReferenceSystem: "Sol", MaxDistanceLY: -1},
+		{ReferenceSystem: "Sol", MaxDistanceLY: math.Inf(1)},
+		{ReferenceSystem: "Sol", MinPopulation: -1},
+		{ReferenceSystem: "Sol", Allegiances: []search.Allegiance{"x"}},
+		{ReferenceSystem: "Sol", Securities: []search.Security{"x"}},
+		{ReferenceSystem: "Sol", FactionStates: []string{""}},
+		{ReferenceSystem: "Sol", ControllingPowers: []string{""}},
+		{ReferenceSystem: "Sol", PowerStates: []search.PowerState{"x"}},
+		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
+		{ReferenceSystem: "Sol", Page: -1},
+	} {
+		_, err := q.Normalize()
+		if err == nil {
+			t.Errorf("Normalize accepted %+v", q)
+			continue
+		}
+		cs, _ := connect(t, &fakeSearcher{err: err}, fixedNow)
+		text := mcptest.OnlyText(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
+		field := err.(*search.InvalidQueryError).Field
+		if !strings.HasPrefix(text, "The argument ") || strings.Contains(text, "argument "+field+" ") {
+			t.Errorf("the wording of %v names the Go field: %s", err, text)
+		}
+	}
+}
+
+// testSystemsSchemaComesFromDomain is TestSchemaComesFromDomain for
+// find_systems.
+func testSystemsSchemaComesFromDomain(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+	schema := viewOf(t, listedToolNamed(t, cs, findSystems).InputSchema)
+	props := schema.Properties
+
+	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
+		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	}
+	for name, want := range map[string][]any{
+		"allegiance":  anyStrings(search.AllAllegiances()),
+		"security":    anyStrings(search.AllSecurities()),
+		"power_state": anyStrings(search.AllPowerStates()),
+	} {
+		if p := props[name]; p.Items == nil || !reflect.DeepEqual(p.Items.Enum, want) {
+			t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
+		}
+	}
+	for _, name := range []string{"faction_states", "controlling_power"} {
+		if p := props[name]; p.Items == nil || p.Items.Type != "string" || p.Items.Enum != nil {
+			t.Errorf("%s items = %+v, want free strings", name, p.Items)
+		}
+	}
+	pop := props["min_population"]
+	if pop.Type != "integer" || pop.Minimum == nil || *pop.Minimum != 1 || pop.Default != nil {
+		t.Errorf("min_population = %+v, want an integer from 1 with no default", pop)
+	}
+	if m := props["max_distance_ly"].ExclusiveMinimum; m == nil || *m != 0 {
+		t.Errorf("max_distance_ly exclusiveMinimum = %v, want 0", m)
+	}
+
+	// The shared properties are built by the same code as find_stations'
+	// own, so their schemas are the same.
+	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
+	shared := []string{"reference_system", "max_distance_ly", "limit", "page"}
+	for _, name := range shared {
+		if !reflect.DeepEqual(props[name], stations[name]) {
+			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
+		}
+	}
+	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "power_state", "min_population")
+	if len(props) != len(wantProps) {
+		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
+	}
+	for _, name := range wantProps {
+		if _, ok := props[name]; !ok {
+			t.Errorf("input has no property %q", name)
+		}
+	}
+}
+
+// testSystemsDescriptionRules is TestDescriptionRules for find_systems.
+func testSystemsDescriptionRules(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+	d := listedToolNamed(t, cs, findSystems).Description
+
+	if len(d) >= 4000 {
+		t.Errorf("description is %d characters, want under 4000", len(d))
+	}
+	if !strings.HasPrefix(d, "Finds Elite Dangerous star systems") {
+		t.Errorf("description does not start with what the tool finds: %q", d)
+	}
+	body, examples, ok := strings.Cut(d, "\nExample: ")
+	if !ok {
+		t.Fatalf("description does not end with example calls: %q", d)
+	}
+	if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
+		t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
+	}
+	for _, want := range []string{
+		"matched against each faction's main state",                            // what Spansh's filter matches
+		"several values in one list mean any of them",                          // a list is "any of"
+		"appear only for systems that have Powerplay",                          // Powerplay properties
+		"power_state is the system's Powerplay state", "not a faction's state", // the two kinds of state
+		fmt.Sprintf("at most %d factions", search.MaxFactions), "factions_omitted", // the trims
+		fmt.Sprintf("at most %d of its active states", search.MaxActiveStates),
+		fmt.Sprintf("at most %d of the Powers", search.MaxPowers), "powers_omitted",
+		"controlling_power names the Power that controls the system", "keeping the controlling Power when it is among them",
+		"ignoring case, spaces and punctuation",
+		"reported by players", "updated_at", "age_hours",
+		"reference system must be named",
+	} {
+		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
+			t.Errorf("description does not say %q", want)
+		}
+	}
+
+	// Two examples, one call per line, each accepted by the tool: one for a
+	// faction state and one for a Power.
+	lines := strings.Split(examples, "\nExample: ")
+	if len(lines) != 2 {
+		t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
+	}
+	for i, want := range []string{"faction_states", "controlling_power"} {
+		var args map[string]any
+		if err := json.Unmarshal([]byte(lines[i]), &args); err != nil {
+			t.Fatalf("example %d is not a JSON object: %v: %q", i, err, lines[i])
+		}
+		if _, ok := args["reference_system"]; !ok {
+			t.Errorf("example %d names no reference_system: %q", i, lines[i])
+		}
+		if _, ok := args[want]; !ok {
+			t.Errorf("example %d does not ask for %s: %q", i, want, lines[i])
+		}
+		mcptest.Answer(t, callTool(t, cs, findSystems, args))
+	}
+}
+
+// testSystemsLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
+// find_systems. It builds the true maximum the domain's bounds allow: the
+// most rows; faction states asked for, so that factions are present; in
+// every row Powerplay with a Power in control, the most Powers a row keeps
+// and the most factions, each with the most active states; every omitted
+// count, population and Powerplay figure at its widest; the widest closed-set
+// values; and names, states included, longer than any in the game.
+func testSystemsLargestAnswerFitsBudget(t *testing.T) {
+	long := strings.Repeat("W", 60)
+	p := search.SystemPage{
+		Reference: search.System{Name: long},
+		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+	}
+	var states []string
+	for i := range search.MaxActiveStates {
+		states = append(states, fmt.Sprintf("%s%d", long, i))
+	}
+	var factions []search.FactionPresence
+	for range search.MaxFactions {
+		// An influence whose percent shows with one decimal and three digits.
+		factions = append(factions, search.FactionPresence{Name: long, State: long, ActiveStates: states, Influence: 0.999})
+	}
+	var powers []string
+	for range search.MaxPowers {
+		powers = append(powers, long)
+	}
+	for i := range search.MaxLimit {
+		p.Systems = append(p.Systems, search.SystemInfo{
+			ID: math.MaxUint64, Name: long, DistanceLY: 12345.67 + float64(i),
+			Allegiance: search.AllegiancePilotsFederation, Government: long, Security: search.SecurityAnarchy,
+			PrimaryEconomy: long, Population: math.MaxInt64, ControllingFaction: long,
+			Factions: factions, FactionsOmitted: 999999,
+			ControllingPower: long, Powers: powers, PowersOmitted: 999999,
+			PowerState:           search.PowerStateStronghold,
+			PowerControlProgress: -123.456, // shown as -12345.6
+			PowerReinforcement:   math.MinInt64,
+			PowerUndermining:     math.MinInt64,
+			UpdatedAt:            fixedNow.Add(-99999 * time.Hour),
+		})
+	}
+	cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+	text, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
+		"reference_system": long, "faction_states": []string{long}, "limit": search.MaxLimit,
+	}))
+	rows, _ := got["systems"].([]any)
+	if len(rows) != search.MaxLimit {
+		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	row, _ := rows[0].(map[string]any)
+	f, _ := row["factions"].([]any)
+	if len(f) != search.MaxFactions {
+		t.Fatalf("a row has %d factions, want %d", len(f), search.MaxFactions)
+	}
+	if a, _ := f[0].(map[string]any)["active_states"].([]any); len(a) != search.MaxActiveStates {
+		t.Fatalf("a faction has %d active states, want %d", len(a), search.MaxActiveStates)
+	}
+	if pw, _ := row["powers"].([]any); len(pw) != search.MaxPowers {
+		t.Fatalf("a row has %d Powers, want %d", len(pw), search.MaxPowers)
+	}
+	for _, key := range []string{"factions_omitted", "powers_omitted", "power_control_percent", "power_reinforcement", "power_undermining"} {
+		if _, ok := row[key]; !ok {
+			t.Fatalf("a row has no %s: %v", key, row)
+		}
+	}
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}

@@ -1,0 +1,358 @@
+{
+  "count": 3843,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3224014848,
+      "id": "3224014848",
+      "name": "Olsen Dock",
+      "type": "Outpost",
+      "system_name": "Piculta",
+      "system_id64": 9466778822073,
+      "distance": 85.1916153628102,
+      "distance_to_arrival": 30649.568054,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "updated_at": "2026-04-30T13:41:52Z",
+      "market_updated_at": "2026-04-30T13:41:52Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 10671,
+          "sell_price": 3645,
+          "supply": 0
+        },
+        {
+          "buy_price": 46945,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 46437,
+          "supply": 1019
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1090,
+          "sell_price": 1818,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 3228623104,
+      "id": "3228623104",
+      "name": "Marshall City",
+      "type": "Outpost",
+      "system_name": "LB 3303",
+      "system_id64": 5369246010200,
+      "distance": 33.0956827811423,
+      "distance_to_arrival": 1209.634982,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "updated_at": "2026-11-28T12:47:01Z",
+      "market_updated_at": "2026-11-28T12:47:01Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 9360,
+          "sell_price": 3647,
+          "supply": 0
+        },
+        {
+          "buy_price": 46974,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 46456,
+          "supply": 8113
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 32263,
+          "sell_price": 4698,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 3228822784,
+      "id": "3228822784",
+      "name": "Fincke Platform",
+      "type": "Outpost",
+      "system_name": "Dala",
+      "system_id64": 83919672018,
+      "distance": 42.0767179722052,
+      "distance_to_arrival": 643.976487,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "updated_at": "2026-10-31T14:41:50Z",
+      "market_updated_at": "2026-10-31T14:41:50Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1994,
+          "sell_price": 3060,
+          "supply": 0
+        },
+        {
+          "buy_price": 46977,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 46470,
+          "supply": 1452
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 119054,
+          "sell_price": 3419,
+          "supply": 0
+        }
+      ]
+    }
+  ]
+}

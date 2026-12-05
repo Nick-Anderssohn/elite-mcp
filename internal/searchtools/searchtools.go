@@ -1,0 +1,61 @@
+// Package searchtools is the edge between the search domain and the model:
+// the search tools. Each tool turns its arguments into a domain query, runs it
+// through a Searcher, and turns the page or the domain error into what the
+// model reads.
+//
+// Tools reach a data source only through the search domain, which verifies
+// every result. No tool calls an adapter directly. Every enum list, limit and
+// default in a tool's schema comes from package search; none is typed here.
+package searchtools
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Searcher is what the tools need from the domain. *search.Service satisfies
+// it.
+type Searcher interface {
+	Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error)
+	Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error)
+	Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error)
+}
+
+// sourceName is the name of the data source, as the model reads it in the
+// tools' descriptions, hints and errors. Property descriptions name it too,
+// but they are struct tags, which Go requires to be literals.
+const sourceName = "Spansh"
+
+// dataSource is the data_source property of every search result.
+const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
+
+// Register adds the search tools to s. now is the clock that row ages are
+// measured from; nil means time.Now.
+func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
+	if s == nil {
+		return errors.New("searchtools: no server")
+	}
+	if svc == nil {
+		return errors.New("searchtools: no searcher")
+	}
+	if now == nil {
+		now = time.Now
+	}
+	if err := addFindStations(s, svc, now); err != nil {
+		return err
+	}
+	if err := addFindCommodityMarkets(s, svc, now); err != nil {
+		return err
+	}
+	if err := addFindShipsAndModules(s, svc, now); err != nil {
+		return err
+	}
+	if err := addFindBodies(s, svc, now); err != nil {
+		return err
+	}
+	return addFindSystems(s, svc, now)
+}

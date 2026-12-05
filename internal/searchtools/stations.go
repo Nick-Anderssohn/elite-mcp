@@ -1,0 +1,138 @@
+package searchtools
+
+import (
+	"context"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// findStationsName is the tool's name.
+const findStationsName = "find_stations"
+
+// findStationsDescription is what the model reads to decide when and how to
+// call the tool. Key words come first; it ends with one example call.
+const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
+	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first. " +
+	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
+	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
+	"A reference system must be named, because the server does not know where the player is; " +
+	"if the user has not named one, ask for it. " +
+	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
+	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}`
+
+// findStationsInput is the tool's arguments: the shared station arguments,
+// the settlements switch, and the services a station must offer.
+type findStationsInput struct {
+	stationArgs
+	settlementArg
+	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one."`
+	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
+	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`
+}
+
+// findStationsOutput is the tool's answer.
+type findStationsOutput struct {
+	ReferenceSystem string       `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	Stations        []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	pageInfo
+}
+
+// stationRow is one station in the answer. It carries names and no ids.
+type stationRow struct {
+	stationBase
+	Services         []search.StationService `json:"services"`
+	MaterialTrader   search.MaterialTrader   `json:"material_trader,omitempty" jsonschema:"The kind of material trader. Absent when the station has none."`
+	TechnologyBroker search.TechBroker       `json:"technology_broker,omitempty" jsonschema:"The kind of technology broker. Absent when the station has none."`
+	UpdatedAt        string                  `json:"updated_at" jsonschema:"When the data was last reported, in UTC (RFC 3339)."`
+	AgeHours         int64                   `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+}
+
+// stationQueryFields maps each StationQuery field find_stations sets, by its
+// Go name, to the property that sets it, for error wording.
+var stationQueryFields = with(stationArgFields, map[string]string{
+	"Services":        "services",
+	"MaterialTraders": "material_trader",
+	"TechBrokers":     "technology_broker",
+})
+
+// findStationsDef returns the tool's Def. Every enum list, limit and default
+// comes from package search.
+func findStationsDef() toolkit.Def {
+	return toolkit.Def{
+		Name:        findStationsName,
+		Description: findStationsDescription,
+		OpenWorld:   true,
+		Props: with(stationArgProps(), settlementArgProps(), map[string]toolkit.Prop{
+			"services":          {Enum: strs(search.AllStationServices())},
+			"material_trader":   {Enum: strs(search.AllMaterialTraders())},
+			"technology_broker": {Enum: strs(search.AllTechBrokers())},
+		}),
+	}
+}
+
+func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time) error {
+	return toolkit.Add(s, findStationsDef(), func(ctx context.Context, in findStationsInput) (findStationsOutput, error) {
+		p, err := svc.Stations(ctx, stationQuery(in))
+		if err != nil {
+			return findStationsOutput{}, toolError(err, stationQueryFields)
+		}
+		return stationsOutput(in, p, now()), nil
+	})
+}
+
+// stationQuery maps the arguments to the domain query, field by field.
+func stationQuery(in findStationsInput) search.StationQuery {
+	q := in.stationArgs.query()
+	in.settlementArg.apply(&q)
+	q.Services = in.Services
+	q.MaterialTraders = in.MaterialTrader
+	q.TechBrokers = in.TechnologyBroker
+	return q
+}
+
+// stationsOutput maps a page to the answer. now is the time ages are
+// measured from.
+func stationsOutput(in findStationsInput, p search.StationPage, now time.Time) findStationsOutput {
+	out := findStationsOutput{
+		ReferenceSystem: p.Reference.Name,
+		Stations:        make([]stationRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		pageInfo:        pageInfoOf(p, widenStations(in)),
+	}
+	for _, st := range p.Stations {
+		out.Stations = append(out.Stations, stationRowOf(st, now))
+	}
+	return out
+}
+
+func stationRowOf(st search.Station, now time.Time) stationRow {
+	services := make([]search.StationService, len(st.Services)) // never nil
+	copy(services, st.Services)
+	return stationRow{
+		stationBase:      stationBaseOf(st),
+		Services:         services,
+		MaterialTrader:   st.MaterialTrader,
+		TechnologyBroker: st.TechBroker,
+		UpdatedAt:        timestamp(st.UpdatedAt),
+		AgeHours:         ageHours(st.UpdatedAt, now),
+	}
+}
+
+// widenStations lists what to change to widen a find_stations search that
+// found nothing.
+func widenStations(in findStationsInput) []string {
+	var own []string
+	if len(in.Services) > 0 {
+		own = append(own, "ask for fewer services")
+	}
+	if narrows(in.MaterialTrader, search.AllMaterialTraders()) {
+		own = append(own, "allow more kinds of material_trader")
+	}
+	if narrows(in.TechnologyBroker, search.AllTechBrokers()) {
+		own = append(own, "allow more kinds of technology_broker")
+	}
+	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)
+}

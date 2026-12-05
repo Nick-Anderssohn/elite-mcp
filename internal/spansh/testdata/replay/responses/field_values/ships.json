@@ -1,0 +1,70 @@
+{
+  "min_max": {
+    "price": {
+      "max": 384958850,
+      "min": 25600.0,
+      "scale": [
+        {
+          "from": 0,
+          "scale": "logarithmic",
+          "share": 100,
+          "to": 500000000
+        }
+      ]
+    }
+  },
+  "values": {
+    "name": [
+      "Sidewinder",
+      "Hauler",
+      "Cobra MkIII",
+      "Type-6 Transporter",
+      "Adder",
+      "Eagle",
+      "Krait MkII",
+      "Panther Clipper MkII",
+      "Cobra MkV",
+      "Viper MkIII",
+      "Krait Phantom",
+      "Asp Explorer",
+      "Type-8 Transporter",
+      "Type-7 Transporter",
+      "Mandalay",
+      "Dolphin",
+      "Viper MkIV",
+      "Type-9 Heavy",
+      "Diamondback Explorer",
+      "Python",
+      "Caspian Explorer",
+      "Vulture",
+      "Type-11 Prospector",
+      "Keelback",
+      "Anaconda",
+      "Asp Scout",
+      "Diamondback Scout",
+      "Python MkII",
+      "Lynx Highliner",
+      "Beluga Liner",
+      "Kestrel Mk II",
+      "Mamba",
+      "Orca",
+      "Corsair",
+      "Fer-de-Lance",
+      "Cobra MkIV",
+      "Type-10 Defender",
+      "Alliance Chieftain",
+      "Alliance Challenger",
+      "Imperial Courier",
+      "Imperial Eagle",
+      "Alliance Crusader",
+      "Imperial Clipper",
+      "Federal Corvette",
+      "Imperial Cutter",
+      "Federal Dropship",
+      "Federal Assault Ship",
+      "Federal Gunship",
+      "Anaconda Mk II"
+    ],
+    "price": []
+  }
+}

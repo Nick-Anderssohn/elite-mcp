@@ -1,0 +1,7 @@
+{
+  "filters": {"distance": {"min": 0, "max": 15}},
+  "sort": [{"distance": {"direction": "asc"}}],
+  "size": 1,
+  "page": 0,
+  "reference_system": "Nonexistent Sysxyz"
+}

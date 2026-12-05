@@ -1,0 +1,602 @@
+package search
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Source is a data source. An adapter implements it; Service is its only
+// caller. A source returns *SourceUnavailableError when it cannot answer and
+// *SourceContractError when it breaks an assumption.
+type Source interface {
+	// FindSystems returns systems whose names are like name, best first. The
+	// lookup may be fuzzy: an exact match is not promised.
+	FindSystems(ctx context.Context, name string) ([]System, error)
+	// Stations runs a normalised query whose ReferenceSystem is the canonical
+	// name and whose open names are the source's own spellings. A query with
+	// a market part, ships or modules carries its freshness window. It
+	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
+	// Page, Limit and Market. A row holds only the offers that answer the
+	// query: the market offer for its commodity, an offer for each ship asked
+	// for, and the module offers that match one of its filters.
+	// ModuleFilter.Matches is the rule.
+	Stations(ctx context.Context, q StationQuery) (StationPage, error)
+	// Bodies runs a normalised body query whose ReferenceSystem is the
+	// canonical name and whose open names are the source's own spellings. It
+	// returns the rows, nearest first, with Total and TotalIsCapped; Service
+	// fills in Reference, Page and Limit. A row holds every material, ring
+	// and ring hotspot the source lists for the body, and every surface
+	// signal of a kind the domain knows, with signal kinds and ring types as
+	// the domain's values.
+	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
+	// Systems runs a normalised system query whose ReferenceSystem is the
+	// canonical name and whose faction states and Powers are the source's
+	// own spellings. It returns the rows, nearest first, with Total and
+	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
+	// every faction and every Power the source lists for the system, with
+	// allegiance, security and Power state as the domain's values.
+	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
+	// Names returns every name in the source's list for v, in the source's
+	// own spelling. The caller may change the slice.
+	Names(ctx context.Context, v OpenVocabulary) ([]string, error)
+}
+
+// Service runs searches through a Source. Every search takes the same steps,
+// so no caller can skip one and no source has to remember them.
+type Service struct {
+	src Source
+	now func() time.Time // the clock a freshness window is cut from
+}
+
+// NewService returns a Service over src. A nil now means time.Now.
+func NewService(src Source, now func() time.Time) *Service {
+	if now == nil {
+		now = time.Now
+	}
+	return &Service{src: src, now: now}
+}
+
+// Stations runs a station search: it normalises q, resolves the reference
+// system to its canonical name, resolves every open name to the source's own
+// spelling, sets the freshness window from the clock when q has a market
+// part, ships or modules, runs the search through the source, verifies the
+// result, and trims each row's ship and module offers (see trimOffers). Rows
+// reach the caller only when they pass verification; on any error the page
+// is empty.
+func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return StationPage{}, err
+	}
+	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	if err != nil {
+		return StationPage{}, err
+	}
+	n.ReferenceSystem = ref.Name
+
+	if err := s.resolveOpenNames(ctx, &n); err != nil {
+		return StationPage{}, err
+	}
+	// The window is the service's alone: one a query brought with it, from
+	// an earlier search, is never reused.
+	n.window = TimeWindow{}
+	if n.needsWindow() {
+		n.window = freshnessWindow(s.now(), n.MaxAgeDays)
+	}
+
+	p, err := s.src.Stations(ctx, n)
+	if err != nil {
+		return StationPage{}, err
+	}
+	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
+	p.Market = nil
+	if n.Market != nil {
+		m := *n.Market
+		p.Market = &m
+	}
+	if err := VerifyStations(n, p); err != nil {
+		return StationPage{}, err
+	}
+	// Offers are trimmed only after every one of them passed verification.
+	p.Stations = n.trimOffers(p.Stations)
+	return p, nil
+}
+
+// Bodies runs a body search: it normalises q, resolves the reference system
+// to its canonical name, resolves every open name to the source's own
+// spelling, runs the search through the source, verifies the result, and
+// trims each row's materials and rings to what q asked about (see
+// trimBodies). Rows reach the caller only when they pass verification; on
+// any error the page is empty.
+func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return BodyPage{}, err
+	}
+	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	if err != nil {
+		return BodyPage{}, err
+	}
+	n.ReferenceSystem = ref.Name
+
+	if err := s.resolveBodyNames(ctx, &n); err != nil {
+		return BodyPage{}, err
+	}
+
+	p, err := s.src.Bodies(ctx, n)
+	if err != nil {
+		return BodyPage{}, err
+	}
+	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
+	if err := VerifyBodies(n, p); err != nil {
+		return BodyPage{}, err
+	}
+	// Rows are trimmed only after the whole of every row passed verification.
+	p.Bodies = n.trimBodies(p.Bodies)
+	return p, nil
+}
+
+// Systems runs a system search: it normalises q, resolves the reference
+// system to its canonical name, resolves every faction state and Power to the
+// source's own spelling, runs the search through the source, verifies the
+// result, and trims each row's factions and Powers (see trimSystems). Rows
+// reach the caller only when they pass verification; on any error the page
+// is empty.
+func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return SystemPage{}, err
+	}
+	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	if err != nil {
+		return SystemPage{}, err
+	}
+	n.ReferenceSystem = ref.Name
+
+	if err := s.resolveSystemNames(ctx, &n); err != nil {
+		return SystemPage{}, err
+	}
+
+	p, err := s.src.Systems(ctx, n)
+	if err != nil {
+		return SystemPage{}, err
+	}
+	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
+	if err := VerifySystems(n, p); err != nil {
+		return SystemPage{}, err
+	}
+	// Rows are trimmed only after the whole of every row passed verification.
+	p.Systems = n.trimSystems(p.Systems)
+	return p, nil
+}
+
+// resolveSystemNames replaces every open name in n, a normalised system
+// query, with the source's own spelling: each faction state, then each Power,
+// fetching each list only when n uses it. Two names that resolve to one are
+// then asked for once.
+func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error {
+	var err error
+	if n.FactionStates, err = s.resolveDistinct(ctx, VocabFactionState, n.FactionStates); err != nil {
+		return err
+	}
+	n.ControllingPowers, err = s.resolveDistinct(ctx, VocabPower, n.ControllingPowers)
+	return err
+}
+
+// trimSystems returns rows with each row cut to stay small: the factions
+// keptFactions chooses and the Powers keptPowers chooses. rows have passed
+// verification. The rows are copied; the source's are not changed.
+func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i].Factions)
+		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower)
+	}
+	return out
+}
+
+// keptFactions returns at most MaxFactions of the factions in a state q asked
+// for, and how many such factions it left out. Kept first are the factions
+// whose main state q asked for, then those matched only through an active
+// state, each by influence, largest first; the kept factions stay in the
+// source's order. Each kept faction keeps at most MaxActiveStates active
+// states (see keptActiveStates). It returns nil when q asked for no faction
+// state.
+func (q SystemQuery) keptFactions(factions []FactionPresence) ([]FactionPresence, int) {
+	if len(q.FactionStates) == 0 {
+		return nil, 0
+	}
+	answering := slices.DeleteFunc(slices.Clone(factions), func(f FactionPresence) bool {
+		return !f.InAnyState(q.FactionStates)
+	})
+	mainAsked := func(f FactionPresence) bool { return slices.Contains(q.FactionStates, f.State) }
+	kept, omitted := keepBest(answering, MaxFactions, func(a, b FactionPresence) int {
+		return cmp.Or(preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
+	})
+	for i := range kept {
+		kept[i].ActiveStates = q.keptActiveStates(kept[i].ActiveStates)
+	}
+	return kept, omitted
+}
+
+// keptActiveStates returns at most MaxActiveStates of states, in their
+// order, in a new slice: the ones q asked for first, then the rest. It
+// returns nil for no states.
+func (q SystemQuery) keptActiveStates(states []string) []string {
+	kept, _ := keepBest(states, MaxActiveStates, preferring(func(s string) bool {
+		return slices.Contains(q.FactionStates, s)
+	}))
+	return kept
+}
+
+// keptPowers returns at most MaxPowers of powers, in their order, in a new
+// slice, and how many it left out. The controlling Power is kept first when
+// powers lists it, then the rest. It returns nil for no Powers.
+func keptPowers(powers []string, controlling string) ([]string, int) {
+	return keepBest(powers, MaxPowers, preferring(func(p string) bool { return p != "" && p == controlling }))
+}
+
+// keepBest returns the n best of items by better, which orders the best
+// first, in the order of items, in a new slice, and how many it left out.
+// Items better does not tell apart are taken in the order of items. It
+// returns nil when it keeps none.
+func keepBest[T any](items []T, n int, better func(a, b T) int) ([]T, int) {
+	ranked := make([]int, len(items))
+	for i := range ranked {
+		ranked[i] = i
+	}
+	slices.SortStableFunc(ranked, func(a, b int) int { return better(items[a], items[b]) })
+	keep := make([]bool, len(items))
+	for _, i := range ranked[:min(n, len(ranked))] {
+		keep[i] = true
+	}
+	var kept []T
+	for i, item := range items {
+		if keep[i] {
+			kept = append(kept, item)
+		}
+	}
+	return kept, len(items) - len(kept)
+}
+
+// preferring returns an order that puts the items preferred holds for first
+// and tells the rest apart no further.
+func preferring[T any](preferred func(T) bool) func(a, b T) int {
+	return func(a, b T) int {
+		switch pa, pb := preferred(a), preferred(b); {
+		case pa && !pb:
+			return -1
+		case pb && !pa:
+			return 1
+		}
+		return 0
+	}
+}
+
+// resolveBodyNames replaces every open name in n, a normalised body query,
+// with the source's own spelling: each material, each hotspot mineral and
+// each subtype, in that order, fetching each list only when n uses it.
+// Normalize gave n its own slices, so writing into them changes nothing of
+// the caller's. Two names that resolve to one are then asked for once,
+// keeping the larger minimum.
+func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
+	if len(n.Materials) > 0 {
+		given := make([]string, len(n.Materials))
+		for i, m := range n.Materials {
+			given[i] = m.Name
+		}
+		names, err := s.resolveNames(ctx, VocabMaterial, given)
+		if err != nil {
+			return err
+		}
+		for i := range n.Materials {
+			n.Materials[i].Name = names[i]
+		}
+		n.Materials = mergeMaterials(n.Materials)
+	}
+	if len(n.Hotspots) > 0 {
+		given := make([]string, len(n.Hotspots))
+		for i, h := range n.Hotspots {
+			given[i] = h.Mineral
+		}
+		names, err := s.resolveNames(ctx, VocabRingHotspot, given)
+		if err != nil {
+			return err
+		}
+		for i := range n.Hotspots {
+			n.Hotspots[i].Mineral = names[i]
+		}
+		n.Hotspots = mergeHotspots(n.Hotspots)
+	}
+	var err error
+	n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes)
+	return err
+}
+
+// trimBodies returns rows with each row cut to what q asked about: its
+// shares of the materials q asked for, and the rings keptRings chooses. rows
+// have passed verification. The rows are copied; the source's are not
+// changed.
+func (q BodyQuery) trimBodies(rows []Body) []Body {
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Materials = q.keptMaterials(out[i].Materials)
+		out[i].Rings, out[i].RingsOmitted = q.keptRings(out[i].Rings)
+	}
+	return out
+}
+
+// keptMaterials returns the shares of the materials q asked for, each once,
+// in the order of shares, in a new slice; nil when q asked for none.
+func (q BodyQuery) keptMaterials(shares []MaterialShare) []MaterialShare {
+	var kept []MaterialShare
+	for _, m := range shares {
+		asked := slices.ContainsFunc(q.Materials, func(f MaterialFilter) bool { return f.Name == m.Name })
+		listed := slices.ContainsFunc(kept, func(k MaterialShare) bool { return k.Name == m.Name })
+		if asked && !listed {
+			kept = append(kept, m)
+		}
+	}
+	return kept
+}
+
+// keptRings returns at most MaxRings of rings, and how many answering rings
+// it left out. Only rings that answer q are kept: a ring of a type q asked
+// for, or one with a hotspot of a mineral q asked for. Each kept ring holds
+// only the hotspots of the minerals q asked for. Kept first is, for each
+// hotspot filter in q's order, the ring with the most hotspots of its
+// mineral; then, when no ring kept so far is of a type q asked for, the
+// first that is; then the rest in the source's order. The kept rings stay in
+// the source's order. It returns nil when q asked about neither ring types
+// nor hotspots.
+func (q BodyQuery) keptRings(rings []Ring) ([]Ring, int) {
+	if len(q.RingTypes) == 0 && len(q.Hotspots) == 0 {
+		return nil, 0
+	}
+	var answering []Ring
+	for _, r := range rings {
+		c := Ring{Name: r.Name, Type: r.Type, Hotspots: q.askedHotspots(r.Hotspots)}
+		if slices.Contains(q.RingTypes, r.Type) || len(c.Hotspots) > 0 {
+			answering = append(answering, c)
+		}
+	}
+
+	keep := make([]bool, len(answering))
+	kept := 0
+	take := func(i int) {
+		if i >= 0 && !keep[i] && kept < MaxRings {
+			keep[i] = true
+			kept++
+		}
+	}
+	for _, h := range q.Hotspots {
+		best, most := -1, 0
+		for i, r := range answering {
+			if c := r.hotspots(h.Mineral); c > most {
+				best, most = i, c
+			}
+		}
+		take(best)
+	}
+	ofAskedType := func(r Ring) bool { return slices.Contains(q.RingTypes, r.Type) }
+	if len(q.RingTypes) > 0 && !slices.ContainsFunc(keptOf(answering, keep), ofAskedType) {
+		take(slices.IndexFunc(answering, ofAskedType))
+	}
+	for i := range answering {
+		take(i)
+	}
+	return keptOf(answering, keep), len(answering) - kept
+}
+
+// keptOf returns the rings whose keep flag is set, in order; nil for none.
+func keptOf(rings []Ring, keep []bool) []Ring {
+	var out []Ring
+	for i, r := range rings {
+		if keep[i] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// askedHotspots returns the hotspots of the minerals q asked for, in the
+// order of hotspots, in a new slice; nil for none.
+func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
+	var out []HotspotCount
+	for _, h := range hotspots {
+		if slices.ContainsFunc(q.Hotspots, func(f HotspotFilter) bool { return f.Mineral == h.Mineral }) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// resolveOpenNames replaces every open name in n, a normalised query, with
+// the source's own spelling: the commodity, each ship and each module name.
+// Normalize gave n its own copies of the market part, the ships and the
+// module filters, so writing into them changes nothing of the caller's. Two
+// names that resolve to one are then asked for once.
+func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
+	if n.Market != nil {
+		names, err := s.resolveNames(ctx, VocabCommodity, []string{n.Market.Commodity})
+		if err != nil {
+			return err
+		}
+		n.Market.Commodity = names[0]
+	}
+	var err error
+	if n.Ships, err = s.resolveDistinct(ctx, VocabShip, n.Ships); err != nil {
+		return err
+	}
+	if len(n.Modules) > 0 {
+		given := make([]string, len(n.Modules))
+		for i, m := range n.Modules {
+			given[i] = m.Name
+		}
+		names, err := s.resolveNames(ctx, VocabModule, given)
+		if err != nil {
+			return err
+		}
+		modules := n.Modules
+		n.Modules = nil
+		for i, m := range modules {
+			m.Name = names[i]
+			if !slices.ContainsFunc(n.Modules, m.same) {
+				n.Modules = append(n.Modules, m)
+			}
+		}
+	}
+	return nil
+}
+
+// trimOffers returns rows with each row's offers cut to what the query asked
+// for: one offer for each ship, in the query's order, and at most
+// MaxModuleOffers module offers. The module offers kept are, first, the best
+// offer for each filter in the query's order, then the best of the rest;
+// ModulesOmitted counts the ones left out. Best is the highest class, then
+// the best rating, then the lowest known price. rows have passed
+// verification, so every ship has an offer and every offer answers a
+// filter. The rows are copied; the source's are not changed.
+func (q StationQuery) trimOffers(rows []Station) []Station {
+	if len(q.Ships) == 0 && len(q.Modules) == 0 {
+		return rows
+	}
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Ships = q.keptShips(out[i].Ships)
+		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
+	}
+	return out
+}
+
+// keptShips returns the first offer for each of q's ships, in q's order.
+func (q StationQuery) keptShips(offers []ShipOffer) []ShipOffer {
+	var kept []ShipOffer
+	for _, name := range q.Ships {
+		if i := slices.IndexFunc(offers, func(o ShipOffer) bool { return o.Name == name }); i >= 0 {
+			kept = append(kept, offers[i])
+		}
+	}
+	return kept
+}
+
+// keptModules returns at most MaxModuleOffers of offers, with at least one
+// for each of q's filters, and how many it left out.
+func (q StationQuery) keptModules(offers []ModuleOffer) ([]ModuleOffer, int) {
+	if len(q.Modules) == 0 {
+		return nil, 0
+	}
+	rest := slices.Clone(offers)
+	slices.SortStableFunc(rest, betterModule)
+	var kept []ModuleOffer
+	take := func(i int) {
+		kept = append(kept, rest[i])
+		rest = slices.Delete(rest, i, i+1)
+	}
+	for _, f := range q.Modules {
+		if slices.ContainsFunc(kept, f.Matches) {
+			continue
+		}
+		if i := slices.IndexFunc(rest, f.Matches); i >= 0 {
+			take(i)
+		}
+	}
+	for len(kept) < MaxModuleOffers && len(rest) > 0 {
+		take(0)
+	}
+	return kept, len(rest)
+}
+
+// betterModule orders module offers best first: the highest class, then the
+// best rating, then the lowest price, with no price last.
+func betterModule(a, b ModuleOffer) int {
+	if c := cmp.Compare(b.Class, a.Class); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.Rating, b.Rating); c != 0 {
+		return c
+	}
+	switch {
+	case a.Price == nil && b.Price == nil:
+		return 0
+	case a.Price == nil:
+		return 1
+	case b.Price == nil:
+		return -1
+	}
+	return cmp.Compare(*a.Price, *b.Price)
+}
+
+// freshnessWindow is the span data must lie in to be at most maxAgeDays old
+// at now: from maxAgeDays before now to one day after it. The day after
+// allows for a source whose clock runs ahead of ours. Both ends are in UTC.
+func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
+	now = now.UTC()
+	day := 24 * time.Hour
+	return TimeWindow{From: now.Add(-time.Duration(maxAgeDays) * day), To: now.Add(day)}
+}
+
+// resolveNames returns the source's own spelling of each of given in its
+// list for v, in order, matched as Match matches. The list is fetched once.
+// The first name the list does not hold is an *UnknownNameError with the
+// closest names, so a search never runs with a name the source does not
+// list.
+func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
+	names, err := s.src.Names(ctx, v)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(given))
+	for i, g := range given {
+		match, ok, suggestions := Match(g, names)
+		if !ok {
+			return nil, &UnknownNameError{Vocabulary: v, Name: g, Suggestions: suggestions}
+		}
+		out[i] = match
+	}
+	return out, nil
+}
+
+// resolveDistinct returns the source's own spelling of each of given in its
+// list for v, as resolveNames does, with names that resolve to one kept once,
+// at the first place. It fetches no list and returns nil when given is empty.
+func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
+	if len(given) == 0 {
+		return nil, nil
+	}
+	names, err := s.resolveNames(ctx, v, given)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, name := range names {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// resolveSystem returns the system named exactly name, ignoring case and
+// surrounding spaces. The source's lookup is fuzzy and returns a near match
+// for a misspelt name, so its first result is never taken on trust.
+func (s *Service) resolveSystem(ctx context.Context, name string) (System, error) {
+	found, err := s.src.FindSystems(ctx, name)
+	if err != nil {
+		return System{}, err
+	}
+	want := strings.TrimSpace(name)
+	for _, sys := range found {
+		if strings.EqualFold(strings.TrimSpace(sys.Name), want) {
+			return sys, nil
+		}
+	}
+	names := make([]string, len(found))
+	for i, sys := range found {
+		names[i] = sys.Name
+	}
+	return System{}, &UnknownSystemError{Name: name, Candidates: names}
+}

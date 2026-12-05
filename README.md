@@ -2,7 +2,15 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: planning.** There is no server code yet. The research and decisions so far are in [`docs/`](docs/).
+**Status: the five searches of milestone 1.** The server speaks MCP over stdio and offers five tools:
+
+- `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance.
+- `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
+- `find_ships_and_modules` searches Spansh for stations near a system whose shipyard sells given ships or whose outfitting sells given modules, with an optional class and rating for each module, filtered by distance and the age of the shipyard or outfitting data.
+- `find_bodies` searches Spansh for planets, moons and stars near a system by raw material share, surface signals such as biological or geological, ring hotspot minerals, ring type, kind of body, landability, gravity and distance from the arrival star.
+- `find_systems` searches Spansh for star systems near a system by the state of a minor faction in them, allegiance, security level, controlling Power, Powerplay state and population.
+
+The research and decisions so far are in [`docs/`](docs/).
 
 ## What it will do
 
@@ -14,6 +22,12 @@ Searches come first; player state follows.
 ## How it runs
 
 A single Go program that Claude Desktop or Claude Code starts on the same PC as the game and talks to over stdio. It is built on the official [`modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
+
+## Trying it
+
+1. Build it, from the root of the checkout: `go build -o bin/elite-mcp.exe ./cmd/elite-mcp`.
+2. Add it to Claude Code with its absolute path, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe`. For Claude Desktop, open Settings, Developer, Edit Config, add `"mcpServers": {"elite": {"command": "C:/path/to/elite-mcp/bin/elite-mcp.exe"}}`, then quit and restart Claude Desktop.
+3. Ask a question that names a system, such as "Where is the nearest raw material trader to Sol with a large landing pad?", "Where is the cheapest Tritium near Sol with at least 1,000 in stock?" or "Where is the nearest 5A frame shift drive to Deciat?". The server does not know where you are, so always name the system to search from.
 
 ## Where to look
 

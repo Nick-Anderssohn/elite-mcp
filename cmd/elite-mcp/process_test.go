@@ -1,0 +1,315 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Lines run writes to stderr at info level. The process tests look for them
+// to show that logs reach stderr.
+const (
+	logServing = "serving MCP on stdio"
+	logExiting = "stdin closed; exiting"
+)
+
+// callContext bounds one request to a child process. Only a hang fails it:
+// start-up time is logged by mcptest, never asserted.
+func callContext(t *testing.T) context.Context {
+	ctx, cancel := context.WithTimeout(context.Background(), mcptest.HangTimeout)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+// asIfRecordedEarlier is how much earlier than its manifest says a
+// scenario's set is served to the child process. Re-based, the set's rows
+// keep their ages, so the answer is the same as with the set served as it
+// is. Served as recorded, a year-old row is outside every freshness window,
+// so a child-process test of a market, ship or module search fails at once
+// if re-basing stops working, instead of days later, when its fixtures have
+// aged out of the window. A body or system search has no window: its set is
+// served a year earlier only to show that nothing reads the rows' ages
+// against it.
+const asIfRecordedEarlier = 365 * 24 * time.Hour
+
+// TestProcess runs the server as a child process over real stdio, on both
+// protocol paths. With -exe it runs a built program instead of this test
+// binary; mcptest logs which program each subtest started. The subtests that
+// call a tool put the replay server, serving scenario S1's, M1's, P2's,
+// B1's or Y3's recorded set, behind the program in place of Spansh.
+func TestProcess(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		t.Run("serves_tool_list", func(t *testing.T) {
+			proc := mcptest.Start(t, serverProgram(t))
+			cs := proc.Connect(p)
+			res, err := cs.ListTools(callContext(t), nil)
+			if err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			// Only that the list is served and holds a known tool: the exact
+			// list is app's TestToolSchemasMatchGolden, and grows each cycle.
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
+				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		t.Run("unknown_method_gets_error_reply", func(t *testing.T) {
+			proc := mcptest.Start(t, serverProgram(t))
+			// ConnectRaw completes the handshake first, and on the newest
+			// path every request carries the full _meta. Without them the
+			// server answers -32600 or -32602 before it looks at the method,
+			// and this test could pass for the wrong reason.
+			rc := proc.ConnectRaw(p)
+
+			resp, err := rc.Call(callContext(t), "elite-mcp/no-such-method", nil)
+			if err != nil {
+				t.Fatalf("unknown method: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			code, ok := mcptest.ErrorCode(resp)
+			if !ok || code != jsonrpc.CodeMethodNotFound {
+				t.Errorf("unknown method: reply error %v (code %d), want code %d", resp.Error, code, jsonrpc.CodeMethodNotFound)
+			}
+
+			resp, err = rc.Call(callContext(t), "tools/list", nil)
+			if err != nil {
+				t.Fatalf("tools/list after the unknown method: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			var res mcp.ListToolsResult
+			if err := mcptest.DecodeResult(resp, &res); err != nil {
+				t.Fatalf("tools/list after the unknown method: %v", err)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		t.Run("logs_go_to_stderr_only", func(t *testing.T) {
+			proc := mcptest.Start(t, serverProgram(t, "--log-level=debug"))
+			cs := proc.Connect(p)
+			if _, err := cs.ListTools(callContext(t), nil); err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if err := proc.Stop(); err != nil {
+				t.Fatalf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+
+			stderr := proc.Stderr()
+			for _, want := range []string{logServing, logExiting} {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr lacks the log line %q; stderr:\n%s", want, stderr)
+				}
+			}
+			// Every line on stdout, up to the child's exit, must be a
+			// JSON-RPC message.
+			msgs, err := proc.StdoutMessages()
+			if err != nil {
+				t.Errorf("stdout carried more than MCP: %v", err)
+			}
+			// At least the handshake reply and the tools/list reply.
+			if len(msgs) < 2 {
+				t.Errorf("stdout held %d messages, want at least 2", len(msgs))
+			}
+		})
+
+		t.Run("exits_when_stdin_closes", func(t *testing.T) {
+			proc := mcptest.Start(t, serverProgram(t))
+			cs := proc.Connect(p)
+			if _, err := cs.ListTools(callContext(t), nil); err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			// Stop closes stdin and returns nil only if the child then
+			// exits by itself with status 0. A child that does not exit in
+			// time is killed and Stop reports it.
+			if err := proc.Stop(); err != nil {
+				t.Fatalf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if !strings.Contains(proc.Stderr(), logExiting) {
+				t.Errorf("stderr lacks %q, so run did not return through its normal path; stderr:\n%s", logExiting, proc.Stderr())
+			}
+		})
+
+		// The child runs at the real pace and on the real clock, so these two
+		// take a few seconds each: they show pacing working in the program.
+		t.Run("find_stations_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "S1")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The market window is cut from the child's real clock, so the
+		// answer passes verification only because the set is re-based.
+		t.Run("find_commodity_markets_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "M1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The outfitting window is cut from the child's real clock, so, as
+		// for the market search, the answer passes verification only
+		// because the set is re-based.
+		t.Run("find_ships_and_modules_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "P2")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A body search has no freshness window, so the answer does not
+		// depend on the clock: the set is served a year earlier only to show
+		// that nothing reads the rows' ages against it.
+		t.Run("find_bodies_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "B1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/bodies/search") != 1 {
+				t.Errorf("%d body searches reached the replay server, want 1", srv.RequestsTo("/api/bodies/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A system search has no freshness window either; the set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("find_systems_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "Y3")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/systems/search") != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", srv.RequestsTo("/api/systems/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		t.Run("no_request_before_first_call", func(t *testing.T) {
+			sc := scenarioByID(t, "S1")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			if _, err := cs.ListTools(callContext(t), nil); err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if n := srv.Requests(); n != 0 {
+				t.Fatalf("%d requests reached Spansh before the first tool call, want none", n)
+			}
+			callScenario(t, proc, cs, sc)
+			if srv.Requests() == 0 {
+				t.Error("the first tool call sent no request to Spansh")
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+	})
+}
+
+// scenarioByID returns the owner's question with the given id.
+func scenarioByID(t *testing.T, id string) scenarios.Scenario {
+	t.Helper()
+	for _, sc := range scenarios.All() {
+		if sc.ID == id {
+			return sc
+		}
+	}
+	t.Fatalf("no scenario %q", id)
+	return scenarios.Scenario{}
+}
+
+// replayScenario starts a replay server for the answers recorded for sc: the
+// same set app's in-process tests use, served as if recorded earlier by
+// earlier. The child runs on the real clock, so the set is served re-based:
+// each row is as old as it was when the set was recorded, and no test here
+// compares an age or a timestamp with a fixed value.
+func replayScenario(t *testing.T, sc scenarios.Scenario, earlier time.Duration) *spanshtest.Server {
+	t.Helper()
+	set, err := scenarios.Set(sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spanshtest.New(t, set, spanshtest.Options{Mode: spanshtest.Rebased, Earlier: earlier})
+}
+
+// callScenario makes sc's tool call on cs and returns the answer, decoded
+// from its JSON text, and how long the call took. It fails the test on a
+// protocol error or an error result. The server checks the encoded answer
+// against the tool's output schema before it sends it, so an answer that is
+// not an error has passed that check.
+func callScenario(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scenarios.Scenario) (map[string]any, time.Duration) {
+	t.Helper()
+	start := time.Now()
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: sc.Args})
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("%s: calling %s: %v\nstderr:\n%s", sc.ID, sc.Tool, err, proc.Stderr())
+	}
+	if len(res.Content) != 1 {
+		t.Fatalf("%s: the result has %d content blocks, want 1: %+v", sc.ID, len(res.Content), res.Content)
+	}
+	tc, ok := res.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("%s: the content block is %T, want *mcp.TextContent", sc.ID, res.Content[0])
+	}
+	if res.IsError {
+		t.Fatalf("%s: the result is an error: %s\nstderr:\n%s", sc.ID, tc.Text, proc.Stderr())
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(tc.Text), &got); err != nil {
+		t.Fatalf("%s: the result text is not a JSON object: %v\n%s", sc.ID, err, tc.Text)
+	}
+	return got, took
+}
+
+// checkAnswer fails the test unless got passes sc's Check and, where sc
+// wants rows, has at least one.
+func checkAnswer(t *testing.T, sc scenarios.Scenario, got map[string]any) {
+	t.Helper()
+	if err := sc.Check(got); err != nil {
+		t.Errorf("%s: the answer fails the scenario's check: %v", sc.ID, err)
+	}
+	if sc.WantRows && len(sc.Rows(got)) == 0 {
+		t.Errorf("%s: the answer has no rows; a correct answer has at least one", sc.ID)
+	}
+}

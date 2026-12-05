@@ -1,0 +1,627 @@
+// Package spansh is the Spansh adapter. It implements search.Source: it
+// turns the domain's queries into Spansh requests and Spansh's answers into
+// the domain's results.
+//
+// Spansh accepts almost any request and silently ignores what it does not
+// understand, so this package guards the two ways a request can go wrong
+// without an error. Every filter is built by the one typed builder for its
+// kind (filters.go), in the shape verified against the live service. And no
+// value is written into a request unless Spansh's own list for that field
+// contains it: the lists are fetched on first use and kept for the life of
+// the process. The domain then checks every row of the answer.
+//
+// It owns the mapping between the domain's closed sets and Spansh's strings
+// (vocab.go), and nothing else names a Spansh string. It makes no HTTP call
+// itself: every request goes through an upstream.Client.
+package spansh
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
+)
+
+// The paths of the requests this package makes, below the base URL. Each
+// kind of search has its own value lists, under its own path.
+const (
+	systemLookupPath       = "/api/search/systems"         // GET ?q=<name>
+	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
+	stationSearchPath      = "/api/stations/search"        // POST
+	bodyFieldValuesPath    = "/api/bodies/field_values/"   // GET <field>
+	bodySearchPath         = "/api/bodies/search"          // POST
+	systemFieldValuesPath  = "/api/systems/field_values/"  // GET <field>
+	systemSearchPath       = "/api/systems/search"         // POST
+)
+
+// listField is one list of values Spansh keeps for a field of one kind of
+// search, which this package checks values against before it writes them
+// into a request. The list is fetched from dir+name. A simple list holds its
+// values as {"values": [...]}. A combined list holds one list per key, as
+// {"values": {"name": [...], "class": [...]}}, and key says which of them
+// this is.
+type listField struct {
+	dir     string // the path of the search kind's value lists, such as stationFieldValuesPath
+	name    string // the field, as in the value list's path and in a filter
+	key     string // in a combined list, the key of these values; "" for a simple list
+	numbers bool   // the values are whole numbers, kept as their decimal text
+}
+
+// The value lists a station search needs.
+var (
+	fieldType             = listField{dir: stationFieldValuesPath, name: "type"}
+	fieldServices         = listField{dir: stationFieldValuesPath, name: "services", key: "name"}
+	fieldMaterialTrader   = listField{dir: stationFieldValuesPath, name: "material_trader"}
+	fieldTechnologyBroker = listField{dir: stationFieldValuesPath, name: "technology_broker"}
+	fieldMarket           = listField{dir: stationFieldValuesPath, name: "market"}               // the commodity names
+	fieldShips            = listField{dir: stationFieldValuesPath, name: "ships", key: "name"}   // the ship names
+	fieldModules          = listField{dir: stationFieldValuesPath, name: "modules", key: "name"} // the module names
+	fieldModuleClass      = listField{dir: stationFieldValuesPath, name: "modules", key: "class", numbers: true}
+	fieldModuleRating     = listField{dir: stationFieldValuesPath, name: "modules", key: "rating"}
+)
+
+// The value lists a body search needs. Spansh's signals list holds the
+// surface signal kinds and also every ring hotspot mineral; ring_signals
+// holds the hotspot minerals alone, and is the one their names come from.
+var (
+	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}    // the raw material names
+	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}      // the surface signal kinds
+	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"} // the hotspot minerals
+	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}        // the ring types
+	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
+)
+
+// The value lists a system search needs. Spansh's security list also holds
+// junk values, raw game text keys, which no Security maps to.
+// minor_faction_presences is a combined list; its name key is empty, so only
+// its states are read.
+var (
+	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
+	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
+	fieldPowerState       = listField{dir: systemFieldValuesPath, name: "power_state"}
+	fieldControllingPower = listField{dir: systemFieldValuesPath, name: "controlling_power"}                     // the Power names
+	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
+)
+
+// listFields is every value list this package reads. The lists that share a
+// path come from one answer, fetched once.
+var listFields = []listField{
+	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
+	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
+	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype,
+	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldFactionStates,
+}
+
+// path is where the list is fetched from, below the base URL. It is also
+// the key the list is kept under.
+func (f listField) path() string { return f.dir + f.name }
+
+// fieldsAt returns the value lists of listFields fetched from path.
+func fieldsAt(path string) []listField {
+	var out []listField
+	for _, f := range listFields {
+		if f.path() == path {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// String names the list in an error: the field, and the key of a combined
+// list's values other than its names.
+func (f listField) String() string {
+	if f.key == "" || f.key == "name" {
+		return f.name
+	}
+	return f.name + " " + f.key
+}
+
+// Client is the Spansh adapter. It is safe for concurrent use.
+type Client struct {
+	http    *upstream.Client
+	base    string
+	lists   memo[map[listField][]string] // value lists, by path
+	systems memo[[]search.System]        // system lookups, by the name given
+}
+
+var _ search.Source = (*Client)(nil)
+
+// New returns a Client that sends its requests through http to the Spansh
+// API at baseURL, such as https://spansh.co.uk.
+func New(http *upstream.Client, baseURL string) *Client {
+	return &Client{http: http, base: strings.TrimRight(baseURL, "/")}
+}
+
+// FindSystems looks name up with Spansh's system name lookup. The lookup is
+// fuzzy: it returns at most ten systems, best first, and a misspelt name
+// returns its near match. Each name's answer is kept for the life of the
+// process.
+func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System, error) {
+	found, err := c.systems.get(ctx, name, func(ctx context.Context) ([]search.System, error) {
+		var raw json.RawMessage
+		if err := c.http.GetJSON(ctx, c.base+systemLookupPath+"?q="+queryEscape(name), &raw); err != nil {
+			return nil, err
+		}
+		return decodeSystemLookup(raw)
+	})
+	if err != nil {
+		return nil, failure("the system lookup", err)
+	}
+	return slices.Clone(found), nil
+}
+
+// Names returns Spansh's list for the open vocabulary v, fetching it on first
+// use and keeping it for the life of the process. Each call returns a new
+// slice, so a caller cannot change the kept list.
+func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, error) {
+	field, ok := vocabFields[v]
+	if !ok {
+		return nil, fmt.Errorf("spansh: no list for the vocabulary %q", v)
+	}
+	names, err := c.list(ctx, field)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(names), nil
+}
+
+// Stations runs a station search. q must be normalised, with its reference
+// system already resolved to the canonical name. Before anything is sent,
+// every value the request would carry is checked against Spansh's list for
+// its field; a value missing from its list is a *search.SourceContractError
+// and no search is sent.
+func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
+	body, err := c.stationSearch(ctx, q)
+	if err != nil {
+		return search.StationPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw); err != nil {
+		return search.StationPage{}, failure("the station search", err)
+	}
+	return decodeStations(raw, selectionOf(q))
+}
+
+// Bodies runs a body search. q must be normalised, with its reference system
+// resolved to the canonical name and its materials, hotspot minerals and
+// subtypes resolved to Spansh's own spellings. Before anything is sent,
+// every value the request would carry is checked against Spansh's list for
+// its field; a mapped value missing from its list is a
+// *search.SourceContractError and no search is sent. The rows hold every
+// material, ring and ring hotspot Spansh lists, with signal kinds and ring
+// types as the domain's values.
+func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	body, err := c.bodySearch(ctx, q)
+	if err != nil {
+		return search.BodyPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
+		return search.BodyPage{}, failure("the body search", err)
+	}
+	return decodeBodies(raw)
+}
+
+// Systems runs a system search. q must be normalised, with its reference
+// system resolved to the canonical name and its faction states and Powers
+// resolved to Spansh's own spellings. Before anything is sent, every value
+// the request would carry is checked against Spansh's list for its field; a
+// mapped value missing from its list is a *search.SourceContractError and no
+// search is sent. The rows hold every faction and every Power Spansh lists,
+// with allegiance, security and Power state as the domain's values; the
+// bodies and stations each record embeds are not decoded.
+func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
+	body, err := c.systemSearch(ctx, q)
+	if err != nil {
+		return search.SystemPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+systemSearchPath, body, &raw); err != nil {
+		return search.SystemPage{}, failure("the system search", err)
+	}
+	return decodeSystemSearch(raw)
+}
+
+// systemSearch builds the request for q. This is the one place the system
+// filter table is applied. A faction state or Power the service resolves that
+// is not in Spansh's list is the caller's bug, not a contract error: neither
+// can come from search.Service.
+func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (systemSearch, error) {
+	var f systemFilters
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if len(q.Allegiances) > 0 {
+		names, err := mapped(ctx, c, fieldAllegiance, q.Allegiances, allegianceNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.Allegiance = anyOf(names...)
+	}
+	if len(q.Securities) > 0 {
+		names, err := mapped(ctx, c, fieldSecurity, q.Securities, securityNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.Security = anyOf(names...)
+	}
+	if len(q.FactionStates) > 0 {
+		if err := c.resolved(ctx, fieldFactionStates, q.FactionStates...); err != nil {
+			return systemSearch{}, err
+		}
+		f.MinorFactionPresences = factionInAnyState(q.FactionStates...)
+	}
+	if len(q.ControllingPowers) > 0 {
+		if err := c.resolved(ctx, fieldControllingPower, q.ControllingPowers...); err != nil {
+			return systemSearch{}, err
+		}
+		f.ControllingPower = anyOf(q.ControllingPowers...)
+	}
+	if len(q.PowerStates) > 0 {
+		names, err := mapped(ctx, c, fieldPowerState, q.PowerStates, powerStateNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.PowerState = anyOf(names...)
+	}
+	if q.MinPopulation > 0 {
+		f.Population = populationAtLeast(q.MinPopulation)
+	}
+	return systemSearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
+}
+
+// bodySearch builds the request for q. This is the one place the body filter
+// table is applied. A value the service resolves that is not in Spansh's
+// list, and a minimum count below 1, are the caller's bugs, not contract
+// errors: neither can come from search.Service.
+func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch, error) {
+	var f bodyFilters
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if q.Landable != nil {
+		f.IsLandable = flagIs(*q.Landable)
+	}
+	if len(q.Subtypes) > 0 {
+		if err := c.resolved(ctx, fieldSubtype, q.Subtypes...); err != nil {
+			return bodySearch{}, err
+		}
+		f.Subtype = anyOf(q.Subtypes...)
+	}
+	for _, m := range q.Materials {
+		if err := c.resolved(ctx, fieldMaterials, m.Name); err != nil {
+			return bodySearch{}, err
+		}
+		f.Materials = append(f.Materials, shareAtLeast(m.Name, m.MinPercent))
+	}
+	for _, s := range q.Signals {
+		names, err := mapped(ctx, c, fieldSignals, []search.BodySignal{s.Kind}, signalNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(s.MinCount, names[0]+" signals"); err != nil {
+			return bodySearch{}, err
+		}
+		f.Signals = append(f.Signals, countAtLeast(names[0], s.MinCount))
+	}
+	for _, h := range q.Hotspots {
+		if err := c.resolved(ctx, fieldRingSignals, h.Mineral); err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(h.MinCount, h.Mineral+" hotspots"); err != nil {
+			return bodySearch{}, err
+		}
+		f.RingSignals = append(f.RingSignals, countAtLeast(h.Mineral, h.MinCount))
+	}
+	if len(q.RingTypes) > 0 {
+		names, err := mapped(ctx, c, fieldRings, q.RingTypes, ringTypeNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		f.Rings = ringOfAnyType(names...)
+	}
+	if q.MaxGravityG > 0 {
+		f.Gravity = between(0, q.MaxGravityG)
+	}
+	if q.MaxArrivalLS > 0 {
+		f.DistanceToArrival = between(0, q.MaxArrivalLS)
+	}
+	return bodySearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
+}
+
+// stationSearch builds the request for q. This is the one place the filter
+// table is applied.
+func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stationSearch, error) {
+	types, err := c.list(ctx, fieldType)
+	if err != nil {
+		return stationSearch{}, err
+	}
+	allowed, err := allowedTypes(types, q)
+	if err != nil {
+		return stationSearch{}, err
+	}
+	f := stationFilters{Type: anyOf(allowed...)}
+
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if len(q.Services) > 0 {
+		names, err := mapped(ctx, c, fieldServices, q.Services, serviceNames)
+		if err != nil {
+			return stationSearch{}, err
+		}
+		f.Services = eachRequired(names...)
+	}
+	if len(q.MaterialTraders) > 0 {
+		names, err := mapped(ctx, c, fieldMaterialTrader, q.MaterialTraders, traderNames)
+		if err != nil {
+			return stationSearch{}, err
+		}
+		f.MaterialTrader = anyOf(names...)
+	}
+	if len(q.TechBrokers) > 0 {
+		names, err := mapped(ctx, c, fieldTechnologyBroker, q.TechBrokers, brokerNames)
+		if err != nil {
+			return stationSearch{}, err
+		}
+		f.TechnologyBroker = anyOf(names...)
+	}
+	if q.LargePadOnly {
+		f.HasLargePad = flagIs(true)
+	}
+	if q.MaxArrivalLS > 0 {
+		f.DistanceToArrival = between(0, q.MaxArrivalLS)
+	}
+	loc, ok := locationRules[q.Location]
+	if !ok {
+		return stationSearch{}, fmt.Errorf("spansh: no mapping for the location %q; was the query normalised?", q.Location)
+	}
+	if loc.filter {
+		f.IsPlanetary = flagIs(loc.planetary)
+	}
+	choice := sortChoice{sort: q.Sort}
+	commodity := ""
+	if q.Market != nil {
+		if f.Market, f.MarketUpdatedAt, err = c.marketFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+		choice.side, commodity = q.Market.Side, q.Market.Commodity
+	}
+	if len(q.Ships) > 0 {
+		if f.Ships, f.ShipyardUpdatedAt, err = c.shipFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+	}
+	if len(q.Modules) > 0 {
+		if f.Modules, f.OutfittingUpdatedAt, err = c.moduleFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+	}
+	rule, ok := sortRules[choice]
+	if !ok {
+		return stationSearch{}, fmt.Errorf("spansh: no mapping for the sort %q with the side %q; was the query normalised?", choice.sort, choice.side)
+	}
+
+	return stationSearch{
+		Filters:         f,
+		Sort:            []sortKey{rule.key(commodity)},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
+}
+
+// marketFilters builds the market filter and the freshness filter of q,
+// which has a market part. A market search never runs without its window,
+// and only search.Service sets one, so a query without it is refused. The
+// commodity must be Spansh's own spelling, already resolved by the service.
+// These are the caller's bugs, not Spansh's, so none is a contract error.
+func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]marketEntry, *rangeFilter[rangeTime], error) {
+	m := q.Market
+	window, ok := q.MarketWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the market query for %q has no market window; did it come from search.Service?", m.Commodity)
+	}
+	field, ok := quantityFields[m.Side]
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: no mapping for the trade side %q; was the query normalised?", m.Side)
+	}
+	if m.MinQuantity < 1 {
+		return nil, nil, fmt.Errorf("spansh: a minimum quantity of %d would admit stations with none; was the query normalised?", m.MinQuantity)
+	}
+	if err := c.resolved(ctx, fieldMarket, m.Commodity); err != nil {
+		return nil, nil, err
+	}
+	return tradesAtLeast(m.Commodity, field, m.MinQuantity), updatedWithin(window), nil
+}
+
+// shipFilters builds the ships filter and the shipyard freshness filter of
+// q, which asks for ships: one entry per ship, so a station must sell every
+// one. As with a market search, a query without its window, or with a ship
+// name not in Spansh's own spelling, is the caller's bug and is refused.
+func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]namedEntry, *rangeFilter[rangeTime], error) {
+	window, ok := q.ShipyardWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the query for the ships %q has no shipyard window; did it come from search.Service?", q.Ships)
+	}
+	if err := c.resolved(ctx, fieldShips, q.Ships...); err != nil {
+		return nil, nil, err
+	}
+	return eachRequired(q.Ships...), updatedWithin(window), nil
+}
+
+// moduleFilters builds the modules filter and the outfitting freshness
+// filter of q, which asks for modules: one entry per module filter, so a
+// station must sell a module answering every one, with the class and the
+// rating inside the entry so that both must match the same module. A class
+// or a rating Spansh's list does not hold is a *search.SourceContractError,
+// as for any mapped value. A query without its window, or with a module name
+// not in Spansh's own spelling, is the caller's bug and is refused.
+func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]moduleEntry, *rangeFilter[rangeTime], error) {
+	window, ok := q.OutfittingWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the query for modules has no outfitting window; did it come from search.Service?")
+	}
+	entries := make([]moduleEntry, 0, len(q.Modules))
+	for _, m := range q.Modules {
+		if err := c.resolved(ctx, fieldModules, m.Name); err != nil {
+			return nil, nil, err
+		}
+		if m.Class != nil {
+			classes, err := c.list(ctx, fieldModuleClass)
+			if err != nil {
+				return nil, nil, err
+			}
+			if class := strconv.Itoa(*m.Class); !slices.Contains(classes, class) {
+				return nil, nil, missingValue(fieldModuleClass, class)
+			}
+		}
+		rating := ""
+		if m.Rating != "" {
+			names, err := mapped(ctx, c, fieldModuleRating, []search.ModuleRating{m.Rating}, ratingNames)
+			if err != nil {
+				return nil, nil, err
+			}
+			rating = names[0]
+		}
+		entries = append(entries, sellsModule(m.Name, m.Class, rating))
+	}
+	return entries, updatedWithin(window), nil
+}
+
+// atLeastOne refuses a minimum count below 1, which would admit bodies with
+// none of what a filter asks for. Normalize never gives one.
+func atLeastOne(min int, of string) error {
+	if min < 1 {
+		return fmt.Errorf("spansh: a minimum of %d %s would admit bodies with none; was the query normalised?", min, of)
+	}
+	return nil
+}
+
+// resolved checks that each of names, an open name the service resolved, is
+// in Spansh's list for field. One that is not did not come through Names:
+// the caller's bug, so not a contract error.
+func (c *Client) resolved(ctx context.Context, field listField, names ...string) error {
+	list, err := c.list(ctx, field)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if !slices.Contains(list, name) {
+			return fmt.Errorf("spansh: %q is not in Spansh's %s list; was it resolved through Names?", name, field)
+		}
+	}
+	return nil
+}
+
+// updatedWithin builds the freshness filter for window: the range of update
+// times it allows.
+func updatedWithin(window search.TimeWindow) *rangeFilter[rangeTime] {
+	from, to := wholeSeconds(window)
+	return between(from, to)
+}
+
+// wholeSeconds returns w's ends as range bounds on whole seconds, each moved
+// inward: Spansh's times have no fraction of a second, and the window sent
+// must never reach outside the one the rows are verified against.
+func wholeSeconds(w search.TimeWindow) (from, to rangeTime) {
+	start := w.From.Truncate(time.Second)
+	if start.Before(w.From) {
+		start = start.Add(time.Second)
+	}
+	return rangeTime(start), rangeTime(w.To.Truncate(time.Second))
+}
+
+// allowedTypes is Spansh's type list minus the types of the classes q leaves
+// out, in the list's order. Spansh has no "not" filter, so the search sends
+// this allow-list, and a type a game update adds is included rather than
+// silently dropped. Each class's type must be in the list even when it is
+// not excluded: if one were renamed, its stations would pass as ordinary
+// stations and the exclusion would silently stop working.
+func allowedTypes(types []string, q search.StationQuery) ([]string, error) {
+	for _, class := range search.AllStationClasses() {
+		if typ, ok := classTypes[class]; ok && !slices.Contains(types, typ) {
+			return nil, missingValue(fieldType, typ)
+		}
+	}
+	var allowed []string
+	for _, t := range types {
+		if q.IncludesClass(classOf(t)) {
+			allowed = append(allowed, t)
+		}
+	}
+	return allowed, nil
+}
+
+// mapped returns Spansh's string for each of values, in order, after
+// checking that the field's list contains each one.
+func mapped[T comparable](ctx context.Context, c *Client, field listField, values []T, names map[T]string) ([]string, error) {
+	list, err := c.list(ctx, field)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		name, ok := names[v]
+		if !ok {
+			return nil, fmt.Errorf("spansh: no mapping for the %s value %v; was the query normalised?", field, v)
+		}
+		if !slices.Contains(list, name) {
+			return nil, missingValue(field, name)
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+// missingValue reports that a mapped string is not in Spansh's list for its
+// field: the mapping is out of date.
+func missingValue(field listField, value string) error {
+	return contractError(fmt.Sprintf("%q is not in Spansh's %s list", value, field), nil)
+}
+
+// list returns Spansh's value list for field, fetching it on first use. One
+// fetch of a path decodes every list of listFields at that path, so the
+// module names, classes and ratings come from one request, and a broken
+// answer for any of them is not kept.
+func (c *Client) list(ctx context.Context, field listField) ([]string, error) {
+	lists, err := c.lists.get(ctx, field.path(), func(ctx context.Context) (map[listField][]string, error) {
+		var raw json.RawMessage
+		if err := c.http.GetJSON(ctx, c.base+field.path(), &raw); err != nil {
+			return nil, err
+		}
+		return decodeValueLists(raw, fieldsAt(field.path()))
+	})
+	if err != nil {
+		return nil, failure("the "+field.name+" value list", err)
+	}
+	values, ok := lists[field]
+	if !ok {
+		return nil, fmt.Errorf("spansh: the value list %+v is not in listFields", field)
+	}
+	return values, nil
+}
+
+// queryEscape escapes s for a URL query, writing a space as %20.
+func queryEscape(s string) string {
+	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
+}

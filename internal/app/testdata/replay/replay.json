@@ -1,0 +1,50 @@
+{
+  "recorded_at": "2026-12-05T00:12:05Z",
+  "note": "The answers app's end-to-end tests need beyond the scenarios in internal/scenarios. Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 00:11 and 00:13 UTC by sending the requests the program builds, then trimmed by hand: the Sol lookup keeps three systems. requests/empty.json (Sol, a Guardian technology broker within 5 ly) gave responses/empty.json, a search that finds nothing. responses/systems_misspelt.json is the lookup of the misspelt name 'Shinrata Dezhra'. Copied from internal/spansh/testdata/replay, recorded there at 2026-12-04T23:25Z: requests/ignored_filter.json is the body the program builds for Sol, interstellar_factors, within 15 ly, a limit of 3; responses/ignored_filter.json is Spansh's answer to that search sent with the services filter in a shape Spansh ignores (that set's services_filter_ignored.json), so its rows do not all offer the service. responses/market.json, the commodity list, is copied from internal/scenarios/testdata/M1, recorded there at 2026-12-05T01:08Z; the unknown-commodity test reads it. The outage test adds its own 503 answers.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems_sol.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Shinrata%20Dezhra",
+      "answers": [{"file": "responses/systems_misspelt.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/technology_broker",
+      "answers": [{"file": "responses/technology_broker.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/market.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/services",
+      "answers": [{"file": "responses/services.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/empty.json",
+      "answers": [{"file": "responses/empty.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/ignored_filter.json",
+      "answers": [{"file": "responses/ignored_filter.json"}]
+    }
+  ]
+}

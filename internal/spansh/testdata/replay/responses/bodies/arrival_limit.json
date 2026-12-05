@@ -1,0 +1,104 @@
+{
+  "count": 13,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 10477373803,
+      "id": "10477373803",
+      "body_id": 0,
+      "name": "Sol",
+      "type": "Star",
+      "subtype": "G (White-Yellow) Star",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "belts": [
+        {
+          "inner_radius": 308170000000.0,
+          "mass": 4060500000000.0,
+          "name": "Asteroid Belt",
+          "outer_radius": 489190000000.0,
+          "type": "Rocky"
+        }
+      ],
+      "updated_at": "2026-12-05T02:08:26Z"
+    },
+    {
+      "id64": 72058772746406251,
+      "id": "72058772746406251",
+      "body_id": 2,
+      "name": "Alpha Centauri",
+      "type": "Star",
+      "subtype": "G (White-Yellow) Star",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 0.0,
+      "updated_at": "2026-12-05T01:16:10Z"
+    },
+    {
+      "id64": 18263140541865,
+      "id": "18263140541865",
+      "body_id": 0,
+      "name": "Barnard's Star",
+      "type": "Star",
+      "subtype": "M (Red dwarf) Star",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 0.0,
+      "belts": [
+        {
+          "inner_radius": 524900000.0,
+          "mass": 63150000000000.0,
+          "name": "Barnard's Star A Belt",
+          "outer_radius": 1677500000.0,
+          "type": "Metal Rich"
+        }
+      ],
+      "updated_at": "2026-12-05T01:09:33Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 10,
+        "min": 0
+      },
+      "distance_to_arrival": {
+        "comparison": "<=>",
+        "value": [
+          0,
+          10
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "DC3AB99C-F059-11F1-8FE3-FF393B12C705",
+  "size": 3
+}

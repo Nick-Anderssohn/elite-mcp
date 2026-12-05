@@ -1,0 +1,365 @@
+package searchtools
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// findBodiesName is the tool's name.
+const findBodiesName = "find_bodies"
+
+// findBodiesDescription is what the model reads to decide when and how to
+// call the tool. Key words come first; it ends with two example calls. The
+// limits it states come from package search.
+var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near a reference system, nearest first: " +
+	"landable bodies with a raw material at a given share of the surface, bodies with biological, geological or other surface signals, " +
+	"bodies whose rings have hotspots of a mineral such as Painite, bodies with rings of a given type, and bodies of a given kind such as an Earth-like world. " +
+	"Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. " +
+	"Only bodies that can be landed on have material shares, so a search by material finds only landable bodies. " +
+	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, or any material leaves stars out. " +
+	"A row's type is Planet or Star, and a moon is a Planet. " +
+	fmt.Sprintf("Give at most %d materials, each with the least share in percent, and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
+	"with several materials, signals or minerals, each row is a body that has every one of them. " +
+	"Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. " +
+	"Material, mineral and subtype names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"A row lists only the materials asked for, and its surface signals. " +
+	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
+	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
+	"A reference system must be named, because the server does not know where the player is; " +
+	"if the user has not named one, ask for it. " +
+	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
+	`Example: {"reference_system": "Sol", "max_distance_ly": 50, "landable": true, "materials": [{"name": "Polonium", "min_percent": 1}]}` + "\n" +
+	`Example: {"reference_system": "Sol", "ring_hotspots": [{"mineral": "Painite", "min_count": 2}]}`
+
+// findBodiesInput is the tool's arguments.
+type findBodiesInput struct {
+	originArgs
+	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for planets and moons that cannot. Either when absent. Stars are left out whenever this is given."`
+	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world."`
+	Materials    []materialArg     `json:"materials,omitempty" jsonschema:"Raw materials the body's surface must hold; it must hold every one. Only landable bodies have material shares."`
+	Signals      []signalArg       `json:"signals,omitempty" jsonschema:"Kinds of surface signal the body must have; it must have every one."`
+	RingHotspots []hotspotArg      `json:"ring_hotspots,omitempty" jsonschema:"Minerals the body's rings must have hotspots of; it must have every one. Each mineral's min_count must be met in one ring."`
+	RingTypes    []search.RingType `json:"ring_types,omitempty" jsonschema:"Types of ring; the body must have a ring of one of them."`
+	MaxGravityG  float64           `json:"max_gravity_g,omitempty" jsonschema:"Greatest surface gravity, in g. No limit when absent."`
+	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the body from the arrival star, in light seconds. No limit when absent."`
+	pageArgs
+}
+
+// materialArg is one raw material a body's surface must hold.
+type materialArg struct {
+	Name       string  `json:"name" jsonschema:"The material's name, matched against Spansh's raw materials, ignoring case, spaces and punctuation, for example Polonium."`
+	MinPercent float64 `json:"min_percent,omitempty" jsonschema:"Least share of the surface, in percent. When absent, any share."`
+}
+
+// signalArg is one kind of surface signal a body must have.
+type signalArg struct {
+	Kind     search.BodySignal `json:"kind" jsonschema:"The kind of signal."`
+	MinCount int               `json:"min_count,omitempty" jsonschema:"Least number of signals of this kind."`
+}
+
+// hotspotArg is one mineral a body's rings must have hotspots of.
+type hotspotArg struct {
+	Mineral  string `json:"mineral" jsonschema:"The mineral's name, matched against Spansh's ring hotspot minerals, ignoring case, spaces and punctuation, for example Painite or Low Temperature Diamonds."`
+	MinCount int    `json:"min_count,omitempty" jsonschema:"Least number of hotspots of this mineral in one ring."`
+}
+
+// bodyKind is what a body search finds, for the envelope's wording. Its
+// note is the one thing an empty body search always needs said.
+var bodyKind = searchKind{
+	one: "body", many: "bodies",
+	emptyNote: "Only bodies that players have scanned are in the data, so a body no one has scanned yet cannot be found.",
+}
+
+// findBodiesOutput is the tool's answer.
+type findBodiesOutput struct {
+	ReferenceSystem string    `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	Bodies          []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
+	bodyPageInfo
+}
+
+// bodyPageInfo is the envelope of a body search: pageInfo, worded for
+// bodies.
+type bodyPageInfo struct {
+	Total int `json:"total" jsonschema:"How many bodies matched."`
+	pageNav
+}
+
+// bodyRow is one body in the answer. It carries names and no ids. Its
+// materials are present only when materials were asked for, and its rings
+// only when rings or hotspots were.
+type bodyRow struct {
+	Name         string      `json:"name"`
+	System       string      `json:"system"`
+	Type         string      `json:"type" jsonschema:"Spansh's name for the kind of body: Planet or Star."`
+	Subtype      string      `json:"subtype" jsonschema:"Spansh's name for the kind of planet or star, for example Earth-like world."`
+	DistanceLY   float64     `json:"distance_ly" jsonschema:"Distance from the reference system, in light years."`
+	ArrivalLS    int64       `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
+	Landable     bool        `json:"landable" jsonschema:"True when the body can be landed on."`
+	GravityG     *float64    `json:"gravity_g,omitempty" jsonschema:"Surface gravity in g. Absent when Spansh gives none."`
+	Materials    []shareOut  `json:"materials,omitempty" jsonschema:"The body's share of each material asked for, in alphabetical order. Absent when no material was asked for."`
+	Signals      []signalOut `json:"signals,omitempty" jsonschema:"The body's surface signals of each kind. Absent when it has none."`
+	Rings        []ringOut   `json:"rings,omitempty" jsonschema:"The body's rings that answer the search, each with only the hotspots of the minerals asked for. Absent when neither ring types nor hotspots were asked for."`
+	RingsOmitted int         `json:"rings_omitted,omitempty" jsonschema:"How many more of the body's rings answer the search, left out to keep the answer short. Absent when none was left out."`
+	UpdatedAt    string      `json:"updated_at" jsonschema:"When the body's data was last reported, in UTC (RFC 3339)."`
+	AgeDays      int64       `json:"age_days" jsonschema:"Whole days since updated_at."`
+}
+
+// shareOut is the share of a body's surface one raw material makes up.
+type shareOut struct {
+	Name    string  `json:"name" jsonschema:"Spansh's name for the material."`
+	Percent float64 `json:"percent" jsonschema:"The share of the surface, in percent."`
+}
+
+// signalOut is how many surface signals of one kind a body has.
+type signalOut struct {
+	Kind  search.BodySignal `json:"kind" jsonschema:"The kind of signal, as the input's signals name it."`
+	Count int               `json:"count"`
+}
+
+// ringOut is one of a body's rings.
+type ringOut struct {
+	Name     string            `json:"name"`
+	Type     search.RingType   `json:"type,omitempty" jsonschema:"The type of ring, as the input's ring_types name it. Absent when Spansh names a type this server does not know."`
+	Hotspots []hotspotCountOut `json:"hotspots,omitempty" jsonschema:"The ring's hotspots of the minerals asked for. Absent when it has none."`
+}
+
+// hotspotCountOut is how many hotspots of one mineral a ring has.
+type hotspotCountOut struct {
+	Mineral string `json:"mineral" jsonschema:"Spansh's name for the mineral."`
+	Count   int    `json:"count"`
+}
+
+// bodyQueryFields maps each BodyQuery field find_bodies sets, by the name an
+// InvalidQueryError gives it, to the property that sets it, for error
+// wording. A filter's fields are named as the Props keys name them, by the
+// list and the item property; the Go field Hotspots is the property
+// ring_hotspots.
+var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
+	"Landable":             "landable",
+	"Subtypes":             "subtypes",
+	"Materials":            "materials",
+	"Materials.Name":       "materials.name",
+	"Materials.MinPercent": "materials.min_percent",
+	"Signals.Kind":         "signals.kind",
+	"Signals.MinCount":     "signals.min_count",
+	"Hotspots":             "ring_hotspots",
+	"Hotspots.Mineral":     "ring_hotspots.mineral",
+	"Hotspots.MinCount":    "ring_hotspots.min_count",
+	"RingTypes":            "ring_types",
+	"MaxGravityG":          "max_gravity_g",
+	"MaxArrivalLS":         "max_arrival_ls",
+})
+
+// The floors of find_bodies' own numeric properties, each a bound Normalize
+// already implies: it reads a count of 0 as the default and rejects a
+// negative share.
+var (
+	floorCount   = 1.0
+	floorPercent = 0.0
+)
+
+// findBodiesDef returns the tool's Def. Every enum list, limit and default
+// comes from package search.
+func findBodiesDef() toolkit.Def {
+	maxMaterials, maxHotspots := search.MaxMaterials, search.MaxHotspots
+	maxPercent := float64(search.MaxMaterialPercent)
+	return toolkit.Def{
+		Name:        findBodiesName,
+		Description: findBodiesDescription,
+		OpenWorld:   true,
+		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
+			"materials":               {MaxItems: &maxMaterials},
+			"materials.min_percent":   {Min: &floorPercent, Max: &maxPercent, Default: search.MaterialFilter{}.MinPercent},
+			"signals.kind":            {Enum: strs(search.AllBodySignals())},
+			"signals.min_count":       {Min: &floorCount, Default: search.DefaultMinCount},
+			"ring_hotspots":           {MaxItems: &maxHotspots},
+			"ring_hotspots.min_count": {Min: &floorCount, Default: search.DefaultMinCount},
+			"ring_types":              {Enum: strs(search.AllRingTypes())},
+			"max_gravity_g":           {ExclusiveMin: &floorAboveZero},
+			"max_arrival_ls":          {ExclusiveMin: &floorAboveZero},
+		}),
+	}
+}
+
+func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time) error {
+	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
+		p, err := svc.Bodies(ctx, bodyQuery(in))
+		if err != nil {
+			return findBodiesOutput{}, toolError(err, bodyQueryFields)
+		}
+		return bodiesOutput(in, p, now())
+	})
+}
+
+// bodyQuery maps the arguments to the domain query, field by field. Names
+// are passed on as the caller wrote them; the service resolves them.
+func bodyQuery(in findBodiesInput) search.BodyQuery {
+	q := search.BodyQuery{
+		ReferenceSystem: in.ReferenceSystem,
+		MaxDistanceLY:   in.MaxDistanceLY,
+		Subtypes:        slices.Clone(in.Subtypes),
+		RingTypes:       slices.Clone(in.RingTypes),
+		MaxGravityG:     in.MaxGravityG,
+		MaxArrivalLS:    in.MaxArrivalLS,
+		Limit:           in.Limit,
+		Page:            in.Page,
+	}
+	if in.Landable != nil {
+		landable := *in.Landable
+		q.Landable = &landable
+	}
+	for _, m := range in.Materials {
+		q.Materials = append(q.Materials, search.MaterialFilter{Name: m.Name, MinPercent: m.MinPercent})
+	}
+	for _, s := range in.Signals {
+		q.Signals = append(q.Signals, search.SignalFilter{Kind: s.Kind, MinCount: s.MinCount})
+	}
+	for _, h := range in.RingHotspots {
+		q.Hotspots = append(q.Hotspots, search.HotspotFilter{Mineral: h.Mineral, MinCount: h.MinCount})
+	}
+	return q
+}
+
+// bodiesOutput maps a page to the answer. now is the time ages are measured
+// from. A row without a material when materials were asked for, or without a
+// ring when rings or hotspots were, cannot come from search.Service, which
+// verifies every row; it is an error.
+func bodiesOutput(in findBodiesInput, p search.BodyPage, now time.Time) (findBodiesOutput, error) {
+	f := pageFacts{
+		reference: p.Reference.Name,
+		total:     p.Total, totalIsCapped: p.TotalIsCapped,
+		page: p.Page, limit: p.Limit,
+		rows: len(p.Bodies),
+	}
+	out := findBodiesOutput{
+		ReferenceSystem: p.Reference.Name,
+		Bodies:          make([]bodyRow, 0, len(p.Bodies)), // never nil: nil encodes as null
+		bodyPageInfo:    bodyPageInfo{Total: p.Total, pageNav: f.nav(bodyKind, widenBodies(in))},
+	}
+	materials, rings := len(in.Materials) > 0, len(in.RingHotspots) > 0 || len(in.RingTypes) > 0
+	var minimums []float64
+	for _, m := range in.Materials {
+		minimums = append(minimums, m.MinPercent)
+	}
+	for i, b := range p.Bodies {
+		switch {
+		case materials && len(b.Materials) == 0:
+			return findBodiesOutput{}, fmt.Errorf("searchtools: row %d (%q) of a material search has no material", i, b.Name)
+		case rings && len(b.Rings) == 0:
+			return findBodiesOutput{}, fmt.Errorf("searchtools: row %d (%q) of a ring search has no ring", i, b.Name)
+		}
+		out.Bodies = append(out.Bodies, bodyRowOf(b, materials, rings, minimums, in.MaxGravityG, now))
+	}
+	return out, nil
+}
+
+// bodyRowOf maps one body to a row, with its materials when materials were
+// asked for and its rings when rings or hotspots were. minimums are the
+// least shares asked for and maxGravity the gravity limit, 0 for none: a
+// value is never rounded across a limit it meets.
+func bodyRowOf(b search.Body, materials, rings bool, minimums []float64, maxGravity float64, now time.Time) bodyRow {
+	row := bodyRow{
+		Name:       b.Name,
+		System:     b.SystemName,
+		Type:       b.Type,
+		Subtype:    b.Subtype,
+		DistanceLY: round2(b.DistanceLY),
+		ArrivalLS:  int64(math.Round(b.ArrivalLS)),
+		Landable:   b.Landable,
+		GravityG:   gravityOut(b.GravityG, maxGravity),
+		UpdatedAt:  timestamp(b.UpdatedAt),
+		AgeDays:    ageDays(b.UpdatedAt, now),
+	}
+	if materials {
+		for _, m := range b.Materials {
+			row.Materials = append(row.Materials, shareOut{Name: m.Name, Percent: percentOut(m.Percent, minimums)})
+		}
+	}
+	for _, s := range b.Signals {
+		row.Signals = append(row.Signals, signalOut{Kind: s.Kind, Count: s.Count})
+	}
+	if rings {
+		for _, r := range b.Rings {
+			ring := ringOut{Name: r.Name, Type: r.Type}
+			for _, h := range r.Hotspots {
+				ring.Hotspots = append(ring.Hotspots, hotspotCountOut{Mineral: h.Mineral, Count: h.Count})
+			}
+			row.Rings = append(row.Rings, ring)
+		}
+		row.RingsOmitted = b.RingsOmitted
+	}
+	return row
+}
+
+// percentOut is how a share is shown: to two decimals, unless that would
+// show it below a minimum asked for that it meets. Then it is shown as it
+// is, so that a share of 1.004 asked to be at least 1.004 never reads 1.00.
+// The tool does not know which asked minimum is this material's, as the
+// row has Spansh's spelling and the call the caller's; any one the share
+// meets keeps it unrounded, which is never wrong.
+func percentOut(share float64, minimums []float64) float64 {
+	shown := round2(share)
+	for _, m := range minimums {
+		if shown < m && m <= share {
+			return share
+		}
+	}
+	return shown
+}
+
+// gravityOut is how a gravity is shown: nil when the source gives none, and
+// otherwise to two decimals, unless that would show it above a limit it
+// meets, maxGravity, 0 for none. Then it is shown as it is.
+func gravityOut(g, maxGravity float64) *float64 {
+	if g == 0 {
+		return nil
+	}
+	shown := round2(g)
+	if maxGravity > 0 && shown > maxGravity && g <= maxGravity {
+		shown = g
+	}
+	return &shown
+}
+
+// widenBodies lists what to change to widen a find_bodies search that found
+// nothing.
+func widenBodies(in findBodiesInput) []string {
+	widen := in.originArgs.widen()
+	if in.MaxArrivalLS > 0 {
+		widen = append(widen, "raise max_arrival_ls or leave it out")
+	}
+	if in.MaxGravityG > 0 {
+		widen = append(widen, "raise max_gravity_g or leave it out")
+	}
+	if slices.ContainsFunc(in.Materials, func(m materialArg) bool { return m.MinPercent > 0 }) {
+		widen = append(widen, "lower a material's min_percent")
+	}
+	if slices.ContainsFunc(in.Signals, func(s signalArg) bool { return s.MinCount > search.DefaultMinCount }) {
+		widen = append(widen, "lower a signal's min_count")
+	}
+	if slices.ContainsFunc(in.RingHotspots, func(h hotspotArg) bool { return h.MinCount > search.DefaultMinCount }) {
+		widen = append(widen, "lower a ring hotspot's min_count")
+	}
+	if len(in.Materials)+len(in.Signals)+len(in.RingHotspots) > 1 {
+		widen = append(widen, "ask for fewer materials, signals or ring hotspots, so that one body need not have them all")
+	}
+	if len(in.Subtypes) > 0 {
+		widen = append(widen, "allow more subtypes")
+	}
+	if narrows(in.RingTypes, search.AllRingTypes()) {
+		widen = append(widen, "allow more ring_types")
+	}
+	if in.Landable != nil && len(in.Materials) == 0 {
+		// A body with material shares is landable, so with materials asked
+		// for, leaving landable out widens nothing.
+		widen = append(widen, "leave landable out")
+	}
+	return widen
+}

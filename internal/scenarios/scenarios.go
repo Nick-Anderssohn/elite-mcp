@@ -1,0 +1,340 @@
+// Package scenarios holds the owner's questions from
+// docs/acceptance-questions.md as executable scenarios: for each one, the
+// tool call a model would make, what must be true of any correct answer, and
+// the Spansh answers recorded for that call.
+//
+// It is test support: only test files import it. The in-process tests in app
+// and the child-process tests in cmd/elite-mcp run the same scenarios
+// against the same recorded sets, so the two levels cannot drift apart, and
+// the live tests run the same calls against the real Spansh. It imports no
+// project package; the test that uses a set hands it to spanshtest.
+package scenarios
+
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+)
+
+// The properties of an answer that hold its rows.
+const (
+	stationRows = "stations"
+	bodyRows    = "bodies"
+	systemRows  = "systems"
+)
+
+// rowsKeys names, for each tool, the property of its answer that holds the
+// rows.
+var rowsKeys = map[string]string{
+	"find_stations":          stationRows,
+	"find_commodity_markets": stationRows,
+	"find_ships_and_modules": stationRows,
+	"find_bodies":            bodyRows,
+	"find_systems":           systemRows,
+}
+
+// Scenario is one of the owner's questions as a tool call.
+type Scenario struct {
+	ID       string         // as in docs/acceptance-questions.md
+	Question string         // the question, word for word
+	Tool     string         // the tool a model should call for it
+	Args     map[string]any // the call a model would make for this question
+	WantRows bool           // true when a correct answer today has at least one row
+	// Check reports what is wrong with a successful result, decoded from its
+	// JSON text, or nil when it could be a correct answer. It asserts only
+	// what is true of any correct answer, never a count, a name or a price:
+	// those change daily.
+	Check func(result map[string]any) error
+}
+
+// Rows returns the rows of result, an answer to s's call decoded from its
+// JSON text: the list under the property that s.Tool's answers hold their
+// rows in. It returns nil when result has no such list.
+func (s Scenario) Rows(result map[string]any) []any {
+	rows, _ := result[rowsKeys[s.Tool]].([]any)
+	return rows
+}
+
+// All returns every scenario, in the order of docs/acceptance-questions.md.
+func All() []Scenario {
+	return []Scenario{
+		{
+			ID:       "S1",
+			Question: "Where is the nearest raw material trader to Sol with a large landing pad?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"material_trader":  []string{"raw"},
+				"large_pad_only":   true,
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				fieldIs("material_trader", "raw"),
+				fieldIs("largest_pad", "large"),
+				fieldIs("kind", "station"),
+			),
+		},
+		{
+			ID:       "S2",
+			Question: "Is there a Guardian technology broker within 100 ly of Shinrarta Dezhra that is not on a planet and is less than 2,000 ls from the star?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":  "Shinrarta Dezhra",
+				"technology_broker": []string{"guardian"},
+				"max_distance_ly":   100,
+				"location":          "orbital",
+				"max_arrival_ls":    2000,
+			},
+			WantRows: false,
+			Check: eachRow(anyOrder,
+				fieldIs("technology_broker", "guardian"),
+				atMost("distance_ly", 100),
+				fieldIs("planetary", false),
+				atMost("arrival_ls", 2000),
+			),
+		},
+		{
+			ID:       "S3",
+			Question: "Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier.",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Deciat",
+				"services":         []string{"interstellar_factors"},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				listHas("services", "interstellar_factors"),
+				fieldIsNot("kind", "fleet_carrier"),
+			),
+		},
+		{
+			ID:       "M1",
+			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Tritium",
+				"intent":           "buy",
+				"min_quantity":     1000,
+				"max_distance_ly":  50,
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Tritium"),
+				eachRow(rising("price_cr"),
+					atLeast("quantity", 1000),
+					atMost("distance_ly", 50),
+					atMost("market_age_hours", 72),
+					fieldIs("kind", "station"),
+				),
+			),
+		},
+		{
+			ID:       "M2",
+			Question: "Where is the best place to sell Platinum within 100 ly of Sol? I need a large pad and demand for at least 500.",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Platinum",
+				"intent":           "sell",
+				"min_quantity":     500,
+				"max_distance_ly":  100,
+				"large_pad_only":   true,
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Platinum"),
+				eachRow(falling("price_cr"),
+					atLeast("quantity", 500),
+					atMost("distance_ly", 100),
+					fieldIs("largest_pad", "large"),
+				),
+			),
+		},
+		{
+			ID:       "M3",
+			Question: "I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Lave",
+				"commodity":        "Agronomic Treatment",
+				"intent":           "buy",
+				"min_quantity":     200,
+				"max_age_days":     1,
+				"sort_by":          "distance",
+			},
+			WantRows: false,
+			Check: eachRow(byDistance,
+				atLeast("quantity", 200),
+				atMost("market_age_hours", 24),
+			),
+		},
+		{
+			ID:       "P1",
+			Question: "Which is the nearest station to Sol that sells a Python Mk II?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"ships":            []string{"Python Mk II"},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				// Spansh spells it without a space, and Python is another ship.
+				listHasEntry("ships", map[string]any{"name": "Python MkII"}),
+				atMost("shipyard_age_days", 30),
+			),
+		},
+		{
+			ID:       "P2",
+			Question: "Where is the nearest 5A frame shift drive to Deciat?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Deciat",
+				"modules":          []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
+				atMost("outfitting_age_days", 30),
+			),
+		},
+		{
+			ID:       "P3",
+			Question: "Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"modules": []any{
+					map[string]any{"name": "Fuel Scoop", "class": 6, "rating": "A"},
+					map[string]any{"name": "Life Support", "class": 5, "rating": "D"},
+				},
+				"large_pad_only": true,
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				listHasEntry("modules", map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}),
+				listHasEntry("modules", map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}),
+				fieldIs("largest_pad", "large"),
+			),
+		},
+		{
+			ID:       "B1",
+			Question: "Which landable bodies within 50 ly of Sol have at least 1% Polonium?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"landable":         true,
+				"materials":        []any{map[string]any{"name": "Polonium", "min_percent": 1}},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				fieldIs("landable", true),
+				atMost("distance_ly", 50),
+				listHasEntryThat("materials", fieldsAre(map[string]any{"name": "Polonium"}), numberAtLeast("percent", 1)),
+			),
+		},
+		{
+			ID:       "B2",
+			Question: "Which bodies within 100 ly of Sol have three or more biological signals?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  100,
+				"signals":          []any{map[string]any{"kind": "biological", "min_count": 3}},
+			},
+			WantRows: true,
+			Check: eachBody(anyOrder,
+				atMost("distance_ly", 100),
+				listHasEntryThat("signals", fieldsAre(map[string]any{"kind": "biological"}), numberAtLeast("count", 3)),
+			),
+		},
+		{
+			ID:       "B3",
+			Question: "Where are the nearest Painite hotspots to Sol?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"ring_hotspots":    []any{map[string]any{"mineral": "Painite"}},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				// One ring must hold the hotspot: hotspots of two rings are
+				// not added together.
+				listHasEntryThat("rings", holding("hotspots", fieldsAre(map[string]any{"mineral": "Painite"}), numberAtLeast("count", 1))),
+			),
+		},
+		{
+			ID:       "Y1",
+			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  30,
+				"faction_states":   []string{"Boom"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 30),
+				// Spansh's filter matches a faction's main state; a faction
+				// whose active states hold Boom is in Boom too.
+				listHasEntryThat("factions", either(
+					fieldsAre(map[string]any{"state": "Boom"}),
+					entryListHas("active_states", "Boom"),
+				)),
+			),
+		},
+		{
+			ID:       "Y2",
+			Question: "Which high-security Empire systems are within 50 ly of Achenar?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Achenar",
+				"max_distance_ly":  50,
+				"allegiance":       []string{"empire"},
+				"security":         []string{"high"},
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIs("allegiance", "empire"),
+				fieldIs("security", "high"),
+				atMost("distance_ly", 50),
+			),
+		},
+		{
+			ID:       "Y3",
+			Question: "Which systems within 40 ly of Sol does Jerome Archer control?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"max_distance_ly":   40,
+				"controlling_power": []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIs("controlling_power", "Jerome Archer"),
+				atMost("distance_ly", 40),
+			),
+		},
+	}
+}
+
+// recorded holds one replay set per scenario, testdata/<id>/, each with its
+// own manifest at its root.
+//
+//go:embed testdata
+var recorded embed.FS
+
+// Set returns the recorded Spansh answers for the scenario id, as a replay
+// set for spanshtest: the manifest at its root, the golden request bodies
+// and the recorded responses. Every scenario in All has one.
+func Set(id string) (fs.FS, error) {
+	sub, err := fs.Sub(recorded, "testdata/"+id)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fs.Stat(sub, "replay.json"); err != nil {
+		return nil, fmt.Errorf("scenarios: no recorded set for %q: %w", id, err)
+	}
+	return sub, nil
+}

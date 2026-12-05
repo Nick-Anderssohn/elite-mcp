@@ -1,0 +1,314 @@
+// Package search is the search domain: what a search is, independent of any
+// data source and of MCP. It owns the query and result types, the closed
+// vocabularies, every limit and default, validation, name matching, the check
+// that a source's results satisfy the query, the typed errors, and the Source
+// interface a data source implements.
+//
+// It imports no HTTP, no MCP and no adapter.
+package search
+
+// StationService is a service a station offers.
+type StationService string
+
+// The station services, in the order AllStationServices returns them.
+const (
+	ServiceApexInterstellar       StationService = "apex_interstellar"
+	ServiceBartender              StationService = "bartender"
+	ServiceBlackMarket            StationService = "black_market"
+	ServiceFrontlineSolutions     StationService = "frontline_solutions"
+	ServiceInterstellarFactors    StationService = "interstellar_factors"
+	ServiceMarket                 StationService = "market"
+	ServiceMaterialTrader         StationService = "material_trader"
+	ServiceOutfitting             StationService = "outfitting"
+	ServicePioneerSupplies        StationService = "pioneer_supplies"
+	ServiceRedemptionOffice       StationService = "redemption_office"
+	ServiceRefuel                 StationService = "refuel"
+	ServiceRepair                 StationService = "repair"
+	ServiceRestock                StationService = "restock"
+	ServiceSearchAndRescue        StationService = "search_and_rescue"
+	ServiceShipyard               StationService = "shipyard"
+	ServiceTechnologyBroker       StationService = "technology_broker"
+	ServiceUniversalCartographics StationService = "universal_cartographics"
+	ServiceVistaGenomics          StationService = "vista_genomics"
+)
+
+// AllStationServices returns every StationService in a fixed order. Each call
+// returns a new slice.
+func AllStationServices() []StationService {
+	return []StationService{
+		ServiceApexInterstellar,
+		ServiceBartender,
+		ServiceBlackMarket,
+		ServiceFrontlineSolutions,
+		ServiceInterstellarFactors,
+		ServiceMarket,
+		ServiceMaterialTrader,
+		ServiceOutfitting,
+		ServicePioneerSupplies,
+		ServiceRedemptionOffice,
+		ServiceRefuel,
+		ServiceRepair,
+		ServiceRestock,
+		ServiceSearchAndRescue,
+		ServiceShipyard,
+		ServiceTechnologyBroker,
+		ServiceUniversalCartographics,
+		ServiceVistaGenomics,
+	}
+}
+
+// MaterialTrader is the kind of material a material trader deals in.
+type MaterialTrader string
+
+// The material trader kinds, in the order AllMaterialTraders returns them.
+const (
+	TraderRaw          MaterialTrader = "raw"
+	TraderManufactured MaterialTrader = "manufactured"
+	TraderEncoded      MaterialTrader = "encoded"
+)
+
+// AllMaterialTraders returns every MaterialTrader in a fixed order. Each call
+// returns a new slice.
+func AllMaterialTraders() []MaterialTrader {
+	return []MaterialTrader{TraderRaw, TraderManufactured, TraderEncoded}
+}
+
+// TechBroker is the kind of technology broker.
+type TechBroker string
+
+// The technology broker kinds, in the order AllTechBrokers returns them.
+const (
+	BrokerGuardian TechBroker = "guardian"
+	BrokerHuman    TechBroker = "human"
+)
+
+// AllTechBrokers returns every TechBroker in a fixed order. Each call returns
+// a new slice.
+func AllTechBrokers() []TechBroker {
+	return []TechBroker{BrokerGuardian, BrokerHuman}
+}
+
+// StationLocation says whether a station is in space or on a planet's
+// surface. LocationAny is the default.
+type StationLocation string
+
+// The station locations, in the order AllStationLocations returns them.
+const (
+	LocationAny       StationLocation = "any"
+	LocationOrbital   StationLocation = "orbital"
+	LocationPlanetary StationLocation = "planetary"
+)
+
+// AllStationLocations returns every StationLocation in a fixed order. Each
+// call returns a new slice.
+func AllStationLocations() []StationLocation {
+	return []StationLocation{LocationAny, LocationOrbital, LocationPlanetary}
+}
+
+// StationClass is the broad class of a station. Fleet carriers and on-foot
+// settlements are left out of a search unless it asks for them.
+type StationClass string
+
+// The station classes, in the order AllStationClasses returns them.
+const (
+	ClassStation      StationClass = "station"
+	ClassFleetCarrier StationClass = "fleet_carrier"
+	ClassSettlement   StationClass = "settlement"
+)
+
+// AllStationClasses returns every StationClass in a fixed order. Each call
+// returns a new slice.
+func AllStationClasses() []StationClass {
+	return []StationClass{ClassStation, ClassFleetCarrier, ClassSettlement}
+}
+
+// PadSize is the largest landing pad a station has. It is used in results
+// only.
+type PadSize string
+
+// The pad sizes, in the order AllPadSizes returns them.
+const (
+	PadSmall   PadSize = "small"
+	PadMedium  PadSize = "medium"
+	PadLarge   PadSize = "large"
+	PadUnknown PadSize = "unknown"
+)
+
+// AllPadSizes returns every PadSize in a fixed order. Each call returns a new
+// slice.
+func AllPadSizes() []PadSize {
+	return []PadSize{PadSmall, PadMedium, PadLarge, PadUnknown}
+}
+
+// StationSort is the order of a station search's results.
+type StationSort string
+
+// The station sorts, in the order AllStationSorts returns them.
+const (
+	SortDistance StationSort = "distance" // nearest first
+	// SortPrice is the best price first: cheapest when buying, best-paying
+	// when selling. Only a query with a market part may use it.
+	SortPrice StationSort = "price"
+)
+
+// AllStationSorts returns every StationSort in a fixed order. Each call
+// returns a new slice.
+func AllStationSorts() []StationSort {
+	return []StationSort{SortDistance, SortPrice}
+}
+
+// TradeSide is the side of a trade the player takes.
+type TradeSide string
+
+// The trade sides, in the order AllTradeSides returns them.
+const (
+	SideBuy  TradeSide = "buy"  // the player buys: the station sells
+	SideSell TradeSide = "sell" // the player sells: the station buys
+)
+
+// AllTradeSides returns every TradeSide in a fixed order. Each call returns a
+// new slice.
+func AllTradeSides() []TradeSide {
+	return []TradeSide{SideBuy, SideSell}
+}
+
+// ModuleRating is the rating of an outfitting module, from A, the best, to I.
+type ModuleRating string
+
+// The module ratings, in the order AllModuleRatings returns them.
+const (
+	RatingA ModuleRating = "A"
+	RatingB ModuleRating = "B"
+	RatingC ModuleRating = "C"
+	RatingD ModuleRating = "D"
+	RatingE ModuleRating = "E"
+	RatingF ModuleRating = "F"
+	RatingG ModuleRating = "G"
+	RatingH ModuleRating = "H"
+	RatingI ModuleRating = "I"
+)
+
+// AllModuleRatings returns every ModuleRating in a fixed order, best first.
+// Each call returns a new slice.
+func AllModuleRatings() []ModuleRating {
+	return []ModuleRating{RatingA, RatingB, RatingC, RatingD, RatingE, RatingF, RatingG, RatingH, RatingI}
+}
+
+// BodySignal is a kind of surface signal a body has.
+type BodySignal string
+
+// The body signal kinds, in the order AllBodySignals returns them.
+const (
+	SignalBiological BodySignal = "biological"
+	SignalGeological BodySignal = "geological"
+	SignalHuman      BodySignal = "human"
+	SignalGuardian   BodySignal = "guardian"
+	SignalThargoid   BodySignal = "thargoid"
+	SignalOther      BodySignal = "other"
+)
+
+// AllBodySignals returns every BodySignal in a fixed order. Each call returns
+// a new slice.
+func AllBodySignals() []BodySignal {
+	return []BodySignal{
+		SignalBiological, SignalGeological, SignalHuman,
+		SignalGuardian, SignalThargoid, SignalOther,
+	}
+}
+
+// RingType is the kind of a planet's ring.
+type RingType string
+
+// The ring types, in the order AllRingTypes returns them.
+const (
+	RingIcy       RingType = "icy"
+	RingMetalRich RingType = "metal_rich"
+	RingMetallic  RingType = "metallic"
+	RingRocky     RingType = "rocky"
+)
+
+// AllRingTypes returns every RingType in a fixed order. Each call returns a
+// new slice.
+func AllRingTypes() []RingType {
+	return []RingType{RingIcy, RingMetalRich, RingMetallic, RingRocky}
+}
+
+// Allegiance is the superpower or other body a star system is aligned with.
+type Allegiance string
+
+// The allegiances, in the order AllAllegiances returns them.
+const (
+	AllegianceAlliance         Allegiance = "alliance"
+	AllegianceEmpire           Allegiance = "empire"
+	AllegianceFederation       Allegiance = "federation"
+	AllegianceIndependent      Allegiance = "independent"
+	AllegiancePilotsFederation Allegiance = "pilots_federation"
+	AllegianceThargoid         Allegiance = "thargoid"
+	AllegianceGuardian         Allegiance = "guardian"
+)
+
+// AllAllegiances returns every Allegiance in a fixed order. Each call returns
+// a new slice.
+func AllAllegiances() []Allegiance {
+	return []Allegiance{
+		AllegianceAlliance, AllegianceEmpire, AllegianceFederation, AllegianceIndependent,
+		AllegiancePilotsFederation, AllegianceThargoid, AllegianceGuardian,
+	}
+}
+
+// Security is a star system's security level.
+type Security string
+
+// The security levels, in the order AllSecurities returns them.
+const (
+	SecurityAnarchy Security = "anarchy"
+	SecurityLow     Security = "low"
+	SecurityMedium  Security = "medium"
+	SecurityHigh    Security = "high"
+)
+
+// AllSecurities returns every Security in a fixed order, from none to the
+// most. Each call returns a new slice.
+func AllSecurities() []Security {
+	return []Security{SecurityAnarchy, SecurityLow, SecurityMedium, SecurityHigh}
+}
+
+// PowerState is a star system's Powerplay state: how firmly a Power holds it.
+// It is not a faction's state, which is an open vocabulary.
+type PowerState string
+
+// The Powerplay states, in the order AllPowerStates returns them.
+const (
+	PowerStateExploited  PowerState = "exploited"
+	PowerStateFortified  PowerState = "fortified"
+	PowerStateStronghold PowerState = "stronghold"
+	PowerStateUnoccupied PowerState = "unoccupied"
+)
+
+// AllPowerStates returns every PowerState in a fixed order. Each call returns
+// a new slice.
+func AllPowerStates() []PowerState {
+	return []PowerState{PowerStateExploited, PowerStateFortified, PowerStateStronghold, PowerStateUnoccupied}
+}
+
+// OpenVocabulary is a list of names that only the source knows, such as
+// commodity names. Unlike a closed set it is not written in this package:
+// Service fetches it from the source and matches the caller's text against
+// it, so a search never runs with a name the source does not list.
+type OpenVocabulary string
+
+// The open vocabularies. Each value says what kind of name the list holds,
+// as a person would: the text that tells the model a name is unknown is
+// written from it.
+const (
+	VocabCommodity   OpenVocabulary = "commodity"
+	VocabShip        OpenVocabulary = "ship"
+	VocabModule      OpenVocabulary = "module"
+	VocabMaterial    OpenVocabulary = "material"             // a raw material on a body's surface
+	VocabRingHotspot OpenVocabulary = "ring hotspot mineral" // a mineral a ring's hotspot is for
+	VocabBodySubtype OpenVocabulary = "body subtype"         // a kind of body, such as an Earth-like world
+	VocabPower       OpenVocabulary = "Power"                // a Powerplay Power, such as Jerome Archer
+	// VocabFactionState is a state a minor faction can be in, such as Boom
+	// or Civil War. It is not a system's PowerState.
+	VocabFactionState OpenVocabulary = "faction state"
+)

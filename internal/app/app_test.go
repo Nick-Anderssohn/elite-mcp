@@ -1,0 +1,195 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// maxInstructionsChars is the most characters the server instructions may
+// have.
+const maxInstructionsChars = 2000
+
+func TestServerIdentity(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		cs := mcptest.Connect(t, newServer(t), p)
+		info := cs.InitializeResult().ServerInfo
+		if info == nil {
+			t.Fatal("the server sent no server info")
+		}
+		if info.Name != buildinfo.Name || info.Version != buildinfo.Version {
+			t.Errorf("server info = %q %q, want %q %q", info.Name, info.Version, buildinfo.Name, buildinfo.Version)
+		}
+	})
+}
+
+func TestInstructionsAreSent(t *testing.T) {
+	if instructions == "" {
+		t.Fatal("the instructions text is empty")
+	}
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		cs := mcptest.Connect(t, newServer(t), p)
+		if got := cs.InitializeResult().Instructions; got != instructions {
+			t.Errorf("instructions = %q, want %q", got, instructions)
+		}
+	})
+}
+
+// TestInstructionsRules checks the server instructions against the rules
+// they are written to: key words first, under the length limit, and each
+// thing a model must know before it calls a tool.
+func TestInstructionsRules(t *testing.T) {
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	if !strings.HasPrefix(instructions, "Elite Dangerous") {
+		t.Errorf("the instructions do not start with their key words, Elite Dangerous: %q", instructions)
+	}
+	for _, want := range []string{
+		"finds stations",                     // what the server is for
+		"Spansh",                             // where the data comes from
+		"reported by players",                // who reports it
+		"hours or days old",                  // how old it can be
+		"reference system named by the user", // what every search needs
+		"does not know where the player is",  // and why
+	} {
+		if !strings.Contains(instructions, want) {
+			t.Errorf("the instructions lack %q: %q", want, instructions)
+		}
+	}
+}
+
+// TestInstructionsNameEverySearch checks that the server instructions name
+// the kind of search each tool makes, and that every tool the server offers
+// is in that list, so a new tool cannot be added without its words.
+func TestInstructionsNameEverySearch(t *testing.T) {
+	searches := map[string][]string{
+		"find_stations":          {"finds stations"},
+		"find_commodity_markets": {"commodity markets", "buy or sell"},
+		"find_ships_and_modules": {"ships and modules"},
+		"find_bodies":            {"planets, moons and stars"},
+		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
+	}
+	for tool, words := range searches {
+		for _, w := range words {
+			if !strings.Contains(instructions, w) {
+				t.Errorf("the instructions lack %q, for %s: %q", w, tool, instructions)
+			}
+		}
+	}
+	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
+	for _, name := range toolNames(listTools(t, cs)) {
+		if _, ok := searches[name]; !ok {
+			t.Errorf("the server offers %s, which this test does not know the words for", name)
+		}
+	}
+}
+
+// TestToolListIsStatic checks that the server advertises a tools capability
+// without list-changed notifications and serves the same list each time.
+// It replaces cycle 1's TestListsNoToolsWithStaticList, whose other half,
+// that the list is empty, stopped being true when the first tool arrived.
+func TestToolListIsStatic(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		cs := mcptest.Connect(t, newServer(t), p)
+
+		caps := cs.InitializeResult().Capabilities
+		if caps == nil || caps.Tools == nil {
+			t.Fatalf("the server advertises no tools capability: %+v", caps)
+		}
+		if caps.Tools.ListChanged {
+			t.Error("the tools capability announces list-changed notifications; the list is static")
+		}
+
+		first, second := toolNames(listTools(t, cs)), toolNames(listTools(t, cs))
+		if len(first) == 0 {
+			t.Fatal("tools/list returned no tools")
+		}
+		if !slices.Equal(first, second) {
+			t.Errorf("tools/list changed between two calls: %v, then %v", first, second)
+		}
+	})
+}
+
+// TestToolAnnotations checks that every tool is marked read-only and
+// open-world: each one only reads, from an outside service.
+func TestToolAnnotations(t *testing.T) {
+	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
+	for _, tool := range listTools(t, cs) {
+		t.Run(tool.Name, func(t *testing.T) {
+			a := tool.Annotations
+			if a == nil {
+				t.Fatal("the tool has no annotations")
+			}
+			if !a.ReadOnlyHint {
+				t.Error("the tool is not marked read-only")
+			}
+			if a.OpenWorldHint == nil || !*a.OpenWorldHint {
+				t.Errorf("the tool is not marked open-world: %v", a.OpenWorldHint)
+			}
+			if a.DestructiveHint != nil && *a.DestructiveHint {
+				t.Error("the tool is marked destructive")
+			}
+		})
+	}
+}
+
+// TestNewWithoutLogger checks that a nil logger is allowed: New must not
+// need one to build a working server.
+func TestNewWithoutLogger(t *testing.T) {
+	s, err := New(Options{})
+	if err != nil {
+		t.Fatalf("New with zero options: %v", err)
+	}
+	cs := mcptest.Connect(t, s, mcptest.Newest)
+	if _, err := cs.ListTools(context.Background(), nil); err != nil {
+		t.Fatalf("tools/list: %v", err)
+	}
+}
+
+// TestEveryRequestIsProtected checks that New installs toolkit.Protect. An
+// unknown tool name stays a protocol error, and only Protect writes the
+// "tool call" log line, so its presence proves the wiring without a tool.
+func TestEveryRequestIsProtected(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		cfg, err := config.Parse(nil)
+		if err != nil {
+			t.Fatalf("config.Parse(nil): %v", err)
+		}
+		logs := &mcptest.LogBuffer{}
+		s, err := New(Options{Config: cfg, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		cs := mcptest.Connect(t, s, p)
+
+		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "no_such_tool", Arguments: map[string]any{}})
+		var wireErr *jsonrpc.Error
+		if !errors.As(err, &wireErr) {
+			t.Fatalf("calling an unknown tool: result %+v, error %T (%v); want a *jsonrpc.Error", res, err, err)
+		}
+
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["tool"] != "no_such_tool" || calls[0]["outcome"] != "error" {
+			t.Errorf("tool call log lines = %v, want one for no_such_tool with outcome error", calls)
+		}
+	})
+}
+
+func toolNames(tools []*mcp.Tool) []string {
+	names := make([]string, len(tools))
+	for i, tool := range tools {
+		names[i] = tool.Name
+	}
+	return names
+}

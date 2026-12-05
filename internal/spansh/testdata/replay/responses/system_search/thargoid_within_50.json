@@ -1,0 +1,44 @@
+{
+  "count": 0,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [],
+  "search": {
+    "filters": {
+      "allegiance": {
+        "value": [
+          "Thargoid"
+        ]
+      },
+      "distance": {
+        "max": 50,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "15459876-F062-11F1-9476-AC42F2E3E5DA",
+  "size": 3
+}

@@ -1,0 +1,352 @@
+{
+  "count": 551,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "10477373803",
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 0.0,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 18320926115,
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00995,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.156219,
+          "name": "Federal Congress",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.297512,
+          "name": "Mother Gaia",
+          "recovering_states": [
+            "Boom"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.155224,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.164179,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.216915,
+          "name": "Sol Workers' Party",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.490253,
+      "power_state_reinforcement": 21819,
+      "power_state_undermining": 77166,
+      "updated_at": "2026-12-05T03:27:41Z"
+    },
+    {
+      "id": "18263140541865",
+      "id64": 18263140541865,
+      "name": "Barnard's Star",
+      "x": -3.03125,
+      "y": 1.375,
+      "z": 4.9375,
+      "distance": 5.95466269510709,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Colony",
+      "population": 1256069,
+      "body_count": 16,
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_minor_faction_state": "Investment",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.103103,
+          "name": "10th Fleet",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.089089,
+          "name": "Barnard's Star Advanced Corp.",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.148148,
+          "name": "Barnard's Star Alliance",
+          "pending_states": [
+            "Election"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01001,
+          "name": "Barnard's Star Crimson Society",
+          "state": "Bust"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure",
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.079079,
+          "name": "Bureau of Barnard's Star",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Investment"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.422422,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "pending_states": [
+            "Expansion"
+          ],
+          "recovering_states": [
+            "Public Holiday"
+          ],
+          "state": "Investment"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.148148,
+          "name": "Sol Workers' Party",
+          "pending_states": [
+            "Election"
+          ],
+          "recovering_states": [
+            "Outbreak"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.849143,
+      "power_state_reinforcement": 29973,
+      "power_state_undermining": 150030,
+      "updated_at": "2026-12-05T03:17:45Z"
+    },
+    {
+      "id": "24860210308521",
+      "id64": 24860210308521,
+      "name": "Wolf 359",
+      "x": 3.875,
+      "y": 6.46875,
+      "z": -1.90625,
+      "distance": 7.77779792904136,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Extraction",
+      "population": 135903,
+      "body_count": 3,
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom",
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.126,
+          "name": "Barnard's Star Advanced Corp.",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.5,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "pending_states": [
+            "Expansion"
+          ],
+          "recovering_states": [
+            "Public Holiday"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.152,
+          "name": "Red Squadron",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.126,
+          "name": "Union of Wolf 359 Labour",
+          "state": "War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.045,
+          "name": "Wolf 359 Blue Travel Commodities",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.041,
+          "name": "Wolf 359 Conservatives",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01,
+          "name": "Wolf 359 Jet Camorra",
+          "state": "Bust"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.38169,
+      "power_state_reinforcement": 2708,
+      "power_state_undermining": 34018,
+      "updated_at": "2026-12-05T03:07:35Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "controlling_power": {
+        "value": [
+          "Jerome Archer"
+        ]
+      },
+      "distance": {
+        "max": 50,
+        "min": 0
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "0FE6C012-F062-11F1-83FB-B7135646C801",
+  "size": 3
+}

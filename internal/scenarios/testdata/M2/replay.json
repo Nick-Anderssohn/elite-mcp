@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T01:08:56Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev, by sending the requests the program builds for scenario M2 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the commodity list (responses/market.json) keeps all 411 of its names, and its min_max keeps only the entry for Platinum; the station search keeps its first three rows, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy), and each row's market list cut to Platinum and two other entries. The names of all three stations, which are in colonised systems and may have been chosen by players, were replaced with made-up ones ('Example Expedition', 'Example Starport', 'Example Depot'). requests/stations.json is the body the program sent: its market_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's market data lies at least an hour inside the 3-day window cut from it (the default age limit): the oldest, 2026-12-02T23:26:49Z, is 22.3 hours inside.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/market.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 200
+    },
+    "material_trader": {
+      "value": [
+        "Raw"
+      ]
+    },
+    "has_large_pad": {
+      "value": true
+    },
+    "distance_to_arrival": {
+      "comparison": "<=>",
+      "value": [
+        0,
+        5000
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

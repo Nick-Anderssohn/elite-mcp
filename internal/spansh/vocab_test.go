@@ -1,0 +1,267 @@
+package spansh
+
+import (
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
+
+// namesMapped checks one name mapping: every domain value has a Spansh
+// string, the table holds nothing else, no two values share a string, and
+// every string is in the recorded list for its field. The live test checks
+// the same strings against today's lists.
+func namesMapped[T comparable](t *testing.T, all []T, names map[T]string, list []string) {
+	t.Helper()
+	if len(names) != len(all) {
+		t.Errorf("the table maps %d values; the domain has %d", len(names), len(all))
+	}
+	seen := map[string]T{}
+	for _, v := range all {
+		name, ok := names[v]
+		if !ok {
+			t.Errorf("%v has no Spansh string", v)
+			continue
+		}
+		if other, dup := seen[name]; dup {
+			t.Errorf("%v and %v both map to %q", other, v, name)
+		}
+		seen[name] = v
+		if !slices.Contains(list, name) {
+			t.Errorf("%v maps to %q, which the recorded list does not hold", v, name)
+		}
+	}
+}
+
+// TestEveryDomainValueIsMapped checks that every value of every closed set
+// has its Spansh mapping, one subtest per set, named after the set's type.
+func TestEveryDomainValueIsMapped(t *testing.T) {
+	t.Run("StationService", func(t *testing.T) {
+		namesMapped(t, search.AllStationServices(), serviceNames, recordedList(t, fieldServices))
+		for name, svc := range servicesByName {
+			if serviceNames[svc] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, svc, serviceNames[svc])
+			}
+		}
+	})
+	t.Run("MaterialTrader", func(t *testing.T) {
+		namesMapped(t, search.AllMaterialTraders(), traderNames, recordedList(t, fieldMaterialTrader))
+	})
+	t.Run("TechBroker", func(t *testing.T) {
+		namesMapped(t, search.AllTechBrokers(), brokerNames, recordedList(t, fieldTechnologyBroker))
+	})
+	t.Run("StationLocation", func(t *testing.T) {
+		if len(locationRules) != len(search.AllStationLocations()) {
+			t.Errorf("the table maps %d locations; the domain has %d", len(locationRules), len(search.AllStationLocations()))
+		}
+		for _, loc := range search.AllStationLocations() {
+			if _, ok := locationRules[loc]; !ok {
+				t.Errorf("%v has no is_planetary rule", loc)
+			}
+		}
+	})
+	t.Run("StationClass", func(t *testing.T) {
+		types := recordedList(t, fieldType)
+		for _, class := range search.AllStationClasses() {
+			typ, named := classTypes[class]
+			switch {
+			case class == search.ClassStation && named:
+				t.Errorf("%v is every type not named in the table, so it must not have one", class)
+			case class == search.ClassStation:
+				if got := classOf("Coriolis Starport"); got != class {
+					t.Errorf("classOf(Coriolis Starport) = %v, want %v", got, class)
+				}
+			case !named:
+				t.Errorf("%v has no station type", class)
+			default:
+				if got := classOf(typ); got != class {
+					t.Errorf("classOf(%q) = %v, want %v", typ, got, class)
+				}
+				if !slices.Contains(types, typ) {
+					t.Errorf("%v maps to %q, which the recorded type list does not hold", class, typ)
+				}
+			}
+		}
+		if len(classTypes) != len(search.AllStationClasses())-1 {
+			t.Errorf("the table names %d classes; want every class but %v", len(classTypes), search.ClassStation)
+		}
+		// Every other recorded type, Surface Settlement included, is a station.
+		for _, typ := range types {
+			if typ != classTypes[search.ClassFleetCarrier] && typ != classTypes[search.ClassSettlement] {
+				if got := classOf(typ); got != search.ClassStation {
+					t.Errorf("classOf(%q) = %v, want %v", typ, got, search.ClassStation)
+				}
+			}
+		}
+	})
+	t.Run("PadSize", func(t *testing.T) {
+		cases := []struct {
+			large         bool
+			medium, small int
+			want          search.PadSize
+		}{
+			{true, 0, 0, search.PadLarge}, // an Odyssey settlement: large pads, no medium
+			{true, 12, 10, search.PadLarge},
+			{false, 1, 2, search.PadMedium},
+			{false, 0, 3, search.PadSmall},
+			{false, 0, 0, search.PadUnknown}, // no pad counts at all
+		}
+		reached := map[search.PadSize]bool{}
+		for _, c := range cases {
+			got := largestPad(c.large, c.medium, c.small)
+			if got != c.want {
+				t.Errorf("largestPad(%t, %d, %d) = %v, want %v", c.large, c.medium, c.small, got, c.want)
+			}
+			reached[got] = true
+		}
+		for _, p := range search.AllPadSizes() {
+			if !reached[p] {
+				t.Errorf("no row decodes to %v", p)
+			}
+		}
+	})
+	t.Run("StationSort", func(t *testing.T) {
+		// A sort is written by the trade side too, so the table is keyed by
+		// both. Every pair the domain accepts, with each side and with no
+		// market part, has one rule; every pair it refuses has none; and the
+		// table holds nothing else.
+		sides := append([]search.TradeSide{""}, search.AllTradeSides()...)
+		accepted := 0
+		for _, s := range search.AllStationSorts() {
+			for _, side := range sides {
+				q := search.StationQuery{ReferenceSystem: "Sol", Sort: s}
+				if side != "" {
+					q.Market = &search.MarketFilter{Commodity: "Tritium", Side: side}
+				}
+				_, err := q.Normalize()
+				rule, ok := sortRules[sortChoice{sort: s, side: side}]
+				switch {
+				case err == nil && !ok:
+					t.Errorf("%v with side %q has no sort rule", s, side)
+				case err != nil && ok:
+					t.Errorf("%v with side %q has a sort rule, but the domain refuses it: %v", s, side, err)
+				}
+				if err == nil {
+					accepted++
+				}
+				// Only a price is per commodity: it is the commodity's price.
+				if ok && rule.perCommodity != (s == search.SortPrice) {
+					t.Errorf("%v with side %q: per commodity is %t", s, side, rule.perCommodity)
+				}
+			}
+		}
+		if len(sortRules) != accepted {
+			t.Errorf("the table has %d rules; the domain accepts %d sort choices", len(sortRules), accepted)
+		}
+	})
+	t.Run("TradeSide", func(t *testing.T) {
+		if len(quantityFields) != len(search.AllTradeSides()) {
+			t.Errorf("the table maps %d sides; the domain has %d", len(quantityFields), len(search.AllTradeSides()))
+		}
+		seen := map[quantityField]search.TradeSide{}
+		for _, side := range search.AllTradeSides() {
+			field, ok := quantityFields[side]
+			if !ok {
+				t.Errorf("%v has no quantity field", side)
+				continue
+			}
+			if other, dup := seen[field]; dup {
+				t.Errorf("%v and %v both limit %q", other, side, field)
+			}
+			seen[field] = side
+		}
+	})
+	t.Run("OpenVocabulary", func(t *testing.T) {
+		// Each open vocabulary is read from a list that holds its names.
+		// Hotspot minerals come from ring_signals, not from signals, which
+		// also holds the surface signal kinds.
+		want := map[search.OpenVocabulary]listField{
+			search.VocabCommodity:   fieldMarket,
+			search.VocabShip:        fieldShips,
+			search.VocabModule:      fieldModules,
+			search.VocabMaterial:    fieldMaterials,
+			search.VocabRingHotspot: fieldRingSignals,
+			search.VocabBodySubtype: fieldSubtype,
+			// Power names come from controlling_power, and faction states
+			// from the state key of minor_faction_presences.
+			search.VocabPower:        fieldControllingPower,
+			search.VocabFactionState: fieldFactionStates,
+		}
+		for v, field := range want {
+			if got := vocabFields[v]; got != field {
+				t.Errorf("%s names come from %+v, want %+v", v, got, field)
+			}
+		}
+		if len(vocabFields) != len(want) {
+			t.Errorf("the table maps %d vocabularies; the domain has %d", len(vocabFields), len(want))
+		}
+	})
+	t.Run("Allegiance", func(t *testing.T) {
+		namesMapped(t, search.AllAllegiances(), allegianceNames, recordedList(t, fieldAllegiance))
+		for name, a := range allegiancesByName {
+			if allegianceNames[a] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, a, allegianceNames[a])
+			}
+		}
+	})
+	t.Run("Security", func(t *testing.T) {
+		// The recorded list also holds junk values; they are not mapped (see
+		// TestJunkSecurityValuesAreNeverSent).
+		namesMapped(t, search.AllSecurities(), securityNames, recordedList(t, fieldSecurity))
+		for name, s := range securitiesByName {
+			if securityNames[s] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, securityNames[s])
+			}
+		}
+	})
+	t.Run("PowerState", func(t *testing.T) {
+		namesMapped(t, search.AllPowerStates(), powerStateNames, recordedList(t, fieldPowerState))
+		for name, s := range powerStatesByName {
+			if powerStateNames[s] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, powerStateNames[s])
+			}
+		}
+	})
+	t.Run("BodySignal", func(t *testing.T) {
+		namesMapped(t, search.AllBodySignals(), signalNames, recordedList(t, fieldSignals))
+		for name, kind := range signalsByName {
+			if signalNames[kind] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, kind, signalNames[kind])
+			}
+		}
+		// The signals list also names every hotspot mineral; none of them is
+		// a surface signal kind.
+		for _, mineral := range recordedList(t, fieldRingSignals) {
+			if kind, ok := signalsByName[mineral]; ok {
+				t.Errorf("the hotspot mineral %q decodes as the signal kind %v", mineral, kind)
+			}
+		}
+	})
+	t.Run("RingType", func(t *testing.T) {
+		namesMapped(t, search.AllRingTypes(), ringTypeNames, recordedList(t, fieldRings))
+		for name, typ := range ringTypesByName {
+			if ringTypeNames[typ] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, typ, ringTypeNames[typ])
+			}
+		}
+	})
+	t.Run("ModuleRating", func(t *testing.T) {
+		namesMapped(t, search.AllModuleRatings(), ratingNames, recordedList(t, fieldModuleRating))
+		for name, rating := range ratingsByName {
+			if ratingNames[rating] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, rating, ratingNames[rating])
+			}
+		}
+	})
+	t.Run("ModuleClass", func(t *testing.T) {
+		// Every class the domain allows is in the recorded class list, as a
+		// number.
+		classes := recordedList(t, fieldModuleClass)
+		for class := search.MinModuleClass; class <= search.MaxModuleClass; class++ {
+			if !slices.Contains(classes, strconv.Itoa(class)) {
+				t.Errorf("class %d is not in the recorded class list %q", class, classes)
+			}
+		}
+	})
+}

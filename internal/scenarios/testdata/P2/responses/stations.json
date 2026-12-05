@@ -1,0 +1,700 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 6681123623626,
+    "name": "Deciat",
+    "x": 122.625,
+    "y": -0.8125,
+    "z": -47.28125
+  },
+  "results": [
+    {
+      "market_id": 3229756160,
+      "id": "3229756160",
+      "name": "Garay Terminal",
+      "type": "Coriolis Starport",
+      "system_name": "Deciat",
+      "system_id64": 6681123623626,
+      "distance": 0.0,
+      "distance_to_arrival": 62.463119,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-05T00:37:09Z",
+      "market_updated_at": "2026-12-05T00:37:09Z",
+      "has_shipyard": true,
+      "shipyard_updated_at": "2026-12-04T23:37:59Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-05T00:37:09Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade2",
+          "name": "Reinforced Alloy",
+          "price": 35120,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade3",
+          "name": "Military Grade Composite",
+          "price": 79030,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Asp_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Asp Explorer"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_AdvancedTorpPylon_Fixed_Large",
+          "name": "Torpedo Pylon",
+          "price": 157960,
+          "rating": "I",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_Hyperdrive_Size2_Class5",
+          "name": "Frame Shift Drive",
+          "price": 160224,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_Hyperdrive_Size3_Class5",
+          "name": "Frame Shift Drive",
+          "price": 507912,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_Hyperdrive_Size4_Class5",
+          "name": "Frame Shift Drive",
+          "price": 1610080,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class5",
+          "name": "Frame Shift Drive",
+          "price": 5103953,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_Hyperdrive_Size6_Class5",
+          "name": "Frame Shift Drive",
+          "price": 16179531,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 7,
+          "ed_symbol": "Int_Hyperdrive_Size7_Class5",
+          "name": "Frame Shift Drive",
+          "price": 51289112,
+          "rating": "A"
+        }
+      ]
+    },
+    {
+      "market_id": 3930453249,
+      "id": "3930453249",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "system_name": "Xinca",
+      "system_id64": 4408557439331,
+      "distance": 5.97283891357368,
+      "distance_to_arrival": 689.913677,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-03T14:16:40Z",
+      "market_updated_at": "2026-12-03T11:09:49Z",
+      "has_shipyard": true,
+      "shipyard_updated_at": "2026-12-03T10:49:23Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-03T10:49:23Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade2",
+          "name": "Reinforced Alloy",
+          "price": 35120,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade3",
+          "name": "Military Grade Composite",
+          "price": 79030,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Anaconda_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Anaconda"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_ATDumbfireMissile_Fixed_Large",
+          "name": "AX Missile Rack",
+          "price": 1352250,
+          "rating": "A",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_Hyperdrive_Size2_Class5",
+          "name": "Frame Shift Drive",
+          "price": 160224,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_Hyperdrive_Size3_Class5",
+          "name": "Frame Shift Drive",
+          "price": 507912,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_Hyperdrive_Size4_Class5",
+          "name": "Frame Shift Drive",
+          "price": 1610080,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class1",
+          "name": "Frame Shift Drive",
+          "price": 63012,
+          "rating": "E"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class2",
+          "name": "Frame Shift Drive",
+          "price": 189035,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class3",
+          "name": "Frame Shift Drive",
+          "price": 567106,
+          "rating": "C"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class4",
+          "name": "Frame Shift Drive",
+          "price": 1701318,
+          "rating": "B"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class5",
+          "name": "Frame Shift Drive",
+          "price": 5103953,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_Hyperdrive_Size6_Class5",
+          "name": "Frame Shift Drive",
+          "price": 16179531,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 7,
+          "ed_symbol": "Int_Hyperdrive_Size7_Class5",
+          "name": "Frame Shift Drive",
+          "price": 51289112,
+          "rating": "A"
+        }
+      ]
+    },
+    {
+      "market_id": 3229805056,
+      "id": "3229805056",
+      "name": "White Station",
+      "type": "Outpost",
+      "system_name": "Djiwal",
+      "system_id64": 5306734088906,
+      "distance": 6.97974189171777,
+      "distance_to_arrival": 79.461335,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 3,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-02T17:37:52Z",
+      "market_updated_at": "2026-12-02T06:13:25Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-02T17:37:52Z",
+      "modules": [
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_AdvancedTorpPylon_Fixed_Large",
+          "name": "Torpedo Pylon",
+          "price": 157960,
+          "rating": "I",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_AdvancedTorpPylon_Fixed_Medium",
+          "name": "Torpedo Pylon",
+          "price": 44800,
+          "rating": "I",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_AdvancedTorpPylon_Fixed_Small",
+          "name": "Torpedo Pylon",
+          "price": 11200,
+          "rating": "I",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "mercgear",
+          "class": 3,
+          "ed_symbol": "Hpt_BasicMissileRack_Fixed_Large",
+          "name": "Exposing Missiles",
+          "price": 1471030,
+          "rating": "A",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "internal",
+          "class": 5,
+          "ed_symbol": "Int_FighterBayMk2_Size5_Class1_Free",
+          "name": "Mk II Vessel Hangar",
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_Hyperdrive_Size2_Class5",
+          "name": "Frame Shift Drive",
+          "price": 160224,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_Hyperdrive_Size3_Class5",
+          "name": "Frame Shift Drive",
+          "price": 507912,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_Hyperdrive_Size4_Class5",
+          "name": "Frame Shift Drive",
+          "price": 1610080,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class1",
+          "name": "Frame Shift Drive",
+          "price": 63012,
+          "rating": "E"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class2",
+          "name": "Frame Shift Drive",
+          "price": 189035,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class3",
+          "name": "Frame Shift Drive",
+          "price": 567106,
+          "rating": "C"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class4",
+          "name": "Frame Shift Drive",
+          "price": 1701318,
+          "rating": "B"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_Hyperdrive_Size5_Class5",
+          "name": "Frame Shift Drive",
+          "price": 5103953,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_Hyperdrive_Size6_Class5",
+          "name": "Frame Shift Drive",
+          "price": 16179531,
+          "rating": "A"
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "modules": [
+        {
+          "class": {
+            "value": [
+              5
+            ]
+          },
+          "name": {
+            "value": [
+              "Frame Shift Drive"
+            ]
+          },
+          "rating": {
+            "value": [
+              "A"
+            ]
+          }
+        }
+      ],
+      "outfitting_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-11-05T02:16:26Z",
+          "2026-12-06T02:16:25Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Deciat",
+    "reference_system_details": {
+      "id64": 6681123623626,
+      "name": "Deciat",
+      "x": 122.625,
+      "y": -0.8125,
+      "z": -47.28125
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E0E3BAAA-F051-11F1-A732-C286B0730CC3",
+  "size": 10
+}

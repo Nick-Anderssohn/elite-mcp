@@ -139,12 +139,17 @@ type ShipOffer struct {
 	Price *int   // in credits; nil when the source gives no price
 }
 
-// ModuleOffer is a module a station's outfitting sells.
+// ModuleOffer is a module a station's outfitting sells. Ship and Mount tell
+// apart offers that share a name, class and rating: armour is sold once per
+// ship, and a weapon once per mount. Neither takes part in
+// ModuleFilter.Matches.
 type ModuleOffer struct {
 	Name   string // the source's exact name
 	Class  int
 	Rating ModuleRating
-	Price  *int // in credits; nil when the source gives no price
+	Price  *int   // in credits; nil when the source gives no price
+	Ship   string // the ship an armour offer fits; empty for any other module
+	Mount  string // a weapon's mount, such as Fixed, Gimbal or Turret; empty for any other module
 }
 
 // StationQuery is a search for stations by the services they offer. A zero

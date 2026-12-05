@@ -396,6 +396,32 @@ func TestDecodeShipAndModuleRows(t *testing.T) {
 			t.Errorf("%s: shipyard %v, outfitting %v", row.Name, row.ShipyardUpdatedAt, row.OutfittingUpdatedAt)
 		}
 	})
+	t.Run("ArmourShipAndWeaponMount", func(t *testing.T) {
+		// Armour is sold once per ship and a weapon once per mount: offers
+		// with one name, class and rating, told apart by ship or mount.
+		// Neither narrows what the filter keeps.
+		data := []byte(`{"count":1,"results":[{"name":"A","modules":[
+			{"name":"Military Grade Composite","class":1,"rating":"I","price":71127,"ship":"Adder","ed_symbol":"Adder_Armour_Grade3"},
+			{"name":"Military Grade Composite","class":1,"rating":"I","price":1000,"ship":"Anaconda"},
+			{"name":"Pulse Laser","class":1,"rating":"G","price":2,"weapon_mode":"Gimbal"},
+			{"name":"Pulse Laser","class":1,"rating":"G","price":3,"weapon_mode":"Turret"},
+			{"name":"Fuel Scoop","class":6,"rating":"A","price":4}]}]}`)
+		filters := []search.ModuleFilter{{Name: "Military Grade Composite"}, {Name: "Pulse Laser"}, {Name: "Fuel Scoop"}}
+		page, err := decodeStations(data, selection{modules: filters})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []search.ModuleOffer{
+			{Name: "Military Grade Composite", Class: 1, Rating: search.RatingI, Price: price(71127), Ship: "Adder"},
+			{Name: "Military Grade Composite", Class: 1, Rating: search.RatingI, Price: price(1000), Ship: "Anaconda"},
+			{Name: "Pulse Laser", Class: 1, Rating: search.RatingG, Price: price(2), Mount: "Gimbal"},
+			{Name: "Pulse Laser", Class: 1, Rating: search.RatingG, Price: price(3), Mount: "Turret"},
+			{Name: "Fuel Scoop", Class: 6, Rating: search.RatingA, Price: price(4)},
+		}
+		if got := page.Stations[0].Modules; !reflect.DeepEqual(got, want) {
+			t.Errorf("modules = %+v, want %+v", got, want)
+		}
+	})
 	t.Run("UnknownRatingAnswersNothing", func(t *testing.T) {
 		data := []byte(`{"count":1,"results":[{"name":"A","modules":[
 			{"name":"Fuel Scoop","class":6,"rating":"Z","price":1},

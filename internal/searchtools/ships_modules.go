@@ -26,6 +26,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 		search.MinModuleClass, search.MaxModuleClass, firstRating(), lastRating()) +
 	fmt.Sprintf("A row lists the station's offer for each ship asked for, and at most %d module offers that answer the search, best first, with at least one for each module asked for; ", search.MaxModuleOffers) +
 	"modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out. " +
+	"Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. " +
 	"Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
@@ -101,6 +102,8 @@ type moduleOfferOut struct {
 	Class   int                 `json:"class" jsonschema:"The module's class."`
 	Rating  search.ModuleRating `json:"rating" jsonschema:"The module's rating, A being the best."`
 	PriceCR *int                `json:"price_cr,omitempty" jsonschema:"The price in credits. Absent when Spansh gives none."`
+	Ship    string              `json:"ship,omitempty" jsonschema:"The ship this armour fits; armour is sold once per ship. Absent for any other module."`
+	Mount   string              `json:"mount,omitempty" jsonschema:"The weapon's mount, such as Fixed, Gimbal or Turret; a weapon is sold once per mount. Absent for any other module."`
 }
 
 // shipsModulesQueryFields maps each StationQuery and ModuleFilter field
@@ -196,7 +199,7 @@ func shipsModulesRowOf(st search.Station, ships, modules bool, now time.Time) sh
 	}
 	if modules {
 		for _, o := range st.Modules {
-			row.Modules = append(row.Modules, moduleOfferOut{Name: o.Name, Class: o.Class, Rating: o.Rating, PriceCR: clonePrice(o.Price)})
+			row.Modules = append(row.Modules, moduleOfferOut{Name: o.Name, Class: o.Class, Rating: o.Rating, PriceCR: clonePrice(o.Price), Ship: o.Ship, Mount: o.Mount})
 		}
 		row.ModulesOmitted = st.ModulesOmitted
 		age := ageDays(st.OutfittingUpdatedAt, now)

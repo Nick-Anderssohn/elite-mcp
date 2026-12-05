@@ -333,6 +333,33 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 		})
 	}
 
+	t.Run("armour_ship_and_weapon_mount", func(t *testing.T) {
+		// Armour offers name their ship and weapon offers their mount, so
+		// offers with one name, class and rating can be told apart.
+		page := modulePage()
+		page.Stations[0].Modules = []search.ModuleOffer{
+			{Name: "Military Grade Composite", Class: 1, Rating: search.RatingI, Price: intPtr(71127), Ship: "Adder"},
+			{Name: "Pulse Laser", Class: 1, Rating: search.RatingG, Price: intPtr(2), Mount: "Gimbal"},
+		}
+		cs, _ := connect(t, &fakeSearcher{page: page}, fixedNow)
+		_, got := answer(t, callTool(t, cs, findShipsAndModules, map[string]any{
+			"reference_system": "sol",
+			"modules":          []any{map[string]any{"name": "Military Grade Composite"}, map[string]any{"name": "Pulse Laser"}},
+		}))
+		want := []any{
+			map[string]any{"name": "Military Grade Composite", "class": 1.0, "rating": "I", "price_cr": 71127.0, "ship": "Adder"},
+			map[string]any{"name": "Pulse Laser", "class": 1.0, "rating": "G", "price_cr": 2.0, "mount": "Gimbal"},
+		}
+		stations, _ := got["stations"].([]any)
+		if len(stations) != 1 {
+			t.Fatalf("stations = %v, want one", got["stations"])
+		}
+		row, _ := stations[0].(map[string]any)
+		if !reflect.DeepEqual(row["modules"], want) {
+			t.Errorf("modules = %v, want %v", row["modules"], want)
+		}
+	})
+
 	t.Run("output_shares_nothing_with_the_page", func(t *testing.T) {
 		page := shipPage()
 		fake := &fakeSearcher{page: page}

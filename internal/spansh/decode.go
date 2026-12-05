@@ -79,12 +79,15 @@ type shipRow struct {
 
 // moduleRow is one entry of a station's outfitting. The class is a number.
 // About one entry in twenty has no price. Armour entries also name the ship
-// they fit and weapons their mode; this package reads neither.
+// they fit, and weapon entries their mode; both are missing on any other
+// entry.
 type moduleRow struct {
-	Name   string `json:"name"`
-	Class  int    `json:"class"`
-	Rating string `json:"rating"`
-	Price  *int   `json:"price"`
+	Name       string `json:"name"`
+	Class      int    `json:"class"`
+	Rating     string `json:"rating"`
+	Price      *int   `json:"price"`
+	Ship       string `json:"ship"`
+	WeaponMode string `json:"weapon_mode"`
 }
 
 // selection is what a search asked for that decides which of a row's offers
@@ -241,7 +244,7 @@ func (r stationRow) moduleOffers(filters []search.ModuleFilter) ([]search.Module
 		if !ok {
 			continue
 		}
-		o := search.ModuleOffer{Name: e.Name, Class: e.Class, Rating: rating, Price: e.Price}
+		o := search.ModuleOffer{Name: e.Name, Class: e.Class, Rating: rating, Price: e.Price, Ship: e.Ship, Mount: e.WeaponMode}
 		if slices.ContainsFunc(filters, func(f search.ModuleFilter) bool { return f.Matches(o) }) {
 			offers = append(offers, o)
 		}

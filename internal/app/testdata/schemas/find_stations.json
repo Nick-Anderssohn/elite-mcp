@@ -1,0 +1,249 @@
+{
+  "name": "find_stations",
+  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "include_fleet_carriers": {
+        "default": false,
+        "description": "Include fleet carriers, which are owned by players and move.",
+        "type": "boolean"
+      },
+      "include_settlements": {
+        "default": false,
+        "description": "Include Odyssey on-foot settlements.",
+        "type": "boolean"
+      },
+      "large_pad_only": {
+        "description": "Only stations with a large landing pad.",
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 10,
+        "description": "Most rows on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "location": {
+        "default": "any",
+        "description": "In space (orbital), on a planet's surface (planetary), or either (any).",
+        "enum": [
+          "any",
+          "orbital",
+          "planetary"
+        ],
+        "type": "string"
+      },
+      "material_trader": {
+        "description": "Kinds of material trader; the station must have one of these.",
+        "items": {
+          "enum": [
+            "raw",
+            "manufactured",
+            "encoded"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "max_arrival_ls": {
+        "description": "Greatest distance of the station from the arrival star, in light seconds. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "max_distance_ly": {
+        "description": "Greatest distance from the reference system, in light years. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of results, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "type": "string"
+      },
+      "services": {
+        "description": "Services the station must offer; it must offer every one.",
+        "items": {
+          "enum": [
+            "apex_interstellar",
+            "bartender",
+            "black_market",
+            "frontline_solutions",
+            "interstellar_factors",
+            "market",
+            "material_trader",
+            "outfitting",
+            "pioneer_supplies",
+            "redemption_office",
+            "refuel",
+            "repair",
+            "restock",
+            "search_and_rescue",
+            "shipyard",
+            "technology_broker",
+            "universal_cartographics",
+            "vista_genomics"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "technology_broker": {
+        "description": "Kinds of technology broker; the station must have one of these.",
+        "items": {
+          "enum": [
+            "guardian",
+            "human"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "reference_system"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "hint": {
+        "description": "Advice on the answer, for example how to widen a search that found nothing.",
+        "type": "string"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more results.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The canonical name of the system the search measured distance from.",
+        "type": "string"
+      },
+      "stations": {
+        "description": "The stations found, nearest first. Empty when nothing matched.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "age_hours": {
+              "description": "Whole hours since updated_at.",
+              "type": "integer"
+            },
+            "arrival_ls": {
+              "description": "Distance from the arrival star, in light seconds.",
+              "type": "integer"
+            },
+            "distance_ly": {
+              "description": "Distance from the reference system, in light years.",
+              "type": "number"
+            },
+            "kind": {
+              "description": "station, fleet_carrier or settlement.",
+              "type": "string"
+            },
+            "largest_pad": {
+              "description": "small, medium, large or unknown.",
+              "type": "string"
+            },
+            "material_trader": {
+              "description": "The kind of material trader. Absent when the station has none.",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "planetary": {
+              "description": "True when the station is on a planet's surface.",
+              "type": "boolean"
+            },
+            "services": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "system": {
+              "type": "string"
+            },
+            "technology_broker": {
+              "description": "The kind of technology broker. Absent when the station has none.",
+              "type": "string"
+            },
+            "type": {
+              "description": "Spansh's own name for the type of station.",
+              "type": "string"
+            },
+            "updated_at": {
+              "description": "When the data was last reported, in UTC (RFC 3339).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "system",
+            "type",
+            "kind",
+            "distance_ly",
+            "arrival_ls",
+            "largest_pad",
+            "planetary",
+            "services",
+            "updated_at",
+            "age_hours"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many stations matched.",
+        "type": "integer"
+      },
+      "total_is_capped": {
+        "description": "True when Spansh stopped counting; total is then a lower bound.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "reference_system",
+      "stations",
+      "total",
+      "total_is_capped",
+      "page",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

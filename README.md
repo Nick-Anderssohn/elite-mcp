@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: server skeleton.** The server starts and speaks MCP over stdio, but it has no tools yet. The research and decisions so far are in [`docs/`](docs/).
+**Status: first tool.** The server speaks MCP over stdio and offers one tool, `find_stations`, which searches Spansh for stations by services, material trader, technology broker, pad size and distance. The research and decisions so far are in [`docs/`](docs/).
 
 ## What it will do
 
@@ -14,6 +14,12 @@ Searches come first; player state follows.
 ## How it runs
 
 A single Go program that Claude Desktop or Claude Code starts on the same PC as the game and talks to over stdio. It is built on the official [`modelcontextprotocol/go-sdk`](https://github.com/modelcontextprotocol/go-sdk).
+
+## Trying it
+
+1. Build it, from the root of the checkout: `go build -o bin/elite-mcp.exe ./cmd/elite-mcp`.
+2. Add it to Claude Code with its absolute path, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe`. For Claude Desktop, open Settings, Developer, Edit Config, add `"mcpServers": {"elite": {"command": "C:/path/to/elite-mcp/bin/elite-mcp.exe"}}`, then quit and restart Claude Desktop.
+3. Ask a question that names a system, such as "Where is the nearest raw material trader to Sol with a large landing pad?". The server does not know where you are, so always name the system to search from.
 
 ## Where to look
 

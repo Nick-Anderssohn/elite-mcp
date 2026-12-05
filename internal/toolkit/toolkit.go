@@ -19,6 +19,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// ResultBudgetChars is the largest a tool result's JSON text may be, in
+// characters. It is not enforced at run time: each tool has a test that its
+// largest possible answer fits.
+const ResultBudgetChars = 40000
+
 // Def describes one tool. Props refine the schema inferred from the tool's
 // input type; each key is a JSON property name of that type.
 type Def struct {

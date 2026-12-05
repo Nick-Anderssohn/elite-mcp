@@ -20,7 +20,10 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/app": {
-			Project:    []string{"internal/config", "internal/buildinfo", "internal/toolkit"},
+			Project: []string{
+				"internal/config", "internal/buildinfo", "internal/toolkit",
+				"internal/searchtools", "internal/search", "internal/spansh", "internal/upstream",
+			},
 			ThirdParty: []string{sdk},
 		},
 		"internal/buildinfo": {},
@@ -38,16 +41,23 @@ var projectRules = rules{
 			Project: []string{"internal/search", "internal/upstream"},
 		},
 		"internal/spansh/spanshtest": {NetHTTP: true},
+		"internal/searchtools": {
+			Project:    []string{"internal/search", "internal/toolkit"},
+			ThirdParty: []string{sdk},
+		},
+		"internal/scenarios": {},
 	},
 
 	// Test support. Only test files may import these.
-	TestOnly: []string{"internal/mcptest", "internal/spansh/spanshtest"},
+	TestOnly: []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
 
 	// Every test file may import these on top of its package's row and its
 	// own package. The replay helper is here, not in any row, because it is
-	// how the tests of packages without net/http get their HTTP answers.
+	// how the tests of packages without net/http get their HTTP answers. The
+	// scenarios are here because the tests of app and cmd/elite-mcp run the
+	// same ones against the same recorded sets.
 	TestExtra: allowance{
-		Project:    []string{"internal/mcptest", "internal/spansh/spanshtest"},
+		Project:    []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
 		ThirdParty: []string{sdk},
 	},
 }

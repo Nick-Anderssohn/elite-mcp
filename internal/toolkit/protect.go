@@ -31,7 +31,8 @@ type Options struct {
 // SDK's protocol-error type becomes an error result with GenericFailure; an
 // unknown tool name stays a protocol error; the handler's context carries a
 // deadline of CallTimeout; and one log line records the tool name, duration
-// and outcome, never the arguments.
+// and outcome, never the arguments. That line also holds the detail of an
+// unexpected error, and the cause of an error made with UserErrorWithCause.
 //
 // For any other method, a panic becomes an error reply.
 //
@@ -132,10 +133,19 @@ func (g *guard) callTool(ctx context.Context, next mcp.MethodHandler, method str
 	default:
 		if ctr, ok := r.res.(*mcp.CallToolResult); ok && ctr.IsError {
 			outcome = outcomeError
-			var ue *unexpectedError
-			if errors.As(ctr.GetError(), &ue) {
+			var (
+				ue  *unexpectedError
+				usr *userError
+			)
+			switch {
+			case errors.As(ctr.GetError(), &ue):
 				level = slog.LevelError
 				attrs = append(attrs, slog.String("error", ue.err.Error()))
+			case errors.As(ctr.GetError(), &usr) && usr.cause != nil:
+				// The model sees the text; the cause the tool chose to
+				// log is for the owner.
+				level = slog.LevelWarn
+				attrs = append(attrs, slog.String("error", usr.cause.Error()))
 			}
 			// Otherwise the model already sees the text (a UserError, or
 			// the SDK's argument check). It is not logged, because it may

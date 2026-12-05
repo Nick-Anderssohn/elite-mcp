@@ -1,0 +1,617 @@
+package searchtools_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// solPage is a one-row page from Sol, enough for a call to succeed.
+func solPage() search.StationPage {
+	return search.StationPage{
+		Reference: search.System{Name: "Sol"},
+		Stations: []search.Station{{
+			Name: "Abraham Lincoln", Type: "Orbis Starport", Class: search.ClassStation, SystemName: "Sol",
+			LargestPad: search.PadLarge, UpdatedAt: fixedNow.Add(-time.Hour),
+		}},
+		Total: 1, Limit: search.DefaultLimit,
+	}
+}
+
+func TestFindStationsBuildsQuery(t *testing.T) {
+	cases := []struct {
+		name  string
+		args  map[string]any
+		check func(t *testing.T, q search.StationQuery)
+	}{
+		{"reference_system", map[string]any{}, func(t *testing.T, q search.StationQuery) {
+			if q.ReferenceSystem != "Sol" {
+				t.Errorf("ReferenceSystem = %q, want Sol", q.ReferenceSystem)
+			}
+		}},
+		{"max_distance_ly", map[string]any{"max_distance_ly": 42.5}, func(t *testing.T, q search.StationQuery) {
+			if q.MaxDistanceLY != 42.5 {
+				t.Errorf("MaxDistanceLY = %v, want 42.5", q.MaxDistanceLY)
+			}
+		}},
+		{"services", map[string]any{"services": []string{"interstellar_factors", "shipyard"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.StationService{search.ServiceInterstellarFactors, search.ServiceShipyard}
+			if !reflect.DeepEqual(q.Services, want) {
+				t.Errorf("Services = %v, want %v", q.Services, want)
+			}
+		}},
+		{"material_trader", map[string]any{"material_trader": []string{"raw", "encoded"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.MaterialTrader{search.TraderRaw, search.TraderEncoded}
+			if !reflect.DeepEqual(q.MaterialTraders, want) {
+				t.Errorf("MaterialTraders = %v, want %v", q.MaterialTraders, want)
+			}
+		}},
+		{"technology_broker", map[string]any{"technology_broker": []string{"guardian"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.TechBroker{search.BrokerGuardian}
+			if !reflect.DeepEqual(q.TechBrokers, want) {
+				t.Errorf("TechBrokers = %v, want %v", q.TechBrokers, want)
+			}
+		}},
+		{"large_pad_only", map[string]any{"large_pad_only": true}, func(t *testing.T, q search.StationQuery) {
+			if !q.LargePadOnly {
+				t.Error("LargePadOnly = false, want true")
+			}
+		}},
+		{"max_arrival_ls", map[string]any{"max_arrival_ls": 2000}, func(t *testing.T, q search.StationQuery) {
+			if q.MaxArrivalLS != 2000 {
+				t.Errorf("MaxArrivalLS = %v, want 2000", q.MaxArrivalLS)
+			}
+		}},
+		{"location_orbital", map[string]any{"location": "orbital"}, func(t *testing.T, q search.StationQuery) {
+			if q.Location != search.LocationOrbital {
+				t.Errorf("Location = %q, want %q", q.Location, search.LocationOrbital)
+			}
+		}},
+		{"location_planetary", map[string]any{"location": "planetary"}, func(t *testing.T, q search.StationQuery) {
+			if q.Location != search.LocationPlanetary {
+				t.Errorf("Location = %q, want %q", q.Location, search.LocationPlanetary)
+			}
+		}},
+		{"location_any", map[string]any{"location": "any"}, func(t *testing.T, q search.StationQuery) {
+			if q.Location != search.LocationAny {
+				t.Errorf("Location = %q, want %q", q.Location, search.LocationAny)
+			}
+		}},
+		{"include_fleet_carriers", map[string]any{"include_fleet_carriers": true}, func(t *testing.T, q search.StationQuery) {
+			if !q.IncludeFleetCarriers || q.IncludeSettlements {
+				t.Errorf("IncludeFleetCarriers, IncludeSettlements = %t, %t; want true, false", q.IncludeFleetCarriers, q.IncludeSettlements)
+			}
+		}},
+		{"include_settlements", map[string]any{"include_settlements": true}, func(t *testing.T, q search.StationQuery) {
+			if !q.IncludeSettlements || q.IncludeFleetCarriers {
+				t.Errorf("IncludeSettlements, IncludeFleetCarriers = %t, %t; want true, false", q.IncludeSettlements, q.IncludeFleetCarriers)
+			}
+		}},
+		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.StationQuery) {
+			if q.Limit != search.MaxLimit {
+				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
+			}
+		}},
+		{"page", map[string]any{"page": 3}, func(t *testing.T, q search.StationQuery) {
+			if q.Page != 3 {
+				t.Errorf("Page = %d, want 3", q.Page)
+			}
+		}},
+		{"absent_values", map[string]any{}, func(t *testing.T, q search.StationQuery) {
+			// Absent values mean "no limit" and "the default". Whether the
+			// SDK filled a schema default in or not, the query must
+			// normalise to the same as one that names only the system.
+			got, err := q.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			want, err := search.StationQuery{ReferenceSystem: "Sol"}.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize: %v", err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("normalised query = %+v, want %+v", got, want)
+			}
+			if q.MaxDistanceLY != 0 || q.MaxArrivalLS != 0 {
+				t.Errorf("MaxDistanceLY, MaxArrivalLS = %v, %v; want 0 (no limit)", q.MaxDistanceLY, q.MaxArrivalLS)
+			}
+			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.LargePadOnly {
+				t.Errorf("query has a filter that was not asked for: %+v", q)
+			}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := &fakeSearcher{page: solPage()}
+			cs, _ := connect(t, fake, fixedNow)
+			args := map[string]any{"reference_system": "Sol"}
+			for k, v := range c.args {
+				args[k] = v
+			}
+			answer(t, call(t, cs, args))
+			c.check(t, fake.lastQuery(t))
+		})
+	}
+}
+
+func TestFindStationsBuildsOutput(t *testing.T) {
+	// A time zone other than UTC, to show updated_at is written in UTC.
+	cet := time.FixedZone("CET", 3600)
+	page := search.StationPage{
+		Reference: search.System{ID: 10477373803, Name: "Sol"},
+		Stations: []search.Station{
+			{
+				MarketID: 128016640, Name: "Abraham Lincoln", Type: "Orbis Starport", Class: search.ClassStation,
+				SystemName: "Sol", DistanceLY: 0, ArrivalLS: 496.5, LargestPad: search.PadLarge,
+				Services:       []search.StationService{search.ServiceMarket, search.ServiceMaterialTrader, search.ServiceTechnologyBroker},
+				MaterialTrader: search.TraderRaw, TechBroker: search.BrokerGuardian,
+				UpdatedAt: fixedNow.Add(-(49*time.Hour + 59*time.Minute)).In(cet),
+			},
+			{
+				MarketID: 3700000000, Name: "Test Carrier XKX-00Q", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
+				SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
+				Services:  nil, // a station offering none of the known services
+				UpdatedAt: fixedNow.Add(-30 * time.Minute),
+			},
+			{
+				MarketID: 3900000001, Name: "Test Settlement", Type: "Odyssey Settlement", Class: search.ClassSettlement,
+				SystemName: "Barnard's Star", DistanceLY: 5.956, ArrivalLS: 30.0, Planetary: true, LargestPad: search.PadUnknown,
+				Services: []search.StationService{search.ServiceBartender},
+				// A source clock ahead of ours: the row is 0 hours old.
+				UpdatedAt: fixedNow.Add(10 * time.Minute),
+			},
+		},
+		Total: 31, Page: 1, Limit: 3,
+	}
+	fake := &fakeSearcher{page: page}
+	cs, _ := connect(t, fake, fixedNow)
+	_, got := answer(t, call(t, cs, map[string]any{"reference_system": "sol", "page": 1, "limit": 3}))
+
+	want := map[string]any{
+		"reference_system": "Sol",
+		"stations": []any{
+			map[string]any{
+				"name": "Abraham Lincoln", "system": "Sol", "type": "Orbis Starport", "kind": "station",
+				"distance_ly": 0.0, "arrival_ls": 497.0, "largest_pad": "large", "planetary": false,
+				"services":        []any{"market", "material_trader", "technology_broker"},
+				"material_trader": "raw", "technology_broker": "guardian",
+				"updated_at": "3311-03-12T10:01:00Z", "age_hours": 49.0,
+			},
+			map[string]any{
+				"name": "Test Carrier XKX-00Q", "system": "Alpha Centauri", "type": "Drake-Class Carrier", "kind": "fleet_carrier",
+				"distance_ly": 4.38, "arrival_ls": 12.0, "largest_pad": "large", "planetary": false,
+				"services":   []any{},
+				"updated_at": "3311-03-14T11:30:00Z", "age_hours": 0.0,
+			},
+			map[string]any{
+				"name": "Test Settlement", "system": "Barnard's Star", "type": "Odyssey Settlement", "kind": "settlement",
+				"distance_ly": 5.96, "arrival_ls": 30.0, "largest_pad": "unknown", "planetary": true,
+				"services":   []any{"bartender"},
+				"updated_at": "3311-03-14T12:10:00Z", "age_hours": 0.0,
+			},
+		},
+		"total":           31.0,
+		"total_is_capped": false,
+		"page":            1.0,
+		"next_page":       2.0,
+		"data_source":     got["data_source"], // checked below
+	}
+	if !reflect.DeepEqual(got, want) {
+		gb, _ := json.MarshalIndent(got, "", "  ")
+		wb, _ := json.MarshalIndent(want, "", "  ")
+		t.Errorf("output:\n%s\nwant:\n%s", gb, wb)
+	}
+	if ds, _ := got["data_source"].(string); !strings.Contains(ds, "Spansh") || !strings.Contains(ds, "players") {
+		t.Errorf("data_source = %q, want it to name Spansh and say the data is reported by players", ds)
+	}
+	if strings.Contains(fmt.Sprint(got), "128016640") || strings.Contains(fmt.Sprint(got), "10477373803") {
+		t.Errorf("output carries an id: %v", got)
+	}
+
+	t.Run("next_page", func(t *testing.T) {
+		cases := []struct {
+			name         string
+			total, page  int
+			rows, limit  int
+			capped       bool
+			wantNextPage any // nil when absent
+		}{
+			{"more_after_first", 30, 0, 10, 10, false, 1.0},
+			{"last_page_full", 30, 2, 10, 10, false, nil},
+			{"last_page_short", 25, 2, 5, 10, false, nil},
+			{"capped_full_page", 30, 2, 10, 10, true, 3.0},
+			{"capped_short_page", 30, 2, 4, 10, true, nil},
+		}
+		for _, c := range cases {
+			t.Run(c.name, func(t *testing.T) {
+				p := search.StationPage{Reference: search.System{Name: "Sol"}, Total: c.total, TotalIsCapped: c.capped, Page: c.page, Limit: c.limit}
+				for i := range c.rows {
+					p.Stations = append(p.Stations, search.Station{
+						Name: fmt.Sprintf("Station %d", i), Class: search.ClassStation, SystemName: "Sol",
+						DistanceLY: float64(i), LargestPad: search.PadLarge, UpdatedAt: fixedNow,
+					})
+				}
+				cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+				_, got := answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "page": c.page}))
+				next, present := got["next_page"]
+				if c.wantNextPage == nil && present {
+					t.Errorf("next_page = %v, want it absent", next)
+				}
+				if c.wantNextPage != nil && next != c.wantNextPage {
+					t.Errorf("next_page = %v, want %v", next, c.wantNextPage)
+				}
+				if got["total_is_capped"] != c.capped {
+					t.Errorf("total_is_capped = %v, want %v", got["total_is_capped"], c.capped)
+				}
+				if _, ok := got["hint"]; ok {
+					t.Errorf("a page with rows has a hint: %v", got["hint"])
+				}
+			})
+		}
+	})
+}
+
+func TestZeroResultsIsANormalAnswer(t *testing.T) {
+	cases := []struct {
+		name     string
+		args     map[string]any
+		page     search.StationPage
+		wantHint []string // each must appear in the hint
+		notHint  []string // none may appear in the hint
+	}{
+		{
+			name: "narrow_search",
+			args: map[string]any{
+				"reference_system": "Sol", "max_distance_ly": 10, "max_arrival_ls": 500,
+				"services": []string{"shipyard"}, "technology_broker": []string{"guardian"},
+				"large_pad_only": true, "location": "orbital",
+			},
+			page: search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"No station matched", "Sol", "max_distance_ly", "max_arrival_ls", "services",
+				"technology_broker", "large_pad_only", "location", "include_fleet_carriers", "include_settlements"},
+			notHint: []string{"material_trader"},
+		},
+		{
+			name: "nothing_left_to_widen",
+			args: map[string]any{
+				"reference_system": "Sol", "include_fleet_carriers": true, "include_settlements": true,
+			},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Limit: search.DefaultLimit},
+			wantHint: []string{"No station matched", "no filter left to widen"},
+		},
+		{
+			name:     "page_past_the_end",
+			args:     map[string]any{"reference_system": "Sol", "page": 5},
+			page:     search.StationPage{Reference: search.System{Name: "Sol"}, Total: 12, Page: 5, Limit: search.DefaultLimit},
+			wantHint: []string{"Page 5 is past the end", "12 stations", "pages 0 to 1"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{page: c.page}, fixedNow)
+			res := call(t, cs, c.args)
+			text, got := answer(t, res) // not an error, and it passed the output schema
+
+			// A nil slice would encode as null and still pass the schema.
+			if !strings.Contains(text, `"stations":[]`) {
+				t.Errorf("result text has no empty stations list:\n%s", text)
+			}
+			if _, ok := got["next_page"]; ok {
+				t.Errorf("next_page = %v, want it absent", got["next_page"])
+			}
+			hint, _ := got["hint"].(string)
+			if hint == "" {
+				t.Fatalf("no hint in %s", text)
+			}
+			for _, w := range c.wantHint {
+				if !strings.Contains(hint, w) {
+					t.Errorf("hint %q does not mention %q", hint, w)
+				}
+			}
+			for _, w := range c.notHint {
+				if strings.Contains(hint, w) {
+					t.Errorf("hint %q mentions %q, which the search did not use", hint, w)
+				}
+			}
+			if recs := logs.toolCalls(t); len(recs) != 1 || recs[0]["outcome"] != "ok" {
+				t.Errorf("log lines = %v, want one with outcome ok", recs)
+			}
+		})
+	}
+}
+
+func TestErrorWording(t *testing.T) {
+	cases := []struct {
+		name      string
+		args      map[string]any // nil means reference_system Sol
+		err       error
+		want      string
+		wantLevel string // the call's log level
+		wantLog   string // the error attribute of the log line; "" for none
+		notInLog  []string
+	}{
+		{
+			name: "invalid_query",
+			// The SDK checks the schema first, so the one invalid query that
+			// reaches the domain is a blank system name.
+			args:      map[string]any{"reference_system": "   "},
+			want:      `The argument reference_system has the value "   ", which is empty, and a value is required. Give it a value and call again.`,
+			wantLevel: "INFO",
+		},
+		{
+			name: "unknown_system",
+			err: &search.UnknownSystemError{Name: "Sool", Candidates: []string{
+				"Sol", "Solati", "Sollaro", "Solong", "Solarya", "Solocates"}},
+			want: `No system is named exactly "Sool". Spansh offered these names instead: "Sol", "Solati", "Sollaro", "Solong", "Solarya". ` +
+				`If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.`,
+			wantLevel: "INFO",
+		},
+		{
+			name: "unknown_system_no_candidates",
+			err:  &search.UnknownSystemError{Name: "Qwxzzy"},
+			want: `No system is named exactly "Qwxzzy", and Spansh offered no similar names. ` +
+				`Check the spelling of reference_system with the user and call again.`,
+			wantLevel: "INFO",
+		},
+		{
+			name:      "source_unavailable",
+			err:       &search.SourceUnavailableError{Source: "spansh", RetryLater: true, Err: errors.New("HTTP status 503")},
+			want:      "Spansh could not be reached, or is limiting requests, so the search did not run. Try again shortly.",
+			wantLevel: "INFO",
+		},
+		{
+			name:      "source_unavailable_too_large",
+			err:       &search.SourceUnavailableError{Source: "spansh", RetryLater: false, Err: errors.New("response larger than 16777216 bytes")},
+			want:      "Spansh's answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again.",
+			wantLevel: "INFO",
+		},
+		{
+			name: "source_contract",
+			err: &search.SourceContractError{Source: "spansh", Detail: "the system lookup answer does not decode",
+				Err: errors.New("upstream: https://spansh.co.uk/api/systems/field_values/system_names?q=Sol: response does not decode")},
+			want: "Spansh returned something that does not match the search, so nothing is shown. " +
+				"Its search format may have changed. The details are in the server's log; tell the user, so they can check it.",
+			wantLevel: "WARN",
+			wantLog:   "spansh broke its contract: the system lookup answer does not decode",
+			notInLog:  []string{"q=Sol", "upstream:"},
+		},
+		{
+			name:      "source_contract_caught_by_verification",
+			err:       fmt.Errorf("searching: %w", &search.SourceContractError{Detail: `row 2 (market 1, "X"): is a fleet carrier, which the query left out`}),
+			want:      "Spansh returned something that does not match the search, so nothing is shown. Its search format may have changed. The details are in the server's log; tell the user, so they can check it.",
+			wantLevel: "WARN",
+			wantLog:   `source broke its contract: row 2 (market 1, "X"): is a fleet carrier, which the query left out`,
+		},
+		{
+			name:      "unexpected",
+			err:       errors.New("search: no order check for the sort \"price\""),
+			want:      toolkit.GenericFailure,
+			wantLevel: "ERROR",
+			wantLog:   "search: no order check for the sort \"price\"",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
+			args := c.args
+			if args == nil {
+				args = map[string]any{"reference_system": "Sol"}
+			}
+			res := call(t, cs, args)
+			if !res.IsError {
+				t.Fatalf("result is not an error: %s", onlyText(t, res))
+			}
+			if got := onlyText(t, res); got != c.want {
+				t.Errorf("text = %q\nwant   %q", got, c.want)
+			}
+			if res.StructuredContent != nil {
+				t.Errorf("an error result has structured content: %v", res.StructuredContent)
+			}
+
+			recs := logs.toolCalls(t)
+			if len(recs) != 1 {
+				t.Fatalf("got %d log lines, want 1:\n%s", len(recs), logs.String())
+			}
+			r := recs[0]
+			if r["outcome"] != "error" || r["level"] != c.wantLevel {
+				t.Errorf("log line outcome, level = %v, %v; want error, %s", r["outcome"], r["level"], c.wantLevel)
+			}
+			gotLog, has := r["error"]
+			switch {
+			case c.wantLog == "" && has:
+				t.Errorf("log line has error %q, want none", gotLog)
+			case c.wantLog != "" && gotLog != c.wantLog:
+				t.Errorf("log line error = %q, want %q", gotLog, c.wantLog)
+			}
+			for _, s := range c.notInLog {
+				if strings.Contains(logs.String(), s) {
+					t.Errorf("the log holds %q:\n%s", s, logs.String())
+				}
+			}
+		})
+	}
+}
+
+func TestSchemaComesFromDomain(t *testing.T) {
+	t.Run("find_stations", func(t *testing.T) {
+		cs, _ := connect(t, &fakeSearcher{page: solPage()}, fixedNow)
+		schema := viewOf(t, listedTool(t, cs).InputSchema)
+		props := schema.Properties
+		zero := search.StationQuery{}
+
+		if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
+			t.Errorf("required = %v, want [reference_system]", schema.Required)
+		}
+		enums := map[string][]any{
+			"services":          anyStrings(search.AllStationServices()),
+			"material_trader":   anyStrings(search.AllMaterialTraders()),
+			"technology_broker": anyStrings(search.AllTechBrokers()),
+		}
+		for name, want := range enums {
+			p := props[name]
+			if p.Items == nil || !reflect.DeepEqual(p.Items.Enum, want) {
+				t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
+			}
+		}
+		loc := props["location"]
+		if !reflect.DeepEqual(loc.Enum, anyStrings(search.AllStationLocations())) {
+			t.Errorf("location enum = %v, want %v", loc.Enum, search.AllStationLocations())
+		}
+		if loc.Default != string(search.LocationAny) {
+			t.Errorf("location default = %v, want %q", loc.Default, search.LocationAny)
+		}
+
+		limit := props["limit"]
+		if limit.Maximum == nil || *limit.Maximum != search.MaxLimit {
+			t.Errorf("limit maximum = %v, want %d", limit.Maximum, search.MaxLimit)
+		}
+		if limit.Minimum == nil || *limit.Minimum != 1 {
+			t.Errorf("limit minimum = %v, want 1", limit.Minimum)
+		}
+		if limit.Default != float64(search.DefaultLimit) {
+			t.Errorf("limit default = %v, want %d", limit.Default, search.DefaultLimit)
+		}
+		page := props["page"]
+		if page.Minimum == nil || *page.Minimum != 0 || page.Default != float64(zero.Page) {
+			t.Errorf("page minimum, default = %v, %v; want 0, %d", page.Minimum, page.Default, zero.Page)
+		}
+		for name, want := range map[string]bool{
+			"include_fleet_carriers": zero.IncludeFleetCarriers,
+			"include_settlements":    zero.IncludeSettlements,
+		} {
+			if props[name].Default != want {
+				t.Errorf("%s default = %v, want %v", name, props[name].Default, want)
+			}
+		}
+		for _, name := range []string{"max_distance_ly", "max_arrival_ls"} {
+			if m := props[name].ExclusiveMinimum; m == nil || *m != 0 {
+				t.Errorf("%s exclusiveMinimum = %v, want 0", name, m)
+			}
+		}
+
+		// Every StationQuery field but Sort, which has one value, has a
+		// property; nothing else does.
+		wantProps := []string{"reference_system", "max_distance_ly", "services", "material_trader", "technology_broker",
+			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers", "include_settlements", "limit", "page"}
+		if len(props) != len(wantProps) {
+			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
+		}
+		for _, name := range wantProps {
+			if _, ok := props[name]; !ok {
+				t.Errorf("input has no property %q", name)
+			}
+		}
+		if n := len(search.AllStationSorts()); n != 1 {
+			t.Errorf("search has %d sorts; find_stations needs a sort property once there is a choice", n)
+		}
+	})
+}
+
+func TestDescriptionRules(t *testing.T) {
+	t.Run("find_stations", func(t *testing.T) {
+		cs, _ := connect(t, &fakeSearcher{page: solPage()}, fixedNow)
+		tool := listedTool(t, cs)
+		d := tool.Description
+
+		if len(d) >= 4000 {
+			t.Errorf("description is %d characters, want under 4000", len(d))
+		}
+		if !strings.HasPrefix(d, "Finds Elite Dangerous stations") {
+			t.Errorf("description does not start with what the tool finds: %q", d)
+		}
+
+		body, example, ok := strings.Cut(d, "\nExample: ")
+		if !ok {
+			t.Fatalf("description does not end with an example call: %q", d)
+		}
+		if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
+			t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
+		}
+		for _, want := range []string{
+			"fleet carriers", "settlements", "left out unless", // what is left out
+			"reported by players", "updated_at", "age_hours", // the data's age
+			"reference system must be named", // that a system must be named
+		} {
+			if !strings.Contains(strings.ToLower(body), want) {
+				t.Errorf("description does not say %q", want)
+			}
+		}
+
+		// The example is one call, on one line, that the tool accepts.
+		if strings.Contains(example, "\n") {
+			t.Errorf("example is more than one line: %q", example)
+		}
+		var args map[string]any
+		if err := json.Unmarshal([]byte(example), &args); err != nil {
+			t.Fatalf("example is not a JSON object: %v: %q", err, example)
+		}
+		if _, ok := args["reference_system"]; !ok {
+			t.Errorf("example names no reference_system: %q", example)
+		}
+		answer(t, call(t, cs, args))
+	})
+}
+
+func TestLargestAnswerFitsBudget(t *testing.T) {
+	t.Run("find_stations", func(t *testing.T) {
+		// The longest names in the game are under 40 characters; these are
+		// longer, so the bound holds with room to spare.
+		long := strings.Repeat("W", 60)
+		p := search.StationPage{
+			Reference: search.System{Name: long},
+			Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		}
+		for i := range search.MaxLimit {
+			p.Stations = append(p.Stations, search.Station{
+				Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
+				DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
+				Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
+				UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			})
+		}
+		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+		text, got := answer(t, call(t, cs, map[string]any{"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true}))
+		if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
+			t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+		}
+		t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+		if len(text) > toolkit.ResultBudgetChars {
+			t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+		}
+	})
+}
+
+func TestRegisterChecksItsArguments(t *testing.T) {
+	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
+	if err := searchtools.Register(nil, &fakeSearcher{}, nil); err == nil {
+		t.Error("Register accepted a nil server")
+	}
+	if err := searchtools.Register(s, nil, nil); err == nil {
+		t.Error("Register accepted a nil searcher")
+	}
+}
+
+func TestNilClockIsTimeNow(t *testing.T) {
+	p := solPage()
+	p.Stations[0].UpdatedAt = time.Now().Add(-5*time.Hour - 30*time.Minute)
+	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
+	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	cs := mcptest.Connect(t, s, mcptest.Newest)
+	_, got := answer(t, call(t, cs, map[string]any{"reference_system": "Sol"}))
+	row := got["stations"].([]any)[0].(map[string]any)
+	if row["age_hours"] != 5.0 {
+		t.Errorf("age_hours = %v, want 5 on the real clock", row["age_hours"])
+	}
+}

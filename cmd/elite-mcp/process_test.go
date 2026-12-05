@@ -2,10 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -27,7 +32,9 @@ func callContext(t *testing.T) context.Context {
 
 // TestProcess runs the server as a child process over real stdio, on both
 // protocol paths. With -exe it runs a built program instead of this test
-// binary; mcptest logs which program each subtest started.
+// binary; mcptest logs which program each subtest started. The subtests that
+// call a tool put the replay server, serving scenario S1's recorded set,
+// behind the program in place of Spansh.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -37,8 +44,10 @@ func TestProcess(t *testing.T) {
 			if err != nil {
 				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
 			}
-			if len(res.Tools) != 0 {
-				t.Errorf("tools/list returned %d tools, want none", len(res.Tools))
+			// Only that the list is served and holds a known tool: the exact
+			// list is app's TestToolSchemasMatchGolden, and grows each cycle.
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
+				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
@@ -119,5 +128,107 @@ func TestProcess(t *testing.T) {
 				t.Errorf("stderr lacks %q, so run did not return through its normal path; stderr:\n%s", logExiting, proc.Stderr())
 			}
 		})
+
+		// The child runs at the real pace and on the real clock, so these two
+		// take a few seconds each: they show pacing working in the program.
+		t.Run("find_stations_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "S1")
+			srv := replayScenario(t, sc)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		t.Run("no_request_before_first_call", func(t *testing.T) {
+			sc := scenarioByID(t, "S1")
+			srv := replayScenario(t, sc)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			if _, err := cs.ListTools(callContext(t), nil); err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if n := srv.Requests(); n != 0 {
+				t.Fatalf("%d requests reached Spansh before the first tool call, want none", n)
+			}
+			callScenario(t, proc, cs, sc)
+			if srv.Requests() == 0 {
+				t.Error("the first tool call sent no request to Spansh")
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
 	})
+}
+
+// scenarioByID returns the owner's question with the given id.
+func scenarioByID(t *testing.T, id string) scenarios.Scenario {
+	t.Helper()
+	for _, sc := range scenarios.All() {
+		if sc.ID == id {
+			return sc
+		}
+	}
+	t.Fatalf("no scenario %q", id)
+	return scenarios.Scenario{}
+}
+
+// replayScenario starts a replay server for the answers recorded for sc: the
+// same set app's in-process tests use. The child runs on the real clock, so
+// the set is served re-based: each row is as old as it was when the set was
+// recorded, and no test here compares an age or a timestamp with a fixed
+// value.
+func replayScenario(t *testing.T, sc scenarios.Scenario) *spanshtest.Server {
+	t.Helper()
+	set, err := scenarios.Set(sc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spanshtest.New(t, set, spanshtest.Options{Mode: spanshtest.Rebased})
+}
+
+// callScenario makes sc's tool call on cs and returns the answer, decoded
+// from its JSON text, and how long the call took. It fails the test on a
+// protocol error or an error result. The server checks the encoded answer
+// against the tool's output schema before it sends it, so an answer that is
+// not an error has passed that check.
+func callScenario(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scenarios.Scenario) (map[string]any, time.Duration) {
+	t.Helper()
+	start := time.Now()
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: sc.Args})
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("%s: calling %s: %v\nstderr:\n%s", sc.ID, sc.Tool, err, proc.Stderr())
+	}
+	if len(res.Content) != 1 {
+		t.Fatalf("%s: the result has %d content blocks, want 1: %+v", sc.ID, len(res.Content), res.Content)
+	}
+	tc, ok := res.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("%s: the content block is %T, want *mcp.TextContent", sc.ID, res.Content[0])
+	}
+	if res.IsError {
+		t.Fatalf("%s: the result is an error: %s\nstderr:\n%s", sc.ID, tc.Text, proc.Stderr())
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(tc.Text), &got); err != nil {
+		t.Fatalf("%s: the result text is not a JSON object: %v\n%s", sc.ID, err, tc.Text)
+	}
+	return got, took
+}
+
+// checkAnswer fails the test unless got passes sc's Check and, where sc
+// wants rows, has at least one.
+func checkAnswer(t *testing.T, sc scenarios.Scenario, got map[string]any) {
+	t.Helper()
+	if err := sc.Check(got); err != nil {
+		t.Errorf("%s: the answer fails the scenario's check: %v", sc.ID, err)
+	}
+	if rows, _ := got["stations"].([]any); sc.WantRows && len(rows) == 0 {
+		t.Errorf("%s: the answer has no rows; a correct answer has at least one", sc.ID)
+	}
 }

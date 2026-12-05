@@ -36,6 +36,8 @@ func TestMatch(t *testing.T) {
 		{"shorter name not taken for a longer one", "Python", matchCandidates, "Python", true, nil},
 		{"spelling closer to given wins a tie", "Gold Ore", []string{"Gold-Ore", "gold ore"}, "gold ore", true, nil},
 		{"first in list wins otherwise", "goldore", []string{"Gold-Ore", "Gold Ore"}, "Gold-Ore", true, nil},
+		{"spelling as given beats one in other capitals", " Gold Ore", []string{"GOLD ORE", "gold-ore", "Gold Ore"}, "Gold Ore", true, nil},
+		{"spelling in other capitals beats punctuation", "gold ore", []string{"Gold-Ore", "GOLD ORE", "Gold Ore"}, "GOLD ORE", true, nil},
 		{"misspelt: closest first", "Platnum", matchCandidates, "", false, []string{"Platinum", "Platinum Alloy"}},
 		{"part of a name: names holding it first", "diamonds", matchCandidates, "", false, []string{"Low Temperature Diamonds"}},
 		{"part of a name: several, nearest first", "frame shift", matchCandidates, "", false,

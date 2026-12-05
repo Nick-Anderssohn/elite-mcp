@@ -633,7 +633,9 @@ func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given [
 // search matches a name exactly, capitals included, so a name the lookup does
 // not offer is never searched for as written. The lookup is fuzzy, so its
 // first name is never taken on trust: Match picks among its names, ignoring
-// case, spaces and punctuation. When none matches, the error is an
+// case, spaces and punctuation, and prefers the name exactly as given, so a
+// name written exactly is searched for as written even when the lookup lists
+// a station of the same name in other capitals first. When none matches, the error is an
 // *UnknownNameError for VocabStation whose suggestions are the lookup's own
 // names, which it has already ranked, each once, at most MaxSuggestions.
 func (s *Service) resolveStationName(ctx context.Context, given string) (string, error) {

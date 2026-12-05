@@ -45,6 +45,10 @@ func TestResolveStationName(t *testing.T) {
 		// The lookup's first name is not taken on trust.
 		{"other_capitals", "  jameson MEMORIAL ", []string{"Example Jameson Base", "Jameson Memorial"}, "jameson MEMORIAL", "Jameson Memorial"},
 		{"repeated_name", "example station", []string{"Example Station", "Example Station", "Example Port"}, "example station", "Example Station"},
+		// Players name stations alike, and the lookup ignores case, so its
+		// order between capitals says nothing: a name written exactly is
+		// the one searched for, wherever the lookup lists it.
+		{"exact_after_other_capitals", "Example Port", []string{"EXAMPLE PORT", "example port", "Example Port"}, "Example Port", "Example Port"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := stationNameSource(namedStationPage(tc.want), tc.lookup...)

@@ -219,6 +219,42 @@ func TestUnknownSystemEndToEnd(t *testing.T) {
 	})
 }
 
+// TestDistanceUnknownSystemEndToEnd checks that a system_distance call whose
+// to_system has no exact match is an error result that names to_system and
+// the system Spansh offered, after one lookup for each end and no other
+// request.
+func TestDistanceUnknownSystemEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "system_distance", map[string]any{
+			"from_system":   "Sol",
+			"to_system":     "Shinrata Dezhra",
+			"jump_range_ly": 60,
+		}))
+		for _, want := range []string{`"Shinrata Dezhra"`, `"Shinrarta Dezhra"`, "as to_system"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %s: %s", want, text)
+			}
+		}
+		for _, unwanted := range []string{"reference_system", "from_system"} {
+			if strings.Contains(text, unwanted) {
+				t.Errorf("the error names %s; the misspelt system is to_system: %s", unwanted, text)
+			}
+		}
+		if n := srv.RequestsTo(systemsPath); n != 2 {
+			t.Errorf("%d system lookups were sent, want 2: one for each end", n)
+		}
+		if n, lookups := srv.Requests(), srv.RequestsTo(systemsPath); n != lookups {
+			t.Errorf("%d requests reached Spansh, %d of them lookups; want nothing but the lookups", n, lookups)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
 // TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list
 // is an error result naming the closest names in Spansh's list, and that no
 // search is sent.
@@ -426,6 +462,7 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 	}
 	const systemsTool = "find_systems"
 	const starsTool = "find_stars"
+	const distanceTool = "system_distance"
 	stars := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol"}
 		for k, v := range extra {
@@ -528,6 +565,10 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
+		// The empty name is refused by the domain, before any lookup; the
+		// range below the least by the schema.
+		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},
+		{"system_distance_range_below_minimum", distanceTool, map[string]any{"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 0.5}},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

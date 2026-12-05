@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 )
 
 // A source's distances are compared with a small tolerance, so that rounding
@@ -20,10 +21,18 @@ func atMost(v, limit float64) bool {
 }
 
 // VerifyStations reports whether every row satisfies the query and the rows
-// are in the requested order. q must be normalised. A breach is a
-// *SourceContractError naming the first row that broke the query; it proves
-// the source ignored part of the request.
+// are in the requested order. q must be normalised, and a query with a market
+// part must carry its market window. A breach is a *SourceContractError
+// naming the first row that broke the query; it proves the source ignored
+// part of the request.
 func VerifyStations(q StationQuery, p StationPage) error {
+	if q.Market != nil {
+		if _, ok := q.MarketWindow(); !ok {
+			// Only Service sets the window, so this is a bug in the caller,
+			// not a breach by the source.
+			return fmt.Errorf("search: a query with a market part has no market window; did it come from Service?")
+		}
+	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
 	}
@@ -70,22 +79,60 @@ func verifyStation(q StationQuery, s Station) string {
 	if q.Location == LocationPlanetary && !s.Planetary {
 		return "is orbital, and planetary was asked for"
 	}
+	if q.Market != nil {
+		return verifyMarket(q, s)
+	}
+	return ""
+}
+
+// verifyMarket returns why s's market does not satisfy q's market part, or
+// "" when it does. q has a market part and its window.
+func verifyMarket(q StationQuery, s Station) string {
+	m := q.Market
+	if s.Market == nil || s.Market.Commodity != m.Commodity {
+		return fmt.Sprintf("has no offer for %s", m.Commodity)
+	}
+	if _, quantity := s.Market.For(m.Side); quantity < m.MinQuantity {
+		what := "supply"
+		if m.Side == SideSell {
+			what = "demand"
+		}
+		return fmt.Sprintf("%s %d is below the minimum of %d", what, quantity, m.MinQuantity)
+	}
+	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
+		return fmt.Sprintf("market data from %s is outside the window %s to %s",
+			s.MarketUpdatedAt.UTC().Format(time.RFC3339), w.From.Format(time.RFC3339), w.To.Format(time.RFC3339))
+	}
 	return ""
 }
 
 func verifyStationOrder(q StationQuery, rows []Station) error {
-	switch q.Sort {
-	case SortDistance:
+	switch {
+	case q.Sort == SortDistance:
 		for i := 1; i < len(rows); i++ {
 			if !atMost(rows[i-1].DistanceLY, rows[i].DistanceLY) {
 				return breach("rows %d and %d are not in order of distance: %g ly before %g ly",
 					i-1, i, rows[i-1].DistanceLY, rows[i].DistanceLY)
 			}
 		}
-	default:
-		// Normalize admits only sorts with a check here, so this is a bug in
-		// the caller, not a breach by the source.
-		return fmt.Errorf("search: no order check for the sort %q", q.Sort)
+		return nil
+	case q.Sort == SortPrice && q.Market != nil:
+		// Every row has an offer for the commodity: verifyStation checked it.
+		for i := 1; i < len(rows); i++ {
+			a, _ := rows[i-1].Market.For(q.Market.Side)
+			b, _ := rows[i].Market.For(q.Market.Side)
+			if q.Market.Side == SideBuy && a > b {
+				return breach("rows %d and %d are not in order of buy price, cheapest first: %d before %d",
+					i-1, i, a, b)
+			}
+			if q.Market.Side == SideSell && a < b {
+				return breach("rows %d and %d are not in order of sell price, best-paying first: %d before %d",
+					i-1, i, a, b)
+			}
+		}
+		return nil
 	}
-	return nil
+	// Normalize admits only sorts with a check here, so this is a bug in the
+	// caller, not a breach by the source.
+	return fmt.Errorf("search: no order check for the sort %q", q.Sort)
 }

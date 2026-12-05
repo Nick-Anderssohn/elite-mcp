@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
@@ -47,6 +48,7 @@ var (
 	fieldServices         = listField{name: "services", named: true}
 	fieldMaterialTrader   = listField{name: "material_trader"}
 	fieldTechnologyBroker = listField{name: "technology_broker"}
+	fieldMarket           = listField{name: "market"} // the commodity names
 )
 
 // Client is the Spansh adapter. It is safe for concurrent use.
@@ -83,6 +85,21 @@ func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System,
 	return slices.Clone(found), nil
 }
 
+// Names returns Spansh's list for the open vocabulary v, fetching it on first
+// use and keeping it for the life of the process. Each call returns a new
+// slice, so a caller cannot change the kept list.
+func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, error) {
+	field, ok := vocabFields[v]
+	if !ok {
+		return nil, fmt.Errorf("spansh: no list for the vocabulary %q", v)
+	}
+	names, err := c.list(ctx, field)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Clone(names), nil
+}
+
 // Stations runs a station search. q must be normalised, with its reference
 // system already resolved to the canonical name. Before anything is sent,
 // every value the request would carry is checked against Spansh's list for
@@ -97,7 +114,11 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	if err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw); err != nil {
 		return search.StationPage{}, failure("the station search", err)
 	}
-	return decodeStations(raw)
+	commodity := ""
+	if q.Market != nil {
+		commodity = q.Market.Commodity
+	}
+	return decodeStations(raw, commodity)
 }
 
 // stationSearch builds the request for q. This is the one place the filter
@@ -150,18 +171,66 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if loc.filter {
 		f.IsPlanetary = flagIs(loc.planetary)
 	}
-	key, ok := sortKeys[q.Sort]
+	choice := sortChoice{sort: q.Sort}
+	commodity := ""
+	if q.Market != nil {
+		if f.Market, f.MarketUpdatedAt, err = c.marketFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+		choice.side, commodity = q.Market.Side, q.Market.Commodity
+	}
+	rule, ok := sortRules[choice]
 	if !ok {
-		return stationSearch{}, fmt.Errorf("spansh: no mapping for the sort %q; was the query normalised?", q.Sort)
+		return stationSearch{}, fmt.Errorf("spansh: no mapping for the sort %q with the side %q; was the query normalised?", choice.sort, choice.side)
 	}
 
 	return stationSearch{
 		Filters:         f,
-		Sort:            []sortKey{key},
+		Sort:            []sortKey{rule.key(commodity)},
 		Size:            q.Limit,
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, nil
+}
+
+// marketFilters builds the market filter and the freshness filter of q,
+// which has a market part. A market search never runs without its window,
+// and only search.Service sets one, so a query without it is refused. The
+// commodity must be Spansh's own spelling, already resolved by the service.
+// These are the caller's bugs, not Spansh's, so none is a contract error.
+func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]marketEntry, *rangeFilter[rangeTime], error) {
+	m := q.Market
+	window, ok := q.MarketWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the market query for %q has no market window; did it come from search.Service?", m.Commodity)
+	}
+	field, ok := quantityFields[m.Side]
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: no mapping for the trade side %q; was the query normalised?", m.Side)
+	}
+	if m.MinQuantity < 1 {
+		return nil, nil, fmt.Errorf("spansh: a minimum quantity of %d would admit stations with none; was the query normalised?", m.MinQuantity)
+	}
+	names, err := c.list(ctx, fieldMarket)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !slices.Contains(names, m.Commodity) {
+		return nil, nil, fmt.Errorf("spansh: %q is not in Spansh's market list; was the commodity resolved through Names?", m.Commodity)
+	}
+	from, to := wholeSeconds(window)
+	return tradesAtLeast(m.Commodity, field, m.MinQuantity), between(from, to), nil
+}
+
+// wholeSeconds returns w's ends as range bounds on whole seconds, each moved
+// inward: Spansh's times have no fraction of a second, and the window sent
+// must never reach outside the one the rows are verified against.
+func wholeSeconds(w search.TimeWindow) (from, to rangeTime) {
+	start := w.From.Truncate(time.Second)
+	if start.Before(w.From) {
+		start = start.Add(time.Second)
+	}
+	return rangeTime(start), rangeTime(w.To.Truncate(time.Second))
 }
 
 // allowedTypes is Spansh's type list minus the types of the classes q leaves

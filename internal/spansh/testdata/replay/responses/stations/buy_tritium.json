@@ -1,0 +1,404 @@
+{
+  "count": 612,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3228538880,
+      "id": "3228538880",
+      "name": "Ramsay Hub",
+      "type": "Outpost",
+      "system_name": "Ross 440",
+      "system_id64": 7268292699553,
+      "distance": 32.6245809360059,
+      "distance_to_arrival": 13519.349952,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "updated_at": "2026-12-03T02:22:48Z",
+      "market_updated_at": "2026-12-03T02:22:48Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 3159,
+          "sell_price": 3028,
+          "supply": 0
+        },
+        {
+          "buy_price": 47015,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 46507,
+          "supply": 2260
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 188624,
+          "sell_price": 3366,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 3226149120,
+      "id": "3226149120",
+      "name": "Lem Port",
+      "type": "Coriolis Starport",
+      "system_name": "LHS 492",
+      "system_id64": 5069269247425,
+      "distance": 77.6598967956596,
+      "distance_to_arrival": 1117.578263,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T12:15:56Z",
+      "market_updated_at": "2026-12-04T12:15:56Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 14154,
+          "sell_price": 351,
+          "supply": 0
+        },
+        {
+          "buy_price": 47760,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 46779,
+          "supply": 10845
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 3631,
+          "sell_price": 174,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 3229551104,
+      "id": "3229551104",
+      "name": "Piccard Dock",
+      "type": "Orbis Starport",
+      "system_name": "Orishis",
+      "system_id64": 5068464399785,
+      "distance": 99.0142281836934,
+      "distance_to_arrival": 13680.428984,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "material_trader": "Manufactured",
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T15:58:20Z",
+      "market_updated_at": "2026-12-04T15:58:20Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 115073,
+          "sell_price": 3548,
+          "supply": 0
+        },
+        {
+          "buy_price": 48028,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 1,
+          "sell_price": 47116,
+          "supply": 6928
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 117985,
+          "sell_price": 1728,
+          "supply": 0
+        }
+      ]
+    }
+  ]
+}

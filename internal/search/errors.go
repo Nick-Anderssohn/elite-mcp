@@ -18,7 +18,7 @@ const (
 	ProblemNegative  Problem = "negative"   // a number is below 0
 	ProblemNotFinite Problem = "not_finite" // a number is NaN or infinite
 	ProblemAboveMax  Problem = "above_max"  // a number is above its limit
-	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set
+	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set, or not one this query may use
 )
 
 // InvalidQueryError reports that the query itself is wrong.
@@ -40,6 +40,18 @@ type UnknownSystemError struct {
 
 func (e *UnknownSystemError) Error() string {
 	return fmt.Sprintf("unknown system %q; the lookup returned [%s]", e.Name, strings.Join(e.Candidates, ", "))
+}
+
+// UnknownNameError reports that a name the caller gave is not in the source's
+// list for its open vocabulary, so no search was made.
+type UnknownNameError struct {
+	Vocabulary  OpenVocabulary // the list the name was looked for in
+	Name        string         // the name given
+	Suggestions []string       // the closest names in the list, best first; at most MaxSuggestions
+}
+
+func (e *UnknownNameError) Error() string {
+	return fmt.Sprintf("unknown %s %q; the closest names are [%s]", e.Vocabulary, e.Name, strings.Join(e.Suggestions, ", "))
 }
 
 // SourceUnavailableError reports that the source could not answer: a network

@@ -1,16 +1,19 @@
 package spansh
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Spansh ignores a filter whose shape it does not understand and answers 200
 // with the unfiltered list, so a wrong shape never shows up as an error. Each
 // kind of filter therefore has one type here, with unexported fields and its
 // own MarshalJSON, and one builder. Nothing else can produce a filter, and
-// none of these can be written in any shape but the verified one. A number
-// range, in particular, always carries its comparison: without it Spansh
-// reads the two numbers as an exact-value match.
+// none of these can be written in any shape but the verified one. A range,
+// in particular, always carries its comparison: without it Spansh reads the
+// two values as an exact-value match.
 
-// rangeComparison is the comparison every number range carries.
+// rangeComparison is the comparison every range carries.
 const rangeComparison = "<=>"
 
 // distanceFilter is the distance from the reference system:
@@ -53,18 +56,35 @@ func (f boolFilter) MarshalJSON() ([]byte, error) {
 	}{f.value})
 }
 
-// rangeFilter matches a number between two bounds, inclusive:
-// {"comparison": "<=>", "value": [min, max]}.
-type rangeFilter struct{ min, max float64 }
+// rangeBound is what a range's bounds can be: numbers, or times.
+type rangeBound interface{ float64 | rangeTime }
 
-// between builds a number range from min to max.
-func between(min, max float64) *rangeFilter { return &rangeFilter{min: min, max: max} }
+// rangeTime is a time as a range bound. It is written in UTC to the second,
+// as Spansh writes every timestamp: "2006-01-02T15:04:05Z".
+type rangeTime time.Time
 
-func (f rangeFilter) MarshalJSON() ([]byte, error) {
+// spanshTimeLayout is how Spansh writes a time.
+const spanshTimeLayout = "2006-01-02T15:04:05Z"
+
+func (t rangeTime) MarshalJSON() ([]byte, error) {
+	return json.Marshal(time.Time(t).UTC().Format(spanshTimeLayout))
+}
+
+// rangeFilter matches a number or a time between two bounds, inclusive:
+// {"comparison": "<=>", "value": [min, max]}. It is the one range there is,
+// for numbers and times alike, and it always carries its comparison.
+type rangeFilter[T rangeBound] struct{ min, max T }
+
+// between builds a range from min to max.
+func between[T rangeBound](min, max T) *rangeFilter[T] {
+	return &rangeFilter[T]{min: min, max: max}
+}
+
+func (f rangeFilter[T]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		Comparison string     `json:"comparison"`
-		Value      [2]float64 `json:"value"`
-	}{rangeComparison, [2]float64{f.min, f.max}})
+		Comparison string `json:"comparison"`
+		Value      [2]T   `json:"value"`
+	}{rangeComparison, [2]T{f.min, f.max}})
 }
 
 // namedEntry is one entry of a combined field such as services:
@@ -88,38 +108,88 @@ func (e namedEntry) MarshalJSON() ([]byte, error) {
 	}{e.name})
 }
 
-// sortKey is one sort key: {"<field>": {"direction": "asc"}}.
-type sortKey struct{ field, direction string }
+// quantityField is the part of a market entry that holds a quantity range.
+type quantityField string
+
+// The quantity fields of a market entry.
+const (
+	quantitySupply quantityField = "supply" // units the station has to sell
+	quantityDemand quantityField = "demand" // units the station will buy
+)
+
+// quantityCeiling is the top of every quantity range: more than any station
+// trades, so a range up to it has no upper limit in practice.
+const quantityCeiling = 999999999
+
+// marketEntry is one entry of the market filter:
+// {"name": "<commodity>", "supply": {range}}, or the same with "demand".
+// The commodity is a plain string here, unlike a services entry's name.
+type marketEntry struct {
+	commodity string
+	field     quantityField
+	quantity  rangeFilter[float64]
+}
+
+// tradesAtLeast builds a market filter with one entry: a station must list
+// commodity with at least min units in field. Two entries would mean both
+// commodities, at the same station.
+func tradesAtLeast(commodity string, field quantityField, min int) []marketEntry {
+	return []marketEntry{{commodity: commodity, field: field, quantity: *between(float64(min), quantityCeiling)}}
+}
+
+func (e marketEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{"name": e.commodity, string(e.field): e.quantity})
+}
+
+// sortKey is one sort key, in one of two shapes. By a field:
+// {"<field>": {"direction": "asc"}}. By a field of one commodity's market
+// entry, such as its price:
+// {"<field>": [{"name": "<commodity>", "direction": "asc"}]}.
+type sortKey struct {
+	field, direction string
+	commodity        string
+	perCommodity     bool
+}
+
+// byField builds a sort by a field.
+func byField(field, direction string) sortKey {
+	return sortKey{field: field, direction: direction}
+}
+
+// byCommodity builds a sort by a field of commodity's market entry.
+func byCommodity(field, direction, commodity string) sortKey {
+	return sortKey{field: field, direction: direction, commodity: commodity, perCommodity: true}
+}
 
 func (k sortKey) MarshalJSON() ([]byte, error) {
-	field, err := json.Marshal(k.field)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := json.Marshal(struct {
+	type direction struct {
 		Direction string `json:"direction"`
-	}{k.direction})
-	if err != nil {
-		return nil, err
 	}
-	out := append([]byte{'{'}, field...)
-	out = append(out, ':')
-	out = append(out, dir...)
-	return append(out, '}'), nil
+	type named struct {
+		Name      string `json:"name"`
+		Direction string `json:"direction"`
+	}
+	var value any = direction{k.direction}
+	if k.perCommodity {
+		value = []named{{k.commodity, k.direction}}
+	}
+	return json.Marshal(map[string]any{k.field: value})
 }
 
 // stationFilters is the filters object of a station search. Each field is
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance          *distanceFilter `json:"distance,omitempty"`
-	Services          []namedEntry    `json:"services,omitempty"`
-	MaterialTrader    *groupFilter    `json:"material_trader,omitempty"`
-	TechnologyBroker  *groupFilter    `json:"technology_broker,omitempty"`
-	HasLargePad       *boolFilter     `json:"has_large_pad,omitempty"`
-	DistanceToArrival *rangeFilter    `json:"distance_to_arrival,omitempty"`
-	IsPlanetary       *boolFilter     `json:"is_planetary,omitempty"`
-	Type              *groupFilter    `json:"type"`
+	Distance          *distanceFilter         `json:"distance,omitempty"`
+	Services          []namedEntry            `json:"services,omitempty"`
+	MaterialTrader    *groupFilter            `json:"material_trader,omitempty"`
+	TechnologyBroker  *groupFilter            `json:"technology_broker,omitempty"`
+	HasLargePad       *boolFilter             `json:"has_large_pad,omitempty"`
+	DistanceToArrival *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
+	IsPlanetary       *boolFilter             `json:"is_planetary,omitempty"`
+	Market            []marketEntry           `json:"market,omitempty"`
+	MarketUpdatedAt   *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
+	Type              *groupFilter            `json:"type"`
 }
 
 // stationSearch is the body of a station search request.

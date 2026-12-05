@@ -9,17 +9,18 @@ import (
 // rowRule reports what is wrong with one row, or nil.
 type rowRule func(row map[string]any) error
 
-// order says whether a check also requires the rows in order of distance.
-type order bool
+// order reports what is wrong with the order of the rows, or nil. A nil
+// order accepts any.
+type order func(rows []map[string]any) error
 
-const (
-	byDistance order = true
-	anyOrder   order = false
+// The orders the scenarios ask for.
+var (
+	anyOrder   order // any order
+	byDistance = rising("distance_ly")
 )
 
 // eachRow returns a Check that requires every row of the result's stations
-// list to pass every rule, and, with byDistance, the rows to be in order of
-// distance_ly.
+// list to pass every rule, and the rows to be in the order o.
 func eachRow(o order, rules ...rowRule) func(map[string]any) error {
 	return func(result map[string]any) error {
 		rows, err := stationRows(result)
@@ -33,8 +34,31 @@ func eachRow(o order, rules ...rowRule) func(map[string]any) error {
 				}
 			}
 		}
-		if o == byDistance {
-			return inDistanceOrder(rows)
+		if o != nil {
+			return o(rows)
+		}
+		return nil
+	}
+}
+
+// all returns a Check that requires every one of checks to pass.
+func all(checks ...func(map[string]any) error) func(map[string]any) error {
+	return func(result map[string]any) error {
+		for _, c := range checks {
+			if err := c(result); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
+// resultIs returns a Check that requires the result's own field, outside
+// the rows, to equal want.
+func resultIs(field string, want any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		if err := fieldIs(field, want)(result); err != nil {
+			return fmt.Errorf("the result %w", err)
 		}
 		return nil
 	}
@@ -62,21 +86,36 @@ func stationRows(result map[string]any) ([]map[string]any, error) {
 	return rows, nil
 }
 
-func inDistanceOrder(rows []map[string]any) error {
-	for i := 1; i < len(rows); i++ {
-		a, err := number(rows[i-1], "distance_ly")
-		if err != nil {
-			return fmt.Errorf("row %d: %w", i-1, err)
+// rising requires the rows in rising order of the numeric field: each no
+// more than the next.
+func rising(field string) order {
+	return inOrder(field, "rising", func(a, b float64) bool { return a <= b })
+}
+
+// falling requires the rows in falling order of the numeric field: each no
+// less than the next.
+func falling(field string) order {
+	return inOrder(field, "falling", func(a, b float64) bool { return a >= b })
+}
+
+// inOrder requires ok to hold for the field of every row and the next.
+func inOrder(field, name string, ok func(a, b float64) bool) order {
+	return func(rows []map[string]any) error {
+		for i := 1; i < len(rows); i++ {
+			a, err := number(rows[i-1], field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i-1, err)
+			}
+			b, err := number(rows[i], field)
+			if err != nil {
+				return fmt.Errorf("row %d: %w", i, err)
+			}
+			if !ok(a, b) {
+				return fmt.Errorf("rows %d and %d are not in %s order of %s: %v before %v", i-1, i, name, field, a, b)
+			}
 		}
-		b, err := number(rows[i], "distance_ly")
-		if err != nil {
-			return fmt.Errorf("row %d: %w", i, err)
-		}
-		if a > b {
-			return fmt.Errorf("rows %d and %d are not in order of distance_ly: %v before %v", i-1, i, a, b)
-		}
+		return nil
 	}
-	return nil
 }
 
 // fieldIs requires the row's field to equal want.
@@ -112,6 +151,20 @@ func atMost(field string, limit float64) rowRule {
 		}
 		if v > limit {
 			return fmt.Errorf("%s is %v, above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// atLeast requires the row's numeric field to be no less than limit.
+func atLeast(field string, limit float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		if v < limit {
+			return fmt.Errorf("%s is %v, below %v", field, v, limit)
 		}
 		return nil
 	}

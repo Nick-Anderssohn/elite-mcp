@@ -94,6 +94,17 @@ func TestChecks(t *testing.T) {
 	s1 := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
 	s2 := map[string]any{"name": "A", "technology_broker": "guardian", "distance_ly": 99.99, "planetary": false, "arrival_ls": 2000.0}
 	s3 := map[string]any{"name": "A", "services": []any{"dock", "interstellar_factors"}, "kind": "station", "distance_ly": 3.0}
+	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
+	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
+	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
+	// market returns a result whose own commodity is the one given; nil leaves it out.
+	market := func(commodity any, rows ...map[string]any) map[string]any {
+		r := result(rows...)
+		if commodity != nil {
+			r["commodity"] = commodity
+		}
+		return r
+	}
 
 	cases := []struct {
 		id     string
@@ -127,6 +138,31 @@ func TestChecks(t *testing.T) {
 		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
 		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},
 		{"S3", "out_of_order", result(s3, row(s3, map[string]any{"distance_ly": 2.0})), false},
+
+		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
+		{"M1", "empty", market("Tritium"), true},
+		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
+		{"M1", "no_commodity", market(nil, m1), false},
+		{"M1", "too_little_stock", market("Tritium", row(m1, map[string]any{"quantity": 999.0})), false},
+		{"M1", "too_far", market("Tritium", row(m1, map[string]any{"distance_ly": 50.01})), false},
+		{"M1", "too_old", market("Tritium", row(m1, map[string]any{"market_age_hours": 73.0})), false},
+		{"M1", "settlement", market("Tritium", row(m1, map[string]any{"kind": "settlement"})), false},
+		{"M1", "dearer_first", market("Tritium", m1, row(m1, map[string]any{"price_cr": 46999.0})), false},
+		{"M1", "no_price", market("Tritium", m1, row(m1, map[string]any{"price_cr": nil})), false},
+
+		{"M2", "right", market("Platinum", m2, row(m2, map[string]any{"price_cr": 300000.0}), row(m2, map[string]any{"price_cr": 290000.0})), true},
+		{"M2", "other_commodity", market("Platinum Alloy", m2), false},
+		{"M2", "too_little_demand", market("Platinum", row(m2, map[string]any{"quantity": 499.0})), false},
+		{"M2", "too_far", market("Platinum", row(m2, map[string]any{"distance_ly": 100.5})), false},
+		{"M2", "medium_pad", market("Platinum", row(m2, map[string]any{"largest_pad": "medium"})), false},
+		{"M2", "worse_paying_first", market("Platinum", m2, row(m2, map[string]any{"price_cr": 300001.0})), false},
+
+		{"M3", "right", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 7.0})), true},
+		{"M3", "empty", market("Agronomic Treatment"), true},
+		{"M3", "too_little_stock", market("Agronomic Treatment", row(m3, map[string]any{"quantity": 199.0})), false},
+		{"M3", "too_old", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": 25.0})), false},
+		{"M3", "no_age", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": nil})), false},
+		{"M3", "out_of_order", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 1.0})), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

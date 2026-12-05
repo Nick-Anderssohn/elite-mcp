@@ -1,0 +1,54 @@
+{
+  "commodity": "Platinum",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "sell",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 423,
+      "distance_ly": 51.62,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 12,
+      "market_updated_at": "2026-12-04T12:28:10Z",
+      "name": "Example Expedition",
+      "planetary": true,
+      "price_cr": 302842,
+      "quantity": 21296,
+      "system": "Owaha",
+      "type": "Planetary Outpost"
+    },
+    {
+      "arrival_ls": 318602,
+      "distance_ly": 57.31,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 49,
+      "market_updated_at": "2026-12-02T23:26:49Z",
+      "name": "Example Starport",
+      "planetary": false,
+      "price_cr": 296504,
+      "quantity": 22526,
+      "system": "Crucis Sector DB-X b1-6",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 423,
+      "distance_ly": 51.62,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 21,
+      "market_updated_at": "2026-12-04T03:20:22Z",
+      "name": "Example Depot",
+      "planetary": false,
+      "price_cr": 294330,
+      "quantity": 33989,
+      "system": "Owaha",
+      "type": "Orbis Starport"
+    }
+  ],
+  "total": 1180,
+  "total_is_capped": false
+}

@@ -1,0 +1,430 @@
+{
+  "count": 1180,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 4340770051,
+      "id": "4340770051",
+      "name": "Example Expedition",
+      "type": "Planetary Outpost",
+      "system_name": "Owaha",
+      "system_id64": 40554691709800,
+      "distance": 51.6241014600981,
+      "distance_to_arrival": 422.557803,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T12:28:10Z",
+      "market_updated_at": "2026-12-04T12:28:10Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 7869096,
+          "sell_price": 3756,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 900282,
+          "sell_price": 1922,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Platinum",
+          "demand": 21296,
+          "sell_price": 302842,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 4224076035,
+      "id": "4224076035",
+      "name": "Example Starport",
+      "type": "Orbis Starport",
+      "system_name": "Crucis Sector DB-X b1-6",
+      "system_id64": 13865630901681,
+      "distance": 57.3100803742239,
+      "distance_to_arrival": 318601.992765,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 11,
+      "small_pads": 9,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "updated_at": "2026-12-04T16:52:52Z",
+      "market_updated_at": "2026-12-02T23:26:49Z",
+      "market": [
+        {
+          "buy_price": 2360,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2278,
+          "supply": 10076
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1257304,
+          "sell_price": 1922,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Platinum",
+          "demand": 22526,
+          "sell_price": 296504,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 4345093379,
+      "id": "4345093379",
+      "name": "Example Depot",
+      "type": "Orbis Starport",
+      "system_name": "Owaha",
+      "system_id64": 40554691709800,
+      "distance": 51.6241014600981,
+      "distance_to_arrival": 422.59579,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 12,
+      "small_pads": 9,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-04T03:20:22Z",
+      "market_updated_at": "2026-12-04T03:20:22Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1316501,
+          "sell_price": 3756,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 1304192,
+          "sell_price": 1922,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Platinum",
+          "demand": 33989,
+          "sell_price": 294330,
+          "supply": 0
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "has_large_pad": {
+        "value": true
+      },
+      "market": [
+        {
+          "demand": {
+            "comparison": "<=>",
+            "value": [
+              500,
+              999999999
+            ]
+          },
+          "name": "Platinum"
+        }
+      ],
+      "market_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-12-02T01:08:54Z",
+          "2026-12-06T01:08:53Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "market_sell_price": [
+          {
+            "direction": "desc",
+            "name": "Platinum"
+          }
+        ]
+      }
+    ]
+  },
+  "search_reference": "71994A56-F048-11F1-B4EF-D95BC83CE91C",
+  "size": 10
+}

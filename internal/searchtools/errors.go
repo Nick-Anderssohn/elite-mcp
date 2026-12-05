@@ -27,6 +27,7 @@ func toolError(err error, props map[string]string) error {
 	var (
 		invalid  *search.InvalidQueryError
 		unknown  *search.UnknownSystemError
+		unnamed  *search.UnknownNameError
 		unavail  *search.SourceUnavailableError
 		contract *search.SourceContractError
 	)
@@ -35,6 +36,8 @@ func toolError(err error, props map[string]string) error {
 		return toolkit.UserError(invalidQueryText(invalid, props))
 	case errors.As(err, &unknown):
 		return toolkit.UserError(unknownSystemText(unknown))
+	case errors.As(err, &unnamed):
+		return toolkit.UserError(unknownNameText(unnamed))
 	case errors.As(err, &unavail):
 		if unavail.RetryLater {
 			return toolkit.UserError("Spansh could not be reached, or is limiting requests, so the search did not run. Try again shortly.")
@@ -77,6 +80,21 @@ func unknownSystemText(e *search.UnknownSystemError) string {
 	return fmt.Sprintf("No system is named exactly %q. Spansh offered these names instead: %s. "+
 		"If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.",
 		e.Name, strings.Join(quoted, ", "))
+}
+
+func unknownNameText(e *search.UnknownNameError) string {
+	if len(e.Suggestions) == 0 {
+		return fmt.Sprintf("No %s is named %q, and Spansh lists no similar names. "+
+			"Check the name with the user and call again.", e.Vocabulary, e.Name)
+	}
+	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
+	quoted := make([]string, len(names))
+	for i, n := range names {
+		quoted[i] = fmt.Sprintf("%q", n)
+	}
+	return fmt.Sprintf("No %s is named %q. The closest names Spansh lists are: %s. "+
+		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
+		e.Vocabulary, e.Name, strings.Join(quoted, ", "))
 }
 
 // contractCause is what the log gets for a contract breach: the source and

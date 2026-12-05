@@ -121,13 +121,63 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 	t.Run("StationSort", func(t *testing.T) {
-		if len(sortKeys) != len(search.AllStationSorts()) {
-			t.Errorf("the table maps %d sorts; the domain has %d", len(sortKeys), len(search.AllStationSorts()))
-		}
+		// A sort is written by the trade side too, so the table is keyed by
+		// both. Every pair the domain accepts, with each side and with no
+		// market part, has one rule; every pair it refuses has none; and the
+		// table holds nothing else.
+		sides := append([]search.TradeSide{""}, search.AllTradeSides()...)
+		accepted := 0
 		for _, s := range search.AllStationSorts() {
-			if _, ok := sortKeys[s]; !ok {
-				t.Errorf("%v has no sort key", s)
+			for _, side := range sides {
+				q := search.StationQuery{ReferenceSystem: "Sol", Sort: s}
+				if side != "" {
+					q.Market = &search.MarketFilter{Commodity: "Tritium", Side: side}
+				}
+				_, err := q.Normalize()
+				rule, ok := sortRules[sortChoice{sort: s, side: side}]
+				switch {
+				case err == nil && !ok:
+					t.Errorf("%v with side %q has no sort rule", s, side)
+				case err != nil && ok:
+					t.Errorf("%v with side %q has a sort rule, but the domain refuses it: %v", s, side, err)
+				}
+				if err == nil {
+					accepted++
+				}
+				// Only a price is per commodity: it is the commodity's price.
+				if ok && rule.perCommodity != (s == search.SortPrice) {
+					t.Errorf("%v with side %q: per commodity is %t", s, side, rule.perCommodity)
+				}
 			}
+		}
+		if len(sortRules) != accepted {
+			t.Errorf("the table has %d rules; the domain accepts %d sort choices", len(sortRules), accepted)
+		}
+	})
+	t.Run("TradeSide", func(t *testing.T) {
+		if len(quantityFields) != len(search.AllTradeSides()) {
+			t.Errorf("the table maps %d sides; the domain has %d", len(quantityFields), len(search.AllTradeSides()))
+		}
+		seen := map[quantityField]search.TradeSide{}
+		for _, side := range search.AllTradeSides() {
+			field, ok := quantityFields[side]
+			if !ok {
+				t.Errorf("%v has no quantity field", side)
+				continue
+			}
+			if other, dup := seen[field]; dup {
+				t.Errorf("%v and %v both limit %q", other, side, field)
+			}
+			seen[field] = side
+		}
+	})
+	t.Run("OpenVocabulary", func(t *testing.T) {
+		// Each open vocabulary is read from a list that holds its names.
+		if field := vocabFields[search.VocabCommodity]; field != fieldMarket {
+			t.Errorf("commodity names come from %+v, want the market list", field)
+		}
+		if len(vocabFields) != 1 {
+			t.Errorf("the table maps %d vocabularies; the domain has 1", len(vocabFields))
 		}
 	})
 }

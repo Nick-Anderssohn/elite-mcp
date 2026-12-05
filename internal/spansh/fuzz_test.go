@@ -46,13 +46,16 @@ func seeds(t testing.TB, set, kind string) []seed {
 
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
-// ever holds values of the domain's closed sets.
+// ever holds values of the domain's closed sets and, at most, the offer for
+// the commodity asked for.
 func FuzzDecodeStations(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindStations) {
-		f.Add(s.data)
+		for _, commodity := range seedCommodities {
+			f.Add(s.data, commodity)
+		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte) {
-		page, err := decodeStations(data)
+	f.Fuzz(func(t *testing.T, data []byte, commodity string) {
+		page, err := decodeStations(data, commodity)
 		if err != nil {
 			var ce *search.SourceContractError
 			if !errors.As(err, &ce) {
@@ -81,9 +84,17 @@ func FuzzDecodeStations(f *testing.F) {
 					t.Errorf("services %q", s.Services)
 				}
 			}
+			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
+				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
+			}
 		}
 	})
 }
+
+// seedCommodities are the commodities each recorded answer is fuzzed with:
+// none, as for a search with no market part, and each commodity the
+// recorded market answers were searched for.
+var seedCommodities = []string{"", "Tritium", "Gold"}
 
 // FuzzDecodeValueList checks that no input makes the value-list decoder
 // panic, in either shape, and that a failure is always a contract error.
@@ -142,7 +153,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

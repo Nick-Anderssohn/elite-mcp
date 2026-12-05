@@ -20,6 +20,8 @@ func TestErrorsCarryData(t *testing.T) {
 			[]string{"Limit", "26", "above_max"}, nil},
 		{"unknown system", &search.UnknownSystemError{Name: "Deci", Candidates: []string{"Decis", "Dewi"}},
 			[]string{"Deci", "Decis, Dewi"}, nil},
+		{"unknown name", &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Tritum", Suggestions: []string{"Tritium", "Titanium"}},
+			[]string{"commodity", "Tritum", "Tritium, Titanium"}, nil},
 		{"source unavailable", &search.SourceUnavailableError{Source: "spansh", RetryLater: true, Err: cause},
 			[]string{"spansh", "retry later: true", "connection refused"}, cause},
 		{"contract with cause", &search.SourceContractError{Source: "spansh", Detail: "decode stations", Err: cause},

@@ -22,7 +22,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 18 calls,
+// and lookups it caches are fetched once. The suite makes about 21 calls,
 // and every search asks for a page of 3. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
@@ -145,6 +145,68 @@ func TestLiveStationSearches(t *testing.T) {
 	}
 }
 
+// TestLiveCommodityNames checks that Spansh's commodity list holds the
+// commodities of the market scenarios, spelt as the research found them,
+// and is about as long as it was.
+func TestLiveCommodityNames(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	names, err := c.Names(ctx, search.VocabCommodity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Tritium", "Platinum", "Agronomic Treatment"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("%q is not in Spansh's commodity list", want)
+		}
+	}
+	if len(names) < 300 {
+		t.Errorf("%d commodity names, want at least 300", len(names))
+	}
+	t.Logf("%d commodity names", len(names))
+}
+
+// TestLiveMarketSearches runs a market search on each side against the real
+// Spansh through search.Service, with a 7-day age limit: each must pass
+// verification, the freshness window included, and return at least one
+// row.
+func TestLiveMarketSearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range []struct {
+		name string
+		q    search.StationQuery
+	}{
+		// The default minimum quantity: at least 1 in stock.
+		{"BuyTritiumWithin100", search.StationQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 100, MaxAgeDays: 7, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Tritium", Side: search.SideBuy},
+		}},
+		{"SellGoldWithin40", search.StationQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 40, MaxAgeDays: 7, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Gold", Side: search.SideSell, MinQuantity: 1000},
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Stations(ctx, c.q)
+			if err != nil {
+				t.Fatalf("Stations: %v", err)
+			}
+			if len(page.Stations) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Stations[0]
+			t.Logf("%d of %d (capped %t); first %q in %s at %g ly: %+v, market data from %s",
+				len(page.Stations), page.Total, page.TotalIsCapped, first.Name, first.SystemName,
+				first.DistanceLY, *first.Market, first.MarketUpdatedAt.Format(time.RFC3339))
+			for i, s := range page.Stations {
+				if price, _ := s.Market.For(c.q.Market.Side); price == 0 {
+					// Not a rule (plan: prices of zero); reported for the owner.
+					t.Logf("row %d (%s) has a price of 0 on the asked side", i, s.Name)
+				}
+			}
+		})
+	}
+}
+
 // TestLiveMalformedRequestIsCaught sends, raw, the Interstellar Factors
 // search with its services filter in the wrong shape. Spansh must either
 // refuse it or answer with rows that verification rejects.
@@ -163,7 +225,7 @@ func TestLiveMalformedRequestIsCaught(t *testing.T) {
 		t.Fatalf("PostJSON: %v", err)
 	}
 
-	page, err := decodeStations(raw)
+	page, err := decodeStations(raw, "")
 	if err != nil {
 		t.Fatalf("decoding: %v", err)
 	}

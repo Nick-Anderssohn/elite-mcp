@@ -19,8 +19,9 @@ import (
 
 // The paths of the Spansh requests the tests count.
 const (
-	systemsPath = "/api/search/systems"
-	searchPath  = "/api/stations/search"
+	systemsPath    = "/api/search/systems"
+	searchPath     = "/api/stations/search"
+	marketListPath = "/api/stations/field_values/market"
 )
 
 // acceptanceQuestions is the owner's list of questions, relative to this
@@ -194,6 +195,38 @@ func TestUnknownSystemEndToEnd(t *testing.T) {
 	})
 }
 
+// TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list
+// is an error result naming the closest names in Spansh's list, and that no
+// search is sent.
+func TestUnknownCommodityEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_commodity_markets", map[string]any{
+			"reference_system": "Sol",
+			"commodity":        "Tritum",
+			"intent":           "buy",
+		}))
+		want := `No commodity is named "Tritum". The closest names Spansh lists are: "Tritium"`
+		if !strings.HasPrefix(text, want) {
+			t.Errorf("the error does not start %q: %s", want, text)
+		}
+		if !strings.Contains(text, "call again with that name") {
+			t.Errorf("the error does not say to call again with a listed name: %s", text)
+		}
+		if n := srv.RequestsTo(marketListPath); n != 1 {
+			t.Errorf("the commodity list was fetched %d times, want 1", n)
+		}
+		if n := srv.RequestsTo(searchPath); n != 0 {
+			t.Errorf("%d station searches were sent, want none", n)
+		}
+		calls := logs.toolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
 // TestIgnoredFilterEndToEnd serves a recorded answer in which Spansh ignored
 // the services filter. The rows must not reach the model: the call is an
 // error result with no rows, and the breach goes to the log for the owner.
@@ -266,29 +299,49 @@ func TestOutageEndToEnd(t *testing.T) {
 // schema are rejected, by the SDK and in its own words, before any request
 // reaches Spansh.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
+	market := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
 	cases := []struct {
 		name string
+		tool string // "" means find_stations
 		args map[string]any
 	}{
-		{"no_reference_system", map[string]any{"services": []string{"refuel"}}},
-		{"reference_system_not_a_string", map[string]any{"reference_system": 5}},
-		{"unknown_property", map[string]any{"reference_system": "Sol", "colour": "red"}},
-		{"unknown_service", map[string]any{"reference_system": "Sol", "services": []string{"sauna"}}},
-		{"unknown_material_trader", map[string]any{"reference_system": "Sol", "material_trader": []string{"cheese"}}},
-		{"unknown_location", map[string]any{"reference_system": "Sol", "location": "moon"}},
-		{"zero_distance", map[string]any{"reference_system": "Sol", "max_distance_ly": 0}},
-		{"negative_arrival", map[string]any{"reference_system": "Sol", "max_arrival_ls": -1}},
-		{"limit_zero", map[string]any{"reference_system": "Sol", "limit": 0}},
-		{"limit_above_max", map[string]any{"reference_system": "Sol", "limit": search.MaxLimit + 1}},
-		{"negative_page", map[string]any{"reference_system": "Sol", "page": -1}},
-		{"fractional_page", map[string]any{"reference_system": "Sol", "page": 1.5}},
+		{"no_reference_system", "", map[string]any{"services": []string{"refuel"}}},
+		{"reference_system_not_a_string", "", map[string]any{"reference_system": 5}},
+		{"unknown_property", "", map[string]any{"reference_system": "Sol", "colour": "red"}},
+		{"unknown_service", "", map[string]any{"reference_system": "Sol", "services": []string{"sauna"}}},
+		{"unknown_material_trader", "", map[string]any{"reference_system": "Sol", "material_trader": []string{"cheese"}}},
+		{"unknown_location", "", map[string]any{"reference_system": "Sol", "location": "moon"}},
+		{"zero_distance", "", map[string]any{"reference_system": "Sol", "max_distance_ly": 0}},
+		{"negative_arrival", "", map[string]any{"reference_system": "Sol", "max_arrival_ls": -1}},
+		{"limit_zero", "", map[string]any{"reference_system": "Sol", "limit": 0}},
+		{"limit_above_max", "", map[string]any{"reference_system": "Sol", "limit": search.MaxLimit + 1}},
+		{"negative_page", "", map[string]any{"reference_system": "Sol", "page": -1}},
+		{"fractional_page", "", map[string]any{"reference_system": "Sol", "page": 1.5}},
+		{"market_no_commodity", "find_commodity_markets", map[string]any{"reference_system": "Sol", "intent": "buy"}},
+		{"market_no_intent", "find_commodity_markets", map[string]any{"reference_system": "Sol", "commodity": "Tritium"}},
+		{"market_unknown_intent", "find_commodity_markets", market(map[string]any{"intent": "trade"})},
+		{"market_min_quantity_zero", "find_commodity_markets", market(map[string]any{"min_quantity": 0})},
+		{"market_max_age_zero", "find_commodity_markets", market(map[string]any{"max_age_days": 0})},
+		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
+		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
+		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())
 		cs, _ := connectTo(t, srv, p)
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
-				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "find_stations", Arguments: c.args})
+				tool := c.tool
+				if tool == "" {
+					tool = "find_stations"
+				}
+				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: c.args})
 				if err == nil && !res.IsError {
 					t.Errorf("the call was accepted: %s", describe(res))
 				}

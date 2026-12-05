@@ -490,6 +490,10 @@ Two Fable agents at xhigh reviewed the seven plans, as the owner asked. Their fi
 - **Results use the same words as inputs.** A row shows `allegiance: empire`, a ring type `metal_rich`, a signal kind `biological`: the domain's values, which are also what a call passes in. The first draft of the plans showed Spansh's spelling in some of these.
 - **A list in a tool's schema may also be `null`.** That is what the SDK's schema library infers for a Go list, and the plans leave it as it is. If the blind test of the tool descriptions shows it confuses the model, it can be tightened in one place (`toolkit`) in the tuning cycle.
 
+### Found while building milestone 1
+
+- **`find_commodity_markets` defaults `min_quantity` to 1 when buying and 2 when selling.** Spansh writes "no supply" as 0 but "no demand" as 1: a station that exports a commodity lists it with demand 1 (`docs/research/verification/spansh-probes.md`, the `market` row). A default of 1 on the sell side would list exporters as buyers. This is a design detail, decided by Claude; say so if it should be otherwise.
+
 ## Open items
 
 - Choose a licence before the repo is made public.

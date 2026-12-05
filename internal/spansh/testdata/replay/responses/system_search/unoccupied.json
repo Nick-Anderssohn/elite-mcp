@@ -1,0 +1,244 @@
+{
+  "count": 169,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "5068732573097",
+      "id64": 5068732573097,
+      "name": "LHS 3558",
+      "x": -24.8125,
+      "y": 6.78125,
+      "z": -4.4375,
+      "distance": 26.1024311906477,
+      "allegiance": "Independent",
+      "government": "Democracy",
+      "security": "Low",
+      "primary_economy": "High Tech",
+      "secondary_economy": "None",
+      "population": 159203,
+      "body_count": 2,
+      "controlling_minor_faction": "C.O.N.T.R.A.I.L",
+      "controlling_minor_faction_state": "Civil Unrest",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Lockdown",
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.322355,
+          "name": "Blood Brothers from Alrai",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Bust",
+            "Civil Unrest",
+            "Outbreak"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.520958,
+          "name": "C.O.N.T.R.A.I.L",
+          "state": "Civil Unrest"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.156687,
+          "name": "Democrats of LHS 71",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-03T18:13:52Z"
+    },
+    {
+      "id": "9467047388577",
+      "id64": 9467047388577,
+      "name": "BD-17 588",
+      "x": 5.78125,
+      "y": -25.9375,
+      "z": -15.46875,
+      "distance": 30.7483167730365,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 320137,
+      "body_count": 1,
+      "controlling_minor_faction": "Earth Defense Fleet",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.281407,
+          "name": "Aegis of Federal Democrats",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.554774,
+          "name": "Earth Defense Fleet",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.163819,
+          "name": "The Guard of Outer Imperial Colonies",
+          "state": "Expansion"
+        }
+      ],
+      "power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-04T22:13:37Z"
+    },
+    {
+      "id": "6955867312858",
+      "id64": 6955867312858,
+      "name": "Core Sys Sector IR-W c1-25",
+      "x": 16.53125,
+      "y": -13.75,
+      "z": 22.5,
+      "distance": 31.1222545224876,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Service",
+      "secondary_economy": "None",
+      "population": 157614,
+      "body_count": 4,
+      "controlling_minor_faction": "Earth Defense Fleet",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.098901,
+          "name": "Arbor Caelum Internal Defense",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.532468,
+          "name": "Earth Defense Fleet",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.063936,
+          "name": "Lost Legion",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.112887,
+          "name": "Mombaluma Liberty Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.088911,
+          "name": "The Dark Wheel",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.102897,
+          "name": "United Mombaluma Resistance",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-05T00:45:41Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "power_state": {
+        "value": [
+          "Unoccupied"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "19F42FD6-F062-11F1-83FB-B7135646C801",
+  "size": 3
+}

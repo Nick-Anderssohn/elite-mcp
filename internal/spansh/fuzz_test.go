@@ -189,11 +189,60 @@ func FuzzDecodeBodies(f *testing.F) {
 	})
 }
 
+// FuzzDecodeSystems checks that no input makes the system search decoder
+// panic, that a failure is always a contract error, and that a decoded row
+// only ever holds values of the domain's closed sets or none: allegiance,
+// security and Power state. A list Spansh sends empty is no list. It runs
+// decodeSystemSearch, the systems search's decoder, not the name lookup's.
+func FuzzDecodeSystems(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindSystemSearch) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		page, err := decodeSystemSearch(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		if page.Systems == nil {
+			t.Error("rows are nil, not an empty list")
+		}
+		for _, s := range page.Systems {
+			if s.Allegiance != "" && !slices.Contains(search.AllAllegiances(), s.Allegiance) {
+				t.Errorf("allegiance %q", s.Allegiance)
+			}
+			if s.Security != "" && !slices.Contains(search.AllSecurities(), s.Security) {
+				t.Errorf("security %q", s.Security)
+			}
+			if s.PowerState != "" && !slices.Contains(search.AllPowerStates(), s.PowerState) {
+				t.Errorf("Power state %q", s.PowerState)
+			}
+			if s.Powers != nil && len(s.Powers) == 0 {
+				t.Error("Powers is an empty list, not nil")
+			}
+			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 {
+				t.Errorf("omitted counts %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted)
+			}
+			for _, f := range s.Factions {
+				if f.ActiveStates != nil && len(f.ActiveStates) == 0 {
+					t.Errorf("faction %q: active states are an empty list, not nil", f.Name)
+				}
+			}
+		}
+	})
+}
+
 // FuzzDecodeValueList checks that no input makes the value-list decoder
 // panic, for any list this package reads, and that a failure is always a
 // contract error.
 func FuzzDecodeValueList(f *testing.F) {
-	for _, kind := range []string{kindFieldValues, kindBodyFieldValues} {
+	for _, kind := range []string{kindFieldValues, kindBodyFieldValues, kindSystemFieldValues} {
 		for _, s := range seeds(f, replayDir, kind) {
 			for i := range listFields {
 				f.Add(s.data, uint8(i))
@@ -236,12 +285,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		byKind := map[string][]string{}
-		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemLookup, kindErrors} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemLookup,
+			kindSystemSearch, kindSystemFieldValues, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
-		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystemSearch, kindSystemFieldValues} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -275,6 +325,16 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		if !slices.Contains(bodies, "responses/bodies/materials_filter_ignored.json") {
 			t.Error("materials_filter_ignored.json is not a seed")
+		}
+		// So are the system answers no golden request gets.
+		var systems []string
+		for _, s := range seeds(t, replayDir, kindSystemSearch) {
+			systems = append(systems, s.name)
+		}
+		for _, f := range []string{"allegiance_filter_ignored.json", "junk_security.json", "unoccupied.json", "empty_system.json"} {
+			if !slices.Contains(systems, "responses/system_search/"+f) {
+				t.Errorf("%s is not a seed", f)
+			}
 		}
 	})
 	t.Run("AddedFileBecomesSeed", func(t *testing.T) {
@@ -311,6 +371,10 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindBodyFieldValues
 	case r.Path == systemLookupPath:
 		return kindSystemLookup
+	case r.Path == systemSearchPath:
+		return kindSystemSearch
+	case strings.HasPrefix(r.Path, systemFieldValuesPath):
+		return kindSystemFieldValues
 	default:
 		return "unknown"
 	}

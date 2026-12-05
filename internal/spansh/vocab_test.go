@@ -183,6 +183,10 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			search.VocabMaterial:    fieldMaterials,
 			search.VocabRingHotspot: fieldRingSignals,
 			search.VocabBodySubtype: fieldSubtype,
+			// Power names come from controlling_power, and faction states
+			// from the state key of minor_faction_presences.
+			search.VocabPower:        fieldControllingPower,
+			search.VocabFactionState: fieldFactionStates,
 		}
 		for v, field := range want {
 			if got := vocabFields[v]; got != field {
@@ -191,6 +195,32 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 		if len(vocabFields) != len(want) {
 			t.Errorf("the table maps %d vocabularies; the domain has %d", len(vocabFields), len(want))
+		}
+	})
+	t.Run("Allegiance", func(t *testing.T) {
+		namesMapped(t, search.AllAllegiances(), allegianceNames, recordedList(t, fieldAllegiance))
+		for name, a := range allegiancesByName {
+			if allegianceNames[a] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, a, allegianceNames[a])
+			}
+		}
+	})
+	t.Run("Security", func(t *testing.T) {
+		// The recorded list also holds junk values; they are not mapped (see
+		// TestJunkSecurityValuesAreNeverSent).
+		namesMapped(t, search.AllSecurities(), securityNames, recordedList(t, fieldSecurity))
+		for name, s := range securitiesByName {
+			if securityNames[s] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, securityNames[s])
+			}
+		}
+	})
+	t.Run("PowerState", func(t *testing.T) {
+		namesMapped(t, search.AllPowerStates(), powerStateNames, recordedList(t, fieldPowerState))
+		for name, s := range powerStatesByName {
+			if powerStateNames[s] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, powerStateNames[s])
+			}
 		}
 	})
 	t.Run("BodySignal", func(t *testing.T) {

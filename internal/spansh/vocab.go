@@ -92,7 +92,7 @@ func (r sortRule) key(commodity string) sortKey {
 
 // nearestFirst is the sort by distance from the reference system, nearest
 // first: every distance sort of a station search, and the one sort of a body
-// search.
+// search and of a system search.
 var nearestFirst = sortRule{field: "distance", direction: "asc"}
 
 // sortRules maps each sort choice the domain allows to Spansh's sort. It is
@@ -149,16 +149,52 @@ var ringTypeNames = map[search.RingType]string{
 	search.RingRocky:     "Rocky",
 }
 
+// allegianceNames is each allegiance's name in Spansh's systems allegiance
+// list.
+var allegianceNames = map[search.Allegiance]string{
+	search.AllegianceAlliance:         "Alliance",
+	search.AllegianceEmpire:           "Empire",
+	search.AllegianceFederation:       "Federation",
+	search.AllegianceIndependent:      "Independent",
+	search.AllegiancePilotsFederation: "Pilots Federation",
+	search.AllegianceThargoid:         "Thargoid",
+	search.AllegianceGuardian:         "Guardian",
+}
+
+// securityNames is each security level's name in Spansh's systems security
+// list. That list also holds junk values, raw game text keys such as
+// $GALAXY_MAP_SECURITY_low_criminal;, each on a system or two: two when the
+// research was done, one when the list was recorded. They are not mapped, so
+// they are never sent, and a row holding one decodes with no security.
+var securityNames = map[search.Security]string{
+	search.SecurityAnarchy: "Anarchy",
+	search.SecurityLow:     "Low",
+	search.SecurityMedium:  "Medium",
+	search.SecurityHigh:    "High",
+}
+
+// powerStateNames is each Powerplay state's name in Spansh's systems
+// power_state list.
+var powerStateNames = map[search.PowerState]string{
+	search.PowerStateExploited:  "Exploited",
+	search.PowerStateFortified:  "Fortified",
+	search.PowerStateStronghold: "Stronghold",
+	search.PowerStateUnoccupied: "Unoccupied",
+}
+
 // vocabFields is the value list that holds each open vocabulary's names.
 // Hotspot minerals come from ring_signals, not from signals, which also
-// holds the surface signal kinds.
+// holds the surface signal kinds. Power names come from controlling_power,
+// and faction states from the states of minor_faction_presences.
 var vocabFields = map[search.OpenVocabulary]listField{
-	search.VocabCommodity:   fieldMarket,
-	search.VocabShip:        fieldShips,
-	search.VocabModule:      fieldModules,
-	search.VocabMaterial:    fieldMaterials,
-	search.VocabRingHotspot: fieldRingSignals,
-	search.VocabBodySubtype: fieldSubtype,
+	search.VocabCommodity:    fieldMarket,
+	search.VocabShip:         fieldShips,
+	search.VocabModule:       fieldModules,
+	search.VocabMaterial:     fieldMaterials,
+	search.VocabRingHotspot:  fieldRingSignals,
+	search.VocabBodySubtype:  fieldSubtype,
+	search.VocabPower:        fieldControllingPower,
+	search.VocabFactionState: fieldFactionStates,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -205,4 +241,8 @@ var (
 	ratingsByName   = reverse(ratingNames)
 	signalsByName   = reverse(signalNames)
 	ringTypesByName = reverse(ringTypeNames)
+
+	allegiancesByName = reverse(allegianceNames)
+	securitiesByName  = reverse(securityNames)
+	powerStatesByName = reverse(powerStateNames)
 )

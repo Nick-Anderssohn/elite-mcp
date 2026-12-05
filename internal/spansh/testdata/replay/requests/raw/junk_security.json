@@ -1,0 +1,19 @@
+{
+  "filters": {
+    "security": {
+      "value": [
+        "$GALAXY_MAP_SECURITY_low_criminal;"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

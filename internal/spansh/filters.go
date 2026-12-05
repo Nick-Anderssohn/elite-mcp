@@ -244,6 +244,36 @@ func (e ringEntry) MarshalJSON() ([]byte, error) {
 	}{nonNil(e.types)})
 }
 
+// factionEntry is the one entry of the minor_faction_presences filter:
+// {"state": {"value": [...]}}. A system matches when one of its factions is
+// in any of the entry's states. Two entries would each be met by a faction
+// of their own, possibly a different one, which is not "any of these
+// states", so the filter never has more than one.
+type factionEntry struct{ states groupFilter }
+
+// factionInAnyState builds the minor_faction_presences filter: one entry
+// holding every state, so a system with a faction in any of them matches.
+func factionInAnyState(states ...string) []factionEntry {
+	return []factionEntry{{states: groupFilter{values: append([]string{}, states...)}}}
+}
+
+func (e factionEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		State groupFilter `json:"state"`
+	}{e.states})
+}
+
+// populationCeiling is the top of the population range: more people than
+// any system holds, so a range up to it has no upper limit in practice.
+const populationCeiling = 1000000000000
+
+// populationAtLeast builds the population filter: at least min people. A
+// minimum above populationCeiling is also the range's top, so the range is
+// never inverted: it asks for exactly that many people, which no system has.
+func populationAtLeast(min int64) *rangeFilter[float64] {
+	return between(float64(min), max(float64(min), populationCeiling))
+}
+
 // sortKey is one sort key, in one of two shapes. By a field:
 // {"<field>": {"direction": "asc"}}. By a field of one commodity's market
 // entry, such as its price:
@@ -331,6 +361,29 @@ type bodySearch struct {
 	Size            int         `json:"size"`
 	Page            int         `json:"page"`
 	ReferenceSystem string      `json:"reference_system"`
+}
+
+// systemFilters is the filters object of a system search. Each field is one
+// row of the system filter table and can only hold the filter its builder
+// makes. A nil filter is left out.
+type systemFilters struct {
+	Distance              *distanceFilter       `json:"distance,omitempty"`
+	Allegiance            *groupFilter          `json:"allegiance,omitempty"`
+	Security              *groupFilter          `json:"security,omitempty"`
+	MinorFactionPresences []factionEntry        `json:"minor_faction_presences,omitempty"`
+	ControllingPower      *groupFilter          `json:"controlling_power,omitempty"`
+	PowerState            *groupFilter          `json:"power_state,omitempty"`
+	Population            *rangeFilter[float64] `json:"population,omitempty"`
+}
+
+// systemSearch is the body of a system search request. Its envelope is the
+// station search's.
+type systemSearch struct {
+	Filters         systemFilters `json:"filters"`
+	Sort            []sortKey     `json:"sort"`
+	Size            int           `json:"size"`
+	Page            int           `json:"page"`
+	ReferenceSystem string        `json:"reference_system"`
 }
 
 // nonNil returns s, or an empty slice when s is nil, so it is written as []

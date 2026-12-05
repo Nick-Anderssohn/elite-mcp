@@ -353,6 +353,103 @@ func (r bodyRow) body() search.Body {
 	return b
 }
 
+// systemSearchResponse is the answer to a system search.
+type systemSearchResponse struct {
+	Count   int         `json:"count"`
+	Results []systemRow `json:"results"` // missing or empty when nothing matched
+}
+
+// systemRow is one system in a system search's answer. A field Spansh has no
+// value for is a missing key, never null, and decodes as a zero value: an
+// empty system has no allegiance, government, security, economy or factions,
+// and a system without Powerplay has none of the six Powerplay keys.
+//
+// Each record also embeds the system's bodies and stations, tens of
+// kilobytes of it. They are not declared here, so they are never decoded.
+type systemRow struct {
+	ID64                      uint64       `json:"id64"`
+	Name                      string       `json:"name"`
+	Distance                  float64      `json:"distance"` // light years from the reference system
+	Allegiance                string       `json:"allegiance"`
+	Government                string       `json:"government"`
+	Security                  string       `json:"security"`
+	PrimaryEconomy            string       `json:"primary_economy"`
+	Population                int64        `json:"population"`
+	ControllingMinorFaction   string       `json:"controlling_minor_faction"`
+	MinorFactionPresences     []factionRow `json:"minor_faction_presences"`
+	ControllingPower          string       `json:"controlling_power"`
+	Power                     []string     `json:"power"` // every Power present in the system
+	PowerState                string       `json:"power_state"`
+	PowerStateControlProgress float64      `json:"power_state_control_progress"` // a fraction of 1
+	PowerStateReinforcement   int64        `json:"power_state_reinforcement"`
+	PowerStateUndermining     int64        `json:"power_state_undermining"`
+	UpdatedAt                 time.Time    `json:"updated_at"`
+}
+
+// factionRow is one minor faction of a system. Its active states are
+// missing when it has none. Its pending and recovering states are not read.
+type factionRow struct {
+	Name         string   `json:"name"`
+	State        string   `json:"state"` // the faction's main state
+	ActiveStates []string `json:"active_states"`
+	Influence    float64  `json:"influence"` // a fraction of 1
+}
+
+// decodeSystemSearch decodes a system search's answer into a page holding
+// the rows, Total and TotalIsCapped. Each row holds every faction and every
+// Power the answer lists; an allegiance, security level or Power state the
+// domain does not know, such as the junk security values, decodes as empty.
+// An answer that does not decode is a *search.SourceContractError.
+func decodeSystemSearch(data []byte) (search.SystemPage, error) {
+	var resp systemSearchResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return search.SystemPage{}, contractError("the system search answer does not decode", err)
+	}
+	page := search.SystemPage{
+		Total:         resp.Count,
+		TotalIsCapped: resp.Count >= countCap,
+		Systems:       make([]search.SystemInfo, 0, len(resp.Results)),
+	}
+	for _, r := range resp.Results {
+		page.Systems = append(page.Systems, r.system())
+	}
+	return page, nil
+}
+
+// system converts a row into the domain's SystemInfo.
+func (r systemRow) system() search.SystemInfo {
+	s := search.SystemInfo{
+		ID:                   r.ID64,
+		Name:                 r.Name,
+		DistanceLY:           r.Distance,
+		Allegiance:           allegiancesByName[r.Allegiance],
+		Government:           r.Government,
+		Security:             securitiesByName[r.Security],
+		PrimaryEconomy:       r.PrimaryEconomy,
+		Population:           r.Population,
+		ControllingFaction:   r.ControllingMinorFaction,
+		ControllingPower:     r.ControllingPower,
+		PowerState:           powerStatesByName[r.PowerState],
+		PowerControlProgress: r.PowerStateControlProgress,
+		PowerReinforcement:   r.PowerStateReinforcement,
+		PowerUndermining:     r.PowerStateUndermining,
+		UpdatedAt:            r.UpdatedAt,
+	}
+	// An empty list is no list: the domain reads nil and empty alike, and
+	// tests compare rows whole.
+	if len(r.Power) > 0 {
+		s.Powers = r.Power
+	}
+	for _, f := range r.MinorFactionPresences {
+		p := search.FactionPresence{Name: f.Name, State: f.State, Influence: f.Influence}
+		if len(f.ActiveStates) > 0 {
+			p.ActiveStates = f.ActiveStates
+		}
+		s.Factions = append(s.Factions, p)
+	}
+	return s
+}
+
 // valueListAnswer is the answer to a value list request. Its values are a
 // list in a simple list, such as type's: {"min_max": {...}, "values": [...]};
 // and an object of lists in a combined one, such as the modules list:

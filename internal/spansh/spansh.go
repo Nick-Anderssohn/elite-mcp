@@ -29,20 +29,24 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 )
 
-// The paths of the requests this package makes, below the base URL.
+// The paths of the requests this package makes, below the base URL. Each
+// kind of search has its own value lists, under its own path.
 const (
-	systemsPath       = "/api/search/systems"         // GET ?q=<name>
-	fieldValuesPath   = "/api/stations/field_values/" // GET <field>
-	stationSearchPath = "/api/stations/search"        // POST
+	systemsPath            = "/api/search/systems"         // GET ?q=<name>
+	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
+	stationSearchPath      = "/api/stations/search"        // POST
+	bodyFieldValuesPath    = "/api/bodies/field_values/"   // GET <field>
+	bodySearchPath         = "/api/bodies/search"          // POST
 )
 
-// listField is one list of values Spansh keeps for a station field, which
-// this package checks values against before it writes them into a request.
-// The list is fetched from fieldValuesPath+name. A simple list holds its
+// listField is one list of values Spansh keeps for a field of one kind of
+// search, which this package checks values against before it writes them
+// into a request. The list is fetched from dir+name. A simple list holds its
 // values as {"values": [...]}. A combined list holds one list per key, as
 // {"values": {"name": [...], "class": [...]}}, and key says which of them
 // this is.
 type listField struct {
+	dir     string // the path of the search kind's value lists, such as stationFieldValuesPath
 	name    string // the field, as in the value list's path and in a filter
 	key     string // in a combined list, the key of these values; "" for a simple list
 	numbers bool   // the values are whole numbers, kept as their decimal text
@@ -50,15 +54,26 @@ type listField struct {
 
 // The value lists a station search needs.
 var (
-	fieldType             = listField{name: "type"}
-	fieldServices         = listField{name: "services", key: "name"}
-	fieldMaterialTrader   = listField{name: "material_trader"}
-	fieldTechnologyBroker = listField{name: "technology_broker"}
-	fieldMarket           = listField{name: "market"}               // the commodity names
-	fieldShips            = listField{name: "ships", key: "name"}   // the ship names
-	fieldModules          = listField{name: "modules", key: "name"} // the module names
-	fieldModuleClass      = listField{name: "modules", key: "class", numbers: true}
-	fieldModuleRating     = listField{name: "modules", key: "rating"}
+	fieldType             = listField{dir: stationFieldValuesPath, name: "type"}
+	fieldServices         = listField{dir: stationFieldValuesPath, name: "services", key: "name"}
+	fieldMaterialTrader   = listField{dir: stationFieldValuesPath, name: "material_trader"}
+	fieldTechnologyBroker = listField{dir: stationFieldValuesPath, name: "technology_broker"}
+	fieldMarket           = listField{dir: stationFieldValuesPath, name: "market"}               // the commodity names
+	fieldShips            = listField{dir: stationFieldValuesPath, name: "ships", key: "name"}   // the ship names
+	fieldModules          = listField{dir: stationFieldValuesPath, name: "modules", key: "name"} // the module names
+	fieldModuleClass      = listField{dir: stationFieldValuesPath, name: "modules", key: "class", numbers: true}
+	fieldModuleRating     = listField{dir: stationFieldValuesPath, name: "modules", key: "rating"}
+)
+
+// The value lists a body search needs. Spansh's signals list holds the
+// surface signal kinds and also every ring hotspot mineral; ring_signals
+// holds the hotspot minerals alone, and is the one their names come from.
+var (
+	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}    // the raw material names
+	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}      // the surface signal kinds
+	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"} // the hotspot minerals
+	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}        // the ring types
+	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
 )
 
 // listFields is every value list this package reads. The lists that share a
@@ -66,13 +81,18 @@ var (
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
+	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype,
 }
+
+// path is where the list is fetched from, below the base URL. It is also
+// the key the list is kept under.
+func (f listField) path() string { return f.dir + f.name }
 
 // fieldsAt returns the value lists of listFields fetched from path.
 func fieldsAt(path string) []listField {
 	var out []listField
 	for _, f := range listFields {
-		if f.name == path {
+		if f.path() == path {
 			out = append(out, f)
 		}
 	}
@@ -152,6 +172,91 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 		return search.StationPage{}, failure("the station search", err)
 	}
 	return decodeStations(raw, selectionOf(q))
+}
+
+// Bodies runs a body search. q must be normalised, with its reference system
+// resolved to the canonical name and its materials, hotspot minerals and
+// subtypes resolved to Spansh's own spellings. Before anything is sent,
+// every value the request would carry is checked against Spansh's list for
+// its field; a mapped value missing from its list is a
+// *search.SourceContractError and no search is sent. The rows hold every
+// material, ring and ring hotspot Spansh lists, with signal kinds and ring
+// types as the domain's values.
+func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	body, err := c.bodySearch(ctx, q)
+	if err != nil {
+		return search.BodyPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
+		return search.BodyPage{}, failure("the body search", err)
+	}
+	return decodeBodies(raw)
+}
+
+// bodySearch builds the request for q. This is the one place the body filter
+// table is applied. A value the service resolves that is not in Spansh's
+// list, and a minimum count below 1, are the caller's bugs, not contract
+// errors: neither can come from search.Service.
+func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch, error) {
+	var f bodyFilters
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if q.Landable != nil {
+		f.IsLandable = flagIs(*q.Landable)
+	}
+	if len(q.Subtypes) > 0 {
+		if err := c.resolved(ctx, fieldSubtype, q.Subtypes...); err != nil {
+			return bodySearch{}, err
+		}
+		f.Subtype = anyOf(q.Subtypes...)
+	}
+	for _, m := range q.Materials {
+		if err := c.resolved(ctx, fieldMaterials, m.Name); err != nil {
+			return bodySearch{}, err
+		}
+		f.Materials = append(f.Materials, shareAtLeast(m.Name, m.MinPercent))
+	}
+	for _, s := range q.Signals {
+		names, err := mapped(ctx, c, fieldSignals, []search.BodySignal{s.Kind}, signalNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(s.MinCount, names[0]+" signals"); err != nil {
+			return bodySearch{}, err
+		}
+		f.Signals = append(f.Signals, countAtLeast(names[0], s.MinCount))
+	}
+	for _, h := range q.Hotspots {
+		if err := c.resolved(ctx, fieldRingSignals, h.Mineral); err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(h.MinCount, h.Mineral+" hotspots"); err != nil {
+			return bodySearch{}, err
+		}
+		f.RingSignals = append(f.RingSignals, countAtLeast(h.Mineral, h.MinCount))
+	}
+	if len(q.RingTypes) > 0 {
+		names, err := mapped(ctx, c, fieldRings, q.RingTypes, ringTypeNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		f.Rings = ringOfAnyType(names...)
+	}
+	if q.MaxGravityG > 0 {
+		f.Gravity = between(0, q.MaxGravityG)
+	}
+	if q.MaxArrivalLS > 0 {
+		f.DistanceToArrival = between(0, q.MaxArrivalLS)
+	}
+	return bodySearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
 }
 
 // stationSearch builds the request for q. This is the one place the filter
@@ -314,6 +419,15 @@ func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]mo
 	return entries, updatedWithin(window), nil
 }
 
+// atLeastOne refuses a minimum count below 1, which would admit bodies with
+// none of what a filter asks for. Normalize never gives one.
+func atLeastOne(min int, of string) error {
+	if min < 1 {
+		return fmt.Errorf("spansh: a minimum of %d %s would admit bodies with none; was the query normalised?", min, of)
+	}
+	return nil
+}
+
 // resolved checks that each of names, an open name the service resolved, is
 // in Spansh's list for field. One that is not did not come through Names:
 // the caller's bug, so not a contract error.
@@ -401,12 +515,12 @@ func missingValue(field listField, value string) error {
 // module names, classes and ratings come from one request, and a broken
 // answer for any of them is not kept.
 func (c *Client) list(ctx context.Context, field listField) ([]string, error) {
-	lists, err := c.lists.get(ctx, field.name, func(ctx context.Context) (map[listField][]string, error) {
+	lists, err := c.lists.get(ctx, field.path(), func(ctx context.Context) (map[listField][]string, error) {
 		var raw json.RawMessage
-		if err := c.http.GetJSON(ctx, c.base+fieldValuesPath+field.name, &raw); err != nil {
+		if err := c.http.GetJSON(ctx, c.base+field.path(), &raw); err != nil {
 			return nil, err
 		}
-		return decodeValueLists(raw, fieldsAt(field.name))
+		return decodeValueLists(raw, fieldsAt(field.path()))
 	})
 	if err != nil {
 		return nil, failure("the "+field.name+" value list", err)

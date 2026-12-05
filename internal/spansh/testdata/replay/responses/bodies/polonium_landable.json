@@ -1,0 +1,244 @@
+{
+  "count": 4,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 180145163803298155,
+      "id": "180145163803298155",
+      "body_id": 5,
+      "name": "Alpha Centauri B 1",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4575.52333,
+      "is_landable": true,
+      "gravity": 1.47252513510758,
+      "materials": [
+        {
+          "name": "Chromium",
+          "share": 15.833184
+        },
+        {
+          "name": "Iron",
+          "share": 35.205727
+        },
+        {
+          "name": "Manganese",
+          "share": 14.539605
+        },
+        {
+          "name": "Nickel",
+          "share": 26.628136
+        },
+        {
+          "name": "Polonium",
+          "share": 1.018313
+        },
+        {
+          "name": "Selenium",
+          "share": 2.487571
+        },
+        {
+          "name": "Tin",
+          "share": 2.354314
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.933148
+        }
+      ],
+      "signal_count": 34,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 15,
+          "name": "Human"
+        },
+        {
+          "count": 1,
+          "name": "Other"
+        }
+      ],
+      "signals_updated_at": "2026-12-02T04:22:53Z",
+      "updated_at": "2026-12-04T18:56:40Z"
+    },
+    {
+      "id64": 468376227149777259,
+      "id": "468376227149777259",
+      "body_id": 13,
+      "name": "36 Ophiuchi B 1",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "36 Ophiuchi",
+      "system_id64": 1865903245675,
+      "distance": 19.3374131381372,
+      "distance_to_arrival": 98.940902,
+      "is_landable": true,
+      "gravity": 0.846409197511981,
+      "materials": [
+        {
+          "name": "Iron",
+          "share": 37.412609
+        },
+        {
+          "name": "Manganese",
+          "share": 15.451026
+        },
+        {
+          "name": "Molybdenum",
+          "share": 2.443022
+        },
+        {
+          "name": "Nickel",
+          "share": 28.297329
+        },
+        {
+          "name": "Niobium",
+          "share": 2.556952
+        },
+        {
+          "name": "Polonium",
+          "share": 1.067168
+        },
+        {
+          "name": "Selenium",
+          "share": 2.604551
+        },
+        {
+          "name": "Zinc",
+          "share": 10.167347
+        }
+      ],
+      "signal_count": 22,
+      "signals": [
+        {
+          "count": 21,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-11-15T13:44:20Z",
+      "updated_at": "2026-11-28T10:01:55Z"
+    },
+    {
+      "id64": 468378494892509547,
+      "id": "468378494892509547",
+      "body_id": 13,
+      "name": "Xi Ursae Majoris B 1",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Xi Ursae Majoris",
+      "system_id64": 4133645977963,
+      "distance": 28.9806980484425,
+      "distance_to_arrival": 1647.996574,
+      "is_landable": true,
+      "gravity": 1.20685438972163,
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.780341
+        },
+        {
+          "name": "Chromium",
+          "share": 16.866842
+        },
+        {
+          "name": "Iron",
+          "share": 37.504108
+        },
+        {
+          "name": "Mercury",
+          "share": 1.637743
+        },
+        {
+          "name": "Nickel",
+          "share": 28.366533
+        },
+        {
+          "name": "Niobium",
+          "share": 2.563205
+        },
+        {
+          "name": "Polonium",
+          "share": 1.089019
+        },
+        {
+          "name": "Zinc",
+          "share": 10.192212
+        }
+      ],
+      "signal_count": 5,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 3,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-08-05T20:26:49Z",
+      "updated_at": "2026-12-03T17:08:05Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      },
+      "materials": [
+        {
+          "comparison": "<=>",
+          "name": "Polonium",
+          "share": [
+            1,
+            100
+          ]
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "FA47B8E0-F02C-11F1-812A-B091606A9158",
+  "size": 3
+}

@@ -3,6 +3,8 @@ package spansh
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 )
 
 // Spansh ignores a filter whose shape it does not understand and answers 200
@@ -182,6 +184,66 @@ func (e marketEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[string]any{"name": e.commodity, string(e.field): e.quantity})
 }
 
+// measure is the part of a named range that holds its range: a material's
+// share of a body's surface, or a count of signals or hotspots.
+type measure string
+
+// The measures of a named range.
+const (
+	measureShare measure = "share" // percent of the surface
+	measureCount measure = "count" // signals, or hotspots in one ring
+)
+
+// countCeiling is the top of every count range: more signals or hotspots
+// than any body has, so a range up to it has no upper limit in practice.
+const countCeiling = 1000000
+
+// namedRange is one entry of the materials, signals or ring_signals filter:
+// {"name": "<name>", "comparison": "<=>", "share": [min, max]}, or the same
+// with "count". Its range follows the one range rule: it always carries its
+// comparison. Two entries in one list must both match.
+type namedRange struct {
+	name     string
+	measure  measure
+	min, max float64
+}
+
+// shareAtLeast builds a materials-filter entry: a body's surface must hold
+// at least min percent of the material name.
+func shareAtLeast(name string, min float64) namedRange {
+	return namedRange{name: name, measure: measureShare, min: min, max: search.MaxMaterialPercent}
+}
+
+// countAtLeast builds a signals or ring_signals entry: at least min of the
+// signal or hotspot name.
+func countAtLeast(name string, min int) namedRange {
+	return namedRange{name: name, measure: measureCount, min: float64(min), max: countCeiling}
+}
+
+func (e namedRange) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"name":            e.name,
+		"comparison":      rangeComparison,
+		string(e.measure): [2]float64{e.min, e.max},
+	})
+}
+
+// ringEntry is the one entry of the rings filter: {"type": [...]}. Its types
+// are a bare list, and a body matches with a ring of any of them.
+type ringEntry struct{ types []string }
+
+// ringOfAnyType builds the rings filter: one entry holding every type, so a
+// body with a ring of any of them matches.
+func ringOfAnyType(types ...string) []ringEntry {
+	return []ringEntry{{types: append([]string{}, types...)}}
+}
+
+func (e ringEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Type []string `json:"type"`
+	}{nonNil(e.types)})
+}
+
 // sortKey is one sort key, in one of two shapes. By a field:
 // {"<field>": {"direction": "asc"}}. By a field of one commodity's market
 // entry, such as its price:
@@ -244,6 +306,31 @@ type stationSearch struct {
 	Size            int            `json:"size"`
 	Page            int            `json:"page"`
 	ReferenceSystem string         `json:"reference_system"`
+}
+
+// bodyFilters is the filters object of a body search. Each field is one row
+// of the body filter table and can only hold the filter its builder makes. A
+// nil filter is left out.
+type bodyFilters struct {
+	Distance          *distanceFilter       `json:"distance,omitempty"`
+	IsLandable        *boolFilter           `json:"is_landable,omitempty"`
+	Subtype           *groupFilter          `json:"subtype,omitempty"`
+	Materials         []namedRange          `json:"materials,omitempty"`
+	Signals           []namedRange          `json:"signals,omitempty"`
+	RingSignals       []namedRange          `json:"ring_signals,omitempty"`
+	Rings             []ringEntry           `json:"rings,omitempty"`
+	Gravity           *rangeFilter[float64] `json:"gravity,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+}
+
+// bodySearch is the body of a body search request. Its envelope is the
+// station search's.
+type bodySearch struct {
+	Filters         bodyFilters `json:"filters"`
+	Sort            []sortKey   `json:"sort"`
+	Size            int         `json:"size"`
+	Page            int         `json:"page"`
+	ReferenceSystem string      `json:"reference_system"`
 }
 
 // nonNil returns s, or an empty slice when s is nil, so it is written as []

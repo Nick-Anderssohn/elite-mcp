@@ -24,6 +24,14 @@ type Source interface {
 	// for, and the module offers that match one of its filters.
 	// ModuleFilter.Matches is the rule.
 	Stations(ctx context.Context, q StationQuery) (StationPage, error)
+	// Bodies runs a normalised body query whose ReferenceSystem is the
+	// canonical name and whose open names are the source's own spellings. It
+	// returns the rows, nearest first, with Total and TotalIsCapped; Service
+	// fills in Reference, Page and Limit. A row holds every material, ring
+	// and ring hotspot the source lists for the body, and every surface
+	// signal of a kind the domain knows, with signal kinds and ring types as
+	// the domain's values.
+	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Names returns every name in the source's list for v, in the source's
 	// own spelling. The caller may change the slice.
 	Names(ctx context.Context, v OpenVocabulary) ([]string, error)
@@ -88,6 +96,188 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	// Offers are trimmed only after every one of them passed verification.
 	p.Stations = n.trimOffers(p.Stations)
 	return p, nil
+}
+
+// Bodies runs a body search: it normalises q, resolves the reference system
+// to its canonical name, resolves every open name to the source's own
+// spelling, runs the search through the source, verifies the result, and
+// trims each row's materials and rings to what q asked about (see
+// trimBodies). Rows reach the caller only when they pass verification; on
+// any error the page is empty.
+func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return BodyPage{}, err
+	}
+	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	if err != nil {
+		return BodyPage{}, err
+	}
+	n.ReferenceSystem = ref.Name
+
+	if err := s.resolveBodyNames(ctx, &n); err != nil {
+		return BodyPage{}, err
+	}
+
+	p, err := s.src.Bodies(ctx, n)
+	if err != nil {
+		return BodyPage{}, err
+	}
+	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
+	if err := VerifyBodies(n, p); err != nil {
+		return BodyPage{}, err
+	}
+	// Rows are trimmed only after the whole of every row passed verification.
+	p.Bodies = n.trimBodies(p.Bodies)
+	return p, nil
+}
+
+// resolveBodyNames replaces every open name in n, a normalised body query,
+// with the source's own spelling: each material, each hotspot mineral and
+// each subtype, in that order, fetching each list only when n uses it.
+// Normalize gave n its own slices, so writing into them changes nothing of
+// the caller's. Two names that resolve to one are then asked for once,
+// keeping the larger minimum.
+func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
+	if len(n.Materials) > 0 {
+		given := make([]string, len(n.Materials))
+		for i, m := range n.Materials {
+			given[i] = m.Name
+		}
+		names, err := s.resolveNames(ctx, VocabMaterial, given)
+		if err != nil {
+			return err
+		}
+		for i := range n.Materials {
+			n.Materials[i].Name = names[i]
+		}
+		n.Materials = mergeMaterials(n.Materials)
+	}
+	if len(n.Hotspots) > 0 {
+		given := make([]string, len(n.Hotspots))
+		for i, h := range n.Hotspots {
+			given[i] = h.Mineral
+		}
+		names, err := s.resolveNames(ctx, VocabRingHotspot, given)
+		if err != nil {
+			return err
+		}
+		for i := range n.Hotspots {
+			n.Hotspots[i].Mineral = names[i]
+		}
+		n.Hotspots = mergeHotspots(n.Hotspots)
+	}
+	if len(n.Subtypes) > 0 {
+		names, err := s.resolveNames(ctx, VocabBodySubtype, n.Subtypes)
+		if err != nil {
+			return err
+		}
+		n.Subtypes = nil
+		for _, name := range names {
+			if !slices.Contains(n.Subtypes, name) {
+				n.Subtypes = append(n.Subtypes, name)
+			}
+		}
+	}
+	return nil
+}
+
+// trimBodies returns rows with each row cut to what q asked about: its
+// shares of the materials q asked for, and the rings keptRings chooses. rows
+// have passed verification. The rows are copied; the source's are not
+// changed.
+func (q BodyQuery) trimBodies(rows []Body) []Body {
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Materials = q.keptMaterials(out[i].Materials)
+		out[i].Rings, out[i].RingsOmitted = q.keptRings(out[i].Rings)
+	}
+	return out
+}
+
+// keptMaterials returns the shares of the materials q asked for, each once,
+// in the order of shares, in a new slice; nil when q asked for none.
+func (q BodyQuery) keptMaterials(shares []MaterialShare) []MaterialShare {
+	var kept []MaterialShare
+	for _, m := range shares {
+		asked := slices.ContainsFunc(q.Materials, func(f MaterialFilter) bool { return f.Name == m.Name })
+		listed := slices.ContainsFunc(kept, func(k MaterialShare) bool { return k.Name == m.Name })
+		if asked && !listed {
+			kept = append(kept, m)
+		}
+	}
+	return kept
+}
+
+// keptRings returns at most MaxRings of rings, and how many answering rings
+// it left out. Only rings that answer q are kept: a ring of a type q asked
+// for, or one with a hotspot of a mineral q asked for. Each kept ring holds
+// only the hotspots of the minerals q asked for. Kept first is, for each
+// hotspot filter in q's order, the ring with the most hotspots of its
+// mineral; then, when no ring kept so far is of a type q asked for, the
+// first that is; then the rest in the source's order. The kept rings stay in
+// the source's order. It returns nil when q asked about neither ring types
+// nor hotspots.
+func (q BodyQuery) keptRings(rings []Ring) ([]Ring, int) {
+	if len(q.RingTypes) == 0 && len(q.Hotspots) == 0 {
+		return nil, 0
+	}
+	var answering []Ring
+	for _, r := range rings {
+		c := Ring{Name: r.Name, Type: r.Type, Hotspots: q.askedHotspots(r.Hotspots)}
+		if slices.Contains(q.RingTypes, r.Type) || len(c.Hotspots) > 0 {
+			answering = append(answering, c)
+		}
+	}
+
+	keep := make([]bool, len(answering))
+	kept := 0
+	take := func(i int) {
+		if i >= 0 && !keep[i] && kept < MaxRings {
+			keep[i] = true
+			kept++
+		}
+	}
+	for _, h := range q.Hotspots {
+		best, most := -1, 0
+		for i, r := range answering {
+			if c := r.hotspots(h.Mineral); c > most {
+				best, most = i, c
+			}
+		}
+		take(best)
+	}
+	ofAskedType := func(r Ring) bool { return slices.Contains(q.RingTypes, r.Type) }
+	if len(q.RingTypes) > 0 && !slices.ContainsFunc(keptOf(answering, keep), ofAskedType) {
+		take(slices.IndexFunc(answering, ofAskedType))
+	}
+	for i := range answering {
+		take(i)
+	}
+	return keptOf(answering, keep), len(answering) - kept
+}
+
+// keptOf returns the rings whose keep flag is set, in order; nil for none.
+func keptOf(rings []Ring, keep []bool) []Ring {
+	var out []Ring
+	for i, r := range rings {
+		if keep[i] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// askedHotspots returns the hotspots of the minerals q asked for, in the
+// order of hotspots, in a new slice; nil for none.
+func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
+	var out []HotspotCount
+	for _, h := range hotspots {
+		if slices.ContainsFunc(q.Hotspots, func(f HotspotFilter) bool { return f.Mineral == h.Mineral }) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // resolveOpenNames replaces every open name in n, a normalised query, with

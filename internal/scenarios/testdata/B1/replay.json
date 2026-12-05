@@ -1,0 +1,35 @@
+{
+  "recorded_at": "2026-12-05T03:31:00Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 03:31 UTC on 2026-12-05, by sending the body search the program builds for scenario B1, then trimmed by hand: the body search keeps all four of its rows, and each row keeps only the fields the adapter reads plus a few it does not (id, body_id, system_id64, signal_count, signals_updated_at, and each ring's other keys); the rest, including the stations a row embeds, is removed. responses/systems.json is a copy of scenario S1's system lookup for Sol, and responses/materials.json a copy of the whole bodies value list recorded at 03:09 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/body_field_values; neither changes from day to day. No body name in these rows was chosen by a player. requests/bodies.json is the body the program sends. A body search has no freshness window, so no timestamp is read against the clock. recorded_at is when the body search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [
+        {
+          "file": "responses/systems.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/materials",
+      "answers": [
+        {
+          "file": "responses/materials.json"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [
+        {
+          "file": "responses/bodies.json"
+        }
+      ]
+    }
+  ]
+}

@@ -18,14 +18,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// fakeSearcher records the queries it is given and answers with page or err.
-// Like search.Service, it normalises a query first and returns the domain's
-// error for one that is invalid.
+// fakeSearcher records the queries it is given and answers with page or
+// bodyPage, or err. Like search.Service, it normalises a query first and
+// returns the domain's error for one that is invalid.
 type fakeSearcher struct {
-	mu      sync.Mutex
-	queries []search.StationQuery
-	page    search.StationPage
-	err     error
+	mu          sync.Mutex
+	queries     []search.StationQuery
+	page        search.StationPage
+	bodyQueries []search.BodyQuery
+	bodyPage    search.BodyPage
+	err         error
 }
 
 func (f *fakeSearcher) Stations(_ context.Context, q search.StationQuery) (search.StationPage, error) {
@@ -39,6 +41,31 @@ func (f *fakeSearcher) Stations(_ context.Context, q search.StationQuery) (searc
 		return search.StationPage{}, f.err
 	}
 	return f.page, nil
+}
+
+func (f *fakeSearcher) Bodies(_ context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.bodyQueries = append(f.bodyQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.BodyPage{}, err
+	}
+	if f.err != nil {
+		return search.BodyPage{}, f.err
+	}
+	return f.bodyPage, nil
+}
+
+// lastBodyQuery returns the one body query the fake was given, failing the
+// test when it was also given a station query.
+func (f *fakeSearcher) lastBodyQuery(t *testing.T) search.BodyQuery {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.bodyQueries) != 1 || len(f.queries) != 0 {
+		t.Fatalf("the searcher got %d body queries and %d station queries, want 1 and 0", len(f.bodyQueries), len(f.queries))
+	}
+	return f.bodyQueries[0]
 }
 
 // lastQuery returns the one query the fake was given.

@@ -41,8 +41,8 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // TestProcess runs the server as a child process over real stdio, on both
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
-// call a tool put the replay server, serving scenario S1's, M1's or P2's
-// recorded set, behind the program in place of Spansh.
+// call a tool put the replay server, serving scenario S1's, M1's, P2's or
+// B1's recorded set, behind the program in place of Spansh.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -186,6 +186,24 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// A body search has no freshness window, so the answer does not
+		// depend on the clock: the set is served a year earlier only to show
+		// that nothing reads the rows' ages against it.
+		t.Run("find_bodies_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "B1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/bodies/search") != 1 {
+				t.Errorf("%d body searches reached the replay server, want 1", srv.RequestsTo("/api/bodies/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		t.Run("no_request_before_first_call", func(t *testing.T) {
 			sc := scenarioByID(t, "S1")
 			srv := replayScenario(t, sc, 0)
@@ -271,7 +289,7 @@ func checkAnswer(t *testing.T, sc scenarios.Scenario, got map[string]any) {
 	if err := sc.Check(got); err != nil {
 		t.Errorf("%s: the answer fails the scenario's check: %v", sc.ID, err)
 	}
-	if rows, _ := got["stations"].([]any); sc.WantRows && len(rows) == 0 {
+	if sc.WantRows && len(sc.Rows(got)) == 0 {
 		t.Errorf("%s: the answer has no rows; a correct answer has at least one", sc.ID)
 	}
 }

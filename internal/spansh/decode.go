@@ -252,6 +252,107 @@ func (r stationRow) moduleOffers(filters []search.ModuleFilter) ([]search.Module
 	return offers, nil
 }
 
+// bodiesResponse is the answer to a body search.
+type bodiesResponse struct {
+	Count   int       `json:"count"`
+	Results []bodyRow `json:"results"` // missing or empty when nothing matched
+}
+
+// bodyRow is one body in a body search's answer. A field Spansh has no value
+// for is a missing key, never null, and decodes as a zero value: a star has
+// no is_landable, gravity or materials, and a body that cannot be landed on
+// has no materials. A star has belts in place of rings; belts are not read.
+type bodyRow struct {
+	ID64              uint64      `json:"id64"` // above 2^53 for most bodies
+	Name              string      `json:"name"`
+	Type              string      `json:"type"` // "Planet" or "Star"
+	Subtype           string      `json:"subtype"`
+	SystemName        string      `json:"system_name"`
+	Distance          float64     `json:"distance"`            // light years from the reference system
+	DistanceToArrival float64     `json:"distance_to_arrival"` // light seconds
+	IsLandable        bool        `json:"is_landable"`
+	Gravity           float64     `json:"gravity"`   // Earth gravities
+	Materials         []shareRow  `json:"materials"` // in alphabetical order
+	Signals           []signalRow `json:"signals"`   // surface signals
+	Rings             []ringRow   `json:"rings"`
+	UpdatedAt         time.Time   `json:"updated_at"`
+}
+
+// shareRow is one material of a body's surface, its share in percent.
+type shareRow struct {
+	Name  string  `json:"name"`
+	Share float64 `json:"share"`
+}
+
+// signalRow is a count of one kind of signal: a body's surface signals, or
+// a ring's hotspots.
+type signalRow struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// ringRow is one of a body's rings. Its hotspots are its signals: a row has
+// no ring_signals key, although the filter that searches them has that name.
+type ringRow struct {
+	Name    string      `json:"name"`
+	Type    string      `json:"type"`
+	Signals []signalRow `json:"signals"`
+}
+
+// decodeBodies decodes a body search's answer into a page holding the rows,
+// Total and TotalIsCapped. Each row holds every material, ring and hotspot
+// the answer lists, and the surface signals of the kinds the domain knows.
+// An answer that does not decode is a *search.SourceContractError.
+func decodeBodies(data []byte) (search.BodyPage, error) {
+	var resp bodiesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return search.BodyPage{}, contractError("the body search answer does not decode", err)
+	}
+	page := search.BodyPage{
+		Total:         resp.Count,
+		TotalIsCapped: resp.Count >= countCap,
+		Bodies:        make([]search.Body, 0, len(resp.Results)),
+	}
+	for _, r := range resp.Results {
+		page.Bodies = append(page.Bodies, r.body())
+	}
+	return page, nil
+}
+
+// body converts a row into the domain's Body. A signal of a kind the domain
+// does not know is dropped; a ring of a type it does not know keeps its
+// hotspots and has no type.
+func (r bodyRow) body() search.Body {
+	b := search.Body{
+		ID:         r.ID64,
+		Name:       r.Name,
+		SystemName: r.SystemName,
+		Type:       r.Type,
+		Subtype:    r.Subtype,
+		DistanceLY: r.Distance,
+		ArrivalLS:  r.DistanceToArrival,
+		Landable:   r.IsLandable,
+		GravityG:   r.Gravity,
+		UpdatedAt:  r.UpdatedAt,
+	}
+	for _, m := range r.Materials {
+		b.Materials = append(b.Materials, search.MaterialShare{Name: m.Name, Percent: m.Share})
+	}
+	for _, s := range r.Signals {
+		if kind, ok := signalsByName[s.Name]; ok {
+			b.Signals = append(b.Signals, search.SignalCount{Kind: kind, Count: s.Count})
+		}
+	}
+	for _, ring := range r.Rings {
+		d := search.Ring{Name: ring.Name, Type: ringTypesByName[ring.Type]}
+		for _, h := range ring.Signals {
+			d.Hotspots = append(d.Hotspots, search.HotspotCount{Mineral: h.Name, Count: h.Count})
+		}
+		b.Rings = append(b.Rings, d)
+	}
+	return b
+}
+
 // valueListAnswer is the answer to a value list request. Its values are a
 // list in a simple list, such as type's: {"min_max": {...}, "values": [...]};
 // and an object of lists in a combined one, such as the modules list:

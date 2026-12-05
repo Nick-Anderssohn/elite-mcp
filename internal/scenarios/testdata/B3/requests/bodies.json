@@ -1,0 +1,24 @@
+{
+  "filters": {
+    "ring_signals": [
+      {
+        "comparison": "<=>",
+        "count": [
+          1,
+          1000000
+        ],
+        "name": "Painite"
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

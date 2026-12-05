@@ -194,15 +194,59 @@ func AllModuleRatings() []ModuleRating {
 	return []ModuleRating{RatingA, RatingB, RatingC, RatingD, RatingE, RatingF, RatingG, RatingH, RatingI}
 }
 
+// BodySignal is a kind of surface signal a body has.
+type BodySignal string
+
+// The body signal kinds, in the order AllBodySignals returns them.
+const (
+	SignalBiological BodySignal = "biological"
+	SignalGeological BodySignal = "geological"
+	SignalHuman      BodySignal = "human"
+	SignalGuardian   BodySignal = "guardian"
+	SignalThargoid   BodySignal = "thargoid"
+	SignalOther      BodySignal = "other"
+)
+
+// AllBodySignals returns every BodySignal in a fixed order. Each call returns
+// a new slice.
+func AllBodySignals() []BodySignal {
+	return []BodySignal{
+		SignalBiological, SignalGeological, SignalHuman,
+		SignalGuardian, SignalThargoid, SignalOther,
+	}
+}
+
+// RingType is the kind of a planet's ring.
+type RingType string
+
+// The ring types, in the order AllRingTypes returns them.
+const (
+	RingIcy       RingType = "icy"
+	RingMetalRich RingType = "metal_rich"
+	RingMetallic  RingType = "metallic"
+	RingRocky     RingType = "rocky"
+)
+
+// AllRingTypes returns every RingType in a fixed order. Each call returns a
+// new slice.
+func AllRingTypes() []RingType {
+	return []RingType{RingIcy, RingMetalRich, RingMetallic, RingRocky}
+}
+
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
 // it, so a search never runs with a name the source does not list.
 type OpenVocabulary string
 
-// The open vocabularies.
+// The open vocabularies. Each value says what kind of name the list holds,
+// as a person would: the text that tells the model a name is unknown is
+// written from it.
 const (
-	VocabCommodity OpenVocabulary = "commodity"
-	VocabShip      OpenVocabulary = "ship"
-	VocabModule    OpenVocabulary = "module"
+	VocabCommodity   OpenVocabulary = "commodity"
+	VocabShip        OpenVocabulary = "ship"
+	VocabModule      OpenVocabulary = "module"
+	VocabMaterial    OpenVocabulary = "material"             // a raw material on a body's surface
+	VocabRingHotspot OpenVocabulary = "ring hotspot mineral" // a mineral a ring's hotspot is for
+	VocabBodySubtype OpenVocabulary = "body subtype"         // a kind of body, such as an Earth-like world
 )

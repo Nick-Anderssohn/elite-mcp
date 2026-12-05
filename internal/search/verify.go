@@ -2,14 +2,15 @@ package search
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
 )
 
-// A source's distances are compared with a small tolerance, so that rounding
-// on either side never rejects a correct row. The allowance is relative, with
-// an absolute floor for limits near 0.
+// A source's distances, shares and gravities are compared with a small
+// tolerance, so that rounding on either side never rejects a correct row. The
+// allowance is relative, with an absolute floor for limits near 0.
 const (
 	relTolerance = 1e-6
 	absTolerance = 1e-3
@@ -17,7 +18,102 @@ const (
 
 // atMost reports whether v is no more than limit, give or take the tolerance.
 func atMost(v, limit float64) bool {
-	return v <= limit+max(absTolerance, relTolerance*limit)
+	return v <= limit+tolerance(limit)
+}
+
+// atLeast reports whether v is no less than least, give or take the
+// tolerance.
+func atLeast(v, least float64) bool {
+	return v >= least-tolerance(least)
+}
+
+func tolerance(limit float64) float64 {
+	return max(absTolerance, relTolerance*math.Abs(limit))
+}
+
+// verifyDistanceOrder reports whether rows are in order of distance, nearest
+// first.
+func verifyDistanceOrder[T any](rows []T, distance func(T) float64) error {
+	for i := 1; i < len(rows); i++ {
+		if a, b := distance(rows[i-1]), distance(rows[i]); !atMost(a, b) {
+			return breach("rows %d and %d are not in order of distance: %g ly before %g ly", i-1, i, a, b)
+		}
+	}
+	return nil
+}
+
+// VerifyBodies reports whether every row satisfies the query and the rows
+// are in order of distance. q must be normalised, with its open names in the
+// source's spelling. It checks each row as the source returned it, before
+// Service trims it. A breach is a *SourceContractError naming the first row
+// that broke the query; it proves the source ignored part of the request.
+func VerifyBodies(q BodyQuery, p BodyPage) error {
+	if len(p.Bodies) > q.Limit {
+		return breach("%d rows on a page of at most %d", len(p.Bodies), q.Limit)
+	}
+	for i, b := range p.Bodies {
+		if why := verifyBody(q, b); why != "" {
+			return breach("row %d (body %d, %q): %s", i, b.ID, b.Name, why)
+		}
+	}
+	return verifyDistanceOrder(p.Bodies, func(b Body) float64 { return b.DistanceLY })
+}
+
+// verifyBody returns why b does not satisfy q, or "" when it does.
+func verifyBody(q BodyQuery, b Body) string {
+	if q.MaxDistanceLY > 0 && !atMost(b.DistanceLY, q.MaxDistanceLY) {
+		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", b.DistanceLY, q.MaxDistanceLY)
+	}
+	if q.Landable != nil && b.Landable != *q.Landable {
+		if *q.Landable {
+			return "cannot be landed on, and a landable body was asked for"
+		}
+		return "can be landed on, and a body that cannot was asked for"
+	}
+	if len(q.Subtypes) > 0 && !slices.Contains(q.Subtypes, b.Subtype) {
+		return fmt.Sprintf("subtype %q is not one of %q", b.Subtype, q.Subtypes)
+	}
+	for _, f := range q.Materials {
+		i := slices.IndexFunc(b.Materials, func(m MaterialShare) bool { return m.Name == f.Name })
+		if i < 0 {
+			return fmt.Sprintf("does not list the material %s", f.Name)
+		}
+		if share := b.Materials[i].Percent; !atLeast(share, f.MinPercent) {
+			return fmt.Sprintf("material %s at %g%% is below the minimum of %g%%", f.Name, share, f.MinPercent)
+		}
+	}
+	for _, f := range q.Signals {
+		count := 0
+		for _, s := range b.Signals {
+			if s.Kind == f.Kind {
+				count = max(count, s.Count)
+			}
+		}
+		if count < f.MinCount {
+			return fmt.Sprintf("has %d %s signals, below the minimum of %d", count, f.Kind, f.MinCount)
+		}
+	}
+	for _, f := range q.Hotspots {
+		// The count must be met in one ring: hotspots in two rings are not
+		// added together.
+		most := 0
+		for _, r := range b.Rings {
+			most = max(most, r.hotspots(f.Mineral))
+		}
+		if most < f.MinCount {
+			return fmt.Sprintf("no ring has %d %s hotspots; the most in one ring is %d", f.MinCount, f.Mineral, most)
+		}
+	}
+	if len(q.RingTypes) > 0 && !slices.ContainsFunc(b.Rings, func(r Ring) bool { return slices.Contains(q.RingTypes, r.Type) }) {
+		return fmt.Sprintf("has no ring of a type in %v", q.RingTypes)
+	}
+	if q.MaxGravityG > 0 && !atMost(b.GravityG, q.MaxGravityG) {
+		return fmt.Sprintf("gravity %g g is above the limit of %g g", b.GravityG, q.MaxGravityG)
+	}
+	if q.MaxArrivalLS > 0 && !atMost(b.ArrivalLS, q.MaxArrivalLS) {
+		return fmt.Sprintf("arrival distance %g ls is beyond the limit of %g ls", b.ArrivalLS, q.MaxArrivalLS)
+	}
+	return ""
 }
 
 // VerifyStations reports whether every row satisfies the query and the rows
@@ -176,13 +272,7 @@ func verifyMarket(q StationQuery, s Station) string {
 func verifyStationOrder(q StationQuery, rows []Station) error {
 	switch {
 	case q.Sort == SortDistance:
-		for i := 1; i < len(rows); i++ {
-			if !atMost(rows[i-1].DistanceLY, rows[i].DistanceLY) {
-				return breach("rows %d and %d are not in order of distance: %g ly before %g ly",
-					i-1, i, rows[i-1].DistanceLY, rows[i].DistanceLY)
-			}
-		}
-		return nil
+		return verifyDistanceOrder(rows, func(s Station) float64 { return s.DistanceLY })
 	case q.Sort == SortPrice && q.Market != nil:
 		// Every row has an offer for the commodity: verifyStation checked it.
 		for i := 1; i < len(rows); i++ {

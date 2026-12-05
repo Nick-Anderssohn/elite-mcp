@@ -1,0 +1,100 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 3272,
+      "distance_ly": 5.95,
+      "gravity_g": 3.73,
+      "landable": false,
+      "name": "Barnard's Star 5",
+      "rings": [
+        {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Painite"
+            }
+          ],
+          "name": "Barnard's Star 5 A Ring",
+          "type": "metal_rich"
+        }
+      ],
+      "signals": [
+        {
+          "count": 6,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Barnard's Star",
+      "type": "Planet",
+      "updated_at": "2026-12-04T13:54:12Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 537,
+      "distance_ly": 7.17,
+      "gravity_g": 0.87,
+      "landable": false,
+      "name": "WISE 0855-0714 5",
+      "rings": [
+        {
+          "hotspots": [
+            {
+              "count": 1,
+              "mineral": "Painite"
+            }
+          ],
+          "name": "WISE 0855-0714 5 A Ring",
+          "type": "metal_rich"
+        }
+      ],
+      "signals": [
+        {
+          "count": 2,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "WISE 0855-0714",
+      "type": "Planet",
+      "updated_at": "2026-12-04T17:24:34Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 917,
+      "distance_ly": 7.17,
+      "gravity_g": 0.76,
+      "landable": false,
+      "name": "WISE 0855-0714 6",
+      "rings": [
+        {
+          "hotspots": [
+            {
+              "count": 2,
+              "mineral": "Painite"
+            }
+          ],
+          "name": "WISE 0855-0714 6 A Ring",
+          "type": "metal_rich"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "WISE 0855-0714",
+      "type": "Planet",
+      "updated_at": "2026-12-04T17:24:34Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 10000,
+  "total_is_capped": true
+}

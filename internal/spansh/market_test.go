@@ -63,7 +63,7 @@ func TestMarketRequestsMatchGolden(t *testing.T) {
 			if n := r.srv.RequestsTo(stationSearchPath); n != 1 {
 				t.Errorf("%d searches sent, want 1", n)
 			}
-			if n := r.srv.RequestsTo(fieldValuesPath + fieldMarket.name); n != 1 {
+			if n := r.srv.RequestsTo(stationFieldValuesPath + fieldMarket.name); n != 1 {
 				t.Errorf("%d requests for the market list, want 1: it is kept", n)
 			}
 		})
@@ -97,7 +97,7 @@ func TestUnknownCommodityIsNotSearched(t *testing.T) {
 // TestDecodeCommodityNames checks that the recorded commodity list decodes
 // in the simple shape, whole, with Spansh's own spellings.
 func TestDecodeCommodityNames(t *testing.T) {
-	data := readFile(t, "responses/field_values/"+fieldMarket.name+".json")
+	data := readFile(t, listFile(t, fieldMarket))
 	names, err := decodeValueList(data, fieldMarket)
 	if err != nil {
 		t.Fatal(err)

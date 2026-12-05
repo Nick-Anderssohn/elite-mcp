@@ -1,0 +1,241 @@
+{
+  "count": 902,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "size": 10,
+  "results": [
+    {
+      "id64": 612512509680962384,
+      "id": "612512509680962384",
+      "body_id": 17,
+      "name": "Luhman 16 B 3",
+      "type": "Planet",
+      "subtype": "Rocky Ice world",
+      "system_name": "Luhman 16",
+      "system_id64": 22960358574928,
+      "distance": 6.56919301550807,
+      "distance_to_arrival": 1816.45431,
+      "is_landable": true,
+      "gravity": 0.258368614255124,
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.717832
+        },
+        {
+          "name": "Carbon",
+          "share": 18.584896
+        },
+        {
+          "name": "Chromium",
+          "share": 8.240626
+        },
+        {
+          "name": "Iron",
+          "share": 18.323364
+        },
+        {
+          "name": "Mercury",
+          "share": 0.800151
+        },
+        {
+          "name": "Nickel",
+          "share": 13.859026
+        },
+        {
+          "name": "Niobium",
+          "share": 1.252304
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.898367
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.101286
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.094433
+        },
+        {
+          "name": "Zirconium",
+          "share": 2.12772
+        }
+      ],
+      "signal_count": 9,
+      "signals": [
+        {
+          "count": 5,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 4,
+          "name": "Biological"
+        }
+      ],
+      "signals_updated_at": "2026-12-03T21:23:12Z",
+      "updated_at": "2026-12-04T21:51:08Z"
+    },
+    {
+      "id64": 144119871477647723,
+      "id": "144119871477647723",
+      "body_id": 4,
+      "name": "Mildeptu B 1 a",
+      "type": "Planet",
+      "subtype": "Rocky body",
+      "system_name": "Mildeptu",
+      "system_id64": 4683401791851,
+      "distance": 14.5603874540652,
+      "distance_to_arrival": 116197.086404,
+      "is_landable": true,
+      "gravity": 0.173803303762619,
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 1.486944
+        },
+        {
+          "name": "Carbon",
+          "share": 14.605463
+        },
+        {
+          "name": "Chromium",
+          "share": 8.611581
+        },
+        {
+          "name": "Germanium",
+          "share": 5.102102
+        },
+        {
+          "name": "Iron",
+          "share": 19.148197
+        },
+        {
+          "name": "Manganese",
+          "share": 7.90801
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.250366
+        },
+        {
+          "name": "Nickel",
+          "share": 14.482893
+        },
+        {
+          "name": "Phosphorus",
+          "share": 9.350667
+        },
+        {
+          "name": "Sulphur",
+          "share": 17.368919
+        },
+        {
+          "name": "Technetium",
+          "share": 0.684854
+        }
+      ],
+      "signal_count": 32,
+      "signals": [
+        {
+          "count": 19,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 5,
+          "name": "Biological"
+        },
+        {
+          "count": 8,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-11-11T21:47:40Z",
+      "updated_at": "2026-12-03T05:07:02Z"
+    },
+    {
+      "id64": 1080868387812280683,
+      "id": "1080868387812280683",
+      "body_id": 30,
+      "name": "Kokary 4 c",
+      "type": "Planet",
+      "subtype": "Rocky body",
+      "system_name": "Kokary",
+      "system_id64": 4477243361643,
+      "distance": 15.7928484606166,
+      "distance_to_arrival": 1714.098901,
+      "is_landable": true,
+      "gravity": 0.113322830631182,
+      "materials": [
+        {
+          "name": "Antimony",
+          "share": 1.19095
+        },
+        {
+          "name": "Carbon",
+          "share": 16.082165
+        },
+        {
+          "name": "Chromium",
+          "share": 8.872603
+        },
+        {
+          "name": "Iron",
+          "share": 19.728596
+        },
+        {
+          "name": "Mercury",
+          "share": 0.861515
+        },
+        {
+          "name": "Nickel",
+          "share": 14.921882
+        },
+        {
+          "name": "Phosphorus",
+          "share": 10.296079
+        },
+        {
+          "name": "Selenium",
+          "share": 2.993228
+        },
+        {
+          "name": "Sulphur",
+          "share": 19.125027
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.083298
+        },
+        {
+          "name": "Vanadium",
+          "share": 4.844656
+        }
+      ],
+      "signal_count": 25,
+      "signals": [
+        {
+          "count": 10,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 5,
+          "name": "Biological"
+        },
+        {
+          "count": 10,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-11-28T01:44:31Z",
+      "updated_at": "2026-11-29T20:34:32Z"
+    }
+  ]
+}

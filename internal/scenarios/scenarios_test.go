@@ -87,6 +87,10 @@ func result(rows ...map[string]any) map[string]any {
 	return map[string]any{"stations": list}
 }
 
+func bodies(rows ...map[string]any) map[string]any {
+	return map[string]any{"bodies": result(rows...)["stations"]}
+}
+
 // TestChecks checks each scenario's Check against answers that are right
 // and answers that each break one rule. Rows are built as the JSON of a
 // result decodes: numbers are float64 and lists are []any.
@@ -114,6 +118,18 @@ func TestChecks(t *testing.T) {
 		}
 		return r
 	}
+
+	share := func(name string, percent any) map[string]any { return map[string]any{"name": name, "percent": percent} }
+	b1 := map[string]any{"name": "A", "landable": true, "distance_ly": 4.38, "materials": []any{share("Polonium", 1.0)}}
+	signal := func(kind string, count any) map[string]any { return map[string]any{"kind": kind, "count": count} }
+	b2 := map[string]any{"name": "A", "distance_ly": 100.0, "signals": []any{signal("geological", 5.0), signal("biological", 3.0)}}
+	ring := func(hotspots ...any) map[string]any {
+		return map[string]any{"name": "A Ring", "type": "metallic", "hotspots": hotspots}
+	}
+	hotspot := func(mineral string, count any) map[string]any {
+		return map[string]any{"mineral": mineral, "count": count}
+	}
+	b3 := map[string]any{"name": "A", "distance_ly": 5.0, "rings": []any{ring(hotspot("Platinum", 2.0), hotspot("Painite", 1.0))}}
 
 	cases := []struct {
 		id     string
@@ -197,6 +213,39 @@ func TestChecks(t *testing.T) {
 		{"P3", "no_fuel_scoop", result(row(p3, map[string]any{"modules": []any{life}})), false},
 		{"P3", "scoop_of_other_rating", result(row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "B"}}})), false},
 		{"P3", "medium_pad", result(row(p3, map[string]any{"largest_pad": "medium"})), false},
+
+		{"B1", "right", bodies(b1, row(b1, map[string]any{"distance_ly": 49.99, "materials": []any{share("Iron", 30.0), share("Polonium", 1.5)}})), true},
+		{"B1", "empty", bodies(), true},
+		{"B1", "no_bodies_list", map[string]any{}, false},
+		{"B1", "rows_under_stations", result(b1), false},
+		{"B1", "not_landable", bodies(row(b1, map[string]any{"landable": false})), false},
+		{"B1", "no_landable", bodies(row(b1, map[string]any{"landable": nil})), false},
+		{"B1", "too_far", bodies(row(b1, map[string]any{"distance_ly": 50.01})), false},
+		{"B1", "no_materials", bodies(row(b1, map[string]any{"materials": nil})), false},
+		{"B1", "empty_materials", bodies(row(b1, map[string]any{"materials": []any{}})), false},
+		{"B1", "other_material", bodies(row(b1, map[string]any{"materials": []any{share("Tin", 2.0)}})), false},
+		{"B1", "too_little_polonium", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", 0.99)}})), false},
+		{"B1", "share_on_another_entry", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", 0.5), share("Tin", 2.0)}})), false},
+		{"B1", "share_as_text", bodies(row(b1, map[string]any{"materials": []any{share("Polonium", "1.5")}})), false},
+		{"B1", "out_of_order", bodies(row(b1, map[string]any{"distance_ly": 5.0}), b1), false},
+
+		{"B2", "right", bodies(b2, row(b2, map[string]any{"distance_ly": 6.0, "signals": []any{signal("biological", 12.0)}})), true},
+		{"B2", "empty", bodies(), true},
+		{"B2", "too_far", bodies(row(b2, map[string]any{"distance_ly": 100.01})), false},
+		{"B2", "too_few", bodies(row(b2, map[string]any{"signals": []any{signal("biological", 2.0)}})), false},
+		{"B2", "count_on_another_kind", bodies(row(b2, map[string]any{"signals": []any{signal("biological", 1.0), signal("geological", 5.0)}})), false},
+		{"B2", "no_signals", bodies(row(b2, map[string]any{"signals": nil})), false},
+		{"B2", "signal_not_an_object", bodies(row(b2, map[string]any{"signals": []any{"biological"}})), false},
+
+		{"B3", "right", bodies(b3, row(b3, map[string]any{"distance_ly": 6.0})), true},
+		{"B3", "in_the_second_ring", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Platinum", 2.0)), ring(hotspot("Painite", 4.0))}})), true},
+		{"B3", "empty", bodies(), true},
+		{"B3", "no_rings", bodies(row(b3, map[string]any{"rings": nil})), false},
+		{"B3", "no_painite", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Platinum", 2.0))}})), false},
+		{"B3", "no_hotspots", bodies(row(b3, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "icy"}}})), false},
+		{"B3", "hotspots_not_a_list", bodies(row(b3, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "hotspots": "Painite"}}})), false},
+		{"B3", "no_painite_count", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Painite", 0.0))}})), false},
+		{"B3", "out_of_order", bodies(row(b3, map[string]any{"distance_ly": 7.0}), b3), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

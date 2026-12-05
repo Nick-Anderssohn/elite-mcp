@@ -50,7 +50,7 @@ func TestScenarios(t *testing.T) {
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
 				}
-				if rows, _ := got["stations"].([]any); sc.WantRows && len(rows) == 0 {
+				if sc.WantRows && len(sc.Rows(got)) == 0 {
 					t.Error("the answer has no rows, and the recorded data has some")
 				}
 				matchGolden(t, scenarioGolden(sc.ID), p, got)
@@ -355,6 +355,25 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		return out
 	}
 	const shipsTool = "find_ships_and_modules"
+	const bodiesTool = "find_bodies"
+	bodies := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	materials := func(n int, fields map[string]any) []any {
+		out := make([]any, n)
+		for i := range out {
+			m := map[string]any{"name": fmt.Sprintf("Material %d", i)}
+			for k, v := range fields {
+				m[k] = v
+			}
+			out[i] = m
+		}
+		return out
+	}
 	cases := []struct {
 		name string
 		tool string // "" means find_stations
@@ -392,6 +411,21 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"ships_max_age_zero", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "max_age_days": 0})},
 		{"ships_include_settlements", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "include_settlements": true})},
 		{"ships_services", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "services": []string{"refuel"}})},
+		{"bodies_no_reference_system", bodiesTool, map[string]any{"landable": true}},
+		{"bodies_landable_not_a_boolean", bodiesTool, bodies(map[string]any{"landable": "yes"})},
+		{"bodies_materials_too_many", bodiesTool, bodies(map[string]any{"materials": materials(search.MaxMaterials+1, nil)})},
+		{"bodies_material_without_name", bodiesTool, bodies(map[string]any{"materials": []any{map[string]any{"min_percent": 1}}})},
+		{"bodies_material_percent_above_max", bodiesTool, bodies(map[string]any{"materials": materials(1, map[string]any{"min_percent": search.MaxMaterialPercent + 1})})},
+		{"bodies_material_percent_negative", bodiesTool, bodies(map[string]any{"materials": materials(1, map[string]any{"min_percent": -1})})},
+		{"bodies_unknown_signal_kind", bodiesTool, bodies(map[string]any{"signals": []any{map[string]any{"kind": "alien"}}})},
+		{"bodies_signal_count_zero", bodiesTool, bodies(map[string]any{"signals": []any{map[string]any{"kind": "biological", "min_count": 0}}})},
+		{"bodies_hotspots_too_many", bodiesTool, bodies(map[string]any{"ring_hotspots": []any{
+			map[string]any{"mineral": "Painite"}, map[string]any{"mineral": "Platinum"}, map[string]any{"mineral": "Monazite"},
+		}})},
+		{"bodies_hotspot_without_mineral", bodiesTool, bodies(map[string]any{"ring_hotspots": []any{map[string]any{"min_count": 2}}})},
+		{"bodies_unknown_ring_type", bodiesTool, bodies(map[string]any{"ring_types": []string{"golden"}})},
+		{"bodies_zero_gravity", bodiesTool, bodies(map[string]any{"max_gravity_g": 0})},
+		{"bodies_large_pad_only", bodiesTool, bodies(map[string]any{"large_pad_only": true})},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

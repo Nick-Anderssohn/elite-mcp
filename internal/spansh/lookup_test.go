@@ -18,9 +18,9 @@ type requests struct{ systems, types, traders, brokers, searches int }
 func (r replay) requests() requests {
 	return requests{
 		systems:  r.srv.RequestsTo(systemsPath),
-		types:    r.srv.RequestsTo(fieldValuesPath + fieldType.name),
-		traders:  r.srv.RequestsTo(fieldValuesPath + fieldMaterialTrader.name),
-		brokers:  r.srv.RequestsTo(fieldValuesPath + fieldTechnologyBroker.name),
+		types:    r.srv.RequestsTo(stationFieldValuesPath + fieldType.name),
+		traders:  r.srv.RequestsTo(stationFieldValuesPath + fieldMaterialTrader.name),
+		brokers:  r.srv.RequestsTo(stationFieldValuesPath + fieldTechnologyBroker.name),
 		searches: r.srv.RequestsTo(stationSearchPath),
 	}
 }
@@ -57,7 +57,7 @@ func TestLookupCache(t *testing.T) {
 	t.Run("FailedListFetchIsRetriedNextTime", func(t *testing.T) {
 		r := newReplay(t)
 		// The attempt and its retry fail; the next call gets the list.
-		r.answerGet(t, fieldValuesPath+fieldType.name, "",
+		r.answerGet(t, stationFieldValuesPath+fieldType.name, "",
 			spanshtest.Answer{Status: 503}, spanshtest.Answer{Status: 503}, file(200, "field_values/type.json"))
 
 		_, err := r.svc.Stations(ctx, rawTraderQuery(0))
@@ -76,7 +76,7 @@ func TestLookupCache(t *testing.T) {
 		r := newReplay(t)
 		// The first answer is valid JSON with status 200 but holds no list;
 		// it must not be kept.
-		r.answerGet(t, fieldValuesPath+fieldType.name, "",
+		r.answerGet(t, stationFieldValuesPath+fieldType.name, "",
 			file(200, "errors/invalid_request.json"), file(200, "field_values/type.json"))
 
 		_, err := r.svc.Stations(ctx, rawTraderQuery(0))

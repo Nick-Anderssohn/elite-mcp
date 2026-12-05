@@ -25,10 +25,12 @@ const replayDir = "testdata/replay"
 // The kinds of recorded answer, each in its own folder under responses/. A
 // fuzz target takes every file of its kind as a seed.
 const (
-	kindStations    = "stations"
-	kindFieldValues = "field_values"
-	kindSystems     = "systems"
-	kindErrors      = "errors"
+	kindStations        = "stations"
+	kindFieldValues     = "field_values" // the station value lists
+	kindBodies          = "bodies"
+	kindBodyFieldValues = "body_field_values"
+	kindSystems         = "systems"
+	kindErrors          = "errors"
 )
 
 // instantClock is an upstream.Clock that never waits, so no test waits on
@@ -69,6 +71,18 @@ func (r replay) answerSearch(t *testing.T, golden string, answers ...spanshtest.
 		Method:  "POST",
 		Path:    stationSearchPath,
 		Body:    "requests/stations/" + golden + ".json",
+		Answers: answers,
+	})
+}
+
+// answerBodySearch replaces the answers to the body search whose golden
+// body is requests/bodies/<golden>.json.
+func (r replay) answerBodySearch(t *testing.T, golden string, answers ...spanshtest.Answer) {
+	t.Helper()
+	r.srv.Handle(spanshtest.Route{
+		Method:  "POST",
+		Path:    bodySearchPath,
+		Body:    "requests/bodies/" + golden + ".json",
 		Answers: answers,
 	})
 }
@@ -135,10 +149,28 @@ func readFile(t testing.TB, name string) []byte {
 	return data
 }
 
+// listKinds is the folder under responses/ that holds the recorded value
+// lists of each kind of search, by the path of its lists.
+var listKinds = map[string]string{
+	stationFieldValuesPath: kindFieldValues,
+	bodyFieldValuesPath:    kindBodyFieldValues,
+}
+
+// listFile is the recorded value list a field is read from, within the set:
+// responses/<kind>/<field>.json.
+func listFile(t testing.TB, field listField) string {
+	t.Helper()
+	kind, ok := listKinds[field.dir]
+	if !ok {
+		t.Fatalf("no folder of recorded lists for %s", field.dir)
+	}
+	return path.Join("responses", kind, field.name+".json")
+}
+
 // recordedList returns the recorded value list for a field.
 func recordedList(t testing.TB, field listField) []string {
 	t.Helper()
-	list, err := decodeValueList(readFile(t, "responses/field_values/"+field.name+".json"), field)
+	list, err := decodeValueList(readFile(t, listFile(t, field)), field)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,11 +183,11 @@ func seededClient(t testing.TB) *Client {
 	t.Helper()
 	c := New(upstream.New(upstream.Options{Clock: instantClock{}}), "http://127.0.0.1:1")
 	for _, f := range listFields {
-		lists, err := decodeValueLists(readFile(t, "responses/field_values/"+f.name+".json"), fieldsAt(f.name))
+		lists, err := decodeValueLists(readFile(t, listFile(t, f)), fieldsAt(f.path()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.lists.get(context.Background(), f.name, func(context.Context) (map[listField][]string, error) {
+		if _, err := c.lists.get(context.Background(), f.path(), func(context.Context) (map[listField][]string, error) {
 			return lists, nil
 		}); err != nil {
 			t.Fatal(err)
@@ -170,10 +202,11 @@ var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
 // querySource is a search.Source that answers each open vocabulary from its
 // recorded list, resolves every system name to itself, and keeps the query
-// the service hands to Stations, answering it with no rows.
+// the service hands to Stations or Bodies, answering it with no rows.
 type querySource struct {
-	names map[search.OpenVocabulary][]string
-	got   *search.StationQuery
+	names   map[search.OpenVocabulary][]string
+	got     *search.StationQuery
+	gotBody *search.BodyQuery
 }
 
 func (s *querySource) FindSystems(_ context.Context, name string) ([]search.System, error) {
@@ -189,6 +222,21 @@ func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search
 	return search.StationPage{}, nil
 }
 
+func (s *querySource) Bodies(_ context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	s.gotBody = &q
+	return search.BodyPage{}, nil
+}
+
+// recordedSource is a querySource whose names are the recorded lists.
+func recordedSource(t testing.TB) *querySource {
+	t.Helper()
+	names := map[search.OpenVocabulary][]string{}
+	for v, field := range vocabFields {
+		names[v] = recordedList(t, field)
+	}
+	return &querySource{names: names}
+}
+
 // serviced returns q as search.Service hands it to a source on a clock
 // stopped at now: normalised, with its open names in Spansh's spelling and,
 // when it has a market part, ships or modules, its freshness window. Only
@@ -196,11 +244,7 @@ func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search
 // source accepts.
 func serviced(t testing.TB, q search.StationQuery, now time.Time) search.StationQuery {
 	t.Helper()
-	names := map[search.OpenVocabulary][]string{}
-	for v, field := range vocabFields {
-		names[v] = recordedList(t, field)
-	}
-	src := &querySource{names: names}
+	src := recordedSource(t)
 	svc := search.NewService(src, func() time.Time { return now })
 	if _, err := svc.Stations(context.Background(), q); err != nil {
 		t.Fatalf("Service.Stations: %v", err)
@@ -209,6 +253,20 @@ func serviced(t testing.TB, q search.StationQuery, now time.Time) search.Station
 		t.Fatal("no search reached the source")
 	}
 	return *src.got
+}
+
+// servicedBody returns q as search.Service hands it to a source: normalised,
+// with its open names in Spansh's spelling.
+func servicedBody(t testing.TB, q search.BodyQuery) search.BodyQuery {
+	t.Helper()
+	src := recordedSource(t)
+	if _, err := search.NewService(src, nil).Bodies(context.Background(), q); err != nil {
+		t.Fatalf("Service.Bodies: %v", err)
+	}
+	if src.gotBody == nil {
+		t.Fatal("no search reached the source")
+	}
+	return *src.gotBody
 }
 
 // sameJSON fails the test unless got and want are the same JSON value, with

@@ -1,0 +1,60 @@
+{
+  "min_max": [
+    {
+      "market_id": 128679815,
+      "name": "Example Base",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "market_id": 128666762,
+      "name": "Jameson Memorial",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "market_id": 4407614979,
+      "name": "Example Boot Camp",
+      "system_id64": 7278224942897,
+      "system_x": 763.15625,
+      "system_y": 42.03125,
+      "system_z": 993.125
+    },
+    {
+      "market_id": 4291282435,
+      "name": "Example Haven",
+      "system_id64": 7270707963217,
+      "system_x": 208.1875,
+      "system_y": -194.3125,
+      "system_z": -214.6875
+    },
+    {
+      "market_id": 4291280387,
+      "name": "Example Dock",
+      "system_id64": 7270707963217,
+      "system_x": 208.1875,
+      "system_y": -194.3125,
+      "system_z": -214.6875
+    },
+    {
+      "market_id": 4291074563,
+      "name": "Example Port",
+      "system_id64": 7270707963217,
+      "system_x": 208.1875,
+      "system_y": -194.3125,
+      "system_z": -214.6875
+    }
+  ],
+  "values": [
+    "Example Base",
+    "Jameson Memorial",
+    "Example Boot Camp",
+    "Example Haven",
+    "Example Dock",
+    "Example Port"
+  ]
+}

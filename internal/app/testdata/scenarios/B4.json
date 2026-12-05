@@ -1,0 +1,230 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 18614,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0,
+      "landable": true,
+      "name": "Actaea",
+      "signals": [
+        {
+          "count": 3,
+          "kind": "geological"
+        },
+        {
+          "count": 6,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Rocky Ice world",
+      "system": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 484207,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 1.95,
+      "landable": true,
+      "name": "Persephone",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism": "Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4711,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0.01,
+      "landable": true,
+      "name": "Enceladus",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4711,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0.01,
+      "landable": true,
+      "name": "Tethys",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4709,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0.02,
+      "landable": true,
+      "name": "Dione",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        },
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism": "Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 3274,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 5.95,
+      "gravity_g": 0.08,
+      "landable": true,
+      "name": "Barnard's Star 5 a",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Barnard's Star",
+      "type": "Planet",
+      "updated_at": "2026-12-05T03:17:45Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4914,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 5.95,
+      "gravity_g": 0.15,
+      "landable": true,
+      "name": "Barnard's Star 6 a",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Barnard's Star",
+      "type": "Planet",
+      "updated_at": "2026-12-05T03:17:45Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4914,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 5.95,
+      "gravity_g": 0.14,
+      "landable": true,
+      "name": "Barnard's Star 6 b",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Barnard's Star",
+      "type": "Planet",
+      "updated_at": "2026-12-05T03:17:45Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 536,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 7.17,
+      "gravity_g": 0.11,
+      "landable": true,
+      "name": "WISE 0855-0714 5 a",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "WISE 0855-0714",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:03:26Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 537,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 7.17,
+      "gravity_g": 0.05,
+      "landable": true,
+      "name": "WISE 0855-0714 5 b",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "geological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "WISE 0855-0714",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:03:26Z",
+      "volcanism": "Major Water Geysers"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 5091,
+  "total_is_capped": false
+}

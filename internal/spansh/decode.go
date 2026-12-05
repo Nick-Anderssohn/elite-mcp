@@ -262,8 +262,10 @@ type bodiesResponse struct {
 
 // bodyRow is one body in a body search's answer. A field of this row that
 // Spansh has no value for is a missing key, never null, and decodes as a zero
-// value: a star has no is_landable, gravity or materials, and a body that
-// cannot be landed on has no materials. A star has belts in place of rings;
+// value: a star has no is_landable, gravity or materials, a body that cannot
+// be landed on has no materials, and a body whose volcanism was not recorded,
+// about half of them, has no volcanism_type. Every body, star or not, has an
+// atmosphere. A star has belts in place of rings;
 // belts are not read. is_main_star, which is not read here, is null on every
 // planet and on many stars; starRow reads it.
 type bodyRow struct {
@@ -275,9 +277,11 @@ type bodyRow struct {
 	Distance          float64     `json:"distance"`            // light years from the reference system
 	DistanceToArrival float64     `json:"distance_to_arrival"` // light seconds
 	IsLandable        bool        `json:"is_landable"`
-	Gravity           float64     `json:"gravity"`   // Earth gravities
-	Materials         []shareRow  `json:"materials"` // in alphabetical order
-	Signals           []signalRow `json:"signals"`   // surface signals
+	Gravity           float64     `json:"gravity"`        // Earth gravities
+	VolcanismType     string      `json:"volcanism_type"` // such as "Major Water Geysers" or "No volcanism"
+	Atmosphere        string      `json:"atmosphere"`     // such as "Thin Ammonia" or "No atmosphere"
+	Materials         []shareRow  `json:"materials"`      // in alphabetical order
+	Signals           []signalRow `json:"signals"`        // surface signals
 	Rings             []ringRow   `json:"rings"`
 	UpdatedAt         time.Time   `json:"updated_at"`
 }
@@ -337,6 +341,8 @@ func (r bodyRow) body() search.Body {
 		ArrivalLS:  r.DistanceToArrival,
 		Landable:   r.IsLandable,
 		GravityG:   r.Gravity,
+		Volcanism:  r.VolcanismType,
+		Atmosphere: r.Atmosphere,
 		UpdatedAt:  r.UpdatedAt,
 	}
 	for _, m := range r.Materials {
@@ -592,6 +598,27 @@ func decodeValueLists(data []byte, fields []listField) (map[listField][]string, 
 // isNull reports whether raw is missing or JSON null.
 func isNull(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "null"
+}
+
+// stationNamesResponse is the answer to a station name lookup:
+// {"min_max": [...], "values": ["Jameson Memorial", ...]}. It looks like a
+// simple value list and is not one: an empty list is the normal answer for a
+// name no station has, where an empty value list is a broken answer. Only
+// values is read; min_max holds one record for each name.
+type stationNamesResponse struct {
+	Values []string `json:"values"` // at most 20, best first; one name can come twice
+}
+
+// decodeStationNames decodes a station name lookup's answer into its names,
+// in its order, a repeated name kept. A missing, null or empty values is no
+// names and no error. An answer that does not decode is a
+// *search.SourceContractError.
+func decodeStationNames(data []byte) ([]string, error) {
+	var resp stationNamesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, contractError("the station name lookup answer does not decode", err)
+	}
+	return resp.Values, nil
 }
 
 // systemLookupResponse is the answer to a system name lookup.

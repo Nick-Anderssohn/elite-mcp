@@ -2,6 +2,7 @@ package searchtools
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -13,22 +14,33 @@ import (
 const findStationsName = "find_stations"
 
 // findStationsDescription is what the model reads to decide when and how to
-// call the tool. Key words come first; it ends with one example call.
+// call the tool. Key words come first; it ends with two example calls, the
+// second a station found by name.
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
-	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first. " +
+	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, " +
+	"or a station by its name. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+	"station_name finds a station by its name, for example to see its services; " +
+	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
+	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
-	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}`
+	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}` + "\n" +
+	`Example: {"reference_system": "Shinrarta Dezhra", "station_name": "Jameson Memorial", "reference_system_only": true}`
 
 // findStationsInput is the tool's arguments: the shared station arguments,
-// the settlements switch, and the services a station must offer.
+// the settlements switch, the station's name, and the services a station
+// must offer.
 type findStationsInput struct {
 	stationArgs
 	settlementArg
+	// StationName's description promises "ignoring case" and no more: the
+	// lookup matches whole words, so a name written without its spaces is
+	// not found.
+	StationName      string                  `json:"station_name,omitempty" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; an unknown name gets the closest names back."`
 	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one."`
 	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
 	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`
@@ -54,6 +66,7 @@ type stationRow struct {
 // stationQueryFields maps each StationQuery field find_stations sets, by its
 // Go name, to the property that sets it, for error wording.
 var stationQueryFields = with(stationArgFields, map[string]string{
+	"StationName":     "station_name",
 	"Services":        "services",
 	"MaterialTraders": "material_trader",
 	"TechBrokers":     "technology_broker",
@@ -88,6 +101,7 @@ func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time) error {
 func stationQuery(in findStationsInput) search.StationQuery {
 	q := in.stationArgs.query()
 	in.settlementArg.apply(&q)
+	q.StationName = in.StationName
 	q.Services = in.Services
 	q.MaterialTraders = in.MaterialTrader
 	q.TechBrokers = in.TechnologyBroker
@@ -122,9 +136,13 @@ func stationRowOf(st search.Station, now time.Time) stationRow {
 }
 
 // widenStations lists what to change to widen a find_stations search that
-// found nothing.
+// found nothing. A blank station name means any station, as Normalize reads
+// it, so only a name with text in it is something to leave out.
 func widenStations(in findStationsInput) []string {
 	var own []string
+	if strings.TrimSpace(in.StationName) != "" {
+		own = append(own, "leave station_name out")
+	}
 	if len(in.Services) > 0 {
 		own = append(own, "ask for fewer services")
 	}

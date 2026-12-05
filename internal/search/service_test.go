@@ -25,9 +25,12 @@ type fakeSource struct {
 	starsErr        error
 	names           map[search.OpenVocabulary][]string
 	namesErr        error
+	stationNames    []string
+	stationNamesErr error
 
 	calls         []string
 	lookups       []string
+	nameLookups   []string
 	queries       []search.StationQuery
 	bodyQueries   []search.BodyQuery
 	systemQueries []search.SystemQuery
@@ -57,6 +60,12 @@ func (f *fakeSource) FindSystems(_ context.Context, name string) ([]search.Syste
 	f.calls = append(f.calls, "FindSystems")
 	f.lookups = append(f.lookups, name)
 	return f.systems, f.systemsErr
+}
+
+func (f *fakeSource) FindStationNames(_ context.Context, name string) ([]string, error) {
+	f.calls = append(f.calls, "FindStationNames")
+	f.nameLookups = append(f.nameLookups, name)
+	return slices.Clone(f.stationNames), f.stationNamesErr
 }
 
 func (f *fakeSource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {

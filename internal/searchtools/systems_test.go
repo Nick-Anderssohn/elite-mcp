@@ -571,7 +571,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 	// The shared properties are built by the same code as find_stations'
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "limit", "page"}
+	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page"}
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
@@ -642,6 +642,64 @@ func testSystemsDescriptionRules(t *testing.T) {
 			t.Errorf("example %d does not ask for %s: %q", i, want, lines[i])
 		}
 		mcptest.Answer(t, callTool(t, cs, findSystems, args))
+	}
+}
+
+// TestFindSystemsAcceptsNone checks that the faction state None, a faction
+// in no state, is passed on like any other state, and that the description
+// says it is one. spansh's TestLiveSearchAdditions/faction_state_none checks
+// that Spansh answers it.
+func TestFindSystemsAcceptsNone(t *testing.T) {
+	t.Run("query", func(t *testing.T) {
+		fake := &fakeSearcher{systemPage: emptySystemPage()}
+		cs, _ := connect(t, fake, fixedNow)
+		mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
+			"reference_system": "Sol", "max_distance_ly": 25, "faction_states": []string{"none"},
+		}))
+		q := fake.lastSystemQuery(t)
+		if want := []string{"none"}; !reflect.DeepEqual(q.FactionStates, want) {
+			t.Errorf("FactionStates = %q, want %q", q.FactionStates, want)
+		}
+		if _, err := q.Normalize(); err != nil {
+			t.Errorf("Normalize refuses the state none: %v", err)
+		}
+	})
+	t.Run("description", func(t *testing.T) {
+		cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+		d := listedToolNamed(t, cs, findSystems).Description
+		s := sentenceStarting(t, d, "None is a state too")
+		if !strings.Contains(s, "asking for it finds systems with a faction in no state") {
+			t.Errorf("the sentence on None does not say what asking for it finds: %q", s)
+		}
+	})
+}
+
+// TestFindSystemsDescriptionExplainsOneSystem checks that the find_systems
+// description says what reference_system_only gives on this tool: the
+// reference system's own row, the way to ask about one system, and what
+// that row does not hold.
+func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+	d := listedToolNamed(t, cs, findSystems).Description
+
+	row := sentenceStarting(t, d, "On this tool it returns")
+	for _, want := range []string{"the reference system's own row", "the way to ask about one system",
+		"security level, allegiance, population and Powerplay"} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the sentence on one system's row does not say %q: %q", want, row)
+		}
+	}
+	lacks := sentenceStarting(t, d, "That row holds")
+	for _, want := range []string{"no stations and no bodies", "find_stations, find_bodies and find_stars list with the same switch",
+		"lists factions only when faction_states are given"} {
+		if !strings.Contains(lacks, want) {
+			t.Errorf("the sentence on what the row holds does not say %q: %q", want, lacks)
+		}
+	}
+	// "it" is reference_system_only, so the shared sentence comes just
+	// before.
+	if !strings.Contains(d, referenceSystemOnlySentence+" "+row) {
+		t.Errorf("the sentence on one system's row does not follow the shared sentence on reference_system_only: %q", d)
 	}
 }
 

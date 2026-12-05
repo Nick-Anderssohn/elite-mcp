@@ -9,8 +9,11 @@ import (
 
 // Match finds given among candidates, ignoring case, spaces and punctuation.
 // It returns the candidate's own spelling. When two candidates both match,
-// one that differs from given only in case and surrounding spaces wins, and
-// otherwise the first in the list.
+// one that equals given, surrounding spaces aside, wins; then one that
+// differs from it only in case; and otherwise the first in the list. A list
+// may hold one name in several capitals, as a station lookup does when
+// players named their stations alike, and a name written exactly must then
+// find that spelling and no other.
 //
 // When there is no match it returns, as suggestions, up to MaxSuggestions of
 // the closest candidates, best first: those that contain given or are
@@ -22,17 +25,25 @@ func Match(given string, candidates []string) (match string, ok bool, suggestion
 		return "", false, nil
 	}
 
-	first := -1
+	want := strings.TrimSpace(given)
+	fold, first := -1, -1
 	for i, c := range candidates {
 		if matchKey(c) != key {
 			continue
 		}
-		if strings.EqualFold(strings.TrimSpace(c), strings.TrimSpace(given)) {
+		trimmed := strings.TrimSpace(c)
+		if trimmed == want {
 			return c, true, nil
+		}
+		if fold < 0 && strings.EqualFold(trimmed, want) {
+			fold = i
 		}
 		if first < 0 {
 			first = i
 		}
+	}
+	if fold >= 0 {
+		return candidates[fold], true, nil
 	}
 	if first >= 0 {
 		return candidates[first], true, nil

@@ -1,0 +1,26 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 30
+    },
+    "is_landable": {
+      "value": true
+    },
+    "atmosphere": {
+      "value": [
+        "Thin Ammonia"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

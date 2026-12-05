@@ -17,6 +17,8 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | S1 | Where is the nearest raw material trader to Sol with a large landing pad? | Material trader kind, pad size, sort by distance |
 | S2 | Is there a Guardian technology broker within 100 ly of Shinrarta Dezhra that is not on a planet and is less than 2,000 ls from the star? | Technology broker kind, distance limit, planetary filter, arrival distance |
 | S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
+| S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
+| S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 
 ## `find_commodity_markets`
 
@@ -41,6 +43,7 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | B1 | Which landable bodies within 50 ly of Sol have at least 1% Polonium? | Material share on landable bodies |
 | B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
 | B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
+| B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
 
 ## `find_systems`
 
@@ -49,6 +52,7 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | Y1 | Which systems within 30 ly of Sol have a faction in Boom? | Faction state |
 | Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
+| Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
 
 ## `find_stars`
 

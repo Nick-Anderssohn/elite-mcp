@@ -1,0 +1,266 @@
+{
+  "count": 1973,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 27,
+      "distance": 0.0,
+      "distance_to_arrival": 9145.513796,
+      "gravity": 0.0353810543489344,
+      "id": "972777529989400939",
+      "id64": 972777529989400939,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 1.588381
+        },
+        {
+          "name": "Carbon",
+          "share": 14.1568
+        },
+        {
+          "name": "Chromium",
+          "share": 9.199048
+        },
+        {
+          "name": "Germanium",
+          "share": 4.984034
+        },
+        {
+          "name": "Iron",
+          "share": 20.454456
+        },
+        {
+          "name": "Nickel",
+          "share": 15.470894
+        },
+        {
+          "name": "Niobium",
+          "share": 1.397953
+        },
+        {
+          "name": "Phosphorus",
+          "share": 9.063426
+        },
+        {
+          "name": "Sulphur",
+          "share": 16.835367
+        },
+        {
+          "name": "Tellurium",
+          "share": 1.290875
+        },
+        {
+          "name": "Zinc",
+          "share": 5.558755
+        }
+      ],
+      "name": "Oberon",
+      "signal_count": 23,
+      "signals": [
+        {
+          "count": 19,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 4,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T00:10:07Z",
+      "subtype": "Rocky body",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 30,
+      "distance": 0.0,
+      "distance_to_arrival": 14921.138841,
+      "gravity": 0.0796530029570715,
+      "id": "1080863921046292843",
+      "id64": 1080863921046292843,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.601383
+        },
+        {
+          "name": "Carbon",
+          "share": 18.984793
+        },
+        {
+          "name": "Chromium",
+          "share": 7.630267
+        },
+        {
+          "name": "Iron",
+          "share": 16.966208
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.107884
+        },
+        {
+          "name": "Nickel",
+          "share": 12.832528
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.15439
+        },
+        {
+          "name": "Ruthenium",
+          "share": 1.047772
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.576851
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.931615
+        },
+        {
+          "name": "Vanadium",
+          "share": 4.16631
+        }
+      ],
+      "name": "Triton",
+      "signal_count": 24,
+      "signals": [
+        {
+          "count": 24,
+          "name": "Planetary Mining Location"
+        }
+      ],
+      "signals_updated_at": "2026-12-02T01:27:24Z",
+      "subtype": "Icy body",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 33,
+      "distance": 0.0,
+      "distance_to_arrival": 20438.316648,
+      "gravity": 0.028214744570205,
+      "id": "1188950312103184747",
+      "id64": 1188950312103184747,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Antimony",
+          "share": 1.090533
+        },
+        {
+          "name": "Cadmium",
+          "share": 1.643444
+        },
+        {
+          "name": "Carbon",
+          "share": 14.647561
+        },
+        {
+          "name": "Chromium",
+          "share": 9.517944
+        },
+        {
+          "name": "Iron",
+          "share": 21.163534
+        },
+        {
+          "name": "Mercury",
+          "share": 0.924177
+        },
+        {
+          "name": "Nickel",
+          "share": 16.00721
+        },
+        {
+          "name": "Phosphorus",
+          "share": 9.37762
+        },
+        {
+          "name": "Sulphur",
+          "share": 17.418983
+        },
+        {
+          "name": "Zinc",
+          "share": 5.751456
+        },
+        {
+          "name": "Zirconium",
+          "share": 2.457522
+        }
+      ],
+      "name": "Charon",
+      "signal_count": 12,
+      "signals": [
+        {
+          "count": 11,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-04T23:52:28Z",
+      "subtype": "Rocky body",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "atmospheres": {
+        "value": [
+          "Thin Ammonia"
+        ]
+      },
+      "distance": {
+        "max": 30,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "92D083EE-F09B-11F1-960D-B8B354475FAD",
+  "size": 3
+}

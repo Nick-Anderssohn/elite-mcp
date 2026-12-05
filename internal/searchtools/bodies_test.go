@@ -723,8 +723,10 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	if rt := props["ring_types"]; rt.Items == nil || !reflect.DeepEqual(rt.Items.Enum, anyStrings(search.AllRingTypes())) {
 		t.Errorf("ring_types items = %+v, want enum %v", rt.Items, search.AllRingTypes())
 	}
-	if st := props["subtypes"]; st.Items == nil || st.Items.Type != "string" || st.Items.Enum != nil {
-		t.Errorf("subtypes items = %+v, want free strings", st.Items)
+	for _, name := range []string{"subtypes", "volcanism", "atmospheres"} {
+		if st := props[name]; st.Items == nil || st.Items.Type != "string" || st.Items.Enum != nil {
+			t.Errorf("%s items = %+v, want free strings", name, st.Items)
+		}
 	}
 	if l := props["landable"]; !reflect.DeepEqual(l.Type, []any{"null", "boolean"}) || l.Default != nil {
 		t.Errorf("landable = %+v, want a boolean that may be absent, with no default", l)
@@ -738,14 +740,14 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	// The shared properties are built by the same code as find_stations'
 	// own, so their schemas are the same.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "limit", "page"}
+	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "limit", "page"}
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
 	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "ring_hotspots", "ring_types",
-		"max_gravity_g", "max_arrival_ls")
+		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -858,15 +860,255 @@ func TestBodiesDescriptionSaysWhatLeavesStarsOut(t *testing.T) {
 	}
 }
 
+// TestFindBodiesVolcanismAndAtmosphere checks find_bodies' two filters of
+// cycle 9 and the two row properties beside them: how the arguments reach
+// the query, how a row shows them, what an empty answer suggests, and the
+// wording of the errors either can get.
+func TestFindBodiesVolcanismAndAtmosphere(t *testing.T) {
+	// onePage is a page of one body with the volcanism and atmosphere given.
+	onePage := func(volcanism, atmosphere string) search.BodyPage {
+		p := bodiesPage()
+		p.Bodies = p.Bodies[:1]
+		p.Bodies[0].Volcanism, p.Bodies[0].Atmosphere = volcanism, atmosphere
+		return p
+	}
+
+	t.Run("query", func(t *testing.T) {
+		fake := &fakeSearcher{bodyPage: emptyBodyPage()}
+		cs, _ := connect(t, fake, fixedNow)
+		mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{
+			"reference_system": "Sol",
+			"volcanism":        []string{" water geysers ", "Minor Water Geysers"},
+			"atmospheres":      []string{"no atmosphere"},
+		}))
+		// The tool passes the caller's text on; the service resolves it.
+		q := fake.lastBodyQuery(t)
+		if want := []string{" water geysers ", "Minor Water Geysers"}; !reflect.DeepEqual(q.Volcanism, want) {
+			t.Errorf("Volcanism = %q, want %q", q.Volcanism, want)
+		}
+		if want := []string{"no atmosphere"}; !reflect.DeepEqual(q.Atmospheres, want) {
+			t.Errorf("Atmospheres = %q, want %q", q.Atmospheres, want)
+		}
+
+		// Left out, neither is asked for.
+		fake = &fakeSearcher{bodyPage: emptyBodyPage()}
+		cs, _ = connect(t, fake, fixedNow)
+		mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol"}))
+		if q := fake.lastBodyQuery(t); q.Volcanism != nil || q.Atmospheres != nil {
+			t.Errorf("Volcanism, Atmospheres = %q, %q; want neither", q.Volcanism, q.Atmospheres)
+		}
+	})
+
+	t.Run("output", func(t *testing.T) {
+		// A row shows both whether or not they were asked for.
+		for _, args := range []map[string]any{
+			{"reference_system": "Sol"},
+			{"reference_system": "Sol", "volcanism": []string{"major water geysers"}, "atmospheres": []string{"no atmosphere"}},
+		} {
+			cs, _ := connect(t, &fakeSearcher{bodyPage: onePage("Major Water Geysers", "No atmosphere")}, fixedNow)
+			_, got := mcptest.Answer(t, callTool(t, cs, findBodies, args))
+			row := got["bodies"].([]any)[0].(map[string]any)
+			if row["volcanism"] != "Major Water Geysers" || row["atmosphere"] != "No atmosphere" {
+				t.Errorf("with %v the row's volcanism, atmosphere = %v, %v; want Major Water Geysers, No atmosphere",
+					args, row["volcanism"], row["atmosphere"])
+			}
+		}
+	})
+
+	t.Run("output_without_values", func(t *testing.T) {
+		cs, _ := connect(t, &fakeSearcher{bodyPage: onePage("", "")}, fixedNow)
+		text, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol"}))
+		row := got["bodies"].([]any)[0].(map[string]any)
+		for _, key := range []string{"volcanism", "atmosphere"} {
+			if v, ok := row[key]; ok {
+				t.Errorf("the row has %s %v, want it absent when Spansh gives none", key, v)
+			}
+		}
+		if strings.Contains(text, `"volcanism":""`) || strings.Contains(text, `"atmosphere":""`) {
+			t.Errorf("the answer shows an empty value:\n%s", text)
+		}
+	})
+
+	t.Run("zero_results_hint", func(t *testing.T) {
+		cs, _ := connect(t, &fakeSearcher{bodyPage: emptyBodyPage()}, fixedNow)
+		_, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{
+			"reference_system": "Sol",
+			"volcanism":        []string{"Water Geysers"},
+			"atmospheres":      []string{"No atmosphere"},
+		}))
+		hint, _ := got["hint"].(string)
+		for _, want := range []string{"allow more kinds of volcanism or leave volcanism out", "none recorded", "allow more atmospheres"} {
+			if !strings.Contains(hint, want) {
+				t.Errorf("hint %q does not say %q", hint, want)
+			}
+		}
+
+		// Neither is suggested when neither was asked for.
+		cs, _ = connect(t, &fakeSearcher{bodyPage: emptyBodyPage()}, fixedNow)
+		_, got = mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{"reference_system": "Sol", "landable": true}))
+		if hint, _ := got["hint"].(string); strings.Contains(hint, "volcanism") || strings.Contains(hint, "atmosphere") {
+			t.Errorf("hint %q mentions a filter the search did not use", hint)
+		}
+	})
+
+	errorCases := []struct {
+		name string
+		args map[string]any
+		err  error
+		want string
+	}{
+		{
+			name: "unknown_volcanism",
+			args: map[string]any{"reference_system": "Sol", "volcanism": []string{"Water Geyser"}},
+			err: &search.UnknownNameError{Vocabulary: search.VocabVolcanism, Name: "Water Geyser",
+				Suggestions: []string{"Water Geysers", "Minor Water Geysers"}},
+			want: `No kind of volcanism is named "Water Geyser". The closest names Spansh lists are: "Water Geysers", "Minor Water Geysers". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+		{
+			name: "unknown_atmosphere",
+			args: map[string]any{"reference_system": "Sol", "atmospheres": []string{"Amonia"}},
+			err:  &search.UnknownNameError{Vocabulary: search.VocabAtmosphere, Name: "Amonia", Suggestions: []string{"Ammonia"}},
+			want: `No kind of atmosphere is named "Amonia". The closest names Spansh lists are: "Ammonia". ` +
+				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+		},
+		{
+			name: "blank_volcanism",
+			args: map[string]any{"reference_system": "Sol", "volcanism": []string{" "}},
+			want: `The argument volcanism has the value " ", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
+			name: "blank_atmosphere",
+			args: map[string]any{"reference_system": "Sol", "atmospheres": []string{""}},
+			want: `The argument atmospheres has the value "", which is empty, and a value is required. Give it a value and call again.`,
+		},
+	}
+	check := func(t *testing.T, args map[string]any, err error, want string) {
+		t.Helper()
+		cs, logs := connect(t, &fakeSearcher{err: err}, fixedNow)
+		res := callTool(t, cs, findBodies, args)
+		if !res.IsError {
+			t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
+		}
+		if got := mcptest.OnlyText(t, res); got != want {
+			t.Errorf("text = %q\nwant   %q", got, want)
+		}
+		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+			t.Errorf("log lines = %v, want one at info level", recs)
+		}
+	}
+	t.Run("unknown_name_wording", func(t *testing.T) {
+		for _, c := range errorCases[:2] {
+			t.Run(c.name, func(t *testing.T) { check(t, c.args, c.err, c.want) })
+		}
+	})
+	t.Run("blank_name_wording", func(t *testing.T) {
+		// The fake normalises, as search.Service does, so the error is the
+		// domain's own, named by its Go field; the wording names the property.
+		for _, c := range errorCases[2:] {
+			t.Run(c.name, func(t *testing.T) { check(t, c.args, c.err, c.want) })
+		}
+	})
+}
+
+// TestBodiesDescriptionExplainsVolcanismAndAtmosphere checks what the
+// find_bodies description says of the two filters of cycle 9, each claim
+// checked live by spansh's TestLiveBodyFiltersThatLeaveStarsOut and
+// TestLiveSearchAdditions.
+func TestBodiesDescriptionExplainsVolcanismAndAtmosphere(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{bodyPage: emptyBodyPage()}, fixedNow)
+	d := listedToolNamed(t, cs, findBodies).Description
+
+	t.Run("stars", func(t *testing.T) {
+		// What the new filters do to stars is a sentence of its own, after
+		// the one cycle 8 wrote about the four other filters, which stays as
+		// it was.
+		const cycle8 = "Stars are bodies too, and are in the results unless a filter leaves them out: " +
+			"giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out."
+		if got := sentenceStarting(t, d, "Stars are bodies too"); got != cycle8 {
+			t.Errorf("the sentence on the four other filters is\n%q\nwant it unchanged:\n%q", got, cycle8)
+		}
+		s := sentenceStarting(t, d, "Asking for any volcanism")
+		for _, want := range []string{"No volcanism included", "leaves stars out", "atmospheres", "unless No atmosphere is among them", "every star's atmosphere"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("the sentence on volcanism, atmospheres and stars does not say %q: %q", want, s)
+			}
+		}
+		if strings.Index(d, cycle8) > strings.Index(d, s) {
+			t.Errorf("the sentence on volcanism and atmospheres comes before the one on the four other filters: %q", d)
+		}
+	})
+
+	t.Run("strengths", func(t *testing.T) {
+		s := sentenceStarting(t, d, "A kind of volcanism")
+		for _, want := range []string{"up to three strengths", "a name of its own",
+			"Minor Water Geysers, Water Geysers and Major Water Geysers", "name each strength wanted", "No volcanism is a value too"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("the sentence on volcanism's strengths does not say %q: %q", want, s)
+			}
+		}
+	})
+
+	t.Run("none_recorded", func(t *testing.T) {
+		s := sentenceStarting(t, d, "About half of all bodies")
+		if !strings.Contains(s, "no volcanism recorded") || !strings.Contains(s, "a volcanism search never finds them") {
+			t.Errorf("the sentence does not say that bodies with none recorded are never found: %q", s)
+		}
+	})
+
+	t.Run("landable_atmospheres", func(t *testing.T) {
+		s := sentenceStarting(t, d, "An atmosphere's name")
+		for _, want := range []string{"can carry a prefix", "Thin Ammonia and Thick Ammonia do beside Ammonia",
+			"a body that can be landed on has No atmosphere or a thin one", "starts with Thin or Hot thin"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("the sentence on atmospheres does not say %q: %q", want, s)
+			}
+		}
+	})
+}
+
 // testBodiesLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
-// find_bodies. It builds the true maximum the domain's bounds allow: the
-// most rows; the most materials and ring hotspot minerals asked for, with
-// the ring types, so that every list is present; every signal kind; the most
-// rings a row keeps, each with a hotspot of every mineral asked for; every
-// share and gravity shown unrounded, at a float's widest; every other number
-// at its widest; and names longer than any in the game.
+// find_bodies, on the answer largestBodiesAnswer builds.
 func testBodiesLargestAnswerFitsBudget(t *testing.T) {
-	long := strings.Repeat("W", 60)
+	text, _ := largestBodiesAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// TestBodiesLargestAnswerHoldsVolcanismAndAtmosphere checks that the answer
+// the budget test measures has both properties cycle 9 added to a row, on
+// every row and at the length of every other name, so that the budget is
+// measured with them.
+func TestBodiesLargestAnswerHoldsVolcanismAndAtmosphere(t *testing.T) {
+	_, rows := largestBodiesAnswer(t)
+	for i, r := range rows {
+		row, _ := r.(map[string]any)
+		for _, key := range []string{"volcanism", "atmosphere"} {
+			if v, _ := row[key].(string); len(v) != len(longName) {
+				t.Errorf("row %d's %s is %q, want a name of %d characters", i, key, v, len(longName))
+			}
+		}
+	}
+}
+
+// longName is longer than any name in the game. The largest-answer tests
+// write every name at this length.
+var longName = strings.Repeat("W", 60)
+
+// largestBodiesAnswer returns the text and the rows of the largest answer
+// find_bodies can give: the true maximum the domain's bounds allow. It has
+// the most rows; the most materials and ring hotspot minerals asked for,
+// with the ring types, volcanism and atmospheres, so that every list and
+// property is present; every signal kind; the most rings a row keeps, each
+// with a hotspot of every mineral asked for; every share and gravity shown
+// unrounded, at a float's widest; every other number at its widest; and
+// names, a volcanism and an atmosphere longer than any in the game. It
+// fails the test when the answer lacks any of these.
+func largestBodiesAnswer(t *testing.T) (string, []any) {
+	t.Helper()
+	long := longName
 	p := search.BodyPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
@@ -902,6 +1144,7 @@ func testBodiesLargestAnswerFitsBudget(t *testing.T) {
 		p.Bodies = append(p.Bodies, search.Body{
 			ID: math.MaxUint64, Name: long, SystemName: long, Type: long, Subtype: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Landable: true, GravityG: gravity,
+			Volcanism: long, Atmosphere: long,
 			Materials: shares, Signals: signals, Rings: rings, RingsOmitted: 999999,
 			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
@@ -910,6 +1153,7 @@ func testBodiesLargestAnswerFitsBudget(t *testing.T) {
 	text, got := mcptest.Answer(t, callTool(t, cs, findBodies, map[string]any{
 		"reference_system": long, "materials": materials, "ring_hotspots": hotspots,
 		"ring_types": strs(search.AllRingTypes()), "max_gravity_g": gravity, "limit": search.MaxLimit,
+		"volcanism": []string{long}, "atmospheres": []string{long},
 	}))
 	rows, _ := got["bodies"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -933,10 +1177,7 @@ func testBodiesLargestAnswerFitsBudget(t *testing.T) {
 	if h, _ := r[0].(map[string]any)["hotspots"].([]any); len(h) != search.MaxHotspots {
 		t.Fatalf("a ring has %d hotspots, want %d", len(h), search.MaxHotspots)
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, rows
 }
 
 // strs returns the values of a closed set as plain strings.

@@ -1,0 +1,49 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 15
+    },
+    "services": [
+      {
+        "name": {
+          "value": [
+            "Interstellar Factors Contact"
+          ]
+        }
+      }
+    ],
+    "system_name": {
+      "value": [
+        "Sol"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

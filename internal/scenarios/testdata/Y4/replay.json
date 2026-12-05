@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-12-05T11:22:33Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:22 UTC on 2026-12-05, by sending the system search the program builds for scenario Y4, then trimmed by hand: the system search's one row, Achenar, keeps only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, recovering_states included); the rest, including the bodies and stations the row embeds, is removed. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. requests/systems.json is the body the program sends. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/system_lookup.json is a copy of the lookup of Achenar recorded at 04:10 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/system_lookup, cut to three results, the same as the first three of the lookup sent for this set; it does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Achenar",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

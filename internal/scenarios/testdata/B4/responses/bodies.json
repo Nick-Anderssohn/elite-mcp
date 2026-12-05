@@ -1,0 +1,825 @@
+{
+  "count": 5091,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 1369094297198004587,
+      "id": "1369094297198004587",
+      "body_id": 38,
+      "name": "Actaea",
+      "type": "Planet",
+      "subtype": "Rocky Ice world",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 18614.177695,
+      "is_landable": true,
+      "gravity": 0.00137840318140104,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 16.444319
+        },
+        {
+          "name": "Chromium",
+          "share": 7.898664
+        },
+        {
+          "name": "Iron",
+          "share": 17.563
+        },
+        {
+          "name": "Manganese",
+          "share": 7.25334
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.146854
+        },
+        {
+          "name": "Nickel",
+          "share": 13.283918
+        },
+        {
+          "name": "Phosphorus",
+          "share": 10.527936
+        },
+        {
+          "name": "Sulphur",
+          "share": 19.555702
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.964385
+        },
+        {
+          "name": "Vanadium",
+          "share": 4.312862
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.049017
+        }
+      ],
+      "signal_count": 18,
+      "signals": [
+        {
+          "count": 9,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 3,
+          "name": "Geological"
+        },
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-04T20:45:26Z",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 1657324673349716331,
+      "id": "1657324673349716331",
+      "body_id": 46,
+      "name": "Persephone",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 484206.544518,
+      "is_landable": true,
+      "gravity": 1.95253665748955,
+      "volcanism_type": "Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 1.303544
+        },
+        {
+          "name": "Carbon",
+          "share": 18.783642
+        },
+        {
+          "name": "Germanium",
+          "share": 3.542862
+        },
+        {
+          "name": "Iron",
+          "share": 16.786446
+        },
+        {
+          "name": "Manganese",
+          "share": 6.932631
+        },
+        {
+          "name": "Nickel",
+          "share": 12.696564
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.025611
+        },
+        {
+          "name": "Selenium",
+          "share": 3.49603
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.337641
+        },
+        {
+          "name": "Tin",
+          "share": 1.092402
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.002634
+        }
+      ],
+      "signal_count": 19,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-04T16:16:22Z",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 540431965761833323,
+      "id": "540431965761833323",
+      "body_id": 15,
+      "name": "Enceladus",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 4710.803423,
+      "is_landable": true,
+      "gravity": 0.0115642908126848,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 17.936211
+        },
+        {
+          "name": "Chromium",
+          "share": 7.208827
+        },
+        {
+          "name": "Iron",
+          "share": 16.029116
+        },
+        {
+          "name": "Manganese",
+          "share": 6.619862
+        },
+        {
+          "name": "Nickel",
+          "share": 12.123753
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.483069
+        },
+        {
+          "name": "Ruthenium",
+          "share": 0.9899
+        },
+        {
+          "name": "Sulphur",
+          "share": 21.329868
+        },
+        {
+          "name": "Tin",
+          "share": 1.043118
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.88016
+        },
+        {
+          "name": "Zinc",
+          "share": 4.356114
+        }
+      ],
+      "signal_count": 24,
+      "signals": [
+        {
+          "count": 21,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T01:26:55Z",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 576460762780797291,
+      "id": "576460762780797291",
+      "body_id": 16,
+      "name": "Tethys",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 4710.848732,
+      "is_landable": true,
+      "gravity": 0.014895482818395,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.710179
+        },
+        {
+          "name": "Carbon",
+          "share": 20.274593
+        },
+        {
+          "name": "Iron",
+          "share": 18.118868
+        },
+        {
+          "name": "Nickel",
+          "share": 13.704352
+        },
+        {
+          "name": "Niobium",
+          "share": 1.238328
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.980143
+        },
+        {
+          "name": "Selenium",
+          "share": 3.773527
+        },
+        {
+          "name": "Sulphur",
+          "share": 24.110689
+        },
+        {
+          "name": "Tellurium",
+          "share": 0.990443
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.994908
+        },
+        {
+          "name": "Zirconium",
+          "share": 2.103974
+        }
+      ],
+      "signal_count": 19,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T01:26:51Z",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 612489559799761259,
+      "id": "612489559799761259",
+      "body_id": 17,
+      "name": "Dione",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 4709.427845,
+      "is_landable": true,
+      "gravity": 0.0236434179667584,
+      "volcanism_type": "Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 18.498419
+        },
+        {
+          "name": "Chromium",
+          "share": 7.434786
+        },
+        {
+          "name": "Iron",
+          "share": 16.531548
+        },
+        {
+          "name": "Manganese",
+          "share": 6.82736
+        },
+        {
+          "name": "Mercury",
+          "share": 0.721905
+        },
+        {
+          "name": "Nickel",
+          "share": 12.50377
+        },
+        {
+          "name": "Niobium",
+          "share": 1.129843
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.843005
+        },
+        {
+          "name": "Sulphur",
+          "share": 21.998449
+        },
+        {
+          "name": "Technetium",
+          "share": 0.591267
+        },
+        {
+          "name": "Zirconium",
+          "share": 1.919653
+        }
+      ],
+      "signal_count": 27,
+      "signals": [
+        {
+          "count": 24,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T01:26:43Z",
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 576479015443965353,
+      "id": "576479015443965353",
+      "body_id": 16,
+      "name": "Barnard's Star 5 a",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 3274.038101,
+      "is_landable": true,
+      "gravity": 0.0832858162536963,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 23.472307
+        },
+        {
+          "name": "Germanium",
+          "share": 3.583714
+        },
+        {
+          "name": "Iron",
+          "share": 12.527554
+        },
+        {
+          "name": "Mercury",
+          "share": 0.547058
+        },
+        {
+          "name": "Nickel",
+          "share": 9.475317
+        },
+        {
+          "name": "Niobium",
+          "share": 0.856191
+        },
+        {
+          "name": "Phosphorus",
+          "share": 15.027374
+        },
+        {
+          "name": "Ruthenium",
+          "share": 0.773656
+        },
+        {
+          "name": "Selenium",
+          "share": 4.368689
+        },
+        {
+          "name": "Sulphur",
+          "share": 27.913433
+        },
+        {
+          "name": "Zirconium",
+          "share": 1.454707
+        }
+      ],
+      "signal_count": 18,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-11-23T23:20:53Z",
+      "updated_at": "2026-12-05T03:17:45Z"
+    },
+    {
+      "id64": 1044853376690496937,
+      "id": "1044853376690496937",
+      "body_id": 29,
+      "name": "Barnard's Star 6 a",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 4913.572208,
+      "is_landable": true,
+      "gravity": 0.145186397471194,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 0.929085
+        },
+        {
+          "name": "Carbon",
+          "share": 22.188862
+        },
+        {
+          "name": "Chromium",
+          "share": 5.380761
+        },
+        {
+          "name": "Iron",
+          "share": 11.964338
+        },
+        {
+          "name": "Manganese",
+          "share": 4.94115
+        },
+        {
+          "name": "Nickel",
+          "share": 9.049325
+        },
+        {
+          "name": "Niobium",
+          "share": 0.817699
+        },
+        {
+          "name": "Phosphorus",
+          "share": 14.205689
+        },
+        {
+          "name": "Sulphur",
+          "share": 26.38715
+        },
+        {
+          "name": "Tellurium",
+          "share": 0.884475
+        },
+        {
+          "name": "Zinc",
+          "share": 3.251459
+        }
+      ],
+      "signal_count": 21,
+      "signals": [
+        {
+          "count": 19,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-11-23T23:18:22Z",
+      "updated_at": "2026-12-05T03:17:45Z"
+    },
+    {
+      "id64": 1080882173709460905,
+      "id": "1080882173709460905",
+      "body_id": 30,
+      "name": "Barnard's Star 6 b",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 4913.587439,
+      "is_landable": true,
+      "gravity": 0.138507800550627,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 22.737221
+        },
+        {
+          "name": "Chromium",
+          "share": 5.444985
+        },
+        {
+          "name": "Iron",
+          "share": 12.107146
+        },
+        {
+          "name": "Mercury",
+          "share": 0.528699
+        },
+        {
+          "name": "Molybdenum",
+          "share": 0.79059
+        },
+        {
+          "name": "Nickel",
+          "share": 9.157339
+        },
+        {
+          "name": "Phosphorus",
+          "share": 14.556761
+        },
+        {
+          "name": "Selenium",
+          "share": 4.231874
+        },
+        {
+          "name": "Sulphur",
+          "share": 27.039265
+        },
+        {
+          "name": "Technetium",
+          "share": 0.433024
+        },
+        {
+          "name": "Vanadium",
+          "share": 2.973094
+        }
+      ],
+      "signal_count": 22,
+      "signals": [
+        {
+          "count": 20,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-11-23T23:18:38Z",
+      "updated_at": "2026-12-05T03:17:45Z"
+    },
+    {
+      "id64": 504461302996159312,
+      "id": "504461302996159312",
+      "body_id": 14,
+      "name": "WISE 0855-0714 5 a",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "WISE 0855-0714",
+      "system_id64": 58144730663760,
+      "distance": 7.17165372752338,
+      "distance_to_arrival": 536.30779,
+      "is_landable": true,
+      "gravity": 0.108710920770878,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 0.920371
+        },
+        {
+          "name": "Carbon",
+          "share": 22.05423
+        },
+        {
+          "name": "Chromium",
+          "share": 5.33029
+        },
+        {
+          "name": "Iron",
+          "share": 11.852117
+        },
+        {
+          "name": "Manganese",
+          "share": 4.894803
+        },
+        {
+          "name": "Nickel",
+          "share": 8.964444
+        },
+        {
+          "name": "Phosphorus",
+          "share": 14.119497
+        },
+        {
+          "name": "Selenium",
+          "share": 4.104755
+        },
+        {
+          "name": "Sulphur",
+          "share": 26.227049
+        },
+        {
+          "name": "Tellurium",
+          "share": 0.881636
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.6508
+        }
+      ],
+      "signal_count": 26,
+      "signals": [
+        {
+          "count": 24,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-11-27T17:40:49Z",
+      "updated_at": "2026-12-05T04:03:26Z"
+    },
+    {
+      "id64": 540490100015123280,
+      "id": "540490100015123280",
+      "body_id": 15,
+      "name": "WISE 0855-0714 5 b",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "WISE 0855-0714",
+      "system_id64": 58144730663760,
+      "distance": 7.17165372752338,
+      "distance_to_arrival": 536.798482,
+      "is_landable": true,
+      "gravity": 0.0507959620679107,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "No atmosphere",
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 22.54356
+        },
+        {
+          "name": "Chromium",
+          "share": 5.385226
+        },
+        {
+          "name": "Germanium",
+          "share": 3.447903
+        },
+        {
+          "name": "Iron",
+          "share": 11.974268
+        },
+        {
+          "name": "Molybdenum",
+          "share": 0.781913
+        },
+        {
+          "name": "Nickel",
+          "share": 9.056835
+        },
+        {
+          "name": "Phosphorus",
+          "share": 14.432775
+        },
+        {
+          "name": "Selenium",
+          "share": 4.195829
+        },
+        {
+          "name": "Sulphur",
+          "share": 26.808962
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.657508
+        },
+        {
+          "name": "Yttrium",
+          "share": 0.715209
+        }
+      ],
+      "signal_count": 16,
+      "signals": [
+        {
+          "count": 14,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        }
+      ],
+      "signals_updated_at": "2026-11-27T17:40:54Z",
+      "updated_at": "2026-12-05T04:03:26Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "atmosphere": {
+        "value": [
+          "No atmosphere"
+        ]
+      },
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      },
+      "volcanism_type": {
+        "value": [
+          "Major Water Geysers",
+          "Water Geysers",
+          "Minor Water Geysers"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "3643FD40-F091-11F1-9F73-9FC0C2528D42",
+  "size": 10
+}

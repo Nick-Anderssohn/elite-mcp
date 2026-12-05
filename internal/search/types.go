@@ -73,9 +73,9 @@ const (
 	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
 	// row's lists can be, so that a full page of answers stays small. A
 	// system can hold every Power and many factions, and a faction can be in
-	// many states at once; the query does not bound any of them. They are
-	// the most that keep a full page inside the tools' result budget with
-	// every name at 60 characters (searchtools' TestLargestAnswerFitsBudget).
+	// many states at once; the query does not bound any of them. They keep a
+	// full page inside the tools' result budget with every name at 60
+	// characters (searchtools' TestLargestAnswerFitsBudget).
 	//
 	// MaxPowers is the most Powers a system row keeps. Service keeps the
 	// controlling Power first, then the rest in the source's order, and counts
@@ -232,6 +232,14 @@ type StationQuery struct {
 	// modules. A query with none of the three does not use it.
 	MaxAgeDays int
 
+	// StationName asks for stations of this name. A caller writes it as it
+	// likes; Service replaces it with the source's exact spelling before
+	// searching. Empty means any station.
+	StationName string
+	// ReferenceSystemOnly asks only for stations in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part with ships or modules, and the
 	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
@@ -387,7 +395,18 @@ type BodyQuery struct {
 	RingTypes       []RingType       // the body has a ring of any of these types
 	MaxGravityG     float64          // 0 means no limit
 	MaxArrivalLS    float64          // 0 means no limit
-	Limit, Page     int              // Limit 0 means DefaultLimit; Page is 0-based
+	// Volcanism asks for a body with any of these kinds of volcanism. A
+	// caller writes each as it likes; Service replaces it with the source's
+	// exact spelling before searching.
+	Volcanism []string
+	// Atmospheres asks for a body with any of these atmospheres. A caller
+	// writes each as it likes; Service replaces it with the source's exact
+	// spelling before searching.
+	Atmospheres []string
+	// ReferenceSystemOnly asks only for bodies in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // Body is one row of a body search.
@@ -401,6 +420,8 @@ type Body struct {
 	ArrivalLS  float64
 	Landable   bool
 	GravityG   float64 // 0 when the source gives none
+	Volcanism  string  // the source's own name; empty when the source has none recorded
+	Atmosphere string  // the source's own name; empty when the source gives none
 	// Materials are the body's shares of the materials the query asked for,
 	// in the source's order, which is alphabetical. Nil when the query asked
 	// for none. A source returns every material it lists for the body;
@@ -486,7 +507,10 @@ type SystemQuery struct {
 	ControllingPowers []string
 	PowerStates       []PowerState // any of these
 	MinPopulation     int64        // 0 means no limit
-	Limit, Page       int          // Limit 0 means DefaultLimit; Page is 0-based
+	// ReferenceSystemOnly asks only for the reference system's own row.
+	// verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // SystemInfo is one row of a system search.
@@ -566,7 +590,10 @@ type StarQuery struct {
 	// into the system.
 	MainStarOnly bool
 	MaxArrivalLS float64 // 0 means no limit
-	Limit, Page  int     // Limit 0 means DefaultLimit; Page is 0-based
+	// ReferenceSystemOnly asks only for stars in the reference system
+	// itself. verifyInReference holds the rule.
+	ReferenceSystemOnly bool
+	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
 }
 
 // Star is one row of a star search.

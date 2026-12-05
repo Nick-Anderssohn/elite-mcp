@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,7 +24,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 85 calls,
+// and lookups it caches are fetched once. The suite makes about 105 calls,
 // and every search asks for a page of 3, apart from the star search for any
 // star, which asks for 10. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
@@ -52,14 +53,21 @@ var (
 	liveSpansh *Client
 )
 
+// skipUnlessLive skips the test unless -live is given. A test whose subtests
+// each call liveClient calls it first, so that it shows as skipped itself.
+func skipUnlessLive(t *testing.T) {
+	t.Helper()
+	if !*live {
+		t.Skip("calls the real Spansh API; run with -args -live")
+	}
+}
+
 // liveClient skips the test unless -live is given, and otherwise returns the
 // suite's shared adapter, a search service over it, and a context for the
 // test.
 func liveClient(t *testing.T) (*Client, *search.Service, context.Context) {
 	t.Helper()
-	if !*live {
-		t.Skip("calls the real Spansh API; run with -args -live")
-	}
+	skipUnlessLive(t)
 	liveOnce.Do(func() {
 		liveSpansh = New(upstream.New(upstream.Options{UserAgent: liveUserAgent}), liveBaseURL)
 	})
@@ -366,9 +374,25 @@ func TestLiveSystemSearches(t *testing.T) {
 // TestLiveBodyFiltersThatLeaveStarsOut checks the filters the find_bodies
 // description names as leaving stars out: a body search for red dwarfs
 // within 30 ly of Sol finds some alone, and none with any one of them. A star
-// record has no is_landable, gravity, materials or signals key.
+// record has no is_landable, gravity, materials or signals key. It also
+// checks what the description says of volcanism and atmosphere: a volcanism
+// filter holding every value of the live list finds no star, nor does an
+// atmosphere filter holding every value but No atmosphere, and No atmosphere
+// alone finds them, because it is every star's atmosphere.
 func TestLiveBodyFiltersThatLeaveStarsOut(t *testing.T) {
-	_, svc, ctx := liveClient(t)
+	c, svc, ctx := liveClient(t)
+	volcanism, err := c.list(ctx, fieldVolcanism)
+	if err != nil {
+		t.Fatal(err)
+	}
+	atmospheres, err := c.list(ctx, fieldAtmosphere)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notNone := slices.DeleteFunc(slices.Clone(atmospheres), func(a string) bool { return a == noAtmosphere })
+	if len(notNone) != len(atmospheres)-1 {
+		t.Fatalf("the atmosphere list %q does not hold %q once", atmospheres, noAtmosphere)
+	}
 	base := search.BodyQuery{ReferenceSystem: "Sol", MaxDistanceLY: 30, Limit: 3, Subtypes: []string{"M (Red dwarf) Star"}}
 	with := func(change func(*search.BodyQuery)) search.BodyQuery {
 		q := base
@@ -390,6 +414,9 @@ func TestLiveBodyFiltersThatLeaveStarsOut(t *testing.T) {
 		{"signal", with(func(q *search.BodyQuery) {
 			q.Signals = []search.SignalFilter{{Kind: search.SignalBiological}}
 		}), false},
+		{"volcanism", with(func(q *search.BodyQuery) { q.Volcanism = volcanism }), false},
+		{"atmosphere", with(func(q *search.BodyQuery) { q.Atmospheres = notNone }), false},
+		{"no_atmosphere_keeps_stars", with(func(q *search.BodyQuery) { q.Atmospheres = []string{noAtmosphere} }), true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			page, err := svc.Bodies(ctx, c.query)
@@ -538,4 +565,150 @@ func TestLiveMalformedRequestIsCaught(t *testing.T) {
 		t.Fatalf("verification = %v, want a contract error; %d rows came back", err, len(page.Stations))
 	}
 	t.Logf("caught: %s", ce.Detail)
+}
+
+// TestLiveSearchAdditions checks this cycle's additions against the real
+// Spansh: the volcanism and atmosphere lists and filters, the station name
+// lookup and a search by name, a search kept inside the reference system for
+// each kind, the faction state None, and what the find_bodies description
+// says of a landable body's atmosphere. Each subtest calls liveClient, so
+// each has its own time limit.
+func TestLiveSearchAdditions(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range []struct {
+		name  string
+		field listField
+		want  []string
+	}{
+		{"volcanism_list", fieldVolcanism, append([]string{"No volcanism"}, waterGeysers...)},
+		{"atmosphere_list", fieldAtmosphere, []string{noAtmosphere, "Ammonia", "Thin Ammonia", "Thick Ammonia"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			client, _, ctx := liveClient(t)
+			list, err := client.list(ctx, c.field)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range c.want {
+				if !slices.Contains(list, s) {
+					t.Errorf("%s: %q is not in Spansh's list %q", c.field, s, list)
+				}
+			}
+			t.Logf("%s: %d values", c.field, len(list))
+		})
+	}
+	for _, c := range []struct {
+		name  string
+		query search.BodyQuery
+	}{
+		{"volcanism_search", volcanismAndAtmosphereQuery()},
+		{"atmosphere_search", search.BodyQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3, Atmospheres: []string{"Thin Ammonia"},
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			page, err := svc.Bodies(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Bodies: %v", err)
+			}
+			if len(page.Bodies) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Bodies[0]
+			t.Logf("%d of %d (capped %t); first %q in %s at %g ly: volcanism %q, atmosphere %q",
+				len(page.Bodies), page.Total, page.TotalIsCapped, first.Name, first.SystemName, first.DistanceLY,
+				first.Volcanism, first.Atmosphere)
+		})
+	}
+	t.Run("station_name_lookup", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindStationNames(ctx, "jameson memorial")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(found, "Jameson Memorial") {
+			t.Errorf("Jameson Memorial is not among the %d names", len(found))
+		}
+		t.Logf("%d names; Jameson Memorial at %d", len(found), slices.Index(found, "Jameson Memorial"))
+	})
+	t.Run("station_name_lookup_none", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindStationNames(ctx, "zzzqqqx")
+		if err != nil || len(found) != 0 {
+			t.Errorf("FindStationNames = %d names, %v; want no names and no error", len(found), err)
+		}
+	})
+	t.Run("station_named", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, stationsNamedQuery())
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 || page.Stations[0].Name != "Jameson Memorial" {
+			t.Fatalf("%d rows, want Jameson Memorial", len(page.Stations))
+		}
+		t.Logf("%d of %d; %q in %s", len(page.Stations), page.Total, page.Stations[0].Name, page.Stations[0].SystemName)
+	})
+	for _, c := range inSolSearches {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			rows, err := c.run(ctx, svc)
+			if err != nil {
+				t.Fatalf("search: %v", err)
+			}
+			if len(rows) == 0 {
+				t.Fatal("no rows")
+			}
+			for i, p := range rows {
+				if math.Abs(p.distanceLY) > 0.001 {
+					t.Errorf("row %d, in %s, is %g ly away, want 0 to within 0.001", i, p.system, p.distanceLY)
+				}
+			}
+			t.Logf("rows at %+v", rows)
+		})
+	}
+	t.Run("faction_state_none", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 25, Limit: 3, FactionStates: []string{"None"},
+		})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if len(page.Systems) == 0 {
+			t.Fatal("no rows")
+		}
+		t.Logf("%d of %d (capped %t); first %q at %g ly", len(page.Systems), page.Total, page.TotalIsCapped,
+			page.Systems[0].Name, page.Systems[0].DistanceLY)
+	})
+	t.Run("landable_atmospheres", func(t *testing.T) {
+		// A body that can be landed on has no atmosphere or a thin one: no
+		// landable body within 200 ly has any other.
+		client, svc, ctx := liveClient(t)
+		atmospheres, err := client.list(ctx, fieldAtmosphere)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var others []string
+		for _, a := range atmospheres {
+			if a != noAtmosphere && !strings.HasPrefix(a, "Thin") && !strings.HasPrefix(a, "Hot thin") {
+				others = append(others, a)
+			}
+		}
+		if len(others) == 0 {
+			t.Fatalf("no atmosphere of the %d is thick or plain; the test proves nothing", len(atmospheres))
+		}
+		page, err := svc.Bodies(ctx, search.BodyQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 200, Landable: landable(true), Limit: 3, Atmospheres: others,
+		})
+		if err != nil {
+			t.Fatalf("Bodies: %v", err)
+		}
+		if len(page.Bodies) > 0 {
+			t.Fatalf("%d of %d rows, first %q with %q; want none", len(page.Bodies), page.Total,
+				page.Bodies[0].Name, page.Bodies[0].Atmosphere)
+		}
+		t.Logf("none of %d atmospheres on a landable body", len(others))
+	})
 }

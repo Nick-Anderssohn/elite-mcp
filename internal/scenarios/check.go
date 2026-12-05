@@ -153,6 +153,21 @@ func fieldIs(field string, want any) rowRule {
 	}
 }
 
+// fieldIsOneOf requires the row's field to equal one of wants, as a body's
+// volcanism must be one of the strengths asked for.
+func fieldIsOneOf(field string, wants ...any) rowRule {
+	return func(row map[string]any) error {
+		got, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want one of %v", field, wants)
+		}
+		if !slices.Contains(wants, got) {
+			return fmt.Errorf("%s is %v, want one of %v", field, got, wants)
+		}
+		return nil
+	}
+}
+
 // fieldIsNot requires the row's field to differ from unwanted.
 func fieldIsNot(field string, unwanted any) rowRule {
 	return func(row map[string]any) error {

@@ -91,6 +91,10 @@ func bodies(rows ...map[string]any) map[string]any {
 	return map[string]any{"bodies": result(rows...)["stations"]}
 }
 
+func systems(rows ...map[string]any) map[string]any {
+	return map[string]any{"systems": result(rows...)["stations"]}
+}
+
 // TestChecks checks each scenario's Check against answers that are right
 // and answers that each break one rule. Rows are built as the JSON of a
 // result decodes: numbers are float64 and lists are []any.
@@ -130,6 +134,17 @@ func TestChecks(t *testing.T) {
 		return map[string]any{"mineral": mineral, "count": count}
 	}
 	b3 := map[string]any{"name": "A", "distance_ly": 5.0, "rings": []any{ring(hotspot("Platinum", 2.0), hotspot("Painite", 1.0))}}
+
+	faction := func(state string, active ...any) map[string]any {
+		f := map[string]any{"name": "F", "state": state, "influence_percent": 20.0}
+		if active != nil {
+			f["active_states"] = active
+		}
+		return f
+	}
+	y1 := map[string]any{"name": "A", "distance_ly": 4.38, "factions": []any{faction("None"), faction("Boom", "Boom")}}
+	y2 := map[string]any{"name": "A", "distance_ly": 49.99, "allegiance": "empire", "security": "high"}
+	y3 := map[string]any{"name": "A", "distance_ly": 40.0, "controlling_power": "Jerome Archer", "power_state": "stronghold"}
 
 	cases := []struct {
 		id     string
@@ -246,6 +261,39 @@ func TestChecks(t *testing.T) {
 		{"B3", "hotspots_not_a_list", bodies(row(b3, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "hotspots": "Painite"}}})), false},
 		{"B3", "no_painite_count", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Painite", 0.0))}})), false},
 		{"B3", "out_of_order", bodies(row(b3, map[string]any{"distance_ly": 7.0}), b3), false},
+
+		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
+		{"Y1", "empty", systems(), true},
+		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
+		{"Y1", "active_state_only", systems(row(y1, map[string]any{"factions": []any{faction("War", "War", "Boom")}})), true},
+		{"Y1", "no_systems_list", map[string]any{}, false},
+		{"Y1", "rows_under_bodies", bodies(y1), false},
+		{"Y1", "too_far", systems(row(y1, map[string]any{"distance_ly": 30.01})), false},
+		{"Y1", "no_faction_in_boom", systems(row(y1, map[string]any{"factions": []any{faction("None"), faction("War", "War")}})), false},
+		{"Y1", "other_states_only", systems(row(y1, map[string]any{"factions": []any{faction("Bust", "Bust", "Election")}})), false},
+		{"Y1", "no_factions", systems(row(y1, map[string]any{"factions": nil})), false},
+		{"Y1", "empty_factions", systems(row(y1, map[string]any{"factions": []any{}})), false},
+		{"Y1", "active_states_not_a_list", systems(row(y1, map[string]any{"factions": []any{
+			map[string]any{"name": "F", "state": "War", "active_states": "Boom"},
+		}})), false},
+		{"Y1", "faction_not_an_object", systems(row(y1, map[string]any{"factions": []any{"Boom"}})), false},
+		{"Y1", "out_of_order", systems(row(y1, map[string]any{"distance_ly": 5.0}), y1), false},
+
+		{"Y2", "right", systems(y2, row(y2, map[string]any{"distance_ly": 3.0})), true},
+		{"Y2", "empty", systems(), true},
+		{"Y2", "federation", systems(row(y2, map[string]any{"allegiance": "federation"})), false},
+		{"Y2", "no_allegiance", systems(row(y2, map[string]any{"allegiance": nil})), false},
+		{"Y2", "medium_security", systems(row(y2, map[string]any{"security": "medium"})), false},
+		{"Y2", "no_security", systems(row(y2, map[string]any{"security": nil})), false},
+		{"Y2", "too_far", systems(row(y2, map[string]any{"distance_ly": 50.01})), false},
+		{"Y2", "spansh_spelling", systems(row(y2, map[string]any{"allegiance": "Empire"})), false},
+
+		{"Y3", "right", systems(y3, row(y3, map[string]any{"distance_ly": 5.0})), true},
+		{"Y3", "empty", systems(), true},
+		{"Y3", "other_power", systems(row(y3, map[string]any{"controlling_power": "Li Yong-Rui"})), false},
+		{"Y3", "no_controlling_power", systems(row(y3, map[string]any{"controlling_power": nil})), false},
+		{"Y3", "too_far", systems(row(y3, map[string]any{"distance_ly": 40.01})), false},
+		{"Y3", "no_distance", systems(row(y3, map[string]any{"distance_ly": nil})), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

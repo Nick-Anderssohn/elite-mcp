@@ -295,10 +295,10 @@ func TestFindSystems(t *testing.T) {
 		t.Error("changing a returned slice changed the cache")
 	}
 
-	if _, err := decodeSystems([]byte(`{"results":[{"id64":"Sol"}]}`)); err == nil {
+	if _, err := decodeSystemLookup([]byte(`{"results":[{"id64":"Sol"}]}`)); err == nil {
 		t.Error("a lookup answer with a string id decoded")
 	}
-	if s, err := decodeSystems([]byte(`{"count":0,"query":"Zzzzqqq","results":[]}`)); err != nil || len(s) != 0 {
+	if s, err := decodeSystemLookup([]byte(`{"count":0,"query":"Zzzzqqq","results":[]}`)); err != nil || len(s) != 0 {
 		t.Errorf("no match: %v, %v", s, err)
 	}
 }

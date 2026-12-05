@@ -1,0 +1,58 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "7780433924818",
+      "id64": 7780433924818,
+      "name": "Test",
+      "x": -1.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 1.0,
+      "population": 0,
+      "updated_at": "2023-10-23T05:49:31Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 10,
+        "min": 0
+      },
+      "population": {
+        "comparison": "<=>",
+        "value": [
+          0,
+          0
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "1B6AFA8E-F062-11F1-8C99-FD5240E37558",
+  "size": 3
+}

@@ -30,6 +30,11 @@ func eachBody(o order, rules ...rowRule) func(map[string]any) error {
 	return eachRowOf(bodyRows, o, rules...)
 }
 
+// eachSystem is eachRow for the result's systems list.
+func eachSystem(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(systemRows, o, rules...)
+}
+
 // eachRowOf returns a Check that requires every row of the result's list of
 // rows under key to pass every rule, and the rows to be in the order o.
 func eachRowOf(key string, o order, rules ...rowRule) func(map[string]any) error {
@@ -277,6 +282,29 @@ func fieldsAre(want map[string]any) entryTest {
 		}
 		return nil
 	}
+}
+
+// either is an entryTest that requires the entry to pass at least one of
+// tests, as a faction is in a state through its main state or through one
+// of its active states.
+func either(tests ...entryTest) entryTest {
+	return func(entry map[string]any) error {
+		var why []error
+		for _, test := range tests {
+			err := test(entry)
+			if err == nil {
+				return nil
+			}
+			why = append(why, err)
+		}
+		return fmt.Errorf("%v passes none of %d tests: %w", entry, len(tests), errors.Join(why...))
+	}
+}
+
+// entryListHas is an entryTest that requires the entry's own list field to
+// contain want.
+func entryListHas(field, want string) entryTest {
+	return entryTest(listHas(field, want))
 }
 
 // numberAtLeast is an entryTest that requires the entry's numeric field to

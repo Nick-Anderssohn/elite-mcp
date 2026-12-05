@@ -1,0 +1,230 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 0,
+      "government": "Democracy",
+      "name": "Sol",
+      "population": 18320926115,
+      "power_control_percent": 49,
+      "power_reinforcement": 21819,
+      "power_state": "stronghold",
+      "power_undermining": 77166,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-05T03:27:41Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 5.95,
+      "government": "Cooperative",
+      "name": "Barnard's Star",
+      "population": 1256069,
+      "power_control_percent": 84.9,
+      "power_reinforcement": 29973,
+      "power_state": "stronghold",
+      "power_undermining": 150030,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "medium",
+      "updated_at": "2026-12-05T03:17:45Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 7.78,
+      "government": "Cooperative",
+      "name": "Wolf 359",
+      "population": 135903,
+      "power_control_percent": 38.2,
+      "power_reinforcement": 2708,
+      "power_state": "stronghold",
+      "power_undermining": 34018,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Industrial",
+      "security": "medium",
+      "updated_at": "2026-12-05T03:07:35Z"
+    },
+    {
+      "age_hours": 5,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 8.29,
+      "government": "Corporate",
+      "name": "Lalande 21185",
+      "population": 48300352,
+      "power_control_percent": 32.1,
+      "power_reinforcement": 97,
+      "power_state": "exploited",
+      "power_undermining": 2258,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-04T22:47:58Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 8.58,
+      "government": "Corporate",
+      "name": "UV Ceti",
+      "population": 1599176,
+      "power_control_percent": 31.2,
+      "power_reinforcement": 522,
+      "power_state": "exploited",
+      "power_undermining": 2427,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-05T01:20:09Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "independent",
+      "controlling_faction": "The Dark Wheel",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 9.69,
+      "government": "Democracy",
+      "name": "Ross 154",
+      "population": 2006272,
+      "power_control_percent": 37.3,
+      "power_reinforcement": 4752,
+      "power_state": "fortified",
+      "power_undermining": 15588,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "low",
+      "updated_at": "2026-12-04T23:23:40Z"
+    },
+    {
+      "age_hours": 9,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 9.86,
+      "government": "Corporate",
+      "name": "Yin Sector CL-Y d127",
+      "population": 438546,
+      "power_control_percent": 24.2,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-04T18:42:40Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "federation",
+      "controlling_faction": "Duamta Gold Creative Corp.",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 9.88,
+      "government": "Corporate",
+      "name": "Duamta",
+      "population": 13327723347,
+      "power_control_percent": 32.5,
+      "power_reinforcement": 6298,
+      "power_state": "fortified",
+      "power_undermining": 9370,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-05T03:03:23Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 10.37,
+      "government": "Corporate",
+      "name": "Ross 248",
+      "population": 106816786,
+      "power_control_percent": 32.4,
+      "power_reinforcement": 1614,
+      "power_state": "exploited",
+      "power_undermining": 2258,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "low",
+      "updated_at": "2026-12-05T03:23:05Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "independent",
+      "controlling_faction": "Epsilon Eridani Partners",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 10.52,
+      "government": "Corporate",
+      "name": "Epsilon Eridani",
+      "population": 80020906,
+      "power_control_percent": 29.4,
+      "power_reinforcement": 3673,
+      "power_state": "fortified",
+      "power_undermining": 7642,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Agriculture",
+      "security": "medium",
+      "updated_at": "2026-12-05T00:12:17Z"
+    }
+  ],
+  "total": 355,
+  "total_is_capped": false
+}

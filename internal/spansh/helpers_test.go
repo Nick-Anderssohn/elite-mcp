@@ -25,12 +25,14 @@ const replayDir = "testdata/replay"
 // The kinds of recorded answer, each in its own folder under responses/. A
 // fuzz target takes every file of its kind as a seed.
 const (
-	kindStations        = "stations"
-	kindFieldValues     = "field_values" // the station value lists
-	kindBodies          = "bodies"
-	kindBodyFieldValues = "body_field_values"
-	kindSystems         = "systems"
-	kindErrors          = "errors"
+	kindStations          = "stations"
+	kindFieldValues       = "field_values" // the station value lists
+	kindBodies            = "bodies"
+	kindBodyFieldValues   = "body_field_values"
+	kindSystemLookup      = "system_lookup" // the system name lookups
+	kindSystemSearch      = "system_search"
+	kindSystemFieldValues = "system_field_values"
+	kindErrors            = "errors"
 )
 
 // instantClock is an upstream.Clock that never waits, so no test waits on
@@ -83,6 +85,18 @@ func (r replay) answerBodySearch(t *testing.T, golden string, answers ...spansht
 		Method:  "POST",
 		Path:    bodySearchPath,
 		Body:    "requests/bodies/" + golden + ".json",
+		Answers: answers,
+	})
+}
+
+// answerSystemSearch replaces the answers to the system search whose golden
+// body is requests/systems/<golden>.json.
+func (r replay) answerSystemSearch(t *testing.T, golden string, answers ...spanshtest.Answer) {
+	t.Helper()
+	r.srv.Handle(spanshtest.Route{
+		Method:  "POST",
+		Path:    systemSearchPath,
+		Body:    "requests/systems/" + golden + ".json",
 		Answers: answers,
 	})
 }
@@ -154,6 +168,7 @@ func readFile(t testing.TB, name string) []byte {
 var listKinds = map[string]string{
 	stationFieldValuesPath: kindFieldValues,
 	bodyFieldValuesPath:    kindBodyFieldValues,
+	systemFieldValuesPath:  kindSystemFieldValues,
 }
 
 // listFile is the recorded value list a field is read from, within the set:
@@ -202,11 +217,13 @@ var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
 // querySource is a search.Source that answers each open vocabulary from its
 // recorded list, resolves every system name to itself, and keeps the query
-// the service hands to Stations or Bodies, answering it with no rows.
+// the service hands to Stations, Bodies or Systems, answering it with no
+// rows.
 type querySource struct {
-	names   map[search.OpenVocabulary][]string
-	got     *search.StationQuery
-	gotBody *search.BodyQuery
+	names     map[search.OpenVocabulary][]string
+	got       *search.StationQuery
+	gotBody   *search.BodyQuery
+	gotSystem *search.SystemQuery
 }
 
 func (s *querySource) FindSystems(_ context.Context, name string) ([]search.System, error) {
@@ -225,6 +242,11 @@ func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search
 func (s *querySource) Bodies(_ context.Context, q search.BodyQuery) (search.BodyPage, error) {
 	s.gotBody = &q
 	return search.BodyPage{}, nil
+}
+
+func (s *querySource) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {
+	s.gotSystem = &q
+	return search.SystemPage{}, nil
 }
 
 // recordedSource is a querySource whose names are the recorded lists.
@@ -267,6 +289,20 @@ func servicedBody(t testing.TB, q search.BodyQuery) search.BodyQuery {
 		t.Fatal("no search reached the source")
 	}
 	return *src.gotBody
+}
+
+// servicedSystem returns q as search.Service hands it to a source:
+// normalised, with its faction states and Powers in Spansh's spelling.
+func servicedSystem(t testing.TB, q search.SystemQuery) search.SystemQuery {
+	t.Helper()
+	src := recordedSource(t)
+	if _, err := search.NewService(src, nil).Systems(context.Background(), q); err != nil {
+		t.Fatalf("Service.Systems: %v", err)
+	}
+	if src.gotSystem == nil {
+		t.Fatal("no search reached the source")
+	}
+	return *src.gotSystem
 }
 
 // sameJSON fails the test unless got and want are the same JSON value, with

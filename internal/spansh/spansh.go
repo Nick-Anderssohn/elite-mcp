@@ -32,11 +32,13 @@ import (
 // The paths of the requests this package makes, below the base URL. Each
 // kind of search has its own value lists, under its own path.
 const (
-	systemsPath            = "/api/search/systems"         // GET ?q=<name>
+	systemLookupPath       = "/api/search/systems"         // GET ?q=<name>
 	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
 	stationSearchPath      = "/api/stations/search"        // POST
 	bodyFieldValuesPath    = "/api/bodies/field_values/"   // GET <field>
 	bodySearchPath         = "/api/bodies/search"          // POST
+	systemFieldValuesPath  = "/api/systems/field_values/"  // GET <field>
+	systemSearchPath       = "/api/systems/search"         // POST
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -76,12 +78,25 @@ var (
 	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
 )
 
+// The value lists a system search needs. Spansh's security list also holds
+// junk values, raw game text keys, which no Security maps to.
+// minor_faction_presences is a combined list; its name key is empty, so only
+// its states are read.
+var (
+	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
+	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
+	fieldPowerState       = listField{dir: systemFieldValuesPath, name: "power_state"}
+	fieldControllingPower = listField{dir: systemFieldValuesPath, name: "controlling_power"}                     // the Power names
+	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
+)
+
 // listFields is every value list this package reads. The lists that share a
 // path come from one answer, fetched once.
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype,
+	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldFactionStates,
 }
 
 // path is where the list is fetched from, below the base URL. It is also
@@ -131,10 +146,10 @@ func New(http *upstream.Client, baseURL string) *Client {
 func (c *Client) FindSystems(ctx context.Context, name string) ([]search.System, error) {
 	found, err := c.systems.get(ctx, name, func(ctx context.Context) ([]search.System, error) {
 		var raw json.RawMessage
-		if err := c.http.GetJSON(ctx, c.base+systemsPath+"?q="+queryEscape(name), &raw); err != nil {
+		if err := c.http.GetJSON(ctx, c.base+systemLookupPath+"?q="+queryEscape(name), &raw); err != nil {
 			return nil, err
 		}
-		return decodeSystems(raw)
+		return decodeSystemLookup(raw)
 	})
 	if err != nil {
 		return nil, failure("the system lookup", err)
@@ -192,6 +207,80 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 		return search.BodyPage{}, failure("the body search", err)
 	}
 	return decodeBodies(raw)
+}
+
+// Systems runs a system search. q must be normalised, with its reference
+// system resolved to the canonical name and its faction states and Powers
+// resolved to Spansh's own spellings. Before anything is sent, every value
+// the request would carry is checked against Spansh's list for its field; a
+// mapped value missing from its list is a *search.SourceContractError and no
+// search is sent. The rows hold every faction and every Power Spansh lists,
+// with allegiance, security and Power state as the domain's values; the
+// bodies and stations each record embeds are not decoded.
+func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
+	body, err := c.systemSearch(ctx, q)
+	if err != nil {
+		return search.SystemPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+systemSearchPath, body, &raw); err != nil {
+		return search.SystemPage{}, failure("the system search", err)
+	}
+	return decodeSystemSearch(raw)
+}
+
+// systemSearch builds the request for q. This is the one place the system
+// filter table is applied. A faction state or Power the service resolves that
+// is not in Spansh's list is the caller's bug, not a contract error: neither
+// can come from search.Service.
+func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (systemSearch, error) {
+	var f systemFilters
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if len(q.Allegiances) > 0 {
+		names, err := mapped(ctx, c, fieldAllegiance, q.Allegiances, allegianceNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.Allegiance = anyOf(names...)
+	}
+	if len(q.Securities) > 0 {
+		names, err := mapped(ctx, c, fieldSecurity, q.Securities, securityNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.Security = anyOf(names...)
+	}
+	if len(q.FactionStates) > 0 {
+		if err := c.resolved(ctx, fieldFactionStates, q.FactionStates...); err != nil {
+			return systemSearch{}, err
+		}
+		f.MinorFactionPresences = factionInAnyState(q.FactionStates...)
+	}
+	if len(q.ControllingPowers) > 0 {
+		if err := c.resolved(ctx, fieldControllingPower, q.ControllingPowers...); err != nil {
+			return systemSearch{}, err
+		}
+		f.ControllingPower = anyOf(q.ControllingPowers...)
+	}
+	if len(q.PowerStates) > 0 {
+		names, err := mapped(ctx, c, fieldPowerState, q.PowerStates, powerStateNames)
+		if err != nil {
+			return systemSearch{}, err
+		}
+		f.PowerState = anyOf(names...)
+	}
+	if q.MinPopulation > 0 {
+		f.Population = populationAtLeast(q.MinPopulation)
+	}
+	return systemSearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
 }
 
 // bodySearch builds the request for q. This is the one place the body filter

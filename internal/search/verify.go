@@ -116,6 +116,52 @@ func verifyBody(q BodyQuery, b Body) string {
 	return ""
 }
 
+// VerifySystems reports whether every row satisfies the query and the rows
+// are in order of distance. q must be normalised, with its faction states and
+// Powers in the source's spelling. It checks each row as the source returned
+// it, before Service trims it. A breach is a *SourceContractError naming the
+// first row that broke the query; it proves the source ignored part of the
+// request.
+func VerifySystems(q SystemQuery, p SystemPage) error {
+	if len(p.Systems) > q.Limit {
+		return breach("%d rows on a page of at most %d", len(p.Systems), q.Limit)
+	}
+	for i, s := range p.Systems {
+		if why := verifySystem(q, s); why != "" {
+			return breach("row %d (system %d, %q): %s", i, s.ID, s.Name, why)
+		}
+	}
+	return verifyDistanceOrder(p.Systems, func(s SystemInfo) float64 { return s.DistanceLY })
+}
+
+// verifySystem returns why s does not satisfy q, or "" when it does.
+func verifySystem(q SystemQuery, s SystemInfo) string {
+	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
+		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
+	}
+	if len(q.Allegiances) > 0 && !slices.Contains(q.Allegiances, s.Allegiance) {
+		return fmt.Sprintf("allegiance %q is not one of %v", s.Allegiance, q.Allegiances)
+	}
+	if len(q.Securities) > 0 && !slices.Contains(q.Securities, s.Security) {
+		return fmt.Sprintf("security %q is not one of %v", s.Security, q.Securities)
+	}
+	if len(q.FactionStates) > 0 && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool {
+		return f.InAnyState(q.FactionStates)
+	}) {
+		return fmt.Sprintf("no faction is in any of the states %q", q.FactionStates)
+	}
+	if len(q.ControllingPowers) > 0 && !slices.Contains(q.ControllingPowers, s.ControllingPower) {
+		return fmt.Sprintf("controlling Power %q is not one of %q", s.ControllingPower, q.ControllingPowers)
+	}
+	if len(q.PowerStates) > 0 && !slices.Contains(q.PowerStates, s.PowerState) {
+		return fmt.Sprintf("Power state %q is not one of %v", s.PowerState, q.PowerStates)
+	}
+	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
+		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
+	}
+	return ""
+}
+
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, and a query with a market
 // part, ships or modules must carry its freshness window. A breach is a

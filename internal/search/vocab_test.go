@@ -77,6 +77,17 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("RingType", func(t *testing.T) {
 		closedSet(t, search.AllRingTypes, []string{"icy", "metal_rich", "metallic", "rocky"})
 	})
+	t.Run("Allegiance", func(t *testing.T) {
+		closedSet(t, search.AllAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid", "guardian",
+		})
+	})
+	t.Run("Security", func(t *testing.T) {
+		closedSet(t, search.AllSecurities, []string{"anarchy", "low", "medium", "high"})
+	})
+	t.Run("PowerState", func(t *testing.T) {
+		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})
+	})
 }
 
 func TestLimits(t *testing.T) {
@@ -118,6 +129,11 @@ func TestLimits(t *testing.T) {
 	// Every hotspot filter keeps the ring that shows it.
 	if search.MaxRings < search.MaxHotspots {
 		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
+	}
+	// The bounds keep a full page of systems inside the tools' result budget.
+	if search.MaxPowers != 2 || search.MaxFactions != 2 || search.MaxActiveStates != 2 {
+		t.Errorf("MaxPowers, MaxFactions, MaxActiveStates = %d, %d, %d, want 2, 2, 2",
+			search.MaxPowers, search.MaxFactions, search.MaxActiveStates)
 	}
 }
 

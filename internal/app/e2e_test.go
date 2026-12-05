@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,6 +109,28 @@ func TestEveryQuestionHasAScenario(t *testing.T) {
 			t.Errorf("scenario %s calls %s, which the server does not offer", sc.ID, sc.Tool)
 		}
 	}
+}
+
+// TestServerOffersTheFiveTools checks that the server offers exactly the
+// tools docs/acceptance-questions.md has a section for, on both paths.
+func TestServerOffersTheFiveTools(t *testing.T) {
+	var want []string
+	for _, q := range readQuestions(t) {
+		if !slices.Contains(want, q.tool) {
+			want = append(want, q.tool)
+		}
+	}
+	slices.Sort(want)
+	if len(want) != 5 {
+		t.Fatalf("%s names %d tools, want 5: %v", acceptanceQuestions, len(want), want)
+	}
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("the server offers %v, want %v", got, want)
+		}
+	})
 }
 
 type question struct{ tool, id, text string }
@@ -363,6 +386,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		}
 		return args
 	}
+	const systemsTool = "find_systems"
+	systems := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
 	materials := func(n int, fields map[string]any) []any {
 		out := make([]any, n)
 		for i := range out {
@@ -426,6 +457,16 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_unknown_ring_type", bodiesTool, bodies(map[string]any{"ring_types": []string{"golden"}})},
 		{"bodies_zero_gravity", bodiesTool, bodies(map[string]any{"max_gravity_g": 0})},
 		{"bodies_large_pad_only", bodiesTool, bodies(map[string]any{"large_pad_only": true})},
+		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
+		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
+		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},
+		{"systems_unknown_power_state", systemsTool, systems(map[string]any{"power_state": []string{"controlled"}})},
+		{"systems_faction_states_not_strings", systemsTool, systems(map[string]any{"faction_states": []any{1}})},
+		{"systems_controlling_power_not_a_list", systemsTool, systems(map[string]any{"controlling_power": "Jerome Archer"})},
+		{"systems_min_population_zero", systemsTool, systems(map[string]any{"min_population": 0})},
+		{"systems_min_population_fractional", systemsTool, systems(map[string]any{"min_population": 1.5})},
+		{"systems_zero_distance", systemsTool, systems(map[string]any{"max_distance_ly": 0})},
+		{"systems_large_pad_only", systemsTool, systems(map[string]any{"large_pad_only": true})},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

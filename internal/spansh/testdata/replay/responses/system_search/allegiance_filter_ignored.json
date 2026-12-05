@@ -1,0 +1,303 @@
+{
+  "count": 131,
+  "from": 0,
+  "reference": {
+    "id64": 164098653,
+    "name": "Achenar",
+    "x": 67.5,
+    "y": -119.46875,
+    "z": 24.84375
+  },
+  "results": [
+    {
+      "id": "164098653",
+      "id64": 164098653,
+      "name": "Achenar",
+      "x": 67.5,
+      "y": -119.46875,
+      "z": 24.84375,
+      "distance": 0.0,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 16380054761,
+      "body_count": 15,
+      "controlling_minor_faction": "Achenar Empire League",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.157,
+          "name": "Achenar Comms Co",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.267,
+          "name": "Achenar Empire League",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.161,
+          "name": "Achenar Empire Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.163,
+          "name": "Achenar Jet Organisation",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.153,
+          "name": "Achenar Universal Incorporated",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.099,
+          "name": "Free Marlinists of Carinae",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.32605,
+      "power_state_reinforcement": 2817,
+      "power_state_undermining": 19567,
+      "updated_at": "2026-12-05T03:00:56Z"
+    },
+    {
+      "id": "1659761559915",
+      "id64": 1659761559915,
+      "name": "Liabeze",
+      "x": 72.46875,
+      "y": -121.5,
+      "z": 26.21875,
+      "distance": 5.54121630375498,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "Extraction",
+      "secondary_economy": "Military",
+      "population": 8563677,
+      "body_count": 24,
+      "controlling_minor_faction": "51st Death Dealers",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.339357,
+          "name": "51st Death Dealers",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.078313,
+          "name": "Future of Liabeze",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.213855,
+          "name": "G.O.M. Collective",
+          "pending_states": [
+            "War"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.078313,
+          "name": "Liabeze Legal Organisation",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.213855,
+          "name": "Liabeze Patron's Party",
+          "pending_states": [
+            "War"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.076305,
+          "name": "Liabeze Patron's Principles",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.278123,
+      "power_state_reinforcement": 4544,
+      "power_state_undermining": 6821,
+      "updated_at": "2026-12-05T02:41:33Z"
+    },
+    {
+      "id": "1831560251755",
+      "id64": 1831560251755,
+      "name": "HR 571",
+      "x": 84.53125,
+      "y": -126.28125,
+      "z": 29.09375,
+      "distance": 18.829129900569,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "High",
+      "primary_economy": "Agriculture",
+      "secondary_economy": "Extraction",
+      "population": 13459472656,
+      "body_count": 9,
+      "controlling_minor_faction": "Celestial Light Brigade",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.372414,
+          "name": "Celestial Light Brigade",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.178325,
+          "name": "HR 571 Emperor's Grace",
+          "state": "War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.058128,
+          "name": "HR 571 Galactic Co",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.062069,
+          "name": "HR 571 Independents",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.133005,
+          "name": "HR 571 Network",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.017734,
+          "name": "Posse of HR 571",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.178325,
+          "name": "Wandjin Major Industries",
+          "state": "War"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.253077,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 500,
+      "updated_at": "2026-12-04T20:57:28Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "allegiances": {
+        "value": [
+          "Empire"
+        ]
+      },
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "security": {
+        "value": [
+          "High"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Achenar",
+    "reference_system_details": {
+      "id64": 164098653,
+      "name": "Achenar",
+      "x": 67.5,
+      "y": -119.46875,
+      "z": 24.84375
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "2CC97AD0-F062-11F1-9476-AC42F2E3E5DA",
+  "size": 10
+}

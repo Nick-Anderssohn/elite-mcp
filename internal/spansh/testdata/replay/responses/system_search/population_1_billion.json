@@ -1,0 +1,332 @@
+{
+  "count": 77,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "10477373803",
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0,
+      "distance": 0.0,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 18320926115,
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00995,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.156219,
+          "name": "Federal Congress",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.297512,
+          "name": "Mother Gaia",
+          "recovering_states": [
+            "Boom"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.155224,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.164179,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.216915,
+          "name": "Sol Workers' Party",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.490253,
+      "power_state_reinforcement": 21819,
+      "power_state_undermining": 77166,
+      "updated_at": "2026-12-05T03:27:41Z"
+    },
+    {
+      "id": "4339804408171",
+      "id64": 4339804408171,
+      "name": "Duamta",
+      "x": 2.1875,
+      "y": 6.625,
+      "z": -7.0,
+      "distance": 9.88310585038934,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Agriculture",
+      "population": 13327723347,
+      "body_count": 12,
+      "controlling_minor_faction": "Duamta Gold Creative Corp.",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.01007,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.086606,
+          "name": "Bureau of Duamta Conservatives",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.075529,
+          "name": "Defence Force of Duamta",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.349446,
+          "name": "Duamta Gold Creative Corp.",
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.111782,
+          "name": "Duamta Jet Power Commodities",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.106747,
+          "name": "Independents of Duamta",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.151057,
+          "name": "Mars Congressional Republic Navy",
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.108761,
+          "name": "The Order of The Smiling Moose",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.324812,
+      "power_state_reinforcement": 6298,
+      "power_state_undermining": 9370,
+      "updated_at": "2026-12-05T03:03:23Z"
+    },
+    {
+      "id": "800751356267",
+      "id64": 800751356267,
+      "name": "Procyon",
+      "x": 6.21875,
+      "y": 2.65625,
+      "z": -9.1875,
+      "distance": 11.4078337941522,
+      "allegiance": "Independent",
+      "government": "Corporate",
+      "security": "Medium",
+      "primary_economy": "Agriculture",
+      "secondary_economy": "Tourism",
+      "population": 18561357265,
+      "body_count": 12,
+      "controlling_minor_faction": "Sirius Corporation",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.074522,
+          "name": "Autocracy of Procyon",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.086606,
+          "name": "G 41-14 Purple Travel Solutions",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.09567,
+          "name": "G 89-32 Gold Power Incorporated",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.125881,
+          "name": "People's Procyon Values Party",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.074522,
+          "name": "Procyon Crimson Advanced Ex",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.066465,
+          "name": "Procyon Incorporated",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust",
+            "Lockdown"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.066465,
+          "name": "Red Corporation",
+          "state": "Lockdown"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.409869,
+          "name": "Sirius Corporation",
+          "pending_states": [
+            "Boom"
+          ],
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Edmund Mahon",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.068382,
+      "power_state_reinforcement": 3,
+      "power_state_undermining": 3155,
+      "updated_at": "2026-12-05T02:50:04Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "population": {
+        "comparison": "<=>",
+        "value": [
+          1000000000,
+          1000000000000
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "1381D98C-F062-11F1-9476-AC42F2E3E5DA",
+  "size": 3
+}

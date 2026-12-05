@@ -20,6 +20,7 @@ import (
 const (
 	stationRows = "stations"
 	bodyRows    = "bodies"
+	systemRows  = "systems"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -29,6 +30,7 @@ var rowsKeys = map[string]string{
 	"find_commodity_markets": stationRows,
 	"find_ships_and_modules": stationRows,
 	"find_bodies":            bodyRows,
+	"find_systems":           systemRows,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -260,6 +262,58 @@ func All() []Scenario {
 				// One ring must hold the hotspot: hotspots of two rings are
 				// not added together.
 				listHasEntryThat("rings", holding("hotspots", fieldsAre(map[string]any{"mineral": "Painite"}), numberAtLeast("count", 1))),
+			),
+		},
+		{
+			ID:       "Y1",
+			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  30,
+				"faction_states":   []string{"Boom"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 30),
+				// Spansh's filter matches a faction's main state; a faction
+				// whose active states hold Boom is in Boom too.
+				listHasEntryThat("factions", either(
+					fieldsAre(map[string]any{"state": "Boom"}),
+					entryListHas("active_states", "Boom"),
+				)),
+			),
+		},
+		{
+			ID:       "Y2",
+			Question: "Which high-security Empire systems are within 50 ly of Achenar?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Achenar",
+				"max_distance_ly":  50,
+				"allegiance":       []string{"empire"},
+				"security":         []string{"high"},
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIs("allegiance", "empire"),
+				fieldIs("security", "high"),
+				atMost("distance_ly", 50),
+			),
+		},
+		{
+			ID:       "Y3",
+			Question: "Which systems within 40 ly of Sol does Jerome Archer control?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"max_distance_ly":   40,
+				"controlling_power": []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIs("controlling_power", "Jerome Archer"),
+				atMost("distance_ly", 40),
 			),
 		},
 	}

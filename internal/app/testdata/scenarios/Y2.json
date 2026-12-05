@@ -1,0 +1,229 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Achenar",
+  "systems": [
+    {
+      "age_hours": 1,
+      "allegiance": "empire",
+      "controlling_faction": "Achenar Empire League",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 0,
+      "government": "Patronage",
+      "name": "Achenar",
+      "population": 16380054761,
+      "power_control_percent": 32.6,
+      "power_reinforcement": 2817,
+      "power_state": "stronghold",
+      "power_undermining": 19567,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-05T03:00:56Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "empire",
+      "controlling_faction": "51st Death Dealers",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 5.54,
+      "government": "Feudal",
+      "name": "Liabeze",
+      "population": 8563677,
+      "power_control_percent": 27.8,
+      "power_reinforcement": 4544,
+      "power_state": "stronghold",
+      "power_undermining": 6821,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Extraction",
+      "security": "high",
+      "updated_at": "2026-12-05T02:41:33Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "empire",
+      "controlling_faction": "Facece Empire Party",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 8.66,
+      "government": "Patronage",
+      "name": "Facece",
+      "population": 10880630357,
+      "power_control_percent": 27.6,
+      "power_reinforcement": 651,
+      "power_state": "stronghold",
+      "power_undermining": 6625,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "Military",
+      "security": "high",
+      "updated_at": "2026-12-04T23:42:18Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "empire",
+      "controlling_faction": "Lavigny's Legion",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 14.38,
+      "government": "Patronage",
+      "name": "Cemiess",
+      "population": 10000000000,
+      "power_control_percent": 31.9,
+      "power_reinforcement": 3420,
+      "power_state": "stronghold",
+      "power_undermining": 20191,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-05T01:19:21Z"
+    },
+    {
+      "age_hours": 2,
+      "allegiance": "empire",
+      "controlling_faction": "Lavigny's Legion",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 16.58,
+      "government": "Patronage",
+      "name": "ICZ LX-T b3-4",
+      "population": 64396191,
+      "power_control_percent": 29.8,
+      "power_reinforcement": 698,
+      "power_state": "fortified",
+      "power_undermining": 6311,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Industrial",
+      "security": "high",
+      "updated_at": "2026-12-05T02:20:39Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "empire",
+      "controlling_faction": "Prismatic Knights",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 18.8,
+      "government": "Feudal",
+      "name": "Nehet",
+      "population": 10602326,
+      "power_control_percent": 27.9,
+      "power_reinforcement": 234,
+      "power_state": "stronghold",
+      "power_undermining": 7750,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-05T00:21:54Z"
+    },
+    {
+      "age_hours": 10,
+      "allegiance": "empire",
+      "controlling_faction": "Prismatic Knights",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 22.98,
+      "government": "Feudal",
+      "name": "Atlantis",
+      "population": 30518996,
+      "power_control_percent": 84.5,
+      "power_reinforcement": 47052,
+      "power_state": "stronghold",
+      "power_undermining": 149913,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-04T18:10:26Z"
+    },
+    {
+      "age_hours": 2,
+      "allegiance": "empire",
+      "controlling_faction": "Prismatic Knights",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 24.2,
+      "government": "Feudal",
+      "name": "Fotla",
+      "population": 12100662,
+      "power_control_percent": 24.6,
+      "power_reinforcement": 3912,
+      "power_state": "fortified",
+      "power_undermining": 5149,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-05T02:19:53Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "empire",
+      "controlling_faction": "Knights of Beneverchio",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 24.71,
+      "government": "Feudal",
+      "name": "Avalon",
+      "population": 1560500,
+      "power_control_percent": 6.9,
+      "power_reinforcement": 0,
+      "power_state": "fortified",
+      "power_undermining": 324,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Zemina Torval"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-04T23:48:01Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "empire",
+      "controlling_faction": "Silver Hunter Order",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 24.84,
+      "government": "Patronage",
+      "name": "ICZ KM-V b2-1",
+      "population": 122552761,
+      "power_control_percent": 25.4,
+      "power_reinforcement": 70,
+      "power_state": "exploited",
+      "power_undermining": 125,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "primary_economy": "Industrial",
+      "security": "high",
+      "updated_at": "2026-12-05T00:05:39Z"
+    }
+  ],
+  "total": 72,
+  "total_is_capped": false
+}

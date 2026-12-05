@@ -284,6 +284,56 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 	return n, nil
 }
 
+// Normalize applies defaults and rejects invalid input. It returns a copy and
+// never changes q or anything q holds: every slice is copied, so Service may
+// write into them.
+//
+// Defaults: the surrounding spaces of the reference system and of every
+// faction state and Power name are removed; a Limit of 0 is DefaultLimit. A
+// value given twice is asked for once, at its first place.
+//
+// Rejected: an empty reference system, faction state or Power name; a
+// negative, NaN or infinite distance; a negative population; an allegiance,
+// security level or Power state outside its closed set; a negative page; a
+// limit outside 0 to MaxLimit.
+//
+// The first problem found is returned as an *InvalidQueryError.
+func (q SystemQuery) Normalize() (SystemQuery, error) {
+	n := q
+
+	n.ReferenceSystem = strings.TrimSpace(q.ReferenceSystem)
+	if n.ReferenceSystem == "" {
+		return SystemQuery{}, invalid("ReferenceSystem", ProblemMissing, q.ReferenceSystem)
+	}
+	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
+		return SystemQuery{}, err
+	}
+	if q.MinPopulation < 0 {
+		return SystemQuery{}, invalid("MinPopulation", ProblemNegative, strconv.FormatInt(q.MinPopulation, 10))
+	}
+
+	var err error
+	if n.Allegiances, err = uniqueInSet("Allegiances", q.Allegiances, AllAllegiances()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.Securities, err = uniqueInSet("Securities", q.Securities, AllSecurities()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.FactionStates, err = uniqueNames("FactionStates", q.FactionStates); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.ControllingPowers, err = uniqueNames("ControllingPowers", q.ControllingPowers); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.PowerStates, err = uniqueInSet("PowerStates", q.PowerStates, AllPowerStates()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
+		return SystemQuery{}, err
+	}
+	return n, nil
+}
+
 // normalizeMaterials returns a normalised copy of fs, nil for none. Its
 // errors name the fields Materials, Materials.Name and Materials.MinPercent.
 func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {

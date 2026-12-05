@@ -13,20 +13,29 @@ import (
 
 // fakeSource records every call in order and answers from its fields.
 type fakeSource struct {
-	systems    []search.System
-	systemsErr error
-	page       search.StationPage
-	stationErr error
-	bodyPage   search.BodyPage
-	bodiesErr  error
-	names      map[search.OpenVocabulary][]string
-	namesErr   error
+	systems         []search.System
+	systemsErr      error
+	page            search.StationPage
+	stationErr      error
+	bodyPage        search.BodyPage
+	bodiesErr       error
+	systemPage      search.SystemPage
+	systemSearchErr error
+	names           map[search.OpenVocabulary][]string
+	namesErr        error
 
-	calls       []string
-	lookups     []string
-	queries     []search.StationQuery
-	bodyQueries []search.BodyQuery
-	vocabs      []search.OpenVocabulary
+	calls         []string
+	lookups       []string
+	queries       []search.StationQuery
+	bodyQueries   []search.BodyQuery
+	systemQueries []search.SystemQuery
+	vocabs        []search.OpenVocabulary
+}
+
+func (f *fakeSource) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {
+	f.calls = append(f.calls, "Systems")
+	f.systemQueries = append(f.systemQueries, q)
+	return f.systemPage, f.systemSearchErr
 }
 
 func (f *fakeSource) Bodies(_ context.Context, q search.BodyQuery) (search.BodyPage, error) {

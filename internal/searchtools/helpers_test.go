@@ -18,8 +18,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// fakeSearcher records the queries it is given and answers with page or
-// bodyPage, or err. Like search.Service, it normalises a query first and
+// fakeSearcher records the queries it is given and answers with page,
+// bodyPage or systemPage, or err. Like search.Service, it normalises a query first and
 // returns the domain's error for one that is invalid.
 type fakeSearcher struct {
 	mu          sync.Mutex
@@ -27,6 +27,8 @@ type fakeSearcher struct {
 	page        search.StationPage
 	bodyQueries []search.BodyQuery
 	bodyPage    search.BodyPage
+	sysQueries  []search.SystemQuery
+	systemPage  search.SystemPage
 	err         error
 }
 
@@ -54,6 +56,32 @@ func (f *fakeSearcher) Bodies(_ context.Context, q search.BodyQuery) (search.Bod
 		return search.BodyPage{}, f.err
 	}
 	return f.bodyPage, nil
+}
+
+func (f *fakeSearcher) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sysQueries = append(f.sysQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.SystemPage{}, err
+	}
+	if f.err != nil {
+		return search.SystemPage{}, f.err
+	}
+	return f.systemPage, nil
+}
+
+// lastSystemQuery returns the one system query the fake was given, failing
+// the test when it was also given a station or body query.
+func (f *fakeSearcher) lastSystemQuery(t *testing.T) search.SystemQuery {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sysQueries) != 1 || len(f.queries) != 0 || len(f.bodyQueries) != 0 {
+		t.Fatalf("the searcher got %d system, %d station and %d body queries, want 1, 0 and 0",
+			len(f.sysQueries), len(f.queries), len(f.bodyQueries))
+	}
+	return f.sysQueries[0]
 }
 
 // lastBodyQuery returns the one body query the fake was given, failing the

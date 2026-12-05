@@ -1,0 +1,846 @@
+{
+  "count": 72,
+  "from": 0,
+  "reference": {
+    "id64": 164098653,
+    "name": "Achenar",
+    "x": 67.5,
+    "y": -119.46875,
+    "z": 24.84375
+  },
+  "size": 10,
+  "results": [
+    {
+      "id": "164098653",
+      "id64": 164098653,
+      "name": "Achenar",
+      "x": 67.5,
+      "y": -119.46875,
+      "z": 24.84375,
+      "distance": 0.0,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "population": 16380054761,
+      "body_count": 15,
+      "controlling_minor_faction": "Achenar Empire League",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.157,
+          "name": "Achenar Comms Co",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.267,
+          "name": "Achenar Empire League",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.161,
+          "name": "Achenar Empire Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.163,
+          "name": "Achenar Jet Organisation",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.153,
+          "name": "Achenar Universal Incorporated",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.099,
+          "name": "Free Marlinists of Carinae",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.32605,
+      "power_state_reinforcement": 2817,
+      "power_state_undermining": 19567,
+      "updated_at": "2026-12-05T03:00:56Z"
+    },
+    {
+      "id": "1659761559915",
+      "id64": 1659761559915,
+      "name": "Liabeze",
+      "x": 72.46875,
+      "y": -121.5,
+      "z": 26.21875,
+      "distance": 5.54121630375498,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "Extraction",
+      "secondary_economy": "Military",
+      "population": 8563677,
+      "body_count": 24,
+      "controlling_minor_faction": "51st Death Dealers",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.339357,
+          "name": "51st Death Dealers",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.078313,
+          "name": "Future of Liabeze",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.213855,
+          "name": "G.O.M. Collective",
+          "pending_states": [
+            "War"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.078313,
+          "name": "Liabeze Legal Organisation",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.213855,
+          "name": "Liabeze Patron's Party",
+          "pending_states": [
+            "War"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.076305,
+          "name": "Liabeze Patron's Principles",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.278123,
+      "power_state_reinforcement": 4544,
+      "power_state_undermining": 6821,
+      "updated_at": "2026-12-05T02:41:33Z"
+    },
+    {
+      "id": "1384883652971",
+      "id64": 1384883652971,
+      "name": "Facece",
+      "x": 64.28125,
+      "y": -111.4375,
+      "z": 25.1875,
+      "distance": 8.65906993778778,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Military",
+      "secondary_economy": "Extraction",
+      "population": 10880630357,
+      "body_count": 18,
+      "controlling_minor_faction": "Facece Empire Party",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.081854,
+          "name": "Allied Facece Order",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.06213,
+          "name": "Facece Electronics Holdings",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.565089,
+          "name": "Facece Empire Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.232742,
+          "name": "Facece Gold Creative Ltd",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.058185,
+          "name": "Values Party of Facece",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.275826,
+      "power_state_reinforcement": 651,
+      "power_state_undermining": 6625,
+      "updated_at": "2026-12-04T23:42:18Z"
+    },
+    {
+      "id": "1522322606443",
+      "id64": 1522322606443,
+      "name": "Cemiess",
+      "x": 66.0625,
+      "y": -105.34375,
+      "z": 27.09375,
+      "distance": 14.3751358689231,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Colony",
+      "population": 10000000000,
+      "body_count": 11,
+      "controlling_minor_faction": "Lavigny's Legion",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Public Holiday"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.133866,
+          "name": "Cemiess Commodities",
+          "pending_states": [
+            "Bust"
+          ],
+          "state": "Public Holiday"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.078921,
+          "name": "Cemiess Empire Party",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.143856,
+          "name": "Cemiess Imperial Society",
+          "state": "Election"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.110889,
+          "name": "Cemiess Inc",
+          "recovering_states": [
+            "Public Holiday"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.012987,
+          "name": "Cemiess Purple Council",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.375624,
+          "name": "Lavigny's Legion",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.143856,
+          "name": "Synteini Imperial Society",
+          "state": "Election"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.318629,
+      "power_state_reinforcement": 3420,
+      "power_state_undermining": 20191,
+      "updated_at": "2026-12-05T01:19:21Z"
+    },
+    {
+      "id": "9467852432825",
+      "id64": 9467852432825,
+      "name": "ICZ LX-T b3-4",
+      "x": 64.40625,
+      "y": -107.09375,
+      "z": 35.4375,
+      "distance": 16.5812982943134,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Industrial",
+      "secondary_economy": "High Tech",
+      "population": 64396191,
+      "body_count": 23,
+      "controlling_minor_faction": "Lavigny's Legion",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Dictatorship",
+          "influence": 0.18008,
+          "name": "Imperial Navy Australia",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.522133,
+          "name": "Lavigny's Legion",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.297787,
+          "name": "Prismatic Knights",
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.297826,
+      "power_state_reinforcement": 698,
+      "power_state_undermining": 6311,
+      "updated_at": "2026-12-05T02:20:39Z"
+    },
+    {
+      "id": "11667144123833",
+      "id64": 11667144123833,
+      "name": "Nehet",
+      "x": 81.5,
+      "y": -116.46875,
+      "z": 37.03125,
+      "distance": 18.8025305810149,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Refinery",
+      "population": 10602326,
+      "body_count": 16,
+      "controlling_minor_faction": "Prismatic Knights",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.105683,
+          "name": "Nehet Patron's Principles",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.105683,
+          "name": "Nehet Patrons of Law",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.083749,
+          "name": "Nehet Progressive Party",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.083749,
+          "name": "Nehet Services",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.010967,
+          "name": "Nehet Silver Ring",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.495513,
+          "name": "Prismatic Knights",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.114656,
+          "name": "Virtuous Phalanx",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.279484,
+      "power_state_reinforcement": 234,
+      "power_state_undermining": 7750,
+      "updated_at": "2026-12-05T00:21:54Z"
+    },
+    {
+      "id": "633742463706",
+      "id64": 633742463706,
+      "name": "Atlantis",
+      "x": 65.875,
+      "y": -117.96875,
+      "z": 47.71875,
+      "distance": 22.9816502888718,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Refinery",
+      "population": 30518996,
+      "body_count": 13,
+      "controlling_minor_faction": "Prismatic Knights",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.138554,
+          "name": "Atlantis Empire League",
+          "state": "Election"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.053213,
+          "name": "Atlantis Jet Creative & Co",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01004,
+          "name": "Camorra of Atlantis",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.138554,
+          "name": "Empire's Hope",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.490964,
+          "name": "Prismatic Knights",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.14759,
+          "name": "Revelation to Chaos",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.021084,
+          "name": "Union of Atlantis Labour",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.845139,
+      "power_state_reinforcement": 47052,
+      "power_state_undermining": 149913,
+      "updated_at": "2026-12-04T18:10:26Z"
+    },
+    {
+      "id": "2832765752026",
+      "id64": 2832765752026,
+      "name": "Fotla",
+      "x": 64.78125,
+      "y": -103.8125,
+      "z": 43.09375,
+      "distance": 24.1986004889746,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Refinery",
+      "population": 12100662,
+      "body_count": 5,
+      "controlling_minor_faction": "Prismatic Knights",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01006,
+          "name": "Fotla Blue Society",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.10161,
+          "name": "Fotla Empire League",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.183099,
+          "name": "Fotla Guardians of Tradition",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.064386,
+          "name": "Fotla Public Ltd",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Outbreak"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.135815,
+          "name": "Fotla Values Party",
+          "state": "Outbreak"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.50503,
+          "name": "Prismatic Knights",
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Zemina Torval"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.246403,
+      "power_state_reinforcement": 3912,
+      "power_state_undermining": 5149,
+      "updated_at": "2026-12-05T02:19:53Z"
+    },
+    {
+      "id": "2282942796506",
+      "id64": 2282942796506,
+      "name": "Avalon",
+      "x": 50.1875,
+      "y": -132.96875,
+      "z": 36.1875,
+      "distance": 24.7114006141396,
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "security": "High",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Extraction",
+      "population": 1560500,
+      "body_count": 18,
+      "controlling_minor_faction": "Knights of Beneverchio",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.095144,
+          "name": "51TH Massilia Corporation",
+          "state": "Election"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.166501,
+          "name": "Avalon Emperor's Grace",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.047572,
+          "name": "Avalon Empire Consulate",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.011893,
+          "name": "Avalon Gold Society",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.095144,
+          "name": "Avalon Organisation",
+          "state": "Election"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.554014,
+          "name": "Knights of Beneverchio",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.029732,
+          "name": "Labour of Avalon",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Zemina Torval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Li Yong-Rui",
+        "Zemina Torval"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.068732,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 324,
+      "updated_at": "2026-12-04T23:48:01Z"
+    },
+    {
+      "id": "2871051036081",
+      "id64": 2871051036081,
+      "name": "ICZ KM-V b2-1",
+      "x": 78.625,
+      "y": -141.65625,
+      "z": 23.90625,
+      "distance": 24.8380693190916,
+      "allegiance": "Empire",
+      "government": "Patronage",
+      "security": "High",
+      "primary_economy": "Industrial",
+      "secondary_economy": "Refinery",
+      "population": 122552761,
+      "body_count": 9,
+      "controlling_minor_faction": "Silver Hunter Order",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.095,
+          "name": "Denka Patron's Principles",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Feudal",
+          "influence": 0.169,
+          "name": "Leaders of Annwn",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.12,
+          "name": "Liabeze Patron's Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.38,
+          "name": "Silver Hunter Order",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.156,
+          "name": "The White Templars",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.08,
+          "name": "United German Commanders",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "A. Lavigny-Duval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.254126,
+      "power_state_reinforcement": 70,
+      "power_state_undermining": 125,
+      "updated_at": "2026-12-05T00:05:39Z"
+    }
+  ]
+}

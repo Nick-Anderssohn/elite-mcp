@@ -1,6 +1,9 @@
 package search
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Limits and defaults. Each has its home here and nowhere else: validation
 // uses them, and the tool schemas read them.
@@ -66,6 +69,28 @@ const (
 	// in Body.RingsOmitted. It is at least MaxHotspots, so every hotspot
 	// filter keeps its ring.
 	MaxRings = 2
+
+	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
+	// row's lists can be, so that a full page of answers stays small. A
+	// system can hold every Power and many factions, and a faction can be in
+	// many states at once; the query does not bound any of them. They are
+	// the most that keep a full page inside the tools' result budget with
+	// every name at 60 characters (searchtools' TestLargestAnswerFitsBudget).
+	//
+	// MaxPowers is the most Powers a system row keeps. Service keeps the
+	// controlling Power first, then the rest in the source's order, and counts
+	// the Powers it left out in SystemInfo.PowersOmitted.
+	MaxPowers = 2
+	// MaxFactions is the most factions a system row keeps. Service keeps
+	// only the factions in a state the query asked for: those whose main state
+	// was asked for first, then those matched only through an active state,
+	// each by influence, largest first. It counts the matching factions it
+	// left out in SystemInfo.FactionsOmitted.
+	MaxFactions = 2
+	// MaxActiveStates is the most active states a kept faction keeps. Service
+	// keeps the states the query asked for first, then the rest in the
+	// source's order. No count is kept of the states left out.
+	MaxActiveStates = 2
 )
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
@@ -437,6 +462,94 @@ func (r Ring) hotspots(mineral string) int {
 type BodyPage struct {
 	Reference     System
 	Bodies        []Body
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
+}
+
+// SystemQuery is a search for star systems near a system. A zero number or
+// an empty value means "no limit" or "the default"; Normalize fills in the
+// defaults. Several values in one list mean any of them. Systems are always
+// sorted by distance, nearest first.
+type SystemQuery struct {
+	ReferenceSystem string
+	MaxDistanceLY   float64      // 0 means no limit
+	Allegiances     []Allegiance // any of these
+	Securities      []Security   // any of these
+	// FactionStates asks for a system with some faction in any of these
+	// states. A caller writes each as it likes; Service replaces it with the
+	// source's exact spelling before searching.
+	FactionStates []string
+	// ControllingPowers asks for a system controlled by any of these Powers.
+	// A caller writes each as it likes; Service replaces it with the source's
+	// exact spelling before searching.
+	ControllingPowers []string
+	PowerStates       []PowerState // any of these
+	MinPopulation     int64        // 0 means no limit
+	Limit, Page       int          // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// SystemInfo is one row of a system search.
+type SystemInfo struct {
+	ID                 uint64
+	Name               string
+	DistanceLY         float64
+	Allegiance         Allegiance // empty when the source gives none, or one the domain does not know
+	Government         string     // the source's own name, for display
+	Security           Security   // empty when the source gives none, or one the domain does not know
+	PrimaryEconomy     string     // the source's own name, for display
+	Population         int64
+	ControllingFaction string
+	// Factions are the system's factions in a state the query asked for;
+	// nil when the query asked for none. A source returns every faction it
+	// lists for the system; Service cuts the list after verification and
+	// keeps at most MaxFactions.
+	Factions []FactionPresence
+	// FactionsOmitted is how many factions in an asked state Service left out
+	// of Factions to keep within MaxFactions.
+	FactionsOmitted int
+	// ControllingPower is the source's own name; empty without Powerplay.
+	ControllingPower string
+	// Powers are the Powers the source lists for the system, in its own
+	// spelling. A source returns every one; Service keeps at most MaxPowers.
+	Powers []string
+	// PowersOmitted is how many Powers Service left out of Powers to keep
+	// within MaxPowers.
+	PowersOmitted        int
+	PowerState           PowerState // empty without Powerplay, or one the domain does not know
+	PowerControlProgress float64    // a fraction of 1
+	PowerReinforcement   int64
+	PowerUndermining     int64
+	UpdatedAt            time.Time
+}
+
+// FactionPresence is a minor faction's presence in a system.
+type FactionPresence struct {
+	Name  string
+	State string // the faction's main state, in the source's own spelling
+	// ActiveStates are the faction's active states, in the source's own
+	// spelling; empty when the source gives none. Service keeps at most
+	// MaxActiveStates of them.
+	ActiveStates []string
+	Influence    float64 // a fraction of 1
+}
+
+// InAnyState reports whether f is in any of states: its main state is one
+// of them, or its active states include one. It is the one place the rule is
+// written: VerifySystems checks rows with it and Service keeps factions by
+// it. The source's filter is only known to match a faction's main state;
+// accepting an active state as well keeps verification from rejecting
+// correct data either way.
+func (f FactionPresence) InAnyState(states []string) bool {
+	return slices.Contains(states, f.State) || slices.ContainsFunc(f.ActiveStates, func(s string) bool {
+		return slices.Contains(states, s)
+	})
+}
+
+// SystemPage is one page of a system search.
+type SystemPage struct {
+	Reference     System
+	Systems       []SystemInfo
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int

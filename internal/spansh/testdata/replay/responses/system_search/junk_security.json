@@ -1,0 +1,153 @@
+{
+  "count": 2,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "1733254222562",
+      "id64": 1733254222562,
+      "name": "LPM 527",
+      "x": 70.34375,
+      "y": 23.875,
+      "z": 84.96875,
+      "distance": 112.8625148826,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 69674756,
+      "body_count": 2,
+      "controlling_minor_faction": "Koller Blue Dragons",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.187,
+          "name": "Fugeth Industries",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.065,
+          "name": "Gliese 550 Blue Raiders",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.147,
+          "name": "HR 5457 Allied Company",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.601,
+          "name": "Koller Blue Dragons",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Nakato Kaine"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-05T02:56:04Z"
+    },
+    {
+      "id": "1183498408674",
+      "id64": 1183498408674,
+      "name": "LTT 5514",
+      "x": 82.34375,
+      "y": 17.3125,
+      "z": 82.6875,
+      "distance": 117.972193658347,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 29261670,
+      "body_count": 3,
+      "controlling_minor_faction": "Koller Blue Dragons",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.2,
+          "name": "Fugeth Industries",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.07,
+          "name": "Gliese 550 Blue Raiders",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.6,
+          "name": "Koller Blue Dragons",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.13,
+          "name": "People's Gliese 550 Democrats",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Nakato Kaine"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-04T18:11:17Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "security": {
+        "value": [
+          "$GALAXY_MAP_SECURITY_low_criminal;"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "18807600-F062-11F1-A520-85D1C2D22A25",
+  "size": 3
+}

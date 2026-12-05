@@ -23,7 +23,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 45 calls,
+// and lookups it caches are fetched once. The suite makes about 56 calls,
 // and every search asks for a page of 3. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
@@ -305,6 +305,59 @@ func TestLiveBodySearches(t *testing.T) {
 			t.Logf("%d of %d (capped %t); first %q (%s, %s) in %s at %g ly: materials %+v, signals %+v, rings %+v (%d more)",
 				len(page.Bodies), page.Total, page.TotalIsCapped, first.Name, first.Type, first.Subtype,
 				first.SystemName, first.DistanceLY, first.Materials, first.Signals, first.Rings, first.RingsOmitted)
+		})
+	}
+}
+
+// TestLiveSystemLists checks that Spansh's system value lists hold the names
+// the scenarios and the research rely on, spelt as the research found them,
+// and every string the allegiance, security and Power state mappings give.
+// Junk values in the security list are logged, not required.
+func TestLiveSystemLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	check := func(field listField, want []string) []string {
+		t.Helper()
+		list, err := c.list(ctx, field)
+		if err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		for _, s := range want {
+			if !slices.Contains(list, s) {
+				t.Errorf("%s: %q is not in Spansh's list %q", field, s, list)
+			}
+		}
+		t.Logf("%s: %d values", field, len(list))
+		return list
+	}
+	check(fieldControllingPower, []string{"Jerome Archer"})
+	check(fieldFactionStates, []string{"Boom", "Civil War"})
+	check(fieldAllegiance, mapValues(allegianceNames))
+	check(fieldPowerState, mapValues(powerStateNames))
+	for _, v := range check(fieldSecurity, mapValues(securityNames)) {
+		if _, ok := securitiesByName[v]; !ok {
+			t.Logf("security: %q is not mapped and is never sent", v)
+		}
+	}
+}
+
+// TestLiveSystemSearches runs each system search of the golden set against
+// the real Spansh through search.Service: it must pass verification and
+// return at least one row.
+func TestLiveSystemSearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range systemCases {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Systems(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Systems: %v", err)
+			}
+			if len(page.Systems) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Systems[0]
+			t.Logf("%d of %d (capped %t); first %q at %g ly: %s, %s, population %d, controlled by %q (%s), factions %+v (%d more)",
+				len(page.Systems), page.Total, page.TotalIsCapped, first.Name, first.DistanceLY, first.Allegiance,
+				first.Security, first.Population, first.ControllingPower, first.PowerState, first.Factions, first.FactionsOmitted)
 		})
 	}
 }

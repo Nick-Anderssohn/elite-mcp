@@ -154,6 +154,11 @@ func TestChecks(t *testing.T) {
 	t2 := map[string]any{"name": "A", "kind": "white_dwarf", "subtype": "White Dwarf (DA) Star", "main_star": true, "scoopable": false, "distance_ly": 100.0}
 	t3 := map[string]any{"name": "A", "kind": "m", "subtype": "M (Red dwarf) Star", "main_star": true, "scoopable": true, "distance_ly": 15.0}
 
+	s4 := map[string]any{"name": "A", "system": "Sol", "distance_ly": 0.0, "services": []any{"dock", "shipyard"}}
+	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
+	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
+	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
+
 	cases := []struct {
 		id     string
 		name   string
@@ -186,6 +191,24 @@ func TestChecks(t *testing.T) {
 		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
 		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},
 		{"S3", "out_of_order", result(s3, row(s3, map[string]any{"distance_ly": 2.0})), false},
+
+		// Every row is in Sol, so any order is right.
+		{"S4", "right", result(s4, row(s4, map[string]any{"name": "B", "services": []any{"shipyard", "outfitting"}})), true},
+		{"S4", "empty", result(), true},
+		{"S4", "other_system", result(row(s4, map[string]any{"system": "Alpha Centauri"})), false},
+		{"S4", "no_system", result(row(s4, map[string]any{"system": nil})), false},
+		{"S4", "not_in_the_system", result(row(s4, map[string]any{"distance_ly": 0.01})), false},
+		{"S4", "no_distance", result(row(s4, map[string]any{"distance_ly": nil})), false},
+		{"S4", "no_shipyard", result(row(s4, map[string]any{"services": []any{"dock", "outfitting"}})), false},
+		{"S4", "no_services_list", result(row(s4, map[string]any{"services": nil})), false},
+
+		{"S5", "right", result(s5), true},
+		{"S5", "empty", result(), true},
+		{"S5", "other_name", result(row(s5, map[string]any{"name": "Example Base"})), false},
+		{"S5", "other_capitals", result(row(s5, map[string]any{"name": "jameson memorial"})), false},
+		{"S5", "no_name", result(row(s5, map[string]any{"name": nil})), false},
+		{"S5", "other_system", result(row(s5, map[string]any{"system": "Sol"})), false},
+		{"S5", "no_system", result(row(s5, map[string]any{"system": nil})), false},
 
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
@@ -270,6 +293,23 @@ func TestChecks(t *testing.T) {
 		{"B3", "no_painite_count", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Painite", 0.0))}})), false},
 		{"B3", "out_of_order", bodies(row(b3, map[string]any{"distance_ly": 7.0}), b3), false},
 
+		// Each of the three strengths is right.
+		{"B4", "right", bodies(
+			row(b4, map[string]any{"distance_ly": 0.0}),
+			row(b4, map[string]any{"volcanism": "Water Geysers"}),
+			row(b4, map[string]any{"volcanism": "Minor Water Geysers", "distance_ly": 99.99}),
+		), true},
+		{"B4", "empty", bodies(), true},
+		{"B4", "not_landable", bodies(row(b4, map[string]any{"landable": false})), false},
+		{"B4", "too_far", bodies(row(b4, map[string]any{"distance_ly": 100.01})), false},
+		{"B4", "thin_atmosphere", bodies(row(b4, map[string]any{"atmosphere": "Thin Ammonia"})), false},
+		{"B4", "no_atmosphere_shown", bodies(row(b4, map[string]any{"atmosphere": nil})), false},
+		{"B4", "other_volcanism", bodies(row(b4, map[string]any{"volcanism": "Major Silicate Vapour Geysers"})), false},
+		{"B4", "no_volcanism_recorded", bodies(row(b4, map[string]any{"volcanism": nil})), false},
+		{"B4", "no_volcanism", bodies(row(b4, map[string]any{"volcanism": "No volcanism"})), false},
+		{"B4", "volcanism_not_a_string", bodies(row(b4, map[string]any{"volcanism": []any{"Water Geysers"}})), false},
+		{"B4", "out_of_order", bodies(row(b4, map[string]any{"distance_ly": 7.0}), b4), false},
+
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
 		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
@@ -302,6 +342,14 @@ func TestChecks(t *testing.T) {
 		{"Y3", "no_controlling_power", systems(row(y3, map[string]any{"controlling_power": nil})), false},
 		{"Y3", "too_far", systems(row(y3, map[string]any{"distance_ly": 40.01})), false},
 		{"Y3", "no_distance", systems(row(y3, map[string]any{"distance_ly": nil})), false},
+
+		{"Y4", "right", systems(y4), true},
+		{"Y4", "empty", systems(), true},
+		{"Y4", "other_system", systems(y4, row(y4, map[string]any{"name": "Mintaka", "distance_ly": 0.0})), false},
+		{"Y4", "no_name", systems(row(y4, map[string]any{"name": nil})), false},
+		{"Y4", "not_the_system", systems(row(y4, map[string]any{"distance_ly": 0.01})), false},
+		{"Y4", "no_distance", systems(row(y4, map[string]any{"distance_ly": nil})), false},
+		{"Y4", "rows_under_stations", result(y4), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

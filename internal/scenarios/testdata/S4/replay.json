@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T11:22:13Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:22 UTC on 2026-12-05, by sending the requests the program builds for scenario S4, then trimmed by hand: the station search keeps all ten rows of its first page, of 13, and each row keeps only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy); its market, ships and modules, and every other key, are removed. Every row is a station of Sol, which cannot be colonised, so each name is the game's own; no name was replaced. requests/stations.json is the body the program sent. responses/type.json and services.json are the two stations value lists, whole and as sent. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol, which does not change from day to day. recorded_at is when the station search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/services",
+      "answers": [{"file": "responses/services.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

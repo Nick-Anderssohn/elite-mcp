@@ -1,0 +1,38 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Shinrarta Dezhra",
+  "stations": [
+    {
+      "age_hours": 0,
+      "arrival_ls": 323,
+      "distance_ly": 0,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Jameson Memorial",
+      "planetary": false,
+      "services": [
+        "market",
+        "universal_cartographics",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "shipyard",
+        "search_and_rescue",
+        "technology_broker",
+        "bartender",
+        "vista_genomics",
+        "pioneer_supplies",
+        "apex_interstellar",
+        "frontline_solutions"
+      ],
+      "system": "Shinrarta Dezhra",
+      "technology_broker": "guardian",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-05T10:29:54Z"
+    }
+  ],
+  "total": 1,
+  "total_is_capped": false
+}

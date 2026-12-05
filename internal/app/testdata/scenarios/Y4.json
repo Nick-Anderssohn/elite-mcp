@@ -1,0 +1,31 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Achenar",
+  "systems": [
+    {
+      "age_hours": 3,
+      "allegiance": "empire",
+      "controlling_faction": "Achenar Empire League",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 0,
+      "government": "Patronage",
+      "name": "Achenar",
+      "population": 16380054761,
+      "power_control_percent": 32.6,
+      "power_reinforcement": 3167,
+      "power_state": "stronghold",
+      "power_undermining": 19567,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-05T08:10:00Z"
+    }
+  ],
+  "total": 1,
+  "total_is_capped": false
+}

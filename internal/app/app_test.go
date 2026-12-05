@@ -69,6 +69,32 @@ func TestInstructionsRules(t *testing.T) {
 	}
 }
 
+// TestInstructionsNameEverySearch checks that the server instructions name
+// the kind of search each tool makes, and that every tool the server offers
+// is in that list, so a new tool cannot be added without its words.
+func TestInstructionsNameEverySearch(t *testing.T) {
+	searches := map[string][]string{
+		"find_stations":          {"finds stations"},
+		"find_commodity_markets": {"commodity markets", "buy or sell"},
+		"find_ships_and_modules": {"ships and modules"},
+		"find_bodies":            {"planets and moons"},
+		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
+	}
+	for tool, words := range searches {
+		for _, w := range words {
+			if !strings.Contains(instructions, w) {
+				t.Errorf("the instructions lack %q, for %s: %q", w, tool, instructions)
+			}
+		}
+	}
+	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
+	for _, name := range toolNames(listTools(t, cs)) {
+		if _, ok := searches[name]; !ok {
+			t.Errorf("the server offers %s, which this test does not know the words for", name)
+		}
+	}
+}
+
 // TestToolListIsStatic checks that the server advertises a tools capability
 // without list-changed notifications and serves the same list each time.
 // It replaces cycle 1's TestListsNoToolsWithStaticList, whose other half,

@@ -1,0 +1,363 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 4.38,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 58.5,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Boom"
+        }
+      ],
+      "government": "Cooperative",
+      "name": "Alpha Centauri",
+      "population": 106811,
+      "power_control_percent": 23.7,
+      "power_reinforcement": 864,
+      "power_state": "stronghold",
+      "power_undermining": 2814,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Extraction",
+      "security": "medium",
+      "updated_at": "2026-12-05T03:00:40Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 6.57,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 48.2,
+          "name": "Earth Defense Fleet",
+          "state": "Boom"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Luhman 16",
+      "population": 193793,
+      "power_control_percent": 27.5,
+      "power_reinforcement": 1654,
+      "power_state": "stronghold",
+      "power_undermining": 6247,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Military",
+      "security": "medium",
+      "updated_at": "2026-12-05T03:29:08Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_power": "Aisling Duval",
+      "distance_ly": 7.17,
+      "factions": [
+        {
+          "influence_percent": 55.1,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Boom"
+        }
+      ],
+      "government": "Cooperative",
+      "name": "WISE 0855-0714",
+      "population": 34825,
+      "power_control_percent": 20.8,
+      "power_reinforcement": 446,
+      "power_state": "fortified",
+      "power_undermining": 0,
+      "powers": [
+        "Aisling Duval",
+        "Denton Patreus"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Refinery",
+      "security": "low",
+      "updated_at": "2026-12-05T03:07:44Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 7.78,
+      "factions": [
+        {
+          "active_states": [
+            "Boom",
+            "War"
+          ],
+          "influence_percent": 12.6,
+          "name": "Barnard's Star Advanced Corp.",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 50,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Boom"
+        }
+      ],
+      "government": "Cooperative",
+      "name": "Wolf 359",
+      "population": 135903,
+      "power_control_percent": 38.2,
+      "power_reinforcement": 2708,
+      "power_state": "stronghold",
+      "power_undermining": 34018,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Industrial",
+      "security": "medium",
+      "updated_at": "2026-12-05T03:07:35Z"
+    },
+    {
+      "age_hours": 5,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 8.29,
+      "factions": [
+        {
+          "active_states": [
+            "Boom",
+            "Civil Liberty"
+          ],
+          "influence_percent": 23.2,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 20.1,
+          "name": "Redshift Logistics",
+          "state": "Boom"
+        }
+      ],
+      "factions_omitted": 1,
+      "government": "Corporate",
+      "name": "Lalande 21185",
+      "population": 48300352,
+      "power_control_percent": 32.1,
+      "power_reinforcement": 97,
+      "power_state": "exploited",
+      "power_undermining": 2258,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-04T22:47:58Z"
+    },
+    {
+      "age_hours": 9,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 9.86,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 54.6,
+          "name": "Earth Defense Fleet",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 27.6,
+          "name": "Green Party of WISE 1506+7027",
+          "state": "Boom"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Yin Sector CL-Y d127",
+      "population": 438546,
+      "power_control_percent": 24.2,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-04T18:42:40Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "federation",
+      "controlling_faction": "Duamta Gold Creative Corp.",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 9.88,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 34.9,
+          "name": "Duamta Gold Creative Corp.",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 15.1,
+          "name": "Mars Congressional Republic Navy",
+          "state": "Boom"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Duamta",
+      "population": 13327723347,
+      "power_control_percent": 32.5,
+      "power_reinforcement": 6298,
+      "power_state": "fortified",
+      "power_undermining": 9370,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-05T03:03:23Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 10.37,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 49.8,
+          "name": "Earth Defense Fleet",
+          "state": "Boom"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Ross 248",
+      "population": 106816786,
+      "power_control_percent": 32.4,
+      "power_reinforcement": 1614,
+      "power_state": "exploited",
+      "power_undermining": 2258,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "low",
+      "updated_at": "2026-12-05T03:23:05Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "independent",
+      "controlling_faction": "Redshift Logistics",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 10.52,
+      "factions": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "influence_percent": 62.8,
+          "name": "Redshift Logistics",
+          "state": "Boom"
+        }
+      ],
+      "government": "Corporate",
+      "name": "WISE 1506+7027",
+      "population": 14971863,
+      "power_control_percent": 34.3,
+      "power_reinforcement": 7682,
+      "power_state": "fortified",
+      "power_undermining": 10891,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Industrial",
+      "security": "medium",
+      "updated_at": "2026-12-05T01:21:10Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "federation",
+      "controlling_faction": "Future of EZ Aquarii",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 11.1,
+      "factions": [
+        {
+          "active_states": [
+            "Boom",
+            "Civil Liberty"
+          ],
+          "influence_percent": 59.7,
+          "name": "Future of EZ Aquarii",
+          "state": "Boom"
+        }
+      ],
+      "government": "Democracy",
+      "name": "EZ Aquarii",
+      "population": 9930324,
+      "power_control_percent": 34.9,
+      "power_reinforcement": 595,
+      "power_state": "fortified",
+      "power_undermining": 13212,
+      "powers": [
+        "Aisling Duval",
+        "Yuri Grom"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "High Tech",
+      "security": "medium",
+      "updated_at": "2026-12-04T23:28:32Z"
+    }
+  ],
+  "total": 117,
+  "total_is_capped": false
+}

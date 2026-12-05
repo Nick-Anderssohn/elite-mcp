@@ -783,17 +783,17 @@ func TestServiceTrimsSystems(t *testing.T) {
 		}
 	})
 	t.Run("beyond the most, main-state matches first, then by influence, kept in the source's order", func(t *testing.T) {
+		// B is kept for its main state despite the least influence, and A
+		// for the most influence of the rest; A stays before B.
 		got := trimmed(t, search.SystemQuery{FactionStates: []string{"Boom"}}, system(
 			faction("A", "None", 0.5, "Boom"),
 			faction("B", "Boom", 0.05),
 			faction("C", "Election", 0.3, "Boom"),
-			faction("D", "Boom", 0.02),
 			faction("E", "Investment", 0.1, "Boom"),
 		))
 		want := []search.FactionPresence{
 			faction("A", "None", 0.5, "Boom"),
 			faction("B", "Boom", 0.05),
-			faction("D", "Boom", 0.02),
 		}
 		if !reflect.DeepEqual(got.Factions, want) || got.FactionsOmitted != 2 {
 			t.Errorf("Factions, FactionsOmitted = %+v, %d, want %+v, 2", got.Factions, got.FactionsOmitted, want)
@@ -803,12 +803,10 @@ func TestServiceTrimsSystems(t *testing.T) {
 		got := trimmed(t, search.SystemQuery{FactionStates: []string{"Expansion"}}, system(
 			faction("A", "Boom", 0.5, "Boom", "Election", "Expansion", "Investment"),
 			faction("B", "Expansion", 0.3, "Expansion", "Boom", "Election"),
-			faction("C", "Expansion", 0.2, "Expansion"),
 		))
 		want := []search.FactionPresence{
 			faction("A", "Boom", 0.5, "Boom", "Expansion"),
 			faction("B", "Expansion", 0.3, "Expansion", "Boom"),
-			faction("C", "Expansion", 0.2, "Expansion"),
 		}
 		if !reflect.DeepEqual(got.Factions, want) {
 			t.Errorf("Factions = %+v, want %+v", got.Factions, want)
@@ -818,9 +816,9 @@ func TestServiceTrimsSystems(t *testing.T) {
 		s := strictSystem(1, 4.5)
 		s.Powers = []string{"Aisling Duval", "Archon Delaine", "Denton Patreus", "Edmund Mahon", "Jerome Archer"}
 		got := trimmed(t, search.SystemQuery{}, s)
-		want := []string{"Aisling Duval", "Archon Delaine", "Jerome Archer"}
-		if !slices.Equal(got.Powers, want) || got.PowersOmitted != 2 {
-			t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 2", got.Powers, got.PowersOmitted, want)
+		want := []string{"Aisling Duval", "Jerome Archer"}
+		if !slices.Equal(got.Powers, want) || got.PowersOmitted != 3 {
+			t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 3", got.Powers, got.PowersOmitted, want)
 		}
 	})
 	t.Run("Powers within the most are kept whole", func(t *testing.T) {

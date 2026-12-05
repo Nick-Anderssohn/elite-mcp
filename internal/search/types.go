@@ -73,18 +73,20 @@ const (
 	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
 	// row's lists can be, so that a full page of answers stays small. A
 	// system can hold every Power and many factions, and a faction can be in
-	// many states at once; the query does not bound any of them.
+	// many states at once; the query does not bound any of them. They are
+	// the most that keep a full page inside the tools' result budget with
+	// every name at 60 characters (searchtools' TestLargestAnswerFitsBudget).
 	//
 	// MaxPowers is the most Powers a system row keeps. Service keeps the
 	// controlling Power first, then the rest in the source's order, and counts
 	// the Powers it left out in SystemInfo.PowersOmitted.
-	MaxPowers = 3
+	MaxPowers = 2
 	// MaxFactions is the most factions a system row keeps. Service keeps
 	// only the factions in a state the query asked for: those whose main state
 	// was asked for first, then those matched only through an active state,
 	// each by influence, largest first. It counts the matching factions it
 	// left out in SystemInfo.FactionsOmitted.
-	MaxFactions = 3
+	MaxFactions = 2
 	// MaxActiveStates is the most active states a kept faction keeps. Service
 	// keeps the states the query asked for first, then the rest in the
 	// source's order. No count is kept of the states left out.

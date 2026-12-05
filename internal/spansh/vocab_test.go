@@ -174,17 +174,46 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 	})
 	t.Run("OpenVocabulary", func(t *testing.T) {
 		// Each open vocabulary is read from a list that holds its names.
-		for v, want := range map[search.OpenVocabulary]listField{
-			search.VocabCommodity: fieldMarket,
-			search.VocabShip:      fieldShips,
-			search.VocabModule:    fieldModules,
-		} {
-			if field := vocabFields[v]; field != want {
-				t.Errorf("%s names come from %+v, want %+v", v, field, want)
+		// Hotspot minerals come from ring_signals, not from signals, which
+		// also holds the surface signal kinds.
+		want := map[search.OpenVocabulary]listField{
+			search.VocabCommodity:   fieldMarket,
+			search.VocabShip:        fieldShips,
+			search.VocabModule:      fieldModules,
+			search.VocabMaterial:    fieldMaterials,
+			search.VocabRingHotspot: fieldRingSignals,
+			search.VocabBodySubtype: fieldSubtype,
+		}
+		for v, field := range want {
+			if got := vocabFields[v]; got != field {
+				t.Errorf("%s names come from %+v, want %+v", v, got, field)
 			}
 		}
-		if len(vocabFields) != 3 {
-			t.Errorf("the table maps %d vocabularies; the domain has 3", len(vocabFields))
+		if len(vocabFields) != len(want) {
+			t.Errorf("the table maps %d vocabularies; the domain has %d", len(vocabFields), len(want))
+		}
+	})
+	t.Run("BodySignal", func(t *testing.T) {
+		namesMapped(t, search.AllBodySignals(), signalNames, recordedList(t, fieldSignals))
+		for name, kind := range signalsByName {
+			if signalNames[kind] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, kind, signalNames[kind])
+			}
+		}
+		// The signals list also names every hotspot mineral; none of them is
+		// a surface signal kind.
+		for _, mineral := range recordedList(t, fieldRingSignals) {
+			if kind, ok := signalsByName[mineral]; ok {
+				t.Errorf("the hotspot mineral %q decodes as the signal kind %v", mineral, kind)
+			}
+		}
+	})
+	t.Run("RingType", func(t *testing.T) {
+		namesMapped(t, search.AllRingTypes(), ringTypeNames, recordedList(t, fieldRings))
+		for name, typ := range ringTypesByName {
+			if ringTypeNames[typ] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, typ, ringTypeNames[typ])
+			}
 		}
 	})
 	t.Run("ModuleRating", func(t *testing.T) {

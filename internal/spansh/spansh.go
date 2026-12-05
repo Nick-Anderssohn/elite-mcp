@@ -35,6 +35,8 @@ const (
 	systemsPath            = "/api/search/systems"         // GET ?q=<name>
 	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
 	stationSearchPath      = "/api/stations/search"        // POST
+	bodyFieldValuesPath    = "/api/bodies/field_values/"   // GET <field>
+	bodySearchPath         = "/api/bodies/search"          // POST
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -63,11 +65,23 @@ var (
 	fieldModuleRating     = listField{dir: stationFieldValuesPath, name: "modules", key: "rating"}
 )
 
+// The value lists a body search needs. Spansh's signals list holds the
+// surface signal kinds and also every ring hotspot mineral; ring_signals
+// holds the hotspot minerals alone, and is the one their names come from.
+var (
+	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}    // the raw material names
+	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}      // the surface signal kinds
+	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"} // the hotspot minerals
+	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}        // the ring types
+	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
+)
+
 // listFields is every value list this package reads. The lists that share a
 // path come from one answer, fetched once.
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
+	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype,
 }
 
 // path is where the list is fetched from, below the base URL. It is also
@@ -160,10 +174,89 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	return decodeStations(raw, selectionOf(q))
 }
 
-// Bodies is a placeholder that sends nothing and returns an error, so that
-// Client satisfies search.Source while the body search is being built.
-func (c *Client) Bodies(context.Context, search.BodyQuery) (search.BodyPage, error) {
-	return search.BodyPage{}, fmt.Errorf("spansh: the body search is not built yet")
+// Bodies runs a body search. q must be normalised, with its reference system
+// resolved to the canonical name and its materials, hotspot minerals and
+// subtypes resolved to Spansh's own spellings. Before anything is sent,
+// every value the request would carry is checked against Spansh's list for
+// its field; a mapped value missing from its list is a
+// *search.SourceContractError and no search is sent. The rows hold every
+// material, ring and ring hotspot Spansh lists, with signal kinds and ring
+// types as the domain's values.
+func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	body, err := c.bodySearch(ctx, q)
+	if err != nil {
+		return search.BodyPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
+		return search.BodyPage{}, failure("the body search", err)
+	}
+	return decodeBodies(raw)
+}
+
+// bodySearch builds the request for q. This is the one place the body filter
+// table is applied. A value the service resolves that is not in Spansh's
+// list, and a minimum count below 1, are the caller's bugs, not contract
+// errors: neither can come from search.Service.
+func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch, error) {
+	var f bodyFilters
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if q.Landable != nil {
+		f.IsLandable = flagIs(*q.Landable)
+	}
+	if len(q.Subtypes) > 0 {
+		if err := c.resolved(ctx, fieldSubtype, q.Subtypes...); err != nil {
+			return bodySearch{}, err
+		}
+		f.Subtype = anyOf(q.Subtypes...)
+	}
+	for _, m := range q.Materials {
+		if err := c.resolved(ctx, fieldMaterials, m.Name); err != nil {
+			return bodySearch{}, err
+		}
+		f.Materials = append(f.Materials, shareAtLeast(m.Name, m.MinPercent))
+	}
+	for _, s := range q.Signals {
+		names, err := mapped(ctx, c, fieldSignals, []search.BodySignal{s.Kind}, signalNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(s.MinCount, names[0]+" signals"); err != nil {
+			return bodySearch{}, err
+		}
+		f.Signals = append(f.Signals, countAtLeast(names[0], s.MinCount))
+	}
+	for _, h := range q.Hotspots {
+		if err := c.resolved(ctx, fieldRingSignals, h.Mineral); err != nil {
+			return bodySearch{}, err
+		}
+		if err := atLeastOne(h.MinCount, h.Mineral+" hotspots"); err != nil {
+			return bodySearch{}, err
+		}
+		f.RingSignals = append(f.RingSignals, countAtLeast(h.Mineral, h.MinCount))
+	}
+	if len(q.RingTypes) > 0 {
+		names, err := mapped(ctx, c, fieldRings, q.RingTypes, ringTypeNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		f.Rings = ringOfAnyType(names...)
+	}
+	if q.MaxGravityG > 0 {
+		f.Gravity = between(0, q.MaxGravityG)
+	}
+	if q.MaxArrivalLS > 0 {
+		f.DistanceToArrival = between(0, q.MaxArrivalLS)
+	}
+	return bodySearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
 }
 
 // stationSearch builds the request for q. This is the one place the filter
@@ -324,6 +417,15 @@ func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]mo
 		entries = append(entries, sellsModule(m.Name, m.Class, rating))
 	}
 	return entries, updatedWithin(window), nil
+}
+
+// atLeastOne refuses a minimum count below 1, which would admit bodies with
+// none of what a filter asks for. Normalize never gives one.
+func atLeastOne(min int, of string) error {
+	if min < 1 {
+		return fmt.Errorf("spansh: a minimum of %d %s would admit bodies with none; was the query normalised?", min, of)
+	}
+	return nil
 }
 
 // resolved checks that each of names, an open name the service resolved, is

@@ -1,0 +1,260 @@
+{
+  "count": 16,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 468392624387073449,
+      "id": "468392624387073449",
+      "body_id": 13,
+      "name": "Barnard's Star 5",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 3272.391341,
+      "is_landable": false,
+      "gravity": 3.73065279902111,
+      "signal_count": 6,
+      "signals": [
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 145100000.0,
+          "mass": 212120000000.0,
+          "name": "Barnard's Star 5 A Ring",
+          "outer_radius": 166790000.0,
+          "signal_count": 3,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Painite"
+            },
+            {
+              "count": 1,
+              "name": "Platinum"
+            }
+          ],
+          "signals_updated_at": "2026-11-06T09:04:15Z",
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 166890000.0,
+          "mass": 1636900000000.0,
+          "name": "Barnard's Star 5 B Ring",
+          "outer_radius": 282870000.0,
+          "signal_count": 4,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-06T09:04:07Z",
+          "type": "Icy"
+        }
+      ],
+      "signals_updated_at": "2022-09-13T00:23:21Z",
+      "updated_at": "2026-12-04T13:54:12Z"
+    },
+    {
+      "id64": 396374911939267408,
+      "id": "396374911939267408",
+      "body_id": 11,
+      "name": "WISE 0855-0714 5",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "WISE 0855-0714",
+      "system_id64": 58144730663760,
+      "distance": 7.17165372752338,
+      "distance_to_arrival": 536.57927,
+      "is_landable": false,
+      "gravity": 0.866968287957581,
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 85667000.0,
+          "mass": 28080000000.0,
+          "name": "WISE 0855-0714 5 A Ring",
+          "outer_radius": 91488000.0,
+          "signal_count": 5,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Monazite"
+            },
+            {
+              "count": 1,
+              "name": "Painite"
+            },
+            {
+              "count": 3,
+              "name": "Rhodplumsite"
+            }
+          ],
+          "signals_updated_at": "2026-11-05T15:50:12Z",
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 91588000.0,
+          "mass": 365800000000.0,
+          "name": "WISE 0855-0714 5 B Ring",
+          "outer_radius": 145960000.0,
+          "signal_count": 6,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "name": "Bromellite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2026-11-05T15:50:12Z",
+          "type": "Icy"
+        }
+      ],
+      "signals_updated_at": "2021-03-10T15:33:34Z",
+      "updated_at": "2026-12-04T17:24:34Z"
+    },
+    {
+      "id64": 756662882128907088,
+      "id": "756662882128907088",
+      "body_id": 21,
+      "name": "WISE 0855-0714 6",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "WISE 0855-0714",
+      "system_id64": 58144730663760,
+      "distance": 7.17165372752338,
+      "distance_to_arrival": 917.156278,
+      "is_landable": false,
+      "gravity": 0.755850922810238,
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "rings": [
+        {
+          "inner_radius": 66837000.0,
+          "mass": 33381000000.0,
+          "name": "WISE 0855-0714 6 A Ring",
+          "outer_radius": 74974000.0,
+          "signal_count": 10,
+          "signals": [
+            {
+              "count": 5,
+              "name": "Monazite"
+            },
+            {
+              "count": 2,
+              "name": "Painite"
+            },
+            {
+              "count": 1,
+              "name": "Platinum"
+            },
+            {
+              "count": 1,
+              "name": "Rhodplumsite"
+            },
+            {
+              "count": 1,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-09-26T11:43:58Z",
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 75074000.0,
+          "mass": 202710000000.0,
+          "name": "WISE 0855-0714 6 B Ring",
+          "outer_radius": 112380000.0,
+          "type": "Icy"
+        }
+      ],
+      "signals_updated_at": "2021-04-14T16:27:49Z",
+      "updated_at": "2026-12-04T17:24:34Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "rings": [
+        {
+          "type": [
+            "Metal Rich"
+          ]
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E2675492-F059-11F1-A9A2-EB3AFEE45884",
+  "size": 3
+}

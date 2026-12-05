@@ -1,0 +1,31 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "is_landable": {
+      "value": true
+    },
+    "materials": [
+      {
+        "comparison": "<=>",
+        "name": "Polonium",
+        "share": [
+          1.5,
+          100
+        ]
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

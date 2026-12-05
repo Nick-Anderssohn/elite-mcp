@@ -1,0 +1,25 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 20
+    },
+    "gravity": {
+      "comparison": "<=>",
+      "value": [
+        0,
+        0.5
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

@@ -1,0 +1,28 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "signals": [
+      {
+        "comparison": "<=>",
+        "count": [
+          3,
+          1000000
+        ],
+        "name": "Biological"
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

@@ -90,14 +90,19 @@ func (r sortRule) key(commodity string) sortKey {
 	return byField(r.field, r.direction)
 }
 
+// nearestFirst is the sort by distance from the reference system, nearest
+// first: every distance sort of a station search, and the one sort of a body
+// search.
+var nearestFirst = sortRule{field: "distance", direction: "asc"}
+
 // sortRules maps each sort choice the domain allows to Spansh's sort. It is
 // the one sort table. A price sort depends on the side: the cheapest first
 // when buying, the best-paying first when selling. There is no price sort
 // without a market part.
 var sortRules = map[sortChoice]sortRule{
-	{search.SortDistance, ""}:              {field: "distance", direction: "asc"},
-	{search.SortDistance, search.SideBuy}:  {field: "distance", direction: "asc"},
-	{search.SortDistance, search.SideSell}: {field: "distance", direction: "asc"},
+	{search.SortDistance, ""}:              nearestFirst,
+	{search.SortDistance, search.SideBuy}:  nearestFirst,
+	{search.SortDistance, search.SideSell}: nearestFirst,
 	{search.SortPrice, search.SideBuy}:     {field: "market_buy_price", direction: "asc", perCommodity: true},
 	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
 }
@@ -124,11 +129,36 @@ var ratingNames = map[search.ModuleRating]string{
 	search.RatingI: "I",
 }
 
+// signalNames is each body signal kind's name in Spansh's bodies signals
+// list. That list also names kinds the domain does not know, such as
+// Planetary Mining Location, and every ring hotspot mineral.
+var signalNames = map[search.BodySignal]string{
+	search.SignalBiological: "Biological",
+	search.SignalGeological: "Geological",
+	search.SignalHuman:      "Human",
+	search.SignalGuardian:   "Guardian",
+	search.SignalThargoid:   "Thargoid",
+	search.SignalOther:      "Other",
+}
+
+// ringTypeNames is each ring type's name in Spansh's bodies rings list.
+var ringTypeNames = map[search.RingType]string{
+	search.RingIcy:       "Icy",
+	search.RingMetalRich: "Metal Rich",
+	search.RingMetallic:  "Metallic",
+	search.RingRocky:     "Rocky",
+}
+
 // vocabFields is the value list that holds each open vocabulary's names.
+// Hotspot minerals come from ring_signals, not from signals, which also
+// holds the surface signal kinds.
 var vocabFields = map[search.OpenVocabulary]listField{
-	search.VocabCommodity: fieldMarket,
-	search.VocabShip:      fieldShips,
-	search.VocabModule:    fieldModules,
+	search.VocabCommodity:   fieldMarket,
+	search.VocabShip:        fieldShips,
+	search.VocabModule:      fieldModules,
+	search.VocabMaterial:    fieldMaterials,
+	search.VocabRingHotspot: fieldRingSignals,
+	search.VocabBodySubtype: fieldSubtype,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -169,8 +199,10 @@ func reverse[K comparable](m map[K]string) map[string]K {
 
 // The mappings read the other way, for decoding rows.
 var (
-	servicesByName = reverse(serviceNames)
-	tradersByName  = reverse(traderNames)
-	brokersByName  = reverse(brokerNames)
-	ratingsByName  = reverse(ratingNames)
+	servicesByName  = reverse(serviceNames)
+	tradersByName   = reverse(traderNames)
+	brokersByName   = reverse(brokerNames)
+	ratingsByName   = reverse(ratingNames)
+	signalsByName   = reverse(signalNames)
+	ringTypesByName = reverse(ringTypeNames)
 )

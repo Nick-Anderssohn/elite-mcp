@@ -1,0 +1,252 @@
+{
+  "count": 7,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 180145163803298155,
+      "id": "180145163803298155",
+      "body_id": 5,
+      "name": "Alpha Centauri B 1",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4575.52333,
+      "is_landable": true,
+      "gravity": 1.47252513510758,
+      "materials": [
+        {
+          "name": "Chromium",
+          "share": 15.833184
+        },
+        {
+          "name": "Iron",
+          "share": 35.205727
+        },
+        {
+          "name": "Manganese",
+          "share": 14.539605
+        },
+        {
+          "name": "Nickel",
+          "share": 26.628136
+        },
+        {
+          "name": "Polonium",
+          "share": 1.018313
+        },
+        {
+          "name": "Selenium",
+          "share": 2.487571
+        },
+        {
+          "name": "Tin",
+          "share": 2.354314
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.933148
+        }
+      ],
+      "signal_count": 34,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 15,
+          "name": "Human"
+        },
+        {
+          "count": 1,
+          "name": "Other"
+        }
+      ],
+      "signals_updated_at": "2026-12-02T04:22:53Z",
+      "updated_at": "2026-12-04T18:56:40Z"
+    },
+    {
+      "id64": 108090872955933386,
+      "id": "108090872955933386",
+      "body_id": 3,
+      "name": "Capella A 1",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Capella",
+      "system_id64": 4481899041482,
+      "distance": 42.8331382737128,
+      "distance_to_arrival": 372.669545,
+      "is_landable": true,
+      "gravity": 0.589371469358621,
+      "materials": [
+        {
+          "name": "Iron",
+          "share": 35.265606
+        },
+        {
+          "name": "Manganese",
+          "share": 14.564334
+        },
+        {
+          "name": "Molybdenum",
+          "share": 2.302823
+        },
+        {
+          "name": "Nickel",
+          "share": 26.673428
+        },
+        {
+          "name": "Polonium",
+          "share": 1.013491
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.936436
+        },
+        {
+          "name": "Vanadium",
+          "share": 8.660006
+        },
+        {
+          "name": "Zinc",
+          "share": 9.583871
+        }
+      ],
+      "signal_count": 12,
+      "signals": [
+        {
+          "count": 12,
+          "name": "Planetary Mining Location"
+        }
+      ],
+      "signals_updated_at": "2026-11-08T11:37:20Z",
+      "updated_at": "2026-12-01T02:15:41Z"
+    },
+    {
+      "id64": 144117397576468835,
+      "id": "144117397576468835",
+      "body_id": 4,
+      "name": "53 chi Ceti A 1 a",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "53 chi Ceti",
+      "system_id64": 2209500612963,
+      "distance": 75.6496666900291,
+      "distance_to_arrival": 25.444952,
+      "is_landable": true,
+      "gravity": 0.427761496889977,
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 2.746375
+        },
+        {
+          "name": "Chromium",
+          "share": 15.90552
+        },
+        {
+          "name": "Germanium",
+          "share": 1.665153
+        },
+        {
+          "name": "Iron",
+          "share": 35.366573
+        },
+        {
+          "name": "Manganese",
+          "share": 14.606033
+        },
+        {
+          "name": "Nickel",
+          "share": 26.749792
+        },
+        {
+          "name": "Polonium",
+          "share": 1.018559
+        },
+        {
+          "name": "Tungsten",
+          "share": 1.94198
+        }
+      ],
+      "signal_count": 12,
+      "signals": [
+        {
+          "count": 9,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-11-21T00:22:30Z",
+      "updated_at": "2026-11-17T23:49:27Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      },
+      "materials": [
+        {
+          "comparison": "<=>",
+          "name": "Polonium",
+          "share": [
+            1,
+            100
+          ]
+        },
+        {
+          "comparison": "<=>",
+          "name": "Tungsten",
+          "share": [
+            1,
+            100
+          ]
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E7241006-F059-11F1-9E6B-C6B7C9ACD9DA",
+  "size": 3
+}

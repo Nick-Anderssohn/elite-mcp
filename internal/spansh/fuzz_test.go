@@ -151,13 +151,53 @@ var seedSelections = []seedSelection{
 	{module: "Fuel Scoop", class: -1},
 }
 
+// FuzzDecodeBodies checks that no input makes the body decoder panic, that
+// a failure is always a contract error, and that a decoded row only ever
+// holds values of the domain's closed sets: every signal of a kind the
+// domain knows, and every ring of a known type or of none.
+func FuzzDecodeBodies(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindBodies) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		page, err := decodeBodies(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		if page.Bodies == nil {
+			t.Error("rows are nil, not an empty list")
+		}
+		for _, b := range page.Bodies {
+			for _, s := range b.Signals {
+				if !slices.Contains(search.AllBodySignals(), s.Kind) {
+					t.Errorf("signal kind %q", s.Kind)
+				}
+			}
+			for _, r := range b.Rings {
+				if r.Type != "" && !slices.Contains(search.AllRingTypes(), r.Type) {
+					t.Errorf("ring type %q", r.Type)
+				}
+			}
+		}
+	})
+}
+
 // FuzzDecodeValueList checks that no input makes the value-list decoder
 // panic, for any list this package reads, and that a failure is always a
 // contract error.
 func FuzzDecodeValueList(f *testing.F) {
-	for _, s := range seeds(f, replayDir, kindFieldValues) {
-		for i := range listFields {
-			f.Add(s.data, uint8(i))
+	for _, kind := range []string{kindFieldValues, kindBodyFieldValues} {
+		for _, s := range seeds(f, replayDir, kind) {
+			for i := range listFields {
+				f.Add(s.data, uint8(i))
+			}
 		}
 	}
 	f.Fuzz(func(t *testing.T, data []byte, which uint8) {
@@ -196,12 +236,12 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 		byKind := map[string][]string{}
-		for _, kind := range []string{kindStations, kindFieldValues, kindSystems, kindErrors} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues, kindSystems, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
-		for _, kind := range []string{kindStations, kindFieldValues} {
+		for _, kind := range []string{kindStations, kindFieldValues, kindBodies, kindBodyFieldValues} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -227,6 +267,14 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}
+		}
+		// The answer no golden request gets is a seed too.
+		var bodies []string
+		for _, s := range seeds(t, replayDir, kindBodies) {
+			bodies = append(bodies, s.name)
+		}
+		if !slices.Contains(bodies, "responses/bodies/materials_filter_ignored.json") {
+			t.Error("materials_filter_ignored.json is not a seed")
 		}
 	})
 	t.Run("AddedFileBecomesSeed", func(t *testing.T) {
@@ -257,6 +305,10 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindStations
 	case strings.HasPrefix(r.Path, stationFieldValuesPath):
 		return kindFieldValues
+	case r.Path == bodySearchPath:
+		return kindBodies
+	case strings.HasPrefix(r.Path, bodyFieldValuesPath):
+		return kindBodyFieldValues
 	case r.Path == systemsPath:
 		return kindSystems
 	default:

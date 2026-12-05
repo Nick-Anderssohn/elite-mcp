@@ -1,0 +1,151 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 266.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.245299,
+      "body_id": 0,
+      "distance": 174.005747031528,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 27233,
+      "estimated_scan_value": 27233,
+      "id": "5532807773",
+      "id64": 5532807773,
+      "is_main_star": true,
+      "is_rotational_period_tidally_locked": false,
+      "luminosity_class": "VII",
+      "name": "Jackson's Lighthouse",
+      "rotational_period": 7.64958333333333e-06,
+      "solar_masses": 13.484375,
+      "solar_radius": 6.04046240402588e-06,
+      "spectral_class": "N5",
+      "subtype": "Neutron Star",
+      "surface_temperature": 311807040.0,
+      "system_id64": 5532807773,
+      "system_name": "Jackson's Lighthouse",
+      "system_region": "Inner Orion Spur",
+      "system_x": 157.0,
+      "system_y": -27.0,
+      "system_z": -70.0,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:12:03Z"
+    },
+    {
+      "age": 2.0,
+      "arg_of_periapsis": 178.898716,
+      "ascending_node": 0.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.131317,
+      "body_id": 2,
+      "distance": 195.653667028949,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 26615,
+      "estimated_scan_value": 26615,
+      "id": "72057745672512700",
+      "id64": 72057745672512700,
+      "is_main_star": true,
+      "luminosity_class": "VII",
+      "mean_anomaly": 12.573446,
+      "name": "PSR J2144-3933",
+      "orbital_eccentricity": 0.527,
+      "orbital_inclination": 86.648944,
+      "orbital_period": 11498.9024069574,
+      "orbital_synchronicity": 11498.9023898016,
+      "parents": [
+        {
+          "id64": 151634584764,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 1.71557986111111e-05,
+      "semi_major_axis": 3.90588421742613,
+      "solar_masses": 11.675781,
+      "solar_radius": 6.33778391229331e-06,
+      "spectral_class": "N5",
+      "subtype": "Neutron Star",
+      "surface_temperature": 314875968.0,
+      "system_id64": 151634584764,
+      "system_name": "Lalande 25224",
+      "system_region": "Inner Orion Spur",
+      "system_x": 22.28125,
+      "system_y": 183.3125,
+      "system_z": 64.65625,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:19:58Z"
+    },
+    {
+      "age": 872.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 0,
+      "distance": 407.486400990496,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 25656,
+      "estimated_scan_value": 25656,
+      "id": "22712681061",
+      "id64": 22712681061,
+      "is_main_star": true,
+      "luminosity_class": "VII",
+      "name": "PSR J1752-2806",
+      "rotational_period": 1.11103125e-05,
+      "solar_masses": 8.867188,
+      "solar_radius": 6.94633610064702e-06,
+      "spectral_class": "N5",
+      "subtype": "Neutron Star",
+      "surface_temperature": 914628928.0,
+      "system_id64": 22712681061,
+      "system_name": "PSR J1752-2806",
+      "system_region": "Inner Orion Spur",
+      "system_x": -10.96875,
+      "system_y": -6.84375,
+      "system_z": 407.28125,
+      "type": "Star",
+      "updated_at": "2026-12-05T08:47:21Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "is_main_star": {
+        "value": true
+      },
+      "subtype": {
+        "value": [
+          "Neutron Star"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E325E9A4-F089-11F1-8898-BC7B6D47D638",
+  "size": 3
+}

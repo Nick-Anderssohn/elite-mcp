@@ -363,6 +363,28 @@ type bodySearch struct {
 	ReferenceSystem string      `json:"reference_system"`
 }
 
+// starFilters is the filters object of a star search, which is sent to the
+// body search's endpoint. Each field is one row of the star filter table and
+// can only hold the filter its builder makes. The type filter is always
+// written; a nil filter of any other row is left out.
+type starFilters struct {
+	Type              *groupFilter          `json:"type"`
+	Distance          *distanceFilter       `json:"distance,omitempty"`
+	Subtype           *groupFilter          `json:"subtype,omitempty"`
+	IsMainStar        *boolFilter           `json:"is_main_star,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+}
+
+// starSearch is the body of a star search request. Its envelope is the
+// station search's.
+type starSearch struct {
+	Filters         starFilters `json:"filters"`
+	Sort            []sortKey   `json:"sort"`
+	Size            int         `json:"size"`
+	Page            int         `json:"page"`
+	ReferenceSystem string      `json:"reference_system"`
+}
+
 // systemFilters is the filters object of a system search. Each field is one
 // row of the system filter table and can only hold the filter its builder
 // makes. A nil filter is left out.

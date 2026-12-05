@@ -238,6 +238,45 @@ func FuzzDecodeSystems(f *testing.F) {
 	})
 }
 
+// FuzzDecodeStars checks that no input makes the star decoder panic, that a
+// failure is always a contract error, and that a decoded row only ever holds
+// a kind of the domain's closed set, the one its subtype maps to, or none for
+// a subtype the mapping lacks. Its seeds are the body search answers, the
+// star answers among them: a star search is a body search, and its answers
+// are kept in the same folder.
+func FuzzDecodeStars(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindBodies) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		page, err := decodeStars(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if len(page.Stars) != 0 {
+				t.Errorf("%d rows returned with the error", len(page.Stars))
+			}
+			return
+		}
+		if page.TotalIsCapped != (page.Total >= countCap) {
+			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
+		}
+		if page.Stars == nil {
+			t.Error("rows are nil, not an empty list")
+		}
+		for _, s := range page.Stars {
+			if s.Kind != "" && !slices.Contains(search.AllStarKinds(), s.Kind) {
+				t.Errorf("kind %q", s.Kind)
+			}
+			if want := starKindsBySubtype[s.Subtype]; s.Kind != want {
+				t.Errorf("kind %q for the subtype %q, want %q", s.Kind, s.Subtype, want)
+			}
+		}
+	})
+}
+
 // FuzzDecodeValueList checks that no input makes the value-list decoder
 // panic, for any list this package reads, and that a failure is always a
 // contract error.
@@ -323,8 +362,11 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindBodies) {
 			bodies = append(bodies, s.name)
 		}
-		if !slices.Contains(bodies, "responses/bodies/materials_filter_ignored.json") {
-			t.Error("materials_filter_ignored.json is not a seed")
+		for _, f := range []string{"materials_filter_ignored.json", "stars_subtype_filter_ignored.json",
+			"planets_in_star_answer.json", "stars_unknown_subtype.json"} {
+			if !slices.Contains(bodies, "responses/bodies/"+f) {
+				t.Errorf("%s is not a seed", f)
+			}
 		}
 		// So are the system answers no golden request gets.
 		var systems []string

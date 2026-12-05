@@ -1,0 +1,216 @@
+{
+  "count": 14,
+  "from": 0,
+  "reference": {
+    "id64": 164098653,
+    "name": "Achenar",
+    "x": 67.5,
+    "y": -119.46875,
+    "z": 24.84375
+  },
+  "results": [
+    {
+      "age": 13030.0,
+      "arg_of_periapsis": 210.432784,
+      "ascending_node": -66.410045,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "belts": [
+        {
+          "inner_radius": 19127000.0,
+          "mass": 94273000000000.0,
+          "name": "NLTT 14641 B A Belt",
+          "outer_radius": 1740100000.0,
+          "type": "Metal Rich"
+        }
+      ],
+      "body_id": 2,
+      "distance": 62.9106897340388,
+      "distance_to_arrival": 88241.091681,
+      "estimated_mapping_value": 14136,
+      "estimated_scan_value": 14136,
+      "id": "72057810707269995",
+      "id64": 72057810707269995,
+      "is_main_star": null,
+      "luminosity_class": "VII",
+      "mean_anomaly": 27.35241,
+      "name": "NLTT 14641 B",
+      "orbital_eccentricity": 0.226414,
+      "orbital_inclination": 8.830318,
+      "orbital_period": 947117.232890041,
+      "orbital_synchronicity": 947116.066778586,
+      "parents": [
+        {
+          "id64": 216669342059,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 1.16611145474537,
+      "semi_major_axis": 163.636745342859,
+      "solar_masses": 0.375,
+      "solar_radius": 0.0165100086268871,
+      "spectral_class": "DAB0",
+      "subtype": "White Dwarf (DAB) Star",
+      "surface_temperature": 10039.0,
+      "system_id64": 216669342059,
+      "system_name": "NLTT 14641",
+      "system_power_state": "Unoccupied",
+      "system_region": "Inner Orion Spur",
+      "system_x": 97.625,
+      "system_y": -65.1875,
+      "system_z": 35.03125,
+      "type": "Star",
+      "updated_at": "2026-11-29T00:01:35Z"
+    },
+    {
+      "age": 12138.0,
+      "arg_of_periapsis": 266.581798,
+      "ascending_node": -21.333153,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "belts": [
+        {
+          "inner_radius": 7493200.0,
+          "mass": 206120000000000.0,
+          "name": "LAWD 13 A A Belt",
+          "outer_radius": 2574800000.0,
+          "type": "Rocky"
+        }
+      ],
+      "body_id": 1,
+      "distance": 69.5161149257854,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 14314,
+      "estimated_scan_value": 14314,
+      "id": "36031693731121515",
+      "id64": 36031693731121515,
+      "is_main_star": true,
+      "luminosity_class": "VII",
+      "mean_anomaly": 3.43288,
+      "name": "LAWD 13 A",
+      "orbital_eccentricity": 0.237359,
+      "orbital_inclination": -12.227942,
+      "orbital_period": 15559.8139045415,
+      "orbital_synchronicity": 15558.836828661,
+      "parents": [
+        {
+          "id64": 2896712157547,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 0.977075880474537,
+      "semi_major_axis": 5.86750557921539,
+      "solar_masses": 1.214844,
+      "solar_radius": 0.00634765636232926,
+      "spectral_class": "DA6",
+      "subtype": "White Dwarf (DA) Star",
+      "surface_temperature": 4669.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 2896712157547,
+      "system_name": "LAWD 13",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 52.1875,
+      "system_y": -52.0,
+      "system_z": 18.0625,
+      "type": "Star",
+      "updated_at": "2026-12-05T08:53:10Z"
+    },
+    {
+      "age": 12138.0,
+      "arg_of_periapsis": 292.829392,
+      "ascending_node": 44.848084,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 3,
+      "distance": 69.5161149257854,
+      "distance_to_arrival": 5762.091641,
+      "estimated_mapping_value": 14157,
+      "estimated_scan_value": 14157,
+      "id": "108089287769049451",
+      "id64": 108089287769049451,
+      "is_main_star": null,
+      "luminosity_class": "VII",
+      "mean_anomaly": 116.721748,
+      "name": "LAWD 13 B",
+      "orbital_eccentricity": 0.027411,
+      "orbital_inclination": 21.278563,
+      "orbital_period": 139.574644466238,
+      "orbital_synchronicity": 138.701554046967,
+      "parents": [
+        {
+          "id64": 72060490750085483,
+          "type": "Null"
+        },
+        {
+          "id64": 2896712157547,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 0.873090419270833,
+      "semi_major_axis": 0.178807211934186,
+      "solar_masses": 0.472656,
+      "solar_radius": 0.0146179180445723,
+      "spectral_class": "DC0",
+      "subtype": "White Dwarf (DC) Star",
+      "surface_temperature": 7792.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 2896712157547,
+      "system_name": "LAWD 13",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 52.1875,
+      "system_y": -52.0,
+      "system_z": 18.0625,
+      "type": "Star",
+      "updated_at": "2026-12-05T05:17:13Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "subtype": {
+        "value": [
+          "White Dwarf (D) Star",
+          "White Dwarf (DA) Star",
+          "White Dwarf (DAB) Star",
+          "White Dwarf (DAV) Star",
+          "White Dwarf (DAZ) Star",
+          "White Dwarf (DB) Star",
+          "White Dwarf (DBV) Star",
+          "White Dwarf (DBZ) Star",
+          "White Dwarf (DC) Star",
+          "White Dwarf (DCV) Star",
+          "White Dwarf (DQ) Star"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Achenar",
+    "reference_system_details": {
+      "id64": 164098653,
+      "name": "Achenar",
+      "x": 67.5,
+      "y": -119.46875,
+      "z": 24.84375
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "FB41EC1A-F08C-11F1-9B02-C92CA6817D04",
+  "size": 3
+}

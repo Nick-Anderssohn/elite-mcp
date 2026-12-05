@@ -23,7 +23,15 @@ import (
 // ResultBudgetChars is the largest a tool result's JSON text may be, in
 // characters. It is not enforced at run time: each tool has a test that its
 // largest possible answer fits.
-const ResultBudgetChars = 40000
+//
+// The line it must stay under is 50,000 characters, above which Claude Code
+// moves a tool result into a file and gives the model only its path
+// (docs/research/stack-and-prior-art.md, the table of limits); a test holds
+// it there. Claude Code also warns about a result above 10,000 tokens, and
+// the budget does not promise to stay under that line: the worst case the
+// tests build, every name at 60 characters, can pass it, while a real full
+// page, with names of real length, is about half the budget.
+const ResultBudgetChars = 45000
 
 // Def describes one tool. Props refine the schema inferred from the tool's
 // input type. A key is a JSON property name of that type, or, for a property

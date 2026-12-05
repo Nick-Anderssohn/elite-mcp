@@ -73,9 +73,9 @@ const (
 	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
 	// row's lists can be, so that a full page of answers stays small. A
 	// system can hold every Power and many factions, and a faction can be in
-	// many states at once; the query does not bound any of them. They are
-	// the most that keep a full page inside the tools' result budget with
-	// every name at 60 characters (searchtools' TestLargestAnswerFitsBudget).
+	// many states at once; the query does not bound any of them. They keep a
+	// full page inside the tools' result budget with every name at 60
+	// characters (searchtools' TestLargestAnswerFitsBudget).
 	//
 	// MaxPowers is the most Powers a system row keeps. Service keeps the
 	// controlling Power first, then the rest in the source's order, and counts

@@ -2,13 +2,14 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: the five searches of milestone 1.** The server speaks MCP over stdio and offers five tools:
+**Status: the five searches of milestone 1, plus `find_stars`.** The server speaks MCP over stdio and offers six tools:
 
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
 - `find_ships_and_modules` searches Spansh for stations near a system whose shipyard sells given ships or whose outfitting sells given modules, with an optional class and rating for each module, filtered by distance and the age of the shipyard or outfitting data.
 - `find_bodies` searches Spansh for planets, moons and stars near a system by raw material share, surface signals such as biological or geological, ring hotspot minerals, ring type, kind of body, landability, gravity and distance from the arrival star.
 - `find_systems` searches Spansh for star systems near a system by the state of a minor faction in them, allegiance, security level, controlling Power, Powerplay state and population.
+- `find_stars` searches Spansh for stars near a system by kind, such as neutron stars, white dwarfs or the stars a ship can scoop fuel from, by whether a star is its system's main star, and by distance from the arrival star.
 
 The research and decisions so far are in [`docs/`](docs/).
 

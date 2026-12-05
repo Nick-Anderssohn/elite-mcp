@@ -630,6 +630,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("find_ships_and_modules", testShipsSchemaComesFromDomain)
 	t.Run("find_bodies", testBodiesSchemaComesFromDomain)
 	t.Run("find_systems", testSystemsSchemaComesFromDomain)
+	t.Run("find_stars", testStarsSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -679,6 +680,7 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("find_ships_and_modules", testShipsDescriptionRules)
 	t.Run("find_bodies", testBodiesDescriptionRules)
 	t.Run("find_systems", testSystemsDescriptionRules)
+	t.Run("find_stars", testStarsDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -712,6 +714,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_ships_and_modules", testShipsLargestAnswerFitsBudget)
 	t.Run("find_bodies", testBodiesLargestAnswerFitsBudget)
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)
+	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
 }
 
 func TestRegisterChecksItsArguments(t *testing.T) {

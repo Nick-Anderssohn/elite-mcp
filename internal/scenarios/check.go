@@ -35,6 +35,11 @@ func eachSystem(o order, rules ...rowRule) func(map[string]any) error {
 	return eachRowOf(systemRows, o, rules...)
 }
 
+// eachStar is eachRow for the result's stars list.
+func eachStar(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(starRows, o, rules...)
+}
+
 // eachRowOf returns a Check that requires every row of the result's list of
 // rows under key to pass every rule, and the rows to be in the order o.
 func eachRowOf(key string, o order, rules ...rowRule) func(map[string]any) error {

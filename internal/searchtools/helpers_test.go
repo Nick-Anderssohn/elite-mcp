@@ -16,8 +16,9 @@ import (
 )
 
 // fakeSearcher records the queries it is given and answers with page,
-// bodyPage or systemPage, or err. Like search.Service, it normalises a query first and
-// returns the domain's error for one that is invalid.
+// bodyPage, systemPage or starPage, or err. Like search.Service, it
+// normalises a query first and returns the domain's error for one that is
+// invalid.
 type fakeSearcher struct {
 	mu          sync.Mutex
 	queries     []search.StationQuery
@@ -26,6 +27,8 @@ type fakeSearcher struct {
 	bodyPage    search.BodyPage
 	sysQueries  []search.SystemQuery
 	systemPage  search.SystemPage
+	starQueries []search.StarQuery
+	starPage    search.StarPage
 	err         error
 }
 
@@ -66,6 +69,32 @@ func (f *fakeSearcher) Systems(_ context.Context, q search.SystemQuery) (search.
 		return search.SystemPage{}, f.err
 	}
 	return f.systemPage, nil
+}
+
+func (f *fakeSearcher) Stars(_ context.Context, q search.StarQuery) (search.StarPage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.starQueries = append(f.starQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.StarPage{}, err
+	}
+	if f.err != nil {
+		return search.StarPage{}, f.err
+	}
+	return f.starPage, nil
+}
+
+// lastStarQuery returns the one star query the fake was given, failing the
+// test when it was also given any other query.
+func (f *fakeSearcher) lastStarQuery(t *testing.T) search.StarQuery {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.starQueries) != 1 || len(f.queries) != 0 || len(f.bodyQueries) != 0 || len(f.sysQueries) != 0 {
+		t.Fatalf("the searcher got %d star, %d station, %d body and %d system queries, want 1, 0, 0 and 0",
+			len(f.starQueries), len(f.queries), len(f.bodyQueries), len(f.sysQueries))
+	}
+	return f.starQueries[0]
 }
 
 // lastSystemQuery returns the one system query the fake was given, failing

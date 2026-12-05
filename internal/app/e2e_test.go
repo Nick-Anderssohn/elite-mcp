@@ -111,9 +111,9 @@ func TestEveryQuestionHasAScenario(t *testing.T) {
 	}
 }
 
-// TestServerOffersTheFiveTools checks that the server offers exactly the
+// TestServerOffersTheSixTools checks that the server offers exactly the
 // tools docs/acceptance-questions.md has a section for, on both paths.
-func TestServerOffersTheFiveTools(t *testing.T) {
+func TestServerOffersTheSixTools(t *testing.T) {
 	var want []string
 	for _, q := range readQuestions(t) {
 		if !slices.Contains(want, q.tool) {
@@ -121,8 +121,8 @@ func TestServerOffersTheFiveTools(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if len(want) != 5 {
-		t.Fatalf("%s names %d tools, want 5: %v", acceptanceQuestions, len(want), want)
+	if len(want) != 6 {
+		t.Fatalf("%s names %d tools, want 6: %v", acceptanceQuestions, len(want), want)
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))
@@ -387,6 +387,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		return args
 	}
 	const systemsTool = "find_systems"
+	const starsTool = "find_stars"
+	stars := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
 	systems := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol"}
 		for k, v := range extra {
@@ -467,6 +475,13 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_min_population_fractional", systemsTool, systems(map[string]any{"min_population": 1.5})},
 		{"systems_zero_distance", systemsTool, systems(map[string]any{"max_distance_ly": 0})},
 		{"systems_large_pad_only", systemsTool, systems(map[string]any{"large_pad_only": true})},
+		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},
+		{"stars_unknown_kind", starsTool, stars(map[string]any{"kinds": []string{"Neutron Star"}})},
+		{"stars_kinds_not_a_list", starsTool, stars(map[string]any{"kinds": "neutron_star"})},
+		{"stars_main_star_only_not_a_boolean", starsTool, stars(map[string]any{"main_star_only": "yes"})},
+		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
+		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
+		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

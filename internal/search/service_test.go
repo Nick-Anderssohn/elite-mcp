@@ -21,6 +21,8 @@ type fakeSource struct {
 	bodiesErr       error
 	systemPage      search.SystemPage
 	systemSearchErr error
+	starPage        search.StarPage
+	starsErr        error
 	names           map[search.OpenVocabulary][]string
 	namesErr        error
 
@@ -29,7 +31,14 @@ type fakeSource struct {
 	queries       []search.StationQuery
 	bodyQueries   []search.BodyQuery
 	systemQueries []search.SystemQuery
+	starQueries   []search.StarQuery
 	vocabs        []search.OpenVocabulary
+}
+
+func (f *fakeSource) Stars(_ context.Context, q search.StarQuery) (search.StarPage, error) {
+	f.calls = append(f.calls, "Stars")
+	f.starQueries = append(f.starQueries, q)
+	return f.starPage, f.starsErr
 }
 
 func (f *fakeSource) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {

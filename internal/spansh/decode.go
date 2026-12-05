@@ -260,10 +260,12 @@ type bodiesResponse struct {
 	Results []bodyRow `json:"results"` // missing or empty when nothing matched
 }
 
-// bodyRow is one body in a body search's answer. A field Spansh has no value
-// for is a missing key, never null, and decodes as a zero value: a star has
-// no is_landable, gravity or materials, and a body that cannot be landed on
-// has no materials. A star has belts in place of rings; belts are not read.
+// bodyRow is one body in a body search's answer. A field of this row that
+// Spansh has no value for is a missing key, never null, and decodes as a zero
+// value: a star has no is_landable, gravity or materials, and a body that
+// cannot be landed on has no materials. A star has belts in place of rings;
+// belts are not read. is_main_star, which is not read here, is null on every
+// planet and on many stars; starRow reads it.
 type bodyRow struct {
 	ID64              uint64      `json:"id64"` // above 2^53 for most bodies
 	Name              string      `json:"name"`
@@ -353,6 +355,78 @@ func (r bodyRow) body() search.Body {
 		b.Rings = append(b.Rings, d)
 	}
 	return b
+}
+
+// starsResponse is the answer to a star search, which is a body search.
+type starsResponse struct {
+	Count   int       `json:"count"`
+	Results []starRow `json:"results"` // missing or empty when nothing matched
+}
+
+// starRow is one star in a star search's answer: a body search's row, of
+// which only the fields search.Star holds are declared. Mass, radius,
+// temperature, age and belts are not decoded.
+//
+// Unlike the other rows, a star row can hold null: is_main_star is null in
+// about a third of star records, and false in some others, for a star that
+// is not the main star. A JSON null leaves a bool false, so both decode as
+// false. A missing key is a zero value, as in the other rows.
+type starRow struct {
+	ID64              uint64    `json:"id64"` // above 2^53 for most stars
+	Name              string    `json:"name"`
+	Type              string    `json:"type"` // "Star" in every row of a star search
+	Subtype           string    `json:"subtype"`
+	SystemName        string    `json:"system_name"`
+	Distance          float64   `json:"distance"`            // light years from the reference system
+	DistanceToArrival float64   `json:"distance_to_arrival"` // light seconds
+	IsMainStar        bool      `json:"is_main_star"`        // true, false or null
+	SpectralClass     string    `json:"spectral_class"`      // such as "G2"
+	LuminosityClass   string    `json:"luminosity_class"`    // such as "V"
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// decodeStars decodes a star search's answer into a page holding the rows,
+// Total and TotalIsCapped. Each row's kind is the domain's value for its
+// subtype, or empty when the mapping lacks the subtype. An answer that does
+// not decode is a *search.SourceContractError, and so is one holding a row
+// that is not a star, a row with no type included: every star search asks
+// for stars only, so such a row proves Spansh ignored the type filter, and no
+// row of the answer can be trusted.
+func decodeStars(data []byte) (search.StarPage, error) {
+	var resp starsResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return search.StarPage{}, contractError("the star search answer does not decode", err)
+	}
+	page := search.StarPage{
+		Total:         resp.Count,
+		TotalIsCapped: resp.Count >= countCap,
+		Stars:         make([]search.Star, 0, len(resp.Results)),
+	}
+	for i, r := range resp.Results {
+		if r.Type != starType {
+			return search.StarPage{}, contractError(fmt.Sprintf("row %d (body %d, %q) of the star search answer has the type %q, not %q: the type filter was ignored",
+				i, r.ID64, r.Name, r.Type, starType), nil)
+		}
+		page.Stars = append(page.Stars, r.star())
+	}
+	return page, nil
+}
+
+// star converts a row into the domain's Star.
+func (r starRow) star() search.Star {
+	return search.Star{
+		ID:              r.ID64,
+		Name:            r.Name,
+		SystemName:      r.SystemName,
+		Kind:            starKindsBySubtype[r.Subtype],
+		Subtype:         r.Subtype,
+		SpectralClass:   r.SpectralClass,
+		LuminosityClass: r.LuminosityClass,
+		MainStar:        r.IsMainStar,
+		DistanceLY:      r.Distance,
+		ArrivalLS:       r.DistanceToArrival,
+		UpdatedAt:       r.UpdatedAt,
+	}
 }
 
 // systemSearchResponse is the answer to a system search.

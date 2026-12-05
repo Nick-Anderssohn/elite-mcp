@@ -49,3 +49,11 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | Y1 | Which systems within 30 ly of Sol have a faction in Boom? | Faction state |
 | Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
+
+## `find_stars`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
+| T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
+| T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |

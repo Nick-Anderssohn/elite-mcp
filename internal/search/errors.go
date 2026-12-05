@@ -74,8 +74,9 @@ func (e *SourceUnavailableError) Unwrap() error { return e.Err }
 // source rejected a request built for it.
 type SourceContractError struct {
 	// Source is the source's name. It is empty when VerifyStations,
-	// VerifyBodies or VerifySystems caught the breach: verification is
-	// written once for every source and does not know which one answered.
+	// VerifyBodies, VerifySystems or VerifyStars caught the breach:
+	// verification is written once for every source and does not know which
+	// one answered.
 	Source string
 	Detail string // what was broken
 	Err    error  // the cause, if any

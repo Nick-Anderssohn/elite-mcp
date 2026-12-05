@@ -92,7 +92,7 @@ func (r sortRule) key(commodity string) sortKey {
 
 // nearestFirst is the sort by distance from the reference system, nearest
 // first: every distance sort of a station search, and the one sort of a body
-// search and of a system search.
+// search, a system search and a star search.
 var nearestFirst = sortRule{field: "distance", direction: "asc"}
 
 // sortRules maps each sort choice the domain allows to Spansh's sort. It is
@@ -182,6 +182,41 @@ var powerStateNames = map[search.PowerState]string{
 	search.PowerStateUnoccupied: "Unoccupied",
 }
 
+// starType is the value of Spansh's bodies type list that marks a star. Every
+// star search asks for it, and every row of a star search's answer has it.
+const starType = "Star"
+
+// starSubtypes is the Spansh subtypes of each star kind, in Spansh's
+// spelling: one kind to many subtypes. Each subtype belongs to exactly one
+// kind, so a row's subtype names its kind. These were the 43 star subtypes in
+// Spansh's subtype list on 2026-12-05. A kind's letter is a subtype's first
+// letter only for the spectral classes: "MS-type Star" is a carbon star, not
+// an M star.
+var starSubtypes = map[search.StarKind][]string{
+	search.StarO: {"O (Blue-White) Star"},
+	search.StarB: {"B (Blue-White) Star", "B (Blue-White super giant) Star"},
+	search.StarA: {"A (Blue-White) Star", "A (Blue-White super giant) Star"},
+	search.StarF: {"F (White) Star", "F (White super giant) Star"},
+	search.StarG: {"G (White-Yellow) Star", "G (White-Yellow super giant) Star"},
+	search.StarK: {"K (Yellow-Orange) Star", "K (Yellow-Orange giant) Star"},
+	search.StarM: {"M (Red dwarf) Star", "M (Red giant) Star", "M (Red super giant) Star"},
+
+	search.StarBrownDwarf: {"L (Brown dwarf) Star", "T (Brown dwarf) Star", "Y (Brown dwarf) Star"},
+	search.StarTTauri:     {"T Tauri Star"},
+	search.StarHerbigAeBe: {"Herbig Ae/Be Star"},
+	search.StarCarbon:     {"C Star", "CJ Star", "CN Star", "MS-type Star", "S-type Star"},
+	search.StarWolfRayet: {
+		"Wolf-Rayet Star", "Wolf-Rayet C Star", "Wolf-Rayet N Star", "Wolf-Rayet NC Star", "Wolf-Rayet O Star",
+	},
+	search.StarWhiteDwarf: {
+		"White Dwarf (D) Star", "White Dwarf (DA) Star", "White Dwarf (DAB) Star", "White Dwarf (DAV) Star",
+		"White Dwarf (DAZ) Star", "White Dwarf (DB) Star", "White Dwarf (DBV) Star", "White Dwarf (DBZ) Star",
+		"White Dwarf (DC) Star", "White Dwarf (DCV) Star", "White Dwarf (DQ) Star",
+	},
+	search.StarNeutron:   {"Neutron Star"},
+	search.StarBlackHole: {"Black Hole", "Supermassive Black Hole"},
+}
+
 // vocabFields is the value list that holds each open vocabulary's names.
 // Hotspot minerals come from ring_signals, not from signals, which also
 // holds the surface signal kinds. Power names come from controlling_power,
@@ -233,8 +268,23 @@ func reverse[K comparable](m map[K]string) map[string]K {
 	return r
 }
 
+// reverseMany returns m read the other way: each of a key's values maps to
+// that key. m must be a partition, no value under two keys, as
+// TestEveryStarSubtypeHasOneKind checks for starSubtypes.
+func reverseMany[K comparable](m map[K][]string) map[string]K {
+	r := make(map[string]K)
+	for k, values := range m {
+		for _, v := range values {
+			r[v] = k
+		}
+	}
+	return r
+}
+
 // The mappings read the other way, for decoding rows.
 var (
+	starKindsBySubtype = reverseMany(starSubtypes)
+
 	servicesByName  = reverse(serviceNames)
 	tradersByName   = reverse(traderNames)
 	brokersByName   = reverse(brokerNames)

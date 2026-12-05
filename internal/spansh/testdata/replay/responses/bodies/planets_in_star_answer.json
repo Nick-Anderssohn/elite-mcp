@@ -1,0 +1,117 @@
+{
+  "count": 131,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "age": 4792.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": -0.219615,
+      "belts": [
+        {
+          "inner_radius": 308170000000.0,
+          "mass": 4060500000000.0,
+          "name": "Asteroid Belt",
+          "outer_radius": 489190000000.0,
+          "type": "Rocky"
+        }
+      ],
+      "body_id": 0,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1218,
+      "estimated_scan_value": 1218,
+      "id": "10477373803",
+      "id64": 10477373803,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "name": "Sol",
+      "rotational_period": 2.58327451196759,
+      "solar_masses": 1.0,
+      "solar_radius": 0.999999953989935,
+      "spectral_class": "G2",
+      "subtype": "G (White-Yellow) Star",
+      "surface_temperature": 5778.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0,
+      "type": "Star",
+      "updated_at": "2026-12-05T09:07:04Z"
+    },
+    {
+      "id64": 36028807496337771,
+      "id": "36028807496337771",
+      "body_id": 1,
+      "name": "Mercury",
+      "type": "Planet",
+      "subtype": "Metal-rich body",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 183.955984,
+      "is_main_star": null,
+      "is_landable": true,
+      "gravity": 0.375546038543897,
+      "updated_at": "2026-12-05T04:16:51Z"
+    },
+    {
+      "id64": 72057604515301739,
+      "id": "72057604515301739",
+      "body_id": 2,
+      "name": "Venus",
+      "type": "Planet",
+      "subtype": "High metal content world",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 362.184651,
+      "is_main_star": null,
+      "is_landable": false,
+      "gravity": 0.904402467625166,
+      "updated_at": "2026-12-05T04:16:51Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 10,
+        "min": 0
+      },
+      "types": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "FB15D4C0-F08E-11F1-9379-FFD957A7FE8A",
+  "size": 10
+}

@@ -291,6 +291,67 @@ func AllPowerStates() []PowerState {
 	return []PowerState{PowerStateExploited, PowerStateFortified, PowerStateStronghold, PowerStateUnoccupied}
 }
 
+// StarKind is a family of stars: a spectral class with its giants and
+// supergiants, or a kind of star that has no spectral class of its own. A
+// source maps each of its subtypes to one kind.
+type StarKind string
+
+// The star kinds, in the order AllStarKinds returns them.
+const (
+	StarO          StarKind = "o"            // O stars
+	StarB          StarKind = "b"            // B stars, with their supergiants
+	StarA          StarKind = "a"            // A stars, with their supergiants
+	StarF          StarKind = "f"            // F stars, with their supergiants
+	StarG          StarKind = "g"            // G stars, with their supergiants
+	StarK          StarKind = "k"            // K stars, with their giants
+	StarM          StarKind = "m"            // M stars: red dwarfs, giants and supergiants
+	StarBrownDwarf StarKind = "brown_dwarf"  // L, T and Y dwarfs
+	StarTTauri     StarKind = "t_tauri"      // T Tauri stars
+	StarHerbigAeBe StarKind = "herbig_ae_be" // Herbig Ae/Be stars
+	// StarCarbon holds C, CJ and CN stars, and the MS-type and S-type stars
+	// the game's players group with them.
+	StarCarbon     StarKind = "carbon"
+	StarWolfRayet  StarKind = "wolf_rayet"   // every Wolf-Rayet class
+	StarWhiteDwarf StarKind = "white_dwarf"  // every white dwarf class
+	StarNeutron    StarKind = "neutron_star" // neutron stars
+	StarBlackHole  StarKind = "black_hole"   // black holes, the supermassive one included
+)
+
+// AllStarKinds returns every StarKind in a fixed order. Each call returns a
+// new slice.
+func AllStarKinds() []StarKind {
+	return []StarKind{
+		StarO, StarB, StarA, StarF, StarG, StarK, StarM,
+		StarBrownDwarf, StarTTauri, StarHerbigAeBe, StarCarbon,
+		StarWolfRayet, StarWhiteDwarf, StarNeutron, StarBlackHole,
+	}
+}
+
+// Scoopable reports whether a ship can scoop fuel from a star of kind k. It
+// holds for the main-sequence classes O, B, A, F, G, K and M, their giants
+// and supergiants included, and for no other kind. This is a fact of the
+// game, not of any source, and this is the one place it is written: the tool
+// describes it from here and marks each row with it.
+func (k StarKind) Scoopable() bool {
+	switch k {
+	case StarO, StarB, StarA, StarF, StarG, StarK, StarM:
+		return true
+	}
+	return false
+}
+
+// ScoopableStarKinds returns the kinds Scoopable holds for, in the order of
+// AllStarKinds. Each call returns a new slice.
+func ScoopableStarKinds() []StarKind {
+	var out []StarKind
+	for _, k := range AllStarKinds() {
+		if k.Scoopable() {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against

@@ -554,3 +554,43 @@ type SystemPage struct {
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
 }
+
+// StarQuery is a search for stars near a system. A zero number or an empty
+// value means "no limit" or "the default"; Normalize fills in the defaults.
+// Stars are always sorted by distance, nearest first.
+type StarQuery struct {
+	ReferenceSystem string
+	MaxDistanceLY   float64    // 0 means no limit
+	Kinds           []StarKind // a star of any of these kinds; empty means any star
+	// MainStarOnly asks only for the star a ship arrives at when it jumps
+	// into the system.
+	MainStarOnly bool
+	MaxArrivalLS float64 // 0 means no limit
+	Limit, Page  int     // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// Star is one row of a star search.
+type Star struct {
+	ID         uint64
+	Name       string
+	SystemName string
+	// Kind is the star's kind. It is empty when the source names a subtype
+	// the domain does not know.
+	Kind            StarKind
+	Subtype         string // the source's own name, such as "White Dwarf (DA) Star"
+	SpectralClass   string // the source's own, such as "G2"; empty when it gives none
+	LuminosityClass string // the source's own, such as "V"; empty when it gives none
+	MainStar        bool   // true for the star a ship arrives at
+	DistanceLY      float64
+	ArrivalLS       float64
+	UpdatedAt       time.Time
+}
+
+// StarPage is one page of a star search.
+type StarPage struct {
+	Reference     System
+	Stars         []Star
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
+}

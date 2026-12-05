@@ -1,0 +1,190 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 164098653,
+    "name": "Achenar",
+    "x": 67.5,
+    "y": -119.46875,
+    "z": 24.84375
+  },
+  "results": [
+    {
+      "age": 2.0,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.073172,
+      "body_id": 0,
+      "distance": 0.0,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1375,
+      "estimated_scan_value": 1375,
+      "id": "164098653",
+      "id64": 164098653,
+      "is_main_star": true,
+      "is_rotational_period_tidally_locked": false,
+      "luminosity_class": "V",
+      "name": "Achenar",
+      "rotational_period": 1.59499205984954,
+      "solar_masses": 9.714844,
+      "solar_radius": 4.06927477785766,
+      "spectral_class": "B6",
+      "subtype": "B (Blue-White) Star",
+      "surface_temperature": 23624.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 164098653,
+      "system_name": "Achenar",
+      "system_power_state": "Stronghold",
+      "system_region": "Inner Orion Spur",
+      "system_x": 67.5,
+      "system_y": -119.46875,
+      "system_z": 24.84375,
+      "type": "Star",
+      "updated_at": "2026-12-05T05:17:10Z"
+    },
+    {
+      "age": 9084.0,
+      "arg_of_periapsis": 341.033125,
+      "ascending_node": 158.819175,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 2,
+      "distance": 5.30495788154817,
+      "distance_to_arrival": 0.0,
+      "estimated_mapping_value": 1212,
+      "estimated_scan_value": 1212,
+      "id": "72059052414112474",
+      "id64": 72059052414112474,
+      "is_main_star": true,
+      "luminosity_class": "V",
+      "mean_anomaly": 214.362311,
+      "name": "Mot A",
+      "orbital_eccentricity": 0.030258,
+      "orbital_inclination": 65.166094,
+      "orbital_period": 0.284087381979167,
+      "orbital_synchronicity": 3.65094837681713,
+      "parents": [
+        {
+          "id64": 36030255395148506,
+          "type": "Null"
+        },
+        {
+          "id64": 1458376184538,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 3.9350357587963,
+      "semi_major_axis": 0.00157171147049348,
+      "solar_masses": 0.691406,
+      "solar_radius": 0.792938191229331,
+      "spectral_class": "K3",
+      "subtype": "K (Yellow-Orange) Star",
+      "surface_temperature": 4579.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 1458376184538,
+      "system_name": "Mot",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 65.40625,
+      "system_y": -124.21875,
+      "system_z": 23.75,
+      "type": "Star",
+      "updated_at": "2026-12-05T07:23:09Z"
+    },
+    {
+      "age": 9084.0,
+      "arg_of_periapsis": 161.03313,
+      "ascending_node": 158.819175,
+      "atmosphere": "No atmosphere",
+      "axis_tilt": 0.0,
+      "body_id": 3,
+      "distance": 5.30495788154817,
+      "distance_to_arrival": 4.11401,
+      "estimated_mapping_value": 1203,
+      "estimated_scan_value": 1203,
+      "id": "108087849433076442",
+      "id64": 108087849433076442,
+      "is_main_star": false,
+      "luminosity_class": "V",
+      "mean_anomaly": 214.362311,
+      "name": "Mot B",
+      "orbital_eccentricity": 0.030258,
+      "orbital_inclination": 65.166094,
+      "orbital_period": 0.284087381979167,
+      "orbital_synchronicity": 0.919414527500003,
+      "parents": [
+        {
+          "id64": 36030255395148506,
+          "type": "Null"
+        },
+        {
+          "id64": 1458376184538,
+          "type": "Null"
+        }
+      ],
+      "rotational_period": 1.20350190947917,
+      "semi_major_axis": 0.00646960293797363,
+      "solar_masses": 0.167969,
+      "solar_radius": 0.317901618979152,
+      "spectral_class": "L1",
+      "subtype": "L (Brown dwarf) Star",
+      "surface_temperature": 1889.0,
+      "system_controlling_power": "A. Lavigny-Duval",
+      "system_id64": 1458376184538,
+      "system_name": "Mot",
+      "system_power_state": "Exploited",
+      "system_region": "Inner Orion Spur",
+      "system_x": 65.40625,
+      "system_y": -124.21875,
+      "system_z": 23.75,
+      "type": "Star",
+      "updated_at": "2026-12-04T18:18:31Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "subtypes": {
+        "value": [
+          "White Dwarf (D) Star",
+          "White Dwarf (DA) Star",
+          "White Dwarf (DAB) Star",
+          "White Dwarf (DAV) Star",
+          "White Dwarf (DAZ) Star",
+          "White Dwarf (DB) Star",
+          "White Dwarf (DBV) Star",
+          "White Dwarf (DBZ) Star",
+          "White Dwarf (DC) Star",
+          "White Dwarf (DCV) Star",
+          "White Dwarf (DQ) Star"
+        ]
+      },
+      "type": {
+        "value": [
+          "Star"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Achenar",
+    "reference_system_details": {
+      "id64": 164098653,
+      "name": "Achenar",
+      "x": 67.5,
+      "y": -119.46875,
+      "z": 24.84375
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F9C96DDE-F08E-11F1-9379-FFD957A7FE8A",
+  "size": 3
+}

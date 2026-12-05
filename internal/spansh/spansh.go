@@ -67,15 +67,18 @@ var (
 	fieldModuleRating     = listField{dir: stationFieldValuesPath, name: "modules", key: "rating"}
 )
 
-// The value lists a body search needs. Spansh's signals list holds the
-// surface signal kinds and also every ring hotspot mineral; ring_signals
-// holds the hotspot minerals alone, and is the one their names come from.
+// The value lists a body search and a star search need. Spansh's signals
+// list holds the surface signal kinds and also every ring hotspot mineral;
+// ring_signals holds the hotspot minerals alone, and is the one their names
+// come from. The subtype list holds the star subtypes as well as the planet
+// ones; the type list holds Planet and Star.
 var (
 	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}    // the raw material names
 	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}      // the surface signal kinds
 	fieldRingSignals = listField{dir: bodyFieldValuesPath, name: "ring_signals"} // the hotspot minerals
 	fieldRings       = listField{dir: bodyFieldValuesPath, name: "rings"}        // the ring types
 	fieldSubtype     = listField{dir: bodyFieldValuesPath, name: "subtype"}      // the body subtypes
+	fieldBodyType    = listField{dir: bodyFieldValuesPath, name: "type"}         // the body types
 )
 
 // The value lists a system search needs. Spansh's security list also holds
@@ -95,7 +98,7 @@ var (
 var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
-	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype,
+	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldFactionStates,
 }
 
@@ -227,6 +230,68 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 		return search.SystemPage{}, failure("the system search", err)
 	}
 	return decodeSystemSearch(raw)
+}
+
+// Stars runs a star search, which is a body search for stars only. q must be
+// normalised, with its reference system resolved to the canonical name.
+// Before anything is sent, Star is checked against Spansh's type list and
+// every subtype of every kind asked for against its subtype list; a value
+// missing from its list is a *search.SourceContractError and no search is
+// sent. Each row's kind is the domain's value for its subtype, empty for a
+// subtype the mapping lacks. A row that is not a star proves Spansh ignored
+// the type filter, and fails the whole answer with a
+// *search.SourceContractError.
+func (c *Client) Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error) {
+	body, err := c.starSearch(ctx, q)
+	if err != nil {
+		return search.StarPage{}, err
+	}
+	var raw json.RawMessage
+	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
+		return search.StarPage{}, failure("the star search", err)
+	}
+	return decodeStars(raw)
+}
+
+// starSearch builds the request for q. This is the one place the star filter
+// table is applied. It always asks for stars; the main-star filter is sent
+// only as true, because Spansh writes a star that is not the main star as
+// false in some records and as null in others, and a false filter would miss
+// the null ones. A kind with no subtypes in the mapping is the caller's bug,
+// not a contract error: Normalize lets no such kind through.
+func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch, error) {
+	types, err := c.list(ctx, fieldBodyType)
+	if err != nil {
+		return starSearch{}, err
+	}
+	if !slices.Contains(types, starType) {
+		return starSearch{}, missingValue(fieldBodyType, starType)
+	}
+	f := starFilters{Type: anyOf(starType)}
+
+	if q.MaxDistanceLY > 0 {
+		f.Distance = distanceUpTo(q.MaxDistanceLY)
+	}
+	if len(q.Kinds) > 0 {
+		subtypes, err := mappedMany(ctx, c, fieldSubtype, q.Kinds, starSubtypes)
+		if err != nil {
+			return starSearch{}, err
+		}
+		f.Subtype = anyOf(subtypes...)
+	}
+	if q.MainStarOnly {
+		f.IsMainStar = flagIs(true)
+	}
+	if q.MaxArrivalLS > 0 {
+		f.DistanceToArrival = between(0, q.MaxArrivalLS)
+	}
+	return starSearch{
+		Filters:         f,
+		Sort:            []sortKey{nearestFirst.key("")},
+		Size:            q.Limit,
+		Page:            q.Page,
+		ReferenceSystem: q.ReferenceSystem,
+	}, nil
 }
 
 // systemSearch builds the request for q. This is the one place the system
@@ -575,20 +640,46 @@ func allowedTypes(types []string, q search.StationQuery) ([]string, error) {
 // mapped returns Spansh's string for each of values, in order, after
 // checking that the field's list contains each one.
 func mapped[T comparable](ctx context.Context, c *Client, field listField, values []T, names map[T]string) ([]string, error) {
+	return mappedEach(ctx, c, field, values, func(v T) ([]string, bool) {
+		name, ok := names[v]
+		return []string{name}, ok
+	})
+}
+
+// mappedMany returns Spansh's strings for each of values, where one value
+// stands for several strings: every string of the first value, then every
+// string of the next, after checking that the field's list contains each one.
+// A value mapped to no string is unmapped.
+func mappedMany[T comparable](ctx context.Context, c *Client, field listField, values []T, names map[T][]string) ([]string, error) {
+	return mappedEach(ctx, c, field, values, func(v T) ([]string, bool) {
+		strs, ok := names[v]
+		return strs, ok && len(strs) > 0
+	})
+}
+
+// mappedEach holds the two rules of every mapping, whether a value stands for
+// one string or for several: a value with no mapping is the caller's bug, not
+// a contract error, because Normalize lets no such value through; and a
+// mapped string missing from the field's list is a
+// *search.SourceContractError, because the mapping is out of date. lookup
+// gives a value's strings, and whether it has any.
+func mappedEach[T comparable](ctx context.Context, c *Client, field listField, values []T, lookup func(T) ([]string, bool)) ([]string, error) {
 	list, err := c.list(ctx, field)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]string, 0, len(values))
 	for _, v := range values {
-		name, ok := names[v]
+		strs, ok := lookup(v)
 		if !ok {
 			return nil, fmt.Errorf("spansh: no mapping for the %s value %v; was the query normalised?", field, v)
 		}
-		if !slices.Contains(list, name) {
-			return nil, missingValue(field, name)
+		for _, s := range strs {
+			if !slices.Contains(list, s) {
+				return nil, missingValue(field, s)
+			}
+			out = append(out, s)
 		}
-		out = append(out, name)
 	}
 	return out, nil
 }

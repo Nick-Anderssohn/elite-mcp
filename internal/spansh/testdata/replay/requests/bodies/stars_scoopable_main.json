@@ -1,0 +1,44 @@
+{
+  "filters": {
+    "type": {
+      "value": [
+        "Star"
+      ]
+    },
+    "distance": {
+      "min": 0,
+      "max": 15
+    },
+    "subtype": {
+      "value": [
+        "O (Blue-White) Star",
+        "B (Blue-White) Star",
+        "B (Blue-White super giant) Star",
+        "A (Blue-White) Star",
+        "A (Blue-White super giant) Star",
+        "F (White) Star",
+        "F (White super giant) Star",
+        "G (White-Yellow) Star",
+        "G (White-Yellow super giant) Star",
+        "K (Yellow-Orange) Star",
+        "K (Yellow-Orange giant) Star",
+        "M (Red dwarf) Star",
+        "M (Red giant) Star",
+        "M (Red super giant) Star"
+      ]
+    },
+    "is_main_star": {
+      "value": true
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

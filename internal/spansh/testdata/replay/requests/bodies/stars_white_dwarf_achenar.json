@@ -1,0 +1,38 @@
+{
+  "filters": {
+    "type": {
+      "value": [
+        "Star"
+      ]
+    },
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "subtype": {
+      "value": [
+        "White Dwarf (D) Star",
+        "White Dwarf (DA) Star",
+        "White Dwarf (DAB) Star",
+        "White Dwarf (DAV) Star",
+        "White Dwarf (DAZ) Star",
+        "White Dwarf (DB) Star",
+        "White Dwarf (DBV) Star",
+        "White Dwarf (DBZ) Star",
+        "White Dwarf (DC) Star",
+        "White Dwarf (DCV) Star",
+        "White Dwarf (DQ) Star"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Achenar"
+}

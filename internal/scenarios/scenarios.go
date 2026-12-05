@@ -16,6 +16,19 @@ import (
 	"io/fs"
 )
 
+// The properties of an answer that hold its rows.
+const (
+	stationRows = "stations"
+)
+
+// rowsKeys names, for each tool, the property of its answer that holds the
+// rows.
+var rowsKeys = map[string]string{
+	"find_stations":          stationRows,
+	"find_commodity_markets": stationRows,
+	"find_ships_and_modules": stationRows,
+}
+
 // Scenario is one of the owner's questions as a tool call.
 type Scenario struct {
 	ID       string         // as in docs/acceptance-questions.md
@@ -28,6 +41,14 @@ type Scenario struct {
 	// what is true of any correct answer, never a count, a name or a price:
 	// those change daily.
 	Check func(result map[string]any) error
+}
+
+// Rows returns the rows of result, an answer to s's call decoded from its
+// JSON text: the list under the property that s.Tool's answers hold their
+// rows in. It returns nil when result has no such list.
+func (s Scenario) Rows(result map[string]any) []any {
+	rows, _ := result[rowsKeys[s.Tool]].([]any)
+	return rows
 }
 
 // All returns every scenario, in the order of docs/acceptance-questions.md.

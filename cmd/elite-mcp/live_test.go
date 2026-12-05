@@ -66,7 +66,6 @@ func TestLiveScenarios(t *testing.T) {
 func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scenarios.Scenario) {
 	t.Helper()
 	got, took := callScenario(t, proc, cs, sc)
-	rows, _ := got["stations"].([]any)
-	t.Logf("%s for %s answered in %v with %d rows of %v", sc.Tool, sc.ID, took, len(rows), got["total"])
+	t.Logf("%s for %s answered in %v with %d rows of %v", sc.Tool, sc.ID, took, len(sc.Rows(got)), got["total"])
 	checkAnswer(t, sc, got)
 }

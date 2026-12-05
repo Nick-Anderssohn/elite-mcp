@@ -22,8 +22,14 @@ var (
 // eachRow returns a Check that requires every row of the result's stations
 // list to pass every rule, and the rows to be in the order o.
 func eachRow(o order, rules ...rowRule) func(map[string]any) error {
+	return eachRowOf(stationRows, o, rules...)
+}
+
+// eachRowOf returns a Check that requires every row of the result's list of
+// rows under key to pass every rule, and the rows to be in the order o.
+func eachRowOf(key string, o order, rules ...rowRule) func(map[string]any) error {
 	return func(result map[string]any) error {
-		rows, err := stationRows(result)
+		rows, err := rowsUnder(result, key)
 		if err != nil {
 			return err
 		}
@@ -64,16 +70,16 @@ func resultIs(field string, want any) func(map[string]any) error {
 	}
 }
 
-// stationRows returns the result's stations list. A correct answer always
-// has one, empty when nothing matched.
-func stationRows(result map[string]any) ([]map[string]any, error) {
-	raw, ok := result["stations"]
+// rowsUnder returns the result's list of rows under key. A correct answer
+// always has one, empty when nothing matched.
+func rowsUnder(result map[string]any, key string) ([]map[string]any, error) {
+	raw, ok := result[key]
 	if !ok {
-		return nil, errors.New("the result has no stations list")
+		return nil, fmt.Errorf("the result has no %s list", key)
 	}
 	list, ok := raw.([]any)
 	if !ok {
-		return nil, fmt.Errorf("stations is %T, want a list", raw)
+		return nil, fmt.Errorf("%s is %T, want a list", key, raw)
 	}
 	rows := make([]map[string]any, len(list))
 	for i, v := range list {
@@ -193,37 +199,71 @@ func listHas(field, want string) rowRule {
 // and rating must all be on the one entry. Numbers in want are float64, as
 // JSON decodes them.
 func listHasEntry(field string, want map[string]any) rowRule {
+	return listHasEntryThat(field, fieldsAre(want))
+}
+
+// entryTest reports what is wrong with one entry of a list, or nil when it
+// is the entry sought.
+type entryTest func(entry map[string]any) error
+
+// listHasEntryThat requires the row's list field to hold one object that
+// passes every one of tests: all of them on the one entry.
+func listHasEntryThat(field string, tests ...entryTest) rowRule {
 	return func(row map[string]any) error {
-		raw, ok := row[field]
-		if !ok {
-			return fmt.Errorf("has no %s list", field)
-		}
-		list, ok := raw.([]any)
-		if !ok {
-			return fmt.Errorf("%s is %T, want a list", field, raw)
-		}
-		for _, v := range list {
-			entry, ok := v.(map[string]any)
-			if !ok {
-				return fmt.Errorf("an entry of %s is %T, want an object", field, v)
-			}
-			if hasFields(entry, want) {
-				return nil
-			}
-		}
-		return fmt.Errorf("%s %v has no entry with %v", field, list, want)
+		return hasEntry(row, field, tests)
 	}
 }
 
-// hasFields reports whether entry has every field of want, each with the
-// same value.
-func hasFields(entry, want map[string]any) bool {
-	for k, w := range want {
-		if got, ok := entry[k]; !ok || got != w {
-			return false
+// hasEntry reports what keeps obj's list field from holding one object that
+// passes every one of tests, or nil when it holds one.
+func hasEntry(obj map[string]any, field string, tests []entryTest) error {
+	raw, ok := obj[field]
+	if !ok {
+		return fmt.Errorf("has no %s list", field)
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return fmt.Errorf("%s is %T, want a list", field, raw)
+	}
+	var why []error
+	for _, v := range list {
+		entry, ok := v.(map[string]any)
+		if !ok {
+			return fmt.Errorf("an entry of %s is %T, want an object", field, v)
+		}
+		err := passes(entry, tests)
+		if err == nil {
+			return nil
+		}
+		why = append(why, err)
+	}
+	if len(why) == 0 {
+		return fmt.Errorf("%s is empty", field)
+	}
+	return fmt.Errorf("no entry of %s %v passes: %w", field, list, errors.Join(why...))
+}
+
+// passes reports the first of tests that entry fails, or nil.
+func passes(entry map[string]any, tests []entryTest) error {
+	for _, test := range tests {
+		if err := test(entry); err != nil {
+			return err
 		}
 	}
-	return true
+	return nil
+}
+
+// fieldsAre is an entryTest that requires the entry to have every field of
+// want, each with the same value.
+func fieldsAre(want map[string]any) entryTest {
+	return func(entry map[string]any) error {
+		for k, w := range want {
+			if got, ok := entry[k]; !ok || got != w {
+				return fmt.Errorf("%v has not %s %v", entry, k, w)
+			}
+		}
+		return nil
+	}
 }
 
 // number returns the row's field as a number, as JSON decodes one.

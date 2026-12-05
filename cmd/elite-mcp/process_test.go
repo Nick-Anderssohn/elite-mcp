@@ -271,7 +271,7 @@ func checkAnswer(t *testing.T, sc scenarios.Scenario, got map[string]any) {
 	if err := sc.Check(got); err != nil {
 		t.Errorf("%s: the answer fails the scenario's check: %v", sc.ID, err)
 	}
-	if rows, _ := got["stations"].([]any); sc.WantRows && len(rows) == 0 {
+	if sc.WantRows && len(sc.Rows(got)) == 0 {
 		t.Errorf("%s: the answer has no rows; a correct answer has at least one", sc.ID)
 	}
 }

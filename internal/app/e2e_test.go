@@ -50,7 +50,7 @@ func TestScenarios(t *testing.T) {
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
 				}
-				if rows, _ := got["stations"].([]any); sc.WantRows && len(rows) == 0 {
+				if sc.WantRows && len(sc.Rows(got)) == 0 {
 					t.Error("the answer has no rows, and the recorded data has some")
 				}
 				matchGolden(t, scenarioGolden(sc.ID), p, got)

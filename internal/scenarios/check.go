@@ -3,6 +3,7 @@ package scenarios
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -77,8 +78,26 @@ func all(checks ...func(map[string]any) error) func(map[string]any) error {
 // resultIs returns a Check that requires the result's own field, outside
 // the rows, to equal want.
 func resultIs(field string, want any) func(map[string]any) error {
+	return resultPasses(fieldIs(field, want))
+}
+
+// resultNear returns a Check that requires the result's own numeric field to
+// be within tolerance of want, either way.
+func resultNear(field string, want, tolerance float64) func(map[string]any) error {
+	return resultPasses(near(field, want, tolerance))
+}
+
+// resultLacks returns a Check that requires the result to have no field of
+// that name.
+func resultLacks(field string) func(map[string]any) error {
+	return resultPasses(fieldAbsent(field))
+}
+
+// resultPasses returns a Check that applies rule to the result's own fields,
+// outside any rows, as if the result were one row.
+func resultPasses(rule rowRule) func(map[string]any) error {
 	return func(result map[string]any) error {
-		if err := fieldIs(field, want)(result); err != nil {
+		if err := rule(result); err != nil {
 			return fmt.Errorf("the result %w", err)
 		}
 		return nil
@@ -187,6 +206,32 @@ func atMost(field string, limit float64) rowRule {
 		}
 		if v > limit {
 			return fmt.Errorf("%s is %v, above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// near requires the row's numeric field to be within tolerance of want,
+// either way.
+func near(field string, want, tolerance float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		// Written so that a NaN, which is near nothing, fails.
+		if !(math.Abs(v-want) <= tolerance) {
+			return fmt.Errorf("%s is %v, more than %v from %v", field, v, tolerance, want)
+		}
+		return nil
+	}
+}
+
+// fieldAbsent requires the row to have no field of that name.
+func fieldAbsent(field string) rowRule {
+	return func(row map[string]any) error {
+		if got, ok := row[field]; ok {
+			return fmt.Errorf("has %s %v, want none", field, got)
 		}
 		return nil
 	}

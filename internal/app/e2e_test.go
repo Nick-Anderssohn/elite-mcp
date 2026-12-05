@@ -112,9 +112,9 @@ func TestEveryQuestionHasAScenario(t *testing.T) {
 	}
 }
 
-// TestServerOffersTheSixTools checks that the server offers exactly the
+// TestServerOffersTheSevenTools checks that the server offers exactly the
 // tools docs/acceptance-questions.md has a section for, on both paths.
-func TestServerOffersTheSixTools(t *testing.T) {
+func TestServerOffersTheSevenTools(t *testing.T) {
 	var want []string
 	for _, q := range readQuestions(t) {
 		if !slices.Contains(want, q.tool) {
@@ -122,8 +122,8 @@ func TestServerOffersTheSixTools(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if len(want) != 6 {
-		t.Fatalf("%s names %d tools, want 6: %v", acceptanceQuestions, len(want), want)
+	if len(want) != 7 {
+		t.Fatalf("%s names %d tools, want 7: %v", acceptanceQuestions, len(want), want)
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))

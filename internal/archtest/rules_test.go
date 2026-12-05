@@ -38,6 +38,10 @@ var projectRules = rules{
 			Project: []string{"internal/search", "internal/upstream"},
 		},
 		"internal/spansh/spanshtest": {NetHTTP: true},
+		"internal/searchtools": {
+			Project:    []string{"internal/search", "internal/toolkit"},
+			ThirdParty: []string{sdk},
+		},
 	},
 
 	// Test support. Only test files may import these.

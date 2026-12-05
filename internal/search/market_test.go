@@ -630,3 +630,21 @@ func TestVerifyPriceSortNeedsAMarketPart(t *testing.T) {
 		t.Fatalf("VerifyStations with a price sort and no market part = %v, want an error that does not blame the source", err)
 	}
 }
+
+func TestMarketOfferFor(t *testing.T) {
+	offer := search.MarketOffer{Commodity: "Tritium", BuyPrice: 11, SellPrice: 22, Supply: 33, Demand: 44}
+	for _, tc := range []struct {
+		side            search.TradeSide
+		price, quantity int
+	}{
+		{search.SideBuy, 11, 33},
+		{search.SideSell, 22, 44},
+	} {
+		t.Run(string(tc.side), func(t *testing.T) {
+			price, quantity := offer.For(tc.side)
+			if price != tc.price || quantity != tc.quantity {
+				t.Errorf("For(%s) = %d, %d; want %d, %d", tc.side, price, quantity, tc.price, tc.quantity)
+			}
+		})
+	}
+}

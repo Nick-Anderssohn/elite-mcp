@@ -92,15 +92,12 @@ func verifyMarket(q StationQuery, s Station) string {
 	if s.Market == nil || s.Market.Commodity != m.Commodity {
 		return fmt.Sprintf("has no offer for %s", m.Commodity)
 	}
-	switch m.Side {
-	case SideBuy:
-		if s.Market.Supply < m.MinQuantity {
-			return fmt.Sprintf("supply %d is below the minimum of %d", s.Market.Supply, m.MinQuantity)
+	if _, quantity := s.Market.For(m.Side); quantity < m.MinQuantity {
+		what := "supply"
+		if m.Side == SideSell {
+			what = "demand"
 		}
-	case SideSell:
-		if s.Market.Demand < m.MinQuantity {
-			return fmt.Sprintf("demand %d is below the minimum of %d", s.Market.Demand, m.MinQuantity)
-		}
+		return fmt.Sprintf("%s %d is below the minimum of %d", what, quantity, m.MinQuantity)
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
 		return fmt.Sprintf("market data from %s is outside the window %s to %s",
@@ -122,14 +119,15 @@ func verifyStationOrder(q StationQuery, rows []Station) error {
 	case q.Sort == SortPrice && q.Market != nil:
 		// Every row has an offer for the commodity: verifyStation checked it.
 		for i := 1; i < len(rows); i++ {
-			a, b := rows[i-1].Market, rows[i].Market
-			if q.Market.Side == SideBuy && a.BuyPrice > b.BuyPrice {
+			a, _ := rows[i-1].Market.For(q.Market.Side)
+			b, _ := rows[i].Market.For(q.Market.Side)
+			if q.Market.Side == SideBuy && a > b {
 				return breach("rows %d and %d are not in order of buy price, cheapest first: %d before %d",
-					i-1, i, a.BuyPrice, b.BuyPrice)
+					i-1, i, a, b)
 			}
-			if q.Market.Side == SideSell && a.SellPrice < b.SellPrice {
+			if q.Market.Side == SideSell && a < b {
 				return breach("rows %d and %d are not in order of sell price, best-paying first: %d before %d",
-					i-1, i, a.SellPrice, b.SellPrice)
+					i-1, i, a, b)
 			}
 		}
 		return nil

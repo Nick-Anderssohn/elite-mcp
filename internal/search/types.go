@@ -63,6 +63,16 @@ type MarketOffer struct {
 	Demand    int    // units the station will buy
 }
 
+// For returns the price and quantity of o that matter to a player on side
+// s: the buy price and supply when buying, the sell price and demand when
+// selling. It is the one place that pairing is written.
+func (o MarketOffer) For(s TradeSide) (price, quantity int) {
+	if s == SideSell {
+		return o.SellPrice, o.Demand
+	}
+	return o.BuyPrice, o.Supply
+}
+
 // StationQuery is a search for stations by the services they offer. A zero
 // number or an empty value means "no limit" or "the default"; Normalize
 // fills in the defaults.

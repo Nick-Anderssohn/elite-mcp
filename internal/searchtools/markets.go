@@ -145,10 +145,7 @@ func marketsOutput(in findCommodityMarketsInput, p search.StationPage, now time.
 }
 
 func marketRowOf(st search.Station, side search.TradeSide, now time.Time) marketRow {
-	price, quantity := st.Market.BuyPrice, st.Market.Supply
-	if side == search.SideSell {
-		price, quantity = st.Market.SellPrice, st.Market.Demand
-	}
+	price, quantity := st.Market.For(side)
 	return marketRow{
 		stationBase:     stationBaseOf(st),
 		PriceCR:         price,

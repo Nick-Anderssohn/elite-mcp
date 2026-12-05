@@ -198,11 +198,7 @@ func TestLiveMarketSearches(t *testing.T) {
 				len(page.Stations), page.Total, page.TotalIsCapped, first.Name, first.SystemName,
 				first.DistanceLY, *first.Market, first.MarketUpdatedAt.Format(time.RFC3339))
 			for i, s := range page.Stations {
-				price := s.Market.BuyPrice
-				if c.q.Market.Side == search.SideSell {
-					price = s.Market.SellPrice
-				}
-				if price == 0 {
+				if price, _ := s.Market.For(c.q.Market.Side); price == 0 {
 					// Not a rule (plan: prices of zero); reported for the owner.
 					t.Logf("row %d (%s) has a price of 0 on the asked side", i, s.Name)
 				}

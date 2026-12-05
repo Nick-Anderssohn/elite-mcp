@@ -746,10 +746,13 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 	for i := range search.MaxModules {
 		modulesAsked = append(modulesAsked, map[string]any{"name": fmt.Sprintf("%s%d", long, i)})
 	}
+	// A real offer carries a ship (armour) or a mount (weapon), never both;
+	// the ship is the longer of the two, so every offer here carries one.
 	var moduleOffers []search.ModuleOffer
 	for i := range search.MaxModuleOffers {
 		moduleOffers = append(moduleOffers, search.ModuleOffer{
 			Name: fmt.Sprintf("%s%d", long, i%search.MaxModules), Class: search.MaxModuleClass, Rating: search.RatingI, Price: intPtr(999999999),
+			Ship: long,
 		})
 	}
 	for i := range search.MaxLimit {
@@ -774,8 +777,12 @@ func testShipsLargestAnswerFitsBudget(t *testing.T) {
 	if s, _ := row["ships"].([]any); len(s) != search.MaxShips {
 		t.Fatalf("a row has %d ship offers, want %d", len(s), search.MaxShips)
 	}
-	if m, _ := row["modules"].([]any); len(m) != search.MaxModuleOffers {
+	m, _ := row["modules"].([]any)
+	if len(m) != search.MaxModuleOffers {
 		t.Fatalf("a row has %d module offers, want %d", len(m), search.MaxModuleOffers)
+	}
+	if offer, _ := m[0].(map[string]any); offer["ship"] != long {
+		t.Fatalf("a module offer carries ship %v, want the %d-character name", offer["ship"], len(long))
 	}
 	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
 	if len(text) > toolkit.ResultBudgetChars {

@@ -2,6 +2,7 @@ package spansh
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"time"
 
@@ -40,16 +41,35 @@ type stationRow struct {
 	MaterialTrader    string       `json:"material_trader"`   // missing when the station has none
 	TechnologyBroker  string       `json:"technology_broker"` // missing when the station has none
 	UpdatedAt         time.Time    `json:"updated_at"`
+	MarketUpdatedAt   time.Time    `json:"market_updated_at"` // missing when the station has no market data
+
+	// Market is the station's whole market, one entry per commodity. It is
+	// read only for a search with a market part, so a search without one
+	// never fails on market data it does not use.
+	Market json.RawMessage `json:"market"`
 }
 
 type serviceRef struct {
 	Name string `json:"name"`
 }
 
+// marketRow is one entry of a station's market. The commodity's name is
+// under "commodity", although the market filter calls it "name". A side the
+// station does not trade has a price of 0 and a quantity of 0.
+type marketRow struct {
+	Commodity string `json:"commodity"`
+	BuyPrice  int    `json:"buy_price"`
+	SellPrice int    `json:"sell_price"`
+	Supply    int    `json:"supply"`
+	Demand    int    `json:"demand"`
+}
+
 // decodeStations decodes a station search's answer into a page holding the
-// rows, Total and TotalIsCapped. An answer that does not decode is a
-// *search.SourceContractError.
-func decodeStations(data []byte) (search.StationPage, error) {
+// rows, Total and TotalIsCapped. commodity is the exact name the search's
+// market part asked for, or "" for a search without one: each row's Market
+// is its offer for that commodity alone. An answer that does not decode is
+// a *search.SourceContractError.
+func decodeStations(data []byte, commodity string) (search.StationPage, error) {
 	var resp stationsResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.StationPage{}, contractError("the station search answer does not decode", err)
@@ -59,15 +79,24 @@ func decodeStations(data []byte) (search.StationPage, error) {
 		TotalIsCapped: resp.Count >= countCap,
 		Stations:      make([]search.Station, 0, len(resp.Results)),
 	}
-	for _, r := range resp.Results {
-		page.Stations = append(page.Stations, r.station())
+	for i, r := range resp.Results {
+		s, err := r.station(commodity)
+		if err != nil {
+			return search.StationPage{}, contractError(fmt.Sprintf("the market of row %d does not decode", i), err)
+		}
+		page.Stations = append(page.Stations, s)
 	}
 	return page, nil
 }
 
-// station converts a row into the domain's Station. A service, trader or
-// broker the domain does not know is dropped.
-func (r stationRow) station() search.Station {
+// station converts a row into the domain's Station, with its offer for
+// commodity when commodity is not "". A service, trader or broker the
+// domain does not know is dropped.
+func (r stationRow) station(commodity string) (search.Station, error) {
+	offer, err := r.offer(commodity)
+	if err != nil {
+		return search.Station{}, err
+	}
 	var services []search.StationService
 	for _, s := range r.Services {
 		if svc, ok := servicesByName[s.Name]; ok && !slices.Contains(services, svc) {
@@ -75,20 +104,47 @@ func (r stationRow) station() search.Station {
 		}
 	}
 	return search.Station{
-		MarketID:       r.MarketID,
-		Name:           r.Name,
-		Type:           r.Type,
-		Class:          classOf(r.Type),
-		SystemName:     r.SystemName,
-		DistanceLY:     r.Distance,
-		ArrivalLS:      r.DistanceToArrival,
-		Planetary:      r.IsPlanetary,
-		LargestPad:     largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
-		Services:       services,
-		MaterialTrader: tradersByName[r.MaterialTrader],
-		TechBroker:     brokersByName[r.TechnologyBroker],
-		UpdatedAt:      r.UpdatedAt,
+		MarketID:        r.MarketID,
+		Name:            r.Name,
+		Type:            r.Type,
+		Class:           classOf(r.Type),
+		SystemName:      r.SystemName,
+		DistanceLY:      r.Distance,
+		ArrivalLS:       r.DistanceToArrival,
+		Planetary:       r.IsPlanetary,
+		LargestPad:      largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:        services,
+		MaterialTrader:  tradersByName[r.MaterialTrader],
+		TechBroker:      brokersByName[r.TechnologyBroker],
+		UpdatedAt:       r.UpdatedAt,
+		Market:          offer,
+		MarketUpdatedAt: r.MarketUpdatedAt,
+	}, nil
+}
+
+// offer returns the row's market entry for commodity, or nil when commodity
+// is "" or the market does not list it. When the market lists it twice, the
+// first entry is taken.
+func (r stationRow) offer(commodity string) (*search.MarketOffer, error) {
+	if commodity == "" || len(r.Market) == 0 {
+		return nil, nil
 	}
+	var entries []marketRow
+	if err := json.Unmarshal(r.Market, &entries); err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if e.Commodity == commodity {
+			return &search.MarketOffer{
+				Commodity: e.Commodity,
+				BuyPrice:  e.BuyPrice,
+				SellPrice: e.SellPrice,
+				Supply:    e.Supply,
+				Demand:    e.Demand,
+			}, nil
+		}
+	}
+	return nil, nil
 }
 
 // simpleList is a value list with one value per record, such as type:

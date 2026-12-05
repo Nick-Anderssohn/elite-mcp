@@ -114,7 +114,11 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	if err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw); err != nil {
 		return search.StationPage{}, failure("the station search", err)
 	}
-	return decodeStations(raw)
+	commodity := ""
+	if q.Market != nil {
+		commodity = q.Market.Commodity
+	}
+	return decodeStations(raw, commodity)
 }
 
 // stationSearch builds the request for q. This is the one place the filter

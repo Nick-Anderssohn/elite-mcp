@@ -10,10 +10,18 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 )
 
-// decodeFile decodes a recorded station search answer.
+// decodeFile decodes a recorded station search answer, as for a search with
+// no market part.
 func decodeFile(t *testing.T, name string) search.StationPage {
 	t.Helper()
-	page, err := decodeStations(readFile(t, "responses/stations/"+name))
+	return decodeMarketFile(t, name, "")
+}
+
+// decodeMarketFile decodes a recorded station search answer, as for a
+// search whose market part asked for commodity.
+func decodeMarketFile(t *testing.T, name, commodity string) search.StationPage {
+	t.Helper()
+	page, err := decodeStations(readFile(t, "responses/stations/"+name), commodity)
 	if err != nil {
 		t.Fatalf("decoding %s: %v", name, err)
 	}
@@ -34,17 +42,18 @@ func TestDecodeStations(t *testing.T) {
 		}
 		got := page.Stations[0]
 		want := search.Station{
-			MarketID:       3228837888,
-			Name:           "Broglie Terminal",
-			Type:           "Ocellus Starport",
-			Class:          search.ClassStation,
-			SystemName:     "61 Cygni",
-			DistanceLY:     11.3687311022383,
-			ArrivalLS:      24.02223,
-			Planetary:      false,
-			LargestPad:     search.PadLarge,
-			MaterialTrader: search.TraderRaw,
-			UpdatedAt:      time.Date(2026, 12, 4, 17, 8, 21, 0, time.UTC),
+			MarketID:        3228837888,
+			Name:            "Broglie Terminal",
+			Type:            "Ocellus Starport",
+			Class:           search.ClassStation,
+			SystemName:      "61 Cygni",
+			DistanceLY:      11.3687311022383,
+			ArrivalLS:       24.02223,
+			Planetary:       false,
+			LargestPad:      search.PadLarge,
+			MaterialTrader:  search.TraderRaw,
+			UpdatedAt:       time.Date(2026, 12, 4, 17, 8, 21, 0, time.UTC),
+			MarketUpdatedAt: time.Date(2026, 12, 4, 17, 8, 21, 0, time.UTC),
 		}
 		services := got.Services
 		got.Services = nil
@@ -136,18 +145,60 @@ func TestDecodeStations(t *testing.T) {
 	})
 	t.Run("EveryRecordedAnswer", func(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
-			if _, err := decodeStations(s.data); err != nil {
-				t.Errorf("%s: %v", s.name, err)
+			for _, commodity := range seedCommodities {
+				if _, err := decodeStations(s.data, commodity); err != nil {
+					t.Errorf("%s for %q: %v", s.name, commodity, err)
+				}
 			}
 		}
 	})
 	t.Run("NotAnAnswer", func(t *testing.T) {
-		for _, data := range []string{`[]`, `{"count":"many"}`, `{"results":{}}`, `{"results":[{"market_id":-1}]}`, `{"results":[{"updated_at":"yesterday"}]}`} {
-			_, err := decodeStations([]byte(data))
+		for _, data := range []string{
+			`[]`, `{"count":"many"}`, `{"results":{}}`, `{"results":[{"market_id":-1}]}`,
+			`{"results":[{"updated_at":"yesterday"}]}`, `{"results":[{"market_updated_at":"yesterday"}]}`,
+			`{"results":[{"market":{}}]}`, `{"results":[{"market":[{"commodity":"Tritium","supply":"lots"}]}]}`,
+		} {
+			_, err := decodeStations([]byte(data), "Tritium")
 			ce := asContract(t, err)
 			if ce.Source != sourceName {
 				t.Errorf("%s: source = %q", data, ce.Source)
 			}
+		}
+	})
+	t.Run("OfferIsTheAskedCommodityOnly", func(t *testing.T) {
+		data := []byte(`{"count":3,"results":[
+			{"name":"A","market_updated_at":"2026-12-04T10:00:00Z","market":[
+				{"commodity":"Gold","buy_price":0,"sell_price":61000,"supply":0,"demand":5000},
+				{"commodity":"Tritium","buy_price":49000,"sell_price":48000,"supply":1200,"demand":0},
+				{"commodity":"Tritium","buy_price":1,"sell_price":1,"supply":1,"demand":1}]},
+			{"name":"B","market":[{"commodity":"Gold","buy_price":0,"sell_price":61000,"supply":0,"demand":5000}]},
+			{"name":"C"}]}`)
+		page, err := decodeStations(data, "Tritium")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := search.MarketOffer{Commodity: "Tritium", BuyPrice: 49000, SellPrice: 48000, Supply: 1200}
+		if got := page.Stations[0].Market; got == nil || *got != want {
+			t.Errorf("row A's offer = %+v, want the first Tritium entry %+v", got, want)
+		}
+		if at := page.Stations[0].MarketUpdatedAt; !at.Equal(time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)) {
+			t.Errorf("row A's market time = %v", at)
+		}
+		for _, s := range page.Stations[1:] {
+			if s.Market != nil {
+				t.Errorf("row %s's offer = %+v; its market does not list Tritium", s.Name, s.Market)
+			}
+		}
+	})
+	t.Run("MarketReadOnlyWhenAsked", func(t *testing.T) {
+		// A search without a market part never fails on market data it
+		// does not use.
+		page, err := decodeStations([]byte(`{"count":1,"results":[{"name":"A","market":{}}]}`), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Stations[0].Market != nil {
+			t.Errorf("offer = %+v with no commodity asked for", page.Stations[0].Market)
 		}
 	})
 }

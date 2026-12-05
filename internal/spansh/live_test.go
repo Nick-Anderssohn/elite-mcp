@@ -163,7 +163,7 @@ func TestLiveMalformedRequestIsCaught(t *testing.T) {
 		t.Fatalf("PostJSON: %v", err)
 	}
 
-	page, err := decodeStations(raw)
+	page, err := decodeStations(raw, "")
 	if err != nil {
 		t.Fatalf("decoding: %v", err)
 	}

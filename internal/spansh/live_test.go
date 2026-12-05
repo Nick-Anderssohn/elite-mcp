@@ -23,8 +23,9 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 56 calls,
-// and every search asks for a page of 3. Later cycles add their live tests
+// and lookups it caches are fetched once. The suite makes about 85 calls,
+// and every search asks for a page of 3, apart from the star search for any
+// star, which asks for 10. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
 //
@@ -358,6 +359,148 @@ func TestLiveSystemSearches(t *testing.T) {
 			t.Logf("%d of %d (capped %t); first %q at %g ly: %s, %s, population %d, controlled by %q (%s), factions %+v (%d more)",
 				len(page.Systems), page.Total, page.TotalIsCapped, first.Name, first.DistanceLY, first.Allegiance,
 				first.Security, first.Population, first.ControllingPower, first.PowerState, first.Factions, first.FactionsOmitted)
+		})
+	}
+}
+
+// TestLiveBodyFiltersThatLeaveStarsOut checks the filters the find_bodies
+// description names as leaving stars out: a body search for red dwarfs
+// within 30 ly of Sol finds some alone, and none with any one of them. A star
+// record has no is_landable, gravity, materials or signals key.
+func TestLiveBodyFiltersThatLeaveStarsOut(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	base := search.BodyQuery{ReferenceSystem: "Sol", MaxDistanceLY: 30, Limit: 3, Subtypes: []string{"M (Red dwarf) Star"}}
+	with := func(change func(*search.BodyQuery)) search.BodyQuery {
+		q := base
+		change(&q)
+		return q
+	}
+	for _, c := range []struct {
+		name     string
+		query    search.BodyQuery
+		wantRows bool
+	}{
+		{"alone", base, true},
+		{"landable_true", with(func(q *search.BodyQuery) { q.Landable = landable(true) }), false},
+		{"landable_false", with(func(q *search.BodyQuery) { q.Landable = landable(false) }), false},
+		{"gravity", with(func(q *search.BodyQuery) { q.MaxGravityG = 500 }), false},
+		{"material", with(func(q *search.BodyQuery) {
+			q.Materials = []search.MaterialFilter{{Name: "Iron"}}
+		}), false},
+		{"signal", with(func(q *search.BodyQuery) {
+			q.Signals = []search.SignalFilter{{Kind: search.SignalBiological}}
+		}), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Bodies(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Bodies: %v", err)
+			}
+			switch {
+			case c.wantRows && len(page.Bodies) == 0:
+				t.Fatal("no rows")
+			case !c.wantRows && len(page.Bodies) > 0:
+				t.Fatalf("%d of %d rows, first %q (%s); want none", len(page.Bodies), page.Total, page.Bodies[0].Name, page.Bodies[0].Type)
+			}
+			t.Logf("%d of %d (capped %t)", len(page.Bodies), page.Total, page.TotalIsCapped)
+		})
+	}
+}
+
+// TestLiveStarLists checks that Spansh's bodies type list holds Star, which
+// every star search sends, and that its subtype list holds every subtype the
+// star kind mapping gives.
+func TestLiveStarLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	types, err := c.list(ctx, fieldBodyType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(types, starType) {
+		t.Errorf("type: %q is not in Spansh's list %q", starType, types)
+	}
+	subtypes, err := c.list(ctx, fieldSubtype)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range search.AllStarKinds() {
+		for _, s := range starSubtypes[k] {
+			if !slices.Contains(subtypes, s) {
+				t.Errorf("subtype: %v maps to %q, which is not in Spansh's list", k, s)
+			}
+		}
+	}
+	t.Logf("type: %q; subtype: %d values", types, len(subtypes))
+}
+
+// TestLiveEveryStarSubtypeIsMapped checks that Spansh's subtype list holds no
+// star subtype the kind mapping lacks. A star subtype Spansh adds later would
+// decode with no kind and never be searched for by kind, so it must be
+// noticed here. A star subtype is one whose name ends in Star or names a
+// black hole.
+func TestLiveEveryStarSubtypeIsMapped(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	subtypes, err := c.list(ctx, fieldSubtype)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stars := 0
+	for _, s := range subtypes {
+		if !isStarSubtype(s) {
+			continue
+		}
+		stars++
+		if _, ok := starKindsBySubtype[s]; !ok {
+			t.Errorf("Spansh's star subtype %q has no kind", s)
+		}
+	}
+	t.Logf("%d star subtypes of %d", stars, len(subtypes))
+}
+
+// TestLiveStarSearches runs each star search of the golden set against the
+// real Spansh through search.Service: it must pass verification and return
+// at least one row.
+func TestLiveStarSearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range starCases {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Stars(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Stars: %v", err)
+			}
+			if len(page.Stars) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Stars[0]
+			t.Logf("%d of %d (capped %t); first %q (%s, %s, %s %s, main %t) in %s at %g ly, %g ls",
+				len(page.Stars), page.Total, page.TotalIsCapped, first.Name, first.Kind, first.Subtype,
+				first.SpectralClass, first.LuminosityClass, first.MainStar, first.SystemName, first.DistanceLY, first.ArrivalLS)
+		})
+	}
+}
+
+// TestLiveEveryKindFindsStars searches for each star kind alone, from Sol
+// with no distance limit: each must pass verification and return at least
+// one row, every row of that kind.
+func TestLiveEveryKindFindsStars(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, k := range search.AllStarKinds() {
+		t.Run(string(k), func(t *testing.T) {
+			page, err := svc.Stars(ctx, search.StarQuery{ReferenceSystem: "Sol", Kinds: []search.StarKind{k}, Limit: 3})
+			if err != nil {
+				t.Fatalf("Stars: %v", err)
+			}
+			if len(page.Stars) == 0 {
+				t.Fatal("no rows")
+			}
+			for _, s := range page.Stars {
+				if s.Kind != k {
+					t.Errorf("%s is of the kind %q (%s), want %q", s.Name, s.Kind, s.Subtype, k)
+				}
+			}
+			first := page.Stars[0]
+			t.Logf("%d of %d (capped %t); first %q (%s) at %g ly", len(page.Stars), page.Total, page.TotalIsCapped,
+				first.Name, first.Subtype, first.DistanceLY)
 		})
 	}
 }

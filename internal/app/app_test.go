@@ -80,6 +80,7 @@ func TestInstructionsNameEverySearch(t *testing.T) {
 		"find_bodies":            {"planets, moons and stars"},
 		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
+		"system_distance":        {"distance between two systems", "least number of jumps"},
 	}
 	for tool, words := range searches {
 		for _, w := range words {

@@ -29,20 +29,22 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 )
 
-// The paths of the requests this package makes, below the base URL.
+// The paths of the requests this package makes, below the base URL. Each
+// kind of search has its own value lists, under its own path.
 const (
-	systemsPath       = "/api/search/systems"         // GET ?q=<name>
-	fieldValuesPath   = "/api/stations/field_values/" // GET <field>
-	stationSearchPath = "/api/stations/search"        // POST
+	systemsPath            = "/api/search/systems"         // GET ?q=<name>
+	stationFieldValuesPath = "/api/stations/field_values/" // GET <field>
+	stationSearchPath      = "/api/stations/search"        // POST
 )
 
-// listField is one list of values Spansh keeps for a station field, which
-// this package checks values against before it writes them into a request.
-// The list is fetched from fieldValuesPath+name. A simple list holds its
+// listField is one list of values Spansh keeps for a field of one kind of
+// search, which this package checks values against before it writes them
+// into a request. The list is fetched from dir+name. A simple list holds its
 // values as {"values": [...]}. A combined list holds one list per key, as
 // {"values": {"name": [...], "class": [...]}}, and key says which of them
 // this is.
 type listField struct {
+	dir     string // the path of the search kind's value lists, such as stationFieldValuesPath
 	name    string // the field, as in the value list's path and in a filter
 	key     string // in a combined list, the key of these values; "" for a simple list
 	numbers bool   // the values are whole numbers, kept as their decimal text
@@ -50,15 +52,15 @@ type listField struct {
 
 // The value lists a station search needs.
 var (
-	fieldType             = listField{name: "type"}
-	fieldServices         = listField{name: "services", key: "name"}
-	fieldMaterialTrader   = listField{name: "material_trader"}
-	fieldTechnologyBroker = listField{name: "technology_broker"}
-	fieldMarket           = listField{name: "market"}               // the commodity names
-	fieldShips            = listField{name: "ships", key: "name"}   // the ship names
-	fieldModules          = listField{name: "modules", key: "name"} // the module names
-	fieldModuleClass      = listField{name: "modules", key: "class", numbers: true}
-	fieldModuleRating     = listField{name: "modules", key: "rating"}
+	fieldType             = listField{dir: stationFieldValuesPath, name: "type"}
+	fieldServices         = listField{dir: stationFieldValuesPath, name: "services", key: "name"}
+	fieldMaterialTrader   = listField{dir: stationFieldValuesPath, name: "material_trader"}
+	fieldTechnologyBroker = listField{dir: stationFieldValuesPath, name: "technology_broker"}
+	fieldMarket           = listField{dir: stationFieldValuesPath, name: "market"}               // the commodity names
+	fieldShips            = listField{dir: stationFieldValuesPath, name: "ships", key: "name"}   // the ship names
+	fieldModules          = listField{dir: stationFieldValuesPath, name: "modules", key: "name"} // the module names
+	fieldModuleClass      = listField{dir: stationFieldValuesPath, name: "modules", key: "class", numbers: true}
+	fieldModuleRating     = listField{dir: stationFieldValuesPath, name: "modules", key: "rating"}
 )
 
 // listFields is every value list this package reads. The lists that share a
@@ -68,11 +70,15 @@ var listFields = []listField{
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
 }
 
+// path is where the list is fetched from, below the base URL. It is also
+// the key the list is kept under.
+func (f listField) path() string { return f.dir + f.name }
+
 // fieldsAt returns the value lists of listFields fetched from path.
 func fieldsAt(path string) []listField {
 	var out []listField
 	for _, f := range listFields {
-		if f.name == path {
+		if f.path() == path {
 			out = append(out, f)
 		}
 	}
@@ -407,12 +413,12 @@ func missingValue(field listField, value string) error {
 // module names, classes and ratings come from one request, and a broken
 // answer for any of them is not kept.
 func (c *Client) list(ctx context.Context, field listField) ([]string, error) {
-	lists, err := c.lists.get(ctx, field.name, func(ctx context.Context) (map[listField][]string, error) {
+	lists, err := c.lists.get(ctx, field.path(), func(ctx context.Context) (map[listField][]string, error) {
 		var raw json.RawMessage
-		if err := c.http.GetJSON(ctx, c.base+fieldValuesPath+field.name, &raw); err != nil {
+		if err := c.http.GetJSON(ctx, c.base+field.path(), &raw); err != nil {
 			return nil, err
 		}
-		return decodeValueLists(raw, fieldsAt(field.name))
+		return decodeValueLists(raw, fieldsAt(field.path()))
 	})
 	if err != nil {
 		return nil, failure("the "+field.name+" value list", err)

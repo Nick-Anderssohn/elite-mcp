@@ -135,10 +135,27 @@ func readFile(t testing.TB, name string) []byte {
 	return data
 }
 
+// listKinds is the folder under responses/ that holds the recorded value
+// lists of each kind of search, by the path of its lists.
+var listKinds = map[string]string{
+	stationFieldValuesPath: kindFieldValues,
+}
+
+// listFile is the recorded value list a field is read from, within the set:
+// responses/<kind>/<field>.json.
+func listFile(t testing.TB, field listField) string {
+	t.Helper()
+	kind, ok := listKinds[field.dir]
+	if !ok {
+		t.Fatalf("no folder of recorded lists for %s", field.dir)
+	}
+	return path.Join("responses", kind, field.name+".json")
+}
+
 // recordedList returns the recorded value list for a field.
 func recordedList(t testing.TB, field listField) []string {
 	t.Helper()
-	list, err := decodeValueList(readFile(t, "responses/field_values/"+field.name+".json"), field)
+	list, err := decodeValueList(readFile(t, listFile(t, field)), field)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,11 +168,11 @@ func seededClient(t testing.TB) *Client {
 	t.Helper()
 	c := New(upstream.New(upstream.Options{Clock: instantClock{}}), "http://127.0.0.1:1")
 	for _, f := range listFields {
-		lists, err := decodeValueLists(readFile(t, "responses/field_values/"+f.name+".json"), fieldsAt(f.name))
+		lists, err := decodeValueLists(readFile(t, listFile(t, f)), fieldsAt(f.path()))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.lists.get(context.Background(), f.name, func(context.Context) (map[listField][]string, error) {
+		if _, err := c.lists.get(context.Background(), f.path(), func(context.Context) (map[listField][]string, error) {
 			return lists, nil
 		}); err != nil {
 			t.Fatal(err)

@@ -309,7 +309,7 @@ func TestMarketFilterBuilders(t *testing.T) {
 		if again[0] == "changed" {
 			t.Error("changing a returned slice changed the kept list")
 		}
-		if n := r.srv.RequestsTo(fieldValuesPath + "market"); n != 1 {
+		if n := r.srv.RequestsTo(stationFieldValuesPath + "market"); n != 1 {
 			t.Errorf("%d requests for the market list, want 1", n)
 		}
 

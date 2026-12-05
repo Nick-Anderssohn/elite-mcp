@@ -255,7 +255,7 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindErrors
 	case r.Path == stationSearchPath:
 		return kindStations
-	case strings.HasPrefix(r.Path, fieldValuesPath):
+	case strings.HasPrefix(r.Path, stationFieldValuesPath):
 		return kindFieldValues
 	case r.Path == systemsPath:
 		return kindSystems

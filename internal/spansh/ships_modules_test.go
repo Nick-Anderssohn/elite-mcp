@@ -199,7 +199,7 @@ func TestShipAndModuleRequestsMatchGolden(t *testing.T) {
 				if list.asked {
 					want = 1
 				}
-				if n := r.srv.RequestsTo(fieldValuesPath + list.field.name); n != want {
+				if n := r.srv.RequestsTo(stationFieldValuesPath + list.field.name); n != want {
 					t.Errorf("%d requests for the %s list, want %d", n, list.field.name, want)
 				}
 			}
@@ -270,7 +270,7 @@ func TestDecodeShipAndModuleLists(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if n := r.srv.RequestsTo(fieldValuesPath + "modules"); n != 1 {
+		if n := r.srv.RequestsTo(stationFieldValuesPath + "modules"); n != 1 {
 			t.Errorf("%d requests for the modules list, want 1", n)
 		}
 	})
@@ -279,7 +279,7 @@ func TestDecodeShipAndModuleLists(t *testing.T) {
 		// names included, so the next call fetches it again.
 		r := newReplay(t)
 		ctx := context.Background()
-		r.answerGet(t, fieldValuesPath+"modules", "",
+		r.answerGet(t, stationFieldValuesPath+"modules", "",
 			file(200, "field_values/services.json"), file(200, "field_values/modules.json"))
 		if _, err := r.client.Names(ctx, search.VocabModule); err == nil {
 			t.Fatal("a modules list with no classes gave names")
@@ -287,7 +287,7 @@ func TestDecodeShipAndModuleLists(t *testing.T) {
 		if _, err := r.client.Names(ctx, search.VocabModule); err != nil {
 			t.Fatalf("second call: %v", err)
 		}
-		if n := r.srv.RequestsTo(fieldValuesPath + "modules"); n != 2 {
+		if n := r.srv.RequestsTo(stationFieldValuesPath + "modules"); n != 2 {
 			t.Errorf("%d requests for the modules list, want 2", n)
 		}
 	})
@@ -488,7 +488,7 @@ func TestUnknownClassOrRatingStopsSearch(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
-			r.answerGet(t, fieldValuesPath+"modules", "", file(200, "field_values/"+c.edited+".json"))
+			r.answerGet(t, stationFieldValuesPath+"modules", "", file(200, "field_values/"+c.edited+".json"))
 
 			page, err := r.svc.Stations(context.Background(), shipModuleCases[2].query)
 			ce := asContract(t, err)

@@ -55,7 +55,7 @@ func TestMissingMappedValueStopsSearch(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
-			r.answerGet(t, fieldValuesPath+c.field.name, "", file(200, "field_values/"+c.edited+".json"))
+			r.answerGet(t, stationFieldValuesPath+c.field.name, "", file(200, "field_values/"+c.edited+".json"))
 
 			page, err := r.svc.Stations(context.Background(), c.query)
 			ce := asContract(t, err)
@@ -171,7 +171,7 @@ func TestSearchErrors(t *testing.T) {
 	})
 	t.Run("ValueListRefusedIsContractError", func(t *testing.T) {
 		r := newReplay(t)
-		r.answerGet(t, fieldValuesPath+fieldType.name, "", spanshtest.Answer{Status: 404})
+		r.answerGet(t, stationFieldValuesPath+fieldType.name, "", spanshtest.Answer{Status: 404})
 
 		_, err := r.svc.Stations(context.Background(), rawTraderQuery(0))
 		wantDetail(t, asContract(t, err), "type value list")
@@ -182,7 +182,7 @@ func TestSearchErrors(t *testing.T) {
 	t.Run("ValueListOfWrongShapeIsContractError", func(t *testing.T) {
 		r := newReplay(t)
 		// The services list has the combined shape; the type list has not.
-		r.answerGet(t, fieldValuesPath+fieldType.name, "", file(200, "field_values/services.json"))
+		r.answerGet(t, stationFieldValuesPath+fieldType.name, "", file(200, "field_values/services.json"))
 
 		_, err := r.svc.Stations(context.Background(), rawTraderQuery(0))
 		wantDetail(t, asContract(t, err), "does not decode")

@@ -1,0 +1,189 @@
+{
+  "name": "find_stars",
+  "description": "Finds Elite Dangerous stars near a reference system, nearest first: the nearest star of a given kind, such as a neutron star, a white dwarf or a black hole; stars a ship can scoop fuel from; and the main star of each system, the one a ship arrives at. A kind is a family of stars: a kind of one letter, such as g or m, is a spectral class with its giants and supergiants; the others are kinds such as brown_dwarf, white_dwarf or neutron_star, and a kind can hold several of Spansh's subtypes. Several kinds mean a star of any of them; different properties must all hold. A ship can scoop fuel from a star whose kind is o, b, a, f, g, k and m, so asking for those kinds finds scoopable stars, and each row says whether its star is scoopable. carbon holds MS-type and S-type stars as well as C, CJ and CN stars; a row's subtype tells them apart, as it tells the classes of white dwarf apart. main_star_only keeps only the star a ship arrives at when it jumps into a system. It matters because another star of the same system can be tens of thousands of light seconds from where the ship arrives: ask for main stars when the star must be close at hand, such as one to scoop fuel from on a route. Rings and ring hotspots are not searched here: find_bodies searches them, and its results include stars, such as brown dwarfs with rings. Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. The data comes from Spansh and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"kinds\": [\"neutron_star\"], \"main_star_only\": true}\nExample: {\"reference_system\": \"Barnard's Star\", \"max_distance_ly\": 15, \"kinds\": [\"o\",\"b\",\"a\",\"f\",\"g\",\"k\",\"m\"], \"main_star_only\": true}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "kinds": {
+        "description": "Kinds of star; the star must be one of them. Any star when absent.",
+        "items": {
+          "enum": [
+            "o",
+            "b",
+            "a",
+            "f",
+            "g",
+            "k",
+            "m",
+            "brown_dwarf",
+            "t_tauri",
+            "herbig_ae_be",
+            "carbon",
+            "wolf_rayet",
+            "white_dwarf",
+            "neutron_star",
+            "black_hole"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "limit": {
+        "default": 10,
+        "description": "Most rows on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "main_star_only": {
+        "default": false,
+        "description": "Only the star a ship arrives at when it jumps into the system, its main star.",
+        "type": "boolean"
+      },
+      "max_arrival_ls": {
+        "description": "Greatest distance of the star from the arrival star, in light seconds. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "max_distance_ly": {
+        "description": "Greatest distance from the reference system, in light years. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of results, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "reference_system"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "hint": {
+        "description": "Advice on the answer, for example how to widen a search that found nothing.",
+        "type": "string"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more results.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The canonical name of the system the search measured distance from.",
+        "type": "string"
+      },
+      "stars": {
+        "description": "The stars found, nearest first. Empty when nothing matched.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "age_days": {
+              "description": "Whole days since updated_at.",
+              "type": "integer"
+            },
+            "arrival_ls": {
+              "description": "Distance from the arrival star, in light seconds.",
+              "type": "integer"
+            },
+            "distance_ly": {
+              "description": "Distance from the reference system, in light years.",
+              "type": "number"
+            },
+            "kind": {
+              "description": "The star's kind, as the input's kinds name it. Absent when Spansh names a subtype this server does not know.",
+              "type": "string"
+            },
+            "luminosity_class": {
+              "description": "Spansh's luminosity class of the star, for example V. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "main_star": {
+              "description": "True when this is the star a ship arrives at when it jumps into the system.",
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "scoopable": {
+              "description": "True when a ship can scoop fuel from the star. Absent when kind is.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "spectral_class": {
+              "description": "Spansh's spectral class of the star, for example G2. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "subtype": {
+              "description": "Spansh's name for the kind of star, which says more than kind: for example White Dwarf (DA) Star or MS-type Star.",
+              "type": "string"
+            },
+            "system": {
+              "type": "string"
+            },
+            "updated_at": {
+              "description": "When the star's data was last reported, in UTC (RFC 3339).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "system",
+            "subtype",
+            "main_star",
+            "distance_ly",
+            "arrival_ls",
+            "updated_at",
+            "age_days"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many stars matched.",
+        "type": "integer"
+      },
+      "total_is_capped": {
+        "description": "True when Spansh stopped counting; total is then a lower bound.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "reference_system",
+      "stars",
+      "total",
+      "total_is_capped",
+      "page",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

@@ -23,7 +23,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 30 calls,
+// and lookups it caches are fetched once. The suite makes about 45 calls,
 // and every search asks for a page of 3. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
@@ -258,6 +258,53 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 				len(page.Stations), page.Total, page.TotalIsCapped, first.Name, first.SystemName, first.DistanceLY,
 				offersText(first.Ships), offersText(first.Modules), first.ModulesOmitted,
 				first.ShipyardUpdatedAt.Format(time.RFC3339), first.OutfittingUpdatedAt.Format(time.RFC3339))
+		})
+	}
+}
+
+// TestLiveBodyLists checks that Spansh's body value lists hold the names
+// the scenarios and the research rely on, spelt as the research found them,
+// and every string the body signal and ring type mappings give.
+func TestLiveBodyLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	check := func(field listField, want []string) {
+		t.Helper()
+		list, err := c.list(ctx, field)
+		if err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		for _, s := range want {
+			if !slices.Contains(list, s) {
+				t.Errorf("%s: %q is not in Spansh's list %q", field, s, list)
+			}
+		}
+		t.Logf("%s: %d values", field, len(list))
+	}
+	check(fieldMaterials, []string{"Polonium", "Tungsten"})
+	check(fieldRingSignals, []string{"Painite", "Low Temperature Diamonds"})
+	check(fieldSubtype, []string{"Earth-like world"})
+	check(fieldRings, mapValues(ringTypeNames))
+	check(fieldSignals, mapValues(signalNames))
+}
+
+// TestLiveBodySearches runs each body search of the golden set against the
+// real Spansh through search.Service: it must pass verification and return
+// at least one row.
+func TestLiveBodySearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range bodyCases {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Bodies(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Bodies: %v", err)
+			}
+			if len(page.Bodies) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Bodies[0]
+			t.Logf("%d of %d (capped %t); first %q (%s, %s) in %s at %g ly: materials %+v, signals %+v, rings %+v (%d more)",
+				len(page.Bodies), page.Total, page.TotalIsCapped, first.Name, first.Type, first.Subtype,
+				first.SystemName, first.DistanceLY, first.Materials, first.Signals, first.Rings, first.RingsOmitted)
 		})
 	}
 }

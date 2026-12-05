@@ -188,6 +188,44 @@ func listHas(field, want string) rowRule {
 	}
 }
 
+// listHasEntry requires the row's list field to hold one object whose fields
+// include every field of want, with the same values: a module's name, class
+// and rating must all be on the one entry. Numbers in want are float64, as
+// JSON decodes them.
+func listHasEntry(field string, want map[string]any) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s list", field)
+		}
+		list, ok := raw.([]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want a list", field, raw)
+		}
+		for _, v := range list {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				return fmt.Errorf("an entry of %s is %T, want an object", field, v)
+			}
+			if hasFields(entry, want) {
+				return nil
+			}
+		}
+		return fmt.Errorf("%s %v has no entry with %v", field, list, want)
+	}
+}
+
+// hasFields reports whether entry has every field of want, each with the
+// same value.
+func hasFields(entry, want map[string]any) bool {
+	for k, w := range want {
+		if got, ok := entry[k]; !ok || got != w {
+			return false
+		}
+	}
+	return true
+}
+
 // number returns the row's field as a number, as JSON decodes one.
 func number(row map[string]any, field string) (float64, error) {
 	raw, ok := row[field]

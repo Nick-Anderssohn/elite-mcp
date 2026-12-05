@@ -34,9 +34,10 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	`Example: {"reference_system": "Sol", "commodity": "Tritium", "intent": "buy", "min_quantity": 1000, "max_distance_ly": 50}`
 
 // findCommodityMarketsInput is the tool's arguments: the shared station
-// arguments and the market question.
+// arguments, the settlements switch, and the market question.
 type findCommodityMarketsInput struct {
 	stationArgs
+	settlementArg
 	Commodity   string             `json:"commodity" jsonschema:"The commodity's name, for example Tritium. It is matched against Spansh's names, ignoring case, spaces and punctuation."`
 	Intent      search.TradeSide   `json:"intent" jsonschema:"buy: the player wants to buy the commodity, so find stations that sell it. sell: the player wants to sell it, so find stations that buy it."`
 	MinQuantity int                `json:"min_quantity,omitempty" jsonschema:"Least stock when buying, or least demand when selling, in units. The default depends on intent, as the tool description says."`
@@ -74,15 +75,11 @@ var marketQueryFields = with(stationArgFields, map[string]string{
 	"Sort":        "sort_by",
 })
 
-// The floors of the market properties. Normalize reads 0 as the default and
-// rejects negatives, so a floor of 1 cannot disagree with it. A minimum
-// quantity of 0 would admit stations that list the commodity with none.
-// min_quantity has no schema default: it depends on intent, so the
-// description states it.
-var (
-	floorQuantity = 1.0
-	floorAgeDays  = 1.0
-)
+// The floor of min_quantity. Normalize reads 0 as the default and rejects
+// negatives, so a floor of 1 cannot disagree with it. A minimum quantity of
+// 0 would admit stations that list the commodity with none. min_quantity has
+// no schema default: it depends on intent, so the description states it.
+var floorQuantity = 1.0
 
 // findCommodityMarketsDef returns the tool's Def. Every enum list, limit and
 // default comes from package search.
@@ -92,7 +89,7 @@ func findCommodityMarketsDef() toolkit.Def {
 		Name:        findCommodityMarketsName,
 		Description: findCommodityMarketsDescription,
 		OpenWorld:   true,
-		Props: with(stationArgProps(), map[string]toolkit.Prop{
+		Props: with(stationArgProps(), settlementArgProps(), map[string]toolkit.Prop{
 			"intent":       {Enum: strs(search.AllTradeSides())},
 			"min_quantity": {Min: &floorQuantity},
 			"max_age_days": {Min: &floorAgeDays, Max: &maxAge, Default: search.DefaultMarketMaxAgeDays},
@@ -115,6 +112,7 @@ func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time) 
 // marketQuery maps the arguments to the domain query, field by field.
 func marketQuery(in findCommodityMarketsInput) search.StationQuery {
 	q := in.stationArgs.query()
+	in.settlementArg.apply(&q)
 	q.Market = &search.MarketFilter{
 		Commodity:   in.Commodity,
 		Side:        in.Intent,
@@ -171,5 +169,5 @@ func widenMarkets(in findCommodityMarketsInput) []string {
 	if in.MinQuantity > in.Intent.DefaultMinQuantity() {
 		own = append(own, "lower min_quantity")
 	}
-	return in.stationArgs.widen(own...)
+	return append(in.stationArgs.widen(own...), in.settlementArg.widen()...)
 }

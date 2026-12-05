@@ -138,7 +138,7 @@ func readFile(t testing.TB, name string) []byte {
 // recordedList returns the recorded value list for a field.
 func recordedList(t testing.TB, field listField) []string {
 	t.Helper()
-	list, err := decodeValueList(readFile(t, "responses/field_values/"+field.name+".json"), field.named)
+	list, err := decodeValueList(readFile(t, "responses/field_values/"+field.name+".json"), field)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,10 +150,13 @@ func recordedList(t testing.TB, field listField) []string {
 func seededClient(t testing.TB) *Client {
 	t.Helper()
 	c := New(upstream.New(upstream.Options{Clock: instantClock{}}), "http://127.0.0.1:1")
-	for _, f := range []listField{fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket} {
-		list := recordedList(t, f)
-		if _, err := c.lists.get(context.Background(), f.name, func(context.Context) ([]string, error) {
-			return list, nil
+	for _, f := range listFields {
+		lists, err := decodeValueLists(readFile(t, "responses/field_values/"+f.name+".json"), fieldsAt(f.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.lists.get(context.Background(), f.name, func(context.Context) (map[listField][]string, error) {
+			return lists, nil
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -165,11 +168,11 @@ func seededClient(t testing.TB) *Client {
 // time of the replay set.
 var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
-// querySource is a search.Source that answers from the recorded commodity
-// list, resolves every system name to itself, and keeps the query the
-// service hands to Stations, answering it with no rows.
+// querySource is a search.Source that answers each open vocabulary from its
+// recorded list, resolves every system name to itself, and keeps the query
+// the service hands to Stations, answering it with no rows.
 type querySource struct {
-	names []string
+	names map[search.OpenVocabulary][]string
 	got   *search.StationQuery
 }
 
@@ -177,8 +180,8 @@ func (s *querySource) FindSystems(_ context.Context, name string) ([]search.Syst
 	return []search.System{{Name: strings.TrimSpace(name)}}, nil
 }
 
-func (s *querySource) Names(context.Context, search.OpenVocabulary) ([]string, error) {
-	return slices.Clone(s.names), nil
+func (s *querySource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {
+	return slices.Clone(s.names[v]), nil
 }
 
 func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search.StationPage, error) {
@@ -187,12 +190,17 @@ func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search
 }
 
 // serviced returns q as search.Service hands it to a source on a clock
-// stopped at now: normalised, with its commodity in Spansh's spelling and,
-// when it has a market part, its market window. Only the service can set
-// the window, so this is how a test gets a market query a source accepts.
+// stopped at now: normalised, with its open names in Spansh's spelling and,
+// when it has a market part, ships or modules, its freshness window. Only
+// the service can set the window, so this is how a test gets such a query a
+// source accepts.
 func serviced(t testing.TB, q search.StationQuery, now time.Time) search.StationQuery {
 	t.Helper()
-	src := &querySource{names: recordedList(t, fieldMarket)}
+	names := map[search.OpenVocabulary][]string{}
+	for v, field := range vocabFields {
+		names[v] = recordedList(t, field)
+	}
+	src := &querySource{names: names}
 	svc := search.NewService(src, func() time.Time { return now })
 	if _, err := svc.Stations(context.Background(), q); err != nil {
 		t.Fatalf("Service.Stations: %v", err)

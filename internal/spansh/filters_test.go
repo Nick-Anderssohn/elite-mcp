@@ -313,7 +313,7 @@ func TestMarketFilterBuilders(t *testing.T) {
 			t.Errorf("%d requests for the market list, want 1", n)
 		}
 
-		if _, err := r.client.Names(ctx, "ship"); err == nil {
+		if _, err := r.client.Names(ctx, "planet"); err == nil {
 			t.Error("a vocabulary with no list gave names")
 		}
 	})
@@ -341,6 +341,23 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The same for ships and for modules.
+	shipsNoWindow, err := search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Anaconda"}}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	modulesNoWindow, err := search.StationQuery{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{fsd5A()}}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// shipsAndModules returns the service's query for ships and modules
+	// with its ships or module filters changed by change.
+	shipsAndModules := func(change func(*search.StationQuery)) search.StationQuery {
+		q := serviced(t, search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Anaconda"}, Modules: []search.ModuleFilter{fsd5A()}}, builderNow)
+		q.Ships, q.Modules = slices.Clone(q.Ships), slices.Clone(q.Modules)
+		change(&q)
+		return q
+	}
 
 	for name, q := range map[string]search.StationQuery{
 		"Location": {ReferenceSystem: "Sol", Sort: search.SortDistance, Location: "underwater"},
@@ -352,6 +369,11 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"Side":                   market(func(m *search.MarketFilter) { m.Side = "barter" }),
 		"MinQuantityZero":        market(func(m *search.MarketFilter) { m.MinQuantity = 0 }),
 		"UnresolvedCommodity":    market(func(m *search.MarketFilter) { m.Commodity = "tritium" }),
+		"ShipsWithoutWindow":     shipsNoWindow,
+		"ModulesWithoutWindow":   modulesNoWindow,
+		"UnresolvedShip":         shipsAndModules(func(q *search.StationQuery) { q.Ships[0] = "anaconda" }),
+		"UnresolvedModule":       shipsAndModules(func(q *search.StationQuery) { q.Modules[0].Name = "frame shift drive" }),
+		"UnmappedRating":         shipsAndModules(func(q *search.StationQuery) { q.Modules[0].Rating = "Z" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.stationSearch(ctx, q)

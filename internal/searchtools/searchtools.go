@@ -41,5 +41,8 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if err := addFindStations(s, svc, now); err != nil {
 		return err
 	}
-	return addFindCommodityMarkets(s, svc, now)
+	if err := addFindCommodityMarkets(s, svc, now); err != nil {
+		return err
+	}
+	return addFindShipsAndModules(s, svc, now)
 }

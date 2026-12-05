@@ -1,0 +1,1010 @@
+{
+  "count": 10000,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3930444033,
+      "id": "3930444033",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4582.558531,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T23:30:09Z",
+      "market_updated_at": "2026-12-04T23:26:16Z",
+      "has_shipyard": true,
+      "shipyard_updated_at": "2026-12-04T23:26:16Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-04T23:30:09Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade2",
+          "name": "Reinforced Alloy",
+          "price": 35120,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade3",
+          "name": "Military Grade Composite",
+          "price": 79030,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "AnacondaMkII_Armour_Grade1_Default",
+          "name": "Lightweight Alloy",
+          "rating": "C",
+          "ship": "Anaconda Mk II"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_ATDumbfireMissile_Fixed_Large",
+          "name": "AX Missile Rack",
+          "price": 1352250,
+          "rating": "A",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "internal",
+          "class": 1,
+          "ed_symbol": "Int_FuelScoop_Size1_Class5",
+          "name": "Fuel Scoop",
+          "price": 82270,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 2,
+          "ed_symbol": "Int_FuelScoop_Size2_Class5",
+          "name": "Fuel Scoop",
+          "price": 284844,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 3,
+          "ed_symbol": "Int_FuelScoop_Size3_Class5",
+          "name": "Fuel Scoop",
+          "price": 902954,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 4,
+          "ed_symbol": "Int_FuelScoop_Size4_Class5",
+          "name": "Fuel Scoop",
+          "price": 2862364,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 5,
+          "ed_symbol": "Int_FuelScoop_Size5_Class5",
+          "name": "Fuel Scoop",
+          "price": 9073694,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class1",
+          "name": "Fuel Scoop",
+          "price": 107864,
+          "rating": "E"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class2",
+          "name": "Fuel Scoop",
+          "price": 449431,
+          "rating": "D"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class3",
+          "name": "Fuel Scoop",
+          "price": 1797726,
+          "rating": "C"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class4",
+          "name": "Fuel Scoop",
+          "price": 7190903,
+          "rating": "B"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class5",
+          "name": "Fuel Scoop",
+          "price": 28763610,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 7,
+          "ed_symbol": "Int_FuelScoop_Size7_Class5",
+          "name": "Fuel Scoop",
+          "price": 91180644,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 8,
+          "ed_symbol": "Int_FuelScoop_Size8_Class5",
+          "name": "Fuel Scoop",
+          "price": 289042641,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Int_LifeSupport_Size1_Class2",
+          "name": "Life Support",
+          "price": 1293,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_LifeSupport_Size2_Class2",
+          "name": "Life Support",
+          "price": 3619,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_LifeSupport_Size3_Class2",
+          "name": "Life Support",
+          "price": 10133,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_LifeSupport_Size4_Class2",
+          "name": "Life Support",
+          "price": 28373,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class1",
+          "name": "Life Support",
+          "price": 31778,
+          "rating": "E"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class2",
+          "name": "Life Support",
+          "price": 79444,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class3",
+          "name": "Life Support",
+          "price": 198611,
+          "rating": "C"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class4",
+          "name": "Life Support",
+          "price": 496527,
+          "rating": "B"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class5",
+          "name": "Life Support",
+          "price": 1241317,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_LifeSupport_Size6_Class2",
+          "name": "Life Support",
+          "price": 222444,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 7,
+          "ed_symbol": "Int_LifeSupport_Size7_Class2",
+          "name": "Life Support",
+          "price": 622843,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 8,
+          "ed_symbol": "Int_LifeSupport_Size8_Class2",
+          "name": "Life Support",
+          "price": 1743961,
+          "rating": "D"
+        }
+      ]
+    },
+    {
+      "market_id": 3930469633,
+      "id": "3930469633",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "system_name": "Sirius",
+      "system_id64": 121569805492,
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 955.562449,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T12:23:11Z",
+      "market_updated_at": "2026-12-04T11:27:29Z",
+      "has_shipyard": true,
+      "shipyard_updated_at": "2026-12-04T11:12:38Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-04T12:23:11Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade2",
+          "name": "Reinforced Alloy",
+          "price": 29852,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade3",
+          "name": "Military Grade Composite",
+          "price": 67175,
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "AnacondaMkII_Armour_Grade1_Default",
+          "name": "Lightweight Alloy",
+          "rating": "C",
+          "ship": "Anaconda Mk II"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_ATDumbfireMissile_Fixed_Large",
+          "name": "AX Missile Rack",
+          "price": 1149412,
+          "rating": "A",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "internal",
+          "class": 1,
+          "ed_symbol": "Int_FuelScoop_Size1_Class5",
+          "name": "Fuel Scoop",
+          "price": 69929,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 2,
+          "ed_symbol": "Int_FuelScoop_Size2_Class5",
+          "name": "Fuel Scoop",
+          "price": 242117,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 3,
+          "ed_symbol": "Int_FuelScoop_Size3_Class5",
+          "name": "Fuel Scoop",
+          "price": 767510,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 4,
+          "ed_symbol": "Int_FuelScoop_Size4_Class5",
+          "name": "Fuel Scoop",
+          "price": 2433009,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 5,
+          "ed_symbol": "Int_FuelScoop_Size5_Class5",
+          "name": "Fuel Scoop",
+          "price": 7712639,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class1",
+          "name": "Fuel Scoop",
+          "price": 91684,
+          "rating": "E"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class2",
+          "name": "Fuel Scoop",
+          "price": 382016,
+          "rating": "D"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class3",
+          "name": "Fuel Scoop",
+          "price": 1528067,
+          "rating": "C"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class4",
+          "name": "Fuel Scoop",
+          "price": 6112267,
+          "rating": "B"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class5",
+          "name": "Fuel Scoop",
+          "price": 24449068,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 7,
+          "ed_symbol": "Int_FuelScoop_Size7_Class5",
+          "name": "Fuel Scoop",
+          "price": 77503547,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 8,
+          "ed_symbol": "Int_FuelScoop_Size8_Class5",
+          "name": "Fuel Scoop",
+          "price": 245686244,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Int_LifeSupport_Size1_Class2",
+          "name": "Life Support",
+          "price": 1099,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_LifeSupport_Size2_Class2",
+          "name": "Life Support",
+          "price": 3076,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_LifeSupport_Size3_Class2",
+          "name": "Life Support",
+          "price": 8613,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_LifeSupport_Size4_Class2",
+          "name": "Life Support",
+          "price": 24117,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class1",
+          "name": "Life Support",
+          "price": 27011,
+          "rating": "E"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class2",
+          "name": "Life Support",
+          "price": 67527,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class3",
+          "name": "Life Support",
+          "price": 168819,
+          "rating": "C"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class4",
+          "name": "Life Support",
+          "price": 422047,
+          "rating": "B"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class5",
+          "name": "Life Support",
+          "price": 1055119,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_LifeSupport_Size6_Class2",
+          "name": "Life Support",
+          "price": 189077,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 7,
+          "ed_symbol": "Int_LifeSupport_Size7_Class2",
+          "name": "Life Support",
+          "price": 529416,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 8,
+          "ed_symbol": "Int_LifeSupport_Size8_Class2",
+          "name": "Life Support",
+          "price": 1482366,
+          "rating": "D"
+        }
+      ]
+    },
+    {
+      "market_id": 129022407,
+      "id": "129022407",
+      "name": "Orunmilla",
+      "type": "Mega ship",
+      "system_name": "Duamta",
+      "system_id64": 4339804408171,
+      "distance": 9.88310585038934,
+      "distance_to_arrival": 691.061852,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 1,
+      "medium_pads": 2,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-04T23:25:42Z",
+      "market_updated_at": "2026-12-04T21:46:53Z",
+      "has_outfitting": true,
+      "outfitting_updated_at": "2026-12-04T21:45:46Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "DiamondBack_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Diamondback Scout"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "DiamondBack_Armour_Grade2",
+          "name": "Reinforced Alloy",
+          "price": 225730,
+          "rating": "I",
+          "ship": "Diamondback Scout"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "DiamondBack_Armour_Grade3",
+          "name": "Military Grade Composite",
+          "price": 507900,
+          "rating": "I",
+          "ship": "Diamondback Scout"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Federation_Dropship_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Federal Dropship"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_ATDumbfireMissile_Fixed_Large_V2",
+          "name": "Enhanced AX Missile Rack",
+          "price": 1703835,
+          "rating": "B",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "internal",
+          "class": 1,
+          "ed_symbol": "Int_FuelScoop_Size1_Class5",
+          "name": "Fuel Scoop",
+          "price": 82270,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 2,
+          "ed_symbol": "Int_FuelScoop_Size2_Class5",
+          "name": "Fuel Scoop",
+          "price": 284844,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 3,
+          "ed_symbol": "Int_FuelScoop_Size3_Class5",
+          "name": "Fuel Scoop",
+          "price": 902954,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 4,
+          "ed_symbol": "Int_FuelScoop_Size4_Class5",
+          "name": "Fuel Scoop",
+          "price": 2862364,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 5,
+          "ed_symbol": "Int_FuelScoop_Size5_Class5",
+          "name": "Fuel Scoop",
+          "price": 9073694,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class1",
+          "name": "Fuel Scoop",
+          "price": 107864,
+          "rating": "E"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class2",
+          "name": "Fuel Scoop",
+          "price": 449431,
+          "rating": "D"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class3",
+          "name": "Fuel Scoop",
+          "price": 1797726,
+          "rating": "C"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class4",
+          "name": "Fuel Scoop",
+          "price": 7190903,
+          "rating": "B"
+        },
+        {
+          "category": "internal",
+          "class": 6,
+          "ed_symbol": "Int_FuelScoop_Size6_Class5",
+          "name": "Fuel Scoop",
+          "price": 28763610,
+          "rating": "A"
+        },
+        {
+          "category": "internal",
+          "class": 8,
+          "ed_symbol": "Int_FuelScoop_Size8_Class5",
+          "name": "Fuel Scoop",
+          "price": 289042641,
+          "rating": "A"
+        },
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Int_LifeSupport_Size1_Class2",
+          "name": "Life Support",
+          "price": 1293,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 2,
+          "ed_symbol": "Int_LifeSupport_Size2_Class2",
+          "name": "Life Support",
+          "price": 3619,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 3,
+          "ed_symbol": "Int_LifeSupport_Size3_Class2",
+          "name": "Life Support",
+          "price": 10133,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 4,
+          "ed_symbol": "Int_LifeSupport_Size4_Class2",
+          "name": "Life Support",
+          "price": 28373,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class1",
+          "name": "Life Support",
+          "price": 31778,
+          "rating": "E"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class2",
+          "name": "Life Support",
+          "price": 79444,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 5,
+          "ed_symbol": "Int_LifeSupport_Size5_Class3",
+          "name": "Life Support",
+          "price": 198611,
+          "rating": "C"
+        },
+        {
+          "category": "standard",
+          "class": 6,
+          "ed_symbol": "Int_LifeSupport_Size6_Class2",
+          "name": "Life Support",
+          "price": 222444,
+          "rating": "D"
+        },
+        {
+          "category": "standard",
+          "class": 8,
+          "ed_symbol": "Int_LifeSupport_Size8_Class2",
+          "name": "Life Support",
+          "price": 1743961,
+          "rating": "D"
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "has_large_pad": {
+        "value": true
+      },
+      "modules": [
+        {
+          "class": {
+            "value": [
+              6
+            ]
+          },
+          "name": {
+            "value": [
+              "Fuel Scoop"
+            ]
+          },
+          "rating": {
+            "value": [
+              "A"
+            ]
+          }
+        },
+        {
+          "class": {
+            "value": [
+              5
+            ]
+          },
+          "name": {
+            "value": [
+              "Life Support"
+            ]
+          },
+          "rating": {
+            "value": [
+              "D"
+            ]
+          }
+        }
+      ],
+      "outfitting_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-11-05T02:16:30Z",
+          "2026-12-06T02:16:29Z"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E3416126-F051-11F1-A732-C286B0730CC3",
+  "size": 10
+}

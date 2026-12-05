@@ -172,6 +172,28 @@ func AllTradeSides() []TradeSide {
 	return []TradeSide{SideBuy, SideSell}
 }
 
+// ModuleRating is the rating of an outfitting module, from A, the best, to I.
+type ModuleRating string
+
+// The module ratings, in the order AllModuleRatings returns them.
+const (
+	RatingA ModuleRating = "A"
+	RatingB ModuleRating = "B"
+	RatingC ModuleRating = "C"
+	RatingD ModuleRating = "D"
+	RatingE ModuleRating = "E"
+	RatingF ModuleRating = "F"
+	RatingG ModuleRating = "G"
+	RatingH ModuleRating = "H"
+	RatingI ModuleRating = "I"
+)
+
+// AllModuleRatings returns every ModuleRating in a fixed order, best first.
+// Each call returns a new slice.
+func AllModuleRatings() []ModuleRating {
+	return []ModuleRating{RatingA, RatingB, RatingC, RatingD, RatingE, RatingF, RatingG, RatingH, RatingI}
+}
+
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
@@ -181,4 +203,6 @@ type OpenVocabulary string
 // The open vocabularies.
 const (
 	VocabCommodity OpenVocabulary = "commodity"
+	VocabShip      OpenVocabulary = "ship"
+	VocabModule    OpenVocabulary = "module"
 )

@@ -559,6 +559,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketSchemaComesFromDomain)
+	t.Run("find_ships_and_modules", testShipsSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -605,6 +606,7 @@ func TestDescriptionRules(t *testing.T) {
 		answer(t, call(t, cs, args))
 	})
 	t.Run("find_commodity_markets", testMarketDescriptionRules)
+	t.Run("find_ships_and_modules", testShipsDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -635,6 +637,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketLargestAnswerFitsBudget)
+	t.Run("find_ships_and_modules", testShipsLargestAnswerFitsBudget)
 }
 
 func TestRegisterChecksItsArguments(t *testing.T) {

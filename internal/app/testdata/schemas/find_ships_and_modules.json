@@ -1,0 +1,318 @@
+{
+  "name": "find_ships_and_modules",
+  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; an unknown name gets the closest names back. Python and Python MkII are different ships, and a frame shift drive with supercruise overcharge has a module name of its own, apart from the plain Frame Shift Drive. A module's class, from 0 to 8, and its rating, from A to I, are both optional; when given, one offer must match the name, the class and the rating together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A reference system must be named, because the server does not know where the player is; if the user has not named one, ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "include_fleet_carriers": {
+        "default": false,
+        "description": "Include fleet carriers, which are owned by players and move.",
+        "type": "boolean"
+      },
+      "large_pad_only": {
+        "description": "Only stations with a large landing pad.",
+        "type": "boolean"
+      },
+      "limit": {
+        "default": 10,
+        "description": "Most rows on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "location": {
+        "default": "any",
+        "description": "In space (orbital), on a planet's surface (planetary), or either (any).",
+        "enum": [
+          "any",
+          "orbital",
+          "planetary"
+        ],
+        "type": "string"
+      },
+      "max_age_days": {
+        "default": 30,
+        "description": "How old the shipyard or outfitting data may be, in days. Older data is never shown.",
+        "maximum": 365,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_arrival_ls": {
+        "description": "Greatest distance of the station from the arrival star, in light seconds. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "max_distance_ly": {
+        "description": "Greatest distance from the reference system, in light years. No limit when absent.",
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "modules": {
+        "description": "Modules the station's outfitting must sell; it must sell every one.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "class": {
+              "description": "The module's class. Any class when absent.",
+              "maximum": 8,
+              "minimum": 0,
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "name": {
+              "description": "The module's name, matched against Spansh's module names, ignoring case, spaces and punctuation, for example Frame Shift Drive.",
+              "type": "string"
+            },
+            "rating": {
+              "description": "The module's rating, A being the best. Any rating when absent.",
+              "enum": [
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+                "F",
+                "G",
+                "H",
+                "I"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "maxItems": 3,
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of results, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "type": "string"
+      },
+      "ships": {
+        "description": "Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, for example Python Mk II.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 3,
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "reference_system"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "hint": {
+        "description": "Advice on the answer, for example how to widen a search that found nothing.",
+        "type": "string"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more results.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "reference_system": {
+        "description": "The canonical name of the system the search measured distance from.",
+        "type": "string"
+      },
+      "stations": {
+        "description": "The stations found, nearest first. Empty when nothing matched.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "arrival_ls": {
+              "description": "Distance from the arrival star, in light seconds.",
+              "type": "integer"
+            },
+            "distance_ly": {
+              "description": "Distance from the reference system, in light years.",
+              "type": "number"
+            },
+            "kind": {
+              "description": "station, fleet_carrier or settlement.",
+              "type": "string"
+            },
+            "largest_pad": {
+              "description": "small, medium, large or unknown.",
+              "type": "string"
+            },
+            "modules": {
+              "description": "The station's offers that answer the modules asked for, best first, at least one for each. Absent when no module was asked for.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "class": {
+                    "description": "The module's class.",
+                    "type": "integer"
+                  },
+                  "mount": {
+                    "description": "The weapon's mount, such as Fixed, Gimbal or Turret; a weapon is sold once per mount. Absent for any other module.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Spansh's name for the module.",
+                    "type": "string"
+                  },
+                  "price_cr": {
+                    "description": "The price in credits. Absent when Spansh gives none.",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "rating": {
+                    "description": "The module's rating, A being the best.",
+                    "type": "string"
+                  },
+                  "ship": {
+                    "description": "The ship this armour fits; armour is sold once per ship. Absent for any other module.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "class",
+                  "rating"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "modules_omitted": {
+              "description": "How many more of the station's offers answer the modules asked for, left out to keep the answer short. Absent when none was left out.",
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "outfitting_age_days": {
+              "description": "Whole days since outfitting_updated_at. Absent when no module was asked for.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "outfitting_updated_at": {
+              "description": "When the station's outfitting data was last reported, in UTC (RFC 3339). Absent when no module was asked for.",
+              "type": "string"
+            },
+            "planetary": {
+              "description": "True when the station is on a planet's surface.",
+              "type": "boolean"
+            },
+            "ships": {
+              "description": "The station's offer for each ship asked for, in the order asked. Absent when no ship was asked for.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "Spansh's name for the ship.",
+                    "type": "string"
+                  },
+                  "price_cr": {
+                    "description": "The price in credits. Absent when Spansh gives none.",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "shipyard_age_days": {
+              "description": "Whole days since shipyard_updated_at. Absent when no ship was asked for.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "shipyard_updated_at": {
+              "description": "When the station's shipyard data was last reported, in UTC (RFC 3339). Absent when no ship was asked for.",
+              "type": "string"
+            },
+            "system": {
+              "type": "string"
+            },
+            "type": {
+              "description": "Spansh's own name for the type of station.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "system",
+            "type",
+            "kind",
+            "distance_ly",
+            "arrival_ls",
+            "largest_pad",
+            "planetary"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many stations matched.",
+        "type": "integer"
+      },
+      "total_is_capped": {
+        "description": "True when Spansh stopped counting; total is then a lower bound.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "reference_system",
+      "stations",
+      "total",
+      "total_is_capped",
+      "page",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

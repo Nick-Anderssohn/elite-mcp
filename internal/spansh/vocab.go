@@ -110,9 +110,25 @@ var quantityFields = map[search.TradeSide]quantityField{
 	search.SideSell: quantityDemand,
 }
 
+// ratingNames is each module rating's letter in Spansh's modules rating
+// list.
+var ratingNames = map[search.ModuleRating]string{
+	search.RatingA: "A",
+	search.RatingB: "B",
+	search.RatingC: "C",
+	search.RatingD: "D",
+	search.RatingE: "E",
+	search.RatingF: "F",
+	search.RatingG: "G",
+	search.RatingH: "H",
+	search.RatingI: "I",
+}
+
 // vocabFields is the value list that holds each open vocabulary's names.
 var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabCommodity: fieldMarket,
+	search.VocabShip:      fieldShips,
+	search.VocabModule:    fieldModules,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -156,4 +172,5 @@ var (
 	servicesByName = reverse(serviceNames)
 	tradersByName  = reverse(traderNames)
 	brokersByName  = reverse(brokerNames)
+	ratingsByName  = reverse(ratingNames)
 )

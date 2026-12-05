@@ -144,6 +144,54 @@ func All() []Scenario {
 				atMost("market_age_hours", 24),
 			),
 		},
+		{
+			ID:       "P1",
+			Question: "Which is the nearest station to Sol that sells a Python Mk II?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"ships":            []string{"Python Mk II"},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				// Spansh spells it without a space, and Python is another ship.
+				listHasEntry("ships", map[string]any{"name": "Python MkII"}),
+				atMost("shipyard_age_days", 30),
+			),
+		},
+		{
+			ID:       "P2",
+			Question: "Where is the nearest 5A frame shift drive to Deciat?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Deciat",
+				"modules":          []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
+				atMost("outfitting_age_days", 30),
+			),
+		},
+		{
+			ID:       "P3",
+			Question: "Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"modules": []any{
+					map[string]any{"name": "Fuel Scoop", "class": 6, "rating": "A"},
+					map[string]any{"name": "Life Support", "class": 5, "rating": "D"},
+				},
+				"large_pad_only": true,
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				listHasEntry("modules", map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}),
+				listHasEntry("modules", map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}),
+				fieldIs("largest_pad", "large"),
+			),
+		},
 	}
 }
 

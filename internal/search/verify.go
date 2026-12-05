@@ -22,16 +22,14 @@ func atMost(v, limit float64) bool {
 
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, and a query with a market
-// part must carry its market window. A breach is a *SourceContractError
-// naming the first row that broke the query; it proves the source ignored
-// part of the request.
+// part, ships or modules must carry its freshness window. A breach is a
+// *SourceContractError naming the first row that broke the query; it proves
+// the source ignored part of the request.
 func VerifyStations(q StationQuery, p StationPage) error {
-	if q.Market != nil {
-		if _, ok := q.MarketWindow(); !ok {
-			// Only Service sets the window, so this is a bug in the caller,
-			// not a breach by the source.
-			return fmt.Errorf("search: a query with a market part has no market window; did it come from Service?")
-		}
+	if q.needsWindow() && q.window.From.IsZero() {
+		// Only Service sets the window, so this is a bug in the caller, not
+		// a breach by the source.
+		return fmt.Errorf("search: a query with a market part, ships or modules has no freshness window; did it come from Service?")
 	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
@@ -80,9 +78,79 @@ func verifyStation(q StationQuery, s Station) string {
 		return "is orbital, and planetary was asked for"
 	}
 	if q.Market != nil {
-		return verifyMarket(q, s)
+		if why := verifyMarket(q, s); why != "" {
+			return why
+		}
+	}
+	if why := verifyShips(q, s); why != "" {
+		return why
+	}
+	return verifyModules(q, s)
+}
+
+// verifyShips returns why s's ship offers do not satisfy q's ships, or ""
+// when they do: s sells every ship asked for, offers no other, and its
+// shipyard data lies inside the window.
+func verifyShips(q StationQuery, s Station) string {
+	for _, want := range q.Ships {
+		if !slices.ContainsFunc(s.Ships, func(o ShipOffer) bool { return o.Name == want }) {
+			return fmt.Sprintf("does not sell the ship %s", want)
+		}
+	}
+	for _, o := range s.Ships {
+		if !slices.Contains(q.Ships, o.Name) {
+			return fmt.Sprintf("lists the ship %s, which the query did not ask for", o.Name)
+		}
+	}
+	if w, ok := q.ShipyardWindow(); ok && !w.Contains(s.ShipyardUpdatedAt) {
+		return outsideWindow("shipyard", s.ShipyardUpdatedAt, w)
 	}
 	return ""
+}
+
+// verifyModules returns why s's module offers do not satisfy q's module
+// filters, or "" when they do: for every filter one offer matches its name,
+// class and rating together, every offer matches some filter, and the
+// outfitting data lies inside the window.
+func verifyModules(q StationQuery, s Station) string {
+	for _, f := range q.Modules {
+		if !slices.ContainsFunc(s.Modules, f.Matches) {
+			return fmt.Sprintf("does not sell the module %s", describeFilter(f))
+		}
+	}
+	for _, o := range s.Modules {
+		if !slices.ContainsFunc(q.Modules, func(f ModuleFilter) bool { return f.Matches(o) }) {
+			return fmt.Sprintf("lists the module %s, which answers none of the query's filters", describeOffer(o))
+		}
+	}
+	if w, ok := q.OutfittingWindow(); ok && !w.Contains(s.OutfittingUpdatedAt) {
+		return outsideWindow("outfitting", s.OutfittingUpdatedAt, w)
+	}
+	return ""
+}
+
+// describeFilter writes f for an error, for example "Fuel Scoop, class 6,
+// rating A" or "Fuel Scoop, any class, any rating".
+func describeFilter(f ModuleFilter) string {
+	class, rating := "any class", "any rating"
+	if f.Class != nil {
+		class = fmt.Sprintf("class %d", *f.Class)
+	}
+	if f.Rating != "" {
+		rating = fmt.Sprintf("rating %s", f.Rating)
+	}
+	return fmt.Sprintf("%s, %s, %s", f.Name, class, rating)
+}
+
+// describeOffer writes o for an error, for example "Fuel Scoop, class 6,
+// rating A".
+func describeOffer(o ModuleOffer) string {
+	return fmt.Sprintf("%s, class %d, rating %s", o.Name, o.Class, o.Rating)
+}
+
+func outsideWindow(what string, t time.Time, w TimeWindow) string {
+	return fmt.Sprintf("%s data from %s is outside the window %s to %s",
+		what, t.UTC().Format(time.RFC3339), w.From.Format(time.RFC3339), w.To.Format(time.RFC3339))
 }
 
 // verifyMarket returns why s's market does not satisfy q's market part, or
@@ -100,8 +168,7 @@ func verifyMarket(q StationQuery, s Station) string {
 		return fmt.Sprintf("%s %d is below the minimum of %d", what, quantity, m.MinQuantity)
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
-		return fmt.Sprintf("market data from %s is outside the window %s to %s",
-			s.MarketUpdatedAt.UTC().Format(time.RFC3339), w.From.Format(time.RFC3339), w.To.Format(time.RFC3339))
+		return outsideWindow("market", s.MarketUpdatedAt, w)
 	}
 	return ""
 }

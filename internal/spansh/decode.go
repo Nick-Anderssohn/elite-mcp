@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -42,11 +43,17 @@ type stationRow struct {
 	TechnologyBroker  string       `json:"technology_broker"` // missing when the station has none
 	UpdatedAt         time.Time    `json:"updated_at"`
 	MarketUpdatedAt   time.Time    `json:"market_updated_at"` // missing when the station has no market data
+	// Missing when the station has no shipyard or no outfitting data.
+	ShipyardUpdatedAt   time.Time `json:"shipyard_updated_at"`
+	OutfittingUpdatedAt time.Time `json:"outfitting_updated_at"`
 
-	// Market is the station's whole market, one entry per commodity. It is
-	// read only for a search with a market part, so a search without one
-	// never fails on market data it does not use.
-	Market json.RawMessage `json:"market"`
+	// Market is the station's whole market, one entry per commodity, Ships
+	// its whole shipyard and Modules its whole outfitting, which can run to
+	// hundreds of entries. Each is read only for a search that asks about
+	// it, so a search never fails on data it does not use.
+	Market  json.RawMessage `json:"market"`
+	Ships   json.RawMessage `json:"ships"`
+	Modules json.RawMessage `json:"modules"`
 }
 
 type serviceRef struct {
@@ -64,12 +71,50 @@ type marketRow struct {
 	Demand    int    `json:"demand"`
 }
 
+// shipRow is one entry of a station's shipyard.
+type shipRow struct {
+	Name  string `json:"name"`
+	Price *int   `json:"price"`
+}
+
+// moduleRow is one entry of a station's outfitting. The class is a number.
+// About one entry in twenty has no price. Armour entries also name the ship
+// they fit, and weapon entries their mode; both are missing on any other
+// entry.
+type moduleRow struct {
+	Name       string `json:"name"`
+	Class      int    `json:"class"`
+	Rating     string `json:"rating"`
+	Price      *int   `json:"price"`
+	Ship       string `json:"ship"`
+	WeaponMode string `json:"weapon_mode"`
+}
+
+// selection is what a search asked for that decides which of a row's offers
+// are kept: the market offer for commodity, the shipyard's offers for ships,
+// and the outfitting's offers that answer one of modules. The names are
+// Spansh's own spellings. The zero value keeps no offer.
+type selection struct {
+	commodity string
+	ships     []string
+	modules   []search.ModuleFilter
+}
+
+// selectionOf returns the selection of q.
+func selectionOf(q search.StationQuery) selection {
+	s := selection{ships: q.Ships, modules: q.Modules}
+	if q.Market != nil {
+		s.commodity = q.Market.Commodity
+	}
+	return s
+}
+
 // decodeStations decodes a station search's answer into a page holding the
-// rows, Total and TotalIsCapped. commodity is the exact name the search's
-// market part asked for, or "" for a search without one: each row's Market
-// is its offer for that commodity alone. An answer that does not decode is
-// a *search.SourceContractError.
-func decodeStations(data []byte, commodity string) (search.StationPage, error) {
+// rows, Total and TotalIsCapped. sel says which offers each row keeps: its
+// Market is its offer for sel's commodity alone, its Ships its offers for
+// sel's ships, and its Modules its offers that answer one of sel's module
+// filters. An answer that does not decode is a *search.SourceContractError.
+func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 	var resp stationsResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.StationPage{}, contractError("the station search answer does not decode", err)
@@ -80,22 +125,30 @@ func decodeStations(data []byte, commodity string) (search.StationPage, error) {
 		Stations:      make([]search.Station, 0, len(resp.Results)),
 	}
 	for i, r := range resp.Results {
-		s, err := r.station(commodity)
+		s, part, err := r.station(sel)
 		if err != nil {
-			return search.StationPage{}, contractError(fmt.Sprintf("the market of row %d does not decode", i), err)
+			return search.StationPage{}, contractError(fmt.Sprintf("the %s of row %d does not decode", part, i), err)
 		}
 		page.Stations = append(page.Stations, s)
 	}
 	return page, nil
 }
 
-// station converts a row into the domain's Station, with its offer for
-// commodity when commodity is not "". A service, trader or broker the
-// domain does not know is dropped.
-func (r stationRow) station(commodity string) (search.Station, error) {
-	offer, err := r.offer(commodity)
+// station converts a row into the domain's Station, with the offers sel
+// keeps. A service, trader or broker the domain does not know is dropped.
+// When a part of the row does not decode, part names it.
+func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
+	offer, err := r.offer(sel.commodity)
 	if err != nil {
-		return search.Station{}, err
+		return search.Station{}, "market", err
+	}
+	ships, err := r.shipOffers(sel.ships)
+	if err != nil {
+		return search.Station{}, "shipyard", err
+	}
+	modules, err := r.moduleOffers(sel.modules)
+	if err != nil {
+		return search.Station{}, "outfitting", err
 	}
 	var services []search.StationService
 	for _, s := range r.Services {
@@ -119,7 +172,12 @@ func (r stationRow) station(commodity string) (search.Station, error) {
 		UpdatedAt:       r.UpdatedAt,
 		Market:          offer,
 		MarketUpdatedAt: r.MarketUpdatedAt,
-	}, nil
+
+		Ships:               ships,
+		ShipyardUpdatedAt:   r.ShipyardUpdatedAt,
+		Modules:             modules,
+		OutfittingUpdatedAt: r.OutfittingUpdatedAt,
+	}, "", nil
 }
 
 // offer returns the row's market entry for commodity, or nil when commodity
@@ -147,45 +205,119 @@ func (r stationRow) offer(commodity string) (*search.MarketOffer, error) {
 	return nil, nil
 }
 
-// simpleList is a value list with one value per record, such as type:
-// {"min_max": {...}, "values": [...]}.
-type simpleList struct {
-	Values []string `json:"values"`
+// shipOffers returns the row's shipyard entries for the ships asked for, in
+// the shipyard's order, or nil when none was asked for or none is sold. An
+// entry without a price is an offer with no price.
+func (r stationRow) shipOffers(ships []string) ([]search.ShipOffer, error) {
+	if len(ships) == 0 || len(r.Ships) == 0 {
+		return nil, nil
+	}
+	var entries []shipRow
+	if err := json.Unmarshal(r.Ships, &entries); err != nil {
+		return nil, err
+	}
+	var offers []search.ShipOffer
+	for _, e := range entries {
+		if slices.Contains(ships, e.Name) {
+			offers = append(offers, search.ShipOffer{Name: e.Name, Price: e.Price})
+		}
+	}
+	return offers, nil
 }
 
-// namedList is a value list of a combined field whose entries have a name,
-// such as services: {"min_max": {...}, "values": {"name": [...]}}.
-type namedList struct {
-	Values struct {
-		Name []string `json:"name"`
-	} `json:"values"`
+// moduleOffers returns the row's outfitting entries that answer one of
+// filters, as search.ModuleFilter.Matches decides, in the outfitting's
+// order, or nil when no filter was given or no entry answers. An entry whose
+// rating the domain does not know answers nothing. An entry without a price
+// is an offer with no price.
+func (r stationRow) moduleOffers(filters []search.ModuleFilter) ([]search.ModuleOffer, error) {
+	if len(filters) == 0 || len(r.Modules) == 0 {
+		return nil, nil
+	}
+	var entries []moduleRow
+	if err := json.Unmarshal(r.Modules, &entries); err != nil {
+		return nil, err
+	}
+	var offers []search.ModuleOffer
+	for _, e := range entries {
+		rating, ok := ratingsByName[e.Rating]
+		if !ok {
+			continue
+		}
+		o := search.ModuleOffer{Name: e.Name, Class: e.Class, Rating: rating, Price: e.Price, Ship: e.Ship, Mount: e.WeaponMode}
+		if slices.ContainsFunc(filters, func(f search.ModuleFilter) bool { return f.Matches(o) }) {
+			offers = append(offers, o)
+		}
+	}
+	return offers, nil
 }
 
-// decodeValueList decodes a value list. named says which of the two shapes
-// the field's list has. A list that does not decode, or that holds no
-// values, is a *search.SourceContractError. Spansh's lists for the fields
-// this package reads are never empty, so an empty one is a broken answer,
-// such as {"error": "..."} sent with status 200; failing it keeps it out of
-// the cache, and the next call fetches the list again.
-func decodeValueList(data []byte, named bool) ([]string, error) {
+// valueListAnswer is the answer to a value list request. Its values are a
+// list in a simple list, such as type's: {"min_max": {...}, "values": [...]};
+// and an object of lists in a combined one, such as the modules list:
+// {"min_max": {...}, "values": {"name": [...], "class": [...], ...}}.
+type valueListAnswer struct {
+	Values json.RawMessage `json:"values"`
+}
+
+// decodeValueList decodes the values of field from a value list answer, as
+// text: a list of numbers, such as the module classes, is written in
+// decimal. An answer that does not decode in field's shape, or that holds no
+// values for it, is a *search.SourceContractError. Spansh's lists for the
+// fields this package reads are never empty, so an empty one is a broken
+// answer, such as {"error": "..."} sent with status 200.
+func decodeValueList(data []byte, field listField) ([]string, error) {
+	var answer valueListAnswer
+	if err := json.Unmarshal(data, &answer); err != nil {
+		return nil, contractError("a value list does not decode", err)
+	}
+	raw := answer.Values
+	if field.key != "" && !isNull(raw) {
+		var combined map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &combined); err != nil {
+			return nil, contractError("a value list does not decode", err)
+		}
+		raw = combined[field.key]
+	}
+	if isNull(raw) {
+		return nil, contractError(fmt.Sprintf("the %s value list has no values", field), nil)
+	}
 	var values []string
-	if named {
-		var l namedList
-		if err := json.Unmarshal(data, &l); err != nil {
-			return nil, contractError("a value list does not decode", err)
+	if field.numbers {
+		var numbers []int
+		if err := json.Unmarshal(raw, &numbers); err != nil {
+			return nil, contractError(fmt.Sprintf("the %s value list does not decode", field), err)
 		}
-		values = l.Values.Name
-	} else {
-		var l simpleList
-		if err := json.Unmarshal(data, &l); err != nil {
-			return nil, contractError("a value list does not decode", err)
+		for _, n := range numbers {
+			values = append(values, strconv.Itoa(n))
 		}
-		values = l.Values
+	} else if err := json.Unmarshal(raw, &values); err != nil {
+		return nil, contractError(fmt.Sprintf("the %s value list does not decode", field), err)
 	}
 	if len(values) == 0 {
-		return nil, contractError("a value list has no values", nil)
+		return nil, contractError(fmt.Sprintf("the %s value list has no values", field), nil)
 	}
 	return values, nil
+}
+
+// decodeValueLists decodes, from one value list answer, the values of each
+// of fields. Any of them failing fails the whole answer, so a list that is
+// kept is whole.
+func decodeValueLists(data []byte, fields []listField) (map[listField][]string, error) {
+	lists := make(map[listField][]string, len(fields))
+	for _, f := range fields {
+		values, err := decodeValueList(data, f)
+		if err != nil {
+			return nil, err
+		}
+		lists[f] = values
+	}
+	return lists, nil
+}
+
+// isNull reports whether raw is missing or JSON null.
+func isNull(raw json.RawMessage) bool {
+	return len(raw) == 0 || string(raw) == "null"
 }
 
 // systemsResponse is the answer to a system name lookup.

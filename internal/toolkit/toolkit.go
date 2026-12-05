@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -25,7 +26,10 @@ import (
 const ResultBudgetChars = 40000
 
 // Def describes one tool. Props refine the schema inferred from the tool's
-// input type; each key is a JSON property name of that type.
+// input type. A key is a JSON property name of that type, or, for a property
+// that is a list of objects, that name, a dot and the JSON name of a
+// property of its items: "modules.rating" refines the rating of every item
+// of modules.
 type Def struct {
 	Name        string
 	Description string
@@ -39,6 +43,7 @@ type Prop struct {
 	Min          *float64 // the value must be this or more
 	ExclusiveMin *float64 // the value must be more than this; for "a number above 0"
 	Max          *float64
+	MaxItems     *int // the most items a list property may hold
 	Default      any
 }
 
@@ -124,19 +129,47 @@ func inputSchema[In any](props map[string]Prop) (*jsonschema.Schema, error) {
 	if s.Type != "object" {
 		return nil, fmt.Errorf("input type must be a struct, so that its schema is an object; it is %v", kinds(s))
 	}
-	for _, name := range slices.Sorted(maps.Keys(props)) {
-		ps, ok := s.Properties[name]
-		if !ok {
-			return nil, fmt.Errorf("Props key %q is not a property of the input type", name)
+	for _, key := range slices.Sorted(maps.Keys(props)) {
+		ps, err := propertyAt(s, key)
+		if err != nil {
+			return nil, err
 		}
-		if err := refine(ps, props[name]); err != nil {
-			return nil, fmt.Errorf("property %q: %w", name, err)
+		if err := refine(ps, props[key]); err != nil {
+			return nil, fmt.Errorf("property %q: %w", key, err)
 		}
 	}
 	if _, err := s.Resolve(&jsonschema.ResolveOptions{ValidateDefaults: true}); err != nil {
 		return nil, fmt.Errorf("input schema: %w", err)
 	}
 	return s, nil
+}
+
+// propertyAt returns the schema of the property a Props key names in s, the
+// input schema: a property of s, or, for a key "list.name", the property
+// name of the items of s's list of objects list. Every item of a list shares
+// one schema, so refining it refines every item. A key that names nothing is
+// an error.
+func propertyAt(s *jsonschema.Schema, key string) (*jsonschema.Schema, error) {
+	list, name, nested := strings.Cut(key, ".")
+	if !nested {
+		ps, ok := s.Properties[key]
+		if !ok {
+			return nil, fmt.Errorf("Props key %q is not a property of the input type", key)
+		}
+		return ps, nil
+	}
+	ls, ok := s.Properties[list]
+	if !ok {
+		return nil, fmt.Errorf("Props key %q: %q is not a property of the input type", key, list)
+	}
+	if !hasKind(ls, "array") || ls.Items == nil || !hasKind(ls.Items, "object") {
+		return nil, fmt.Errorf("Props key %q: %q is not a list of objects; it is %v", key, list, kinds(ls))
+	}
+	ps, ok := ls.Items.Properties[name]
+	if !ok {
+		return nil, fmt.Errorf("Props key %q: %q is not a property of the items of %q", key, name, list)
+	}
+	return ps, nil
 }
 
 // refine applies one Prop to the schema of one property.
@@ -174,6 +207,15 @@ func refine(s *jsonschema.Schema, p Prop) error {
 		if p.Max != nil {
 			s.Maximum = p.Max
 		}
+	}
+	if p.MaxItems != nil {
+		if !hasKind(s, "array") {
+			return fmt.Errorf("MaxItems needs a list property; this is %v", kinds(s))
+		}
+		if *p.MaxItems < 0 {
+			return fmt.Errorf("MaxItems is %d, below 0", *p.MaxItems)
+		}
+		s.MaxItems = p.MaxItems
 	}
 	if p.Default != nil {
 		b, err := json.Marshal(p.Default)

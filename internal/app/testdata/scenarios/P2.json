@@ -1,0 +1,70 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Deciat",
+  "stations": [
+    {
+      "arrival_ls": 62,
+      "distance_ly": 0,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "Garay Terminal",
+      "outfitting_age_days": 0,
+      "outfitting_updated_at": "2026-12-05T00:37:09Z",
+      "planetary": false,
+      "system": "Deciat",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 690,
+      "distance_ly": 5.97,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "Stronghold Carrier",
+      "outfitting_age_days": 1,
+      "outfitting_updated_at": "2026-12-03T10:49:23Z",
+      "planetary": true,
+      "system": "Xinca",
+      "type": "Planetary Outpost"
+    },
+    {
+      "arrival_ls": 79,
+      "distance_ly": 6.98,
+      "kind": "station",
+      "largest_pad": "medium",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "White Station",
+      "outfitting_age_days": 2,
+      "outfitting_updated_at": "2026-12-02T17:37:52Z",
+      "planetary": false,
+      "system": "Djiwal",
+      "type": "Outpost"
+    }
+  ],
+  "total": 10000,
+  "total_is_capped": true
+}

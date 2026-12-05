@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,28 +36,64 @@ const (
 	stationSearchPath = "/api/stations/search"        // POST
 )
 
-// listField is a station field whose value list this package checks values
-// against before it writes them into a request.
+// listField is one list of values Spansh keeps for a station field, which
+// this package checks values against before it writes them into a request.
+// The list is fetched from fieldValuesPath+name. A simple list holds its
+// values as {"values": [...]}. A combined list holds one list per key, as
+// {"values": {"name": [...], "class": [...]}}, and key says which of them
+// this is.
 type listField struct {
-	name  string // the field, as in the value list's path and in a filter
-	named bool   // the list has the combined shape, with its values under "name"
+	name    string // the field, as in the value list's path and in a filter
+	key     string // in a combined list, the key of these values; "" for a simple list
+	numbers bool   // the values are whole numbers, kept as their decimal text
 }
 
-// The station fields whose value lists a station search needs.
+// The value lists a station search needs.
 var (
 	fieldType             = listField{name: "type"}
-	fieldServices         = listField{name: "services", named: true}
+	fieldServices         = listField{name: "services", key: "name"}
 	fieldMaterialTrader   = listField{name: "material_trader"}
 	fieldTechnologyBroker = listField{name: "technology_broker"}
-	fieldMarket           = listField{name: "market"} // the commodity names
+	fieldMarket           = listField{name: "market"}               // the commodity names
+	fieldShips            = listField{name: "ships", key: "name"}   // the ship names
+	fieldModules          = listField{name: "modules", key: "name"} // the module names
+	fieldModuleClass      = listField{name: "modules", key: "class", numbers: true}
+	fieldModuleRating     = listField{name: "modules", key: "rating"}
 )
+
+// listFields is every value list this package reads. The lists that share a
+// path come from one answer, fetched once.
+var listFields = []listField{
+	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
+	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
+}
+
+// fieldsAt returns the value lists of listFields fetched from path.
+func fieldsAt(path string) []listField {
+	var out []listField
+	for _, f := range listFields {
+		if f.name == path {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// String names the list in an error: the field, and the key of a combined
+// list's values other than its names.
+func (f listField) String() string {
+	if f.key == "" || f.key == "name" {
+		return f.name
+	}
+	return f.name + " " + f.key
+}
 
 // Client is the Spansh adapter. It is safe for concurrent use.
 type Client struct {
 	http    *upstream.Client
 	base    string
-	lists   memo[[]string]        // value lists, by field
-	systems memo[[]search.System] // system lookups, by the name given
+	lists   memo[map[listField][]string] // value lists, by path
+	systems memo[[]search.System]        // system lookups, by the name given
 }
 
 var _ search.Source = (*Client)(nil)
@@ -114,11 +151,7 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	if err := c.http.PostJSON(ctx, c.base+stationSearchPath, body, &raw); err != nil {
 		return search.StationPage{}, failure("the station search", err)
 	}
-	commodity := ""
-	if q.Market != nil {
-		commodity = q.Market.Commodity
-	}
-	return decodeStations(raw, commodity)
+	return decodeStations(raw, selectionOf(q))
 }
 
 // stationSearch builds the request for q. This is the one place the filter
@@ -179,6 +212,16 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		}
 		choice.side, commodity = q.Market.Side, q.Market.Commodity
 	}
+	if len(q.Ships) > 0 {
+		if f.Ships, f.ShipyardUpdatedAt, err = c.shipFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+	}
+	if len(q.Modules) > 0 {
+		if f.Modules, f.OutfittingUpdatedAt, err = c.moduleFilters(ctx, q); err != nil {
+			return stationSearch{}, err
+		}
+	}
 	rule, ok := sortRules[choice]
 	if !ok {
 		return stationSearch{}, fmt.Errorf("spansh: no mapping for the sort %q with the side %q; was the query normalised?", choice.sort, choice.side)
@@ -211,15 +254,87 @@ func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]ma
 	if m.MinQuantity < 1 {
 		return nil, nil, fmt.Errorf("spansh: a minimum quantity of %d would admit stations with none; was the query normalised?", m.MinQuantity)
 	}
-	names, err := c.list(ctx, fieldMarket)
-	if err != nil {
+	if err := c.resolved(ctx, fieldMarket, m.Commodity); err != nil {
 		return nil, nil, err
 	}
-	if !slices.Contains(names, m.Commodity) {
-		return nil, nil, fmt.Errorf("spansh: %q is not in Spansh's market list; was the commodity resolved through Names?", m.Commodity)
+	return tradesAtLeast(m.Commodity, field, m.MinQuantity), updatedWithin(window), nil
+}
+
+// shipFilters builds the ships filter and the shipyard freshness filter of
+// q, which asks for ships: one entry per ship, so a station must sell every
+// one. As with a market search, a query without its window, or with a ship
+// name not in Spansh's own spelling, is the caller's bug and is refused.
+func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]namedEntry, *rangeFilter[rangeTime], error) {
+	window, ok := q.ShipyardWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the query for the ships %q has no shipyard window; did it come from search.Service?", q.Ships)
 	}
+	if err := c.resolved(ctx, fieldShips, q.Ships...); err != nil {
+		return nil, nil, err
+	}
+	return eachRequired(q.Ships...), updatedWithin(window), nil
+}
+
+// moduleFilters builds the modules filter and the outfitting freshness
+// filter of q, which asks for modules: one entry per module filter, so a
+// station must sell a module answering every one, with the class and the
+// rating inside the entry so that both must match the same module. A class
+// or a rating Spansh's list does not hold is a *search.SourceContractError,
+// as for any mapped value. A query without its window, or with a module name
+// not in Spansh's own spelling, is the caller's bug and is refused.
+func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]moduleEntry, *rangeFilter[rangeTime], error) {
+	window, ok := q.OutfittingWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the query for modules has no outfitting window; did it come from search.Service?")
+	}
+	entries := make([]moduleEntry, 0, len(q.Modules))
+	for _, m := range q.Modules {
+		if err := c.resolved(ctx, fieldModules, m.Name); err != nil {
+			return nil, nil, err
+		}
+		if m.Class != nil {
+			classes, err := c.list(ctx, fieldModuleClass)
+			if err != nil {
+				return nil, nil, err
+			}
+			if class := strconv.Itoa(*m.Class); !slices.Contains(classes, class) {
+				return nil, nil, missingValue(fieldModuleClass, class)
+			}
+		}
+		rating := ""
+		if m.Rating != "" {
+			names, err := mapped(ctx, c, fieldModuleRating, []search.ModuleRating{m.Rating}, ratingNames)
+			if err != nil {
+				return nil, nil, err
+			}
+			rating = names[0]
+		}
+		entries = append(entries, sellsModule(m.Name, m.Class, rating))
+	}
+	return entries, updatedWithin(window), nil
+}
+
+// resolved checks that each of names, an open name the service resolved, is
+// in Spansh's list for field. One that is not did not come through Names:
+// the caller's bug, so not a contract error.
+func (c *Client) resolved(ctx context.Context, field listField, names ...string) error {
+	list, err := c.list(ctx, field)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if !slices.Contains(list, name) {
+			return fmt.Errorf("spansh: %q is not in Spansh's %s list; was it resolved through Names?", name, field)
+		}
+	}
+	return nil
+}
+
+// updatedWithin builds the freshness filter for window: the range of update
+// times it allows.
+func updatedWithin(window search.TimeWindow) *rangeFilter[rangeTime] {
 	from, to := wholeSeconds(window)
-	return tradesAtLeast(m.Commodity, field, m.MinQuantity), between(from, to), nil
+	return between(from, to)
 }
 
 // wholeSeconds returns w's ends as range bounds on whole seconds, each moved
@@ -265,7 +380,7 @@ func mapped[T comparable](ctx context.Context, c *Client, field listField, value
 	for _, v := range values {
 		name, ok := names[v]
 		if !ok {
-			return nil, fmt.Errorf("spansh: no mapping for the %s value %v; was the query normalised?", field.name, v)
+			return nil, fmt.Errorf("spansh: no mapping for the %s value %v; was the query normalised?", field, v)
 		}
 		if !slices.Contains(list, name) {
 			return nil, missingValue(field, name)
@@ -278,20 +393,27 @@ func mapped[T comparable](ctx context.Context, c *Client, field listField, value
 // missingValue reports that a mapped string is not in Spansh's list for its
 // field: the mapping is out of date.
 func missingValue(field listField, value string) error {
-	return contractError(fmt.Sprintf("%q is not in Spansh's %s list", value, field.name), nil)
+	return contractError(fmt.Sprintf("%q is not in Spansh's %s list", value, field), nil)
 }
 
-// list returns Spansh's value list for field, fetching it on first use.
+// list returns Spansh's value list for field, fetching it on first use. One
+// fetch of a path decodes every list of listFields at that path, so the
+// module names, classes and ratings come from one request, and a broken
+// answer for any of them is not kept.
 func (c *Client) list(ctx context.Context, field listField) ([]string, error) {
-	values, err := c.lists.get(ctx, field.name, func(ctx context.Context) ([]string, error) {
+	lists, err := c.lists.get(ctx, field.name, func(ctx context.Context) (map[listField][]string, error) {
 		var raw json.RawMessage
 		if err := c.http.GetJSON(ctx, c.base+fieldValuesPath+field.name, &raw); err != nil {
 			return nil, err
 		}
-		return decodeValueList(raw, field.named)
+		return decodeValueLists(raw, fieldsAt(field.name))
 	})
 	if err != nil {
 		return nil, failure("the "+field.name+" value list", err)
+	}
+	values, ok := lists[field]
+	if !ok {
+		return nil, fmt.Errorf("spansh: the value list %+v is not in listFields", field)
 	}
 	return values, nil
 }

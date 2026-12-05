@@ -15,7 +15,9 @@ import (
 // stations, their schema refinements, their mapping to the domain query and
 // to error wording, the part of a row that describes the station, and the
 // page envelope of an answer. Each tool embeds these, so a shared argument
-// means the same and is built by the same code in every tool.
+// means the same and is built by the same code in every tool. The
+// settlements switch is shared too, but only by the tools whose data
+// settlements can have.
 
 // stationArgs are the arguments every station tool takes. A zero value means
 // "no limit" or "the default": the domain applies every default when it
@@ -28,7 +30,6 @@ type stationArgs struct {
 	MaxArrivalLS         float64                `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the station from the arrival star, in light seconds. No limit when absent."`
 	Location             search.StationLocation `json:"location,omitempty" jsonschema:"In space (orbital), on a planet's surface (planetary), or either (any)."`
 	IncludeFleetCarriers bool                   `json:"include_fleet_carriers,omitempty" jsonschema:"Include fleet carriers, which are owned by players and move."`
-	IncludeSettlements   bool                   `json:"include_settlements,omitempty" jsonschema:"Include Odyssey on-foot settlements."`
 	Limit                int                    `json:"limit,omitempty" jsonschema:"Most rows on one page."`
 	Page                 int                    `json:"page,omitempty" jsonschema:"Which page of results, from 0."`
 }
@@ -51,6 +52,7 @@ var (
 	floorAboveZero = 0.0 // an exclusive floor: a distance above 0
 	floorLimit     = 1.0
 	floorPage      = 0.0
+	floorAgeDays   = 1.0 // max_age_days: Normalize reads 0 as the default
 )
 
 // stationArgProps returns the schema refinements of stationArgs. Every enum
@@ -63,16 +65,18 @@ func stationArgProps() map[string]toolkit.Prop {
 		"max_arrival_ls":         {ExclusiveMin: &floorAboveZero},
 		"location":               {Enum: strs(search.AllStationLocations()), Default: string(search.LocationAny)},
 		"include_fleet_carriers": {Default: zero.IncludeFleetCarriers},
-		"include_settlements":    {Default: zero.IncludeSettlements},
 		"limit":                  {Min: &floorLimit, Max: &maxLimit, Default: search.DefaultLimit},
 		"page":                   {Min: &floorPage, Default: zero.Page},
 	}
 }
 
-// with returns a new map holding the entries of base and then of extra.
-func with[V any](base, extra map[string]V) map[string]V {
-	out := maps.Clone(base)
-	maps.Copy(out, extra)
+// with returns a new map holding the entries of each of ms in turn; a later
+// map's entry replaces an earlier one's.
+func with[V any](ms ...map[string]V) map[string]V {
+	out := map[string]V{}
+	for _, m := range ms {
+		maps.Copy(out, m)
+	}
 	return out
 }
 
@@ -86,7 +90,6 @@ func (a stationArgs) query() search.StationQuery {
 		MaxArrivalLS:         a.MaxArrivalLS,
 		Location:             a.Location,
 		IncludeFleetCarriers: a.IncludeFleetCarriers,
-		IncludeSettlements:   a.IncludeSettlements,
 		Limit:                a.Limit,
 		Page:                 a.Page,
 	}
@@ -113,10 +116,37 @@ func (a stationArgs) widen(own ...string) []string {
 	if !a.IncludeFleetCarriers {
 		widen = append(widen, "set include_fleet_carriers to true, though carriers move")
 	}
-	if !a.IncludeSettlements {
-		widen = append(widen, "set include_settlements to true")
-	}
 	return widen
+}
+
+// settlementArg is the switch that adds Odyssey on-foot settlements to a
+// search. It is apart from stationArgs because only a tool whose data
+// settlements can have takes it: they have markets, but no shipyard or
+// outfitting. A tool that embeds it embeds stationArgs too.
+type settlementArg struct {
+	IncludeSettlements bool `json:"include_settlements,omitempty" jsonschema:"Include Odyssey on-foot settlements."`
+}
+
+// settlementArgProps returns the schema refinement of settlementArg. The
+// default comes from package search.
+func settlementArgProps() map[string]toolkit.Prop {
+	return map[string]toolkit.Prop{
+		"include_settlements": {Default: search.StationQuery{}.IncludeSettlements},
+	}
+}
+
+// apply sets the switch in q.
+func (a settlementArg) apply(q *search.StationQuery) {
+	q.IncludeSettlements = a.IncludeSettlements
+}
+
+// widen returns what to change in the switch to widen a search that found
+// nothing. It comes after stationArgs.widen's suggestions.
+func (a settlementArg) widen() []string {
+	if a.IncludeSettlements {
+		return nil
+	}
+	return []string{"set include_settlements to true"}
 }
 
 // stationBase is the part of a row that describes the station itself. It
@@ -204,6 +234,12 @@ func emptyHint(p search.StationPage, widen []string) string {
 // clock that runs behind the source's can give, is 0 hours old.
 func ageHours(updated, now time.Time) int64 {
 	return max(0, int64(now.Sub(updated)/time.Hour))
+}
+
+// ageDays is the whole days from updated to now. A time after now is 0 days
+// old.
+func ageDays(updated, now time.Time) int64 {
+	return max(0, int64(now.Sub(updated)/(24*time.Hour)))
 }
 
 // timestamp writes t as an answer does: in UTC, RFC 3339.

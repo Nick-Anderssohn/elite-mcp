@@ -1,0 +1,88 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 4583,
+      "distance_ly": 4.38,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 6,
+          "name": "Fuel Scoop",
+          "price_cr": 28763610,
+          "rating": "A"
+        },
+        {
+          "class": 5,
+          "name": "Life Support",
+          "price_cr": 79444,
+          "rating": "D"
+        }
+      ],
+      "name": "Stronghold Carrier",
+      "outfitting_age_days": 0,
+      "outfitting_updated_at": "2026-12-04T23:30:09Z",
+      "planetary": true,
+      "system": "Alpha Centauri",
+      "type": "Planetary Outpost"
+    },
+    {
+      "arrival_ls": 956,
+      "distance_ly": 8.59,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 6,
+          "name": "Fuel Scoop",
+          "price_cr": 24449068,
+          "rating": "A"
+        },
+        {
+          "class": 5,
+          "name": "Life Support",
+          "price_cr": 67527,
+          "rating": "D"
+        }
+      ],
+      "name": "Stronghold Carrier",
+      "outfitting_age_days": 0,
+      "outfitting_updated_at": "2026-12-04T12:23:11Z",
+      "planetary": true,
+      "system": "Sirius",
+      "type": "Planetary Outpost"
+    },
+    {
+      "arrival_ls": 691,
+      "distance_ly": 9.88,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 6,
+          "name": "Fuel Scoop",
+          "price_cr": 28763610,
+          "rating": "A"
+        },
+        {
+          "class": 5,
+          "name": "Life Support",
+          "price_cr": 79444,
+          "rating": "D"
+        }
+      ],
+      "name": "Orunmilla",
+      "outfitting_age_days": 0,
+      "outfitting_updated_at": "2026-12-04T21:45:46Z",
+      "planetary": false,
+      "system": "Duamta",
+      "type": "Mega ship"
+    }
+  ],
+  "total": 10000,
+  "total_is_capped": true
+}

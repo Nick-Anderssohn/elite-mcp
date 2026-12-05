@@ -188,6 +188,7 @@ type schemaView struct {
 	Minimum          *float64              `json:"minimum"`
 	ExclusiveMinimum *float64              `json:"exclusiveMinimum"`
 	Maximum          *float64              `json:"maximum"`
+	MaxItems         *int                  `json:"maxItems"`
 	Default          any                   `json:"default"`
 	Required         []string              `json:"required"`
 	Properties       map[string]schemaView `json:"properties"`

@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T02:16:32Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 02:16 UTC on 2026-12-05, by sending the requests the program builds for scenario P3 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the module list (responses/modules.json) and the station type list are whole; the station search keeps its first three rows, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy, market_updated_at, has_shipyard, has_outfitting). Each row's market and shipyard are removed, as a module search reads neither, and its outfitting, which ran to over a thousand entries, is cut to the Fuel Scoops of class 6 or rating A and the Life Supports of class 5 or rating D (the 6A and the 5D and their near misses), plus the first three entries, the first other entry with no price and the first weapon. No station name in these rows was chosen by a player. requests/stations.json is the body the program sent: its outfitting_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's outfitting data lies at least an hour inside the 30-day window cut from it (the default age limit): the oldest, 2026-12-04T12:23:11Z (outfitting_updated_at), is more than 29 days inside.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/modules",
+      "answers": [{"file": "responses/modules.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

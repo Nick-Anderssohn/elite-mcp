@@ -21,7 +21,14 @@ func decodeFile(t *testing.T, name string) search.StationPage {
 // search whose market part asked for commodity.
 func decodeMarketFile(t *testing.T, name, commodity string) search.StationPage {
 	t.Helper()
-	page, err := decodeStations(readFile(t, "responses/stations/"+name), commodity)
+	return decodeSelected(t, name, selection{commodity: commodity})
+}
+
+// decodeSelected decodes a recorded station search answer, keeping the
+// offers sel asks for.
+func decodeSelected(t *testing.T, name string, sel selection) search.StationPage {
+	t.Helper()
+	page, err := decodeStations(readFile(t, "responses/stations/"+name), sel)
 	if err != nil {
 		t.Fatalf("decoding %s: %v", name, err)
 	}
@@ -145,9 +152,9 @@ func TestDecodeStations(t *testing.T) {
 	})
 	t.Run("EveryRecordedAnswer", func(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
-			for _, commodity := range seedCommodities {
-				if _, err := decodeStations(s.data, commodity); err != nil {
-					t.Errorf("%s for %q: %v", s.name, commodity, err)
+			for _, sel := range seedSelections {
+				if _, err := decodeStations(s.data, sel.selection()); err != nil {
+					t.Errorf("%s for %+v: %v", s.name, sel, err)
 				}
 			}
 		}
@@ -158,7 +165,7 @@ func TestDecodeStations(t *testing.T) {
 			`{"results":[{"updated_at":"yesterday"}]}`, `{"results":[{"market_updated_at":"yesterday"}]}`,
 			`{"results":[{"market":{}}]}`, `{"results":[{"market":[{"commodity":"Tritium","supply":"lots"}]}]}`,
 		} {
-			_, err := decodeStations([]byte(data), "Tritium")
+			_, err := decodeStations([]byte(data), selection{commodity: "Tritium"})
 			ce := asContract(t, err)
 			if ce.Source != sourceName {
 				t.Errorf("%s: source = %q", data, ce.Source)
@@ -173,7 +180,7 @@ func TestDecodeStations(t *testing.T) {
 				{"commodity":"Tritium","buy_price":1,"sell_price":1,"supply":1,"demand":1}]},
 			{"name":"B","market":[{"commodity":"Gold","buy_price":0,"sell_price":61000,"supply":0,"demand":5000}]},
 			{"name":"C"}]}`)
-		page, err := decodeStations(data, "Tritium")
+		page, err := decodeStations(data, selection{commodity: "Tritium"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,7 +200,7 @@ func TestDecodeStations(t *testing.T) {
 	t.Run("MarketReadOnlyWhenAsked", func(t *testing.T) {
 		// A search without a market part never fails on market data it
 		// does not use.
-		page, err := decodeStations([]byte(`{"count":1,"results":[{"name":"A","market":{}}]}`), "")
+		page, err := decodeStations([]byte(`{"count":1,"results":[{"name":"A","market":{}}]}`), selection{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,30 +234,32 @@ func TestDecodeValueLists(t *testing.T) {
 	if !slices.Contains(services, "Interstellar Factors Contact") {
 		t.Errorf("services list = %q", services)
 	}
-	if _, err := decodeValueList([]byte(`{"values":{"name":[]}}`), false); err == nil {
+	if _, err := decodeValueList([]byte(`{"values":{"name":[]}}`), fieldType); err == nil {
 		t.Error("a combined list read as a simple one decoded")
 	}
-	if _, err := decodeValueList([]byte(`{"values":["Raw"]}`), true); err == nil {
+	if _, err := decodeValueList([]byte(`{"values":["Raw"]}`), fieldServices); err == nil {
 		t.Error("a simple list read as a combined one decoded")
 	}
 	// A list with no values is a broken answer, in either shape.
 	for _, c := range []struct {
 		data  string
-		named bool
+		field listField
 	}{
-		{`{}`, false},
-		{`{}`, true},
-		{`{"error":"Service unavailable"}`, false},
-		{`{"error":"Service unavailable"}`, true},
-		{`{"values":null}`, false},
-		{`{"values":[]}`, false},
-		{`{"values":{}}`, true},
-		{`{"values":{"name":null}}`, true},
-		{`{"values":{"name":[]}}`, true},
+		{`{}`, fieldType},
+		{`{}`, fieldServices},
+		{`{"error":"Service unavailable"}`, fieldType},
+		{`{"error":"Service unavailable"}`, fieldServices},
+		{`{"values":null}`, fieldType},
+		{`{"values":[]}`, fieldType},
+		{`{"values":{}}`, fieldServices},
+		{`{"values":{"name":null}}`, fieldServices},
+		{`{"values":{"name":[]}}`, fieldServices},
+		{`{"values":{"name":["Fuel Scoop"]}}`, fieldModuleClass},
+		{`{"values":{"name":["Fuel Scoop"],"class":[]}}`, fieldModuleClass},
 	} {
-		list, err := decodeValueList([]byte(c.data), c.named)
+		list, err := decodeValueList([]byte(c.data), c.field)
 		if err == nil {
-			t.Errorf("%s (named %t) decoded to %q, want an error", c.data, c.named, list)
+			t.Errorf("%s (%s) decoded to %q, want an error", c.data, c.field, list)
 			continue
 		}
 		wantDetail(t, asContract(t, err), "no values")

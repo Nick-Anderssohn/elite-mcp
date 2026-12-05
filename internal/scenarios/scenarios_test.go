@@ -97,6 +97,15 @@ func TestChecks(t *testing.T) {
 	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
 	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
 	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
+	python := map[string]any{"name": "Python MkII", "price_cr": 67527360.0}
+	p1 := map[string]any{"name": "A", "ships": []any{python}, "shipyard_age_days": 30.0, "distance_ly": 0.0}
+	fsd := func(class float64, rating string) map[string]any {
+		return map[string]any{"name": "Frame Shift Drive", "class": class, "rating": rating, "price_cr": 5103953.0}
+	}
+	p2 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "outfitting_age_days": 30.0, "distance_ly": 5.97}
+	scoop := map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}
+	life := map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}
+	p3 := map[string]any{"name": "A", "modules": []any{scoop, life}, "largest_pad": "large", "distance_ly": 4.38}
 	// market returns a result whose own commodity is the one given; nil leaves it out.
 	market := func(commodity any, rows ...map[string]any) map[string]any {
 		r := result(rows...)
@@ -163,6 +172,31 @@ func TestChecks(t *testing.T) {
 		{"M3", "too_old", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": 25.0})), false},
 		{"M3", "no_age", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": nil})), false},
 		{"M3", "out_of_order", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 1.0})), false},
+
+		{"P1", "right", result(p1, row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python MkII"}}, "distance_ly": 4.0})), true},
+		{"P1", "empty", result(), true},
+		{"P1", "plain_python", result(row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python", "price_cr": 56978180.0}}})), false},
+		{"P1", "no_ships_list", result(row(p1, map[string]any{"ships": nil})), false},
+		{"P1", "ships_not_a_list", result(row(p1, map[string]any{"ships": "Python MkII"})), false},
+		{"P1", "ship_not_an_object", result(row(p1, map[string]any{"ships": []any{"Python MkII"}})), false},
+		{"P1", "too_old", result(row(p1, map[string]any{"shipyard_age_days": 31.0})), false},
+		{"P1", "no_age", result(row(p1, map[string]any{"shipyard_age_days": nil})), false},
+		{"P1", "out_of_order", result(row(p1, map[string]any{"distance_ly": 1.0}), p1), false},
+
+		{"P2", "right", result(p2, row(p2, map[string]any{"modules": []any{fsd(4, "A"), fsd(5, "A")}, "distance_ly": 6.98})), true},
+		{"P2", "other_class", result(row(p2, map[string]any{"modules": []any{fsd(6, "A")}})), false},
+		{"P2", "other_rating", result(row(p2, map[string]any{"modules": []any{fsd(5, "B")}})), false},
+		{"P2", "class_and_rating_on_different_offers", result(row(p2, map[string]any{"modules": []any{fsd(5, "B"), fsd(4, "A")}})), false},
+		{"P2", "other_module", result(row(p2, map[string]any{"modules": []any{map[string]any{"name": "Fuel Scoop", "class": 5.0, "rating": "A"}}})), false},
+		{"P2", "class_as_text", result(row(p2, map[string]any{"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": "5", "rating": "A"}}})), false},
+		{"P2", "too_old", result(row(p2, map[string]any{"outfitting_age_days": 31.0})), false},
+		{"P2", "out_of_order", result(row(p2, map[string]any{"distance_ly": 7.0}), p2), false},
+
+		{"P3", "right", result(p3, row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A", "price_cr": 1.0}}})), true},
+		{"P3", "no_life_support", result(row(p3, map[string]any{"modules": []any{scoop}})), false},
+		{"P3", "no_fuel_scoop", result(row(p3, map[string]any{"modules": []any{life}})), false},
+		{"P3", "scoop_of_other_rating", result(row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "B"}}})), false},
+		{"P3", "medium_pad", result(row(p3, map[string]any{"largest_pad": "medium"})), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

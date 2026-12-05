@@ -264,6 +264,33 @@ func TestIgnoredFilterEndToEnd(t *testing.T) {
 	})
 }
 
+// TestNeitherShipsNorModulesEndToEnd checks that a find_ships_and_modules
+// call that names no ship and no module is an error result naming both
+// properties, and that nothing is sent to Spansh: not the system lookup,
+// not a name list, not a search.
+func TestNeitherShipsNorModulesEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_ships_and_modules", map[string]any{
+			"reference_system": "Sol",
+			"large_pad_only":   true,
+		}))
+		for _, want := range []string{"no ship and no module", "ships", "modules", "call again"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %q: %s", want, text)
+			}
+		}
+		if n := srv.Requests(); n != 0 {
+			t.Errorf("%d requests reached Spansh, want none", n)
+		}
+		calls := logs.toolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
 // TestOutageEndToEnd checks that a Spansh that fails, or cannot be reached,
 // gives an error result that says to try again, and no rows.
 func TestOutageEndToEnd(t *testing.T) {
@@ -306,6 +333,28 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		}
 		return args
 	}
+	ships := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	module := func(fields map[string]any) []any {
+		m := map[string]any{"name": "Frame Shift Drive"}
+		for k, v := range fields {
+			m[k] = v
+		}
+		return []any{m}
+	}
+	tooMany := func(n int) []any {
+		out := make([]any, n)
+		for i := range out {
+			out[i] = map[string]any{"name": fmt.Sprintf("Module %d", i)}
+		}
+		return out
+	}
+	const shipsTool = "find_ships_and_modules"
 	cases := []struct {
 		name string
 		tool string // "" means find_stations
@@ -331,6 +380,18 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
 		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
 		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
+		{"ships_too_many", shipsTool, ships(map[string]any{"ships": []string{"Anaconda", "Python", "Cutter", "Corvette"}})},
+		{"ships_not_strings", shipsTool, ships(map[string]any{"ships": []any{5}})},
+		{"modules_too_many", shipsTool, ships(map[string]any{"modules": tooMany(search.MaxModules + 1)})},
+		{"module_without_name", shipsTool, ships(map[string]any{"modules": []any{map[string]any{"class": 5}}})},
+		{"module_class_above_max", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": search.MaxModuleClass + 1})})},
+		{"module_class_negative", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": -1})})},
+		{"module_class_fractional", shipsTool, ships(map[string]any{"modules": module(map[string]any{"class": 5.5})})},
+		{"module_unknown_rating", shipsTool, ships(map[string]any{"modules": module(map[string]any{"rating": "Z"})})},
+		{"module_unknown_property", shipsTool, ships(map[string]any{"modules": module(map[string]any{"mount": "fixed"})})},
+		{"ships_max_age_zero", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "max_age_days": 0})},
+		{"ships_include_settlements", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "include_settlements": true})},
+		{"ships_services", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "services": []string{"refuel"}})},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

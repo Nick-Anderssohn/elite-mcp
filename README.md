@@ -2,10 +2,11 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: first tools.** The server speaks MCP over stdio and offers two tools:
+**Status: first tools.** The server speaks MCP over stdio and offers three tools:
 
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
+- `find_ships_and_modules` searches Spansh for stations near a system whose shipyard sells given ships or whose outfitting sells given modules, with an optional class and rating for each module, filtered by distance and the age of the shipyard or outfitting data.
 
 The research and decisions so far are in [`docs/`](docs/).
 
@@ -24,7 +25,7 @@ A single Go program that Claude Desktop or Claude Code starts on the same PC as 
 
 1. Build it, from the root of the checkout: `go build -o bin/elite-mcp.exe ./cmd/elite-mcp`.
 2. Add it to Claude Code with its absolute path, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe`. For Claude Desktop, open Settings, Developer, Edit Config, add `"mcpServers": {"elite": {"command": "C:/path/to/elite-mcp/bin/elite-mcp.exe"}}`, then quit and restart Claude Desktop.
-3. Ask a question that names a system, such as "Where is the nearest raw material trader to Sol with a large landing pad?" or "Where is the cheapest Tritium near Sol with at least 1,000 in stock?". The server does not know where you are, so always name the system to search from.
+3. Ask a question that names a system, such as "Where is the nearest raw material trader to Sol with a large landing pad?", "Where is the cheapest Tritium near Sol with at least 1,000 in stock?" or "Where is the nearest 5A frame shift drive to Deciat?". The server does not know where you are, so always name the system to search from.
 
 ## Where to look
 

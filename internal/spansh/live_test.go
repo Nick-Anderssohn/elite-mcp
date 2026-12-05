@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,7 +23,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 21 calls,
+// and lookups it caches are fetched once. The suite makes about 30 calls,
 // and every search asks for a page of 3. Later cycles add their live tests
 // here and use liveClient, liveUserAgent and liveBaseURL rather than their
 // own.
@@ -207,6 +208,60 @@ func TestLiveMarketSearches(t *testing.T) {
 	}
 }
 
+// TestLiveShipAndModuleLists checks that Spansh's ship and module lists
+// hold the names the scenarios and the research rely on, spelt as the
+// research found them, and that the module lists hold every class the
+// domain allows and the ratings the searches use.
+func TestLiveShipAndModuleLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	check := func(field listField, want []string) {
+		t.Helper()
+		list, err := c.list(ctx, field)
+		if err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+		for _, s := range want {
+			if !slices.Contains(list, s) {
+				t.Errorf("%s: %q is not in Spansh's list %q", field, s, list)
+			}
+		}
+		t.Logf("%s: %d values", field, len(list))
+	}
+	check(fieldShips, []string{"Python MkII", "Python", "Anaconda"})
+	check(fieldModules, []string{"Frame Shift Drive", "Fuel Scoop", "Life Support"})
+	var classes []string
+	for class := search.MinModuleClass; class <= search.MaxModuleClass; class++ {
+		classes = append(classes, strconv.Itoa(class))
+	}
+	check(fieldModuleClass, classes)
+	check(fieldModuleRating, []string{ratingNames[search.RatingA], ratingNames[search.RatingD]})
+}
+
+// TestLiveShipAndModuleSearches runs each ship and module search of the
+// golden set against the real Spansh through search.Service, with the
+// default 30-day age limit: each must pass verification, the class and
+// rating of every module on one offer and the freshness window included,
+// and return at least one row.
+func TestLiveShipAndModuleSearches(t *testing.T) {
+	_, svc, ctx := liveClient(t)
+	for _, c := range shipModuleCases {
+		t.Run(c.name, func(t *testing.T) {
+			page, err := svc.Stations(ctx, c.query)
+			if err != nil {
+				t.Fatalf("Stations: %v", err)
+			}
+			if len(page.Stations) == 0 {
+				t.Fatal("no rows")
+			}
+			first := page.Stations[0]
+			t.Logf("%d of %d (capped %t); first %q in %s at %g ly: ships %s, modules %s (%d more), shipyard data from %s, outfitting data from %s",
+				len(page.Stations), page.Total, page.TotalIsCapped, first.Name, first.SystemName, first.DistanceLY,
+				offersText(first.Ships), offersText(first.Modules), first.ModulesOmitted,
+				first.ShipyardUpdatedAt.Format(time.RFC3339), first.OutfittingUpdatedAt.Format(time.RFC3339))
+		})
+	}
+}
+
 // TestLiveMalformedRequestIsCaught sends, raw, the Interstellar Factors
 // search with its services filter in the wrong shape. Spansh must either
 // refuse it or answer with rows that verification rejects.
@@ -225,7 +280,7 @@ func TestLiveMalformedRequestIsCaught(t *testing.T) {
 		t.Fatalf("PostJSON: %v", err)
 	}
 
-	page, err := decodeStations(raw, "")
+	page, err := decodeStations(raw, selection{})
 	if err != nil {
 		t.Fatalf("decoding: %v", err)
 	}

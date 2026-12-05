@@ -20,9 +20,20 @@ import (
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
 // DefaultMarketMaxAgeDays. Without one, SortPrice is rejected, because there
-// is no price to sort by, and MaxAgeDays is not used.
+// is no price to sort by.
 //
-// Normalize does not set the market window: only Service does.
+// With ships or modules: each name's surrounding spaces are removed; repeats
+// are dropped, keeping the first; a MaxAgeDays of 0 is
+// DefaultShipsAndModulesMaxAgeDays. More than MaxShips ships or MaxModules
+// module filters, an empty name, a class outside MinModuleClass to
+// MaxModuleClass and a rating outside AllModuleRatings are rejected. So is a
+// market part together with ships or modules: each kind of data has its own
+// age limit. Ships and Modules are copied, so Service may write into them.
+//
+// A query with no market part, no ships and no modules does not use
+// MaxAgeDays, and keeps it as given.
+//
+// Normalize does not set the freshness window: only Service does.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q StationQuery) Normalize() (StationQuery, error) {
@@ -64,13 +75,28 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 			return StationQuery{}, err
 		}
 		n.Market = &m
+	}
+	if n.Ships, err = normalizeShips(q.Ships); err != nil {
+		return StationQuery{}, err
+	}
+	if n.Modules, err = normalizeModules(q.Modules); err != nil {
+		return StationQuery{}, err
+	}
+	if n.Market != nil && (n.Ships != nil || n.Modules != nil) {
+		// Market data and shipyard or outfitting data have age limits of
+		// their own, and no tool asks for both.
+		return StationQuery{}, invalid("Market", ProblemNotInSet, q.Market.Commodity)
+	}
+	if n.needsWindow() {
 		switch {
 		case q.MaxAgeDays < 0:
 			return StationQuery{}, invalid("MaxAgeDays", ProblemNegative, strconv.Itoa(q.MaxAgeDays))
 		case q.MaxAgeDays > MaxAgeDaysLimit:
 			return StationQuery{}, invalid("MaxAgeDays", ProblemAboveMax, strconv.Itoa(q.MaxAgeDays))
-		case q.MaxAgeDays == 0:
+		case q.MaxAgeDays == 0 && n.Market != nil:
 			n.MaxAgeDays = DefaultMarketMaxAgeDays
+		case q.MaxAgeDays == 0:
+			n.MaxAgeDays = DefaultShipsAndModulesMaxAgeDays
 		}
 	}
 
@@ -121,6 +147,66 @@ func (m MarketFilter) normalize() (MarketFilter, error) {
 		n.MinQuantity = m.Side.DefaultMinQuantity()
 	}
 	return n, nil
+}
+
+// normalizeShips returns ships with each name's surrounding spaces removed
+// and repeats dropped, keeping the first, in a new slice. It returns nil for
+// no ships. Its errors name the field Ships.
+func normalizeShips(ships []string) ([]string, error) {
+	if len(ships) > MaxShips {
+		return nil, invalid("Ships", ProblemAboveMax, strconv.Itoa(len(ships)))
+	}
+	var out []string
+	for _, s := range ships {
+		name := strings.TrimSpace(s)
+		if name == "" {
+			return nil, invalid("Ships", ProblemMissing, s)
+		}
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
+// normalizeModules returns modules with each name's surrounding spaces
+// removed and repeats dropped, keeping the first, in a new slice that shares
+// nothing with modules. It returns nil for no modules. Its errors name the
+// fields Modules, Modules.Name, Modules.Class and Modules.Rating.
+func normalizeModules(modules []ModuleFilter) ([]ModuleFilter, error) {
+	if len(modules) > MaxModules {
+		return nil, invalid("Modules", ProblemAboveMax, strconv.Itoa(len(modules)))
+	}
+	var out []ModuleFilter
+	for _, m := range modules {
+		f := ModuleFilter{Name: strings.TrimSpace(m.Name), Rating: m.Rating}
+		if f.Name == "" {
+			return nil, invalid("Modules.Name", ProblemMissing, m.Name)
+		}
+		if m.Class != nil {
+			class := *m.Class
+			switch {
+			case class < MinModuleClass:
+				return nil, invalid("Modules.Class", ProblemNegative, strconv.Itoa(class))
+			case class > MaxModuleClass:
+				return nil, invalid("Modules.Class", ProblemAboveMax, strconv.Itoa(class))
+			}
+			f.Class = &class
+		}
+		if f.Rating != "" && !slices.Contains(AllModuleRatings(), f.Rating) {
+			return nil, invalid("Modules.Rating", ProblemNotInSet, string(m.Rating))
+		}
+		if !slices.ContainsFunc(out, f.same) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// same reports whether f and g ask for the same thing.
+func (f ModuleFilter) same(g ModuleFilter) bool {
+	sameClass := (f.Class == nil) == (g.Class == nil) && (f.Class == nil || *f.Class == *g.Class)
+	return f.Name == g.Name && sameClass && f.Rating == g.Rating
 }
 
 func invalid(field string, p Problem, value string) *InvalidQueryError {

@@ -1,0 +1,77 @@
+{
+  "filters": {
+    "has_large_pad": {
+      "value": true
+    },
+    "modules": [
+      {
+        "name": {
+          "value": [
+            "Fuel Scoop"
+          ]
+        },
+        "class": {
+          "value": [
+            6
+          ]
+        },
+        "rating": {
+          "value": [
+            "A"
+          ]
+        }
+      },
+      {
+        "name": {
+          "value": [
+            "Life Support"
+          ]
+        },
+        "class": {
+          "value": [
+            5
+          ]
+        },
+        "rating": {
+          "value": [
+            "D"
+          ]
+        }
+      }
+    ],
+    "outfitting_updated_at": {
+      "comparison": "<=>",
+      "value": [
+        "2026-11-05T02:16:30Z",
+        "2026-12-06T02:16:29Z"
+      ]
+    },
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

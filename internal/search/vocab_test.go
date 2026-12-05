@@ -68,6 +68,9 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("TradeSide", func(t *testing.T) {
 		closedSet(t, search.AllTradeSides, []string{"buy", "sell"})
 	})
+	t.Run("ModuleRating", func(t *testing.T) {
+		closedSet(t, search.AllModuleRatings, []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"})
+	})
 }
 
 func TestLimits(t *testing.T) {
@@ -85,6 +88,18 @@ func TestLimits(t *testing.T) {
 	// default sits one above its "none".
 	if search.DefaultMinSupply != 1 || search.DefaultMinDemand != 2 {
 		t.Errorf("DefaultMinSupply, DefaultMinDemand = %d, %d, want 1, 2", search.DefaultMinSupply, search.DefaultMinDemand)
+	}
+	if search.DefaultShipsAndModulesMaxAgeDays != 30 || search.DefaultShipsAndModulesMaxAgeDays > search.MaxAgeDaysLimit {
+		t.Errorf("DefaultShipsAndModulesMaxAgeDays = %d, want 30, within MaxAgeDaysLimit", search.DefaultShipsAndModulesMaxAgeDays)
+	}
+	// Class 0 is a real class, so the range starts there.
+	if search.MinModuleClass != 0 || search.MaxModuleClass != 8 {
+		t.Errorf("MinModuleClass, MaxModuleClass = %d, %d, want 0, 8", search.MinModuleClass, search.MaxModuleClass)
+	}
+	// The bounds keep a full page of offers inside the tools' result budget.
+	if search.MaxShips != 3 || search.MaxModules != 3 || search.MaxModuleOffers != 4 {
+		t.Errorf("MaxShips, MaxModules, MaxModuleOffers = %d, %d, %d, want 3, 3, 4",
+			search.MaxShips, search.MaxModules, search.MaxModuleOffers)
 	}
 }
 

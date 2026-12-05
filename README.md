@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: the five searches of milestone 1.** The server speaks MCP over stdio and offers six tools:
+**Status: the five searches of milestone 1, plus `find_stars`.** The server speaks MCP over stdio and offers six tools:
 
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.

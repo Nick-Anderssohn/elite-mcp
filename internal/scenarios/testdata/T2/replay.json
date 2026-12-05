@@ -1,0 +1,44 @@
+{
+  "recorded_at": "2026-12-05T09:43:53Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 09:43 UTC on 2026-12-05, by sending the star search the program builds for scenario T2. It keeps all ten rows of the first page, of 14 white dwarfs within 100 ly of Achenar. Three of the rows are not main stars, and Spansh sends is_main_star null for each of them, as it does for about a third of stars. requests/stars.json is the body the program sends: a star search is a body search, sent to the body search's path. Each star record is whole, every key kept and only reformatted; it embeds no station. Star and system names are the game's own. A star search has no freshness window, so nothing reads its times against the clock. recorded_at is when the star search was answered. responses/type.json is a copy of the whole bodies type list recorded at 09:33 UTC on 2026-12-05, and responses/subtype.json a copy of the whole bodies subtype list recorded between 03:09 and 03:15 UTC on 2026-12-05 and found unchanged at 09:33, both in internal/spansh/testdata/replay/responses/body_field_values; responses/system_lookup.json is a copy of scenario Y2's lookup of Achenar. None of them changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Achenar",
+      "answers": [
+        {
+          "file": "responses/system_lookup.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/type",
+      "answers": [
+        {
+          "file": "responses/type.json"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/subtype",
+      "answers": [
+        {
+          "file": "responses/subtype.json"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/stars.json",
+      "answers": [
+        {
+          "file": "responses/stars.json"
+        }
+      ]
+    }
+  ]
+}

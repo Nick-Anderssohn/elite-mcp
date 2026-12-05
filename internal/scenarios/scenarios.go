@@ -21,6 +21,7 @@ const (
 	stationRows = "stations"
 	bodyRows    = "bodies"
 	systemRows  = "systems"
+	starRows    = "stars"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -31,6 +32,7 @@ var rowsKeys = map[string]string{
 	"find_ships_and_modules": stationRows,
 	"find_bodies":            bodyRows,
 	"find_systems":           systemRows,
+	"find_stars":             starRows,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -314,6 +316,57 @@ func All() []Scenario {
 			Check: eachSystem(anyOrder,
 				fieldIs("controlling_power", "Jerome Archer"),
 				atMost("distance_ly", 40),
+			),
+		},
+		{
+			ID:       "T1",
+			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
+			Tool:     "find_stars",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"kinds":            []string{"neutron_star"},
+				"main_star_only":   true,
+			},
+			WantRows: true,
+			Check: eachStar(byDistance,
+				fieldIs("kind", "neutron_star"),
+				fieldIs("main_star", true),
+			),
+		},
+		{
+			ID:       "T2",
+			Question: "Which white dwarfs are within 100 ly of Achenar?",
+			Tool:     "find_stars",
+			Args: map[string]any{
+				"reference_system": "Achenar",
+				"max_distance_ly":  100,
+				"kinds":            []string{"white_dwarf"},
+			},
+			WantRows: true,
+			Check: eachStar(anyOrder,
+				// One kind that is eleven subtypes: the row's subtype names
+				// its class, and its kind is the one asked for.
+				fieldIs("kind", "white_dwarf"),
+				atMost("distance_ly", 100),
+			),
+		},
+		{
+			ID:       "T3",
+			Question: "Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from?",
+			Tool:     "find_stars",
+			Args: map[string]any{
+				"reference_system": "Barnard's Star",
+				"max_distance_ly":  15,
+				// The scoopable kinds, written out: this package imports no
+				// project package, so it cannot ask search for them.
+				"kinds":          []string{"o", "b", "a", "f", "g", "k", "m"},
+				"main_star_only": true,
+			},
+			WantRows: true,
+			Check: eachStar(anyOrder,
+				fieldIs("scoopable", true),
+				fieldIs("main_star", true),
+				atMost("distance_ly", 15),
 			),
 		},
 	}

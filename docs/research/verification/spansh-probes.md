@@ -157,7 +157,7 @@ Every timestamp field on every record has the form `2026-12-04T15:08:17Z`: UTC, 
 | `material_trader`, `technology_broker` | string | Missing when the station has none |
 | `updated_at` | timestamp | |
 | `market_updated_at`, `shipyard_updated_at`, `outfitting_updated_at` | timestamp | Missing when the station has no such data |
-| `market` | list | One entry: `{"buy_price":0,"category":"Medicines","commodity":"Advanced Medicines","demand":5230,"sell_price":1727,"supply":0}`. The commodity's name is under `commodity`, although the filter calls it `name`. Some entries add `is_rare`. An entry can have supply 0 and buy price 0. |
+| `market` | list | One entry: `{"buy_price":0,"category":"Medicines","commodity":"Advanced Medicines","demand":5230,"sell_price":1727,"supply":0}`. The commodity's name is under `commodity`, although the filter calls it `name`. Some entries add `is_rare`. An entry can have supply 0 and buy price 0. A side the station does not trade reads supply 0 but demand 1: every recorded exporter of a commodity lists it with demand 1, so a sell search needs a minimum demand of 2 to leave exporters out. |
 | `ships` | list | One entry: `{"name":"Asp Explorer","price":6661150,"symbol":"Asp"}` |
 | `modules` | list | One entry: `{"category":"internal","class":6,"ed_symbol":"Int_FuelScoop_Size6_Class5","name":"Fuel Scoop","price":25887249,"rating":"A"}`. `class` is an integer. About 6% of entries have no `price`. Armour entries add `ship`; weapons add `weapon_mode`. |
 | `system_controlling_power`, `system_power_state` | string | Missing without Powerplay; `system_power` is then an empty list |

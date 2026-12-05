@@ -154,6 +154,12 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 	return decodeStations(raw, selectionOf(q))
 }
 
+// Bodies is a placeholder that sends nothing and returns an error, so that
+// Client satisfies search.Source while the body search is being built.
+func (c *Client) Bodies(context.Context, search.BodyQuery) (search.BodyPage, error) {
+	return search.BodyPage{}, fmt.Errorf("spansh: the body search is not built yet")
+}
+
 // stationSearch builds the request for q. This is the one place the filter
 // table is applied.
 func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stationSearch, error) {

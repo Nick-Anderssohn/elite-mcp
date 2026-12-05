@@ -189,6 +189,10 @@ func (s *querySource) Stations(_ context.Context, q search.StationQuery) (search
 	return search.StationPage{}, nil
 }
 
+func (s *querySource) Bodies(context.Context, search.BodyQuery) (search.BodyPage, error) {
+	return search.BodyPage{}, nil
+}
+
 // serviced returns q as search.Service hands it to a source on a clock
 // stopped at now: normalised, with its open names in Spansh's spelling and,
 // when it has a market part, ships or modules, its freshness window. Only

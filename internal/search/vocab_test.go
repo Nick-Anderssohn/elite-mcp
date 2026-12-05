@@ -71,6 +71,12 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("ModuleRating", func(t *testing.T) {
 		closedSet(t, search.AllModuleRatings, []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"})
 	})
+	t.Run("BodySignal", func(t *testing.T) {
+		closedSet(t, search.AllBodySignals, []string{"biological", "geological", "human", "guardian", "thargoid", "other"})
+	})
+	t.Run("RingType", func(t *testing.T) {
+		closedSet(t, search.AllRingTypes, []string{"icy", "metal_rich", "metallic", "rocky"})
+	})
 }
 
 func TestLimits(t *testing.T) {
@@ -100,6 +106,18 @@ func TestLimits(t *testing.T) {
 	if search.MaxShips != 3 || search.MaxModules != 3 || search.MaxModuleOffers != 4 {
 		t.Errorf("MaxShips, MaxModules, MaxModuleOffers = %d, %d, %d, want 3, 3, 4",
 			search.MaxShips, search.MaxModules, search.MaxModuleOffers)
+	}
+	if search.MaxMaterialPercent != 100 || search.DefaultMinCount != 1 {
+		t.Errorf("MaxMaterialPercent, DefaultMinCount = %d, %d, want 100, 1", search.MaxMaterialPercent, search.DefaultMinCount)
+	}
+	// The bounds keep a full page of bodies inside the tools' result budget.
+	if search.MaxMaterials != 3 || search.MaxHotspots != 2 || search.MaxRings != 2 {
+		t.Errorf("MaxMaterials, MaxHotspots, MaxRings = %d, %d, %d, want 3, 2, 2",
+			search.MaxMaterials, search.MaxHotspots, search.MaxRings)
+	}
+	// Every hotspot filter keeps the ring that shows it.
+	if search.MaxRings < search.MaxHotspots {
+		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
 	}
 }
 

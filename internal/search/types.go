@@ -46,6 +46,26 @@ const (
 	// and counts the offers it left out in Station.ModulesOmitted. It is at
 	// least MaxModules, so every filter keeps an offer.
 	MaxModuleOffers = 4
+
+	// MaxMaterialPercent is the greatest share of a body's surface a
+	// material filter may ask for, in percent.
+	MaxMaterialPercent = 100
+	// DefaultMinCount is the least count a signal or ring hotspot filter
+	// gets when it gives none.
+	DefaultMinCount = 1
+	// MaxMaterials is the most material filters one body query may give,
+	// and MaxHotspots the most ring hotspot filters. With MaxRings they bound
+	// how long a body row's lists can be, so that a full page of answers
+	// stays small: a row keeps only the materials asked for, and only the
+	// hotspots of the minerals asked for.
+	MaxMaterials = 3
+	MaxHotspots  = 2
+	// MaxRings is the most rings a body row keeps. Service keeps, first, the
+	// ring that best shows each hotspot filter, then a ring of an asked type,
+	// then the rest in the source's order, and counts the rings it left out
+	// in Body.RingsOmitted. It is at least MaxHotspots, so every hotspot
+	// filter keeps its ring.
+	MaxRings = 2
 )
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
@@ -299,4 +319,125 @@ type StationPage struct {
 	// source's exact spelling of the commodity. Service fills it in, rows or
 	// none; it is nil for a query with no market part.
 	Market *MarketFilter
+}
+
+// MaterialFilter asks for a body whose surface holds a raw material.
+type MaterialFilter struct {
+	// Name is the material's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Name string
+	// MinPercent is the least share of the surface, in percent, from 0 to
+	// MaxMaterialPercent. 0 asks only that the material is listed.
+	MinPercent float64
+}
+
+// SignalFilter asks for a body with at least MinCount surface signals of one
+// kind.
+type SignalFilter struct {
+	Kind     BodySignal
+	MinCount int // 0 means DefaultMinCount
+}
+
+// HotspotFilter asks for a body with a ring that holds at least MinCount
+// hotspots of one mineral. The count must be met by one ring: hotspots in two
+// rings are not added together.
+type HotspotFilter struct {
+	// Mineral is the mineral's name. A caller writes it as it likes; Service
+	// replaces it with the source's exact spelling before searching.
+	Mineral  string
+	MinCount int // 0 means DefaultMinCount
+}
+
+// BodyQuery is a search for planets and moons near a system. A zero number
+// or an empty value means "no limit" or "the default"; Normalize fills in the
+// defaults. Bodies are always sorted by distance, nearest first.
+type BodyQuery struct {
+	ReferenceSystem string
+	MaxDistanceLY   float64          // 0 means no limit
+	Landable        *bool            // nil means either
+	Subtypes        []string         // a body of any of these kinds
+	Materials       []MaterialFilter // every one must be met
+	Signals         []SignalFilter   // every one must be met
+	Hotspots        []HotspotFilter  // every one must be met, each in one of the body's rings
+	RingTypes       []RingType       // the body has a ring of any of these types
+	MaxGravityG     float64          // 0 means no limit
+	MaxArrivalLS    float64          // 0 means no limit
+	Limit, Page     int              // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// Body is one row of a body search.
+type Body struct {
+	ID         uint64
+	Name       string
+	SystemName string
+	Type       string // "Planet" or "Star", as the source names it
+	Subtype    string
+	DistanceLY float64
+	ArrivalLS  float64
+	Landable   bool
+	GravityG   float64 // 0 when the source gives none
+	// Materials are the body's shares of the materials the query asked for,
+	// in the source's order, which is alphabetical. Nil when the query asked
+	// for none. A source returns every material it lists for the body;
+	// Service cuts the list after verification.
+	Materials []MaterialShare
+	// Signals are the body's surface signals of the kinds the domain knows;
+	// the source drops the others.
+	Signals []SignalCount
+	// Rings are the body's rings that answer the query's ring types or
+	// hotspot filters, each with only the hotspots of the minerals the query
+	// asked for. Nil when the query asked about neither. A source returns
+	// every ring with every hotspot; Service cuts them after verification and
+	// keeps at most MaxRings.
+	Rings []Ring
+	// RingsOmitted is how many rings answering the query Service left out of
+	// Rings to keep within MaxRings.
+	RingsOmitted int
+	UpdatedAt    time.Time
+}
+
+// MaterialShare is the share of a body's surface one raw material makes up.
+type MaterialShare struct {
+	Name    string  // the source's exact name
+	Percent float64 // in percent, from 0 to 100
+}
+
+// SignalCount is how many surface signals of one kind a body has.
+type SignalCount struct {
+	Kind  BodySignal
+	Count int
+}
+
+// HotspotCount is how many hotspots of one mineral a ring has.
+type HotspotCount struct {
+	Mineral string // the source's exact name
+	Count   int
+}
+
+// Ring is one of a body's rings.
+type Ring struct {
+	Name     string
+	Type     RingType // empty when the source names a type the domain does not know
+	Hotspots []HotspotCount
+}
+
+// hotspots returns how many hotspots of mineral r has: the largest count r
+// lists for it, or 0 when it lists none.
+func (r Ring) hotspots(mineral string) int {
+	most := 0
+	for _, h := range r.Hotspots {
+		if h.Mineral == mineral {
+			most = max(most, h.Count)
+		}
+	}
+	return most
+}
+
+// BodyPage is one page of a body search.
+type BodyPage struct {
+	Reference     System
+	Bodies        []Body
+	Total         int
+	TotalIsCapped bool // the source stopped counting; Total is a lower bound
+	Page, Limit   int
 }

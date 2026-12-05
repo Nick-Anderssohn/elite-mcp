@@ -17,13 +17,22 @@ type fakeSource struct {
 	systemsErr error
 	page       search.StationPage
 	stationErr error
+	bodyPage   search.BodyPage
+	bodiesErr  error
 	names      map[search.OpenVocabulary][]string
 	namesErr   error
 
-	calls   []string
-	lookups []string
-	queries []search.StationQuery
-	vocabs  []search.OpenVocabulary
+	calls       []string
+	lookups     []string
+	queries     []search.StationQuery
+	bodyQueries []search.BodyQuery
+	vocabs      []search.OpenVocabulary
+}
+
+func (f *fakeSource) Bodies(_ context.Context, q search.BodyQuery) (search.BodyPage, error) {
+	f.calls = append(f.calls, "Bodies")
+	f.bodyQueries = append(f.bodyQueries, q)
+	return f.bodyPage, f.bodiesErr
 }
 
 func (f *fakeSource) FindSystems(_ context.Context, name string) ([]search.System, error) {

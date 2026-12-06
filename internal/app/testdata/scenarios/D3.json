@@ -1,0 +1,9 @@
+{
+  "data_source": "Spansh (spansh.co.uk), which gives each system's coordinates.",
+  "distance_ly": 22000.47,
+  "from_is_player_location": true,
+  "from_system": "Sol",
+  "player_location_age_seconds": 50,
+  "player_location_seen_at": "2026-12-05T12:16:12Z",
+  "to_system": "Colonia"
+}

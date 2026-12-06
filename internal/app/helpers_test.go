@@ -109,22 +109,34 @@ func connectToJournals(t *testing.T, dir string, now time.Time, p mcptest.Path) 
 }
 
 // connectToScenario builds the server for sc and connects a client to it on
-// path p: a replay server of sc's recorded set behind it when sc has one, and
-// sc's journal folder written as stored when it has one. The clock is fixed
-// at the time the folder's questions are asked at, or else at the time the
-// set was recorded.
+// path p, as askScenario does, and returns the session and the server's log.
 func connectToScenario(t *testing.T, sc scenarios.Scenario, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
+	cs, logs, _ := askScenario(t, sc, p)
+	return cs, logs
+}
+
+// askScenario builds the server for sc and connects a client to it on path
+// p: a replay server of sc's recorded set behind it when sc has one, and
+// sc's journal folder when it has one. The clock is fixed at the time the
+// set was recorded, or else at the time the folder's questions are asked
+// at. With a set, the folder is written moved in time, so that the time its
+// questions are asked at becomes the time the set was recorded; without
+// one, it is written as stored. It returns the session, the server's log
+// and the replay server, nil when sc has no set.
+func askScenario(t *testing.T, sc scenarios.Scenario, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer, *spanshtest.Server) {
 	t.Helper()
 	var (
 		args []string
 		now  time.Time
+		srv  *spanshtest.Server
 	)
 	if sc.HasSet() {
-		set, err := scenarios.Set(sc.ID)
+		set, err := scenarios.Set(sc.SetID())
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv := replay(t, set)
+		srv = replay(t, set)
 		args = append(args, "--spansh-url="+srv.URL())
 		now = srv.RecordedAt()
 	}
@@ -133,10 +145,17 @@ func connectToScenario(t *testing.T, sc scenarios.Scenario, p mcptest.Path) (*mc
 		if err != nil {
 			t.Fatal(err)
 		}
-		args = append(args, "--"+config.JournalDirFlag+"="+journaltest.WriteStored(t, jf.Files).Dir())
-		now = jf.AskedAt
+		var folder *journaltest.Folder
+		if srv != nil {
+			folder = journaltest.WriteStoredMoved(t, jf.Files, now.Sub(jf.AskedAt))
+		} else {
+			folder = journaltest.WriteStored(t, jf.Files)
+			now = jf.AskedAt
+		}
+		args = append(args, "--"+config.JournalDirFlag+"="+folder.Dir())
 	}
-	return connectWith(t, now, p, args...)
+	cs, logs := connectWith(t, now, p, args...)
+	return cs, logs, srv
 }
 
 // connectWith builds the server with the flags args, the clock fixed at now

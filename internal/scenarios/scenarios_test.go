@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -32,13 +33,16 @@ func TestAllIsComplete(t *testing.T) {
 			t.Errorf("scenario id %s is used twice", s.ID)
 		}
 		seen[s.ID] = true
-		// A call to Spansh names its systems; a question about the player's
-		// own state is asked of the journal folder, and need name none.
-		if s.HasSet() && !namesItsSystems(s.Args) {
-			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system", s.ID)
+		// A call to Spansh names its systems, or starts from the player's
+		// system, which only a journal folder can give; a question about the
+		// player's own state is asked of the journal folder, and need name
+		// none.
+		if s.HasSet() && !namesItsSystems(s.Args) && s.Journals == "" {
+			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system, and the scenario has no journal folder to give the player's system", s.ID)
 		}
-		if s.Journals != "" && s.LiveCheck == nil {
-			t.Errorf("%s: the scenario has a journal folder and no LiveCheck", s.ID)
+		// The far end of a distance is never the player's system.
+		if s.Tool == "system_distance" && !named(s.Args, "to_system") {
+			t.Errorf("%s: the distance names no to_system", s.ID)
 		}
 		if s.Args == nil {
 			t.Errorf("%s: the call has no arguments object; a call with none sends {}", s.ID)
@@ -54,11 +58,13 @@ func TestAllIsComplete(t *testing.T) {
 // search its reference system, a distance both of its ends. Each is a
 // non-empty string.
 func namesItsSystems(args map[string]any) bool {
-	named := func(key string) bool {
-		v, ok := args[key].(string)
-		return ok && v != ""
-	}
-	return named("reference_system") || (named("from_system") && named("to_system"))
+	return named(args, "reference_system") || (named(args, "from_system") && named(args, "to_system"))
+}
+
+// named reports whether the call's argument key is a non-empty string.
+func named(args map[string]any, key string) bool {
+	v, ok := args[key].(string)
+	return ok && v != ""
 }
 
 // TestEveryScenarioHasItsData checks that each scenario has a recorded set,
@@ -71,8 +77,11 @@ func TestEveryScenarioHasItsData(t *testing.T) {
 			if !s.HasSet() && s.Journals == "" {
 				t.Fatal("the scenario has neither a recorded set nor a journal folder")
 			}
+			if s.SetOf != "" && !s.HasSet() {
+				t.Errorf("the scenario names the recorded set of %s, which has none", s.SetOf)
+			}
 			if s.HasSet() {
-				set, err := scenarios.Set(s.ID)
+				set, err := scenarios.Set(s.SetID())
 				if err != nil {
 					t.Fatalf("Set: %v", err)
 				}
@@ -107,6 +116,197 @@ func TestSetOfAnUnknownID(t *testing.T) {
 		if _, err := scenarios.Set(id); err == nil {
 			t.Errorf("Set(%q) gave no error", id)
 		}
+	}
+}
+
+// TestAScenarioCanNameAnothersSet checks that a scenario can be asked
+// against another scenario's recorded set: S6 against S1's and D3 against
+// D1's. A set is named only of a scenario that keeps its own, and no
+// recording is copied for the scenario that names it: it keeps none of its
+// own.
+func TestAScenarioCanNameAnothersSet(t *testing.T) {
+	for id, setOf := range map[string]string{"S6": "S1", "D3": "D1"} {
+		t.Run(id, func(t *testing.T) {
+			s := byID(t, id)
+			if s.SetOf != setOf || s.SetID() != setOf {
+				t.Errorf("SetOf is %q and SetID %q, want %q", s.SetOf, s.SetID(), setOf)
+			}
+			if !s.HasSet() {
+				t.Error("HasSet is false")
+			}
+			if _, err := scenarios.Set(id); err == nil {
+				t.Errorf("a recorded set is kept under %s itself", id)
+			}
+		})
+	}
+
+	ids := map[string]bool{}
+	for _, s := range scenarios.All() {
+		ids[s.ID] = true
+	}
+	for _, s := range scenarios.All() {
+		if s.SetOf == "" {
+			if s.SetID() != s.ID {
+				t.Errorf("%s: SetID is %q, want its own id", s.ID, s.SetID())
+			}
+			continue
+		}
+		if !ids[s.SetOf] {
+			t.Errorf("%s names the set of %s, which is no scenario", s.ID, s.SetOf)
+			continue
+		}
+		if other := byID(t, s.SetOf); other.SetOf != "" {
+			t.Errorf("%s names the set of %s, which names the set of %s in turn", s.ID, s.SetOf, other.SetOf)
+		}
+		if _, err := scenarios.Set(s.ID); err == nil {
+			t.Errorf("%s names the set of %s and keeps a set of its own", s.ID, s.SetOf)
+		}
+	}
+
+	// A scenario that names a set no scenario keeps has none.
+	if (scenarios.Scenario{ID: "S1", SetOf: "X9"}).HasSet() {
+		t.Error("a scenario that names the set of X9 has a set")
+	}
+}
+
+// TestOnlyStateScenariosHaveALiveCheck checks that a scenario with a
+// journal folder and no recorded set has a LiveCheck, and that a scenario
+// with a recorded set has none, so that no live test asks it of the real
+// journal folder and sends the real player's system to Spansh.
+func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
+	both := 0
+	for _, s := range scenarios.All() {
+		switch {
+		case s.HasSet() && s.LiveCheck != nil:
+			t.Errorf("%s has a recorded set and a LiveCheck", s.ID)
+		case !s.HasSet() && s.Journals != "" && s.LiveCheck == nil:
+			t.Errorf("%s has a journal folder, no recorded set and no LiveCheck", s.ID)
+		}
+		if s.HasSet() && s.Journals != "" {
+			both++
+		}
+	}
+	if both == 0 {
+		t.Error("no scenario has both a recorded set and a journal folder")
+	}
+}
+
+// TestFromThePlayersSystem checks the scenarios a test asks from the
+// player's system: one for each of the seven tools that start from a
+// system, each the first of its tool that starts from Sol, with its starting
+// system left out and every other argument kept, asked against the folder
+// current_system and its own scenario's recorded set.
+func TestFromThePlayersSystem(t *testing.T) {
+	want := map[string]string{
+		"find_stations":          "S1",
+		"find_commodity_markets": "M1",
+		"find_ships_and_modules": "P1",
+		"find_bodies":            "B1",
+		"find_systems":           "Y1",
+		"find_stars":             "T1",
+		"system_distance":        "D1",
+	}
+	starts := map[string]string{"system_distance": "from_system"}
+	asked := scenarios.FromThePlayersSystem()
+	if len(asked) != len(want) {
+		t.Errorf("%d scenarios, want one for each of the %d tools", len(asked), len(want))
+	}
+	for _, a := range asked {
+		t.Run(a.Tool, func(t *testing.T) {
+			baseID, ok := want[a.Tool]
+			if !ok {
+				t.Fatalf("a scenario of %s, which starts from no system", a.Tool)
+			}
+			base := byID(t, baseID)
+			if a.ID != baseID+"_from_the_players_system" {
+				t.Errorf("ID is %q", a.ID)
+			}
+			start := "reference_system"
+			if s, ok := starts[a.Tool]; ok {
+				start = s
+			}
+			if _, ok := a.Args[start]; ok {
+				t.Errorf("the call names %s", start)
+			}
+			if base.Args[start] != "Sol" {
+				t.Errorf("%s starts from %v, not Sol", baseID, base.Args[start])
+			}
+			rest := maps.Clone(base.Args)
+			delete(rest, start)
+			if !reflect.DeepEqual(a.Args, rest) {
+				t.Errorf("the call is %v, want %s's without %s: %v", a.Args, baseID, start, rest)
+			}
+			if _, err := base.AskedFromThePlayersSystem(); err != nil || base.Args[start] != "Sol" {
+				t.Errorf("asking %s from the player's system changed its own call, or failed: %v", baseID, err)
+			}
+			if a.SetID() != baseID || !a.HasSet() {
+				t.Errorf("it is asked against the set of %q, want %s's", a.SetID(), baseID)
+			}
+			if a.Journals != "current_system" {
+				t.Errorf("it is asked against the folder %q, want current_system", a.Journals)
+			}
+			if a.LiveCheck != nil {
+				t.Error("it has a LiveCheck")
+			}
+			if a.Tool != base.Tool || a.Question != base.Question || a.WantRows != base.WantRows {
+				t.Errorf("its tool, question or rows differ from %s's", baseID)
+			}
+		})
+	}
+
+	// A scenario that starts from another system than Sol, one that starts
+	// from the player's system already, and a question of the player's
+	// state cannot be asked from the folder's player's system.
+	for _, id := range []string{"S2", "S6", "D3", "CS1"} {
+		if _, err := byID(t, id).AskedFromThePlayersSystem(); err == nil {
+			t.Errorf("%s: AskedFromThePlayersSystem gave no error", id)
+		}
+	}
+}
+
+// TestFromThePlayersSystemChecks checks that the Check of a scenario asked
+// from the player's system is its own scenario's and also requires that
+// the answer started from the player's system.
+func TestFromThePlayersSystemChecks(t *testing.T) {
+	asked := map[string]scenarios.Scenario{}
+	for _, a := range scenarios.FromThePlayersSystem() {
+		asked[a.Tool] = a
+	}
+	station := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
+	stations := row(result(station), map[string]any{
+		"reference_system": "Sol", "reference_is_player_location": true,
+		"player_location_seen_at": "2026-12-05T00:10:56Z", "player_location_age_seconds": 50.0,
+	})
+	distance := map[string]any{
+		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0,
+		"from_is_player_location": true, "player_location_seen_at": "2026-12-05T12:16:12Z", "player_location_age_seconds": 50.0,
+	}
+	cases := []struct {
+		tool, name string
+		result     map[string]any
+		ok         bool
+	}{
+		{"find_stations", "right", stations, true},
+		{"find_stations", "named", row(stations, map[string]any{"reference_is_player_location": nil, "player_location_seen_at": nil, "player_location_age_seconds": nil}), false},
+		{"find_stations", "not_the_players", row(stations, map[string]any{"reference_is_player_location": false}), false},
+		{"find_stations", "from_another_system", row(stations, map[string]any{"reference_system": "Achenar"}), false},
+		{"find_stations", "no_time_seen", row(stations, map[string]any{"player_location_seen_at": nil}), false},
+		{"find_stations", "age_below_zero", row(stations, map[string]any{"player_location_age_seconds": -1.0}), false},
+		{"find_stations", "breaks_s1", row(stations, map[string]any{"stations": []any{row(station, map[string]any{"material_trader": "encoded"})}}), false},
+		{"system_distance", "right", distance, true},
+		{"system_distance", "flag_of_a_search", row(distance, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
+		{"system_distance", "breaks_d1", row(distance, map[string]any{"min_jumps": 368.0}), false},
+	}
+	for _, c := range cases {
+		t.Run(c.tool+"/"+c.name, func(t *testing.T) {
+			err := asked[c.tool].Check(c.result)
+			if c.ok && err != nil {
+				t.Errorf("Check rejected a right answer: %v", err)
+			}
+			if !c.ok && err == nil {
+				t.Error("Check accepted a wrong answer")
+			}
+		})
 	}
 }
 
@@ -207,6 +407,16 @@ func TestChecks(t *testing.T) {
 	// A distance is one answer, not a list of rows.
 	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
 	d2 := map[string]any{"from_system": "Sol", "to_system": "Achenar", "distance_ly": 139.45, "data_source": "Spansh"}
+
+	// The answers of S6 and D3, which started from the player's system in
+	// the folder current_system: Sol.
+	fromThePlayer := map[string]any{"player_location_seen_at": "2026-12-05T00:10:56Z", "player_location_age_seconds": 50.0}
+	s6 := row(result(s1, row(s1, map[string]any{"distance_ly": 2.0})), fromThePlayer)
+	s6 = row(s6, map[string]any{"reference_system": "Sol", "reference_is_player_location": true})
+	d3 := row(fromThePlayer, map[string]any{
+		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "data_source": "Spansh",
+		"from_is_player_location": true,
+	})
 
 	// The answer from the stored journal folder commander, as CS1 to CS3
 	// share it.
@@ -882,6 +1092,33 @@ func TestChecks(t *testing.T) {
 		{"D2", "has_zero_min_jumps", row(d2, map[string]any{"min_jumps": 0.0}), false},
 		{"D2", "other_system", row(d2, map[string]any{"to_system": "Achuar"}), false},
 		{"D2", "no_from_system", row(d2, map[string]any{"from_system": nil}), false},
+
+		{"S6", "right", s6, true},
+		{"S6", "empty", row(s6, map[string]any{"stations": []any{}}), true},
+		{"S6", "just_placed", row(s6, map[string]any{"player_location_age_seconds": 0.0}), true},
+		{"S6", "medium_pad", row(s6, map[string]any{"stations": []any{row(s1, map[string]any{"largest_pad": "medium"})}}), false},
+		{"S6", "out_of_order", row(s6, map[string]any{"stations": []any{row(s1, map[string]any{"distance_ly": 2.0}), s1}}), false},
+		{"S6", "from_another_system", row(s6, map[string]any{"reference_system": "Achenar"}), false},
+		{"S6", "no_reference_system", row(s6, map[string]any{"reference_system": nil}), false},
+		{"S6", "not_said_to_be_the_players", row(s6, map[string]any{"reference_is_player_location": nil}), false},
+		{"S6", "said_not_to_be_the_players", row(s6, map[string]any{"reference_is_player_location": false}), false},
+		{"S6", "no_time_seen", row(s6, map[string]any{"player_location_seen_at": nil}), false},
+		{"S6", "no_age", row(s6, map[string]any{"player_location_age_seconds": nil}), false},
+		{"S6", "age_below_zero", row(s6, map[string]any{"player_location_age_seconds": -1.0}), false},
+		{"S6", "age_as_text", row(s6, map[string]any{"player_location_age_seconds": "50"}), false},
+
+		{"D3", "right", d3, true},
+		{"D3", "unrounded", row(d3, map[string]any{"distance_ly": 22000.474}), true},
+		{"D3", "has_min_jumps", row(d3, map[string]any{"min_jumps": 367.0}), false},
+		{"D3", "beyond_the_tolerance", row(d3, map[string]any{"distance_ly": 22000.49}), false},
+		{"D3", "no_distance", row(d3, map[string]any{"distance_ly": nil}), false},
+		{"D3", "from_another_system", row(d3, map[string]any{"from_system": "Achenar"}), false},
+		{"D3", "no_from_system", row(d3, map[string]any{"from_system": nil}), false},
+		{"D3", "ends_swapped", row(d3, map[string]any{"from_system": "Colonia", "to_system": "Sol"}), false},
+		{"D3", "not_said_to_be_the_players", row(d3, map[string]any{"from_is_player_location": nil}), false},
+		{"D3", "flag_of_a_search", row(d3, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
+		{"D3", "no_age", row(d3, map[string]any{"player_location_age_seconds": nil}), false},
+		{"D3", "age_below_zero", row(d3, map[string]any{"player_location_age_seconds": -0.5}), false},
 
 		// A state answer is one object, checked for the exact values of its
 		// stored journal folder.

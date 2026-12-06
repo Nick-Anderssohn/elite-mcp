@@ -8,7 +8,7 @@ These are the questions the tools must answer: the searches, the distance betwee
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. Every search and distance question names its systems, a search its reference system and a distance both of its ends: a search does not start from the player's position by itself, and `commander_status` gives the system the player is in.
+System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol.
 
 ## `find_stations`
 
@@ -19,6 +19,7 @@ System names are well-known public systems, used as examples. Every search and d
 | S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
+| S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
 
 ## `find_commodity_markets`
 
@@ -68,6 +69,7 @@ System names are well-known public systems, used as examples. Every search and d
 |---|---|---|
 | D1 | How far is Colonia from Sol, and how many jumps is that at 60 ly a jump? | Distance and the least number of jumps |
 | D2 | How far is Achenar from Sol? | Distance alone |
+| D3 | How far is Colonia from where I am? | No first system: the distance is measured from the player's system |
 
 ## `commander_status`
 

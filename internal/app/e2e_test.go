@@ -3,7 +3,9 @@ package app
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,13 +41,17 @@ func scenarioGolden(id string) string {
 
 // TestScenarios runs each of the owner's questions through the real server
 // against the data it is asked against: the Spansh answers recorded for it,
-// its journal folder written as stored, or both. Each answer must pass the
-// scenario's Check and match its golden output.
+// its journal folder written as stored, or both, the folder then moved to
+// the time the set was recorded. Each answer must pass the scenario's Check
+// and match its golden output. A scenario asked against another's recorded
+// set must send the replay server exactly what that other scenario sends:
+// the replay server fails the test on a body that differs from the golden
+// one, and the requests are counted here, path by path.
 func TestScenarios(t *testing.T) {
 	for _, sc := range scenarios.All() {
 		t.Run(sc.ID, func(t *testing.T) {
 			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
-				cs, _ := connectToScenario(t, sc, p)
+				cs, _, srv := askScenario(t, sc, p)
 				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
@@ -54,8 +60,74 @@ func TestScenarios(t *testing.T) {
 					t.Error("the answer has no rows, and the recorded data has some")
 				}
 				matchGolden(t, scenarioGolden(sc.ID), p, got)
+				if sc.SetOf != "" {
+					sameRequests(t, srv, scenarioByID(t, sc.SetOf), p)
+				}
 			})
 		})
+	}
+}
+
+// scenarioByID returns the scenario id of scenarios.All.
+func scenarioByID(t *testing.T, id string) scenarios.Scenario {
+	t.Helper()
+	for _, sc := range scenarios.All() {
+		if sc.ID == id {
+			return sc
+		}
+	}
+	t.Fatalf("no scenario %s", id)
+	return scenarios.Scenario{}
+}
+
+// setPaths returns the request paths the routes of sc's recorded set
+// answer, as its manifest lists them.
+func setPaths(t *testing.T, sc scenarios.Scenario) []string {
+	t.Helper()
+	set, err := scenarios.Set(sc.SetID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := fs.ReadFile(set, "replay.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Routes []struct {
+			Path string `json:"path"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("the manifest of %s's set: %v", sc.SetID(), err)
+	}
+	var paths []string
+	for _, r := range manifest.Routes {
+		if !slices.Contains(paths, r.Path) {
+			paths = append(paths, r.Path)
+		}
+	}
+	if len(paths) == 0 {
+		t.Fatalf("the set of %s has no route", sc.SetID())
+	}
+	return paths
+}
+
+// sameRequests asks the scenario named of its own recorded set, on path p,
+// and checks that srv, the replay server of another call against the same
+// set, was sent the same number of requests, in all and to each path the
+// set answers. The replay server has already checked each body against the
+// set's golden one.
+func sameRequests(t *testing.T, srv *spanshtest.Server, named scenarios.Scenario, p mcptest.Path) {
+	t.Helper()
+	cs, _, want := askScenario(t, named, p)
+	mcptest.Answer(t, callTool(t, cs, named.Tool, named.Args))
+	if got, wantN := srv.Requests(), want.Requests(); got != wantN {
+		t.Errorf("%d requests reached the replay server; %s sends %d", got, named.ID, wantN)
+	}
+	for _, path := range setPaths(t, named) {
+		if got, wantN := srv.RequestsTo(path), want.RequestsTo(path); got != wantN {
+			t.Errorf("%d requests to %s; %s sends %d", got, path, named.ID, wantN)
+		}
 	}
 }
 

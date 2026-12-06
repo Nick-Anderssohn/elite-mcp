@@ -59,6 +59,13 @@ var projectRules = rules{
 		"internal/scenarios":           {},
 		"internal/commander":           {},
 		"internal/journal/journaltest": {},
+		// Test files only, and nothing imports it. Its tests read the real
+		// journal folder through journal, and from later cycles download
+		// public reference tables.
+		"internal/livecheck": {
+			Project: []string{"internal/journal", "internal/commander"},
+			NetHTTP: true,
+		},
 	},
 
 	// Test support. Only test files may import these.

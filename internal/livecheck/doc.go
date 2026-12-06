@@ -1,0 +1,31 @@
+// Package livecheck holds the checks that need what the default test run
+// does not touch: the real journal folder of the PC the tests run on, and,
+// from later cycles, the network.
+//
+// Everything lives in its test files, as in archtest, and nothing imports
+// it. A test that reads the real journal folder runs only with the test flag
+// -journal, and a test that uses the network only with -network; without its
+// flag a test reports as skipped:
+//
+//	go test ./internal/livecheck -run '^TestLiveRead$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
+//
+// The journals are private. A test here prints counts and nothing else: no
+// name, no line and no value from a journal, in a log line or in a failure.
+// The one exception, approved by the owner on 2026-12-05 (docs/decisions.md),
+// is a check that finds a game code its table lacks, which may print that
+// code and nothing else of its line. No test prints the path of the real
+// journal folder, which holds the Windows account name: a failure about the
+// folder names its problem, never its path.
+//
+// The owner may be playing while a test runs, so the folder can grow under
+// it. A test takes one reading of the folder and checks that reading against
+// itself.
+//
+// TestGuard is the privacy guard. It reads the personal values from the raw
+// lines of the real journals by their keys, and searches every file of the
+// checkout that git does not ignore, and the message of every commit on the
+// branch that is not on origin/main, for each of them. It reports where a
+// value was found, never the value. Its own logic is tested on made-up values
+// in a temporary git repository, with no flag.
+package livecheck

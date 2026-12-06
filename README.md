@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: the searches of milestone 1, and the first player-state tools of milestone 2: `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`.** The server speaks MCP over stdio and offers twelve tools:
+**Status: the searches of milestone 1, and the first player-state tools of milestone 2: `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo` and `engineers`.** The server speaks MCP over stdio and offers thirteen tools:
 
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance, or finds one station by its name with `station_name`.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
@@ -16,6 +16,7 @@ A local [Model Context Protocol](https://modelcontextprotocol.io) server that le
 - `plotted_route` reads the route plotted in the game's galaxy map from `NavRoute.json`: the jumps left from the player's system and their length, and for each stop ahead the class of its arrival star and whether a ship can scoop fuel from it. It is the game's route, not one the server plans.
 - `materials` says how many of each raw, manufactured and encoded material the player holds, with its grade, its cap, the room left under the cap and whether a material trader deals in it. The counts are the game's last full list, written at each login, with every later collection, trade, engineering roll, synthesis and the like applied, each clamped at the cap as the game does. Up to 20 materials can be named, loosely; the list can be kept to one category, one grade, or the materials at their cap.
 - `ship_cargo` says what is in the ship's cargo hold, from the game's `Cargo.json` or its last journal line that listed the hold: each kind of goods with its tons, how many are stolen and whether it is for a mission; the tons used, the hold's capacity from the ship's last loadout and the room left; the stolen units in all; and the player's legal state. It is the ship's hold, never the SRV's.
+- `engineers` lists the game's engineers with the player's progress with each: the stage (not met, known, invited, acquainted, unlocked or barred), the rank, and the percentage toward the next rank as the game last wrote it; with where each engineer is, how to find, be invited by and unlock them, and which kinds of module each works on, to which grade, from tables bundled with the server. Up to 5 engineers can be named, loosely, for their rows in full; the list can be kept to one stage or to the engineers who work on one kind of module. It cannot know which blueprints are pinned, because the game writes no line for pinning.
 
 Every search can be kept inside its reference system with `reference_system_only`: the stations, bodies or stars of that one system, or, with `find_systems`, the system's own row.
 
@@ -26,7 +27,7 @@ The research and decisions so far are in [`docs/`](docs/).
 ## What it will do
 
 1. **Filtered searches** through public community APIs (Spansh first): station services nearby, bodies and planets, commodity markets, ships and modules for sale. Built.
-2. **Player state** read from the game's local journal files: materials and cargo, location and current ship, engineering progress, missions, ranks and fleet. Being built: where the player is, their ship, its loadout, engineering and power, the plotted route, their credits, their materials and the ship's cargo are done.
+2. **Player state** read from the game's local journal files: materials and cargo, location and current ship, engineering progress, missions, ranks and fleet. Being built: where the player is, their ship, its loadout, engineering and power, the plotted route, their credits, their materials, the ship's cargo and their progress with the engineers are done.
 
 ## How it runs
 
@@ -37,11 +38,11 @@ A single Go program that Claude Desktop or Claude Code starts on the same PC as 
 1. Build it, from the root of the checkout: `go build -o bin/elite-mcp.exe ./cmd/elite-mcp`.
 2. Add it to Claude Code with its absolute path, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe`. For Claude Desktop, open Settings, Developer, Edit Config, add `"mcpServers": {"elite": {"command": "C:/path/to/elite-mcp/bin/elite-mcp.exe"}}`, then quit and restart Claude Desktop.
 3. Ask a question that names a system, such as "Where is the nearest raw material trader to Sol with a large landing pad?", "Where is the cheapest Tritium near Sol with at least 1,000 in stock?", "Where is the nearest 5A frame shift drive to Deciat?" or "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?". A search needs the system to search from named, or both systems of a distance; `commander_status` gives the system you are in, so Claude can ask it first.
-4. Ask about yourself: "Where am I right now, and am I docked?", "How many credits do I have?", "What ship am I flying?", "What engineering does my frame shift drive have?", "How much power do my modules draw, against what my power plant gives?", "How many jumps are left on my plotted route?", "How much Arsenic do I have, and how much more can I hold?" or "What is in my cargo hold, and how much room is left?".
+4. Ask about yourself: "Where am I right now, and am I docked?", "How many credits do I have?", "What ship am I flying?", "What engineering does my frame shift drive have?", "How much power do my modules draw, against what my power plant gives?", "How many jumps are left on my plotted route?", "How much Arsenic do I have, and how much more can I hold?", "What is in my cargo hold, and how much room is left?" or "Which engineers have I unlocked, and at what rank?".
 
 ### The journal folder
 
-The state tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`, read the game's journal folder. On Windows the server finds it by itself: `Frontier Developments\Elite Dangerous` in your Saved Games folder. If the game writes its journals somewhere else, or on another system, start the server with `--journal-dir` set to the absolute path of the folder that holds the `Journal.*.log` files, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe --journal-dir=D:/Games/Journals`, or in Claude Desktop's config `"args": ["--journal-dir=D:/Games/Journals"]` beside `"command"`. The server only reads that folder; it never writes to it.
+The state tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo` and `engineers`, read the game's journal folder. On Windows the server finds it by itself: `Frontier Developments\Elite Dangerous` in your Saved Games folder. If the game writes its journals somewhere else, or on another system, start the server with `--journal-dir` set to the absolute path of the folder that holds the `Journal.*.log` files, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe --journal-dir=D:/Games/Journals`, or in Claude Desktop's config `"args": ["--journal-dir=D:/Games/Journals"]` beside `"command"`. The server only reads that folder; it never writes to it.
 
 ## Licence
 

@@ -28,6 +28,8 @@ type fakeTracker struct {
 	ranks     commander.RanksView
 	missions  commander.MissionsView
 	vouchers  commander.VouchersView
+	ships     commander.StoredShipsView
+	modules   commander.StoredModulesView
 	err       error
 	calls     int
 	// asked names each question asked, in order.
@@ -72,6 +74,14 @@ func (f *fakeTracker) Missions(context.Context) (commander.MissionsView, error) 
 
 func (f *fakeTracker) Vouchers(context.Context) (commander.VouchersView, error) {
 	return answer(f, "vouchers", f.vouchers)
+}
+
+func (f *fakeTracker) StoredShips(context.Context) (commander.StoredShipsView, error) {
+	return answer(f, "stored_ships", f.ships)
+}
+
+func (f *fakeTracker) StoredModules(context.Context) (commander.StoredModulesView, error) {
+	return answer(f, "stored_modules", f.modules)
 }
 
 // answer counts the question named question to f and gives v, or f's

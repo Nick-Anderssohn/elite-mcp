@@ -288,6 +288,8 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("commander_ranks", onlyListedCommanderRanks)
 	t.Run("missions", onlyListedMissions)
 	t.Run("unclaimed_vouchers", onlyListedUnclaimedVouchers)
+	t.Run("stored_ships", onlyListedStoredShips)
+	t.Run("stored_modules", onlyListedStoredModules)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -491,6 +493,8 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("commander_ranks", commanderRanksDescriptionRules)
 	t.Run("missions", missionsDescriptionRules)
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
+	t.Run("stored_ships", storedShipsDescriptionRules)
+	t.Run("stored_modules", storedModulesDescriptionRules)
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -556,6 +560,7 @@ func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 			}
 		}
 	})
+	t.Run("stored_ships", storedShipsNamesWhatLeavesThePC)
 }
 
 // TestLargestAnswerFitsBudget checks that the largest answer a state tool
@@ -602,6 +607,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("commander_ranks", largestCommanderRanks)
 	t.Run("missions", largestMissions)
 	t.Run("unclaimed_vouchers", largestUnclaimedVouchers)
+	t.Run("stored_ships", largestStoredShips)
+	t.Run("stored_modules", largestStoredModules)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

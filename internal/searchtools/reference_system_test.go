@@ -14,7 +14,9 @@ const (
 	referenceSystemSentence  = "reference_system may be left out: the search then starts from the system the player is in, " +
 		"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
 		"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
-		playerSystemSentSentence
+		playerSystemSentSentence +
+		" To ask for another page of such a search, name in reference_system the system the answer gives, " +
+		"so that every page starts from the same system even when the player has moved."
 	fromSystemSentence = "from_system may be left out: the distance is then measured from the system the player is in, " +
 		"read from the game's journal files on this PC, and the answer says so in from_is_player_location, " +
 		"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +

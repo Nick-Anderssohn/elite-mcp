@@ -35,12 +35,16 @@ const playerSystemSentSentence = "The name of the player's current system is the
 
 // referenceSystemSentence is what every search tool's description says about
 // where a search starts: reference_system may be left out, for the system the
-// player is in, and the answer then says so and how old that position is. It
-// is written once, here, so that the six descriptions cannot drift apart.
+// player is in, and the answer then says so and how old that position is. A
+// later page names the system the answer gave, since the player may have
+// moved between two calls and the system is read again on each one. It is
+// written once, here, so that the six descriptions cannot drift apart.
 const referenceSystemSentence = "reference_system may be left out: the search then starts from the system the player is in, " +
 	"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
 	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
-	playerSystemSentSentence
+	playerSystemSentSentence +
+	"To ask for another page of such a search, name in reference_system the system the answer gives, " +
+	"so that every page starts from the same system even when the player has moved. "
 
 // fromSystemSentence is system_distance's counterpart of
 // referenceSystemSentence: from_system may be left out.

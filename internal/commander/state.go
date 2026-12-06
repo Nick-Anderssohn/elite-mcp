@@ -66,6 +66,10 @@ import (
 //     of stored_modules.go. A line that also patches the loadout changes
 //     storage first, so that a stored module takes the engineering its slot
 //     held.
+//   - The stored ships are the game's last list, with every swap, purchase,
+//     sale, transfer and redemption since applied; the rules are those of
+//     stored_ships.go. A swap changes storage before the ship flown changes,
+//     so that the ship flown before is the one stored.
 //   - The name of every station a line names with its market id is kept, by
 //     that id; the rules are those of storage.go.
 //
@@ -212,6 +216,10 @@ type commanderState struct {
 	// cameWith holds, for each redeemed ship, the slots (in normal form)
 	// that still hold the module they had in its first loadout line.
 	cameWith map[ShipID]map[string]bool
+
+	// storedShips are the game's last list of the commander's stored ships,
+	// with every line since; the rules are those of stored_ships.go.
+	storedShips heldStoredShips
 }
 
 // shipState is the ship flown.
@@ -372,9 +380,8 @@ func (s *State) Apply(e Event) {
 		c.loadouts[e.ShipID] = loadoutOf(e)
 	case ShipSwitched:
 		code := gamedata.Normalize(e.TypeCode)
-		if e.TypeName.Given && e.TypeName.Value != "" {
-			s.typeNames[code] = e.TypeName.Value
-		}
+		s.nameType(code, e.TypeName)
+		c.switchedStorage(e)
 		c.fly(e.At, code, e.TypeCode, Some(e.ShipID), Opt[string]{}, Opt[string]{})
 		c.ship.switched = true
 	case ShipRenamed:
@@ -412,6 +419,9 @@ func (s *State) Apply(e Event) {
 		c.storedModulesEvent(e)
 	case ShipRedeemed:
 		c.redeemed(e.ShipID)
+		c.storedShipsEvent(s, e)
+	case StoredShipsListed, ShipBought, ShipSold, ShipTransferStarted:
+		c.storedShipsEvent(s, e)
 	default:
 		c.storageEvent(e)
 		c.moduleEvent(e)
@@ -449,9 +459,7 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 		return
 	}
 	code := gamedata.Normalize(e.Vessel.Value)
-	if e.VesselName.Given && e.VesselName.Value != "" {
-		s.typeNames[code] = e.VesselName.Value
-	}
+	s.nameType(code, e.VesselName)
 	c.fly(e.At, code, e.Vessel.Value, e.ShipID, e.ShipName, e.ShipIdent)
 }
 
@@ -652,14 +660,10 @@ func (s *State) Ship() ShipIdentity {
 		return ShipIdentity{Known: s.reason(c, true)}
 	}
 	sh := c.ship
-	name := s.typeNames[sh.code]
-	if name == "" {
-		name = sh.written
-	}
 	return ShipIdentity{
 		Known:    KnownYes,
 		TypeCode: sh.code,
-		TypeName: name,
+		TypeName: s.typeName(sh.code, sh.written),
 		ID:       sh.id,
 		Name:     sh.name,
 		Ident:    sh.ident,

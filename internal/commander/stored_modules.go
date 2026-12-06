@@ -127,12 +127,9 @@ type StoredModulesView struct {
 type heldStoredModules struct {
 	listed   bool
 	listAt   time.Time
-	quotedTo struct {
-		system, station Opt[string]
-		market          Opt[MarketID]
-	}
-	changes int
-	modules []storedModule
+	quotedTo listStation
+	changes  int
+	modules  []storedModule
 }
 
 // storedModule is what is held of one stored module.
@@ -171,7 +168,7 @@ func (h *heldStoredModules) list(e StoredModulesListed) {
 	}
 	h.modules = out
 	h.listed, h.listAt, h.changes = true, e.At, 0
-	h.quotedTo.system, h.quotedTo.station, h.quotedTo.market = e.System, e.StationName, e.MarketID
+	h.quotedTo = listStation{system: e.System, station: e.StationName, market: e.MarketID}
 }
 
 // inTransitOf returns the place held for the module of a storage slot and a
@@ -472,7 +469,7 @@ func (s *State) StoredModules(now time.Time) StoredModules {
 	out := StoredModules{
 		Known:            KnownYes,
 		ListedAt:         h.listAt,
-		QuotedTo:         Station{System: h.quotedTo.system, Name: h.quotedTo.station, MarketID: h.quotedTo.market},
+		QuotedTo:         h.quotedTo.view(),
 		ChangesSinceList: h.changes,
 		Modules:          make([]StoredModule, len(h.modules)),
 	}

@@ -262,6 +262,21 @@ func (t *Tracker) StoredModules(ctx context.Context) (StoredModulesView, error) 
 	})
 }
 
+// StoredShips answers where the player's ships are stored, and which ship the
+// player flies: the game's last list, with every swap, purchase, sale,
+// transfer and redemption since applied. It needs a login, the last list of
+// stored ships, which the game writes only at a shipyard, so the walk back
+// looks for it in older files, and the ship flown; it reads no side file. A
+// ship's arrival is judged by the Tracker's clock.
+func (t *Tracker) StoredShips(ctx context.Context) (StoredShipsView, error) {
+	return ask(ctx, t, question[StoredShipsView]{
+		needs: storedShipsNeeds,
+		take: func(r reading) StoredShipsView {
+			return StoredShipsView{Meta: r.meta, Flying: r.state.Ship(), StoredShips: r.state.StoredShips(r.meta.TakenAt)}
+		},
+	})
+}
+
 // question is what one Tracker method asks: the needs its walk must meet,
 // the side files it reads, and how it copies its part out.
 type question[V any] struct {

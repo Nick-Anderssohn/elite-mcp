@@ -539,6 +539,25 @@ func TestStorageIsKeptByCommander(t *testing.T) {
 	if m := s.StoredModules(at(41)); m.Known != NotInJournals {
 		t.Errorf("a third pilot's stored modules %v, want %v", m.Known, NotInJournals)
 	}
+
+	// The stored ships, the same way.
+	s = applied(append(dockedAboard(shipList(3, []ListedShip{aspHere()})),
+		login(10, other, otherFID), loadedShip(10, other, otherFID, 1),
+		shipList(11, nil, type6At("Alpha Centauri", huttonMarket)),
+		ShipRedeemed{Stamp: st(12), TypeCode: "eagle", ShipID: 6},
+		login(20, pilot, pilotFID),
+	)...)
+	if got := shipIDsOf(s.StoredShips(at(21)).Ships); !slices.Equal(got, []ShipID{3}) {
+		t.Errorf("the pilot's stored ships %v, want their own list's", got)
+	}
+	s.Apply(login(30, other, otherFID))
+	if got := shipIDsOf(s.StoredShips(at(31)).Ships); !slices.Equal(slices.Sorted(slices.Values(got)), []ShipID{4, 6}) {
+		t.Errorf("the other pilot's stored ships %v, want their list's and their redeemed ship", got)
+	}
+	s.Apply(login(40, "Third Pilot", "F0000003"))
+	if sh := s.StoredShips(at(41)); sh.Known != NotInJournals {
+		t.Errorf("a third pilot's stored ships %v, want %v", sh.Known, NotInJournals)
+	}
 }
 
 func TestStationNamesByMarketID(t *testing.T) {
@@ -573,6 +592,11 @@ func TestStationNamesByMarketID(t *testing.T) {
 		if got := applied(dockedAboard()...).StationName(unnamedMarket); got.Given {
 			t.Errorf("StationName = %v, want not given", got)
 		}
+		// A stored ship there is shown by its system alone too.
+		s := ships(t, dockedAboard(shipList(3, nil, type6At("Barnard's Star", unnamedMarket)))...)
+		if got := shipOf(t, s, 4); got.Place != atStation("Barnard's Star", Opt[string]{}, unnamedMarket) {
+			t.Errorf("ship's place %+v, want Barnard's Star with no station name", got.Place)
+		}
 	})
 }
 
@@ -586,11 +610,27 @@ func TestTransferQuotes(t *testing.T) {
 		if want := (Station{System: Some("Sol"), Name: Some(lincoln), MarketID: Some(lincolnMarket)}); m.QuotedTo != want {
 			t.Errorf("quoted to %+v, want %+v, where the list was written", m.QuotedTo, want)
 		}
+		// A stored ship: the list's price and time, to where it was written,
+		// even after the player has left.
+		s := ships(t, dockedAboard(shipList(3, nil, type6At("Alpha Centauri", huttonMarket)), Undocked{Stamp: st(4)}, jumped(5, "Achenar"))...)
+		if got := shipOf(t, s, 4); got.TransferCost != Some(int64(12345)) || got.TransferTime != Some(int64(600)) {
+			t.Errorf("ship transfer %v %v, want the list's 12345 and 600", got.TransferCost, got.TransferTime)
+		}
+		if want := (Station{System: Some("Sol"), Name: Some(lincoln), MarketID: Some(lincolnMarket)}); s.QuotedTo != want {
+			t.Errorf("ships quoted to %+v, want %+v, where the list was written", s.QuotedTo, want)
+		}
 	})
 	t.Run("stored_since_the_list", func(t *testing.T) {
 		m := stored(t, dockedAboard(moduleList(3), ModuleBoughtIntoStorage{Stamp: st(4), BuyItem: scoopCode, MarketID: Some(lincolnMarket)})...)
 		if got := only(t, m); got.TransferCost.Given || got.TransferTime.Given {
 			t.Errorf("transfer %v %v, want none for a module stored since the list", got.TransferCost, got.TransferTime)
+		}
+		// A ship stored since the list, by a swap, and one redeemed since.
+		s := ships(t, dockedAboard(shipList(3, []ListedShip{aspHere()}), swapTo(4, "asp", 3), ShipRedeemed{Stamp: st(5), TypeCode: "eagle", ShipID: 6})...)
+		for _, id := range []ShipID{1, 6} {
+			if got := shipOf(t, s, id); got.TransferCost.Given || got.TransferTime.Given {
+				t.Errorf("ship %d transfer %v %v, want none for a ship stored since the list", id, got.TransferCost, got.TransferTime)
+			}
 		}
 	})
 }

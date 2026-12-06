@@ -37,6 +37,20 @@ type Station struct {
 	MarketID Opt[MarketID]
 }
 
+// listStation is the station at the head of a list of stored ships or
+// modules, as the line gives it: where the list was written, and so where
+// every transfer quote of the list is to.
+type listStation struct {
+	system, station Opt[string]
+	market          Opt[MarketID]
+}
+
+// view returns the station as a view shows it, with the name the list's own
+// head gave.
+func (l listStation) view() Station {
+	return Station{System: l.system, Name: l.station, MarketID: l.market}
+}
+
 // StoredPlace is where a stored ship or module is. In transit, Station is
 // where it is going, when the line that sent for it was held, and nothing
 // otherwise.

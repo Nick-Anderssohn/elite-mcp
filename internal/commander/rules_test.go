@@ -688,6 +688,8 @@ func TestValuesHaveNames(t *testing.T) {
 		{NotInJournals.String(), "not in any journal file"},
 		{BeyondLookBack.String(), "not in the look-back"},
 		{NotWrittenYet.String(), "not written yet"},
+		{NotKnownSinceAChange.String(), "not known since a change"},
+		{NotInTable.String(), "not in a table"},
 		{Known(0).String(), "unknown Known"},
 		{GameIsClosed.String(), "closed"},
 		{GameIsStarting.String(), "starting"},
@@ -698,6 +700,10 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnLoginArriving.String(), "login arriving"},
 		{WarnSideFileNotReady.String(), "side file not ready"},
 		{WarnSideFileOfAnotherCommander.String(), "side file of another commander"},
+		{WarnFiguresOlderThanModules.String(), "figures older than modules"},
+		{WarnPowerDrawStale.String(), "power draw stale"},
+		{WarnModuleNotInTable.String(), "module not in table"},
+		{WarnRoutePlottedElsewhere.String(), "route plotted elsewhere"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

@@ -25,7 +25,7 @@ type Need struct {
 	Found func(s *State, held []Batch) bool
 }
 
-// The needs of this cycle.
+// The needs of the questions.
 var (
 	// needLogin is met when a Login is held. A file that is a continued
 	// part and holds none is never the stopping point: the commander of its
@@ -50,12 +50,20 @@ var (
 	needShip = Need{Name: "the ship", Found: func(s *State, _ []Batch) bool {
 		return s.Ship().Known == KnownYes
 	}}
+
+	// needLoadout is met when a loadout line of the current ship is held for
+	// the current commander: a ShipSeen of the current ship's id.
+	needLoadout = Need{Name: "the loadout of the current ship", Found: func(s *State, _ []Batch) bool {
+		return s.currentHeld() != nil
+	}}
 )
 
 // The needs of each question.
 var (
-	placeNeeds  = []Need{needLogin, needPlace}
-	statusNeeds = []Need{needLogin, needPlace, needShip}
+	placeNeeds   = []Need{needLogin, needPlace}
+	statusNeeds  = []Need{needLogin, needPlace, needShip}
+	loadoutNeeds = []Need{needLogin, needShip, needLoadout}
+	routeNeeds   = []Need{needLogin, needPlace}
 )
 
 // allFound says whether every need is met by s, the State built from the

@@ -13,8 +13,9 @@
 //
 // It imports no file access, no MCP and no adapter, and never sees a raw
 // journal line: the journal package decodes the lines into the events
-// declared here. It asks gamedata for the normal form of a symbol and for
-// which vessel codes are not a ship.
+// declared here. It asks gamedata for the normal form of a symbol, which
+// vessel codes are not a ship, the kind of a slot, what the tables say of a
+// module code and a star class, and a stock power plant's capacity.
 package commander
 
 import (

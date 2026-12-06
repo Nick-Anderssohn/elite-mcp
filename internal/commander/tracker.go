@@ -94,11 +94,43 @@ func (t *Tracker) Place(ctx context.Context) (PlaceView, error) {
 	})
 }
 
+// Loadout answers what is fitted to the ship the player flies, what its
+// modules draw and what its power plant gives. It needs a login, the ship
+// and the loadout of the ship, and reads ModulesInfo.json.
+func (t *Tracker) Loadout(ctx context.Context) (LoadoutView, error) {
+	return ask(ctx, t, question[LoadoutView]{
+		needs:       loadoutNeeds,
+		modulePower: true,
+		take: func(r reading) LoadoutView {
+			l := r.state.CurrentLoadout()
+			p := withPower(&l, r.power)
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
+			return LoadoutView{Meta: meta, Ship: r.state.Ship(), Loadout: l, Power: p}
+		},
+	})
+}
+
+// Route answers the route plotted in the galaxy map, from where the player
+// is. It needs a login and a place, because jumps left are counted from
+// the player's system, and reads NavRoute.json.
+func (t *Tracker) Route(ctx context.Context) (RouteView, error) {
+	return ask(ctx, t, question[RouteView]{
+		needs: routeNeeds,
+		route: true,
+		take: func(r reading) RouteView {
+			return RouteView{Meta: r.meta, Route: r.route}
+		},
+	})
+}
+
 // question is what one Tracker method asks: the needs its walk must meet,
 // the side files it reads, and how it copies its part out.
 type question[V any] struct {
-	needs  []Need
-	status bool // reads Status.json
+	needs       []Need
+	status      bool // reads Status.json
+	modulePower bool // reads ModulesInfo.json
+	route       bool // reads NavRoute.json
 	// take copies the part asked for out of r. It runs under the lock, and
 	// what it returns must share nothing with the state.
 	take func(r reading) V
@@ -108,6 +140,8 @@ type question[V any] struct {
 type reading struct {
 	state  *State
 	status statusJudgement // zero unless the question reads Status.json
+	power  powerJudgement  // zero unless the question reads ModulesInfo.json
+	route  PlottedRoute    // zero unless the question reads NavRoute.json
 	meta   Meta
 }
 
@@ -139,12 +173,31 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 	t.apply()
 	// 4. Read the side files the question needs, and judge them.
 	r := reading{state: t.state}
+	var sideWarnings []Warning
 	if q.status {
 		f, err := t.src.Status(ctx)
 		if err != nil {
 			return zero, err
 		}
 		r.status = t.state.judgeStatus(f)
+		sideWarnings = append(sideWarnings, r.status.warnings...)
+	}
+	if q.modulePower {
+		f, err := t.src.ModulePower(ctx)
+		if err != nil {
+			return zero, err
+		}
+		r.power = t.state.judgePower(f)
+		sideWarnings = append(sideWarnings, r.power.warnings...)
+	}
+	if q.route {
+		f, err := t.src.Route(ctx)
+		if err != nil {
+			return zero, err
+		}
+		var w []Warning
+		r.route, w = t.state.judgeRoute(f)
+		sideWarnings = append(sideWarnings, w...)
 	}
 	// 5. Copy out the part asked for.
 	r.meta = Meta{
@@ -152,7 +205,7 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		TakenAt:       t.now(),
 		Game:          t.state.Game(),
 		LoginArriving: t.state.LoginArriving(),
-		Warnings:      append(t.state.Warnings(), r.status.warnings...),
+		Warnings:      append(t.state.Warnings(), sideWarnings...),
 		Counts:        counts,
 	}
 	return q.take(r), nil

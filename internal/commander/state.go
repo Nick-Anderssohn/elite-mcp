@@ -42,6 +42,8 @@ import (
 //   - A login in a suit, an SRV, a taxi or a fighter does not change the
 //     ship; a ship's type is shown by the latest display name the journal
 //     gave for its code.
+//   - A loadout is kept under its ship's id and patched by the module lines
+//     between two loadout lines; the rules are those of loadout.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -119,6 +121,14 @@ type commanderState struct {
 	names map[ShipID]shipNames // the latest name and ident the journal gave for each ship
 
 	credits Credits // KnownYes once a GameLoaded has been applied
+
+	// loadouts is the loadout held for each ship: the game's last loadout
+	// line for it, patched since.
+	loadouts map[ShipID]*heldLoadout
+	// outfitChangedAt is the latest time a module of the ship flown changed
+	// (a module line), or the ship flown changed: a power draw written
+	// before it is stale. Zero when neither happened.
+	outfitChangedAt time.Time
 }
 
 // shipState is the ship flown.
@@ -129,6 +139,9 @@ type shipState struct {
 	id      Opt[ShipID]
 	name    Opt[string]
 	ident   Opt[string]
+	// switched is true when the player switched to this ship in a shipyard
+	// and no line has named it since: its loadout is then not written yet.
+	switched bool
 }
 
 // shipNames is what the journal named one ship.
@@ -262,15 +275,19 @@ func (s *State) Apply(e Event) {
 		c.place.Docked, c.place.Landed, c.place.OnFoot = false, false, false
 		c.clearStation()
 	case ShipSeen:
-		c.fly(gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
+		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
+		c.loadouts[e.ShipID] = loadoutOf(e)
 	case ShipSwitched:
 		code := gamedata.Normalize(e.TypeCode)
 		if e.TypeName.Given && e.TypeName.Value != "" {
 			s.typeNames[code] = e.TypeName.Value
 		}
-		c.fly(code, e.TypeCode, Some(e.ShipID), Opt[string]{}, Opt[string]{})
+		c.fly(e.At, code, e.TypeCode, Some(e.ShipID), Opt[string]{}, Opt[string]{})
+		c.ship.switched = true
 	case ShipRenamed:
 		c.renamed(e)
+	default:
+		c.moduleEvent(e)
 	}
 }
 
@@ -280,7 +297,7 @@ func (s *State) login(l Login) {
 	key := accountOf(l)
 	c := s.commanders[key]
 	if c == nil {
-		c = &commanderState{names: map[ShipID]shipNames{}}
+		c = &commanderState{names: map[ShipID]shipNames{}, loadouts: map[ShipID]*heldLoadout{}}
 		s.commanders[key] = c
 	}
 	c.name = l.Name
@@ -308,13 +325,17 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 	if e.VesselName.Given && e.VesselName.Value != "" {
 		s.typeNames[code] = e.VesselName.Value
 	}
-	c.fly(code, e.Vessel.Value, e.ShipID, e.ShipName, e.ShipIdent)
+	c.fly(e.At, code, e.Vessel.Value, e.ShipID, e.ShipName, e.ShipIdent)
 }
 
-// fly makes a ship the one flown. A name or ident the line gives is
-// remembered for the ship's id; one it leaves out is the one the journal
-// gave that id before, or not known.
-func (c *commanderState) fly(code, written string, id Opt[ShipID], name, ident Opt[string]) {
+// fly makes a ship the one flown, at a time. A name or ident the line gives
+// is remembered for the ship's id; one it leaves out is the one the journal
+// gave that id before, or not known. When another ship was flown before, the
+// ship flown changed then.
+func (c *commanderState) fly(at time.Time, code, written string, id Opt[ShipID], name, ident Opt[string]) {
+	if c.ship.known && (c.ship.id != id || c.ship.code != code) {
+		c.outfitChanged(at)
+	}
 	if id.Given {
 		n := c.names[id.Value]
 		if name.Given {
@@ -327,6 +348,14 @@ func (c *commanderState) fly(code, written string, id Opt[ShipID], name, ident O
 		name, ident = n.name, n.ident
 	}
 	c.ship = shipState{known: true, code: code, written: written, id: id, name: name, ident: ident}
+}
+
+// outfitChanged records that a module of the ship flown, or the ship flown,
+// changed at a time.
+func (c *commanderState) outfitChanged(at time.Time) {
+	if at.After(c.outfitChangedAt) {
+		c.outfitChangedAt = at
+	}
 }
 
 // renamed applies a ShipRenamed to the ship it names, flown or not.

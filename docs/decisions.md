@@ -605,9 +605,140 @@ The owner asked for it: "when you are done drafting the plans, have an opus agen
 
 The background research reported: `docs/research/reference-data-sources.md`, with Claude's spot-check of six of its claims in `docs/research/verification/reference-data-sources.md`. It recommends the project's own tables, seeded only from the two sources whose compilers allow copying (EDDI, Apache-2.0; EDEngineer, MIT). It found no Frontier document that allows game data to be redistributed. Two findings change earlier notes: rolls per grade have been fixed, not random, since August 2024; and coriolis-data's JSON is not MIT-licensed. **Seven decisions are the owner's and are not yet made**; they are listed at the end of the report's summary.
 
+## 2026-12-05 — The additions are built; the station-name fix goes to the tuning cycle
+
+The run of plans 09 and 10 finished with both merged (`docs/status.md` has the checks). One gap was left in `find_stations`, and the owner decided how and when it is fixed.
+
+- **The gap.** `station_name` is resolved through Spansh's name lookup to one exact spelling. If two stations had names that differ only in capitals, spaces or punctuation, a name typed in neither spelling would find one and silently miss the other. A probe of 20 common names found no such pair (`docs/research/verification/spansh-probes.md`, section 15).
+- **The fix (owner: "that sounds like a good plan").** Search for every spelling the lookup returns that matches the name typed, not only the first. Only names the lookup returned are sent; nothing is generated. The `station_name` argument stays one name. The number of calls to Spansh does not change.
+- **When (owner: "Yes note it").** In the tuning cycle that milestone 1 still owes, not as a fix of its own. The owner had asked whether it meant sending every capitalisation; it does not.
+- **Also for the tuning cycle:** the two code nits left on PR #15 (a fallback in `unknownSystemText` that only test code reaches; no test for the NaN and negative guard in `MinJumps`).
+
+## 2026-12-05 — The reference tables: seven decisions
+
+The tables are the game facts the journal does not hold: materials, blueprints, experimental effects, engineers and stock power plant capacities. The questions come from `docs/research/reference-data-sources.md`, section 9. Each was put to the owner with a recommendation. Six answers follow it; the fourth does not.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How the server gets its tables | **Own tables**, in the project's own format, compiled into the binary, seeded only from sources whose compilers allow copying: EDDI and EliteDangerousCore (Apache-2.0) and EDEngineer (MIT). Not bundling unlicensed community files, and not downloading at run time. | Yes |
+| 2 | What fills the gaps those sources leave (the material trader grid, 108 cells; the 42 stock power plant capacities; about 180 module-to-effect pairs) | **Agreed facts.** The rows are written by hand, from plain facts that several independent sources agree on. No file is copied. FDevIDs, coriolis-data, EDSY and the community wiki are read and used to cross-check only. In-game checks only where sources disagree. | Yes |
+| 3 | The project's licence | **Apache-2.0** for the whole project. The cycle that first bundles a table adds the LICENSE and NOTICE files. | Yes |
+| 4 | The 2026 Operations blueprints (about 19, bought with Merc Coin or upgraded from pre-engineered modules) | **In the first version, marked unsure.** Claude recommended leaving them out until a real journal line confirms their names. | No |
+| 5 | The 10 newer Thargoid-war materials | **In, marked unsure** where sources disagree on grade or cap. | Yes |
+| 6 | How many rolls an engineering plan assumes | **Both totals in every answer:** the least path and the full path. *Replaced later the same day by one total with a note: see "The test with the game running".* | Yes |
+| 7 | How much checking in the game | **A short checklist**, done with the game-running test. Nothing blocks the plans. | Yes |
+
+What each choice binds the plans to:
+
+- **1 and 2 together.** Copied material comes only from the three licensed sources. Everything else is a fact written by hand that at least two independent sources give alike. A value the sources dispute is settled by what most of them and the current wiki say, and the answer marks it as in doubt.
+- **3, the NOTICE file.** It credits EDDI, EliteDangerousCore and EDEngineer and keeps their licence notices. It says that Elite Dangerous game data belongs to Frontier and is not covered by the project's licence, and that the project is not affiliated with or endorsed by Frontier. This closes the open item "choose a licence before the repo is made public". The earlier decision still holds that the install guide and the `.mcpb` package belong to an open-source milestone after milestone 2.
+- **4, how "marked unsure" is carried out.** A row is written only for a value that coriolis-data and EDSY both give and agree on. A grade where they differ, or where one has a gap, gets no recipe, and the answer says so. The blueprints are filed under the names EDDI and Spansh use, which the research infers are the journal's. Every answer about them carries a warning that the recipe and the name are unconfirmed. The first real journal line that shows one of these blueprints confirms or corrects the names. The risk the owner accepted: a wrong recipe, or a name that never matches the journal, until that line is seen.
+- **5.** All 10 come from EDDI. The journal itself gives each held material's type and count. For a material whose grade or cap is disputed, the server never clamps the count to a cap, so a wrong cap cannot change a count.
+- **6.** The least path is one roll on each lower grade, where the player's rank with the engineer allows, and then the target grade finished. The full path is every grade finished. Every answer says the per-roll figures are community-measured. Whether a grade must be partly finished before the next is offered is disputed between sources; one roll in the game settles it, and it is on the checklist. *The roll was made the same day and the least path was dropped: see "The test with the game running".*
+- **7.** The checklist holds the one-roll question and any disputed value the owner can see without extra travel. Whatever is checked later corrects the table.
+
+None of this settles Frontier's own rights in the game facts, and none of it is legal advice. The research found no Frontier document that permits redistributing game data; every established tool bundles it with a credit. Asking Frontier's community team for its position stays open to the owner and was not decided.
+
+## 2026-12-05 — The test with the game running
+
+The owner played while a recorder watched the journal folder, and followed the checklist of decision 7 one step at a time. The full results are in `docs/research/live-game-test.md`.
+
+### Owner decision
+
+- **Every side file is read with a retry.** The recorder caught four different side files empty for a moment (`Status.json`, `ShipLocker.json`, `Shipyard.json` and, after the decision, `NavRoute.json`). The owner's words: "we should probably have the retry logic for all files that our code reads". So one shared read routine treats an empty or unparsable side file as "not ready yet" and tries again, and no tool has its own copy of that rule.
+
+### What the checklist of decision 7 settled
+
+- **Material caps** are 300, 250, 200, 150 and 100 for grades 1 to 5, read off the game's inventory screen in all three categories. They are no longer community figures.
+- **Rolls are fixed.** Every past roll in the owner's journals fits the community formula: 5 − rank + grade rolls finish a grade. So an engineering plan can give an exact count. Decision 6 said every answer calls the per-roll figures "community-measured"; they can now be called measured on real rolls as well.
+- **One roll does not unlock the next grade.** At 50% and at 66.5% the next grade stayed locked; in the older journals the owner moved up three times at 85%. The exact mark is not known.
+- **The 2026 blueprints cost Merc Coin** besides materials. One recipe was read off the screen. No roll could be made, so the journal's name for these blueprints is still unconfirmed, and decision 4's warning on every answer about them stays.
+
+### Owner decision: one total, with a note (replaces the two totals of decision 6)
+
+Decision 6 defined the least path as one roll on each lower grade. The game does not allow that path. A least path could only mean "each lower grade raised just past the unlock mark"; it saves at most one roll per grade, and the mark is known only as a range. The owner was given two choices and took the one Claude recommended:
+
+- **Every engineering plan answer shows one total: the full path**, every grade up to the target finished. It is an exact count, worked out from the player's rank with the engineer.
+- **A note goes with it:** the game may let the player move up one roll early on a grade that takes four or five rolls.
+- The other choice, two totals with the least path assuming a 70% mark, was not taken. The 70% comes from one old source; our data fits it and does not prove it.
+
+If the exact mark is ever measured, the note can become a number. Until then the answer claims only what was measured.
+
+## 2026-12-05 — Milestone 2: two decisions before the plan
+
+Both were named as open in `docs/plan.md` §9.5 and `docs/research/ed-mcp-journal-handling.md` (items 13 and 16). Each was put to the owner with a recommendation. The first follows it; the second does not.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How are older journals read, for state the current session's journal does not hold? | **A walk back when asked.** On the first state question after the server starts, the files are read from newest to oldest until each item is found, up to a cap. The result is held in memory only. No background index, no cache file. | Yes |
+| 2 | Which player-chosen names may a state tool return to the model? | **The ship's name and ident, and the commander's name.** Claude recommended the ship's name and ident only. | No |
+
+### What decision 1 rests on
+
+Measured on the build PC on 2026-12-05, read-only, with a throwaway program kept outside the repo. It printed counts and times only.
+
+- The whole journal history there is 25 files and 6.0 MB. Reading every file, naming each line's event and decoding the lines the state needs took 15 ms. Naming each line's event without decoding ran at about 2,300 MB a second, and with decoding at about 410 MB a second, both from the file cache.
+- Every item that needs older files was close to the newest file: the last `StoredShips` and `StoredModules` 1 file back, the last redemption of bounties 8 files back and of combat bonds 4, the last death 12.
+- `StoredShips` was written 17 times and `StoredModules` 63 times; no two writes of either were more than 3 files apart.
+- Every mission ended in the file it was accepted in, or in the next one (12 missions).
+- No `CarrierStats` line exists on this account.
+
+### What decision 1 binds the plan to
+
+- **No goroutine and no cache on disk.** The no-goroutine rule keeps its record of no exceptions. Several server processes share nothing; each does its own walk.
+- **A cap, and an honest answer past it.** The walk stops at a cap that the plan sets. An item not found inside the cap is reported as not found in the files read, never as empty. Where the game rewrites the item when a screen is opened (the shipyard for stored ships, outfitting for stored modules), the answer says so, because opening that screen once heals the gap.
+- **The files of the walk are read behind the journal adapter.** A background index can replace that reading later without a change to any tool. That was the reason given to the owner for not building the index now. How far the walk goes is a rule of the player's state, so the plan puts it in the domain, and has the walk go only as far as the questions asked so far need; the plan lists that among the details its approval covers.
+- The other choice, a background index kept on disk, was not taken. It would be complete however old the data, at the price of the project's first goroutine on a PC with no race detector, a cache file format, safe sharing of that file between several server processes, and a second copy of journal-derived data on disk.
+
+### What decision 2 binds the plan to
+
+- **A state tool may return the commander's name, each ship's name and each ship's ident.** They are returned as fields from the explicit list a tool owns, like every other field; the rule that no raw journal line reaches the model is unchanged.
+- **The account id (the `FID`) is never returned** and never written to the log. The server uses it only to keep two commanders apart. This was stated in the question and is not affected by the choice.
+- **The repo rule is unchanged.** No commander name, ship name or ident from a real journal enters code, fixtures, docs or commit messages. Fixtures use made-up names.
+- Each tool that returns one of these names says so in its description, so a user can see what leaves the PC.
+
+## 2026-12-05 — Milestone 2: the plan's decisions
+
+The draft plan for milestone 2 is `docs/plan-milestone-2.md`. It asked three decisions, and its review raised a fourth. Each was put to the owner on its own, with a recommendation. The first does not follow it.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How is the build split? | **One run,** all cycles unattended, with the owner's check at the end, as for milestone 1. Claude recommended two runs with a check between them, and moving "searches start from the current system" into the first. | No |
+| 2 | Is the fleet carrier built in milestone 2? | **No.** The fleet step builds stored ships and stored modules only. The carrier is added when there is a real journal line to build and test against: the account has none. | Yes |
+| 3 | May the unattended build test against the real journal folder on the build PC? | **Yes, with the guard.** | Yes |
+| 4 | Is a table of module names bundled? | **Yes, names only.** | Yes |
+
+What each binds the plan to:
+
+- **1.** Ten cycles in one run, in the approved order: journal reading, the commander core, ship and route, materials and cargo, engineers, the engineering plan, the material trader, missions with ranks and vouchers, the fleet, and last the searches from the current system. Every plan is written before any of the code exists. In return every cycle's Validation follows the plan's full list, as the owner asked of milestone 1. No copy of the server may run on the PC during the run. The blind test, the owner's check and the tuning cycle come after the run, once, and are also milestone 1's wrap-up, which is still owed.
+- **2.** `docs/features.md` lists the carrier as not built. Nothing in the plan reads a carrier line.
+- **3.** Build agents run read-only tests over the real journals in each cycle's Validation. The tests print counts only, never a value from a journal; the live test of a state tool is built so that it cannot print an answer, and a test proves that. A guard test reads the commander's name, the account id and every ship name and ident out of the real journals and fails the cycle if any appears in any file of the working tree or in a commit message of the branch; it reports the file and line, never the value, and a hit stops the cycle for the owner. After the run Claude makes the same search over the pull requests the run wrote. The risk the owner accepted: an agent that debugs a failing live test sees real lines in its own session. The repo rule is unchanged and is in the run's notes.
+- **4.** The plan's review found that no approved table turns the journal's code for a module (such as `int_hyperdrive_size5_class5`) into a name, and that three tools and the planner need one. The table holds one row for each kind of module, about 150 to 200: its code, English name and group, seeded from EDDI under Apache-2.0 like the other tables. Class, rating, mount and size are read out of the code by rule. It holds no figures, so decision 2 of "More features, from a play session" stands: no module figures are bundled but stock power. The other choice, no table, would have left answers in the game's own codes.
+
+### The plan is approved (2026-12-05)
+
+After the review's findings were applied and the draft was committed and pushed, the owner was asked: "Is the high-level plan approved as it stands?" The answer: "Yes, approved". The approval covers the plan's four decisions, the design details its section 2.3 lists (among them the cap of 180 days on the walk back, the tool list, the three extra packages, the four side files, all 38 engineers, the default on `system_distance`, the current system going to Spansh, and the fold-in of milestone 1's wrap-up) and the questions of its section 13, as drafted. The per-cycle plans are written next; the owner runs a `/compact` first.
+
+## 2026-12-05 — Milestone 2: a table of rank names
+
+Drafting the plan for missions, ranks and vouchers showed a gap like the one behind decision 4 above: the journal gives a pilot rank as a number, and no approved table turns it into a name such as Harmless or Elite. The owner was asked: "Do you approve the rank-names table from EDDI in plan 18?" The answer: "Yes, keep it".
+
+- **What is bundled.** One row for each rank of each of the eight ladders the journal reports (combat, trade, exploration, mercenary, exobiologist, CQC, Federation and Empire), about 110 rows: the ladder, the number and the English name. Seeded from EDDI under Apache-2.0, like the other tables. Names only.
+- **How it is checked.** Against the rank files of FDevIDs, which cover six of the eight ladders; FDevIDs has none for the mercenary and exobiologist ladders. Every rank number in the journals of the build PC must have a name.
+- **A number the table lacks** is shown as the number, with a warning.
+- The other choice, no table, would have left `commander_ranks` answering in numbers.
+
+## 2026-12-05 — Milestone 2: a live check may print an unknown game code
+
+The review of the ten cycle plans found that the live symbol checks could not be diagnosed. They check that every game code in the real journals is in its bundled table, and by decision 3 of the plan they print counts only. So when one reports `unknown=1`, no agent can learn which code is missing, and the cycle stops for the owner. The owner was asked: "May the live symbol checks and cross-checks print an unknown game code (never a name, a line or any other journal value)?" The answer: "Yes, allow it."
+
+- **What may be printed.** A game code that a table lacks, so that its row can be added. A game code is a symbol the game defines and no player types: a module code, a star class, a material symbol, a blueprint or effect symbol, an engineer's id, a rank's ladder and number.
+- **What may not.** Anything else of the line the code stood on, and every other journal value. Every other live test still prints counts only, and the privacy guard is unchanged.
+- **Who uses it.** The symbol checks and the table cross-checks, from cycle 13 on. A cross-check reads no journal: it prints the code of a row that is unknown or that differs from the outside source.
+- On the day of the decision every module code and star class in the build PC's journals was already in its table, so this is a precaution against a stop, not a known gap.
+
 ## Open items
 
-- Choose a licence before the repo is made public.
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").
 
 Current state and ordered next steps are in `docs/status.md`.

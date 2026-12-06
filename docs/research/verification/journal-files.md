@@ -90,3 +90,13 @@ These are low-risk, but they are real-world details about the player.
 - Everything that needs the game running (row 54).
 
 Scratch artefacts (event-name sequences, counts, the replay script and the extracted manual text) are in `C:\Users\nicho\AppData\Local\Temp\claude\81d1c54cebf8674f\d2a41d8f-d043-415c-8aa2-6586b46feaf9\scratchpad\journal\` and `…\scratchpad\manual\`. They contain no journal values beyond event names, material symbols and counts.
+
+## Settled later by the test with the game running (2026-12-05)
+
+The rows above are left as they were written. `docs/research/live-game-test.md` has since answered the parts that needed the game:
+
+- **Row 17 (caps for grades 1 to 4):** confirmed on the game's inventory screen: 300, 250, 200, 150, 100.
+- **Row 44 (how side files are rewritten):** in place. The file is emptied and filled again; its file id never changes. Four files were caught empty, none half-filled.
+- **Row 45 (`Flags: 0`):** the file is not rewritten at the main menu or during the login block, so `Flags: 0` also covers those two states.
+- **Row 54 (live write behaviour):** the game holds the journal open for writing and Go's `os.Open` reads it; lines mostly arrive one event at a time, and a burst of about 140 lines arrives in one piece; no read ended inside a line, in 163 reads.
+- **"The number of engineering rolls per grade"** (under "Not checked"): every past roll fits 5 − rank + grade rolls per grade.

@@ -1,0 +1,883 @@
+package scenarios
+
+import (
+	"flag"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
+)
+
+// update rewrites the stored journal folders from their builders:
+//
+//	go test ./internal/scenarios -run '^TestStoredJournalsMatchTheirBuilders$' -args -update
+//
+// Nobody edits a stored folder by hand. Read the diff before committing it.
+var update = flag.Bool("update", false, "rewrite the stored journal folders in testdata/journals from their builders")
+
+// storedFolder is what a builder writes: the content of each file of a
+// stored journal folder by name, each line ending in LF as the repository
+// stores it, and the time its questions are asked at.
+type storedFolder struct {
+	files   map[string]string
+	askedAt time.Time
+}
+
+// journalBuilders holds the builder of each stored journal folder, by the
+// folder's name. A new folder gets a builder here, and its own files: no
+// file is shared between two folders.
+var journalBuilders = map[string]func() storedFolder{
+	commanderFolder: buildCommanderFolder,
+	loadoutFolder:   buildLoadoutFolder,
+	routeFolder:     buildRouteFolder,
+	materialsFolder: buildMaterialsFolder,
+	cargoFolder:     buildCargoFolder,
+	engineersFolder: buildEngineersFolder,
+	planFolder:      buildPlanFolder,
+	tradeFolder:     buildTradeFolder,
+	missionsFolder:  buildMissionsFolder,
+	ranksFolder:     buildRanksFolder,
+	vouchersFolder:  buildVouchersFolder,
+	fleetFolder:     buildFleetFolder,
+
+	currentSystemFolder: buildCurrentSystemFolder,
+}
+
+// buildCurrentSystemFolder writes the folder of S6 and D3: the commander
+// logs in docked at currentSystemStation in currentSystem, and the login has
+// finished, its lists arrived. A test asks it at the time its recorded set
+// was recorded, moved in time so that askedAt becomes that time: the
+// player was then placed in the system 50 seconds before.
+func buildCurrentSystemFolder() storedFolder {
+	at := time.Date(2026, 12, 4, 21, 0, 0, 0, time.UTC)
+	placed := at.Add(10 * time.Second)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): lines(
+				journaltest.Fileheader{At: at}.Line(),
+				journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.Location{
+					At:          placed,
+					StarSystem:  currentSystem,
+					Body:        currentSystemStation,
+					BodyType:    "Station",
+					Docked:      true,
+					StationName: currentSystemStation,
+				}.Line(),
+				journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+			),
+		},
+		askedAt: placed.Add(50 * time.Second),
+	}
+}
+
+// buildCommanderFolder writes the folder of CS1 to CS3. In the older file
+// the commander logs in aboard a ship of a made-up name and ident, jumps to
+// Sol, docks at Abraham Lincoln and closes the game; Status.json is the one
+// the game writes when it closes. In the newest file the same commander
+// logs in on foot in that station, with commanderCredits, and the login has
+// finished: its lists have arrived. An on-foot login names no ship, so the
+// ship is found only by the walk back into the older file.
+func buildCommanderFolder() storedFolder {
+	older := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
+	closed := older.Add(30 * time.Minute)
+	newest := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	const shipID = 7
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At:            older.Add(5 * time.Second),
+			Ship:          commanderShipCode,
+			ShipLocalised: commanderShipType,
+			ShipID:        shipID,
+			ShipName:      commanderShipName,
+			ShipIdent:     commanderShipIdent,
+		}.Line(),
+		journaltest.Location{
+			At:            older.Add(10 * time.Second),
+			StarSystem:    "Alpha Centauri",
+			SystemAddress: journaltest.DefaultSystemAddress + 1, // another system than Sol's default
+			Body:          "Alpha Centauri",
+			BodyType:      "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At:        older.Add(16 * time.Second),
+			Ship:      strings.ToLower(commanderShipCode),
+			ShipID:    shipID,
+			ShipName:  commanderShipName,
+			ShipIdent: commanderShipIdent,
+		}.Line(),
+		journaltest.FSDJump{At: older.Add(10 * time.Minute), StarSystem: commanderSystem}.Line(),
+		journaltest.Docked{At: older.Add(20 * time.Minute), StationName: commanderStation, StarSystem: commanderSystem}.Line(),
+		journaltest.Shutdown{At: closed}.Line(),
+	)
+
+	// On foot, the login's vessel is the suit, which has no name or ident.
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At:            newest.Add(5 * time.Second),
+			Ship:          "FlightSuit",
+			ShipLocalised: "Flight Suit",
+			ShipID:        4293000001,
+			Credits:       commanderCredits,
+			Omit:          []string{"ShipName", "ShipIdent"},
+		}.Line(),
+		journaltest.Location{
+			At:         newest.Add(10 * time.Second),
+			StarSystem: commanderSystem,
+			Body:       commanderStation,
+			BodyType:   "Station",
+			OnFoot:     true,
+		}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+			journaltest.StatusFile:      lines(journaltest.StatusClosed(closed)),
+		},
+		askedAt: newest.Add(time.Minute),
+	}
+}
+
+// buildLoadoutFolder writes the folder of SL1 to SL4. The commander logs in
+// aboard an Asp Explorer of a made-up name and ident, docked at an
+// engineer's base, and the game writes the ship's loadout: twelve modules,
+// a frame shift drive with FSD_LongRange at grade 4, progress 0.5 and the
+// experimental effect Mass Manager, eight other modules engineered, and
+// three with none, among them a stock power plant. Then one roll takes the
+// drive to grade 5 at progress 0.2, and no loadout follows it, as in the
+// game. ModulesInfo.json is written after the roll.
+func buildLoadoutFolder() storedFolder {
+	at := time.Date(2026, 12, 3, 19, 0, 0, 0, time.UTC)
+	rolled := at.Add(10 * time.Minute)
+	panel := at.Add(12 * time.Minute)
+	const (
+		shipID    = 11
+		shipName  = "Example Surveyor"
+		shipIdent = "EX-03"
+	)
+
+	engineering := func(blueprint string, level int, quality float64, mods ...journaltest.Modifier) *journaltest.Engineering {
+		return &journaltest.Engineering{BlueprintName: blueprint, Level: level, Quality: quality, Modifiers: mods}
+	}
+	drive := journaltest.Engineering{
+		BlueprintID:                 journaltest.FSDLongRangeGrade4,
+		BlueprintName:               loadoutDriveBlueprint,
+		Level:                       4,
+		Quality:                     0.5,
+		ExperimentalEffect:          "special_fsd_heavy",
+		ExperimentalEffectLocalised: loadoutDriveEffect,
+		Modifiers: []journaltest.Modifier{
+			{Label: "Mass", Value: 26, OriginalValue: 20, LessIsGood: true},
+			{Label: "FSDOptimalMass", Value: 1350.5, OriginalValue: 1050},
+		},
+	}
+	modules := []journaltest.Module{
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &drive},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5", Priority: 1, Engineering: engineering("Engine_Dirty", 3, 1,
+			journaltest.Modifier{Label: "EngineOptimalMass", Value: 1200.5, OriginalValue: 1260})},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5", Engineering: engineering("PowerDistributor_HighFrequency", 2, 0.75,
+			journaltest.Modifier{Label: "EnginesRecharge", Value: 0.75, OriginalValue: 0.6})},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2, Engineering: engineering("Sensor_LongRange", 1, 1,
+			journaltest.Modifier{Label: "SensorTargetScanAngle", Value: 28.5, OriginalValue: 30})},
+		{Slot: "Armour", Item: "asp_armour_grade3", Engineering: engineering("Armour_HeavyDuty", 2, 0.5,
+			journaltest.Modifier{Label: "DefenceModifierHealthMultiplier", Value: 260.5, OriginalValue: 250})},
+		{Slot: "Slot01_Size6", Item: "int_shieldgenerator_size5_class3", Priority: 1, Engineering: engineering("ShieldGenerator_Reinforced", 3, 0.25,
+			journaltest.Modifier{Label: "ShieldGenStrength", Value: 115.5, OriginalValue: 100})},
+		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Efficient", 3, 1,
+			journaltest.Modifier{Label: "PowerDraw", Value: 0.5, OriginalValue: 0.6, LessIsGood: true})},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
+			journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
+		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Engineering: engineering("ShieldBooster_Resistive", 1, 1,
+			journaltest.Modifier{Label: "KineticResistance", Value: 3.5, OriginalValue: 0})},
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+
+	roll := drive
+	roll.BlueprintID, roll.Level, roll.Quality = journaltest.FSDLongRangeGrade5, 5, 0.2
+	roll.Modifiers = []journaltest.Modifier{
+		{Label: "Mass", Value: 26, OriginalValue: 20, LessIsGood: true},
+		{Label: "FSDOptimalMass", Value: 1500.25, OriginalValue: 1050},
+	}
+
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: "Asp Explorer",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{
+			At: at.Add(10 * time.Second), StarSystem: "Deciat", SystemAddress: journaltest.DefaultSystemAddress + 10,
+			Docked: true, StationName: "Farseer Inc", StationType: "SurfaceStation",
+			Body: "Deciat 6 a", BodyType: "Planet",
+		}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			MaxJumpRange: loadoutMaxJumpRange, UnladenMass: 412.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
+			Modules: modules,
+		}.Line(),
+		journaltest.EngineerCraft{
+			At: rolled, Slot: "FrameShiftDrive", Module: "int_hyperdrive_size5_class5", Engineering: roll,
+		}.Line(),
+	)
+
+	// The draws sum to loadoutDraw; every figure is a sum of halves and
+	// quarters, so the sum is exact.
+	draws := journaltest.ModulesInfo{At: panel, Modules: []journaltest.ModuleDraw{
+		{Slot: "MainEngines", Item: "int_engine_size5_class5", Power: 4, Priority: 1},
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Power: 0.5},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5", Power: 0.75},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Power: 0.5, Priority: 2},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1", Power: 0.5},
+		{Slot: "Slot01_Size6", Item: "int_shieldgenerator_size5_class3", Power: 2.5, Priority: 1},
+		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Power: 0.5, Priority: 3},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Power: 0.25, Priority: 3},
+		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Power: 0.25},
+	}}
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1):     file,
+			journaltest.ModulesInfoFile: stored(draws.Content()),
+		},
+		askedAt: at.Add(15 * time.Minute),
+	}
+}
+
+// buildRouteFolder writes the folder of PR1. The commander logs in in Sol,
+// plots a route of five stops from Sol, whose arrival stars are of the
+// classes G, K, M, N and DA in that order, and makes the first jump of it.
+// The jumps are 5, 12, 10 and 8 ly long. The names but Sol's are made up.
+func buildRouteFolder() storedFolder {
+	at := time.Date(2026, 12, 4, 20, 0, 0, 0, time.UTC)
+	address := uint64(journaltest.DefaultSystemAddress)
+	route := []journaltest.RouteStop{
+		{StarSystem: journaltest.DefaultSystem, SystemAddress: address, StarPos: [3]float64{0, 0, 0}, StarClass: "G"},
+		{StarSystem: "Orange Example", SystemAddress: address + 1, StarPos: [3]float64{3, 4, 0}, StarClass: "K"},
+		{StarSystem: routeStopsAhead[0].(string), SystemAddress: address + 2, StarPos: [3]float64{3, 4, 12}, StarClass: "M"},
+		{StarSystem: routeStopsAhead[1].(string), SystemAddress: address + 3, StarPos: [3]float64{9, 12, 12}, StarClass: "N"},
+		{StarSystem: routeStopsAhead[2].(string), SystemAddress: address + 4, StarPos: [3]float64{9, 12, 20}, StarClass: "DA"},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.FSDJump{At: at.Add(5 * time.Minute), StarSystem: route[1].StarSystem, SystemAddress: route[1].SystemAddress}.Line(),
+	)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1):  file,
+			journaltest.NavRouteFile: stored(journaltest.NavRoute{At: at.Add(time.Minute), Route: route}.Content()),
+		},
+		askedAt: at.Add(6 * time.Minute),
+	}
+}
+
+// buildMaterialsFolder writes the folder of MA1 to MA3. The commander logs
+// in, and the login's list holds, among thirteen others, 100 Arsenic, 299
+// Iron, 7 Adaptive Encryptors Capture and 2 Datamined Wake Exceptions, the
+// list's only grade 5 encoded materials, and 4 Military Grade Alloys, a grade
+// 5 manufactured material. Then the player collects 3 Arsenic and 3 Iron: the
+// game logs the Iron in full, though only 1 more fits under its cap of 300.
+// No other material is at its cap.
+func buildMaterialsFolder() storedFolder {
+	at := time.Date(2026, 12, 5, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	list := journaltest.Materials{
+		At: at.Add(5 * time.Second),
+		Raw: []journaltest.Material{
+			m("iron", 299), m("arsenic", materialsArsenic-3), m("carbon", 50), m("nickel", 30),
+			m("chromium", 20), m("zinc", 12), m("vanadium", 8), m("tin", 4),
+		},
+		Manufactured: []journaltest.Material{
+			m("militarygradealloys", 4), m("chemicalprocessors", 12), m("heatconductionwiring", 25),
+			m("conductivecomponents", 6), m("focuscrystals", 3),
+		},
+		Encoded: []journaltest.Material{
+			m(materialsGrade5Encoded[0].(string), 7), m(materialsGrade5Encoded[1].(string), 2),
+			m("shieldsoakanalysis", 30), m("scrambledemissiondata", 15), m("encryptedfiles", 9), m("securityfirmware", 5),
+		},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		list.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.MaterialCollected{At: at.Add(5 * time.Minute), Category: "Raw", Name: "arsenic", Count: 3}.Line(),
+		journaltest.MaterialCollected{At: at.Add(6 * time.Minute), Category: "Raw", Name: "iron", Count: 3}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(10 * time.Minute),
+	}
+}
+
+// buildCargoFolder writes the folder of CG1 and CG2. The commander logs in
+// aboard a Type-6 Transporter of a made-up name and ident, docked, and the
+// login's cargo line lists 8 Gold. The ship's loadout gives a hold of
+// cargoCapacity tons. Later the player takes on 2 stolen Painite: the game
+// writes a cargo line without a list, and Cargo.json with both goods, at the
+// same time. Status.json, written after that, says Clean.
+func buildCargoFolder() storedFolder {
+	at := time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC)
+	loaded := at.Add(10 * time.Minute)
+	const (
+		shipID    = 12
+		shipName  = "Example Hauler"
+		shipIdent = "EX-04"
+	)
+	gold := journaltest.CargoItem{Name: "gold", Count: 8}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Cargo{At: at.Add(12 * time.Second), Inventory: []journaltest.CargoItem{gold}}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "type6", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			CargoCapacity: cargoCapacity,
+		}.Line(),
+		journaltest.Cargo{At: loaded, Count: 10, Omit: []string{"Inventory"}}.Line(),
+	)
+	hold := journaltest.Cargo{At: loaded, Inventory: []journaltest.CargoItem{
+		gold,
+		{Name: "painite", NameLocalised: "Painite", Count: 2, Stolen: 2},
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): file,
+			journaltest.CargoFile:   stored(hold.Content()),
+			journaltest.StatusFile:  lines(journaltest.Status{At: loaded.Add(time.Minute), LegalState: "Clean"}.Line()),
+		},
+		askedAt: loaded.Add(2 * time.Minute),
+	}
+}
+
+// buildEngineersFolder writes the folder of EN1 to EN3. The commander logs
+// in, and the login's list holds Felicity Farseer, unlocked at rank 3 and 62
+// percent; Elvira Martuuk, unlocked at rank 5 and 0 percent; The Dweller,
+// known; and Marco Qwent, invited. After the login the game writes a line for
+// Marco Qwent alone: unlocked, at rank 1. The engineers' names and ids are
+// the game's own; the progress is made up.
+func buildEngineersFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.EngineerProgress{At: at.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: "Felicity Farseer", EngineerID: 300100, Progress: "Unlocked", Rank: 3, RankProgress: 62},
+			{Engineer: "Elvira Martuuk", EngineerID: 300160, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "The Dweller", EngineerID: 300180, Progress: "Known"},
+			{Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Invited"},
+		}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.EngineerUpdate{At: at.Add(20 * time.Minute), Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Unlocked", Rank: 1}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// buildPlanFolder writes the folder of EP1 and EP2. The commander logs in
+// aboard an Asp Explorer of a made-up name and ident. The login's engineer
+// list holds Felicity Farseer, Professor Palin and Hera Tani, each unlocked
+// at rank 5, and its materials list three kinds only: 2 Arsenic, 30 Chemical
+// Processors and 3 Atypical Disrupted Wake Echoes. The ship's loadout has a
+// frame shift drive with FSD_LongRange at grade 3, a third done, with no
+// experimental effect; thrusters and a power plant with no engineering; and
+// five other modules. Module codes, the blueprint and its id, and the
+// engineers' names and ids are the game's own; every count, grade and rank
+// is made up.
+func buildPlanFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)
+	const (
+		shipID    = 13
+		shipName  = "Example Tinkerer"
+		shipIdent = "EX-05"
+		// fsdLongRangeGrade3 is the game's id of FSD_LongRange at grade 3.
+		fsdLongRangeGrade3 = 128673692
+	)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	drive := journaltest.Engineering{
+		BlueprintID: fsdLongRangeGrade3, BlueprintName: "FSD_LongRange", Level: 3, Quality: 0.333333,
+		Modifiers: []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1200.5, OriginalValue: 1050}},
+	}
+	modules := []journaltest.Module{
+		{Slot: "Armour", Item: "asp_armour_grade1"},
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5"},
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &drive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5"},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           at.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m("arsenic", 2)},
+			Manufactured: []journaltest.Material{m("chemicalprocessors", 30)},
+			Encoded:      []journaltest.Material{m("disruptedwakeechoes", 3)},
+		}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: "Asp Explorer",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.EngineerProgress{At: at.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: "Felicity Farseer", EngineerID: 300100, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "Professor Palin", EngineerID: 300220, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "Hera Tani", EngineerID: 300090, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+		}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			Modules: modules,
+		}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildTradeFolder writes the folder of TR1. The commander logs in, and the
+// login's list holds 60 Eccentric Hyperspace Trajectories, the grade 4 of the
+// group Datamined Wake Exceptions is the grade 5 of; 30 Adaptive Encryptors
+// Capture, a grade 5 encoded material of another group; 12 Atypical
+// Disrupted Wake Echoes, the grade 1 of the target's group; 100 Iron; and no
+// Datamined Wake Exceptions. The materials are the game's own; every count is
+// made up.
+func buildTradeFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           at.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m(tradeLeftOut[1].(string), 100)},
+			Manufactured: []journaltest.Material{},
+			Encoded: []journaltest.Material{
+				m(tradeGradeUp, 60), m(tradeOtherGroup, 30), m(tradeLeftOut[0].(string), 12),
+			},
+		}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildMissionsFolder writes the folder of MI1, asked at a time T. In the
+// older file the commander logs in docked at Abraham Lincoln in Sol, accepts
+// mission A, a delivery of 20 units of Gold to Miller Depot in Barnard's Star
+// that expires two days after T, and mission E, a courier mission that
+// expires an hour before T, and closes the game. The newest file is a login
+// an hour before T, docked at the same station, whose mission list names A
+// and E as active, and a third, Z, that no file holds an acceptance of, with
+// a day left. Then the commander accepts mission B, a kill mission in Alpha
+// Centauri that expires six hours after T, and mission C, sent to Wolf 359,
+// that expires three days after T, and the game redirects C to Abraham
+// Lincoln in Sol, where it was taken. No expiry lies within an hour of T but
+// E's, which is an hour before it, so a test on the real clock sees the same
+// statuses. Every mission, id, amount and expiry is made up; the systems,
+// the stations and the factions are well-known public ones.
+func buildMissionsFolder() storedFolder {
+	asked := time.Date(2026, 12, 7, 21, 0, 0, 0, time.UTC)
+	older := time.Date(2026, 12, 6, 18, 0, 0, 0, time.UTC)
+	newest := asked.Add(-time.Hour)
+	listed := newest.Add(15 * time.Second)
+	const (
+		idA, idB, idC, idE, idZ = 910000001, 910000002, 910000003, 910000005, 910000026
+		courier                 = "Mission_Courier"
+	)
+	expiresA, expiresE := asked.Add(48*time.Hour), asked.Add(-time.Hour)
+	noGoods := []string{"Commodity", "Commodity_Localised", "Count"}
+	secondsLeft := func(expiry time.Time) int64 { return max(0, int64(expiry.Sub(listed)/time.Second)) }
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: older.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: older.Add(16 * time.Second)}.Line(),
+		journaltest.MissionAccepted{
+			At: older.Add(10 * time.Minute), MissionID: idA, Name: "Mission_Delivery", LocalisedName: missionA,
+			Faction: "Mother Gaia", Expiry: expiresA,
+		}.Line(),
+		journaltest.MissionAccepted{
+			At: older.Add(12 * time.Minute), MissionID: idE, Name: courier, LocalisedName: missionE,
+			Faction: "Mother Gaia", Reward: 12000, Expiry: expiresE, Omit: noGoods,
+		}.Line(),
+		journaltest.Shutdown{At: older.Add(30 * time.Minute)}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: newest.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: listed, Active: []journaltest.ListedMission{
+			{MissionID: idA, Name: "Mission_Delivery", Expires: secondsLeft(expiresA)},
+			{MissionID: idE, Name: courier, Expires: secondsLeft(expiresE)},
+			{MissionID: idZ, Name: missionZ, Expires: 86400},
+		}}.Line(),
+		journaltest.Loadout{At: newest.Add(16 * time.Second)}.Line(),
+		journaltest.MissionAccepted{
+			At: newest.Add(10 * time.Minute), MissionID: idB, Name: "Mission_Massacre", LocalisedName: missionB,
+			Faction: "Sol Workers' Party", TargetType: "$MissionUtil_FactionTag_Pirate;", TargetTypeLocalised: "Pirates",
+			KillCount: 12, DestinationSystem: missionBSystem, Reward: 250000, Expiry: asked.Add(6 * time.Hour),
+			Omit: append([]string{"DestinationStation"}, noGoods...),
+		}.Line(),
+		journaltest.MissionAccepted{
+			At: newest.Add(12 * time.Minute), MissionID: idC, Name: courier, LocalisedName: missionC,
+			Faction: "Mother Gaia", DestinationSystem: "Wolf 359", Reward: 30000, Expiry: asked.Add(72 * time.Hour),
+			Omit: append([]string{"DestinationStation"}, noGoods...),
+		}.Line(),
+		journaltest.MissionRedirected{
+			At: newest.Add(30 * time.Minute), MissionID: idC, Name: courier, LocalisedName: missionC,
+			NewDestinationSystem: journaltest.DefaultSystem, NewDestinationStation: journaltest.DefaultStation,
+			OldDestinationSystem: "Wolf 359", Omit: []string{"OldDestinationStation"},
+		}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+		},
+		askedAt: asked,
+	}
+}
+
+// buildRanksFolder writes the folder of RK1. The commander logs in, and the
+// login's rank list gives combat 3, trade 5, exploration 4 and the other five
+// ladders 0, and its progress list combat 41, trade 88 and exploration 10
+// percent, the others 0. After the login the game writes a promotion to trade
+// 6. Every rank and percentage is made up.
+func buildRanksFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Rank{At: at.Add(6 * time.Second), Ranks: journaltest.Ladders{Combat: 3, Trade: 5, Explore: 4}}.Line(),
+		journaltest.Progress{At: at.Add(6 * time.Second), Percent: journaltest.Ladders{Combat: 41, Trade: 88, Explore: 10}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Promotion{At: at.Add(20 * time.Minute), Ladder: "Trade", Rank: 6}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// buildVouchersFolder writes the folder of UV1: one file, with a login, a
+// bounty whose rewards are 10,000 from Mother Gaia and 5,000 from Sol
+// Workers' Party, a combat bond of 20,000 from Sol Constitution Party, and a
+// redemption of bounties that names Mother Gaia with 10,000. The folder
+// holds no death. Every amount is made up; the factions are well-known public
+// ones.
+func buildVouchersFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 21, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Bounty{At: at.Add(20 * time.Minute), Rewards: []journaltest.BountyReward{
+			{Faction: voucherGaia, Reward: 10000}, {Faction: voucherWorkers, Reward: 5000},
+		}}.Line(),
+		journaltest.FactionKillBond{At: at.Add(25 * time.Minute), AwardingFaction: voucherConstitution, Reward: 20000}.Line(),
+		journaltest.RedeemVoucher{At: at.Add(40 * time.Minute), Factions: []journaltest.RedeemedFaction{
+			{Faction: voucherGaia, Amount: 10000},
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Hour),
+	}
+}
+
+// buildFleetFolder writes the folder of SS1 and SM1. In the older file the
+// commander logs in aboard a Cobra Mk III named Made Up, docks at Hutton
+// Orbital in Alpha Centauri, jumps to Sol and docks at Abraham Lincoln.
+// There the game writes the list of stored ships: an Asp Explorer here,
+// with no name, and a Type-6 Transporter at Hutton Orbital's market, with a
+// transfer price of fleetTransferPrice. It also writes the list of stored
+// modules: a 5A frame shift drive here, engineered with FSD_LongRange at
+// grade 5; another, not engineered, at Hutton Orbital's market; and a fuel
+// scoop in Barnard's Star at a market no line names. The game is closed. In
+// the newest file the commander logs in docked at Abraham Lincoln, buys a
+// power distributor whose line stores the one it replaces, swaps into the
+// Asp Explorer, which stores the Cobra, and the game writes the Asp
+// Explorer's loadout, which names it fleetFlyingName.
+func buildFleetFolder() storedFolder {
+	older := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	closed := older.Add(40 * time.Minute)
+	newest := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	const (
+		cobraID       = 1
+		aspID         = 3
+		type6ID       = 4
+		cobraName     = "Made Up"
+		cobraIdent    = "TP-01"
+		aspIdent      = "TP-02"
+		homeMarket    = journaltest.DefaultMarketID
+		huttonMarket  = journaltest.DefaultRemoteMarketID
+		unnamedMarket = 3000000099
+		oldPower      = "int_powerdistributor_size4_class1"
+		newPower      = "int_powerdistributor_size4_class5"
+		drive         = "int_hyperdrive_size5_class5"
+	)
+	cobraLoadout := func(at time.Time, power string) string {
+		return journaltest.Loadout{
+			At: at, Ship: "cobramkiii", ShipID: cobraID, ShipName: cobraName, ShipIdent: cobraIdent,
+			Modules: []journaltest.Module{
+				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size4_class5"},
+				{Slot: "PowerDistributor", Item: power},
+				{Slot: "PowerPlant", Item: "int_powerplant_size4_class2", Priority: 1},
+			},
+		}.Line()
+	}
+	cobraLogin := func(at time.Time) string {
+		return journaltest.LoadGame{
+			At: at, Ship: "CobraMkIII", ShipLocalised: fleetCobra, ShipID: cobraID, ShipName: cobraName, ShipIdent: cobraIdent,
+		}.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		cobraLogin(older.Add(5*time.Second)),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: fleetRemoteSystem, SystemAddress: journaltest.DefaultSystemAddress + 1,
+			Body: fleetRemoteSystem, BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		cobraLoadout(older.Add(16*time.Second), oldPower),
+		journaltest.Docked{
+			At: older.Add(5 * time.Minute), StationName: fleetRemoteStation, StationType: "Orbis",
+			StarSystem: fleetRemoteSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, MarketID: huttonMarket,
+		}.Line(),
+		journaltest.Undocked{At: older.Add(10 * time.Minute), StationName: fleetRemoteStation, MarketID: huttonMarket}.Line(),
+		journaltest.FSDJump{At: older.Add(20 * time.Minute), StarSystem: fleetHomeSystem}.Line(),
+		journaltest.Docked{At: older.Add(30 * time.Minute), StationName: fleetHomeStation, StarSystem: fleetHomeSystem, MarketID: homeMarket}.Line(),
+		journaltest.StoredShips{
+			At: older.Add(32 * time.Minute), StationName: fleetHomeStation, MarketID: homeMarket, StarSystem: fleetHomeSystem,
+			ShipsHere: []journaltest.ListedShip{{ShipID: aspID, ShipType: "asp", ShipTypeLocalised: "Asp Explorer", Value: 6000000}},
+			ShipsRemote: []journaltest.ListedShip{{
+				ShipID: type6ID, ShipType: "type6", ShipTypeLocalised: fleetType6, Value: 1000000,
+				StarSystem: fleetRemoteSystem, ShipMarketID: huttonMarket, TransferPrice: fleetTransferPrice, TransferTime: 600,
+			}},
+		}.Line(),
+		journaltest.StoredModules{
+			At: older.Add(34 * time.Minute), MarketID: homeMarket, StationName: fleetHomeStation, StarSystem: fleetHomeSystem,
+			Items: []journaltest.ListedModule{
+				{
+					Name: drive, StorageSlot: 1, StarSystem: fleetHomeSystem, MarketID: homeMarket,
+					Engineering: journaltest.StoredEngineering{Blueprint: fleetDriveBlueprint, Level: 5, Quality: 1},
+				},
+				{Name: drive, StorageSlot: 2, StarSystem: fleetRemoteSystem, MarketID: huttonMarket, TransferCost: 1500, TransferTime: 600},
+				{Name: "int_fuelscoop_size3_class5", StorageSlot: 3, StarSystem: "Barnard's Star", MarketID: unnamedMarket, TransferCost: 2500, TransferTime: 900},
+			},
+		}.Line(),
+		journaltest.Shutdown{At: closed}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		cobraLogin(newest.Add(5*time.Second)),
+		journaltest.Location{
+			At: newest.Add(10 * time.Second), StarSystem: fleetHomeSystem, Docked: true,
+			StationName: fleetHomeStation, MarketID: homeMarket, Body: fleetHomeStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		cobraLoadout(newest.Add(16*time.Second), oldPower),
+		journaltest.ModuleBuy{
+			At: newest.Add(5 * time.Minute), Slot: "PowerDistributor", BuyItem: newPower, StoredItem: oldPower,
+			MarketID: homeMarket, ShipID: cobraID,
+		}.Line(),
+		journaltest.ShipyardSwap{
+			At: newest.Add(8 * time.Minute), ShipType: "asp", ShipTypeLocalised: "Asp Explorer", ShipID: aspID,
+			OldShip: "CobraMkIII", OldShipID: cobraID, MarketID: homeMarket,
+		}.Line(),
+		journaltest.Loadout{
+			At: newest.Add(8*time.Minute + 2*time.Second), Ship: "asp", ShipID: aspID, ShipName: fleetFlyingName, ShipIdent: aspIdent,
+		}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+		},
+		askedAt: newest.Add(10 * time.Minute),
+	}
+}
+
+// stored returns a side file's content as the repository stores it: each
+// line ending in LF, where the game ends each in CR LF.
+func stored(content string) string {
+	return lines(strings.ReplaceAll(content, journaltest.CRLF, "\n"))
+}
+
+// lines joins lines as the repository stores a file: each ends in LF.
+func lines(ls ...string) string {
+	return strings.Join(ls, "\n") + "\n"
+}
+
+// storedPath is the folder on disk of the stored journal folder name,
+// relative to this package.
+func storedPath(name string) string {
+	return filepath.Join(filepath.FromSlash(journalsDir), name)
+}
+
+// TestStoredJournalsMatchTheirBuilders checks that each stored journal
+// folder holds exactly what its builder writes, the asked-at time included,
+// and that every stored folder has a builder. With -update it rewrites each
+// folder from its builder instead.
+func TestStoredJournalsMatchTheirBuilders(t *testing.T) {
+	for _, name := range slices.Sorted(maps.Keys(journalBuilders)) {
+		t.Run(name, func(t *testing.T) {
+			want := journalBuilders[name]()
+			files := maps.Clone(want.files)
+			files[askedAtFile] = want.askedAt.UTC().Format(time.RFC3339) + "\n"
+
+			dir := storedPath(name)
+			if *update {
+				if err := os.RemoveAll(dir); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				for file, content := range files {
+					if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return
+			}
+
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatalf("reading the stored folder (rewrite it with -args -update): %v", err)
+			}
+			var got []string
+			for _, e := range entries {
+				got = append(got, e.Name())
+			}
+			if wantNames := slices.Sorted(maps.Keys(files)); !slices.Equal(got, wantNames) {
+				t.Fatalf("the stored folder holds %v, its builder writes %v", got, wantNames)
+			}
+			for file, content := range files {
+				data, err := os.ReadFile(filepath.Join(dir, file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				// git may check a file out with CR LF on another set-up; the
+				// stored form is LF.
+				if stored := strings.ReplaceAll(string(data), "\r\n", "\n"); stored != content {
+					t.Errorf("%s differs from what its builder writes (rewrite it with -args -update).\n got:\n%s\nwant:\n%s", file, stored, content)
+				}
+			}
+
+			// Journals hands a test the same folder, without the asked-at file.
+			jf, err := Journals(name)
+			if err != nil {
+				t.Fatalf("Journals: %v", err)
+			}
+			if !jf.AskedAt.Equal(want.askedAt) {
+				t.Errorf("Journals gives the asked-at time %v, want %v", jf.AskedAt, want.askedAt)
+			}
+			handed, err := fs.ReadDir(jf.Files, ".")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var handedNames []string
+			for _, e := range handed {
+				handedNames = append(handedNames, e.Name())
+			}
+			if wantNames := slices.Sorted(maps.Keys(want.files)); !slices.Equal(handedNames, wantNames) {
+				t.Errorf("Journals hands over %v, want the game's files %v", handedNames, wantNames)
+			}
+			if _, err := fs.ReadFile(jf.Files, askedAtFile); err == nil {
+				t.Errorf("Journals hands over %s, which is not a game file", askedAtFile)
+			}
+		})
+	}
+
+	// Every stored folder has a builder.
+	entries, err := os.ReadDir(filepath.FromSlash(journalsDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if _, ok := journalBuilders[e.Name()]; !ok {
+			t.Errorf("the stored folder %s has no builder", e.Name())
+		}
+	}
+}
+
+// TestJournalsOfAnUnknownName checks that Journals refuses a name that is
+// not a stored folder, and any name that could reach outside the folders.
+func TestJournalsOfAnUnknownName(t *testing.T) {
+	for _, name := range []string{"", "no_such_folder", "../S1", "commander/..", ".", "a\\b"} {
+		if _, err := Journals(name); err == nil {
+			t.Errorf("Journals(%q) gave no error", name)
+		}
+	}
+}

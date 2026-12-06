@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, and the distance between two systems. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
 
-- as a scripted scenario in its tool's tests, against recorded data and against the real Spansh;
+- as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. In milestone 1 every question names its systems, a search its reference system and a distance both of its ends, because the server does not yet know where the player is.
+System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol.
 
 ## `find_stations`
 
@@ -19,6 +19,7 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
+| S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
 
 ## `find_commodity_markets`
 
@@ -68,3 +69,93 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 |---|---|---|
 | D1 | How far is Colonia from Sol, and how many jumps is that at 60 ly a jump? | Distance and the least number of jumps |
 | D2 | How far is Achenar from Sol? | Distance alone |
+| D3 | How far is Colonia from where I am? | No first system: the distance is measured from the player's system |
+
+## `commander_status`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CS1 | Where am I right now, and am I docked? | Place, from journal events |
+| CS2 | How many credits do I have? | Credits, and how fresh they are |
+| CS3 | What ship am I flying? | The ship's identity, carried across an on-foot login |
+
+## `ship_loadout`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SL1 | What engineering does my frame shift drive have, and how far through its grade is it? | A module in full; a roll applied after the game's last loadout |
+| SL2 | Which of my modules are not engineered yet? | The engineering filter |
+| SL3 | How much power do my modules draw, against what my power plant gives? | Power draw and capacity |
+| SL4 | What is my ship's jump range? | The game's own figure, and how old it is |
+
+## `plotted_route`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| PR1 | How many jumps are left on my plotted route, and which stars on it can I scoop fuel from? | Jumps left from the current system; star classes |
+
+## `materials`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MA1 | How much Arsenic do I have, and how much more can I hold? | A named material; count, cap and room |
+| MA2 | Which of my materials are at their cap? | The clamp; the cap filter |
+| MA3 | Which grade 5 encoded materials do I have? | Category and grade together |
+
+## `ship_cargo`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
+| CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |
+
+## `engineers`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| EN1 | Which engineers have I unlocked, and at what rank? | The login list; a single line merged into it |
+| EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
+| EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |
+
+## `engineering_plan`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
+| EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
+
+## `material_trade`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
+
+## `missions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MI1 | Which missions do I have, where do they send me, and which expires first? | Details from an older file; a redirect; a mission with no details; expiry |
+
+## `commander_ranks`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| RK1 | What are my ranks, and how far am I to the next combat rank? | The login's lists; a promotion since |
+
+## `unclaimed_vouchers`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| UV1 | How much do I have in unclaimed bounties and combat bonds, and with which factions? | Awards by faction; a redemption for one faction |
+
+## `stored_ships`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SS1 | Where are my ships stored? | A list from an older file; a swap since; a remote ship |
+
+## `stored_modules`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SM1 | Do I have a 5A frame shift drive in storage, and where? | A list from an older file; the filters; a station the journal named and one it did not |

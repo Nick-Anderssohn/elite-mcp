@@ -19,7 +19,7 @@ import (
 // originArgs are the arguments that place a search: the system distances are
 // measured from, how far from it to look, and whether to look only inside it.
 type originArgs struct {
-	ReferenceSystem     string  `json:"reference_system" jsonschema:"The star system to measure distance from, by its exact name, for example Sol."`
+	ReferenceSystem     string  `json:"reference_system,omitempty" jsonschema:"The star system to measure distance from, by its exact name, for example Sol. Left out, the search starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh."`
 	MaxDistanceLY       float64 `json:"max_distance_ly,omitempty" jsonschema:"Greatest distance from the reference system, in light years. No limit when absent."`
 	ReferenceSystemOnly bool    `json:"reference_system_only,omitempty" jsonschema:"Only results inside the reference system itself. Every row then has distance_ly 0."`
 }
@@ -28,6 +28,30 @@ type originArgs struct {
 // about reference_system_only. It is written once, here, beside the argument
 // it describes, so that the six descriptions cannot drift apart.
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
+
+// playerSystemSentSentence says what leaving the starting system out sends
+// to the source. Every one of the seven descriptions holds it.
+const playerSystemSentSentence = "The name of the player's current system is then sent to " + sourceName + ", as a named system's is. "
+
+// referenceSystemSentence is what every search tool's description says about
+// where a search starts: reference_system may be left out, for the system the
+// player is in, and the answer then says so and how old that position is. A
+// later page names the system the answer gave, since the player may have
+// moved between two calls and the system is read again on each one. It is
+// written once, here, so that the six descriptions cannot drift apart.
+const referenceSystemSentence = "reference_system may be left out: the search then starts from the system the player is in, " +
+	"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
+	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
+	playerSystemSentSentence +
+	"To ask for another page of such a search, name in reference_system the system the answer gives, " +
+	"so that every page starts from the same system even when the player has moved. "
+
+// fromSystemSentence is system_distance's counterpart of
+// referenceSystemSentence: from_system may be left out.
+const fromSystemSentence = "from_system may be left out: the distance is then measured from the system the player is in, " +
+	"read from the game's journal files on this PC, and the answer says so in from_is_player_location, " +
+	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
+	playerSystemSentSentence
 
 // originArgFields maps each query field originArgs sets, by its Go name, to
 // the property that sets it, for error wording.

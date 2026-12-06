@@ -339,8 +339,10 @@ func testMarketSchemaComesFromDomain(t *testing.T) {
 	schema := viewOf(t, listedToolNamed(t, cs, findCommodityMarkets).InputSchema)
 	props := schema.Properties
 
-	if !reflect.DeepEqual(schema.Required, []string{"reference_system", "commodity", "intent"}) {
-		t.Errorf("required = %v, want [reference_system commodity intent]", schema.Required)
+	// reference_system is optional: left out, the search starts from the
+	// player's system.
+	if !reflect.DeepEqual(schema.Required, []string{"commodity", "intent"}) {
+		t.Errorf("required = %v, want [commodity intent]", schema.Required)
 	}
 	intent := props["intent"]
 	if !reflect.DeepEqual(intent.Enum, anyStrings(search.AllTradeSides())) {
@@ -451,7 +453,7 @@ func testMarketDescriptionRules(t *testing.T) {
 		"older than max_age_days is never shown",                               // the freshness rule
 		"intent buy", "intent sell", "price_cr", "quantity", "stock", "demand", // what the numbers mean
 		"reported by players", "market_updated_at", "market_age_hours", // the data's age
-		"reference system must be named", // that a system must be named
+		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)

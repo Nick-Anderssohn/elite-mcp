@@ -21,7 +21,11 @@ const (
 	envTrailer = "MCPTEST_CHILD_TRAILER"  // a server that writes a non-MCP line to stdout as it exits
 	envHang    = "MCPTEST_CHILD_HANG"     // ignores stdin and never exits
 	envFail    = "MCPTEST_CHILD_BAD_EXIT" // a server that exits with status 3
+	envStderr  = "MCPTEST_CHILD_STDERR"   // writes stderrMarker to stderr and exits with status 3 at once
 )
+
+// stderrMarker is what the envStderr child writes to stderr.
+const stderrMarker = "MCPTEST-PRIVATE-MARKER"
 
 func TestMain(m *testing.M) {
 	switch {
@@ -36,6 +40,9 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case os.Getenv(envFail) != "":
 		serve()
+		os.Exit(3)
+	case os.Getenv(envStderr) != "":
+		fmt.Fprintln(os.Stderr, stderrMarker)
 		os.Exit(3)
 	}
 	os.Exit(m.Run())

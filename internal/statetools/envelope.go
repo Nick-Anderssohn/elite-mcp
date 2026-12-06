@@ -1,0 +1,294 @@
+package statetools
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// This file holds what every state tool's answer shares: the envelope, the
+// words of the parts that are not known and of each warning, and the one
+// path a question takes from the Tracker to the call's log line.
+
+// dataSource is the data_source property of every state answer.
+const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
+
+// envelope is what every state tool's answer holds beside its own fields.
+// It is built in one place, newEnvelope.
+type envelope struct {
+	AsOf            string     `json:"as_of,omitempty" jsonschema:"The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read."`
+	AgeSeconds      *int64     `json:"age_seconds,omitempty" jsonschema:"How old as_of is, in whole seconds; never below zero. Absent with as_of."`
+	GameState       string     `json:"game_state" jsonschema:"The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line."`
+	LoginInProgress bool       `json:"login_in_progress" jsonschema:"True while a login is still arriving; parts of the answer are then from before it."`
+	NotKnown        []notKnown `json:"not_known" jsonschema:"Each part of the answer that is not known and is left out of it, with why. Empty when every part is known."`
+	Warnings        []string   `json:"warnings" jsonschema:"Things to know about this answer, one sentence each. Empty when there are none."`
+	DataSource      string     `json:"data_source" jsonschema:"Where the data comes from."`
+}
+
+// notKnown is one part of an answer that is not known.
+type notKnown struct {
+	Part       string `json:"part" jsonschema:"The property of the answer that is left out, such as place or ship.name."`
+	Why        string `json:"why" jsonschema:"Why it is not known."`
+	HowToGetIt string `json:"how_to_get_it,omitempty" jsonschema:"What makes the game write it, when something does."`
+}
+
+// newEnvelope builds the envelope of an answer from the view's Meta and the
+// parts the tool found not known. It is the only place an envelope is built.
+func newEnvelope(m commander.Meta, missing []notKnown) envelope {
+	e := envelope{
+		GameState:       gameStateWord(m.Game),
+		LoginInProgress: m.LoginArriving,
+		NotKnown:        append([]notKnown{}, missing...),
+		Warnings:        make([]string, 0, len(m.Warnings)),
+		DataSource:      dataSource,
+	}
+	if !m.AsOf.IsZero() {
+		e.AsOf = timestamp(m.AsOf)
+		age := int64(m.Age() / time.Second)
+		e.AgeSeconds = &age
+	}
+	for _, w := range m.Warnings {
+		e.Warnings = append(e.Warnings, warningText(w))
+	}
+	return e
+}
+
+// gameStateWord is the wire value of a game state. Any state but closed and
+// starting is open, as commander defines it: a game that crashed is open.
+func gameStateWord(g commander.GameState) string {
+	switch g {
+	case commander.GameIsClosed:
+		return "closed"
+	case commander.GameIsStarting:
+		return "starting"
+	}
+	return "open"
+}
+
+// sideFileNames names each side file as the player sees it in the folder,
+// for the words of a warning.
+var sideFileNames = map[commander.SideFileKind]string{
+	commander.StatusSideFile:      "Status.json",
+	commander.ModulePowerSideFile: "ModulesInfo.json",
+	commander.RouteSideFile:       "NavRoute.json",
+	commander.CargoSideFile:       "Cargo.json",
+}
+
+// sideFileName names a side file; one this version has no name for is
+// called a side file.
+func sideFileName(k commander.SideFileKind) string {
+	if n, ok := sideFileNames[k]; ok {
+		return "The game's " + n + " file"
+	}
+	return "One of the game's side files"
+}
+
+// warningText is the sentence the model reads for a warning.
+func warningText(w commander.Warning) string {
+	switch w.Kind {
+	case commander.WarnLinesDropped:
+		return fmt.Sprintf("%s of the journal files could not be read and %s skipped, so the answer may miss what %s.",
+			plural(w.Count, "line", "lines"), isAre(w.Count, "was", "were"), isAre(w.Count, "it said", "they said"))
+	case commander.WarnFilesUnreadable:
+		return fmt.Sprintf("%s could not be opened and %s skipped, so the answer may miss what %s.",
+			plural(w.Count, "journal file", "journal files"), isAre(w.Count, "was", "were"), isAre(w.Count, "it holds", "they hold"))
+	case commander.WarnLoginArriving:
+		return "A login is still arriving: the game writes a login's lines over up to a minute, so parts of this answer may be from before it. Ask again in a minute."
+	case commander.WarnSideFileNotReady:
+		return sideFileName(w.File) + " was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."
+	case commander.WarnSideFileOfAnotherCommander:
+		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
+	case commander.WarnFiguresOlderThanModules:
+		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
+	case commander.WarnPowerDrawStale:
+		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."
+	case commander.WarnModuleNotInTable:
+		return fmt.Sprintf("%s a code the server's tables do not know, so %s shown by %s code alone.",
+			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+	case commander.WarnRoutePlottedElsewhere:
+		return "The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."
+	case commander.WarnMaterialNotInTable:
+		return fmt.Sprintf("%s a symbol the server's materials table does not know, so %s shown by %s symbol alone, with no cap.",
+			plural(w.Count, "material has", "materials have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+	case commander.WarnMaterialUnsure:
+		return fmt.Sprintf("The server's materials table marks %s as in doubt, so no cap is given for it. %s", materialName(w.Symbol), w.Reason)
+	case commander.WarnCargoFileOfTheSRV:
+		return "The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."
+	case commander.WarnEngineerNotInTable:
+		return fmt.Sprintf("%s an id the server's engineers table does not know, so %s shown by the name the journal gives, with nothing from the table.",
+			plural(w.Count, "engineer has", "engineers have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnEngineerStageUnknown:
+		return fmt.Sprintf("%s a stage of progress the server does not know, so %s shown with the game's own word for it.",
+			plural(w.Count, "engineer has", "engineers have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnEngineerUnsure:
+		return fmt.Sprintf("The server's engineers table marks %s as in doubt. %s", engineerName(w.Engineer), w.Reason)
+	case commander.WarnOfferUnsure:
+		return fmt.Sprintf("The server's table of who works on what marks the highest grade %s offers on the %s as in doubt. %s",
+			engineerName(w.Engineer), moduleGroupName(w.Group), w.Reason)
+	case commander.WarnBlueprintNotInTable:
+		return fmt.Sprintf("%s a blueprint the server's blueprints table does not know, so %s shown by the journal's name alone, with no blueprint_name.",
+			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnRankNotInTable:
+		return fmt.Sprintf("%s not in the rank names table, so %s no name.",
+			plural(w.Count, "rank number is", "rank numbers are"), isAre(w.Count, "it has", "they have"))
+	case commander.WarnMissionWithoutDetails:
+		return fmt.Sprintf("%s shown with name, status and expiry alone: %s acceptance is in no journal read.",
+			plural(w.Count, "mission is", "missions are"), isAre(w.Count, "its", "their"))
+	case commander.WarnRedemptionsNamingNoFaction:
+		// The words of the three kinds of this cycle are short: the largest
+		// engineering_plan answer, which carries every kind, is near the
+		// budget.
+		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
+			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
+	case commander.WarnStationNotNamed:
+		return fmt.Sprintf("%s at a station no journal read names, so only %s system is given.",
+			plural(w.Count, "stored item is", "stored items are"), isAre(w.Count, "its", "their"))
+	case commander.WarnStoredEngineeringNotKnown:
+		return fmt.Sprintf("%s engineering that is not known; the game's next list of stored modules, written in outfitting, gives it.",
+			plural(w.Count, "stored module has", "stored modules have"))
+	}
+	return "The server noted something about this answer that this version has no words for."
+}
+
+// materialName is a material's name and symbol, by its symbol, or the symbol
+// alone when no table holds it.
+func materialName(symbol string) string {
+	if m, ok := gamedata.MaterialBySymbol(symbol); ok {
+		return m.Name + " (" + m.Symbol + ")"
+	}
+	return symbol
+}
+
+// engineerName is an engineer's name, by the id, or the id alone when no
+// table holds it.
+func engineerName(id commander.EngineerID) string {
+	if e, ok := gamedata.EngineerByID(id); ok {
+		return e.Name
+	}
+	return fmt.Sprintf("the engineer of id %d", id)
+}
+
+// moduleGroupName is a module group's name, or its key when it has none.
+func moduleGroupName(g gamedata.ModuleGroup) string {
+	if n := g.Name(); n != "" {
+		return n
+	}
+	return string(g)
+}
+
+// plural writes a count with the noun that fits it.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// isAre picks the form that fits a count of n.
+func isAre(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// lookBackDays is the walk's cap in whole days, as the model reads it.
+var lookBackDays = int(commander.LookBack / (24 * time.Hour))
+
+// part says how a part of an answer that is not known is worded: its
+// property, and what makes the game write it.
+type part struct {
+	name string
+	// how is what makes the game write the part; "" when nothing does.
+	how string
+	// arriving is what to do while the game has not written it yet; ""
+	// means how.
+	arriving string
+	// notWritten is why, when the game has not written it yet; "" means
+	// the reason every part shares.
+	notWritten string
+	// notLookedFor is why, when older journal files were not searched for
+	// it; "" means the reason every part shares.
+	notLookedFor string
+}
+
+// missing words a part that is not known, for the reason k.
+func (p part) missing(k commander.Known) notKnown {
+	n := notKnown{Part: p.name, HowToGetIt: p.how}
+	switch k {
+	case commander.NotInJournals:
+		n.Why = "It is in no journal file on this PC."
+	case commander.BeyondLookBack:
+		n.Why = fmt.Sprintf("It is not in the journal files of the last %d days, and older files are not read.", lookBackDays)
+	case commander.NotWrittenYet:
+		n.Why = "The game has not written it yet."
+		if p.notWritten != "" {
+			n.Why = p.notWritten
+		}
+		if p.arriving != "" {
+			n.HowToGetIt = p.arriving
+		}
+	case commander.NotKnownSinceAChange:
+		n.Why = "A module changed after the game last wrote this ship's loadout, and the line of that change does not say it."
+	case commander.NotInTable:
+		n.Why = "The game does not state it, and the server's tables have no figure for this module's code."
+	case commander.NotLookedFor:
+		n.Why = "It is not in the journal files read, and older files were not searched for it."
+		if p.notLookedFor != "" {
+			n.Why = p.notLookedFor
+		}
+	default:
+		n.Why = "It was not found in the journal files."
+	}
+	return n
+}
+
+// ask runs one state question: it asks, turns an error into the text the
+// model reads, and adds the view's read counts to the call's log line. Every
+// state tool's handler goes through it.
+func ask[V any](ctx context.Context, e errorTexts, question func(context.Context) (V, error), meta func(V) commander.Meta) (V, error) {
+	v, err := question(ctx)
+	if err != nil {
+		var zero V
+		return zero, e.toolError(err)
+	}
+	CountReads(ctx, meta(v).Counts)
+	return v, nil
+}
+
+// CountReads adds what one call read to the call's log line, under the names
+// every call that reads the journal uses: a state call, and a search that
+// starts from the player's system. It is the one place those names are
+// written. It adds counts only, never a journal value.
+func CountReads(ctx context.Context, c commander.ReadCounts) {
+	toolkit.Count(ctx, countLinesRead, int64(c.Lines))
+	toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
+	toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+}
+
+// The names of the counts a call that reads the journal adds to its log line.
+const (
+	countLinesRead    = "lines_read"
+	countLinesDropped = "lines_dropped"
+	countFilesWalked  = "files_walked"
+)
+
+// timestamp writes t as an answer does: in UTC, RFC 3339.
+func timestamp(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
+}
+
+// round2 is how an answer shows a figure commander worked out as a sum or a
+// length: to two decimals, so that the noise of adding floats does not reach
+// the model. A figure the game wrote is shown as it wrote it.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// ptr returns a pointer to a copy of v, for an optional field of an answer.
+func ptr[T any](v T) *T { return &v }

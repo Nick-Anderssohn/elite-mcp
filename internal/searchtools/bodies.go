@@ -40,8 +40,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 50, "landable": true, "materials": [{"name": "Polonium", "min_percent": 1}]}` + "\n" +
 	`Example: {"reference_system": "Sol", "ring_hotspots": [{"mineral": "Painite", "min_count": 2}]}`
@@ -89,8 +88,9 @@ var bodyKind = searchKind{
 
 // findBodiesOutput is the tool's answer.
 type findBodiesOutput struct {
-	ReferenceSystem string    `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Bodies          []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Bodies []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
 	bodyPageInfo
 }
 
@@ -202,13 +202,24 @@ func findBodiesDef() toolkit.Def {
 	}
 }
 
-func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findBodiesOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Bodies(ctx, bodyQuery(in))
 		if err != nil {
-			return findBodiesOutput{}, toolError(err, bodyQueryFields)
+			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
 		}
-		return bodiesOutput(in, p, now())
+		at := now()
+		out, err := bodiesOutput(in, p, at)
+		if err != nil {
+			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

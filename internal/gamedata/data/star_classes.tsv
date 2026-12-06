@@ -1,0 +1,57 @@
+# The star class table: each class code the journal writes for a star, with
+# its kind, by the search package's name for it, and whether a ship can scoop
+# fuel from it; and each code it writes for something that is not a star.
+# Written by hand. See data/manifest.json.
+code	star	kind	scoopable
+o	yes	o	yes
+b	yes	b	yes
+b_bluewhitesupergiant	yes	b	yes
+a	yes	a	yes
+a_bluewhitesupergiant	yes	a	yes
+f	yes	f	yes
+f_whitesupergiant	yes	f	yes
+g	yes	g	yes
+g_whitesupergiant	yes	g	yes
+k	yes	k	yes
+k_orangegiant	yes	k	yes
+m	yes	m	yes
+m_redgiant	yes	m	yes
+m_redsupergiant	yes	m	yes
+l	yes	brown_dwarf	no
+t	yes	brown_dwarf	no
+y	yes	brown_dwarf	no
+tts	yes	t_tauri	no
+aebe	yes	herbig_ae_be	no
+c	yes	carbon	no
+cs	yes	carbon	no
+cn	yes	carbon	no
+cj	yes	carbon	no
+chd	yes	carbon	no
+ms	yes	carbon	no
+s	yes	carbon	no
+w	yes	wolf_rayet	no
+wn	yes	wolf_rayet	no
+wnc	yes	wolf_rayet	no
+wc	yes	wolf_rayet	no
+wo	yes	wolf_rayet	no
+d	yes	white_dwarf	no
+da	yes	white_dwarf	no
+dab	yes	white_dwarf	no
+dao	yes	white_dwarf	no
+daz	yes	white_dwarf	no
+dav	yes	white_dwarf	no
+db	yes	white_dwarf	no
+dbz	yes	white_dwarf	no
+dbv	yes	white_dwarf	no
+do	yes	white_dwarf	no
+dov	yes	white_dwarf	no
+dq	yes	white_dwarf	no
+dc	yes	white_dwarf	no
+dcv	yes	white_dwarf	no
+dx	yes	white_dwarf	no
+n	yes	neutron_star	no
+h	yes	black_hole	no
+supermassiveblackhole	yes	black_hole	no
+rogueplanet	no		no
+nebula	no		no
+stellarremnantnebula	no		no

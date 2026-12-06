@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. This part is not built yet.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -31,14 +31,15 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Volcanism and atmosphere filters for bodies | 1, additions | Built |
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
 | Distance between two systems, and the least jumps at a range | 1, additions | Built |
-| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Planned |
-| Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
-| Engineer progress, with rank progress in percent | 2 | Planned |
-| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
-| Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
-| Stored ships, stored modules, fleet carrier | 2 | Planned |
-| Searches start from the player's current system by default | 2 | Planned |
-| Licence, install guide, one-click install package | After 2 | Planned |
+| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
+| Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
+| Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
+| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
+| Stored ships, stored modules | 2 | Built: the ships in storage and where each is, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
+| Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
+| Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
+| Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
 The tool names below are provisional. They may change after the owner's hands-on check of milestone 1.
 
@@ -46,7 +47,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### Rules every search follows
 
-- **A search is always "things near a system".** The call names a reference system, and results are measured from it. Until the last step of milestone 2, the server does not know where the player is, so the system must be named.
+- **A search is always "things near a system".** Results are measured from a reference system. The call can name it, or leave it out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so, when the journal placed the player there and how old that is. The name of that system is then sent to Spansh, as a named system's is; nothing else from the journal is. When the server cannot give that system, because it has no journal folder to read or the journal does not say where the player is, the search does not run, and the answer says why and tells Claude to ask the user for a system. A search that names its system reads no journal file.
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
@@ -152,39 +153,314 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `system_distance` (built)
 
-**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?"
+**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?" "How far is Colonia from where I am?"
 
-It is not a search: it measures between two named systems, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
+It is not a search: it measures between two systems, the first of which may be left out for the one the player is in, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
 
 - **Inputs:**
-  - The two systems, each by its exact name. Both must be named, because the server does not know where the player is. A misspelt name gets the closest names back, with the input it came from.
+  - The two systems, each by its exact name. The first, `from_system`, may be left out: the distance is then measured from the system the player is in, read from the game's journal files as for a search, and that system's name is sent to Spansh. A misspelt name gets the closest names back, with the input it came from.
   - The ship's jump range in light years, optional and at least 1 ly.
-- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range.
+- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range. When the first system was left out, it also says that it is the player's, when the journal placed the player there and how old that is.
 - **Limits:**
   - It is not a route. A real route goes from star to star, so it can take more jumps; a neutron star or white dwarf boost makes a jump longer than the range, so a boosted route can take fewer. The game's galaxy map plots the real route.
   - It knows nothing of fuel or refuelling stops.
   - It measures between systems only. For a station or a body, name its system.
 
-## Part 2: Player state (milestone 2, planned)
+## Part 2: Player state (milestone 2, built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. It has an approved outline but no detailed plan yet. The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expected to build them. Every step is built: the tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` answer steps 1 to 6, and their sections follow the list; step 7 is how the searches of Part 1 start.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
 3. **Engineering progress.** Which engineers are known, invited or unlocked, at what rank, and how far through the rank in percent.
 4. **The engineering planner.** See the next section.
 5. **Missions and ranks.** Active missions; pilot ranks and their progress; unclaimed bounties and combat bonds since the last redemption.
-6. **Fleet.** Stored ships and where they are; stored modules; the player's fleet carrier.
-7. **Searches default to the current system.** Every search in Part 1 can then leave the reference system out and start from where the player is.
+6. **Fleet.** Stored ships and where they are; stored modules. The fleet carrier is left out (owner, 2026-12-05).
+7. **Searches default to the current system.** Every search in Part 1 can leave the reference system out and start from where the player is, and `system_distance` its first system. Built; see the rules every search follows, in Part 1.
 
 The outline also has the server read the files for the Odyssey ship locker and backpack. No step above names a tool for on-foot inventory yet.
 
+### `commander_status` (built)
+
+**Answers:** "Where am I right now, and am I docked?" "How many credits do I have?" "What ship am I flying?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The commander's name.
+  - The system the player is in, and when the journal last said so; the body, and the station when the player is docked at it or on foot in it, with the station's type.
+  - Whether the ship is docked or landed and whether the player is on foot, from the journal's events.
+  - The ship: its type, by the display name the journal gives, and the game's code for it; the name and ident the player gave it; the game's id for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
+  - Credits, with when the game wrote them and where from: the balance written at the last login, or a newer one the running game wrote.
+  - The legal state, such as Clean or Wanted, while the game is running.
+  - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings; and where the data comes from.
+- **Limits:**
+  - The answer is as fresh as the journal. The game writes some things only at login, so credits are as of the last login unless the game is running.
+  - `open` can also be a game that crashed, because a crash writes no closing line.
+  - It looks back at most 180 days of journal files. What is not found is left out of the answer and listed as not known, never shown as empty.
+  - Only the live galaxy is read, and only the commander who logged in last is shown.
+  - The ship's modules, jump range and power are `ship_loadout`'s.
+
+### `ship_loadout` (built)
+
+**Answers:** "What engineering does my frame shift drive have, and how far through its grade is it?" "Which of my modules are not engineered yet?" "How much power do my modules draw, against what my power plant gives?" "What is my ship's jump range?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:**
+  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
+  - Which modules to list: any, only the engineered ones, or only those not engineered.
+- **Each answer gives:**
+  - The ship: its type, the game's code for it, the name and ident the player gave it, and the game's id for it.
+  - When the game last wrote the ship's loadout and, when a module changed after that, when.
+  - The game's own figures from that loadout: the MAX jump range (no cargo, and fuel for one jump only), the unladen mass, the cargo capacity and the two fuel tanks.
+  - Power: what the power plant gives, from its engineering or from the stock figure for its code; what the modules draw, from the game's `ModulesInfo.json`, with and without the weapon hardpoints; when the game wrote that, and whether a module or the ship changed since. When the journals read do not reach back that far, the modules the file lists are compared with those fitted instead, so the same ship with the same modules is not called out of date. That comparison cannot see engineering, or a module fitted in a slot the file does not list, from before the journals read, and the tool's description says so.
+  - Each module that is not cosmetic: its slot and kind of slot, its English name, class, rating and mount, the game's code, whether it is on and its priority, its power draw, and its engineering: the engineer, the blueprint by the journal's own name and by its English name on that kind of module, the grade, the progress through the grade in percent, and the experimental effect. The modified values for the modules asked for.
+  - How many cosmetic slots are left out, and what every state answer carries.
+- **How it keeps the loadout:** the game writes no loadout after an engineering roll, and none while the outfitting screen stays open. So the server takes the game's last loadout and applies every roll, purchase, sale, swap, store and retrieval since. What such a line does not say is listed as not known, never guessed: the engineering of a module bought, the experimental effect and modified values of a module retrieved, and whether a module that entered a slot is on, with its priority. Each loadout the game writes later is checked against the one the server held, over the owner's real journals.
+- **Limits:**
+  - No laden jump range is worked out, nor any other figure of the build the game does not state itself.
+  - The power draw is as fresh as the last time the player opened the right-hand modules panel, and the file does not say which modules are switched on.
+  - A blueprint the server's blueprint table does not know is shown by the journal's own name alone, such as `FSD_LongRange`, with a warning.
+  - A module whose code the server's tables do not know is shown by its code, with a warning.
+
+### `plotted_route` (built)
+
+**Answers:** "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?"
+
+It reads the route plotted in the game's galaxy map from the game's `NavRoute.json` on this PC, and changes nothing. It is not a route planner.
+
+- **Inputs:** a page size, 25 stops by default and 100 at most, and the page.
+- **Each answer gives:** whether a route is plotted and when; its destination; whether the player's system is on it; the jumps left and their total length in light years; how many stars ahead a ship can scoop fuel from; and one page of the stops ahead, each with its system, the class and kind of its arrival star, whether it is scoopable, and the length of the jump to it.
+- **Limits:**
+  - The star class is that of the star the jump arrives at; the system's other stars are not listed.
+  - A route can be from an earlier session; the answer says when it was plotted.
+  - When the player is not on the route, it was plotted from elsewhere: no jumps left are given, and the stops are the whole route.
+
+### `materials` (built)
+
+**Answers:** "How much Arsenic do I have, and how much more can I hold?" "Which of my materials are at their cap?" "Which grade 5 encoded materials do I have?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:**
+  - Up to 20 materials to list, each by its English name or the game's symbol, matched loosely. A material named is listed even when the player holds none. A name that matches nothing gets the closest names back. Left out, every material the player holds at least one of is listed.
+  - Only one category: raw, manufactured or encoded.
+  - Only one grade, 1 to 5.
+  - Only the materials the player can hold no more of.
+- **Each answer gives:**
+  - When the game last wrote the full list of materials, and how many later lines the counts include.
+  - For each material: its English name and the game's symbol, its category and grade, how many the player holds, its cap, the room left under the cap, whether it is at its cap, and whether a material trader deals in it.
+  - How many materials are listed, and what every state answer carries.
+- **How it keeps the counts:** the game writes the full list only at a login. Between two lists the server applies every line that adds or spends materials: a collection, a discard, a trade, the ingredients of an engineering roll, a contribution to an engineer, a synthesis, a technology broker's unlock, a research donation and a mission's reward. After each line every count it touched is clamped, never below zero and never above the cap, because the game logs a collection in full even at the cap. Each list the game writes at a later login is checked against the counts the server held, over the owner's real journals.
+- **Limits:**
+  - A cap is worked out from the grade: 300, 250, 200, 150 and 100 for grades 1 to 5. A material whose grade is in doubt, such as some of the newer Thargoid materials, has no cap, and the answer gives the reason.
+  - A material whose symbol the server's table does not know is shown by its symbol, with a warning and no cap.
+  - What a material trader gives for what is `material_trade`'s.
+
+### `ship_cargo` (built)
+
+**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?"
+
+It reads the game's journal files and its `Cargo.json` on this PC, and changes nothing. It calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the cargo was written, and whether it is the game's `Cargo.json` or the last journal line that listed the hold.
+  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; and whether it is for a mission. At most 100 kinds; the answer counts the kinds and tons left out.
+  - The tons in the hold, the hold's capacity from the ship's last loadout, with when the game wrote it, and the room left.
+  - The stolen units in all, and the player's legal state.
+  - What every state answer carries.
+- **Limits:**
+  - It is the ship's hold, never the SRV's. When the game's file lists the SRV's hold, the ship's cargo is the last journal line that listed it, with a warning.
+  - The capacity is as old as the ship's last loadout.
+  - The legal state is known only while the game runs.
+  - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
+
+### `engineers` (built)
+
+**Answers:** "Which engineers have I unlocked, and at what rank?" "How far am I from rank 5 with Felicity Farseer?" "Where is The Dweller, and how do I unlock them?"
+
+It reads the player's progress from the game's journal files on this PC, and the rest from two tables bundled with the server. It changes nothing and calls no outside service.
+
+- **Inputs:**
+  - Up to 5 engineers to list in full, each by name, matched loosely; a nickname in quotes may be left out. A name that matches no engineer gets the closest names back. Left out, every engineer of the game is listed in short rows.
+  - Only the engineers at one stage: not met, known, invited, acquainted, unlocked or barred. Not met is an engineer the journal has never named.
+  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. A kind that matches nothing gets the closest names back.
+  - The inputs narrow the list together.
+- **Each answer gives:**
+  - When the game last wrote the full list of the player's progress.
+  - For each engineer, in name order: the name; the player's stage, with when the journal set it; the rank, once the journal has given one; the percentage toward the next rank, with when the game wrote it, while it is known; the system of the workshop; whether the engineer works on suits and hand weapons rather than ships; and the reason, when the table holds the row in doubt. With a kind of module asked for, the highest grade the engineer offers on it, and the reason when that is in doubt.
+  - For an engineer named, also: the body and base, how the player learns of them, what earns the invitation, what unlocks them, and each kind of module they work on with the highest grade, each with its reason when in doubt.
+  - How many rows, and what every state answer carries.
+- **How it keeps the progress:** the game writes the full list at every login, and between logins a line for one engineer that says only what changed. A list replaces everything held; a single line sets what it gives and keeps what it leaves out. Each list the game writes at a later login is checked against the progress the server held, over the owner's real journals.
+- **Limits:**
+  - The percentage is the figure the game last wrote, normally at the last login. After the rank rises it is absent until the game writes it again.
+  - The game can send an invitation with no line of its own, so a stage can be one step behind the game until the next login.
+  - Pinned blueprints cannot be known: the game writes no line for pinning.
+  - On-foot engineers are listed with the player's progress, not with what they offer.
+  - An engineer whose id the table does not know is shown by the name the journal gives, with a warning.
+  - No blueprint is named: which engineer offers which blueprint to which grade is the engineering planner's.
+
+### `engineering_plan` (built)
+
+**Answers:** "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?" "I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls?"
+
+It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's journal files on this PC, and the recipes from two tables bundled with the server: blueprints, from EDDI, and experimental effects, from EDEngineer. It changes nothing, calls no outside service and stores nothing: the plan is passed with each call.
+
+- **Inputs:** a plan of 1 to 11 entries. Each entry gives:
+  - The blueprint, by its English name, matched loosely; by words of that name that fit no other blueprint of the module, so "Increased Range" finds "Increased FSD Range"; or by the journal's name.
+  - The grade to reach, 1 to 5, finished.
+  - Either a module fitted to the ship, by its slot, its name or its kind, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing.
+  - Optionally an experimental effect, an engineer, and a label of up to 40 characters.
+  - A name that matches nothing, or a blueprint or effect of another kind of module, gets the names to choose from back. An engineer who does not offer the kind of module to the grade gets the engineers who do. A grade above the blueprint's own top grade is refused with the top grade.
+- **Each answer gives:**
+  - For each entry: its label, the module and its slot, the blueprint's English name and the target grade; the engineer, whether assumed, whether unlocked and the player's rank; where it starts, from the loadout or from nothing; for each grade still to do, its rolls, whether the rank must rise first, its materials and any Merc Coin; the experimental effect, with its roll and materials or that it is already applied; the rolls in all; and notes, such as that a blueprint in place is replaced.
+  - For the whole plan: each material's need, what the player holds, the shortfall, the cap and whether the need is above it, and which entries use it, the largest shortfall first; the rolls in all; the Merc Coin in all; how many materials are short; and the note on moving up early when it applies.
+  - A warning for each row of a table in doubt that the plan uses, and for each grade or effect with no agreed recipe, which the totals leave out; and what every state answer carries.
+- **How it counts:** a grade takes 5 − rank + grade rolls with the engineer, and each roll spends the grade's recipe once; the grade a fitted module stands at takes only the rolls it has left. An experimental effect is one roll with its own recipe. With no engineer named, the highest-ranked unlocked engineer who offers the kind of module to the grade is assumed; with none unlocked, the entry is still planned and lists who offers it. A grade above the player's rank is counted at the lowest rank that allows it. The total is the full path, every grade finished before the next; the game may let the player move up one roll early on a grade of four or five rolls, and the answer says so. Every recipe the game spent in the owner's real journals is checked against the tables, and every roll's rise in progress against this rule.
+- **Limits:**
+  - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked, and each entry's note says so.
+  - The blueprints of 2026 have a recipe only where two sources agree, and are marked in doubt; a grade with no agreed recipe is never guessed.
+  - Merc Coin is shown and not compared with what the player holds, which the server cannot read.
+  - How many rolls raise a rank is not known. No trade at a material trader is proposed: `material_trade` works one out, and takes the same plan.
+  - Ship modules only: not suits or hand weapons.
+
+### `material_trade` (built)
+
+**Answers:** "I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold?"
+
+It reads the materials the player holds from the game's journal files on this PC, and, when a plan is passed, the ship's loadout and the player's ranks with the engineers too. It changes nothing, calls no outside service and stores nothing.
+
+- **Inputs:**
+  - The material wanted, by its English name or the game's symbol, matched loosely. A name that matches nothing gets the closest names back.
+  - How many more units are wanted, 1 to 300, the largest cap a material has.
+  - Optionally an engineering plan, in the form `engineering_plan` takes. The trade then leaves alone what the plan needs.
+- **Each answer gives:**
+  - The material wanted: its name, symbol, category and grade, how many the player holds, its cap and the room left; and which kind of material trader deals in it.
+  - The count asked and the count the options are worked out for, which is smaller when the room under the cap is.
+  - Up to 10 options, each paying with one material: what it pays with, how many units it pays and gets, whether that is the whole count, the trader's batch, how many the player holds of it, how many are kept for the plan, and how many are left after. Options that give the whole count come first, the cheapest first, then those that give part of it, the most first; the answer counts the options left out.
+  - When there is no option, why: no trader deals in the material, its grade is in doubt, the player is at its cap, or nothing held, less what the plan needs, pays for one batch that fits under the cap.
+  - A warning for each material it shows whose row is in doubt, and what every state answer carries.
+- **How it counts:** a material trader deals in one kind of material, raw, manufactured or encoded. One grade up costs 6 for 1, one grade down gives 3 for 1, and another group of the same kind costs 6 for 1 at the same grade; the factors multiply, and a trade is made in whole batches of that rate in lowest terms. An option pays with one material alone: the fewest batches that give the count, or the most that fit under the cap, or the most the player can pay for. Its cost counts every unit paid as the grade 1 units it would take to trade up to it within a group, and the cheapest comes first; between two of one cost, the one that pays fewer units, then by name. No option spends a material below what the plan passed with the call needs.
+- **Limits:**
+  - When the materials held are not known, no trade is given; when a plan names a fitted module and the game has not written the ship's loadout, what the plan needs cannot be worked out, so no trade is given either. Each answer says how to make the game write what is missing.
+  - A trade that pays with two materials, or a chain of trades, is not worked out.
+  - Where the nearest trader is, is `find_stations`'s.
+  - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
+
+### `missions` (built)
+
+**Answers:** "Which missions do I have, where do they send me, and which expires first?"
+
+It reads the player's missions from the game's journal files on this PC. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the list of missions, at a login.
+  - One row for each mission, the earliest expiry first and those with no expiry last: its name, the title the game gives it in the game's language, or its code when there is none; its status; the faction that gave it; when it was taken and where, the system and the station; where it sends the player, the system, station or settlement; when it expires; its reward in credits; the commodity and count it asks for, with how many units are collected and delivered; the kills it asks for, with the kind and faction of the target; and whether it is a wing mission.
+  - How many missions there are, and how many rows are left out past the limit of 30.
+  - What every state answer carries.
+- **The statuses:** `active`, still to be done; `ready_to_hand_in`, done, because the game sent the mission back to where it was taken, or listed it as complete; `failed`, as the game listed it; `expired`, past its expiry by the server's reading of the clock. The game fails a mission at its expiry before its journal says so, so `expired` can come before the game's word.
+- **How it keeps the missions:** the game lists the player's open missions at every login, by id, with the seconds left to each. A mission's details are written once, when it is accepted, which can be in an older file than the login's; the server reads back through older files for them, up to the look-back of 180 days. Between logins, a mission taken is added, with where the player was as its origin; one handed in, failed or abandoned is removed; a redirect sets its destination, and back to its origin it is ready to hand in; and a cargo depot line sets the delivery progress. Each list the game writes at a later login is checked against the missions the server held, over the owner's real journals.
+- **Limits:**
+  - A mission accepted longer ago than the journals reach is listed with its name, status and expiry alone, with why its details are missing, and a warning.
+  - The server does not read back through older files for a mission the game listed as failed. Its details are shown when its acceptance is in a file already read; otherwise it is listed the same way, with why.
+  - Passengers are not described.
+  - What a mission pays in materials or commodities beyond its credits is not shown.
+
+### `commander_ranks` (built)
+
+**Answers:** "What are my ranks, and how far am I to the next combat rank?"
+
+It reads the player's ranks from the game's journal files on this PC, and their names from a table bundled with the server, from EDDI. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the ranks, at a login.
+  - One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, CQC, federation, empire: the rank's number and English name; the percentage toward the next rank, with when it was set; the next rank's name; and whether the rank is the top of its ladder.
+  - What every state answer carries.
+- **How it keeps the ranks:** the game writes the rank of every ladder at every login, and the percentage toward each next rank just after. Between logins it writes a line only for a promotion, which raises that ladder's rank and sets its percentage to 0, with the promotion's time; the other ladders are untouched. Each list the game writes at a later login is checked against the ranks the server held, over the owner's real journals, and the names against FDevIDs.
+- **Limits:**
+  - Progress made since the last login, short of a promotion, is not known until the next login: the game writes no line for it.
+  - Mercenary and exobiologist are the on-foot ladders.
+  - The Empire's ranks are named in their male form; the game shows a female commander another name for some of them, such as Baroness for Baron, and the journal does not say which it shows.
+  - A rank whose number the table does not know is shown by its number, with a warning.
+  - Reputation with the superpowers and with factions, Powerplay and squadron ranks are not shown.
+
+### `unclaimed_vouchers` (built)
+
+**Answers:** "How much do I have in unclaimed bounties and combat bonds, and with which factions?"
+
+It estimates the player's unclaimed vouchers from the game's journal files on this PC. It changes nothing and calls no outside service. Every figure is an estimate: the game writes no list of unclaimed vouchers.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The time the estimate counts from, and why: the last death (`last_death`), or the start of the oldest journal file read, which is the oldest on the PC (`oldest_journal`) or the oldest of the look-back of 180 days (`look_back_limit`).
+  - One row for each faction with unclaimed bounties, and one for each with unclaimed combat bonds, the largest first: the faction and its estimate in credits.
+  - The estimate of each kind added up, and the two together.
+  - How many rows are left out past the limit of 50 factions of each kind, and their estimate added up.
+  - How many parts of redemptions since named no faction, with a warning.
+  - What every state answer carries.
+- **How it estimates:** the server keeps a ledger by kind and by faction. A bounty, a combat bond of a conflict zone and one of a capital ship each add their amount to their faction's entry. A redemption takes from each faction it names the amount it names, and never below zero; through a broker, the line names what was paid out after the broker's cut, so the server takes the amount before it. A death clears every entry. With no death in reach, the server reads every journal file of the look-back, so the answer is the same whatever was asked before.
+- **Limits:**
+  - It is an estimate. On the build PC, seven redemptions of ten paid more than every award the journals held for that kind: the game awards some vouchers with no line. And some redemptions name no faction for part of what they paid, which then takes from no faction's estimate. So the true figure can be higher or lower.
+  - A broker's cut is not taken off: a redemption through a broker pays less than the estimate.
+  - Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data, are not counted.
+  - Where to redeem a voucher is `find_stations`'s.
+  - The rule for a broker's redemption rests on its unit test: the one broker line on the build PC named no faction, so nothing was ever taken from an entry under it.
+
+### `stored_ships` (built)
+
+**Answers:** "Where are my ships stored?"
+
+It reads the player's stored ships from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the ships' names and idents, which the player chose.
+
+- **Inputs:** `limit`, the most ships on one page, 1 to 50, 50 by default; `page`, from 0.
+- **Each answer gives:**
+  - When the game last wrote the list of stored ships, at a shipyard, and how many later lines are applied to it.
+  - Where the list was written, `transfers_quoted_to`: every transfer cost and time in the answer is for a transfer to that station, not to where the player is now.
+  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id.
+  - One row for each stored ship, those at a station first, by system, station and type, then those in transit: its type, with the game's code; its name and ident, as the journal last gave them for its id; its id; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; its value, and whether it is wanted, from the list.
+  - How many ships are stored, the page and the next page.
+  - What every state answer carries.
+- **How it keeps the ships:** the game writes the list only when the player opens a shipyard, so the server finds the last list in whichever file holds it, up to the look-back of 180 days, and applies every later line: a swap stores the ship flown before, or removes it when the line says it was sold, and takes the ship named out of storage; a purchase does the same with the ship flown before; a sale, on rebuy too, removes the ship; a transfer puts the ship in transit to the station the player is docked at, until the clock has passed its arrival; a ship redeemed goes into storage at that station. A ship the list names as in transit keeps the arrival the server held for it. Each list the game writes later is checked against the ships the server held, over the owner's real journals.
+- **Limits:**
+  - The list is as old as the player's last visit to a shipyard. When none is in the journals of the last 180 days, the answer says so, and that opening a shipyard writes one.
+  - A ship stored since the list, or in transit, has no transfer cost or time; one stored since the list has no value either.
+  - A station is named only when a journal line has named its market; otherwise only its system is given, with a warning. No table of stations is bundled.
+  - A stored ship's loadout is not shown, nor whether it was bought pre-built. The fleet carrier is left out.
+
+### `stored_modules` (built)
+
+**Answers:** "Do I have a 5A frame shift drive in storage, and where?"
+
+It reads the player's stored modules from the game's journal files on this PC, and their names from the module table bundled with the server, from EDDI. It changes nothing and calls no outside service.
+
+- **Inputs:** `module`, a module by its name or a kind of module, matched loosely; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
+- **Each answer gives:**
+  - When the game last wrote the list of stored modules, in outfitting, how many later lines are applied to it, and where it was written, `transfers_quoted_to`, as in `stored_ships`.
+  - One row for each module the filters keep, those at a station first, by system, station and name, then those in transit: its English name, class, rating and mount, with the game's code; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; whether it is hot; its blueprint, by the journal's name and the table's English name, grade, progress through the grade and experimental effect; and whether its engineering is not known.
+  - How many modules are stored, whatever the filters; how many the filters keep; the page and the next page.
+  - What every state answer carries.
+- **How it keeps the modules:** as `stored_ships` keeps the ships, from the last list, written only in outfitting: a store adds the module at the station, with the engineering of the slot it came from; a purchase that names a stored module stores the module that was in the slot; a purchase into storage adds one with no engineering; a retrieval removes the module of that code at the station whose blueprint, grade and progress match the line, and stores the one it replaces, unless that came with a redeemed ship; a remote sale removes the module; a fetch puts it in transit to the station the player is docked at. Each list the game writes later is checked against the modules the server held, over the owner's real journals.
+- **Limits:**
+  - The list is as old as the player's last visit to outfitting, and is found as `stored_ships`' is.
+  - The modified values of a stored module are not shown: the list does not hold them.
+  - The list states no experimental effect, so an engineered module from the list has its effect listed as not known.
+  - A module stored out of a slot whose engineering the server did not know, such as one bought since the last loadout, has its engineering not known until the next list, with a warning.
+  - Transfer costs and station names follow the rules of `stored_ships`.
+  - On the build PC no stored module is engineered, so the rules for a stored module's engineering are proved by hand-built tests alone.
+
 ### The engineering planner
 
-Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Which sources those tables come from is being researched and is the owner's choice.
+Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
+
+Built as `engineering_plan` and `material_trade`, above: what is missing for a blueprint, the shopping list for a whole plan, and the material trader sums.
 
 - **What is missing for a blueprint,** with its experimental effect, at a target grade.
-- **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate; the exact rule is still to be confirmed.
+- **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate: 5 − rank + grade rolls finish a grade, which every past roll on the build PC fits. The answer shows one total, every grade finished, with a note that the game may let the player move up one roll early.
 - **Material trader sums.** Each material's category and grade, and "what is the cheapest way to get this many of that material from what I hold?"
 - **An engineer reference.** Where each engineer is, how to unlock them, and which blueprints they offer to which grade.
 
@@ -200,9 +476,8 @@ The server stores nothing: a plan is passed in with each question.
 
 - **Stored ships and stored modules** are written by the game only when the player opens a shipyard or outfitting screen. The answer is as old as the last visit.
 - **Mission details** (destination, cargo, reward) are written only when a mission is accepted, so they need older journal files.
-- **The fleet carrier's details** are written only when the owner opens carrier management. Carrier cargo and market stock have no snapshot at all. Carrier events have never been observed on the build PC.
 - **After the game starts,** the full state takes up to about a minute to arrive in the files.
-- **Material caps** for grades 1 to 4 are community figures, not official ones.
+- **Material caps** are 300, 250, 200, 150 and 100 for grades 1 to 5, read off the game's own screen on 2026-12-05.
 - **Power used** is as fresh as the last time the player opened the right-hand panel in the ship.
 - **Pinned blueprints** are not in the game's files: the journal has no event for pinning, so the server cannot say what is pinned at an engineer.
 - **Whether a stored ship was bought pre-built** is not a field of the stored-ship list. Two journal events that the game writes but does not document may let the server mark a ship as redeemed from a store bundle; that is in no plan yet.
@@ -230,10 +505,13 @@ The research found that these can be read from the journal or its companion file
 
 No new gameplay features. A licence, an install guide, and a package that installs the server into Claude Desktop in one step. Until then the owner registers the program by hand.
 
+The licence is in place: the project is under the Apache License 2.0 (`LICENSE`), and `NOTICE` credits EDDI for the module names and says that the game's data belongs to Frontier Developments.
+
 ## Not planned
 
 These are in no milestone.
 
+- **The fleet carrier.** Its details are written only when the owner opens carrier management, its cargo and market stock have no snapshot at all, and no carrier line has ever been seen on the build PC. It is added when there is a real line to build against.
 - **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
 - **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
 - **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.

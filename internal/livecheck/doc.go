@@ -1,0 +1,90 @@
+// Package livecheck holds the checks that need what the default test run
+// does not touch: the real journal folder of the PC the tests run on, and
+// the network.
+//
+// Everything lives in its test files, as in archtest, and nothing imports
+// it. A test that reads the real journal folder runs only with the test flag
+// -journal, and a test that uses the network only with -network; without its
+// flag a test reports as skipped:
+//
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
+//
+// TestLiveTracker asks the Tracker for the player's status over the real
+// folder. TestLiveSymbols checks that every material, module code, stock
+// power plant, star class, engineer id, blueprint, experimental effect and
+// pilot rank the real journals write is in gamedata's table for it; its check is a function over a journal folder,
+// with a Logic test of its own. TestLiveEngineers checks the merge rule of
+// engineer progress: it replays every journal file through commander.State,
+// one event at a time, and compares each login's engineer list with the
+// progress the State held for that commander just before it, rank for rank
+// and engineer for engineer, setting aside each commander's first list.
+// TestLiveRanks checks the rank rules the same way: each login's list of
+// pilot ranks against the ranks the State held for that commander just before
+// it, ladder for ladder, setting aside each commander's first list.
+// TestLiveMissions checks the mission rules the same way: each login's list
+// of missions against the missions the State held for that commander just
+// before it, requiring every mission the list names as active or complete to
+// have been held, setting aside each commander's first list and each listed
+// mission whose acceptance is in no journal file, and reporting without
+// asserting the missions held and not listed.
+// TestLiveStoredShips checks the stored-ship rules the same way: each list of
+// stored ships the game wrote against the ships the State held for that
+// commander just before it, judged at the list's time, by ship id and by
+// market or in transit, setting aside each commander's first list.
+// TestReplayStoredModules is the stored-module replay: each list of stored
+// modules the game wrote is compared as a whole with the modules the State
+// held for that commander just before it, with transit judged at the list's
+// time, setting aside each commander's first list, the engineering of a
+// module held as not known, and the place of a module in transit whose fetch
+// was not held.
+// TestReplayLoadout is the loadout replay: it replays every journal file
+// through commander.State, one event at a time, and compares each loadout
+// line the game wrote with the loadout the State held for that ship just
+// before it, slot by slot, leaving out only what the State holds as not
+// known since a change, the cosmetic slots, and each ship's first line.
+// TestReplayRecipes is the recipe replay: it compares what every engineering
+// roll spent, the whole list, with the recipe gamedata's tables give its
+// blueprint and grade or its experimental effect, setting aside only a roll
+// with no agreed recipe. TestReplayRolls is the roll replay: it replays every
+// journal file through commander.State and checks that each roll of a
+// blueprint raised the module's progress by engineering.RollStep for the rank
+// the State held with the roll's engineer, within
+// engineering.ProgressTolerance, setting aside only an effect roll, a roll on
+// a full grade, on a slot whose engineering was not known, or with an
+// engineer whose rank was not held. TestLiveVessels and TestLivePlace are
+// live comparisons too, and so are TestLiveRanks, TestLiveMissions,
+// TestLiveStoredShips, TestReplayMaterials, TestReplayStoredModules and the
+// recipe and roll replays. Each of these is a function over a journal folder,
+// which the flagged test hands the real folder, and which a test named for
+// it with Logic at the end hands folders built by hand, one matching and one
+// with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot
+// pass its Logic test.
+//
+// The journals are private. A test here prints counts and nothing else: no
+// name, no line and no value from a journal, in a log line or in a failure.
+// The one exception, approved by the owner on 2026-12-05 (docs/decisions.md),
+// is a check that finds a game code its table lacks, which may print that
+// code and nothing else of its line. No test prints the path of the real
+// journal folder, which holds the Windows account name: a failure about the
+// folder names its problem, never its path.
+//
+// The owner may be playing while a test runs, so the folder can grow under
+// it. A test takes one reading of the folder and checks that reading against
+// itself.
+//
+// TestCrossCheck compares gamedata's tables with public sources the project
+// may read but not copy, fetched into memory and never written: one subtest
+// for each table that has such a source. It reads no journal. Its
+// comparisons are functions over the fetched bytes, and TestCrossCheckLogic
+// hands them sources built by hand, without the network.
+//
+// TestGuard is the privacy guard. It reads the personal values from the raw
+// lines of the real journals by their keys, and searches every file of the
+// checkout that git does not ignore, and the message of every commit on the
+// branch that is not on origin/main, for each of them. It reports where a
+// value was found, never the value. Its own logic is tested on made-up values
+// in a temporary git repository, with no flag.
+package livecheck

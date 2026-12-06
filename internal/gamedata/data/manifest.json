@@ -1,0 +1,803 @@
+{
+  "sources": {
+    "eddi": {
+      "name": "EDDI",
+      "licence": "Apache-2.0",
+      "repository": "https://github.com/EDCD/EDDI",
+      "commit": "6e73a37d5308cf8e65bd715f4b2edb5e5c0d34ea",
+      "use": "copy"
+    },
+    "fdevids": {
+      "name": "FDevIDs",
+      "licence": "none",
+      "repository": "https://github.com/EDCD/FDevIDs",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/EDCD/FDevIDs/master/outfitting.csv"
+    },
+    "coriolis-data": {
+      "name": "coriolis-data",
+      "licence": "none for the data",
+      "repository": "https://github.com/EDCD/coriolis-data",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
+    },
+    "edsy": {
+      "name": "EDSY",
+      "licence": "CC BY-NC 4.0",
+      "repository": "https://github.com/taleden/EDSY",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
+    },
+    "journal-manual": {
+      "name": "Elite Dangerous Player Journal manual, version 38",
+      "licence": "Frontier's",
+      "repository": "published by Frontier Developments",
+      "use": "check"
+    },
+    "wiki": {
+      "name": "Elite Dangerous community wiki",
+      "licence": "CC BY-SA",
+      "repository": "https://elite-dangerous.fandom.com",
+      "use": "check"
+    },
+    "edengineer": {
+      "name": "EDEngineer",
+      "licence": "MIT",
+      "repository": "https://github.com/msarilar/EDEngineer",
+      "commit": "2cadd66d19509221ea2e5c2c132b8f04dc8167c8",
+      "use": "copy",
+      "url": "https://raw.githubusercontent.com/msarilar/EDEngineer/2cadd66d19509221ea2e5c2c132b8f04dc8167c8/EDEngineer/Resources/Data/blueprints.json"
+    },
+    "elitedangerouscore": {
+      "name": "EliteDangerousCore (EDDiscovery), Engineers.cs, read through its conversion to JSON in pilotso11/ed-mcp",
+      "licence": "Apache-2.0",
+      "repository": "https://github.com/EDDiscovery/EliteDangerousCore",
+      "commit": "0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1",
+      "use": "copy",
+      "url": "https://raw.githubusercontent.com/pilotso11/ed-mcp/0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1/src/catalog/data/engineers.json"
+    },
+    "spansh": {
+      "name": "Spansh, engineer blueprints",
+      "licence": "none published",
+      "repository": "https://spansh.co.uk",
+      "use": "check",
+      "url": "https://spansh.co.uk/api/engineer/blueprints"
+    },
+    "frontier-update-18-08": {
+      "name": "Frontier's notes for update 18.08, 7 August 2024",
+      "licence": "Frontier's",
+      "repository": "published by Frontier Developments",
+      "use": "check"
+    },
+    "coriolis-data-develop": {
+      "name": "coriolis-data, develop branch, engineering blueprints",
+      "licence": "none for the data",
+      "repository": "https://github.com/EDCD/coriolis-data",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/EDCD/coriolis-data/develop/modifications/blueprints.json"
+    }
+  },
+  "tables": {
+    "modules": {
+      "file": "modules.tsv",
+      "columns": {
+        "stem": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "Each module's code, reduced to its stem by the rules in modules.go; the 1,268 codes there give these rows. Where two kinds share a stem, the key keeps the part that tells them apart."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/Modules.resx",
+          "note": "The English name of each kind of module, keyed by the kind ModuleDefinitions.cs gives the code."
+        },
+        "group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy", "wiki"],
+          "note": "The family a module belongs to for engineering, one of the closed list in groups.go."
+        },
+        "letters": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "A row's rating letter for a class number where the standard rule (1 to 5 give E to A) is wrong for it: 48 of the 750 internal codes with a class number on 2026-12-05."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "fdevids",
+          "code": "int_mkii_passengercabin_size6_class1",
+          "field": "class",
+          "ours": "6",
+          "theirs": "5",
+          "reason": "The code says size 6, and EDDI and EDSY give class 6. FDevIDs alone gives 5."
+        },
+        {
+          "source": "fdevids",
+          "code": "int_mkii_passengercabin_size6_class2",
+          "field": "class",
+          "ours": "6",
+          "theirs": "5",
+          "reason": "The code says size 6, and EDDI and EDSY give class 6. FDevIDs alone gives 5."
+        },
+        {
+          "source": "fdevids",
+          "code": "hpt_railgun_fixed_medium",
+          "field": "mount",
+          "ours": "fixed",
+          "theirs": "",
+          "reason": "FDevIDs lists this code twice: as a hardpoint, fixed, and again as a pre-engineered mercgear module with no mount. The code says fixed."
+        }
+      ]
+    },
+    "power_plants": {
+      "file": "power_plants.tsv",
+      "columns": {
+        "code": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy", "fdevids"],
+          "note": "The 35 standard plants, class 2 to 8 rated E to A, and the 7 Guardian hybrid plants, class 2 to 8."
+        },
+        "capacity_mw": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy"],
+          "note": "Written where coriolis-data and EDSY give the same value; on 2026-12-05 they agreed on all 42."
+        },
+        "alias": {
+          "written_by_hand": true,
+          "agreeing_sources": ["fdevids", "eddi"],
+          "note": "int_powerplant_size2_class1_free is the starter ship's 2E plant."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "star_classes": {
+      "file": "star_classes.tsv",
+      "columns": {
+        "code": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "The StarType codes the journal writes, in normal form."
+        },
+        "star": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"]
+        },
+        "kind": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "The search package's name for the star's kind. TestStarClassesAgreeWithSearch in app holds the two together."
+        },
+        "scoopable": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "A ship can scoop fuel from the main-sequence classes O, B, A, F, G, K and M, their giants and supergiants included, and from no other star."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "materials": {
+      "file": "materials.tsv",
+      "columns": {
+        "symbol": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "The journal symbol of each of the 147 materials there. searchrescuevoucher, which EDDI gives no category and no grade, is left out."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/Materials.resx",
+          "note": "The English name, keyed by the symbol."
+        },
+        "category": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "EDDI's Element is raw, Manufactured is manufactured, and Data and Encoded are encoded."
+        },
+        "grade": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "EDDI's rarity, VeryCommon to VeryRare, is grade 1 to 5. One value is settled by hand: tg_shipflightdata, grade 4 in EDDI and 3 in FDevIDs and EDSY, is 3, by what most sources give, and its row is marked unsure."
+        },
+        "trader_group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["fdevids", "edsy", "wiki"],
+          "note": "The grid a material trader shows: raw groups 1 to 7 at grades 1 to 4; ten manufactured and six encoded groups at grades 1 to 5; 108 cells in all, on which FDevIDs (material.csv), EDSY and the wiki agree cell for cell. Written the way FDevIDs' category column writes it, so the cross-check compares it as it is. Empty for a material no trader deals in."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "fdevids", "edsy", "edengineer"],
+          "note": "Why a row is in doubt, or empty. Eleven rows: the ten Thargoid-war materials FDevIDs lacks, whose grade or cap the sources dispute, and tg_shipflightdata, whose grade they dispute. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "engineers": {
+      "file": "engineers.tsv",
+      "columns": {
+        "id": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The id of each of the 38 engineers there, as the journal writes it in EngineerID: 25 who work on ships (300000 to 300300) and 13 who work on suits and hand weapons (400001 to 400013). FDevIDs' engineers.csv gives the same 38 ids."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The name, as EDDI and FDevIDs write it. One name holds a nickname in quotes; the loose lookup also finds it without."
+        },
+        "system": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The system's name (systemname)."
+        },
+        "body": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The body's name (bodyname)."
+        },
+        "base": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The workshop's name (stationname)."
+        },
+        "on_foot": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "elitedangerouscore", "wiki"],
+          "note": "yes for the 13 engineers who work on suits and hand weapons: the ids of the 400000 range, which EDDI gives no ship specialty and EliteDangerousCore marks as Odyssey engineers; no for the 25 who work on ships."
+        },
+        "how_found": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki"],
+          "note": "How the player learns of the engineer, in the project's own words, from the facts EliteDangerousCore holds; no sentence is copied. One fact is disputed: EliteDangerousCore says every pilot knows of Bill Turner, the wiki that Selene Jean refers the player to him. The row follows the wiki and is marked unsure."
+        },
+        "how_invited": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki", "frontier-update-18-08"],
+          "note": "What earns the invitation, in the project's own words, from the facts EliteDangerousCore holds, corrected by Frontier's notes of August 2024: Yarden Bond now asks for 5 Smear Campaign Plans (EliteDangerousCore has 8), Wellington Beck for 15 entertainment items (25) and Kit Fowler for 5 Opinion Polls (10). The wiki gives the corrected figures. A system that needs a permit says so."
+        },
+        "how_unlocked": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki", "frontier-update-18-08"],
+          "note": "What unlocks the engineer once invited, in the project's own words, from the facts EliteDangerousCore holds. An on-foot engineer is open once invited; what EliteDangerousCore gives as their unlock is the referral task that makes the next engineer known, as the wiki says, and the row says so. Corrected by Frontier's notes of August 2024: Hero Ferrari's referral task now asks for 5 Settlement Defence Plans (EliteDangerousCore has 15). Where EliteDangerousCore gives two amounts of bonds, the row holds the one the wiki gives."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki"],
+          "note": "Why a row is in doubt, or empty. One row: Bill Turner, whose referral the sources dispute. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "engineer_offers": {
+      "file": "engineer_offers.tsv",
+      "columns": {
+        "engineer_id": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "fdevids"],
+          "note": "The id the engineers table gives the engineer EDEngineer names. EDEngineer writes Tod 'The Blaster' McQuinn without his nickname."
+        },
+        "module_group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["edengineer", "coriolis-data", "wiki"],
+          "note": "EDEngineer names a kind of module in English (its Type); each is mapped to one module group of groups.go: Surface Scanner is detailed_surface_scanner, Wake Scanner frame_shift_wake_scanner, and every other Type the group of the same name. Types that are not ship modules (synthesis, munitions, limpets, suits and hand weapons) and engineers whose name starts with @ are left out."
+        },
+        "max_grade": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The highest Grade among EDEngineer's entries that name the engineer and the Type; entries with no Grade (experimental effects, unlocks) are not read. That gives 137 pairs for 25 engineers. Where EDEngineer and coriolis-data disagree, the row holds what most of EDEngineer, coriolis-data, Spansh and the wiki's engineer pages give, and is marked unsure: one grade is changed (Lori Jameson's life support, 5 in EDEngineer, is 4) and eight pairs EDEngineer lacks are added (hand_written_rows)."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["edengineer", "coriolis-data", "spansh", "wiki"],
+          "note": "Why a pair is in doubt, or empty: the twelve pairs where EDEngineer and coriolis-data disagree and the table holds a pair, each with the sources on either side. Pairs where only coriolis-data gives an offer are left out of the table and listed as accepted differences. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [
+        "300050/ax_multi_cannon",
+        "300080/ax_missile_rack",
+        "300150/ax_multi_cannon",
+        "300250/ax_missile_rack",
+        "300250/frame_shift_wake_scanner",
+        "300250/kill_warrant_scanner",
+        "300250/manifest_scanner",
+        "300260/ax_multi_cannon"
+      ],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "coriolis-data",
+          "code": "300010/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "EDEngineer, Spansh and Bill Turner's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300230/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "EDEngineer, Spansh and Lori Jameson's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300250/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "Spansh and Juri Ishmaak's page on the community wiki give grade 3; EDEngineer lists no such offer."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300110/hatch_breaker_limpet_controller",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "4",
+          "reason": "EDEngineer, Spansh and Ram Tah's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300100/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "3",
+          "reason": "Only coriolis-data has Felicity Farseer work on manifest scanners; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300090/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "3",
+          "reason": "Only coriolis-data has Hera Tani work on manifest scanners; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300120/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "Only coriolis-data has Lei Cheung work on manifest scanners; EDEngineer, Spansh and Lei Cheung's page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300130/caustic_sink_launcher",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "Only coriolis-data has Petra Olmanova work on caustic sink launchers; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300110/caustic_sink_launcher",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "coriolis-data gives grade 5 with the heat sink blueprints. EDEngineer and Ram Tah's page on the community wiki list no such offer, and Spansh lists only a grade 1 blueprint of 2026 for it, which is outside this table."
+        }
+      ]
+    },
+    "blueprints": {
+      "file": "blueprints.tsv",
+      "columns": {
+        "family": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "Each of the 74 recipe families there, by EDDI's name in normal form: 60 with a recipe for each of their grades, and 14 with none (eleven blueprints of 2026, and three decorative ones)."
+        },
+        "module_group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "edsy", "coriolis-data"],
+          "note": "The groups a family fits follow from its ids: each row of Blueprint.cs is filed under the group the kind of module in its name says (ChaffLauncherLightWeight1 is a chaff launcher), or EDDI's comment on the row says (an AX missile rack, an AX multi-cannon, a rail gun, and a flak launcher for the decorative ones, as EDSY also has them). A row whose name and comment say no single kind of module (eleven: WeaponHighCapacity1, WeaponLongRange1 and 5, WeaponOvercharged1, WeaponRapidFire1 and its unnumbered row, and the five SensorFastScan rows) is held on the family's own row, unless the family fits one group only. GuardianWeaponSturdy names guardian weapons: it fits the guardian gauss cannon, plasma charger and shard cannon, as EDSY has it, and its id is held on the family's own row. The row of PowerDistributor_PrioritySystems, which EDDI gives no recipe family, is filed under the family its name says."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/Modifications.resx",
+          "note": "On a family's own row, the family's English name; on a row for a module group, the name EDDI gives the blueprint on that kind of module, or the family's when it gives none. Every name is trimmed. Three power distributor families are named from their key without its last s (PowerDistributorPriorityEngine for PowerDistributorPriorityEngines). Eight names EDDI lacks are written by hand, after their neighbours, and listed in hand_written_rows: Reinforced, Shielded, Ammo Capacity (three families), Fast Scan, Point Defence Ammo Capacity and Fast Surface Scanner."
+        },
+        "journal_names": {
+          "source": "eddi",
+          "path": "DataDefinitions/Blueprint.cs",
+          "note": "The names of the rows of Blueprint.cs filed under the group, without the grade and in the form a journal name is compared in (normal form, no underscores or spaces), where they differ from the family's name."
+        },
+        "ids": {
+          "source": "eddi",
+          "path": "DataDefinitions/Blueprint.cs",
+          "note": "Each of the 856 blueprint ids there, as the journal writes it in BlueprintID, with the grade EDDI gives it."
+        },
+        "top_grade": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The highest grade EDDI lists for the family, or gives one of its ids, whether or not its recipe is agreed."
+        },
+        "grade_1": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The recipe of grade 1. EDDI names a material by its identifier, the English name run together, which is turned into the journal's symbol through EDDI's DataDefinitions/Material.cs. The rows of the eleven blueprints of 2026, for which EDDI gives no recipe, are written by hand where coriolis-data's develop branch and EDSY give the same materials and the same Merc Coin cost, and are listed in hand_written_rows; an empty grade has no agreed recipe."
+        },
+        "grade_2": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The recipe of grade 2, as grade_1 says."
+        },
+        "grade_3": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The recipe of grade 3, as grade_1 says."
+        },
+        "grade_4": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The recipe of grade 4, as grade_1 says."
+        },
+        "grade_5": {
+          "source": "eddi",
+          "path": "DataDefinitions/BlueprintTemplate.cs",
+          "note": "The recipe of grade 5, as grade_1 says."
+        },
+        "merc_coin": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data-develop", "edsy"],
+          "note": "The Merc Coin cost of a grade of a blueprint of 2026, where coriolis-data's develop branch (as an ingredient named Merc Coin) and EDSY (in its note on the blueprint) give the same and agree on the grade's materials. Merc Coin is never a material."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "coriolis-data-develop", "edsy"],
+          "note": "Why a row is in doubt, or empty. The eleven blueprints of 2026, in name and in recipe: the name the journal writes for them is not known, and their recipes are not EDDI's. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [
+        "miscchaffcapacity/",
+        "mischeatsinkcapacity/",
+        "miscpointdefensecapacity/",
+        "miscreinforced/",
+        "miscshielded/",
+        "sensorfastscan/",
+        "miscpointdefensecapacity/point_defence",
+        "sensorfastscan/detailed_surface_scanner",
+        "cargorackextended/",
+        "cargorackincreasedcapacity/",
+        "fragmentcannondoublescreaming/",
+        "fuelscoopefficiency/",
+        "laserthermalplasmaconversion/",
+        "modulereinforcementheavyduty/",
+        "multicannonrapid/",
+        "powerdistributorbalanced/",
+        "powerdistributorsupportfocused/",
+        "railgunlongshot/",
+        "seekermissilerackdrag/"
+      ],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "coriolis-data",
+          "code": "armourexplosive",
+          "field": "grade_3",
+          "ours": "salvagedalloys:1 vanadium:1 zirconium:1",
+          "theirs": "salvagedalloys:1 vanadium:1",
+          "reason": "EDDI, EDSY and EDEngineer give 1 Zirconium beside the other two; coriolis-data alone leaves it out."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "miscchaffcapacity",
+          "field": "grade_1",
+          "ours": "mechanicalscrap:1",
+          "theirs": "mechanicalscrap:1 niobium:1 vanadium:1",
+          "reason": "EDDI, EDSY and EDEngineer give 1 Mechanical Scrap alone; coriolis-data alone gives the heat sink's recipe."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "shieldcellbankrapid",
+          "field": "grade_4",
+          "ours": "chromium:1 electrochemicalarrays:1 thermicalloys:1",
+          "theirs": "hybridcapacitors:1 precipitatedalloys:1 sulphur:1",
+          "reason": "EDDI, EDSY and EDEngineer give this recipe; coriolis-data alone gives another."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "fuelscoopefficiency",
+          "field": "grade_5",
+          "ours": "",
+          "theirs": "chemicalmanipulators:1 protoheatradiators:1 protoradiolicalloys:1 tellurium:1, 30 Merc Coin",
+          "reason": "EDSY gives 35 Merc Coin for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "cargorackextended",
+          "field": "grade_2",
+          "ours": "",
+          "theirs": "manganese:1 mechanicalscrap:1 vanadium:1, 5 Merc Coin",
+          "reason": "EDSY gives 15 Merc Coin for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "cargorackextended",
+          "field": "grade_3",
+          "ours": "",
+          "theirs": "mechanicalscrap:1 niobium:1 vanadium:1, 10 Merc Coin",
+          "reason": "EDSY gives 20 Merc Coin for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "cargorackextended",
+          "field": "grade_4",
+          "ours": "",
+          "theirs": "highdensitycomposites:1 mechanicalequipment:1 niobium:1 tin:1, 15 Merc Coin",
+          "reason": "EDSY gives 40 Merc Coin for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "cargorackextended",
+          "field": "grade_5",
+          "ours": "",
+          "theirs": "fedproprietarycomposites:1 mechanicalcomponents:1 mechanicalequipment:1 militarysupercapacitors:1, 30 Merc Coin",
+          "reason": "EDSY gives this blueprint four grades, so no recipe of grade 5 is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "laserthermalplasmaconversion",
+          "field": "grade_2",
+          "ours": "",
+          "theirs": "arsenic:1 heatconductionwiring:1 heatdispersionplate:1, 15 Merc Coin",
+          "reason": "EDSY gives no Arsenic for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "laserthermalplasmaconversion",
+          "field": "grade_3",
+          "ours": "",
+          "theirs": "arsenic:1 heatdispersionplate:1 phasealloys:1, 20 Merc Coin",
+          "reason": "EDSY gives no Arsenic for this grade, so no recipe is agreed."
+        },
+        {
+          "source": "coriolis-data-develop",
+          "code": "modulereinforcementheavyduty",
+          "field": "grade_5",
+          "ours": "",
+          "theirs": "compoundshielding:1 fedcorecomposites:1 protoheatradiators:1 ruthenium:1, 25 Merc Coin",
+          "reason": "EDSY marks its Merc Coin cost for this grade as in doubt, so no recipe is agreed."
+        }
+      ]
+    },
+    "experimental_effects": {
+      "file": "experimental_effects.tsv",
+      "columns": {
+        "symbol": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "spansh", "edsy"],
+          "note": "The effect's code as the journal writes it in ExperimentalEffect, in normal form: each symbol that at least two of coriolis-data (specials.json and the specials lists of modules.json), Spansh and EDSY give a module group, 87 of the 91 coriolis-data lists. The four coriolis-data lists alone are left out and listed as accepted differences."
+        },
+        "name": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The Name of EDEngineer's entry with no Grade for the effect on a kind of module that takes it, without a note in brackets such as (Seeker only). Three names EDEngineer does not give under the effect are written by hand and listed in hand_written_rows: Ion Disruption, as Spansh and EDSY name special_choke_canister, and Feedback Cascade (Legacy) and Super Penetrator (Legacy), as coriolis-data names the older forms of those effects, beside the current ones of the same name."
+        },
+        "module_groups": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "spansh", "edsy"],
+          "note": "Each module group that at least two of coriolis-data (the specials lists of modules.json), Spansh (the effects of each module, by the module group of its items) and EDSY (the expeffects of each module type) say takes the effect: 177 pairs on 2026-12-06."
+        },
+        "ingredients": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The Ingredients of the effect's entry, each material named in English and turned into its symbol through the materials table, where EDSY gives the same under the effect's symbol. Empty for the four effects no two sources give a recipe for under their symbol."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy", "edengineer"],
+          "note": "Why a row is in doubt, or empty. Dazzle Shell and Drag Munitions, whose recipes the sources dispute, and the four effects with no agreed recipe. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [
+        "special_choke_canister",
+        "special_feedback_cascade",
+        "special_super_penetrator"
+      ],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "coriolis-data",
+          "code": "special_ion_disruptor",
+          "field": "row",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data lists this symbol, on mine launchers; Spansh and EDSY give special_choke_canister for the Ion Disruption effect there, with the same recipe."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_mass_lock_munition",
+          "field": "row",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data lists this symbol, beside special_mass_lock, on torpedo pylons; Spansh and EDSY give special_mass_lock alone."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_penetrator_payload",
+          "field": "row",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data lists this symbol on torpedo pylons; Spansh and EDSY give special_deep_cut_payload for the Penetrator Payload effect there, with the same recipe."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_plasma_slug_pa",
+          "field": "row",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data lists this symbol, beside special_plasma_slug, on plasma accelerators; Spansh and EDSY give special_plasma_slug alone."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_choke_canister/mine_launcher",
+          "field": "takes",
+          "ours": "yes",
+          "theirs": "no",
+          "reason": "Spansh and EDSY have mine launchers take it; coriolis-data gives special_ion_disruptor there instead."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_deep_cut_payload/torpedo_pylon",
+          "field": "takes",
+          "ours": "yes",
+          "theirs": "no",
+          "reason": "Spansh and EDSY have torpedo pylons take it; coriolis-data gives special_penetrator_payload there instead."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_plasma_slug/rail_gun",
+          "field": "takes",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data has rail guns take this symbol; Spansh and EDSY give special_plasma_slug_cooled there."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_weapon_rateoffire/mine_launcher",
+          "field": "takes",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data has mine launchers take Multi-Servos; Spansh and EDSY do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_weapon_rateoffire/torpedo_pylon",
+          "field": "takes",
+          "ours": "no",
+          "theirs": "yes",
+          "reason": "Only coriolis-data has torpedo pylons take Multi-Servos; Spansh and EDSY do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_armour_explosive",
+          "field": "recipe",
+          "ours": "heatconductionwiring:5 highdensitycomposites:3 niobium:1",
+          "theirs": "heatconductionwiring:5 highdensitycomposites:3 niobium:3",
+          "reason": "EDEngineer and EDSY give 1 Niobium."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_drag_munitions",
+          "field": "recipe",
+          "ours": "carbon:5 gridresistors:5 molybdenum:2",
+          "theirs": "carbon:5 gridresistors:5 molybdenum:5",
+          "reason": "EDEngineer and EDSY give 2 Molybdenum. The row is marked unsure."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_hullreinforcement_thermic",
+          "field": "recipe",
+          "ours": "heatconductionwiring:5 heatdispersionplate:3 protolightalloys:1 zinc:4",
+          "theirs": "compactcomposites:5 heatdispersionplate:3 thermicalloys:2",
+          "reason": "EDEngineer and EDSY give this recipe; coriolis-data gives the armour's."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_screening_shell",
+          "field": "recipe",
+          "ours": "consumerfirmware:5 mechanicalscrap:5 niobium:3 shieldcyclerecordings:5",
+          "theirs": "consumerfirmware:5 mechanicalscrap:5 niobium:2 shieldcyclerecordings:5",
+          "reason": "EDEngineer and EDSY give 3 Niobium."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_shield_kinetic",
+          "field": "recipe",
+          "ours": "decodedemissiondata:1 uncutfocuscrystals:3 wornshieldemitters:5",
+          "theirs": "decodedemissiondata:1 uncutfocuscrystals:5 wornshieldemitters:5",
+          "reason": "EDEngineer and EDSY give 3 Flawed Focus Crystals."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_shield_regenerative",
+          "field": "recipe",
+          "ours": "compoundshielding:1 uncutfocuscrystals:3 wornshieldemitters:5",
+          "theirs": "compoundshielding:3 uncutfocuscrystals:3 wornshieldemitters:5",
+          "reason": "EDEngineer and EDSY give 1 Compound Shielding."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_shield_thermic",
+          "field": "recipe",
+          "ours": "heatvanes:1 uncutfocuscrystals:3 wornshieldemitters:5",
+          "theirs": "bulkscandata:5 conductiveceramics:3 heatvanes:3",
+          "reason": "EDEngineer and EDSY give this recipe; coriolis-data gives the shield booster's."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_shield_toughened",
+          "field": "recipe",
+          "ours": "configurablecomponents:1 uncutfocuscrystals:3 wornshieldemitters:5",
+          "theirs": "compactcomposites:5 mechanicalscrap:5 vanadium:3",
+          "reason": "EDEngineer and EDSY give this recipe; coriolis-data gives the weapon's."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_thermal_vent",
+          "field": "recipe",
+          "ours": "conductivepolymers:3 precipitatedalloys:3 uncutfocuscrystals:5",
+          "theirs": "conductivecomponents:3 precipitatedalloys:3 uncutfocuscrystals:5",
+          "reason": "EDEngineer and EDSY give Conductive Polymers."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "special_weapon_lightweight",
+          "field": "recipe",
+          "ours": "carbon:5 salvagedalloys:5 tin:1",
+          "theirs": "carbon:3 salvagedalloys:5 tin:1",
+          "reason": "EDEngineer and EDSY give 5 Carbon."
+        }
+      ]
+    },
+    "ranks": {
+      "file": "ranks.tsv",
+      "columns": {
+        "ladder": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "journal-manual"],
+          "note": "The project's name for each of the eight ladders the journal's Rank, Progress and Promotion lines write: combat (the journal's Combat), trade (Trade), exploration (Explore), mercenary (Soldier), exobiologist (Exobiologist), cqc (CQC), federation (Federation) and empire (Empire). EDDI has one rating class for each; commander holds the same list."
+        },
+        "number": {
+          "source": "eddi",
+          "path": "DataDefinitions/CombatRating.cs, TradeRating.cs, ExplorationRating.cs, MercenaryRating.cs, ExobiologistRating.cs, CQCRating.cs, FederationRating.cs, EmpireRating.cs",
+          "note": "The rank as the journal writes it, the second argument of each rating EDDI defines: 0 to 13 for six ladders, 0 to 14 for the federation and the empire."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/CombatRatings.resx, TradeRatings.resx, ExplorationRatings.resx, MercenaryRatings.resx, ExobiologistRatings.resx, CQCRatings.resx, FederationRatings.resx, EmpireRatingsMale.resx",
+          "note": "The English name, keyed by EDDI's code of the rating. Mercenary rank 3, whose code is Soldier, has no entry in MercenaryRatings.resx, so EDDI shows the code, Soldier, as the game does. Two points are settled by hand. The five ranks above Elite are Elite I to Elite V, as the game shows them and FDevIDs writes them, where EDDI writes Elite 1 to Elite 5. The empire's names are the male form, EmpireRatingsMale.resx, as FDevIDs has it, because the journal does not say which form the game shows the player; EmpireRatingsFemale.resx holds the other."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "fdevids",
+          "code": "exploration/4",
+          "field": "name",
+          "ours": "Trailblazer",
+          "theirs": "Explorer",
+          "reason": "EDDI names exploration rank 4 Trailblazer, and FDevIDs' ExplorationRank.csv names it Explorer. The table keeps EDDI's, as it does wherever the two differ."
+        },
+        {
+          "source": "fdevids",
+          "code": "federation/9",
+          "field": "name",
+          "ours": "Lieutenant Commander",
+          "theirs": "Lt Commander",
+          "reason": "FDevIDs' FederationRank.csv abbreviates the name EDDI writes in full. The table keeps EDDI's."
+        }
+      ]
+    }
+  }
+}

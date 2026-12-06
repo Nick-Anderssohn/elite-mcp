@@ -1,6 +1,6 @@
 # High-level plan
 
-**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it. **Extended on 2026-12-05** by three more cycles the owner approved after the first run: a star search (cycle 8, built), new filters on the search tools (cycle 9) and the distance between two systems (cycle 10). They are marked where they appear below; the record of each approval is in `docs/decisions.md`.
+**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it. **Extended on 2026-12-05** by three more cycles the owner approved after the first run: a star search (cycle 8), new filters on the search tools (cycle 9) and the distance between two systems (cycle 10). All three are built and merged into `feat/searches`. They are marked where they appear below; the record of each approval is in `docs/decisions.md`.
 
 This plan says what gets built, how it is split into packages, which package owns which data, how it is tested, and in what order the build cycles run. It is the source for the per-cycle plan files that `run-pr-cycles` takes. Decisions already made are in `docs/decisions.md` and are not reopened here. The facts behind the design are in `docs/research/`; this plan cites them, it does not repeat them.
 
@@ -9,7 +9,7 @@ Two independent reviews of the first draft are folded in: one against the owner'
 ## 1. Summary
 
 - **Milestone 1, searches** is planned in full: five search tools backed by Spansh, built in seven cycles in one unattended run, followed by the owner's hands-on check.
-- **Added on 2026-12-05:** a sixth search tool, `find_stars` (cycle 8, built and merged); new filters on the existing tools (cycle 9); and a seventh tool that is not a search, `system_distance` (cycle 10). Sections 4 and 8 list them.
+- **Added on 2026-12-05:** a sixth search tool, `find_stars` (cycle 8); new filters on the existing tools (cycle 9); and a seventh tool that is not a search, `system_distance` (cycle 10). All three are built and merged. Sections 4 and 8 list them.
 - **Because the owner's check comes at the end, the automated checks carry more weight.** Every cycle's Validation section follows a fixed, thorough list (section 7.1), and the owner's own questions run as scripted scenarios in every tool's cycle.
 - **Milestone 2, player state** is outlined: package boundaries, data ownership and a provisional cycle list. It gets its own plan for review before its cycles start, because two inputs are still missing (section 9).
 - The design is driven by one finding from the research: **Spansh accepts almost any request and silently ignores what it does not understand.** A wrong filter does not fail; it returns unfiltered results that look right. Section 5 shows where each such case is stopped.
@@ -285,8 +285,8 @@ One cycle is one plan file and one pull request into the feature branch `feat/se
 | 6 | Bodies | `BodyQuery`, the Spansh bodies search (materials, signals, ring hotspots, ring types, physical filters), `find_bodies` | Levels 1 to 6 pass | Yes |
 | 7 | Systems | `SystemQuery`, the Spansh systems search (faction state, allegiance, security, Powerplay), `find_systems` | Levels 1 to 6 pass | Yes |
 | 8 | Stars (added 2026-12-05, merged) | `StarQuery`, star kinds as a closed set, the main-star filter, `find_stars` | Levels 1 to 6 pass | Yes |
-| 9 | New filters (added 2026-12-05) | Volcanism and atmosphere on `find_bodies`; a station name on `find_stations`, resolved through Spansh's name lookup; `reference_system_only` on every search tool; the answer budget raised to 45,000 characters | Levels 1 to 6 pass for each addition | Yes |
-| 10 | Distance (added 2026-12-05) | `Service.Distance`, `MinJumps`, `system_distance` | Levels 1 to 6 pass | Yes |
+| 9 | New filters (added 2026-12-05, merged) | Volcanism and atmosphere on `find_bodies`; a station name on `find_stations`, resolved through Spansh's name lookup; `reference_system_only` on every search tool; the answer budget raised to 45,000 characters | Levels 1 to 6 pass for each addition | Yes |
+| 10 | Distance (added 2026-12-05, merged) | `Service.Distance`, `MinJumps`, `system_distance` | Levels 1 to 6 pass | Yes |
 
 ### After the run
 
@@ -301,7 +301,9 @@ Notes on the order:
 
 ## 9. Milestone 2 outline: player state
 
-This section fixes boundaries and ownership so that milestone 1 does not block milestone 2. It is not ready to cut into cycles. Before it is, two things are needed: reading how the reference project handles the journal (step 2 in `docs/status.md`), and a test with the game running, because how the game writes its files while it is open has never been observed.
+**Replaced on 2026-12-05 by `docs/plan-milestone-2.md`,** the plan for milestone 2, which the owner approved the same day. This section is kept as the outline that plan was written from; where the two differ, the new plan holds.
+
+This section fixes boundaries and ownership so that milestone 1 does not block milestone 2. It is not yet cut into cycles. Its two inputs are both in, as of 2026-12-05: how the reference project handles the journal (`docs/research/ed-mcp-journal-handling.md`), and a test with the game running (`docs/research/live-game-test.md`), which observed how the game writes its files while it is open. The per-cycle plans are written from this section and those two reports.
 
 ### 9.1 Packages
 
@@ -342,8 +344,9 @@ The same dependency rule holds: `statetools` knows `commander` and `gamedata` bu
 
 ### 9.5 Open questions for the milestone 2 plan
 
-- **Where the reference tables come from, and under what terms.** The best-known material list has no licence; the best-known blueprint data sits in an MIT-licensed project, but the data itself is the game publisher's. The owner decides what is bundled and how it is credited.
-- **Material caps for grades 1 to 4** are community figures; only grade 5 was confirmed from real data.
+- ~~**Where the reference tables come from, and under what terms.**~~ **Decided on 2026-12-05:** the project's own tables, compiled in, seeded only from Apache-2.0 and MIT sources, with the gaps written by hand from facts independent sources agree on; the project takes Apache-2.0 and a NOTICE file. `docs/decisions.md`, "The reference tables: seven decisions".
+- ~~**Material caps for grades 1 to 4** are community figures; only grade 5 was confirmed from real data.~~ **Settled on 2026-12-05:** the game's inventory screen shows 300, 250, 200, 150 and 100 for grades 1 to 5 (`docs/research/live-game-test.md`, section 4).
+- ~~**The least path of an engineering plan.**~~ **Decided on 2026-12-05:** one roll does not unlock the next grade, and the unlock mark is known only as a range (same report). So an answer shows one total, the full path, with a note that the game may allow moving up one roll early. `docs/decisions.md`, "The test with the game running".
 - **State not written at login** (stored ships, stored modules, mission details) needs an index over older journals. Whether that index is built in the background and kept on disk decides two things: whether several server processes must share a cache, and whether the no-goroutine rule gets its first exception.
 - **Fleet carrier and Powerplay events** have never been observed on this account.
 

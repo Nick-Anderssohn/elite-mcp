@@ -1,0 +1,41 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T10:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "engineers": [
+    {
+      "name": "Elvira Martuuk",
+      "on_foot": false,
+      "rank": 5,
+      "rank_progress_as_of": "2026-12-06T10:00:06Z",
+      "rank_progress_percent": 0,
+      "status": "unlocked",
+      "status_as_of": "2026-12-06T10:00:06Z",
+      "system": "Khun"
+    },
+    {
+      "name": "Felicity Farseer",
+      "on_foot": false,
+      "rank": 3,
+      "rank_progress_as_of": "2026-12-06T10:00:06Z",
+      "rank_progress_percent": 62,
+      "status": "unlocked",
+      "status_as_of": "2026-12-06T10:00:06Z",
+      "system": "Deciat"
+    },
+    {
+      "name": "Marco Qwent",
+      "on_foot": false,
+      "rank": 1,
+      "status": "unlocked",
+      "status_as_of": "2026-12-06T10:20:00Z",
+      "system": "Sirius"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "progress_as_of": "2026-12-06T10:00:06Z",
+  "total": 3,
+  "warnings": []
+}

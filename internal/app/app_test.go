@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
-	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -18,7 +17,7 @@ import (
 
 // maxInstructionsChars is the most characters the server instructions may
 // have.
-const maxInstructionsChars = 2000
+const maxInstructionsChars = 3000
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -47,7 +46,10 @@ func TestInstructionsAreSent(t *testing.T) {
 
 // TestInstructionsRules checks the server instructions against the rules
 // they are written to: key words first, under the length limit, and each
-// thing a model must know before it calls a tool.
+// thing a model must know before it calls a tool. They say where a search
+// starts: from the system the user names, or else from the system the
+// player is in. They no longer tell the model to find or ask for a system
+// first, or say the server does not know where the player is.
 func TestInstructionsRules(t *testing.T) {
 	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
 		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
@@ -56,24 +58,41 @@ func TestInstructionsRules(t *testing.T) {
 		t.Errorf("the instructions do not start with their key words, Elite Dangerous: %q", instructions)
 	}
 	for _, want := range []string{
-		"finds stations",                     // what the server is for
-		"Spansh",                             // where the data comes from
-		"reported by players",                // who reports it
-		"hours or days old",                  // how old it can be
-		"reference system named by the user", // what every search needs
-		"does not know where the player is",  // and why
+		"finds stations",           // what the server is for
+		"Spansh",                   // where the search data comes from
+		"reported by players",      // who reports it
+		"hours or days old",        // how old it can be
+		"journal files on this PC", // where the player's state comes from
+		"every answer says how old it is",
+		"A search starts from the system the user names",                 // where a search starts
+		"when none is named, it starts from the system the player is in", // and when none is named
+		"the answer says so",
 	} {
 		if !strings.Contains(instructions, want) {
 			t.Errorf("the instructions lack %q: %q", want, instructions)
 		}
 	}
+	for _, unwanted := range []string{
+		"Every search needs a reference system",
+		"does not start from the player's position by itself",
+		"for the system the player is in, or ask for it",
+		"ask for it rather than guessing",
+		"must be named",
+		"does not know where the player is",
+		"does not yet know where the player is",
+		"does not know where you are",
+	} {
+		if strings.Contains(instructions, unwanted) {
+			t.Errorf("the instructions say %q, which is no longer true: %q", unwanted, instructions)
+		}
+	}
 }
 
-// TestInstructionsNameEverySearch checks that the server instructions name
-// the kind of search each tool makes, and that every tool the server offers
-// is in that list, so a new tool cannot be added without its words.
-func TestInstructionsNameEverySearch(t *testing.T) {
-	searches := map[string][]string{
+// TestInstructionsNameEveryTool checks that the server instructions name
+// the kind of question each tool answers, and that every tool the server
+// offers is in that list, so a new tool cannot be added without its words.
+func TestInstructionsNameEveryTool(t *testing.T) {
+	words := map[string][]string{
 		"find_stations":          {"finds stations"},
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
 		"find_ships_and_modules": {"ships and modules"},
@@ -81,9 +100,22 @@ func TestInstructionsNameEverySearch(t *testing.T) {
 		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
 		"system_distance":        {"distance between two systems", "least number of jumps"},
+		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
+		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
+		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
+		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
+		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
+		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
+		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
+		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
+		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
+		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank"},
+		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
+		"stored_ships":           {"stored_ships", "ships in storage", "where each is"},
+		"stored_modules":         {"stored_modules", "modules in storage", "by name, class and rating"},
 	}
-	for tool, words := range searches {
-		for _, w := range words {
+	for tool, ws := range words {
+		for _, w := range ws {
 			if !strings.Contains(instructions, w) {
 				t.Errorf("the instructions lack %q, for %s: %q", w, tool, instructions)
 			}
@@ -91,7 +123,7 @@ func TestInstructionsNameEverySearch(t *testing.T) {
 	}
 	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
 	for _, name := range toolNames(listTools(t, cs)) {
-		if _, ok := searches[name]; !ok {
+		if _, ok := words[name]; !ok {
 			t.Errorf("the server offers %s, which this test does not know the words for", name)
 		}
 	}
@@ -123,8 +155,27 @@ func TestToolListIsStatic(t *testing.T) {
 	})
 }
 
-// TestToolAnnotations checks that every tool is marked read-only and
-// open-world: each one only reads, from an outside service.
+// stateTools are the tools that answer from the game's journal files on
+// this PC. Every other tool searches, or measures, through Spansh.
+var stateTools = map[string]bool{
+	"commander_status":   true,
+	"ship_loadout":       true,
+	"plotted_route":      true,
+	"materials":          true,
+	"ship_cargo":         true,
+	"engineers":          true,
+	"engineering_plan":   true,
+	"material_trade":     true,
+	"missions":           true,
+	"commander_ranks":    true,
+	"unclaimed_vouchers": true,
+	"stored_ships":       true,
+	"stored_modules":     true,
+}
+
+// TestToolAnnotations checks that every tool is marked read-only, and that
+// the tools that call Spansh are marked open-world and the state tools,
+// which read files on this PC alone, are not.
 func TestToolAnnotations(t *testing.T) {
 	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
 	for _, tool := range listTools(t, cs) {
@@ -136,8 +187,9 @@ func TestToolAnnotations(t *testing.T) {
 			if !a.ReadOnlyHint {
 				t.Error("the tool is not marked read-only")
 			}
-			if a.OpenWorldHint == nil || !*a.OpenWorldHint {
-				t.Errorf("the tool is not marked open-world: %v", a.OpenWorldHint)
+			wantOpen := !stateTools[tool.Name]
+			if a.OpenWorldHint == nil || *a.OpenWorldHint != wantOpen {
+				t.Errorf("the tool's open-world hint is %v, want %t", a.OpenWorldHint, wantOpen)
 			}
 			if a.DestructiveHint != nil && *a.DestructiveHint {
 				t.Error("the tool is marked destructive")
@@ -147,13 +199,10 @@ func TestToolAnnotations(t *testing.T) {
 }
 
 // TestNewWithoutLogger checks that a nil logger is allowed: New must not
-// need one to build a working server.
+// need one to build a working server. The options are zero but for the
+// journal folder of the test's own that testServer gives.
 func TestNewWithoutLogger(t *testing.T) {
-	s, err := New(Options{})
-	if err != nil {
-		t.Fatalf("New with zero options: %v", err)
-	}
-	cs := mcptest.Connect(t, s, mcptest.Newest)
+	cs := mcptest.Connect(t, testServer(t, Options{}), mcptest.Newest)
 	if _, err := cs.ListTools(context.Background(), nil); err != nil {
 		t.Fatalf("tools/list: %v", err)
 	}
@@ -164,15 +213,8 @@ func TestNewWithoutLogger(t *testing.T) {
 // "tool call" log line, so its presence proves the wiring without a tool.
 func TestEveryRequestIsProtected(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
-		cfg, err := config.Parse(nil)
-		if err != nil {
-			t.Fatalf("config.Parse(nil): %v", err)
-		}
 		logs := &mcptest.LogBuffer{}
-		s, err := New(Options{Config: cfg, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
-		if err != nil {
-			t.Fatalf("New: %v", err)
-		}
+		s := testServer(t, Options{Config: parseConfig(t), Logger: slog.New(slog.NewJSONHandler(logs, nil))})
 		cs := mcptest.Connect(t, s, p)
 
 		res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "no_such_tool", Arguments: map[string]any{}})

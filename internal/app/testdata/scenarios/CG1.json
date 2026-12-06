@@ -1,0 +1,33 @@
+{
+  "age_seconds": 120,
+  "as_of": "2026-12-05T20:10:00Z",
+  "capacity_as_of": "2026-12-05T20:00:16Z",
+  "capacity_t": 64,
+  "cargo_as_of": "2026-12-05T20:10:00Z",
+  "cargo_source": "cargo_file",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "items": [
+    {
+      "code": "gold",
+      "count": 8,
+      "for_a_mission": false,
+      "name": "gold",
+      "stolen_count": 0
+    },
+    {
+      "code": "painite",
+      "count": 2,
+      "for_a_mission": false,
+      "name": "Painite",
+      "stolen_count": 2
+    }
+  ],
+  "legal_state": "Clean",
+  "login_in_progress": false,
+  "not_known": [],
+  "room_t": 54,
+  "stolen_total": 2,
+  "used_t": 10,
+  "warnings": []
+}

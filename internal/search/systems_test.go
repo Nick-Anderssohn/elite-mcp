@@ -348,7 +348,7 @@ func TestResolvePowerNames(t *testing.T) {
 			}
 		})
 	}
-	// Match ignores case, spaces and punctuation, and nothing more: a name
+	// match.Match ignores case, spaces and punctuation, and nothing more: a name
 	// that leaves out part of a Power's name resolves to no Power at all,
 	// and the closest names are offered instead.
 	for _, tc := range []struct {

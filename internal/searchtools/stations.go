@@ -14,8 +14,9 @@ import (
 const findStationsName = "find_stations"
 
 // findStationsDescription is what the model reads to decide when and how to
-// call the tool. Key words come first; it ends with two example calls, the
-// second a station found by name.
+// call the tool. Key words come first; it ends with three example calls, the
+// second a station found by name, the third from the system the player is
+// in.
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
 	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, " +
 	"or a station by its name. " +
@@ -25,11 +26,11 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}` + "\n" +
-	`Example: {"reference_system": "Shinrarta Dezhra", "station_name": "Jameson Memorial", "reference_system_only": true}`
+	`Example: {"reference_system": "Shinrarta Dezhra", "station_name": "Jameson Memorial", "reference_system_only": true}` + "\n" +
+	`Example: {"material_trader": ["raw"], "large_pad_only": true}`
 
 // findStationsInput is the tool's arguments: the shared station arguments,
 // the settlements switch, the station's name, and the services a station
@@ -48,8 +49,9 @@ type findStationsInput struct {
 
 // findStationsOutput is the tool's answer.
 type findStationsOutput struct {
-	ReferenceSystem string       `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Stations        []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Stations []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
 	pageInfo
 }
 
@@ -87,13 +89,21 @@ func findStationsDef() toolkit.Def {
 	}
 }
 
-func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStationsDef(), func(ctx context.Context, in findStationsInput) (findStationsOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findStationsOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Stations(ctx, stationQuery(in))
 		if err != nil {
-			return findStationsOutput{}, toolError(err, stationQueryFields)
+			return findStationsOutput{}, from.toolError(err, stationQueryFields)
 		}
-		return stationsOutput(in, p, now()), nil
+		at := now()
+		out := stationsOutput(in, p, at)
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

@@ -1,0 +1,523 @@
+{
+  "age_seconds": 284,
+  "as_of": "2026-12-06T15:00:16Z",
+  "changes_since_list": 0,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "early_move_note": "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full.",
+  "entries": [
+    {
+      "blueprint": "Dirty Drive Tuning",
+      "engineer": "Professor Palin",
+      "engineer_assumed": true,
+      "engineer_rank": 5,
+      "engineer_unlocked": true,
+      "experimental_effect": {
+        "already_applied": false,
+        "materials": [
+          {
+            "count": 5,
+            "name": "Iron"
+          },
+          {
+            "count": 3,
+            "name": "Hybrid Capacitors"
+          },
+          {
+            "count": 1,
+            "name": "Security Firmware Patch"
+          }
+        ],
+        "name": "Drag Drives",
+        "rolls": 1
+      },
+      "grades": [
+        {
+          "grade": 1,
+          "materials": [
+            {
+              "count": 1,
+              "name": "Specialised Legacy Firmware"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 1
+        },
+        {
+          "grade": 2,
+          "materials": [
+            {
+              "count": 2,
+              "name": "Specialised Legacy Firmware"
+            },
+            {
+              "count": 2,
+              "name": "Mechanical Equipment"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 2
+        },
+        {
+          "grade": 3,
+          "materials": [
+            {
+              "count": 3,
+              "name": "Specialised Legacy Firmware"
+            },
+            {
+              "count": 3,
+              "name": "Chromium"
+            },
+            {
+              "count": 3,
+              "name": "Mechanical Components"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 3
+        },
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 4,
+              "name": "Modified Consumer Firmware"
+            },
+            {
+              "count": 4,
+              "name": "Selenium"
+            },
+            {
+              "count": 4,
+              "name": "Configurable Components"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 4
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Cracked Industrial Firmware"
+            },
+            {
+              "count": 5,
+              "name": "Cadmium"
+            },
+            {
+              "count": 5,
+              "name": "Pharmaceutical Isolators"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "Entry 1: Thrusters",
+      "module": "Thrusters",
+      "rolls": 16,
+      "slot": "MainEngines",
+      "starts_at": {
+        "from": "nothing",
+        "grade": 1,
+        "progress_percent": 0
+      },
+      "target_grade": 5
+    },
+    {
+      "blueprint": "Overcharged Power Plant",
+      "engineer": "Hera Tani",
+      "engineer_assumed": true,
+      "engineer_rank": 5,
+      "engineer_unlocked": true,
+      "grades": [
+        {
+          "grade": 1,
+          "materials": [
+            {
+              "count": 1,
+              "name": "Sulphur"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 1
+        },
+        {
+          "grade": 2,
+          "materials": [
+            {
+              "count": 2,
+              "name": "Heat Conduction Wiring"
+            },
+            {
+              "count": 2,
+              "name": "Conductive Components"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 2
+        },
+        {
+          "grade": 3,
+          "materials": [
+            {
+              "count": 3,
+              "name": "Heat Conduction Wiring"
+            },
+            {
+              "count": 3,
+              "name": "Conductive Components"
+            },
+            {
+              "count": 3,
+              "name": "Selenium"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 3
+        },
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 4,
+              "name": "Heat Dispersion Plate"
+            },
+            {
+              "count": 4,
+              "name": "Conductive Ceramics"
+            },
+            {
+              "count": 4,
+              "name": "Cadmium"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 4
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Conductive Ceramics"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Manipulators"
+            },
+            {
+              "count": 5,
+              "name": "Tellurium"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "Entry 2: Power Plant",
+      "module": "Power Plant",
+      "rolls": 15,
+      "slot": "PowerPlant",
+      "starts_at": {
+        "from": "nothing",
+        "grade": 1,
+        "progress_percent": 0
+      },
+      "target_grade": 5
+    }
+  ],
+  "game_state": "open",
+  "holdings_as_of": "2026-12-06T15:00:05Z",
+  "kinds_short": 20,
+  "login_in_progress": false,
+  "materials": [
+    {
+      "cap": 200,
+      "category": "raw",
+      "grade": 3,
+      "held": 0,
+      "name": "Cadmium",
+      "need": 9,
+      "need_above_cap": false,
+      "shortfall": 9,
+      "symbol": "cadmium",
+      "used_by": [
+        "Entry 1: Thrusters",
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "manufactured",
+      "grade": 3,
+      "held": 0,
+      "name": "Conductive Ceramics",
+      "need": 9,
+      "need_above_cap": false,
+      "shortfall": 9,
+      "symbol": "conductiveceramics",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "raw",
+      "grade": 4,
+      "held": 0,
+      "name": "Selenium",
+      "need": 7,
+      "need_above_cap": false,
+      "shortfall": 7,
+      "symbol": "selenium",
+      "used_by": [
+        "Entry 1: Thrusters",
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "encoded",
+      "grade": 1,
+      "held": 0,
+      "name": "Specialised Legacy Firmware",
+      "need": 6,
+      "need_above_cap": false,
+      "shortfall": 6,
+      "symbol": "legacyfirmware",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "manufactured",
+      "grade": 4,
+      "held": 0,
+      "name": "Chemical Manipulators",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "chemicalmanipulators",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 0,
+      "name": "Conductive Components",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "conductivecomponents",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "manufactured",
+      "grade": 1,
+      "held": 0,
+      "name": "Heat Conduction Wiring",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "heatconductionwiring",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "encoded",
+      "grade": 3,
+      "held": 0,
+      "name": "Cracked Industrial Firmware",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "industrialfirmware",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "raw",
+      "grade": 1,
+      "held": 0,
+      "name": "Iron",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "iron",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 100,
+      "category": "manufactured",
+      "grade": 5,
+      "held": 0,
+      "name": "Pharmaceutical Isolators",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "pharmaceuticalisolators",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "raw",
+      "grade": 4,
+      "held": 0,
+      "name": "Tellurium",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "tellurium",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "manufactured",
+      "grade": 4,
+      "held": 0,
+      "name": "Configurable Components",
+      "need": 4,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "configurablecomponents",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "encoded",
+      "grade": 2,
+      "held": 0,
+      "name": "Modified Consumer Firmware",
+      "need": 4,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "consumerfirmware",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 0,
+      "name": "Heat Dispersion Plate",
+      "need": 4,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "heatdispersionplate",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "held": 0,
+      "name": "Chromium",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "chromium",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 0,
+      "name": "Hybrid Capacitors",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "hybridcapacitors",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "manufactured",
+      "grade": 3,
+      "held": 0,
+      "name": "Mechanical Components",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "mechanicalcomponents",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 0,
+      "name": "Mechanical Equipment",
+      "need": 2,
+      "need_above_cap": false,
+      "shortfall": 2,
+      "symbol": "mechanicalequipment",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "encoded",
+      "grade": 4,
+      "held": 0,
+      "name": "Security Firmware Patch",
+      "need": 1,
+      "need_above_cap": false,
+      "shortfall": 1,
+      "symbol": "securityfirmware",
+      "used_by": [
+        "Entry 1: Thrusters"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "raw",
+      "grade": 1,
+      "held": 0,
+      "name": "Sulphur",
+      "need": 1,
+      "need_above_cap": false,
+      "shortfall": 1,
+      "symbol": "sulphur",
+      "used_by": [
+        "Entry 2: Power Plant"
+      ]
+    }
+  ],
+  "not_known": [],
+  "rolls_total": 31,
+  "warnings": []
+}

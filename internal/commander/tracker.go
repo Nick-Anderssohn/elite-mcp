@@ -1,0 +1,454 @@
+package commander
+
+import (
+	"context"
+	"time"
+)
+
+// Tracker brings the player's state up to date inside each question asked
+// of it, and hands out copies.
+//
+// Every question runs the same five steps, through one function (ask), so
+// that no question can skip one. Under the lock:
+//
+//  1. Read what is new: the source's Newer. The first call reads the newest
+//     file from its start.
+//  2. Reach back while a need of the question is not met: the source's
+//     Older, one file at a time, until every need is met, the source has no
+//     older file, or the next file is more than LookBack older than the
+//     newest. The walk ends with an error when the call's context ends.
+//     The needs are tested against the state built from every batch held,
+//     so the walk applies the events held before each test.
+//  3. Apply the events in order. When step 2 brought older files, the state
+//     is rebuilt by replaying every batch held, oldest first. This is the
+//     same apply the walk runs, so what the needs saw is what is served.
+//  4. Read the side files the question needs, and judge each one against
+//     the state.
+//  5. Copy out the part asked for, with the facts every view carries.
+//
+// Later cycles add a question by adding its needs, its part of the state and
+// its view. They do not write a second path through the steps.
+//
+// The decoded events of the files read are kept for the life of the
+// process, so that a deeper walk can replay them. Nothing is written to
+// disk.
+//
+// The state and the source's read position sit behind one lock, and the
+// Tracker is the source's only caller. A call that waits for the lock gives
+// up when its context ends. No goroutine is started.
+type Tracker struct {
+	src  Source
+	now  func() time.Time
+	lock chan struct{} // holds one token while the lock is free
+
+	// Guarded by lock.
+	held    []Batch // every batch handed over, oldest first
+	pending []Batch // batches held but not applied yet
+	stale   bool    // older batches were added: the state must be rebuilt
+	ended   Known   // why the walk ended, NotInJournals or BeyondLookBack; zero while it can go on
+	state   *State
+}
+
+// NewTracker returns a Tracker over src, which it is the only caller of.
+// now is the clock every view's TakenAt and age come from; it must not be
+// nil. NewTracker reads nothing.
+func NewTracker(src Source, now func() time.Time) *Tracker {
+	t := &Tracker{
+		src:   src,
+		now:   now,
+		lock:  make(chan struct{}, 1),
+		state: NewState(),
+	}
+	t.lock <- struct{}{}
+	return t
+}
+
+// Status answers who, where and in what the player is, and with how many
+// credits. It needs a login, a place and the ship, and reads Status.json.
+func (t *Tracker) Status(ctx context.Context) (StatusView, error) {
+	return ask(ctx, t, question[StatusView]{
+		needs:  statusNeeds,
+		status: true,
+		take: func(r reading) StatusView {
+			name, _ := r.state.Commander()
+			return StatusView{
+				Meta:       r.meta,
+				Commander:  name,
+				Place:      r.state.Place(),
+				Ship:       r.state.Ship(),
+				Credits:    r.status.credits,
+				LegalState: r.status.legal,
+			}
+		},
+	})
+}
+
+// Place answers where the player is. It needs a login and a place, and
+// reads no side file.
+func (t *Tracker) Place(ctx context.Context) (PlaceView, error) {
+	return ask(ctx, t, question[PlaceView]{
+		needs: placeNeeds,
+		take: func(r reading) PlaceView {
+			return PlaceView{Meta: r.meta, Place: r.state.Place()}
+		},
+	})
+}
+
+// Loadout answers what is fitted to the ship the player flies, what its
+// modules draw and what its power plant gives. It needs a login, the ship
+// and the loadout of the ship, and reads ModulesInfo.json.
+func (t *Tracker) Loadout(ctx context.Context) (LoadoutView, error) {
+	return ask(ctx, t, question[LoadoutView]{
+		needs:       loadoutNeeds,
+		modulePower: true,
+		take: func(r reading) LoadoutView {
+			l := r.state.CurrentLoadout()
+			p := withPower(&l, r.power)
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
+			return LoadoutView{Meta: meta, Ship: r.state.Ship(), Loadout: l, Power: p}
+		},
+	})
+}
+
+// Route answers the route plotted in the galaxy map, from where the player
+// is. It needs a login and a place, because jumps left are counted from
+// the player's system, and reads NavRoute.json.
+func (t *Tracker) Route(ctx context.Context) (RouteView, error) {
+	return ask(ctx, t, question[RouteView]{
+		needs: routeNeeds,
+		route: true,
+		take: func(r reading) RouteView {
+			return RouteView{Meta: r.meta, Route: r.route}
+		},
+	})
+}
+
+// Materials answers what materials the player holds: the game's last full
+// list, with every later change applied. It needs a login, because the game
+// writes the list at every login, and reads no side file.
+func (t *Tracker) Materials(ctx context.Context) (MaterialsView, error) {
+	return ask(ctx, t, question[MaterialsView]{
+		needs: materialsNeeds,
+		take: func(r reading) MaterialsView {
+			return MaterialsView{Meta: r.meta, Materials: r.state.Materials()}
+		},
+	})
+}
+
+// Engineers answers the player's progress with the engineers: the game's
+// last list, with every single line merged since. It needs a login, because
+// the game writes the list at every login, and reads no side file.
+func (t *Tracker) Engineers(ctx context.Context) (EngineersView, error) {
+	return ask(ctx, t, question[EngineersView]{
+		needs: engineersNeeds,
+		take: func(r reading) EngineersView {
+			return EngineersView{Meta: r.meta, Engineers: r.state.Engineers()}
+		},
+	})
+}
+
+// Ranks answers the player's pilot ranks: the game's last lists of the
+// ranks and of the progress toward the next, with every promotion since. It
+// needs a login, because the game writes both lists at every login, and
+// reads no side file. Its Meta warns of a rank the rank names table lacks.
+func (t *Tracker) Ranks(ctx context.Context) (RanksView, error) {
+	return ask(ctx, t, question[RanksView]{
+		needs: ranksNeeds,
+		take: func(r reading) RanksView {
+			ranks := r.state.Ranks()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, rankWarnings(ranks)...)
+			return RanksView{Meta: meta, Ranks: ranks}
+		},
+	})
+}
+
+// Missions answers which missions the player has: the game's last list, with
+// every line since applied, each with the details of its acceptance. It
+// needs a login, the login's mission list and the acceptance of each mission
+// the list names as open, which the walk back looks for in older files, and
+// reads no side file. A mission's status is judged by the Tracker's clock:
+// one past its expiry is expired. Its Meta warns of missions shown without
+// their details.
+func (t *Tracker) Missions(ctx context.Context) (MissionsView, error) {
+	return ask(ctx, t, question[MissionsView]{
+		needs: missionsNeeds,
+		take: func(r reading) MissionsView {
+			m := r.state.Missions(r.meta.TakenAt)
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, missionWarnings(m)...)
+			return MissionsView{Meta: meta, Missions: m}
+		},
+	})
+}
+
+// Vouchers answers how much the player holds in unclaimed bounties and
+// combat bonds, by faction: an estimate, from the awards and redemptions the
+// journals hold since the last death. It needs a login and the vouchers
+// since the last death, which with no death in reach walks back to the
+// look-back cap or the oldest file, and reads no side file. Its Meta warns of
+// redemptions that named no faction.
+func (t *Tracker) Vouchers(ctx context.Context) (VouchersView, error) {
+	return ask(ctx, t, question[VouchersView]{
+		needs: vouchersNeeds,
+		take: func(r reading) VouchersView {
+			v := r.state.Vouchers()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, voucherWarnings(v)...)
+			return VouchersView{Meta: meta, Vouchers: v}
+		},
+	})
+}
+
+// EngineeringInputs answers what an engineering plan starts from: the loadout
+// of the ship the player flies, the materials held and the progress with the
+// engineers. The three come from one snapshot, through the one path every
+// question runs, so they cannot be from different moments. Its needs are
+// those of Loadout, Materials and Engineers together, and it reads no side
+// file.
+func (t *Tracker) EngineeringInputs(ctx context.Context) (EngineeringInputsView, error) {
+	return ask(ctx, t, question[EngineeringInputsView]{
+		needs: engineeringInputsNeeds,
+		take: func(r reading) EngineeringInputsView {
+			return EngineeringInputsView{
+				Meta:      r.meta,
+				Ship:      r.state.Ship(),
+				Loadout:   r.state.CurrentLoadout(),
+				Materials: r.state.Materials(),
+				Engineers: r.state.Engineers(),
+			}
+		},
+	})
+}
+
+// Cargo answers what the ship's hold holds, how much room is left in it,
+// how much of it is stolen, and the player's legal state. It needs a login,
+// the ship and the loadout of the current ship, because the hold's size is
+// on the loadout line, which after a login on foot is in an older file. It
+// reads Status.json, for the legal state, and Cargo.json.
+func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
+	return ask(ctx, t, question[CargoView]{
+		needs:  cargoNeeds,
+		status: true,
+		cargo:  true,
+		take: func(r reading) CargoView {
+			capacity, w := r.state.holdCapacity()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, w...)
+			return CargoView{
+				Meta:       meta,
+				Cargo:      r.cargo,
+				Capacity:   capacity,
+				RoomT:      roomIn(r.cargo, capacity),
+				LegalState: r.status.legal,
+			}
+		},
+	})
+}
+
+// StoredModules answers what modules the player has in storage, and where:
+// the game's last list, with every store, retrieval, purchase, sale and
+// fetch since applied. It needs a login and the last list of stored modules,
+// which the game writes only in outfitting, so the walk back looks for it in
+// older files, and reads no side file. A module's arrival is judged by the
+// Tracker's clock.
+func (t *Tracker) StoredModules(ctx context.Context) (StoredModulesView, error) {
+	return ask(ctx, t, question[StoredModulesView]{
+		needs: storedModulesNeeds,
+		take: func(r reading) StoredModulesView {
+			return StoredModulesView{Meta: r.meta, StoredModules: r.state.StoredModules(r.meta.TakenAt)}
+		},
+	})
+}
+
+// StoredShips answers where the player's ships are stored, and which ship the
+// player flies: the game's last list, with every swap, purchase, sale,
+// transfer and redemption since applied. It needs a login, the last list of
+// stored ships, which the game writes only at a shipyard, so the walk back
+// looks for it in older files, and the ship flown; it reads no side file. A
+// ship's arrival is judged by the Tracker's clock.
+func (t *Tracker) StoredShips(ctx context.Context) (StoredShipsView, error) {
+	return ask(ctx, t, question[StoredShipsView]{
+		needs: storedShipsNeeds,
+		take: func(r reading) StoredShipsView {
+			return StoredShipsView{Meta: r.meta, Flying: r.state.Ship(), StoredShips: r.state.StoredShips(r.meta.TakenAt)}
+		},
+	})
+}
+
+// question is what one Tracker method asks: the needs its walk must meet,
+// the side files it reads, and how it copies its part out.
+type question[V any] struct {
+	needs       []Need
+	status      bool // reads Status.json
+	modulePower bool // reads ModulesInfo.json
+	route       bool // reads NavRoute.json
+	cargo       bool // reads Cargo.json
+	// take copies the part asked for out of r. It runs under the lock, and
+	// what it returns must share nothing with the state.
+	take func(r reading) V
+}
+
+// reading is what step 5 copies a view from.
+type reading struct {
+	state  *State
+	status statusJudgement // zero unless the question reads Status.json
+	power  powerJudgement  // zero unless the question reads ModulesInfo.json
+	route  PlottedRoute    // zero unless the question reads NavRoute.json
+	cargo  Cargo           // zero unless the question reads Cargo.json
+	meta   Meta
+}
+
+// ask runs the five steps for one question. It is the only path through
+// them.
+func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
+	var zero V
+	if err := t.acquire(ctx); err != nil {
+		return zero, err
+	}
+	defer t.release()
+
+	var counts ReadCounts
+	// 1. Read what is new.
+	bs, err := t.src.Newer(ctx)
+	if err != nil {
+		return zero, err
+	}
+	t.held = append(t.held, bs...)
+	t.pending = append(t.pending, bs...)
+	for _, b := range bs {
+		counts.add(b)
+	}
+	// 2. Reach back while a need is not met.
+	if err := t.walk(ctx, q.needs, &counts); err != nil {
+		return zero, err
+	}
+	// 3. Apply the events in order.
+	t.apply()
+	// 4. Read the side files the question needs, and judge them.
+	r := reading{state: t.state}
+	var sideWarnings []Warning
+	if q.status {
+		f, err := t.src.Status(ctx)
+		if err != nil {
+			return zero, err
+		}
+		r.status = t.state.judgeStatus(f)
+		sideWarnings = append(sideWarnings, r.status.warnings...)
+	}
+	if q.modulePower {
+		f, err := t.src.ModulePower(ctx)
+		if err != nil {
+			return zero, err
+		}
+		r.power = t.state.judgePower(f)
+		sideWarnings = append(sideWarnings, r.power.warnings...)
+	}
+	if q.route {
+		f, err := t.src.Route(ctx)
+		if err != nil {
+			return zero, err
+		}
+		var w []Warning
+		r.route, w = t.state.judgeRoute(f)
+		sideWarnings = append(sideWarnings, w...)
+	}
+	if q.cargo {
+		f, err := t.src.Cargo(ctx)
+		if err != nil {
+			return zero, err
+		}
+		var w []Warning
+		r.cargo, w = t.state.judgeCargo(f)
+		sideWarnings = append(sideWarnings, w...)
+	}
+	// 5. Copy out the part asked for.
+	r.meta = Meta{
+		AsOf:          t.state.AsOf(),
+		TakenAt:       t.now(),
+		Game:          t.state.Game(),
+		LoginArriving: t.state.LoginArriving(),
+		Warnings:      append(t.state.Warnings(), sideWarnings...),
+		Counts:        counts,
+	}
+	return q.take(r), nil
+}
+
+// walk asks the source for older files, one at a time, while a need is not
+// met. The needs are tested against the state of every batch held, so it
+// brings the state up to them before each test. Each file it takes is held,
+// and makes the state stale. It ends for good when the source has no older
+// file, or at the look-back cap: the file past the cap is not used.
+func (t *Tracker) walk(ctx context.Context, needs []Need, counts *ReadCounts) error {
+	for t.ended == 0 {
+		t.apply()
+		if allFound(needs, t.state, t.held) {
+			return nil
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		b, ok, err := t.src.Older(ctx)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			t.ended = NotInJournals
+			return nil
+		}
+		if n := len(t.held); n > 0 && t.held[n-1].File.NameTime.Sub(b.File.NameTime) > LookBack {
+			t.ended = BeyondLookBack
+			return nil
+		}
+		t.held = append([]Batch{b}, t.held...)
+		t.stale = true
+		counts.add(b)
+	}
+	return nil
+}
+
+// apply brings the state up to the batches held: it replays them all when
+// older ones were added, and applies the new ones otherwise. With nothing
+// new held it changes nothing but the reason a part was not found.
+func (t *Tracker) apply() {
+	if t.stale {
+		t.state = replay(t.held)
+		t.stale = false
+	} else {
+		for _, b := range t.pending {
+			t.state.ApplyBatch(b)
+		}
+	}
+	t.pending = nil
+	t.state.missing = NotInJournals
+	if t.ended != 0 {
+		t.state.missing = t.ended
+	}
+	t.state.walkGoesOn = t.ended == 0
+}
+
+// acquire takes the lock, or gives up when ctx ends first. A call whose
+// context has ended does not run, even when the lock is free.
+func (t *Tracker) acquire(ctx context.Context) error {
+	select {
+	case <-t.lock:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		t.release()
+		return err
+	}
+	return nil
+}
+
+// release gives the lock back.
+func (t *Tracker) release() { t.lock <- struct{}{} }
+
+// add counts what a batch read.
+func (c *ReadCounts) add(b Batch) {
+	c.Lines += b.Lines
+	c.Dropped += b.Dropped
+	c.FilesWalked++
+}

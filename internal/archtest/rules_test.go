@@ -6,6 +6,10 @@ const sdk = "github.com/modelcontextprotocol/go-sdk"
 // jsonschema is the module of the JSON-schema library the SDK uses.
 const jsonschema = "github.com/google/jsonschema-go"
 
+// xsys is the module of Go's system calls. journal asks Windows for the Saved
+// Games folder through it, in a file built for Windows only.
+const xsys = "golang.org/x/sys"
+
 // projectRules is the source of truth for what each package of this module
 // may import. Package keys and project imports are directories relative to
 // the module root. The standard library is always allowed, except net/http
@@ -19,10 +23,13 @@ var projectRules = rules{
 			Project:    []string{"internal/app", "internal/config", "internal/buildinfo"},
 			ThirdParty: []string{sdk},
 		},
+		// The wiring: it builds every dependency, of the searches and of the
+		// player's state, and connects them.
 		"internal/app": {
 			Project: []string{
 				"internal/config", "internal/buildinfo", "internal/toolkit",
 				"internal/searchtools", "internal/search", "internal/spansh", "internal/upstream",
+				"internal/journal", "internal/commander", "internal/gamedata", "internal/statetools",
 			},
 			ThirdParty: []string{sdk},
 		},
@@ -35,7 +42,10 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/archtest": {},
-		"internal/search":   {},
+		"internal/match":    {},
+		"internal/search": {
+			Project: []string{"internal/match"},
+		},
 		"internal/upstream": {NetHTTP: true},
 		"internal/spansh": {
 			Project: []string{"internal/search", "internal/upstream"},
@@ -45,19 +55,65 @@ var projectRules = rules{
 			Project:    []string{"internal/search", "internal/toolkit"},
 			ThirdParty: []string{sdk},
 		},
+		"internal/journal": {
+			Project:    []string{"internal/commander"},
+			ThirdParty: []string{xsys},
+		},
 		"internal/scenarios": {},
+		// The player's state. It asks gamedata for the normal form of a
+		// symbol and for which vessel codes are not a ship.
+		"internal/commander": {
+			Project: []string{"internal/gamedata"},
+		},
+		"internal/journal/journaltest": {},
+		// The edge between the player's state and the model: the state
+		// tools. It reaches the journal files only through commander's
+		// Tracker, never through journal, and hands engineering plain values.
+		"internal/statetools": {
+			Project:    []string{"internal/commander", "internal/engineering", "internal/gamedata", "internal/toolkit"},
+			ThirdParty: []string{sdk},
+		},
+		// The game facts the journal does not state outright, and the normal
+		// form of a game symbol. It looks a typed name up loosely through
+		// match, and imports nothing else of the project.
+		"internal/gamedata": {
+			Project: []string{"internal/match"},
+		},
+		// The engineering planner's arithmetic: pure functions over
+		// gamedata's rows and plain values. It knows nothing of the journal,
+		// the Tracker or MCP, and it and commander do not import each other.
+		"internal/engineering": {
+			Project: []string{"internal/gamedata"},
+		},
+		// Test files only, and nothing imports it. Its tests read the real
+		// journal folder through journal, replay it through commander, check
+		// gamedata's vessel rule against it, check every past roll against
+		// engineering's roll rule, and from later cycles download public
+		// reference tables.
+		"internal/livecheck": {
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata", "internal/engineering"},
+			NetHTTP: true,
+		},
 	},
 
 	// Test support. Only test files may import these.
-	TestOnly: []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
+	TestOnly: []string{
+		"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios",
+		"internal/journal/journaltest",
+	},
 
 	// Every test file may import these on top of its package's row and its
 	// own package. The replay helper is here, not in any row, because it is
 	// how the tests of packages without net/http get their HTTP answers. The
 	// scenarios are here because the tests of app and cmd/elite-mcp run the
-	// same ones against the same recorded sets.
+	// same ones against the same recorded sets. The journal folder writer is
+	// here because it is the one way a test, at any level, gets a journal
+	// folder.
 	TestExtra: allowance{
-		Project:    []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
+		Project: []string{
+			"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios",
+			"internal/journal/journaltest",
+		},
 		ThirdParty: []string{sdk},
 	},
 }

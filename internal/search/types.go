@@ -3,6 +3,8 @@ package search
 import (
 	"slices"
 	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
 // Limits and defaults. Each has its home here and nowhere else: validation
@@ -12,8 +14,10 @@ const (
 	DefaultLimit = 10
 	// MaxLimit is the largest page size a query may ask for.
 	MaxLimit = 25
-	// MaxSuggestions is the most names Match offers when nothing matches.
-	MaxSuggestions = 5
+	// MaxSuggestions is the most names a name lookup offers when nothing
+	// matches. It is the matcher's own limit, kept here under this name
+	// because the tools and their tests read it from search.
+	MaxSuggestions = match.MaxSuggestions
 
 	// DefaultMarketMaxAgeDays is the age limit for market data when a query
 	// with a market part gives none.

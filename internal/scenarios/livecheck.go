@@ -1,0 +1,677 @@
+package scenarios
+
+import "slices"
+
+// A LiveCheck runs on an answer given from the player's real journal folder,
+// which is private: no value of it may reach a test's output. So a live check
+// never returns a value, nor an error whose text could hold one. It returns
+// findings, and a finding is two names this package's code chose: the check
+// that failed and the field it looked at.
+
+// Finding is one way a live answer is wrong: the name of the check that
+// failed and the name of the field it looked at. It never holds a value of
+// the answer.
+type Finding struct {
+	Check string
+	Field string
+}
+
+// String writes the finding as a live test logs it.
+func (f Finding) String() string { return f.Check + " on " + f.Field }
+
+// liveRule reports what is wrong with one part of a live answer, or nil.
+type liveRule func(result map[string]any) *Finding
+
+// liveChecks returns a LiveCheck that runs every rule and returns the
+// findings of those that fail, in order; nil when every rule passes.
+func liveChecks(rules ...liveRule) func(map[string]any) []Finding {
+	return func(result map[string]any) []Finding {
+		var out []Finding
+		for _, rule := range rules {
+			if f := rule(result); f != nil {
+				out = append(out, *f)
+			}
+		}
+		return out
+	}
+}
+
+// The names of the live checks, as a finding carries them.
+const (
+	checkIsAState         = "is_one_of_the_states"
+	checkNotBelowZero     = "is_a_number_not_below_zero"
+	checkGivenWithAsOf    = "is_given_with_as_of"
+	checkKnownOrListed    = "is_known_or_listed_in_not_known"
+	checkIsASource        = "is_login_or_status_file"
+	checkNotKnownIsAList  = "is_a_list_of_parts"
+	checkGivenWithCredits = "is_given_with_credits"
+	checkRowHasText       = "every_row_has_it"
+	checkRowIsWithin      = "is_within_its_range"
+	checkRowLacks         = "is_absent_from_every_row"
+	checkIsAnObject       = "is_an_object"
+	checkAboveZero        = "is_a_number_above_zero"
+	checkNotBelowRetract  = "is_not_below_draw_retracted_mw"
+	checkStopsTotal       = "is_above_zero_unless_no_jump_is_left"
+	checkRowCount         = "has_as_many_rows_as_asked_for"
+	checkRowIs            = "is_the_value_asked_for_in_every_row"
+	checkNotAboveCap      = "is_not_above_cap"
+	checkCapLessCount     = "is_cap_minus_count"
+	checkGivenWithCap     = "is_given_only_with_cap"
+	checkCapacityLessUsed = "is_capacity_t_minus_used_t"
+	checkIsACargoSource   = "is_cargo_file_or_journal"
+	checkNotAboveUsed     = "is_not_above_used_t"
+	checkGivenWithItems   = "is_given_with_items"
+	checkIsAList          = "is_a_list_of_rows"
+	checkNotAboveNeed     = "is_not_below_zero_nor_above_need"
+	checkGivenWithTarget  = "is_given_with_target"
+	checkRowIsOneOf       = "is_one_of_its_values_in_every_row"
+	checkTotalCoversRows  = "is_not_below_the_number_of_rows"
+	checkSumOfKinds       = "is_the_sum_of_its_kinds"
+	checkPlacedOrMoving   = "is_given_unless_in_transit"
+	checkNotAboveStored   = "is_not_above_stored_total"
+)
+
+// gameStates are the values game_state can have.
+var gameStates = []string{"closed", "starting", "open"}
+
+// gameStateIsAState requires game_state to be one of the three states.
+func gameStateIsAState(result map[string]any) *Finding {
+	if v, ok := result["game_state"].(string); ok {
+		for _, s := range gameStates {
+			if v == s {
+				return nil
+			}
+		}
+	}
+	return &Finding{Check: checkIsAState, Field: "game_state"}
+}
+
+// ageIsNotBelowZero requires age_seconds to be a number not below zero, and
+// to be given whenever as_of is: both are absent only when no line was read.
+func ageIsNotBelowZero(result map[string]any) *Finding {
+	raw, ok := result["age_seconds"]
+	if !ok {
+		if _, asOf := result["as_of"]; asOf {
+			return &Finding{Check: checkGivenWithAsOf, Field: "age_seconds"}
+		}
+		return nil
+	}
+	if !numberNotBelowZero(raw) {
+		return &Finding{Check: checkNotBelowZero, Field: "age_seconds"}
+	}
+	return nil
+}
+
+// creditsSourceIsASource requires credits_source to be login or status_file
+// whenever credits are given.
+func creditsSourceIsASource(result map[string]any) *Finding {
+	if _, ok := result["credits"]; !ok {
+		return nil
+	}
+	raw, ok := result["credits_source"]
+	if !ok {
+		return &Finding{Check: checkGivenWithCredits, Field: "credits_source"}
+	}
+	if v, _ := raw.(string); v != "login" && v != "status_file" {
+		return &Finding{Check: checkIsASource, Field: "credits_source"}
+	}
+	return nil
+}
+
+// knownOrListed requires field to be present and to pass ok, or else to be
+// absent and its part to be listed in not_known.
+func knownOrListed(field, part string, ok func(v any) bool) liveRule {
+	return knownOrAnyListed(field, []string{part}, ok)
+}
+
+// knownOrAnyListed requires field to be present and to pass ok, or else to
+// be absent and one of parts to be listed in not_known: a figure of the
+// loadout is left out when the whole loadout is, or alone.
+func knownOrAnyListed(field string, parts []string, ok func(v any) bool) liveRule {
+	return func(result map[string]any) *Finding {
+		if raw, present := result[field]; present {
+			if ok(raw) {
+				return nil
+			}
+			return &Finding{Check: checkKnownOrListed, Field: field}
+		}
+		listed, isList := notKnownParts(result)
+		if !isList {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		for _, part := range parts {
+			if listed[part] {
+				return nil
+			}
+		}
+		return &Finding{Check: checkKnownOrListed, Field: field}
+	}
+}
+
+// notKnownParts returns the parts not_known lists, and false when not_known
+// is not a list of objects that each name a part.
+func notKnownParts(result map[string]any) (map[string]bool, bool) {
+	list, ok := result["not_known"].([]any)
+	if !ok {
+		return nil, false
+	}
+	parts := map[string]bool{}
+	for _, v := range list {
+		entry, ok := v.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		part, ok := entry["part"].(string)
+		if !ok {
+			return nil, false
+		}
+		parts[part] = true
+	}
+	return parts, true
+}
+
+// nonEmptyText reports whether v is a string that is not empty.
+func nonEmptyText(v any) bool {
+	s, ok := v.(string)
+	return ok && s != ""
+}
+
+// numberNotBelowZero reports whether v is a number, as JSON decodes one, not
+// below zero.
+func numberNotBelowZero(v any) bool {
+	n, ok := v.(float64)
+	return ok && n >= 0
+}
+
+// objectWithText returns a test that v is an object whose field is a string
+// that is not empty.
+func objectWithText(field string) func(v any) bool {
+	return func(v any) bool {
+		obj, ok := v.(map[string]any)
+		return ok && nonEmptyText(obj[field])
+	}
+}
+
+// isList reports whether v is a list, as JSON decodes one.
+func isList(v any) bool {
+	_, ok := v.([]any)
+	return ok
+}
+
+// isObject reports whether v is an object, as JSON decodes one.
+func isObject(v any) bool {
+	_, ok := v.(map[string]any)
+	return ok
+}
+
+// isBool reports whether v is true or false.
+func isBool(v any) bool {
+	_, ok := v.(bool)
+	return ok
+}
+
+// numberAboveZero reports whether v is a number above zero.
+func numberAboveZero(v any) bool {
+	n, ok := v.(float64)
+	return ok && n > 0
+}
+
+// liveRows returns the rows of the list under key, and false when there is
+// no such list of objects. A rule about rows passes when there is none: the
+// rule that the list is known or listed says whether there must be.
+func liveRows(result map[string]any, key string) ([]map[string]any, bool) {
+	list, ok := result[key].([]any)
+	if !ok {
+		return nil, false
+	}
+	rows := make([]map[string]any, 0, len(list))
+	for _, v := range list {
+		row, ok := v.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		rows = append(rows, row)
+	}
+	return rows, true
+}
+
+// rowsHaveText requires every row of the list under key to be an object
+// whose each of fields is a text that is not empty.
+func rowsHaveText(key string, fields ...string) liveRule {
+	return func(result map[string]any) *Finding {
+		if _, present := result[key]; !present {
+			return nil
+		}
+		rows, ok := liveRows(result, key)
+		if !ok {
+			return &Finding{Check: checkRowHasText, Field: key}
+		}
+		for _, row := range rows {
+			for _, f := range fields {
+				if !nonEmptyText(row[f]) {
+					return &Finding{Check: checkRowHasText, Field: key + "[]." + f}
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// rowNumberWithin requires the field of every row of the list under key
+// that has it to be a number from lo to hi.
+func rowNumberWithin(key, field string, lo, hi float64) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			raw, present := row[field]
+			if !present {
+				continue
+			}
+			if n, ok := raw.(float64); !ok || n < lo || n > hi {
+				return &Finding{Check: checkRowIsWithin, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// rowsLack requires no row of the list under key to have field.
+func rowsLack(key, field string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if _, present := row[field]; present {
+				return &Finding{Check: checkRowLacks, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// powerIsSound requires power to be an object, or else a part of it to be
+// listed in not_known. In the object, capacity_mw is above zero, or listed
+// in not_known; and draw_mw, when given with draw_retracted_mw, is not below
+// it.
+func powerIsSound(result map[string]any) *Finding {
+	raw, present := result["power"]
+	listed, isList := notKnownParts(result)
+	if !present {
+		if !isList {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		if !listed["power.capacity_mw"] && !listed["power.draw_mw"] && !listed["power"] {
+			return &Finding{Check: checkKnownOrListed, Field: "power"}
+		}
+		return nil
+	}
+	power, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: "power"}
+	}
+	if c, given := power["capacity_mw"]; given {
+		if !numberAboveZero(c) {
+			return &Finding{Check: checkAboveZero, Field: "power.capacity_mw"}
+		}
+	} else if !isList {
+		return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+	} else if !listed["power.capacity_mw"] {
+		return &Finding{Check: checkKnownOrListed, Field: "power.capacity_mw"}
+	}
+	draw, drawGiven := power["draw_mw"]
+	retracted, retractedGiven := power["draw_retracted_mw"]
+	if drawGiven || retractedGiven {
+		d, dOK := draw.(float64)
+		r, rOK := retracted.(float64)
+		if !dOK || !rOK || r < 0 || d < r {
+			return &Finding{Check: checkNotBelowRetract, Field: "power.draw_mw"}
+		}
+	}
+	return nil
+}
+
+// routeIsSound requires, of a route that is plotted, stops_total to be a
+// number above zero unless no jump is left, and every stop to have a system
+// and a star class.
+func routeIsSound(result map[string]any) *Finding {
+	if result["has_route"] != true {
+		return nil
+	}
+	total, ok := result["stops_total"].(float64)
+	if !ok || total < 0 || (total == 0 && result["jumps_left"] != 0.0) {
+		return &Finding{Check: checkStopsTotal, Field: "stops_total"}
+	}
+	rows, ok := liveRows(result, stopRows)
+	if !ok {
+		return &Finding{Check: checkRowHasText, Field: stopRows}
+	}
+	for _, row := range rows {
+		for _, f := range []string{"system", "star_class"} {
+			if !nonEmptyText(row[f]) {
+				return &Finding{Check: checkRowHasText, Field: stopRows + "[]." + f}
+			}
+		}
+	}
+	return nil
+}
+
+// rowCountUnlessListed requires the list under key to hold exactly n rows,
+// unless part is listed in not_known: a question that names one material
+// gets one row whenever the materials are known.
+func rowCountUnlessListed(key, part string, n int) liveRule {
+	count := rowCountIs(key, n)
+	return func(result map[string]any) *Finding {
+		if listed, isList := notKnownParts(result); isList && listed[part] {
+			return nil
+		}
+		return count(result)
+	}
+}
+
+// rowCountIs requires the list under key to hold exactly n rows: a question
+// that names one engineer gets that engineer's row, whatever is known of the
+// player's progress.
+func rowCountIs(key string, n int) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, ok := liveRows(result, key)
+		if !ok || len(rows) != n {
+			return &Finding{Check: checkRowCount, Field: key}
+		}
+		return nil
+	}
+}
+
+// isAListOfRows requires the result to hold a list of objects under key, as
+// an answer that is never left out does, empty or not.
+func isAListOfRows(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		if _, ok := liveRows(result, key); !ok {
+			return &Finding{Check: checkIsAList, Field: key}
+		}
+		return nil
+	}
+}
+
+// rowsGivenUnlessListed requires every row of the list under key to have
+// field, unless part is listed in not_known: an engineer's status is given
+// whenever the player's progress is known.
+func rowsGivenUnlessListed(key, field, part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if _, present := row[field]; present {
+				continue
+			}
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed[part] {
+				return &Finding{Check: checkKnownOrListed, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// rowsFieldIs requires every row of the list under key to have field equal
+// to want: a filter's rows each match it.
+func rowsFieldIs(key, field string, want any) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if row[field] != want {
+				return &Finding{Check: checkRowIs, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// rowsFieldIsOneOf requires every row of the list under key to have field
+// equal to one of wants: a mission's status is one of a closed list.
+func rowsFieldIsOneOf(key, field string, wants ...any) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !slices.Contains(wants, row[field]) {
+				return &Finding{Check: checkRowIsOneOf, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// totalCoversRows requires total to be a number not below the number of rows
+// of the list under key: total counts the rows an answer leaves out too.
+// Without part listed in not_known, total is given; with it, there are no
+// rows to count.
+func totalCoversRows(key, part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		raw, present := result["total"]
+		if !present {
+			if listed, isList := notKnownParts(result); isList && listed[part] && len(rows) == 0 {
+				return nil
+			}
+			return &Finding{Check: checkTotalCoversRows, Field: "total"}
+		}
+		if n, ok := raw.(float64); !ok || n < float64(len(rows)) {
+			return &Finding{Check: checkTotalCoversRows, Field: "total"}
+		}
+		return nil
+	}
+}
+
+// rowsPlacedOrInTransit requires every row of the list under key to have a
+// system, a text that is not empty, or in_transit true: a stored ship or
+// module is somewhere, or on its way.
+func rowsPlacedOrInTransit(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !nonEmptyText(row["system"]) && row["in_transit"] != true {
+				return &Finding{Check: checkPlacedOrMoving, Field: key + "[].system"}
+			}
+		}
+		return nil
+	}
+}
+
+// totalNotAboveStoredTotal requires total and stored_total to be numbers,
+// total not above stored_total: the modules the filters keep are among
+// those stored. Both are absent only when part is listed in not_known.
+func totalNotAboveStoredTotal(part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rawTotal, hasTotal := result["total"]
+		rawStored, hasStored := result["stored_total"]
+		if !hasTotal && !hasStored {
+			if listed, isList := notKnownParts(result); isList && listed[part] {
+				return nil
+			}
+			return &Finding{Check: checkNotAboveStored, Field: "total"}
+		}
+		total, ok1 := rawTotal.(float64)
+		stored, ok2 := rawStored.(float64)
+		if !ok1 || !ok2 || total < 0 || total > stored {
+			return &Finding{Check: checkNotAboveStored, Field: "total"}
+		}
+		return nil
+	}
+}
+
+// isOneOf returns a test that v is one of wants: a reason of a closed list.
+func isOneOf(wants ...any) func(v any) bool {
+	return func(v any) bool { return slices.Contains(wants, v) }
+}
+
+// rowsAboveZero requires every row of the list under key to have field, a
+// number above zero: an estimate of a faction's vouchers is listed only when
+// it is.
+func rowsAboveZero(key, field string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !numberAboveZero(row[field]) {
+				return &Finding{Check: checkAboveZero, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// voucherSumsAreSound requires, when estimated_total_cr is given, the sums
+// of the two kinds to be given with it, and the total to be their sum.
+// Without it, the rule that it is known or listed says whether it must be.
+func voucherSumsAreSound(result map[string]any) *Finding {
+	raw, present := result["estimated_total_cr"]
+	if !present {
+		return nil
+	}
+	total, ok := raw.(float64)
+	bounties, okB := result["estimated_bounties_cr"].(float64)
+	bonds, okC := result["estimated_combat_bonds_cr"].(float64)
+	if !ok || !okB || !okC || total != bounties+bonds {
+		return &Finding{Check: checkSumOfKinds, Field: "estimated_total_cr"}
+	}
+	return nil
+}
+
+// materialRowsAreSound requires, of every row of materials, its count to be
+// a number not below zero; and, where its cap is given, the count not to be
+// above the cap and room to be the cap minus the count. Without a cap there
+// is no room.
+func materialRowsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, materialRows)
+	for _, row := range rows {
+		count, ok := row["count"].(float64)
+		if !ok || count < 0 {
+			return &Finding{Check: checkNotBelowZero, Field: materialRows + "[].count"}
+		}
+		raw, capped := row["cap"]
+		if !capped {
+			if _, roomGiven := row["room"]; roomGiven {
+				return &Finding{Check: checkGivenWithCap, Field: materialRows + "[].room"}
+			}
+			continue
+		}
+		limit, ok := raw.(float64)
+		if !ok || count > limit {
+			return &Finding{Check: checkNotAboveCap, Field: materialRows + "[].count"}
+		}
+		if room, ok := row["room"].(float64); !ok || room != limit-count {
+			return &Finding{Check: checkCapLessCount, Field: materialRows + "[].room"}
+		}
+	}
+	return nil
+}
+
+// cargoIsSound requires used_t, when given, to be a number not below zero;
+// room_t, when given, to be capacity_t minus used_t; and cargo_source to be
+// one of its two values whenever items are given.
+func cargoIsSound(result map[string]any) *Finding {
+	used, usedGiven := result["used_t"]
+	if usedGiven && !numberNotBelowZero(used) {
+		return &Finding{Check: checkNotBelowZero, Field: "used_t"}
+	}
+	if raw, ok := result["room_t"]; ok {
+		room, roomOK := raw.(float64)
+		capacity, capacityOK := result["capacity_t"].(float64)
+		u, uOK := used.(float64)
+		if !roomOK || !capacityOK || !uOK || room != capacity-u {
+			return &Finding{Check: checkCapacityLessUsed, Field: "room_t"}
+		}
+	}
+	if _, ok := result[cargoRows]; ok {
+		if v, _ := result["cargo_source"].(string); v != "cargo_file" && v != "journal" {
+			return &Finding{Check: checkIsACargoSource, Field: "cargo_source"}
+		}
+	}
+	return nil
+}
+
+// stolenIsSound requires stolen_total to be given whenever items are, and,
+// when given, to be a number not below zero and not above used_t.
+func stolenIsSound(result map[string]any) *Finding {
+	raw, given := result["stolen_total"]
+	if !given {
+		if _, items := result[cargoRows]; items {
+			return &Finding{Check: checkGivenWithItems, Field: "stolen_total"}
+		}
+		return nil
+	}
+	stolen, ok := raw.(float64)
+	if !ok || stolen < 0 {
+		return &Finding{Check: checkNotBelowZero, Field: "stolen_total"}
+	}
+	if used, ok := result["used_t"].(float64); !ok || stolen > used {
+		return &Finding{Check: checkNotAboveUsed, Field: "stolen_total"}
+	}
+	return nil
+}
+
+// planMaterialsAreSound requires, of every row of a plan's materials, its
+// need to be a number not below zero, and its shortfall, where given, to be
+// a number not below zero and not above the need. A shortfall is left out
+// only when the holdings are listed in not_known.
+func planMaterialsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, materialRows)
+	for _, row := range rows {
+		need, ok := row["need"].(float64)
+		if !ok || need < 0 {
+			return &Finding{Check: checkNotBelowZero, Field: materialRows + "[].need"}
+		}
+		raw, given := row["shortfall"]
+		if !given {
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed["holdings"] {
+				return &Finding{Check: checkKnownOrListed, Field: materialRows + "[].shortfall"}
+			}
+			continue
+		}
+		if short, ok := raw.(float64); !ok || short < 0 || short > need {
+			return &Finding{Check: checkNotAboveNeed, Field: materialRows + "[].shortfall"}
+		}
+	}
+	return nil
+}
+
+// tradeHasOptionsOrReason requires a trade's answer that gives its target to
+// give options or no_trade_reason too: a trade worked out has one or the
+// other.
+func tradeHasOptionsOrReason(result map[string]any) *Finding {
+	if _, ok := result["target"]; !ok {
+		return nil
+	}
+	_, options := result[tradeRows]
+	if options || nonEmptyText(result["no_trade_reason"]) {
+		return nil
+	}
+	return &Finding{Check: checkGivenWithTarget, Field: tradeRows}
+}
+
+// tradeOptionsAreSound requires, of every option of a trade, pay_count and
+// receive_count to be numbers above zero and left_after a number not below
+// zero. A trade with no options passes.
+func tradeOptionsAreSound(result map[string]any) *Finding {
+	if _, present := result[tradeRows]; !present {
+		return nil
+	}
+	rows, ok := liveRows(result, tradeRows)
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: tradeRows}
+	}
+	for _, row := range rows {
+		for _, f := range []string{"pay_count", "receive_count"} {
+			if !numberAboveZero(row[f]) {
+				return &Finding{Check: checkAboveZero, Field: tradeRows + "[]." + f}
+			}
+		}
+		if !numberNotBelowZero(row["left_after"]) {
+			return &Finding{Check: checkNotBelowZero, Field: tradeRows + "[].left_after"}
+		}
+	}
+	return nil
+}

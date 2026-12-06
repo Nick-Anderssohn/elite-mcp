@@ -1,0 +1,7 @@
+{ "timestamp":"2026-12-04T20:01:00Z", "event":"NavRoute", "Route":[ 
+{ "StarSystem":"Sol", "SystemAddress":10000000001, "StarPos":[0,0,0], "StarClass":"G" },
+{ "StarSystem":"Orange Example", "SystemAddress":10000000002, "StarPos":[3,4,0], "StarClass":"K" },
+{ "StarSystem":"Red Example", "SystemAddress":10000000003, "StarPos":[3,4,12], "StarClass":"M" },
+{ "StarSystem":"Neutron Example", "SystemAddress":10000000004, "StarPos":[9,12,12], "StarClass":"N" },
+{ "StarSystem":"Dwarf Example", "SystemAddress":10000000005, "StarPos":[9,12,20], "StarClass":"DA" }
+ ], "Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }

@@ -433,3 +433,18 @@ Every coordinate seen is a multiple of 1/32 ly.
 | Sol to Sagittarius A* | 25899.989465 | 25899.9894653959 |
 
 Spansh's own figure came from a system search measured from the first system, filtered by the second's name. The straight-line distance worked out from two lookups is the distance Spansh reports.
+
+## 15. Station names in several spellings (2026-12-05)
+
+**Why:** `find_stations` resolves `station_name` through the name lookup and then searches for one exact spelling. If two stations had names that differ only in capitals, spaces or punctuation, a name typed in neither spelling would search for one of them and miss the other. The review of cycle 9 raised this; nothing was known about the real data.
+
+**How:** 40 read-only calls, for 20 common station names typed in lower case. Two calls for each: the name lookup, and a station search over the whole galaxy with the name filter holding four spellings (title case, upper case, lower case, first letter only in capitals).
+
+| Finding | Label |
+|---|---|
+| 15 of the 20 names exist as station names; 59 stations carry them, up to 10 with one name. | VERIFIED |
+| **No name had a second spelling.** In every case all the stations of a name are spelled alike, and none of the other three capitalisations found a station. | VERIFIED for these 20 names |
+| Among the roughly 400 names the lookup returned for the 20 queries, no two names were equal when case, spaces and punctuation are ignored but spelled differently. | VERIFIED |
+| For all 15 names that exist, the lookup's 20 names included the exact name, once for each station that has it: the lookup's count and the search's count were equal every time. For the 5 that do not exist, the lookup returned no name equal to the query. | VERIFIED |
+
+**What this means.** The gap is in the code and was not found in the data. It cannot be ruled out: players name their own stations. This also adds 15 more cases to the eight of section 14 in which the lookup returned the exact name; that it always does is still NOT SETTLED.

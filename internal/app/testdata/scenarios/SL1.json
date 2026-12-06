@@ -1,0 +1,68 @@
+{
+  "age_seconds": 300,
+  "as_of": "2026-12-03T19:10:00Z",
+  "cargo_capacity_t": 8,
+  "cosmetic_slots_left_out": 0,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "fuel_capacity_t": 32,
+  "fuel_reserve_t": 0.63,
+  "game_state": "open",
+  "loadout_as_of": "2026-12-03T19:00:16Z",
+  "login_in_progress": false,
+  "max_jump_range_ly": 38.75,
+  "modules": [
+    {
+      "blueprint": "FSD_LongRange",
+      "blueprint_name": "Increased FSD Range",
+      "class": 5,
+      "code": "int_hyperdrive_size5_class5",
+      "engineer": "Felicity Farseer",
+      "experimental_effect": "Mass Manager",
+      "experimental_effect_code": "special_fsd_heavy",
+      "grade": 5,
+      "grade_progress_percent": 20,
+      "modified_values": [
+        {
+          "label": "Mass",
+          "less_is_good": true,
+          "original_value": 20,
+          "value": 26
+        },
+        {
+          "label": "FSDOptimalMass",
+          "less_is_good": false,
+          "original_value": 1050,
+          "value": 1500.25
+        }
+      ],
+      "name": "Frame Shift Drive",
+      "on": true,
+      "power_mw": 0.5,
+      "priority": 0,
+      "rating": "A",
+      "slot": "FrameShiftDrive",
+      "slot_kind": "core_internal"
+    }
+  ],
+  "modules_changed_at": "2026-12-03T19:10:00Z",
+  "not_known": [],
+  "power": {
+    "capacity_mw": 15.3,
+    "capacity_source": "table",
+    "draw_as_of": "2026-12-03T19:12:00Z",
+    "draw_is_stale": false,
+    "draw_mw": 9.75,
+    "draw_retracted_mw": 9
+  },
+  "ship": {
+    "id": 11,
+    "ident": "EX-03",
+    "name": "Example Surveyor",
+    "type": "Asp Explorer",
+    "type_code": "asp"
+  },
+  "unladen_mass_t": 412.5,
+  "warnings": [
+    "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
+  ]
+}

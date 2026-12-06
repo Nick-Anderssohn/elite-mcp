@@ -3,11 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
@@ -44,9 +48,10 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // TestProcess runs the server as a child process over real stdio, on both
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
-// call a tool put the replay server, serving scenario S1's, S5's, M1's,
-// P2's, B1's, Y3's, T1's or D1's recorded set, behind the program in place
-// of Spansh.
+// call a search tool put the replay server, serving scenario S1's, S5's,
+// M1's, P2's, B1's, Y3's, T1's or D1's recorded set, behind the program in
+// place of Spansh; S6 and D3, asked from the player's system, are served
+// S1's and D1's.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -63,6 +68,136 @@ func TestProcess(t *testing.T) {
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The journal folder is not looked at when the flag is read nor
+		// when the server starts, so a folder that does not exist keeps
+		// nothing from starting: only a tool that reads the journals will
+		// report it.
+		t.Run("starts_with_a_missing_journal_folder", func(t *testing.T) {
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, "--"+config.JournalDirFlag+"="+missing))
+			cs := proc.Connect(p)
+			res, err := cs.ListTools(callContext(t), nil)
+			if err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
+				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The child runs on the real clock, so CS1's folder is written moved
+		// in time: the scenario's time becomes the present. No age and no
+		// timestamp is compared with a fixed value. The scenarios that share
+		// the folder and the call are checked on the same answer.
+		t.Run("commander_status_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "CS1")
+			dir := movedJournals(t, sc)
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(dir)))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			for _, other := range scenarios.All() {
+				if other.Journals == sc.Journals && other.Tool == sc.Tool && reflect.DeepEqual(other.Args, sc.Args) {
+					checkAnswer(t, other, got)
+				}
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// Each of these asks every scenario of its tool, from the folder
+		// they share moved in time, of one child process: SL1 to SL4 each
+		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
+		// and EP2, TR1, MI1, RK1, UV1, SS1 and SM1.
+		t.Run("ship_loadout_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
+		})
+		t.Run("plotted_route_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "plotted_route", "PR1")
+		})
+		t.Run("materials_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "materials", "MA1")
+		})
+		t.Run("ship_cargo_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "ship_cargo", "CG1")
+		})
+		t.Run("engineers_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "engineers", "EN1")
+		})
+		t.Run("engineering_plan_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "engineering_plan", "EP1")
+		})
+		t.Run("material_trade_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "material_trade", "TR1")
+		})
+		t.Run("missions_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "missions", "MI1")
+		})
+		t.Run("commander_ranks_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "commander_ranks", "RK1")
+		})
+		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")
+		})
+		t.Run("stored_ships_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "stored_ships", "SS1")
+		})
+		t.Run("stored_modules_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "stored_modules", "SM1")
+		})
+
+		// A folder that does not exist keeps nothing from starting: the
+		// tools are listed, and the state tool answers with an error result
+		// that names the problem and the flag, and never the path.
+		t.Run("state_tool_with_a_missing_journal_folder", func(t *testing.T) {
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(missing)))
+			cs := proc.Connect(p)
+			res, err := cs.ListTools(callContext(t), nil)
+			if err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == stateTool }) {
+				t.Errorf("tools/list returned %d tools, none of them %s", len(res.Tools), stateTool)
+			}
+			text := stateErrorText(t, proc, cs)
+			for _, want := range []string{missingFolderText, journalDirFlag} {
+				if !strings.Contains(text, want) {
+					t.Errorf("the error lacks %q: %s", want, text)
+				}
+			}
+			if strings.Contains(text, missing) || strings.Contains(text, filepath.Base(missing)) {
+				t.Errorf("the error names the path: %s", text)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A state call changes nothing in the journal folder: the same
+		// files, byte for byte, with the same modification times, and no
+		// file added, after the program has exited.
+		t.Run("journal_folder_is_unchanged", func(t *testing.T) {
+			sc := scenarioByID(t, "CS1")
+			dir := movedJournals(t, sc)
+			before := snapshot(t, dir)
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(dir)))
+			cs := proc.Connect(p)
+			for range 2 {
+				callScenario(t, proc, cs, sc)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+			after := snapshot(t, dir)
+			if !maps.Equal(before, after) {
+				t.Errorf("the journal folder changed in the calls: it held %v and holds %v", slices.Sorted(maps.Keys(before)), slices.Sorted(maps.Keys(after)))
 			}
 		})
 
@@ -288,6 +423,79 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// S6 names no reference system, so the program starts the search from
+		// the player's system: Sol, in the folder current_system, written
+		// moved in time so that its questions are asked now. It sends S1's
+		// request, which the replay server checks against S1's golden body,
+		// and S1's set, served as recorded as for find_stations_answers,
+		// answers it.
+		t.Run("find_stations_from_the_current_system", func(t *testing.T) {
+			sc := scenarioByID(t, "S6")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// D3 names no first system, so the distance is measured from the
+		// player's system, Sol, in the same folder: the program makes D1's
+		// two system lookups, which D1's set answers, served a year earlier
+		// as for system_distance_answers.
+		t.Run("system_distance_from_the_current_system", func(t *testing.T) {
+			sc := scenarioByID(t, "D3")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/search/systems"); n != 2 {
+				t.Errorf("%d system lookups reached the replay server, want 2", n)
+			}
+			if n := srv.Requests(); n != 2 {
+				t.Errorf("%d requests reached the replay server, want only the 2 lookups", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A search that names no system, on a program whose journal folder
+		// does not exist, does not run: the answer is an error result that
+		// says no system was named, that no journal folder could be used,
+		// names the flag and never the path, and tells the model to ask the
+		// user. Nothing reaches the replay server.
+		t.Run("search_with_no_system_and_no_journal_folder", func(t *testing.T) {
+			sc := scenarioByID(t, "S6")
+			srv := replayScenario(t, sc, 0)
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(missing)))
+			cs := proc.Connect(p)
+			text := toolErrorText(t, proc, cs, sc.Tool, sc.Args)
+			for _, want := range []string{"No reference_system was named", "could not use a journal folder", journalDirFlag, "Ask the user"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("the error lacks %q: %s", want, text)
+				}
+			}
+			for _, unwanted := range []string{missing, filepath.Base(missing), missingFolderText} {
+				if strings.Contains(text, unwanted) {
+					t.Errorf("the error says %q: %s", unwanted, text)
+				}
+			}
+			if n := srv.Requests(); n != 0 {
+				t.Errorf("%d requests reached the replay server, want none", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		t.Run("no_request_before_first_call", func(t *testing.T) {
 			sc := scenarioByID(t, "S1")
 			srv := replayScenario(t, sc, 0)
@@ -310,6 +518,29 @@ func TestProcess(t *testing.T) {
 	})
 }
 
+// askEveryScenarioOf starts the program on the journal folder of the
+// scenario first, moved in time, and asks it every scenario of tool that
+// shares that folder, on path p. Each answer must pass its scenario's
+// check.
+func askEveryScenarioOf(t *testing.T, p mcptest.Path, tool, first string) {
+	t.Helper()
+	sc := scenarioByID(t, first)
+	if sc.Tool != tool || sc.Journals == "" {
+		t.Fatalf("%s is not a scenario of %s with a journal folder", first, tool)
+	}
+	proc := mcptest.Start(t, serverProgram(t, journalDirArg(movedJournals(t, sc))))
+	cs := proc.Connect(p)
+	for _, other := range scenarios.All() {
+		if other.Tool == tool && other.Journals == sc.Journals {
+			got, _ := callScenario(t, proc, cs, other)
+			checkAnswer(t, other, got)
+		}
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+	}
+}
+
 // scenarioByID returns the owner's question with the given id.
 func scenarioByID(t *testing.T, id string) scenarios.Scenario {
 	t.Helper()
@@ -322,14 +553,15 @@ func scenarioByID(t *testing.T, id string) scenarios.Scenario {
 	return scenarios.Scenario{}
 }
 
-// replayScenario starts a replay server for the answers recorded for sc: the
-// same set app's in-process tests use, served as if recorded earlier by
-// earlier. The child runs on the real clock, so the set is served re-based:
-// each row is as old as it was when the set was recorded, and no test here
-// compares an age or a timestamp with a fixed value.
+// replayScenario starts a replay server for the answers recorded for sc,
+// the set under sc.SetID(): the same set app's in-process tests use, served
+// as if recorded earlier by earlier. The child runs on the real clock, so
+// the set is served re-based: each row is as old as it was when the set was
+// recorded, and no test here compares an age or a timestamp with a fixed
+// value.
 func replayScenario(t *testing.T, sc scenarios.Scenario, earlier time.Duration) *spanshtest.Server {
 	t.Helper()
-	set, err := scenarios.Set(sc.ID)
+	set, err := scenarios.Set(sc.SetID())
 	if err != nil {
 		t.Fatal(err)
 	}

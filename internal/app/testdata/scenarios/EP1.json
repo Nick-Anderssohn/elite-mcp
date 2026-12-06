@@ -1,0 +1,267 @@
+{
+  "age_seconds": 284,
+  "as_of": "2026-12-06T15:00:16Z",
+  "changes_since_list": 0,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "early_move_note": "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full.",
+  "entries": [
+    {
+      "blueprint": "Increased FSD Range",
+      "engineer": "Felicity Farseer",
+      "engineer_assumed": true,
+      "engineer_rank": 5,
+      "engineer_unlocked": true,
+      "experimental_effect": {
+        "already_applied": false,
+        "materials": [
+          {
+            "count": 5,
+            "name": "Atypical Disrupted Wake Echoes"
+          },
+          {
+            "count": 3,
+            "name": "Galvanising Alloys"
+          },
+          {
+            "count": 1,
+            "name": "Eccentric Hyperspace Trajectories"
+          }
+        ],
+        "name": "Mass Manager",
+        "rolls": 1
+      },
+      "grades": [
+        {
+          "grade": 3,
+          "materials": [
+            {
+              "count": 2,
+              "name": "Phosphorus"
+            },
+            {
+              "count": 2,
+              "name": "Chemical Processors"
+            },
+            {
+              "count": 2,
+              "name": "Strange Wake Solutions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 2
+        },
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 4,
+              "name": "Manganese"
+            },
+            {
+              "count": 4,
+              "name": "Chemical Distillery"
+            },
+            {
+              "count": 4,
+              "name": "Eccentric Hyperspace Trajectories"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 4
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Arsenic"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Manipulators"
+            },
+            {
+              "count": 5,
+              "name": "Datamined Wake Exceptions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "Entry 1: Frame Shift Drive",
+      "module": "Frame Shift Drive",
+      "rolls": 12,
+      "slot": "FrameShiftDrive",
+      "starts_at": {
+        "from": "loadout",
+        "grade": 3,
+        "progress_percent": 33.33
+      },
+      "target_grade": 5
+    }
+  ],
+  "game_state": "open",
+  "holdings_as_of": "2026-12-06T15:00:05Z",
+  "kinds_short": 10,
+  "login_in_progress": false,
+  "materials": [
+    {
+      "cap": 150,
+      "category": "manufactured",
+      "grade": 4,
+      "held": 0,
+      "name": "Chemical Manipulators",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "chemicalmanipulators",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 100,
+      "category": "encoded",
+      "grade": 5,
+      "held": 0,
+      "name": "Datamined Wake Exceptions",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "dataminedwake",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "encoded",
+      "grade": 4,
+      "held": 0,
+      "name": "Eccentric Hyperspace Trajectories",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 5,
+      "symbol": "hyperspacetrajectories",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "manufactured",
+      "grade": 3,
+      "held": 0,
+      "name": "Chemical Distillery",
+      "need": 4,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "chemicaldistillery",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "held": 0,
+      "name": "Manganese",
+      "need": 4,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "manganese",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "held": 2,
+      "name": "Arsenic",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "arsenic",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 0,
+      "name": "Galvanising Alloys",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "galvanisingalloys",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "encoded",
+      "grade": 1,
+      "held": 3,
+      "name": "Atypical Disrupted Wake Echoes",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 2,
+      "symbol": "disruptedwakeechoes",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "raw",
+      "grade": 1,
+      "held": 0,
+      "name": "Phosphorus",
+      "need": 2,
+      "need_above_cap": false,
+      "shortfall": 2,
+      "symbol": "phosphorus",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "encoded",
+      "grade": 3,
+      "held": 0,
+      "name": "Strange Wake Solutions",
+      "need": 2,
+      "need_above_cap": false,
+      "shortfall": 2,
+      "symbol": "wakesolutions",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "held": 30,
+      "name": "Chemical Processors",
+      "need": 2,
+      "need_above_cap": false,
+      "shortfall": 0,
+      "symbol": "chemicalprocessors",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    }
+  ],
+  "not_known": [],
+  "rolls_total": 12,
+  "warnings": []
+}

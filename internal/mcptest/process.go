@@ -42,6 +42,26 @@ type Program struct {
 	Args        []string      // its arguments
 	Env         []string      // "KEY=value" entries added to the test's own environment
 	ExitTimeout time.Duration // zero means DefaultExitTimeout
+	// Private keeps out of everything mcptest prints what can name this PC's
+	// user. The child's stderr is never printed: a failure says it was
+	// hidden instead, because a server's log can hold private values, such
+	// as the path of the player's journal folder, which holds the Windows
+	// account name. The program is named by its file name alone, and an
+	// error of the system, which can hold its path, is left out. Stderr
+	// still returns the stderr, for a test to search.
+	Private bool
+}
+
+// hiddenStderr is what mcptest prints in place of a private child's stderr.
+const hiddenStderr = "(hidden: the program's stderr can hold private values)"
+
+// name is how mcptest names the program in what it prints: by its path, or
+// by its file name alone when it is private.
+func (prog Program) name() string {
+	if prog.Private {
+		return filepath.Base(prog.Path)
+	}
+	return prog.Path
 }
 
 // ReRun returns the Program that re-runs the current test binary as the
@@ -108,8 +128,9 @@ type Process struct {
 	err    error     // Stop's result
 }
 
-// Start starts prog as a child process. It logs the program's path, so a
-// test's output shows which program it ran.
+// Start starts prog as a child process. It logs the program's path, or its
+// file name when the program is private, so a test's output shows which
+// program it ran.
 func Start(t testing.TB, prog Program) *Process {
 	t.Helper()
 	cmd := exec.Command(prog.Path, prog.Args...)
@@ -133,6 +154,9 @@ func Start(t testing.TB, prog Program) *Process {
 	if err := cmd.Start(); err != nil {
 		_ = pr.Close()
 		_ = pw.Close()
+		if prog.Private {
+			t.Fatalf("mcptest: %s could not be started", prog.name())
+		}
 		t.Fatalf("mcptest: starting %s: %v", prog.Path, err)
 	}
 	// The child has its own copy; this one would keep stdout open forever.
@@ -147,13 +171,13 @@ func Start(t testing.TB, prog Program) *Process {
 		stderr:  stderr,
 		started: started,
 	}
-	t.Logf("mcptest: started %s (pid %d)", prog.Path, cmd.Process.Pid)
+	t.Logf("mcptest: started %s (pid %d)", prog.name(), cmd.Process.Pid)
 	t.Cleanup(func() {
 		p.mu.Lock()
 		stoppedByTest := p.exited
 		p.mu.Unlock()
 		if err := p.Stop(); err != nil && !stoppedByTest {
-			t.Errorf("mcptest: %v\nstderr:\n%s", err, p.Stderr())
+			t.Errorf("mcptest: %v\nstderr:\n%s", err, p.printableStderr())
 		}
 	})
 	return p
@@ -162,8 +186,18 @@ func Start(t testing.TB, prog Program) *Process {
 // Path is the program the process runs.
 func (p *Process) Path() string { return p.prog.Path }
 
-// Stderr is everything the child has written to stderr so far.
+// Stderr is everything the child has written to stderr so far. A test whose
+// program is private must not print it.
 func (p *Process) Stderr() string { return p.stderr.String() }
+
+// printableStderr is the child's stderr as mcptest prints it: hidden when
+// the program is private.
+func (p *Process) printableStderr() string {
+	if p.prog.Private {
+		return hiddenStderr
+	}
+	return p.Stderr()
+}
 
 // Stdout is everything read from the child's stdout so far. It is safe to
 // call during a session, while the client is waiting for the child to write.
@@ -229,7 +263,7 @@ func (p *Process) Connect(path Path) *mcp.ClientSession {
 	defer cancel()
 	cs, err := NewClient().Connect(ctx, p.transport(), path.SessionOptions())
 	if err != nil {
-		p.t.Fatalf("mcptest: connecting to %s on the %s path: %v\nstderr:\n%s", p.prog.Path, path.Name, err, p.Stderr())
+		p.t.Fatalf("mcptest: connecting to %s on the %s path: %v\nstderr:\n%s", p.prog.name(), path.Name, err, p.printableStderr())
 	}
 	p.setConn(cs)
 	p.logFirstAnswer()
@@ -253,7 +287,7 @@ func (p *Process) ConnectRaw(path Path) *RawConn {
 	rc := &RawConn{conn: conn, path: path}
 	p.setConn(rc)
 	if err := rc.handshake(ctx); err != nil {
-		p.t.Fatalf("mcptest: raw handshake with %s on the %s path: %v\nstderr:\n%s", p.prog.Path, path.Name, err, p.Stderr())
+		p.t.Fatalf("mcptest: raw handshake with %s on the %s path: %v\nstderr:\n%s", p.prog.name(), path.Name, err, p.printableStderr())
 	}
 	p.logFirstAnswer()
 	return rc
@@ -299,9 +333,9 @@ func (p *Process) stopLocked() error {
 
 	switch {
 	case killed:
-		return fmt.Errorf("%s did not exit within %v of its stdin closing, so it was killed", p.prog.Path, limit)
+		return fmt.Errorf("%s did not exit within %v of its stdin closing, so it was killed", p.prog.name(), limit)
 	case waitErr != nil:
-		return fmt.Errorf("%s did not exit cleanly after its stdin closed: %w", p.prog.Path, waitErr)
+		return fmt.Errorf("%s did not exit cleanly after its stdin closed: %w", p.prog.name(), waitErr)
 	}
 	p.t.Logf("mcptest: %s exited %v after its stdin closed", filepath.Base(p.prog.Path), took)
 	return nil

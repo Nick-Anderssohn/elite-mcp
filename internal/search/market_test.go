@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 )
 
@@ -458,7 +459,7 @@ func TestResolveCommodity(t *testing.T) {
 func TestExactNameBeatsLongerName(t *testing.T) {
 	for _, given := range []string{"Platinum", "platinum", " PLATINUM "} {
 		t.Run(given, func(t *testing.T) {
-			if m, ok, _ := search.Match(given, commodityNames); !ok || m != "Platinum" {
+			if m, ok, _ := match.Match(given, commodityNames); !ok || m != "Platinum" {
 				t.Errorf("Match(%q) = %q, %t; want Platinum", given, m, ok)
 			}
 			src := marketSource(search.StationPage{})
@@ -471,7 +472,7 @@ func TestExactNameBeatsLongerName(t *testing.T) {
 		})
 	}
 	t.Run("the longer name is still found by its own name", func(t *testing.T) {
-		if m, ok, _ := search.Match("platinum alloy", commodityNames); !ok || m != "Platinum Alloy" {
+		if m, ok, _ := match.Match("platinum alloy", commodityNames); !ok || m != "Platinum Alloy" {
 			t.Errorf("Match = %q, %t; want Platinum Alloy", m, ok)
 		}
 	})

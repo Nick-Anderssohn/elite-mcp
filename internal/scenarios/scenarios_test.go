@@ -3,8 +3,11 @@ package scenarios_test
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"reflect"
 	"testing"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
 )
@@ -30,8 +33,19 @@ func TestAllIsComplete(t *testing.T) {
 			t.Errorf("scenario id %s is used twice", s.ID)
 		}
 		seen[s.ID] = true
-		if !namesItsSystems(s.Args) {
-			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system", s.ID)
+		// A call to Spansh names its systems, or starts from the player's
+		// system, which only a journal folder can give; a question about the
+		// player's own state is asked of the journal folder, and need name
+		// none.
+		if s.HasSet() && !namesItsSystems(s.Args) && s.Journals == "" {
+			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system, and the scenario has no journal folder to give the player's system", s.ID)
+		}
+		// The far end of a distance is never the player's system.
+		if s.Tool == "system_distance" && !named(s.Args, "to_system") {
+			t.Errorf("%s: the distance names no to_system", s.ID)
+		}
+		if s.Args == nil {
+			t.Errorf("%s: the call has no arguments object; a call with none sends {}", s.ID)
 		}
 		// The arguments go to a client as JSON.
 		if _, err := json.Marshal(s.Args); err != nil {
@@ -44,25 +58,54 @@ func TestAllIsComplete(t *testing.T) {
 // search its reference system, a distance both of its ends. Each is a
 // non-empty string.
 func namesItsSystems(args map[string]any) bool {
-	named := func(key string) bool {
-		v, ok := args[key].(string)
-		return ok && v != ""
-	}
-	return named("reference_system") || (named("from_system") && named("to_system"))
+	return named(args, "reference_system") || (named(args, "from_system") && named(args, "to_system"))
 }
 
-// TestEveryScenarioHasASet checks that each scenario's recorded set is a
-// set the replay server can serve.
-func TestEveryScenarioHasASet(t *testing.T) {
+// named reports whether the call's argument key is a non-empty string.
+func named(args map[string]any, key string) bool {
+	v, ok := args[key].(string)
+	return ok && v != ""
+}
+
+// TestEveryScenarioHasItsData checks that each scenario has a recorded set,
+// a journal folder, or both, and that each is usable: a set the replay server
+// can serve, and a folder journaltest can write, with the time its question
+// is asked at.
+func TestEveryScenarioHasItsData(t *testing.T) {
 	for _, s := range scenarios.All() {
 		t.Run(s.ID, func(t *testing.T) {
-			set, err := scenarios.Set(s.ID)
-			if err != nil {
-				t.Fatalf("Set: %v", err)
+			if !s.HasSet() && s.Journals == "" {
+				t.Fatal("the scenario has neither a recorded set nor a journal folder")
 			}
-			srv := spanshtest.New(t, set, spanshtest.Options{})
-			if srv.RecordedAt().IsZero() {
-				t.Error("the set has no recording time")
+			if s.SetOf != "" && !s.HasSet() {
+				t.Errorf("the scenario names the recorded set of %s, which has none", s.SetOf)
+			}
+			if s.HasSet() {
+				set, err := scenarios.Set(s.SetID())
+				if err != nil {
+					t.Fatalf("Set: %v", err)
+				}
+				srv := spanshtest.New(t, set, spanshtest.Options{})
+				if srv.RecordedAt().IsZero() {
+					t.Error("the set has no recording time")
+				}
+			}
+			if s.Journals != "" {
+				jf, err := scenarios.Journals(s.Journals)
+				if err != nil {
+					t.Fatalf("Journals: %v", err)
+				}
+				if jf.AskedAt.IsZero() {
+					t.Error("the journal folder has no time its questions are asked at")
+				}
+				f := journaltest.WriteStored(t, jf.Files)
+				entries, err := os.ReadDir(f.Dir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(entries) == 0 {
+					t.Error("the journal folder holds no file")
+				}
 			}
 		})
 	}
@@ -73,6 +116,197 @@ func TestSetOfAnUnknownID(t *testing.T) {
 		if _, err := scenarios.Set(id); err == nil {
 			t.Errorf("Set(%q) gave no error", id)
 		}
+	}
+}
+
+// TestAScenarioCanNameAnothersSet checks that a scenario can be asked
+// against another scenario's recorded set: S6 against S1's and D3 against
+// D1's. A set is named only of a scenario that keeps its own, and no
+// recording is copied for the scenario that names it: it keeps none of its
+// own.
+func TestAScenarioCanNameAnothersSet(t *testing.T) {
+	for id, setOf := range map[string]string{"S6": "S1", "D3": "D1"} {
+		t.Run(id, func(t *testing.T) {
+			s := byID(t, id)
+			if s.SetOf != setOf || s.SetID() != setOf {
+				t.Errorf("SetOf is %q and SetID %q, want %q", s.SetOf, s.SetID(), setOf)
+			}
+			if !s.HasSet() {
+				t.Error("HasSet is false")
+			}
+			if _, err := scenarios.Set(id); err == nil {
+				t.Errorf("a recorded set is kept under %s itself", id)
+			}
+		})
+	}
+
+	ids := map[string]bool{}
+	for _, s := range scenarios.All() {
+		ids[s.ID] = true
+	}
+	for _, s := range scenarios.All() {
+		if s.SetOf == "" {
+			if s.SetID() != s.ID {
+				t.Errorf("%s: SetID is %q, want its own id", s.ID, s.SetID())
+			}
+			continue
+		}
+		if !ids[s.SetOf] {
+			t.Errorf("%s names the set of %s, which is no scenario", s.ID, s.SetOf)
+			continue
+		}
+		if other := byID(t, s.SetOf); other.SetOf != "" {
+			t.Errorf("%s names the set of %s, which names the set of %s in turn", s.ID, s.SetOf, other.SetOf)
+		}
+		if _, err := scenarios.Set(s.ID); err == nil {
+			t.Errorf("%s names the set of %s and keeps a set of its own", s.ID, s.SetOf)
+		}
+	}
+
+	// A scenario that names a set no scenario keeps has none.
+	if (scenarios.Scenario{ID: "S1", SetOf: "X9"}).HasSet() {
+		t.Error("a scenario that names the set of X9 has a set")
+	}
+}
+
+// TestOnlyStateScenariosHaveALiveCheck checks that a scenario with a
+// journal folder and no recorded set has a LiveCheck, and that a scenario
+// with a recorded set has none, so that no live test asks it of the real
+// journal folder and sends the real player's system to Spansh.
+func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
+	both := 0
+	for _, s := range scenarios.All() {
+		switch {
+		case s.HasSet() && s.LiveCheck != nil:
+			t.Errorf("%s has a recorded set and a LiveCheck", s.ID)
+		case !s.HasSet() && s.Journals != "" && s.LiveCheck == nil:
+			t.Errorf("%s has a journal folder, no recorded set and no LiveCheck", s.ID)
+		}
+		if s.HasSet() && s.Journals != "" {
+			both++
+		}
+	}
+	if both == 0 {
+		t.Error("no scenario has both a recorded set and a journal folder")
+	}
+}
+
+// TestFromThePlayersSystem checks the scenarios a test asks from the
+// player's system: one for each of the seven tools that start from a
+// system, each the first of its tool that starts from Sol, with its starting
+// system left out and every other argument kept, asked against the folder
+// current_system and its own scenario's recorded set.
+func TestFromThePlayersSystem(t *testing.T) {
+	want := map[string]string{
+		"find_stations":          "S1",
+		"find_commodity_markets": "M1",
+		"find_ships_and_modules": "P1",
+		"find_bodies":            "B1",
+		"find_systems":           "Y1",
+		"find_stars":             "T1",
+		"system_distance":        "D1",
+	}
+	starts := map[string]string{"system_distance": "from_system"}
+	asked := scenarios.FromThePlayersSystem()
+	if len(asked) != len(want) {
+		t.Errorf("%d scenarios, want one for each of the %d tools", len(asked), len(want))
+	}
+	for _, a := range asked {
+		t.Run(a.Tool, func(t *testing.T) {
+			baseID, ok := want[a.Tool]
+			if !ok {
+				t.Fatalf("a scenario of %s, which starts from no system", a.Tool)
+			}
+			base := byID(t, baseID)
+			if a.ID != baseID+"_from_the_players_system" {
+				t.Errorf("ID is %q", a.ID)
+			}
+			start := "reference_system"
+			if s, ok := starts[a.Tool]; ok {
+				start = s
+			}
+			if _, ok := a.Args[start]; ok {
+				t.Errorf("the call names %s", start)
+			}
+			if base.Args[start] != "Sol" {
+				t.Errorf("%s starts from %v, not Sol", baseID, base.Args[start])
+			}
+			rest := maps.Clone(base.Args)
+			delete(rest, start)
+			if !reflect.DeepEqual(a.Args, rest) {
+				t.Errorf("the call is %v, want %s's without %s: %v", a.Args, baseID, start, rest)
+			}
+			if _, err := base.AskedFromThePlayersSystem(); err != nil || base.Args[start] != "Sol" {
+				t.Errorf("asking %s from the player's system changed its own call, or failed: %v", baseID, err)
+			}
+			if a.SetID() != baseID || !a.HasSet() {
+				t.Errorf("it is asked against the set of %q, want %s's", a.SetID(), baseID)
+			}
+			if a.Journals != "current_system" {
+				t.Errorf("it is asked against the folder %q, want current_system", a.Journals)
+			}
+			if a.LiveCheck != nil {
+				t.Error("it has a LiveCheck")
+			}
+			if a.Tool != base.Tool || a.Question != base.Question || a.WantRows != base.WantRows {
+				t.Errorf("its tool, question or rows differ from %s's", baseID)
+			}
+		})
+	}
+
+	// A scenario that starts from another system than Sol, one that starts
+	// from the player's system already, and a question of the player's
+	// state cannot be asked from the folder's player's system.
+	for _, id := range []string{"S2", "S6", "D3", "CS1"} {
+		if _, err := byID(t, id).AskedFromThePlayersSystem(); err == nil {
+			t.Errorf("%s: AskedFromThePlayersSystem gave no error", id)
+		}
+	}
+}
+
+// TestFromThePlayersSystemChecks checks that the Check of a scenario asked
+// from the player's system is its own scenario's and also requires that
+// the answer started from the player's system.
+func TestFromThePlayersSystemChecks(t *testing.T) {
+	asked := map[string]scenarios.Scenario{}
+	for _, a := range scenarios.FromThePlayersSystem() {
+		asked[a.Tool] = a
+	}
+	station := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
+	stations := row(result(station), map[string]any{
+		"reference_system": "Sol", "reference_is_player_location": true,
+		"player_location_seen_at": "2026-12-05T00:10:56Z", "player_location_age_seconds": 50.0,
+	})
+	distance := map[string]any{
+		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0,
+		"from_is_player_location": true, "player_location_seen_at": "2026-12-05T12:16:12Z", "player_location_age_seconds": 50.0,
+	}
+	cases := []struct {
+		tool, name string
+		result     map[string]any
+		ok         bool
+	}{
+		{"find_stations", "right", stations, true},
+		{"find_stations", "named", row(stations, map[string]any{"reference_is_player_location": nil, "player_location_seen_at": nil, "player_location_age_seconds": nil}), false},
+		{"find_stations", "not_the_players", row(stations, map[string]any{"reference_is_player_location": false}), false},
+		{"find_stations", "from_another_system", row(stations, map[string]any{"reference_system": "Achenar"}), false},
+		{"find_stations", "no_time_seen", row(stations, map[string]any{"player_location_seen_at": nil}), false},
+		{"find_stations", "age_below_zero", row(stations, map[string]any{"player_location_age_seconds": -1.0}), false},
+		{"find_stations", "breaks_s1", row(stations, map[string]any{"stations": []any{row(station, map[string]any{"material_trader": "encoded"})}}), false},
+		{"system_distance", "right", distance, true},
+		{"system_distance", "flag_of_a_search", row(distance, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
+		{"system_distance", "breaks_d1", row(distance, map[string]any{"min_jumps": 368.0}), false},
+	}
+	for _, c := range cases {
+		t.Run(c.tool+"/"+c.name, func(t *testing.T) {
+			err := asked[c.tool].Check(c.result)
+			if c.ok && err != nil {
+				t.Errorf("Check rejected a right answer: %v", err)
+			}
+			if !c.ok && err == nil {
+				t.Error("Check accepted a wrong answer")
+			}
+		})
 	}
 }
 
@@ -174,12 +408,453 @@ func TestChecks(t *testing.T) {
 	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
 	d2 := map[string]any{"from_system": "Sol", "to_system": "Achenar", "distance_ly": 139.45, "data_source": "Spansh"}
 
+	// The answers of S6 and D3, which started from the player's system in
+	// the folder current_system: Sol.
+	fromThePlayer := map[string]any{"player_location_seen_at": "2026-12-05T00:10:56Z", "player_location_age_seconds": 50.0}
+	s6 := row(result(s1, row(s1, map[string]any{"distance_ly": 2.0})), fromThePlayer)
+	s6 = row(s6, map[string]any{"reference_system": "Sol", "reference_is_player_location": true})
+	d3 := row(fromThePlayer, map[string]any{
+		"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "data_source": "Spansh",
+		"from_is_player_location": true,
+	})
+
+	// The answer from the stored journal folder commander, as CS1 to CS3
+	// share it.
+	ship := map[string]any{"type": "Cobra Mk III", "type_code": "cobramkiii", "name": "Example Voyager", "ident": "EX-01", "id": 7.0}
+	cs := map[string]any{
+		"commander": "Test Pilot", "system": "Sol", "body": "Abraham Lincoln", "station": "Abraham Lincoln", "station_type": "Station",
+		"docked": false, "landed": false, "on_foot": true, "ship": ship,
+		"credits": 1234567.0, "credits_source": "login", "game_state": "open", "login_in_progress": false,
+		"not_known": []any{}, "warnings": []any{},
+	}
+
+	// The answers from the stored journal folder loadout, as SL1 to SL4
+	// ask it, and from the folder route, as PR1 does.
+	drive := map[string]any{
+		"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range", "grade": 5.0,
+		"grade_progress_percent": 20.0, "experimental_effect": "Mass Manager", "experimental_effect_code": "special_fsd_heavy",
+		"modified_values": []any{map[string]any{"label": "Mass", "value": 26.0}},
+	}
+	sl1 := map[string]any{"modules": []any{drive}}
+	plain := func(slot string) map[string]any { return map[string]any{"slot": slot, "code": "int_made_up"} }
+	sl2 := map[string]any{"modules": []any{plain("PowerPlant"), plain("LifeSupport"), plain("FuelTank")}}
+	power := map[string]any{"capacity_mw": 15.3, "capacity_source": "table", "draw_mw": 9.75, "draw_retracted_mw": 9.0, "draw_is_stale": false}
+	sl3 := map[string]any{"power": power}
+	sl4 := map[string]any{"max_jump_range_ly": 38.75, "modules_changed_at": "2026-12-03T19:10:00Z", "loadout_as_of": "2026-12-03T19:00:16Z"}
+	stop := func(system string, scoopable bool) map[string]any {
+		return map[string]any{"system": system, "star_class": "M", "scoopable": scoopable}
+	}
+	pr1 := map[string]any{
+		"has_route": true, "on_route": true, "jumps_left": 3.0, "scoopable_stops_left": 1.0,
+		"stops": []any{stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", false)},
+	}
+
+	// The answers from the stored journal folder materials, as MA1 to MA3 ask
+	// it, and from the folder cargo, as CG1 and CG2 do.
+	material := func(symbol string, category string, grade, count, limit float64) map[string]any {
+		return map[string]any{
+			"symbol": symbol, "category": category, "grade": grade, "count": count,
+			"cap": limit, "room": limit - count, "at_cap": count == limit, "tradeable": true,
+		}
+	}
+	materials := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"materials": result(rows...)["stations"], "total_kinds": float64(len(rows))}
+	}
+	arsenic := material("arsenic", "raw", 2, 103, 250)
+	iron := material("iron", "raw", 1, 300, 300)
+	encryptors := material("adaptiveencryptors", "encoded", 5, 7, 100)
+	wake := material("dataminedwake", "encoded", 5, 2, 100)
+	item := func(code string, count, stolen float64) map[string]any {
+		return map[string]any{"name": code, "code": code, "count": count, "stolen_count": stolen, "for_a_mission": false}
+	}
+	gold, painite := item("gold", 8, 0), item("painite", 2, 2)
+	cargo := map[string]any{
+		"cargo_source": "cargo_file", "used_t": 10.0, "capacity_t": 64.0, "room_t": 54.0,
+		"items": []any{gold, painite}, "stolen_total": 2.0, "legal_state": "Clean",
+	}
+
+	// The answers from the stored journal folder engineers, as EN1 to EN3 ask
+	// it.
+	engineer := func(name string, rank float64) map[string]any {
+		return map[string]any{"name": name, "status": "unlocked", "status_as_of": "2026-12-06T10:00:06Z", "rank": rank, "system": "A", "on_foot": false}
+	}
+	engineerRows := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"engineers": result(rows...)["stations"], "total": float64(len(rows))}
+	}
+	elvira, felicity, marco := engineer("Elvira Martuuk", 5), engineer("Felicity Farseer", 3), engineer("Marco Qwent", 1)
+	offer := func(group string, grade float64) map[string]any {
+		return map[string]any{"module_group": group, "max_grade": grade}
+	}
+	felicityFull := row(felicity, map[string]any{
+		"rank_progress_percent": 62.0, "system": "Deciat", "base": "Farseer Inc",
+		"offers": []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+	})
+	dweller := map[string]any{
+		"name": "The Dweller", "status": "known", "system": "Wyrd", "body": "Wyrd A 2", "base": "Black Hide",
+		"how_to_find": "Known from the start.", "how_to_get_invited": "Sell at black markets.", "how_to_unlock": "Pay at the workshop.",
+	}
+
+	// A plan's answer: entries, and materials whose shortfall is the need
+	// less what is held.
+	grades := func(rolls ...float64) []any {
+		out := make([]any, len(rolls))
+		for i, r := range rolls {
+			out[i] = map[string]any{"grade": float64(i + 1), "rolls": r}
+		}
+		return out
+	}
+	need := func(symbol string, need, held, short float64) map[string]any {
+		return map[string]any{"symbol": symbol, "need": need, "held": held, "shortfall": short}
+	}
+	plan := func(entries []any, materials ...map[string]any) map[string]any {
+		return map[string]any{"entries": entries, "materials": result(materials...)["stations"]}
+	}
+	fsdEntry := map[string]any{
+		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"starts_at":           map[string]any{"grade": 3.0, "progress_percent": 33.33, "from": "loadout"},
+		"grades":              grades(2, 4, 5),
+		"experimental_effect": map[string]any{"name": "Mass Manager", "rolls": 1.0},
+	}
+	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0})
+	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
+	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
+	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
+
+	// A trade's answer: its target, and options that each pay with one
+	// material.
+	option := func(symbol string, grade, pay, receive float64, whole bool) map[string]any {
+		return map[string]any{
+			"pay":       map[string]any{"name": "A", "symbol": symbol, "grade": grade},
+			"pay_count": pay, "receive_count": receive, "gives_whole_count": whole,
+			"batch_pay": 6.0, "batch_receive": 1.0, "held": pay, "left_after": 0.0,
+		}
+	}
+	gradeUp, otherGroup := option("hyperspacetrajectories", 4, 60, 10, true), option("adaptiveencryptors", 5, 30, 5, false)
+	tradeTarget := map[string]any{"name": "Datamined Wake Exceptions", "symbol": "dataminedwake", "category": "encoded", "grade": 5.0, "held": 0.0, "cap": 100.0, "room": 100.0}
+	trade := func(options ...map[string]any) map[string]any {
+		return map[string]any{
+			"target": tradeTarget, "trader_kind": "encoded", "count_asked": 10.0, "count_planned": 10.0,
+			"options": result(options...)["stations"],
+		}
+	}
+	tr1 := trade(gradeUp, otherGroup)
+
+	// The answer from the stored journal folder ranks, as RK1 asks it: eight
+	// rows, combat 3 at 41 percent and trade 6, promoted, at 0.
+	rank := func(ladder string, rank float64, name, next string, percent float64) map[string]any {
+		return map[string]any{"ladder": ladder, "rank": rank, "name": name, "next_name": next, "at_top": false,
+			"progress_percent": percent, "progress_as_of": "2026-12-06T20:00:06Z"}
+	}
+	combat := rank("combat", 3, "Competent", "Expert", 41)
+	tradeRank := row(rank("trade", 6, "Entrepreneur", "Tycoon", 0), map[string]any{"progress_as_of": "2026-12-06T20:20:00Z"})
+	otherRanks := []map[string]any{
+		rank("exploration", 4, "Trailblazer", "Pathfinder", 10), rank("mercenary", 0, "Defenceless", "Mostly Defenceless", 0),
+		rank("exobiologist", 0, "Directionless", "Mostly Directionless", 0), rank("cqc", 0, "Helpless", "Mostly Helpless", 0),
+		rank("federation", 0, "None", "Recruit", 0), rank("empire", 0, "None", "Outsider", 0),
+	}
+	ranks := func(first, second map[string]any, rest ...map[string]any) map[string]any {
+		return map[string]any{"ranks": result(append([]map[string]any{first, second}, rest...)...)["stations"], "ranks_as_of": "2026-12-06T20:00:06Z"}
+	}
+	rk1 := ranks(combat, tradeRank, otherRanks...)
+
+	// The answer from the stored journal folder missions, as MI1 asks it: E,
+	// past its expiry; B, a kill mission; Z, with no details; A, taken in the
+	// older file; and C, redirected to where it was taken.
+	sol := map[string]any{"origin_system": "Sol", "origin_station": "Abraham Lincoln", "wing": false, "details_known": true}
+	missionE := row(sol, map[string]any{
+		"name": "Courier data to Barnard's Star", "status": "expired", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:12:00Z", "expires_at": "2026-12-07T20:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 12000.0,
+	})
+	missionB := row(sol, map[string]any{
+		"name": "Kill 12 pirates in Alpha Centauri", "status": "active", "faction": "Sol Workers' Party",
+		"accepted_at": "2026-12-07T20:10:00Z", "expires_at": "2026-12-08T03:00:00Z",
+		"destination_system": "Alpha Centauri", "reward_cr": 250000.0, "kill_count": 12.0, "target_type": "Pirates",
+	})
+	missionZ := map[string]any{
+		"name": "Mission_Collect", "status": "active", "expires_at": "2026-12-08T20:00:15Z",
+		"details_known": false, "details_missing_because": "It is in no journal file on this PC.",
+	}
+	missionA := row(sol, map[string]any{
+		"name": "Deliver 20 units of Gold", "status": "active", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:10:00Z", "expires_at": "2026-12-09T21:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 50000.0,
+		"commodity": "Gold", "count": 20.0,
+	})
+	missionC := row(sol, map[string]any{
+		"name": "Courier data to Wolf 359", "status": "ready_to_hand_in", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-07T20:12:00Z", "expires_at": "2026-12-10T21:00:00Z",
+		"destination_system": "Sol", "destination_station": "Abraham Lincoln", "reward_cr": 30000.0,
+	})
+	missionList := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"missions": result(rows...)["stations"], "total": float64(len(rows)), "list_as_of": "2026-12-07T20:00:15Z"}
+	}
+	mi1 := missionList(missionE, missionB, missionZ, missionA, missionC)
+
+	// The answer from the stored journal folder vouchers, as UV1 asks it:
+	// Sol Workers' Party's bounty, Mother Gaia's being redeemed, and Sol
+	// Constitution Party's combat bond.
+	gaiaBounty := map[string]any{"faction": "Mother Gaia", "estimated_cr": 10000.0}
+	workersBounty := map[string]any{"faction": "Sol Workers' Party", "estimated_cr": 5000.0}
+	constitutionBond := map[string]any{"faction": "Sol Constitution Party", "estimated_cr": 20000.0}
+	vouchers := func(bounties, bonds []map[string]any, bountiesCr, bondsCr float64) map[string]any {
+		return map[string]any{
+			"bounties": result(bounties...)["stations"], "combat_bonds": result(bonds...)["stations"],
+			"estimated_bounties_cr": bountiesCr, "estimated_combat_bonds_cr": bondsCr, "estimated_total_cr": bountiesCr + bondsCr,
+			"counts_from": "2026-12-06T21:00:00Z", "counts_from_reason": "oldest_journal",
+		}
+	}
+	uv1 := vouchers([]map[string]any{workersBounty}, []map[string]any{constitutionBond}, 5000, 20000)
+
+	// The answer from the stored journal folder fleet, as SS1 asks it: the
+	// Type-6 at Hutton Orbital, with the list's quote, then the Cobra the
+	// swap stored at Abraham Lincoln, with none; the Asp Explorer flown.
+	type6 := map[string]any{
+		"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "station": "Hutton Orbital",
+		"in_transit": false, "transfer_cost_cr": 12345.0, "transfer_time_s": 600.0, "value_cr": 1000000.0, "hot": false,
+	}
+	cobra := map[string]any{
+		"type": "Cobra Mk III", "type_code": "cobramkiii", "name": "Made Up", "ident": "TP-01", "id": 1.0,
+		"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
+	}
+	flown := map[string]any{"type": "Asp Explorer", "type_code": "asp", "name": "Made Up Two", "ident": "TP-02", "id": 3.0}
+	fleet := func(rows ...map[string]any) map[string]any {
+		return map[string]any{
+			"ships": result(rows...)["stations"], "flying": flown, "total": float64(len(rows)), "page": 0.0,
+			"transfers_quoted_to": map[string]any{"system": "Sol", "station": "Abraham Lincoln"},
+			"list_as_of":          "2026-12-04T18:32:00Z", "changes_since_list": 1.0,
+		}
+	}
+	ss1 := fleet(type6, cobra)
+
+	// The answer from the same folder, as SM1 asks it: the two 5A drives,
+	// the plain one at Hutton Orbital first, of the four modules stored.
+	storedDrive := map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A", "code": "int_hyperdrive_size5_class5", "in_transit": false, "hot": false, "engineering_not_known": false}
+	plainDrive := row(storedDrive, map[string]any{"system": "Alpha Centauri", "station": "Hutton Orbital", "transfer_cost_cr": 1500.0, "transfer_time_s": 600.0})
+	engineeredDrive := row(storedDrive, map[string]any{
+		"system": "Sol", "station": "Abraham Lincoln", "transfer_cost_cr": 0.0, "transfer_time_s": 0.0,
+		"blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range", "grade": 5.0, "grade_progress_percent": 100.0,
+	})
+	drives := func(total, stored float64, rows ...map[string]any) map[string]any {
+		return map[string]any{"modules": result(rows...)["stations"], "total": total, "stored_total": stored, "page": 0.0}
+	}
+	sm1 := drives(2, 4, plainDrive, engineeredDrive)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"SS1", "right", ss1, true},
+		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
+		{"SS1", "swap_not_applied", row(fleet(type6, row(cobra, map[string]any{"type": "Asp Explorer", "type_code": "asp", "id": 3.0})),
+			map[string]any{"flying": row(flown, map[string]any{"type": "Cobra Mk III", "name": "Made Up"})}), false},
+		{"SS1", "cobra_left_out", fleet(type6), false},
+		{"SS1", "flown_ship_also_stored", fleet(type6, cobra, map[string]any{"type": "Asp Explorer", "system": "Sol", "station": "Abraham Lincoln"}), false},
+		{"SS1", "remote_station_not_named", fleet(row(type6, map[string]any{"station": nil}), cobra), false},
+		{"SS1", "remote_without_its_quote", fleet(row(type6, map[string]any{"transfer_cost_cr": nil}), cobra), false},
+		{"SS1", "quote_given_for_one_stored_since", fleet(type6, row(cobra, map[string]any{"transfer_cost_cr": 2000.0})), false},
+		{"SS1", "quoted_to_where_the_player_was", row(ss1, map[string]any{"transfers_quoted_to": map[string]any{"system": "Alpha Centauri", "station": "Hutton Orbital"}}), false},
+		{"SS1", "nothing_since_the_list", row(ss1, map[string]any{"changes_since_list": 0.0}), false},
+		{"SS1", "no_flying_ship", row(ss1, map[string]any{"flying": nil}), false},
+		{"SM1", "right", sm1, true},
+		{"SM1", "in_the_other_order", drives(2, 4, engineeredDrive, plainDrive), true},
+		{"SM1", "engineering_lost", drives(2, 4, plainDrive, row(engineeredDrive, map[string]any{"blueprint": nil, "grade": nil})), false},
+		{"SM1", "engineering_on_the_other", drives(2, 4, row(plainDrive, map[string]any{"blueprint": "FSD_LongRange"}), engineeredDrive), false},
+		{"SM1", "other_grade", drives(2, 4, plainDrive, row(engineeredDrive, map[string]any{"grade": 4.0})), false},
+		{"SM1", "remote_station_not_named", drives(2, 4, row(plainDrive, map[string]any{"station": nil}), engineeredDrive), false},
+		{"SM1", "one_drive", drives(1, 4, engineeredDrive), false},
+		{"SM1", "filter_not_applied", drives(3, 4, plainDrive, engineeredDrive, row(storedDrive, map[string]any{"class": 4.0, "system": "Sol"})), false},
+		{"SM1", "purchase_not_applied", drives(2, 3, plainDrive, engineeredDrive), false},
+		{"SM1", "no_modules", drives(0, 4), false},
+		{"MI1", "right", mi1, true},
+		{"MI1", "expired_last", missionList(missionB, missionZ, missionA, missionC, missionE), false},
+		{"MI1", "e_not_expired", missionList(row(missionE, map[string]any{"status": "active"}), missionB, missionZ, missionA, missionC), false},
+		{"MI1", "e_dropped", missionList(missionB, missionZ, missionA, missionC), false},
+		{"MI1", "b_other_destination", missionList(missionE, row(missionB, map[string]any{"destination_system": "Sol"}), missionZ, missionA, missionC), false},
+		{"MI1", "b_not_active", missionList(missionE, row(missionB, map[string]any{"status": "failed"}), missionZ, missionA, missionC), false},
+		{"MI1", "z_dropped", missionList(missionE, missionB, missionA, missionC), false},
+		{"MI1", "z_with_details", missionList(missionE, missionB, row(missionZ, map[string]any{"details_known": true}), missionA, missionC), false},
+		{"MI1", "z_with_a_destination", missionList(missionE, missionB, row(missionZ, map[string]any{"destination_system": "Sol"}), missionA, missionC), false},
+		{"MI1", "a_without_its_details", missionList(missionE, missionB, missionZ, row(missionZ, map[string]any{"name": "Deliver 20 units of Gold"}), missionC), false},
+		{"MI1", "a_origin_is_the_newest_place", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"origin_station": nil}), missionC), false},
+		{"MI1", "a_other_station", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"destination_station": "Abraham Lincoln"}), missionC), false},
+		{"MI1", "c_not_redirected", missionList(missionE, missionB, missionZ, missionA,
+			row(missionC, map[string]any{"status": "active", "destination_system": "Wolf 359", "destination_station": nil})), false},
+		{"MI1", "c_redirected_but_active", missionList(missionE, missionB, missionZ, missionA, row(missionC, map[string]any{"status": "active"})), false},
+		{"MI1", "no_missions", missionList(), false},
+		{"MI1", "missions_left_out", map[string]any{"total": 5.0}, false},
+		{"UV1", "right", uv1, true},
+		{"UV1", "redemption_not_applied", vouchers([]map[string]any{gaiaBounty, workersBounty}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "redemption_took_every_faction", vouchers(nil, []map[string]any{constitutionBond}, 0, 20000), false},
+		{"UV1", "other_amount", vouchers([]map[string]any{row(workersBounty, map[string]any{"estimated_cr": 15000.0})}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "bond_as_a_bounty", vouchers([]map[string]any{constitutionBond, workersBounty}, nil, 25000, 0), false},
+		{"UV1", "bond_from_another_faction", vouchers([]map[string]any{workersBounty}, []map[string]any{row(constitutionBond, map[string]any{"faction": "Mother Gaia"})}, 5000, 20000), false},
+		{"UV1", "total_not_the_sum", row(uv1, map[string]any{"estimated_total_cr": 20000.0}), false},
+		{"UV1", "from_a_death", row(uv1, map[string]any{"counts_from_reason": "last_death"}), false},
+		{"UV1", "no_time_it_counts_from", row(uv1, map[string]any{"counts_from": nil}), false},
+		{"UV1", "lists_left_out", map[string]any{"estimated_total_cr": 25000.0, "counts_from_reason": "oldest_journal"}, false},
+		{"RK1", "right", rk1, true},
+		{"RK1", "combat_other_rank", ranks(row(combat, map[string]any{"rank": 4.0, "name": "Expert", "next_name": "Master"}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_lost", ranks(row(combat, map[string]any{"progress_percent": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_as_a_fraction", ranks(row(combat, map[string]any{"progress_percent": 0.41}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_no_next_name", ranks(row(combat, map[string]any{"next_name": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_name_is_the_number", ranks(row(combat, map[string]any{"name": "3"}), tradeRank, otherRanks...), false},
+		{"RK1", "promotion_not_applied", ranks(combat, rank("trade", 5, "Broker", "Entrepreneur", 88), otherRanks...), false},
+		{"RK1", "progress_kept_after_the_promotion", ranks(combat, row(tradeRank, map[string]any{"progress_percent": 88.0}), otherRanks...), false},
+		{"RK1", "seven_rows", ranks(combat, tradeRank, otherRanks[1:]...), false},
+		{"RK1", "other_order", ranks(tradeRank, combat, otherRanks...), false},
+		{"RK1", "no_ranks", map[string]any{"ranks": []any{}}, false},
+		{"RK1", "ranks_left_out", map[string]any{}, false},
+		{"TR1", "right", tr1, true},
+		{"TR1", "some_held", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"held": 5.0, "room": 95.0})}), false},
+		{"TR1", "other_target", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"symbol": "hyperspacetrajectories"})}), false},
+		{"TR1", "no_target", row(tr1, map[string]any{"target": nil}), false},
+		{"TR1", "raw_trader", row(tr1, map[string]any{"trader_kind": "raw"}), false},
+		{"TR1", "count_cut", row(tr1, map[string]any{"count_planned": 5.0}), false},
+		{"TR1", "other_group_first", trade(otherGroup, gradeUp), false},
+		{"TR1", "first_pays_more", trade(row(gradeUp, map[string]any{"pay_count": 66.0, "receive_count": 11.0}), otherGroup), false},
+		{"TR1", "first_not_whole", trade(row(gradeUp, map[string]any{"gives_whole_count": false}), otherGroup), false},
+		{"TR1", "first_leaves_some", trade(row(gradeUp, map[string]any{"left_after": 6.0}), otherGroup), false},
+		{"TR1", "other_group_whole", trade(gradeUp, row(otherGroup, map[string]any{"gives_whole_count": true})), false},
+		{"TR1", "other_group_pays_less", trade(gradeUp, row(otherGroup, map[string]any{"pay_count": 24.0, "receive_count": 4.0})), false},
+		{"TR1", "other_group_left_out", trade(gradeUp), false},
+		{"TR1", "grade_1_pays", trade(gradeUp, otherGroup, option("disruptedwakeechoes", 1, 12, 1, false)), false},
+		{"TR1", "iron_pays", trade(gradeUp, otherGroup, option("iron", 1, 100, 1, false)), false},
+		{"TR1", "no_options", row(tr1, map[string]any{"options": nil, "no_trade_reason": "nothing_to_pay_with"}), false},
+		{"TR1", "empty_options", trade(), false},
+
+		{"EP1", "right", ep1, true},
+		{"EP1", "other_engineer", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
+		{"EP1", "engineer_named", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer_assumed": false})}}), false},
+		{"EP1", "from_nothing", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"starts_at": map[string]any{"grade": 1.0, "from": "nothing"}})}}), false},
+		{"EP1", "plain_ceiling", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"grades": grades(3, 4, 5)})}}), false},
+		{"EP1", "grade_3_left_out", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"grades": grades(4, 5)})}}), false},
+		{"EP1", "no_effect", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"experimental_effect": nil})}}), false},
+		{"EP1", "effect_applied", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"experimental_effect": map[string]any{"rolls": 0.0}})}}), false},
+		{"EP1", "other_total", row(ep1, map[string]any{"rolls_total": 11.0}), false},
+		{"EP1", "two_entries", row(ep1, map[string]any{"entries": []any{fsdEntry, fsdEntry}}), false},
+		{"EP1", "nothing_short", plan([]any{fsdEntry}, need("arsenic", 5, 5, 0)), false},
+		{"EP1", "shortfall_below_zero", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, -28)}}), false},
+		{"EP1", "shortfall_not_need_less_held", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 5)}}), false},
+		{"EP1", "no_held", row(ep1, map[string]any{"materials": []any{row(need("arsenic", 5, 2, 3), map[string]any{"held": nil})}}), false},
+		{"EP1", "no_plan", map[string]any{}, false},
+
+		{"EP2", "right", ep2, true},
+		{"EP2", "engineers_swapped", row(ep2, map[string]any{"entries": []any{row(thrusters, map[string]any{"engineer": "Hera Tani"}), row(plant, map[string]any{"engineer": "Professor Palin"})}}), false},
+		{"EP2", "one_entry", row(ep2, map[string]any{"entries": []any{thrusters}}), false},
+		{"EP2", "rolls_at_rank_3", row(ep2, map[string]any{"entries": []any{thrusters, row(plant, map[string]any{"grades": grades(3, 4, 5, 5, 5)})}}), false},
+		{"EP2", "effect_not_counted", row(ep2, map[string]any{"rolls_total": 30.0}), false},
+		{"EP2", "nothing_short", row(ep2, map[string]any{"kinds_short": 0.0}), false},
+		{"EP2", "no_note", row(ep2, map[string]any{"early_move_note": nil}), false},
+		{"EP2", "shortfall_wrong", row(ep2, map[string]any{"materials": []any{need("arsenic", 9, 2, 9)}}), false},
+
+		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
+		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
+		{"EN1", "marco_at_rank_0", engineerRows(elvira, felicity, row(marco, map[string]any{"rank": 0.0})), false},
+		{"EN1", "marco_without_rank", engineerRows(elvira, felicity, row(marco, map[string]any{"rank": nil})), false},
+		{"EN1", "marco_invited", engineerRows(elvira, felicity, row(marco, map[string]any{"status": "invited"})), false},
+		{"EN1", "dweller_too", engineerRows(elvira, felicity, marco, row(dweller, map[string]any{"status": "unlocked", "rank": 1.0})), false},
+		{"EN1", "out_of_order", engineerRows(felicity, elvira, marco), false},
+		{"EN1", "no_rows", engineerRows(), false},
+
+		{"EN2", "right", engineerRows(felicityFull), true},
+		{"EN2", "other_rank", engineerRows(row(felicityFull, map[string]any{"rank": 4.0})), false},
+		{"EN2", "percentage_not_known", engineerRows(row(felicityFull, map[string]any{"rank_progress_percent": nil})), false},
+		{"EN2", "percentage_as_a_fraction", engineerRows(row(felicityFull, map[string]any{"rank_progress_percent": 0.62})), false},
+		{"EN2", "drive_at_grade_3", engineerRows(row(felicityFull, map[string]any{"offers": []any{offer("Frame Shift Drive", 3.0)}})), false},
+		{"EN2", "no_offers", engineerRows(row(felicityFull, map[string]any{"offers": nil})), false},
+		{"EN2", "two_rows", engineerRows(felicityFull, elvira), false},
+
+		{"EN3", "right", engineerRows(dweller), true},
+		{"EN3", "unlocked", engineerRows(row(dweller, map[string]any{"status": "unlocked"})), false},
+		{"EN3", "with_a_rank", engineerRows(row(dweller, map[string]any{"rank": 0.0})), false},
+		{"EN3", "other_system", engineerRows(row(dweller, map[string]any{"system": "Deciat"})), false},
+		{"EN3", "no_base", engineerRows(row(dweller, map[string]any{"base": nil})), false},
+		{"EN3", "empty_invitation", engineerRows(row(dweller, map[string]any{"how_to_get_invited": ""})), false},
+		{"EN3", "no_unlock", engineerRows(row(dweller, map[string]any{"how_to_unlock": nil})), false},
+		{"EN3", "short_row", engineerRows(row(dweller, map[string]any{"base": nil, "how_to_get_invited": nil, "how_to_unlock": nil, "how_to_find": nil, "body": nil})), false},
+
+		{"MA1", "right", materials(arsenic), true},
+		{"MA1", "collection_lost", materials(row(arsenic, map[string]any{"count": 100.0, "room": 150.0})), false},
+		{"MA1", "cap_of_grade_1", materials(row(arsenic, map[string]any{"cap": 300.0, "room": 197.0})), false},
+		{"MA1", "no_cap", materials(row(arsenic, map[string]any{"cap": nil, "room": nil, "at_cap": nil})), false},
+		{"MA1", "at_cap", materials(row(arsenic, map[string]any{"at_cap": true})), false},
+		{"MA1", "other_material", materials(row(arsenic, map[string]any{"symbol": "iron"})), false},
+		{"MA1", "two_rows", materials(arsenic, iron), false},
+		{"MA1", "no_rows", materials(), false},
+
+		{"MA2", "right", materials(iron), true},
+		{"MA2", "not_clamped", materials(row(iron, map[string]any{"count": 302.0, "room": -2.0})), false},
+		{"MA2", "room_left", materials(row(iron, map[string]any{"room": 1.0})), false},
+		{"MA2", "another_row", materials(iron, arsenic), false},
+		{"MA2", "no_rows", materials(), false},
+
+		{"MA3", "right", materials(encryptors, wake), true},
+		{"MA3", "other_order", materials(wake, encryptors), false},
+		{"MA3", "manufactured_too", materials(material("militarygradealloys", "manufactured", 5, 4, 100), encryptors, wake), false},
+		{"MA3", "other_count", materials(encryptors, row(wake, map[string]any{"count": 3.0})), false},
+		{"MA3", "one_missing", materials(encryptors), false},
+
+		{"CG1", "right", cargo, true},
+		{"CG1", "from_the_line", row(cargo, map[string]any{"cargo_source": "journal"}), false},
+		{"CG1", "other_capacity", row(cargo, map[string]any{"capacity_t": 8.0, "room_t": nil}), false},
+		{"CG1", "other_room", row(cargo, map[string]any{"room_t": 56.0}), false},
+		{"CG1", "gold_only", row(cargo, map[string]any{"items": []any{gold}, "used_t": 8.0}), false},
+		{"CG1", "smallest_first", row(cargo, map[string]any{"items": []any{painite, gold}}), false},
+		{"CG1", "no_items", row(cargo, map[string]any{"items": nil}), false},
+
+		{"CG2", "right", cargo, true},
+		{"CG2", "nothing_stolen", row(cargo, map[string]any{"stolen_total": 0.0}), false},
+		{"CG2", "gold_stolen", row(cargo, map[string]any{"items": []any{item("gold", 8, 8), painite}}), false},
+		{"CG2", "wanted", row(cargo, map[string]any{"legal_state": "Wanted"}), false},
+		{"CG2", "no_legal_state", row(cargo, map[string]any{"legal_state": nil}), false},
+
+		{"SL1", "right", sl1, true},
+		{"SL1", "grade_4", map[string]any{"modules": []any{row(drive, map[string]any{"grade": 4.0})}}, false},
+		{"SL1", "progress_as_a_fraction", map[string]any{"modules": []any{row(drive, map[string]any{"grade_progress_percent": 0.2})}}, false},
+		{"SL1", "other_blueprint", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint": "FSD_FastBoot"})}}, false},
+		{"SL1", "blueprint_name_in_other_capitals", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "INCREASED fsd range"})}}, true},
+		{"SL1", "no_blueprint_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": nil})}}, false},
+		{"SL1", "other_blueprint_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "Faster FSD Boot Sequence"})}}, false},
+		{"SL1", "blueprint_name_is_the_journal_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "FSD_LongRange"})}}, false},
+		{"SL1", "blueprint_name_not_a_text", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": 5.0})}}, false},
+		{"SL1", "effect_lost", map[string]any{"modules": []any{row(drive, map[string]any{"experimental_effect": nil})}}, false},
+		{"SL1", "no_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": nil})}}, false},
+		{"SL1", "empty_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": []any{}})}}, false},
+		{"SL1", "two_rows", map[string]any{"modules": []any{drive, drive}}, false},
+		{"SL1", "other_slot", map[string]any{"modules": []any{row(drive, map[string]any{"slot": "Slot01_Size6"})}}, false},
+		{"SL1", "no_modules", map[string]any{}, false},
+
+		{"SL2", "right", sl2, true},
+		{"SL2", "one_missing", map[string]any{"modules": []any{plain("PowerPlant"), plain("FuelTank")}}, false},
+		{"SL2", "one_more", map[string]any{"modules": []any{plain("PowerPlant"), plain("LifeSupport"), plain("FuelTank"), plain("Radar")}}, false},
+		{"SL2", "with_a_blueprint", map[string]any{"modules": []any{plain("PowerPlant"), row(plain("LifeSupport"), map[string]any{"blueprint": "Misc_LightWeight"}), plain("FuelTank")}}, false},
+		{"SL2", "other_order", map[string]any{"modules": []any{plain("LifeSupport"), plain("PowerPlant"), plain("FuelTank")}}, false},
+
+		{"SL3", "right", sl3, true},
+		{"SL3", "engineered_capacity", map[string]any{"power": row(power, map[string]any{"capacity_source": "engineering"})}, false},
+		{"SL3", "other_capacity", map[string]any{"power": row(power, map[string]any{"capacity_mw": 20.4})}, false},
+		{"SL3", "draw_without_hardpoints", map[string]any{"power": row(power, map[string]any{"draw_mw": 9.0})}, false},
+		{"SL3", "stale", map[string]any{"power": row(power, map[string]any{"draw_is_stale": true})}, false},
+		{"SL3", "no_draw", map[string]any{"power": row(power, map[string]any{"draw_mw": nil})}, false},
+		{"SL3", "no_power", map[string]any{}, false},
+
+		{"SL4", "right", sl4, true},
+		{"SL4", "other_range", row(sl4, map[string]any{"max_jump_range_ly": 40.0}), false},
+		{"SL4", "no_range", row(sl4, map[string]any{"max_jump_range_ly": nil}), false},
+		{"SL4", "no_change_said", row(sl4, map[string]any{"modules_changed_at": nil}), false},
+
+		{"PR1", "right", pr1, true},
+		{"PR1", "no_route", row(pr1, map[string]any{"has_route": false}), false},
+		{"PR1", "off_the_route", row(pr1, map[string]any{"on_route": false}), false},
+		{"PR1", "jumps_counted_from_the_start", row(pr1, map[string]any{"jumps_left": 4.0}), false},
+		{"PR1", "neutron_star_scoopable", row(pr1, map[string]any{"scoopable_stops_left": 2.0}), false},
+		{"PR1", "whole_route", row(pr1, map[string]any{"stops": []any{stop("Orange Example", true), stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", false)}}), false},
+		{"PR1", "stops_out_of_order", row(pr1, map[string]any{"stops": []any{stop("Neutron Example", false), stop("Red Example", true), stop("Dwarf Example", false)}}), false},
+		{"PR1", "white_dwarf_scoopable", row(pr1, map[string]any{"stops": []any{stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", true)}}), false},
+
 		{"S1", "right", result(s1, row(s1, map[string]any{"distance_ly": 2.0})), true},
 		{"S1", "empty", result(), true},
 		{"S1", "no_stations_list", map[string]any{}, false},
@@ -417,6 +1092,58 @@ func TestChecks(t *testing.T) {
 		{"D2", "has_zero_min_jumps", row(d2, map[string]any{"min_jumps": 0.0}), false},
 		{"D2", "other_system", row(d2, map[string]any{"to_system": "Achuar"}), false},
 		{"D2", "no_from_system", row(d2, map[string]any{"from_system": nil}), false},
+
+		{"S6", "right", s6, true},
+		{"S6", "empty", row(s6, map[string]any{"stations": []any{}}), true},
+		{"S6", "just_placed", row(s6, map[string]any{"player_location_age_seconds": 0.0}), true},
+		{"S6", "medium_pad", row(s6, map[string]any{"stations": []any{row(s1, map[string]any{"largest_pad": "medium"})}}), false},
+		{"S6", "out_of_order", row(s6, map[string]any{"stations": []any{row(s1, map[string]any{"distance_ly": 2.0}), s1}}), false},
+		{"S6", "from_another_system", row(s6, map[string]any{"reference_system": "Achenar"}), false},
+		{"S6", "no_reference_system", row(s6, map[string]any{"reference_system": nil}), false},
+		{"S6", "not_said_to_be_the_players", row(s6, map[string]any{"reference_is_player_location": nil}), false},
+		{"S6", "said_not_to_be_the_players", row(s6, map[string]any{"reference_is_player_location": false}), false},
+		{"S6", "no_time_seen", row(s6, map[string]any{"player_location_seen_at": nil}), false},
+		{"S6", "no_age", row(s6, map[string]any{"player_location_age_seconds": nil}), false},
+		{"S6", "age_below_zero", row(s6, map[string]any{"player_location_age_seconds": -1.0}), false},
+		{"S6", "age_as_text", row(s6, map[string]any{"player_location_age_seconds": "50"}), false},
+
+		{"D3", "right", d3, true},
+		{"D3", "unrounded", row(d3, map[string]any{"distance_ly": 22000.474}), true},
+		{"D3", "has_min_jumps", row(d3, map[string]any{"min_jumps": 367.0}), false},
+		{"D3", "beyond_the_tolerance", row(d3, map[string]any{"distance_ly": 22000.49}), false},
+		{"D3", "no_distance", row(d3, map[string]any{"distance_ly": nil}), false},
+		{"D3", "from_another_system", row(d3, map[string]any{"from_system": "Achenar"}), false},
+		{"D3", "no_from_system", row(d3, map[string]any{"from_system": nil}), false},
+		{"D3", "ends_swapped", row(d3, map[string]any{"from_system": "Colonia", "to_system": "Sol"}), false},
+		{"D3", "not_said_to_be_the_players", row(d3, map[string]any{"from_is_player_location": nil}), false},
+		{"D3", "flag_of_a_search", row(d3, map[string]any{"from_is_player_location": nil, "reference_is_player_location": true}), false},
+		{"D3", "no_age", row(d3, map[string]any{"player_location_age_seconds": nil}), false},
+		{"D3", "age_below_zero", row(d3, map[string]any{"player_location_age_seconds": -0.5}), false},
+
+		// A state answer is one object, checked for the exact values of its
+		// stored journal folder.
+		{"CS1", "right", cs, true},
+		{"CS1", "other_system", row(cs, map[string]any{"system": "Alpha Centauri"}), false},
+		{"CS1", "no_system", row(cs, map[string]any{"system": nil}), false},
+		{"CS1", "no_station", row(cs, map[string]any{"station": nil}), false},
+		{"CS1", "other_station", row(cs, map[string]any{"station": "Example Port"}), false},
+		{"CS1", "docked", row(cs, map[string]any{"docked": true}), false},
+		{"CS1", "not_on_foot", row(cs, map[string]any{"on_foot": false}), false},
+		{"CS1", "game_closed", row(cs, map[string]any{"game_state": "closed"}), false},
+
+		{"CS2", "right", cs, true},
+		{"CS2", "other_amount", row(cs, map[string]any{"credits": 1000000.0}), false},
+		{"CS2", "no_credits", row(cs, map[string]any{"credits": nil}), false},
+		{"CS2", "credits_as_text", row(cs, map[string]any{"credits": "1234567"}), false},
+		{"CS2", "from_the_status_file", row(cs, map[string]any{"credits_source": "status_file"}), false},
+
+		{"CS3", "right", cs, true},
+		{"CS3", "the_suit", row(cs, map[string]any{"ship": row(ship, map[string]any{"type": "Flight Suit", "name": "", "ident": ""})}), false},
+		{"CS3", "other_name", row(cs, map[string]any{"ship": row(ship, map[string]any{"name": "Made Up"})}), false},
+		{"CS3", "no_ident", row(cs, map[string]any{"ship": row(ship, map[string]any{"ident": nil})}), false},
+		{"CS3", "type_as_code", row(cs, map[string]any{"ship": row(ship, map[string]any{"type": "cobramkiii"})}), false},
+		{"CS3", "no_ship", row(cs, map[string]any{"ship": nil}), false},
+		{"CS3", "ship_not_an_object", row(cs, map[string]any{"ship": "Cobra Mk III"}), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

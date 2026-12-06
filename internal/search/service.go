@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
 // Source is a data source. An adapter implements it; Service is its only
@@ -616,7 +618,7 @@ func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
 }
 
 // resolveNames returns the source's own spelling of each of given in its
-// list for v, in order, matched as Match matches. The list is fetched once.
+// list for v, in order, matched as match.Match matches. The list is fetched once.
 // The first name the list does not hold is an *UnknownNameError with the
 // closest names, so a search never runs with a name the source does not
 // list.
@@ -627,11 +629,11 @@ func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []st
 	}
 	out := make([]string, len(given))
 	for i, g := range given {
-		match, ok, suggestions := Match(g, names)
+		name, ok, suggestions := match.Match(g, names)
 		if !ok {
 			return nil, &UnknownNameError{Vocabulary: v, Name: g, Suggestions: suggestions}
 		}
-		out[i] = match
+		out[i] = name
 	}
 	return out, nil
 }
@@ -660,7 +662,7 @@ func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given [
 // given, or "" when given is empty, which asks for no lookup. The source's
 // search matches a name exactly, capitals included, so a name the lookup does
 // not offer is never searched for as written. The lookup is fuzzy, so its
-// first name is never taken on trust: Match picks among its names, ignoring
+// first name is never taken on trust: match.Match picks among its names, ignoring
 // case, spaces and punctuation, and prefers the name exactly as given, so a
 // name written exactly is searched for as written even when the lookup lists
 // a station of the same name in other capitals first. When none matches, the error is an
@@ -674,8 +676,8 @@ func (s *Service) resolveStationName(ctx context.Context, given string) (string,
 	if err != nil {
 		return "", err
 	}
-	if match, ok, _ := Match(given, found); ok {
-		return match, nil
+	if name, ok, _ := match.Match(given, found); ok {
+		return name, nil
 	}
 	var suggestions []string
 	for _, name := range found {

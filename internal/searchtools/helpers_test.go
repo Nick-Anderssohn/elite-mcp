@@ -167,14 +167,26 @@ var fixedNow = time.Date(3311, time.March, 14, 12, 0, 0, 0, time.UTC)
 
 // connect registers the search tools over svc on a protected server, as the
 // app does, and returns a client session on the newest path and the log.
+// The server is given no way to read the player's system.
 func connect(t *testing.T, svc searchtools.Searcher, now time.Time) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
+	return connectWithPlayer(t, svc, now, nil)
+}
+
+// journalDirFlag is the flag name the tests hand Register, as config
+// exports it: without its dashes.
+const journalDirFlag = "journal-dir"
+
+// connectWithPlayer is connect with player as the function that gives the
+// player's system.
+func connectWithPlayer(t *testing.T, svc searchtools.Searcher, now time.Time, player searchtools.PlayerSystem) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
 	logs := &mcptest.LogBuffer{}
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
 	toolkit.Protect(s, toolkit.Options{Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))})
-	if err := searchtools.Register(s, svc, func() time.Time { return now }); err != nil {
+	if err := searchtools.Register(s, svc, func() time.Time { return now }, player, journalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	return mcptest.Connect(t, s, mcptest.Newest), logs
@@ -249,6 +261,19 @@ func viewOf(t *testing.T, schema any) schemaView {
 		t.Fatalf("decode schema: %v\n%s", err, b)
 	}
 	return v
+}
+
+// asJSONInto encodes v, such as a schema a client holds, and decodes it into
+// out.
+func asJSONInto(t *testing.T, v, out any) {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("encoding %T: %v", v, err)
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		t.Fatalf("decoding into %T: %v", out, err)
+	}
 }
 
 // sentenceStarting returns the sentence of the description d that starts

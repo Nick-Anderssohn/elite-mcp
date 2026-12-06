@@ -1,0 +1,26 @@
+{
+  "age_seconds": 1200,
+  "as_of": "2026-12-06T21:40:00Z",
+  "bounties": [
+    {
+      "estimated_cr": 5000,
+      "faction": "Sol Workers' Party"
+    }
+  ],
+  "combat_bonds": [
+    {
+      "estimated_cr": 20000,
+      "faction": "Sol Constitution Party"
+    }
+  ],
+  "counts_from": "2026-12-06T21:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "estimated_bounties_cr": 5000,
+  "estimated_combat_bonds_cr": 20000,
+  "estimated_total_cr": 25000,
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "warnings": []
+}

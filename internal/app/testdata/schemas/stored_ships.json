@@ -1,0 +1,280 @@
+{
+  "name": "stored_ships",
+  "description": "Lists the ships the player has in storage in Elite Dangerous, and where each is: its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, and what a transfer of it costs and how long it takes. It also gives, in flying, the ship the player flies, which is never in the list. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ships' names and idents, which the player chose, so they leave the PC with the answer. The game writes its list of stored ships only when the player opens a shipyard, so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a ship stored since the list, or in transit, has neither. A station is named only when the journal has named it; otherwise only its system is given, with a warning. ships is one page of the stored ships, limit at a time; total, page and next_page page through them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 50,
+        "description": "Most ships on one page.",
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of ships, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "changes_since_list": {
+        "description": "How many journal lines written after the list change what is stored; the answer applies each.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "flying": {
+        "additionalProperties": false,
+        "description": "The ship the player flies, which is in no list of stored ships.",
+        "properties": {
+          "id": {
+            "description": "The game's id of the ship among the player's ships. Absent when not known.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "ident": {
+            "description": "The ident the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The name the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+            "type": "string"
+          },
+          "type_code": {
+            "description": "The game's code of the ship's type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "type_code"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "list_as_of": {
+        "description": "When the game last wrote its list of stored ships, at a shipyard, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more ships.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "ships": {
+        "description": "One page of the stored ships: those at a station first, by system, station and type; then those in transit. Empty when there are none, or when they are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "arrives_at": {
+              "description": "When it arrives, in UTC, RFC 3339. Present only in transit, when the journal line that sent for it was read.",
+              "type": "string"
+            },
+            "hot": {
+              "description": "Whether the ship is wanted, as the game's list gave it. Absent for a ship stored since the list.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "id": {
+              "description": "The game's id of the ship among the player's ships.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ident": {
+              "description": "The ident the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none.",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "in_transit": {
+              "description": "True while it is on its way to a station.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The name the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none.",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "station": {
+              "description": "The station it is stored at, or, in transit, the one it is going to. Absent when no journal line read names that station; a warning then says so, and system alone is given.",
+              "type": "string"
+            },
+            "system": {
+              "description": "The star system it is stored in, or, in transit, the one it is going to. Absent in transit when where it is going is not known.",
+              "type": "string"
+            },
+            "transfer_cost_cr": {
+              "description": "What the game quoted, in credits, for a transfer to the station in transfers_quoted_to. Absent for one stored since the list, and for one in transit.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "transfer_time_s": {
+              "description": "How long the game quoted, in seconds, for a transfer to the station in transfers_quoted_to. Absent with transfer_cost_cr.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "type": {
+              "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+              "type": "string"
+            },
+            "type_code": {
+              "description": "The game's code of the ship's type.",
+              "type": "string"
+            },
+            "value_cr": {
+              "description": "The ship's value in credits, as the game's list gave it. Absent for a ship stored since the list.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "in_transit"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many ships are stored, on every page. Absent when they are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "transfers_quoted_to": {
+        "additionalProperties": false,
+        "description": "Where the game wrote the list: every transfer cost and time in the answer is for a transfer to this station, not to where the player is now.",
+        "properties": {
+          "station": {
+            "description": "The station where the game last wrote the list.",
+            "type": "string"
+          },
+          "system": {
+            "description": "The star system where the game last wrote the list.",
+            "type": "string"
+          }
+        },
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "ships",
+      "page",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

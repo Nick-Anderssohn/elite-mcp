@@ -2,6 +2,7 @@ package searchtools
 
 import (
 	"context"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
@@ -12,20 +13,22 @@ import (
 const systemDistanceName = "system_distance"
 
 // systemDistanceDescription is what the model reads to decide when and how
-// to call the tool. What the tool does comes first; it ends with one example
-// call. It says what min_jumps counts and both ways a real route can differ
-// from it, so the model never reads it as a bound it is not.
-const systemDistanceDescription = "Measures the straight-line distance between two named Elite Dangerous star systems, in light years, " +
+// to call the tool. What the tool does comes first; it ends with two example
+// calls, the second from the system the player is in. It says what
+// min_jumps counts and both ways a real route can differ from it, so the
+// model never reads it as a bound it is not.
+const systemDistanceDescription = "Measures the straight-line distance in light years between two Elite Dangerous star systems, " +
+	"the first of which may be left out for the system the player is in, " +
 	"and, when jump_range_ly is given, min_jumps: the least number of jumps that distance takes. " +
 	"min_jumps counts jumps in a straight line, none longer than jump_range_ly. " +
 	"A real route goes from star to star, so it can need more jumps; the game's galaxy map plots the real route. " +
 	"A boost from a neutron star or a white dwarf makes a jump longer than the range, so a boosted route can need fewer. " +
 	"This is not a route planner: it does not choose stars to jump between, and it knows nothing of fuel. " +
-	"Both systems must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	fromSystemSentence +
 	"It measures between systems: for a station, name the system it is in. " +
 	"The systems' coordinates come from " + sourceName + ".\n" +
-	`Example: {"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 60}`
+	`Example: {"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 60}` + "\n" +
+	`Example: {"to_system": "Colonia"}`
 
 // distanceDataSource is the data_source property of a distance. Unlike a
 // search's, it does not warn that the data can be old: a system's
@@ -34,14 +37,15 @@ const distanceDataSource = sourceName + " (spansh.co.uk), which gives each syste
 
 // systemDistanceInput is the tool's arguments.
 type systemDistanceInput struct {
-	FromSystem  string  `json:"from_system" jsonschema:"A star system, by its exact name, for example Sol."`
+	FromSystem  string  `json:"from_system,omitempty" jsonschema:"A star system, by its exact name, for example Sol. Left out, the distance is measured from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh."`
 	ToSystem    string  `json:"to_system" jsonschema:"The other star system, by its exact name."`
 	JumpRangeLY float64 `json:"jump_range_ly,omitempty" jsonschema:"The range of one jump of the ship, in light years. When given, the answer includes min_jumps."`
 }
 
 // systemDistanceOutput is the tool's answer.
 type systemDistanceOutput struct {
-	FromSystem string  `json:"from_system" jsonschema:"The canonical name of the system the distance is measured from."`
+	FromSystem string `json:"from_system" jsonschema:"The canonical name of the system the distance is measured from."`
+	fromPlayerLocation
 	ToSystem   string  `json:"to_system" jsonschema:"The canonical name of the system the distance is measured to."`
 	DistanceLY float64 `json:"distance_ly" jsonschema:"The straight-line distance between the two systems, in light years."`
 	// MinJumps is a pointer so that a count of 0, for the same system named
@@ -72,13 +76,20 @@ func systemDistanceDef() toolkit.Def {
 	}
 }
 
-func addSystemDistance(s *mcp.Server, svc Searcher) error {
+func addSystemDistance(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, systemDistanceDef(), func(ctx context.Context, in systemDistanceInput) (systemDistanceOutput, error) {
+		fromName, from, err := st.resolve(ctx, in.FromSystem, fromArg)
+		if err != nil {
+			return systemDistanceOutput{}, err
+		}
+		in.FromSystem = fromName
 		d, err := svc.Distance(ctx, distanceQuery(in))
 		if err != nil {
-			return systemDistanceOutput{}, toolError(err, distanceQueryFields)
+			return systemDistanceOutput{}, from.toolError(err, distanceQueryFields)
 		}
-		return distanceOutput(d), nil
+		out := distanceOutput(d)
+		out.fromPlayerLocation = from.from(now())
+		return out, nil
 	})
 }
 

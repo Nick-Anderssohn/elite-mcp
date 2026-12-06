@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
+	"strings"
 )
 
 // rowRule reports what is wrong with one row, or nil.
@@ -93,6 +95,26 @@ func resultLacks(field string) func(map[string]any) error {
 	return resultPasses(fieldAbsent(field))
 }
 
+// resultHas returns a Check that requires the result's own field to be an
+// object that passes every one of tests, as the ship of an answer must have
+// the right name, ident and type.
+func resultHas(field string, tests ...entryTest) func(map[string]any) error {
+	return func(result map[string]any) error {
+		raw, ok := result[field]
+		if !ok {
+			return fmt.Errorf("the result has no %s", field)
+		}
+		obj, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("the result's %s is %T, want an object", field, raw)
+		}
+		if err := passes(obj, tests); err != nil {
+			return fmt.Errorf("the result's %s: %w", field, err)
+		}
+		return nil
+	}
+}
+
 // resultPasses returns a Check that applies rule to the result's own fields,
 // outside any rows, as if the result were one row.
 func resultPasses(rule rowRule) func(map[string]any) error {
@@ -172,6 +194,21 @@ func fieldIs(field string, want any) rowRule {
 	}
 }
 
+// fieldIsText requires the row's field to be a text equal to want, without
+// regard to capitals.
+func fieldIsText(field, want string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want %q", field, want)
+		}
+		if s, ok := raw.(string); !ok || !strings.EqualFold(s, want) {
+			return fmt.Errorf("%s is %v, want %q in any capitals", field, raw, want)
+		}
+		return nil
+	}
+}
+
 // fieldIsOneOf requires the row's field to equal one of wants, as a body's
 // volcanism must be one of the strengths asked for.
 func fieldIsOneOf(field string, wants ...any) rowRule {
@@ -232,6 +269,20 @@ func fieldAbsent(field string) rowRule {
 	return func(row map[string]any) error {
 		if got, ok := row[field]; ok {
 			return fmt.Errorf("has %s %v, want none", field, got)
+		}
+		return nil
+	}
+}
+
+// fieldHasText requires the row's field to be a text that is not empty.
+func fieldHasText(field string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s", field)
+		}
+		if s, ok := raw.(string); !ok || s == "" {
+			return fmt.Errorf("%s is %v, want a text that is not empty", field, raw)
 		}
 		return nil
 	}
@@ -389,4 +440,203 @@ func number(row map[string]any, field string) (float64, error) {
 		return 0, fmt.Errorf("%s is %T, want a number", field, raw)
 	}
 	return v, nil
+}
+
+// rowFieldsAre returns a Check that requires the result's list of rows under
+// key to hold exactly as many rows as want, each with its field equal to
+// the value of want at its place: the rows a state scenario's folder gives,
+// in order.
+func rowFieldsAre(key, field string, want ...any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		got := make([]any, len(rows))
+		same := len(rows) == len(want)
+		for i, row := range rows {
+			got[i] = row[field]
+			same = same && reflect.DeepEqual(got[i], want[i])
+		}
+		if !same {
+			return fmt.Errorf("the %s of the result's %s are %v, want %v", field, key, got, want)
+		}
+		return nil
+	}
+}
+
+// rowCount returns a Check that requires the result's list of rows under
+// key to hold exactly n rows, whatever they are.
+func rowCount(key string, n int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) != n {
+			return fmt.Errorf("the result's %s has %d rows, want %d", key, len(rows), n)
+		}
+		return nil
+	}
+}
+
+// resultGives returns a Check that requires the result to have a field of
+// that name, whatever its value, as a time the clock moves.
+func resultGives(field string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		if _, ok := result[field]; !ok {
+			return fmt.Errorf("the result has no %s", field)
+		}
+		return nil
+	}
+}
+
+// listNotEmpty requires the row's list field to hold at least one entry.
+func listNotEmpty(field string) rowRule {
+	return func(row map[string]any) error {
+		list, ok := row[field].([]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want a list", field, row[field])
+		}
+		if len(list) == 0 {
+			return fmt.Errorf("%s is empty", field)
+		}
+		return nil
+	}
+}
+
+// above requires the row's numeric field to be more than limit.
+func above(field string, limit float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		if !(v > limit) {
+			return fmt.Errorf("%s is %v, not above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// someRowOf returns a Check that requires at least one row of the result's
+// list of rows under key to pass every rule.
+func someRowOf(key string, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		var why []error
+		for _, row := range rows {
+			err := passes(row, asEntryTests(rules))
+			if err == nil {
+				return nil
+			}
+			why = append(why, err)
+		}
+		return fmt.Errorf("no row of the result's %s passes: %w", key, errors.Join(why...))
+	}
+}
+
+// asEntryTests turns row rules into entry tests, which have the same form.
+func asEntryTests(rules []rowRule) []entryTest {
+	out := make([]entryTest, len(rules))
+	for i, r := range rules {
+		out[i] = entryTest(r)
+	}
+	return out
+}
+
+// objectFieldsAre requires the row's field to be an object that has every
+// field of want, each with the same value, as an entry's starts_at.
+func objectFieldsAre(field string, want map[string]any) rowRule {
+	return func(row map[string]any) error {
+		obj, ok := row[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want an object", field, row[field])
+		}
+		if err := fieldsAre(want)(obj); err != nil {
+			return fmt.Errorf("%s: %w", field, err)
+		}
+		return nil
+	}
+}
+
+// listFieldsAre requires the row's list field to hold exactly as many
+// objects as want, each with its field equal to the value of want at its
+// place, as the rolls of an entry's grades.
+func listFieldsAre(list, field string, want ...any) rowRule {
+	return func(row map[string]any) error {
+		rows, err := rowsUnder(row, list)
+		if err != nil {
+			return err
+		}
+		got := make([]any, len(rows))
+		same := len(rows) == len(want)
+		for i, r := range rows {
+			got[i] = r[field]
+			same = same && reflect.DeepEqual(got[i], want[i])
+		}
+		if !same {
+			return fmt.Errorf("the %s of %s are %v, want %v", field, list, got, want)
+		}
+		return nil
+	}
+}
+
+// firstRowOf returns a Check that requires the result's list of rows under
+// key to have a first row, and that row to pass every rule: the best option
+// of a trade.
+func firstRowOf(key string, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return fmt.Errorf("the result's %s is empty", key)
+		}
+		if err := passes(rows[0], asEntryTests(rules)); err != nil {
+			return fmt.Errorf("the first row of the result's %s: %w", key, err)
+		}
+		return nil
+	}
+}
+
+// objectFieldIsNoneOf requires the row's field, when it is an object, to have
+// a key whose value is none of unwanted, as no option of a trade may pay with
+// a material that cannot pay.
+func objectFieldIsNoneOf(field, key string, unwanted ...any) rowRule {
+	return func(row map[string]any) error {
+		obj, ok := row[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want an object", field, row[field])
+		}
+		if got, ok := obj[key]; !ok || slices.Contains(unwanted, got) {
+			return fmt.Errorf("%s.%s is %v, want one not of %v", field, key, got, unwanted)
+		}
+		return nil
+	}
+}
+
+// shortfallIsNeedLessHeld requires a row of a plan's materials to have a
+// shortfall of its need less what is held, or 0 when that is below 0.
+func shortfallIsNeedLessHeld(row map[string]any) error {
+	need, err := number(row, "need")
+	if err != nil {
+		return err
+	}
+	held, err := number(row, "held")
+	if err != nil {
+		return err
+	}
+	short, err := number(row, "shortfall")
+	if err != nil {
+		return err
+	}
+	if want := math.Max(need-held, 0); short != want {
+		return fmt.Errorf("shortfall is %v, want %v less %v: %v", short, need, held, want)
+	}
+	return nil
 }

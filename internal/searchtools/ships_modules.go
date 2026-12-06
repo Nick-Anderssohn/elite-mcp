@@ -32,8 +32,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
 	referenceSystemOnlySentence +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Deciat", "modules": [{"name": "Frame Shift Drive", "class": 5, "rating": "A"}]}`
 
@@ -72,8 +71,9 @@ type moduleArg struct {
 
 // findShipsAndModulesOutput is the tool's answer.
 type findShipsAndModulesOutput struct {
-	ReferenceSystem string            `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Stations        []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
 	pageInfo
 }
 
@@ -140,16 +140,29 @@ func findShipsAndModulesDef() toolkit.Def {
 	}
 }
 
-func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findShipsAndModulesDef(), func(ctx context.Context, in findShipsAndModulesInput) (findShipsAndModulesOutput, error) {
+		// Checked first: a call with nothing to search for reads nothing,
+		// not even the player's system.
 		if len(in.Ships) == 0 && len(in.Modules) == 0 {
 			return findShipsAndModulesOutput{}, toolkit.UserError(neitherShipsNorModules)
 		}
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findShipsAndModulesOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Stations(ctx, shipsModulesQuery(in))
 		if err != nil {
-			return findShipsAndModulesOutput{}, toolError(err, shipsModulesQueryFields)
+			return findShipsAndModulesOutput{}, from.toolError(err, shipsModulesQueryFields)
 		}
-		return shipsModulesOutput(in, p, now())
+		at := now()
+		out, err := shipsModulesOutput(in, p, at)
+		if err != nil {
+			return findShipsAndModulesOutput{}, from.toolError(err, shipsModulesQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

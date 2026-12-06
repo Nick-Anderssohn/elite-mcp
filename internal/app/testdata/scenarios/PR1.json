@@ -1,0 +1,47 @@
+{
+  "age_seconds": 60,
+  "as_of": "2026-12-04T20:05:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "destination": {
+    "jump_ly": 8,
+    "scoopable": false,
+    "star_class": "DA",
+    "star_kind": "white_dwarf",
+    "system": "Dwarf Example"
+  },
+  "distance_left_ly": 30,
+  "game_state": "open",
+  "has_route": true,
+  "jumps_left": 3,
+  "login_in_progress": false,
+  "not_known": [],
+  "on_route": true,
+  "page": 0,
+  "plotted_at": "2026-12-04T20:01:00Z",
+  "scoopable_stops_left": 1,
+  "stops": [
+    {
+      "jump_ly": 12,
+      "scoopable": true,
+      "star_class": "M",
+      "star_kind": "m",
+      "system": "Red Example"
+    },
+    {
+      "jump_ly": 10,
+      "scoopable": false,
+      "star_class": "N",
+      "star_kind": "neutron_star",
+      "system": "Neutron Example"
+    },
+    {
+      "jump_ly": 8,
+      "scoopable": false,
+      "star_class": "DA",
+      "star_kind": "white_dwarf",
+      "system": "Dwarf Example"
+    }
+  ],
+  "stops_total": 3,
+  "warnings": []
+}

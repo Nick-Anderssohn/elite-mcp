@@ -1,0 +1,288 @@
+{
+  "name": "stored_modules",
+  "description": "Lists the modules the player has in storage in Elite Dangerous, and where each is: each module by its English name, class and rating, with the game's code beside it; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer of it costs and how long it takes; and its engineering: the blueprint, the grade and how far through it the module is, and the experimental effect. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The game writes its list of stored modules only when the player opens outfitting, so the list is as old as the player's last visit to outfitting, with every later store, retrieval, purchase, sale and fetch applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a module stored since the list, or in transit, has neither. A station is named only when the journal has named it; otherwise only its system is given, with a warning. The modified values of a stored module are not shown: the game's list does not hold them. blueprint is the journal's own name for a blueprint, such as FSD_LongRange; blueprint_name is its English name on that kind of module, such as Increased FSD Range, from a table bundled with the server. experimental_effect is the effect's name; the game's list states no effect, so not_known says which engineered modules' effects are not known. engineering_not_known is true for a module stored out of a slot whose engineering the server did not know; its engineering is then left out. module keeps the modules of one name, such as Frame Shift Drive, or of one kind, such as frame shift drive or pulse laser, matched loosely; class keeps those of one class, 0 to 8, and rating those of one rating letter, A to I; a module the server's tables do not know passes none of the three. stored_total counts every stored module; modules is one page of those the filters keep, limit at a time; total, page and next_page page through them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"module\": \"frame shift drive\", \"class\": 5, \"rating\": \"A\"}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "class": {
+        "description": "Only the modules of this class: the number of their size, 0 for a utility. Any class when absent.",
+        "maximum": 8,
+        "minimum": 0,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "limit": {
+        "default": 50,
+        "description": "Most modules on one page.",
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "module": {
+        "description": "Only the modules of this name (Frame Shift Drive) or this kind (pulse laser), matched loosely. Any module when absent.",
+        "type": "string"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of modules, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "rating": {
+        "description": "Only the modules of this rating letter, A being the best. Any rating when absent.",
+        "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "changes_since_list": {
+        "description": "How many journal lines written after the list change what is stored; the answer applies each.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "list_as_of": {
+        "description": "When the game last wrote its list of stored modules, in outfitting, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "modules": {
+        "description": "One page of the stored modules the filters keep: those at a station first, by system, station and name; then those in transit. Empty when none passes, or when they are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "arrives_at": {
+              "description": "When it arrives, in UTC, RFC 3339. Present only in transit, when the journal line that sent for it was read.",
+              "type": "string"
+            },
+            "blueprint": {
+              "description": "The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering, or its engineering is not known.",
+              "type": "string"
+            },
+            "blueprint_name": {
+              "description": "The blueprint's English name on this kind of module, such as Increased FSD Range, from the server's blueprints table. Absent with blueprint, and when the table does not know the blueprint; a warning then says so.",
+              "type": "string"
+            },
+            "class": {
+              "description": "The module's class: the number of its size, such as 5 for a size 5 frame shift drive; 1 to 4 for a small to huge weapon, and 0 for a utility. Absent when its code does not tell it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "code": {
+              "description": "The game's code of the module, in lower case.",
+              "type": "string"
+            },
+            "engineering_not_known": {
+              "description": "True when the module's engineering is not known: it was stored out of a slot whose engineering the server did not know. Its blueprint, grade and effect are then left out, and the game's next list of stored modules gives them.",
+              "type": "boolean"
+            },
+            "experimental_effect": {
+              "description": "The name of the experimental effect on the module. Absent when it has none, and when it is not known, which not_known then says.",
+              "type": "string"
+            },
+            "grade": {
+              "description": "The blueprint's grade, 1 to 5.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "grade_progress_percent": {
+              "description": "How far through its grade the module is, 0 to 100.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "hot": {
+              "description": "Whether the module is hot: taken from a ship while the player was wanted.",
+              "type": "boolean"
+            },
+            "in_transit": {
+              "description": "True while it is on its way to a station.",
+              "type": "boolean"
+            },
+            "mount": {
+              "description": "How a weapon is mounted: fixed, gimballed or turreted. Absent for a module that has no mount.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The module's English name. Absent when the server's tables do not know its code, which is then the only name it has.",
+              "type": "string"
+            },
+            "rating": {
+              "description": "The module's rating letter. Absent when its code does not tell it, as for most weapons.",
+              "type": "string"
+            },
+            "station": {
+              "description": "The station it is stored at, or, in transit, the one it is going to. Absent when no journal line read names that station; a warning then says so, and system alone is given.",
+              "type": "string"
+            },
+            "system": {
+              "description": "The star system it is stored in, or, in transit, the one it is going to. Absent in transit when where it is going is not known.",
+              "type": "string"
+            },
+            "transfer_cost_cr": {
+              "description": "What the game quoted, in credits, for a transfer to the station in transfers_quoted_to. Absent for one stored since the list, and for one in transit.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "transfer_time_s": {
+              "description": "How long the game quoted, in seconds, for a transfer to the station in transfers_quoted_to. Absent with transfer_cost_cr.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "in_transit",
+            "hot",
+            "engineering_not_known"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more modules.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "stored_total": {
+        "description": "How many modules are stored, whatever the filters. Absent when they are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "total": {
+        "description": "How many stored modules the filters keep, on every page. Absent when they are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "transfers_quoted_to": {
+        "additionalProperties": false,
+        "description": "Where the game wrote the list: every transfer cost and time in the answer is for a transfer to this station, not to where the player is now.",
+        "properties": {
+          "station": {
+            "description": "The station where the game last wrote the list.",
+            "type": "string"
+          },
+          "system": {
+            "description": "The star system where the game last wrote the list.",
+            "type": "string"
+          }
+        },
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "modules",
+      "page",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

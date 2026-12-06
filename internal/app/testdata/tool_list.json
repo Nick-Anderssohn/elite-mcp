@@ -1,9 +1,22 @@
 [
+  "commander_ranks",
+  "commander_status",
+  "engineering_plan",
+  "engineers",
   "find_bodies",
   "find_commodity_markets",
   "find_ships_and_modules",
   "find_stars",
   "find_stations",
   "find_systems",
-  "system_distance"
+  "material_trade",
+  "materials",
+  "missions",
+  "plotted_route",
+  "ship_cargo",
+  "ship_loadout",
+  "stored_modules",
+  "stored_ships",
+  "system_distance",
+  "unclaimed_vouchers"
 ]

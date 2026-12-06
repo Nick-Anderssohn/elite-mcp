@@ -1,0 +1,53 @@
+{
+  "age_seconds": 284,
+  "as_of": "2026-12-06T18:00:16Z",
+  "changes_since_list": 0,
+  "count_asked": 10,
+  "count_planned": 10,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "holdings_as_of": "2026-12-06T18:00:05Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "options": [
+    {
+      "batch_pay": 6,
+      "batch_receive": 1,
+      "gives_whole_count": true,
+      "held": 60,
+      "left_after": 0,
+      "pay": {
+        "grade": 4,
+        "name": "Eccentric Hyperspace Trajectories",
+        "symbol": "hyperspacetrajectories"
+      },
+      "pay_count": 60,
+      "receive_count": 10
+    },
+    {
+      "batch_pay": 6,
+      "batch_receive": 1,
+      "gives_whole_count": false,
+      "held": 30,
+      "left_after": 0,
+      "pay": {
+        "grade": 5,
+        "name": "Adaptive Encryptors Capture",
+        "symbol": "adaptiveencryptors"
+      },
+      "pay_count": 30,
+      "receive_count": 5
+    }
+  ],
+  "target": {
+    "cap": 100,
+    "category": "encoded",
+    "grade": 5,
+    "held": 0,
+    "name": "Datamined Wake Exceptions",
+    "room": 100,
+    "symbol": "dataminedwake"
+  },
+  "trader_kind": "encoded",
+  "warnings": []
+}

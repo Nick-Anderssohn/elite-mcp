@@ -1,0 +1,186 @@
+package commander
+
+import (
+	"slices"
+	"time"
+)
+
+// LookBack is how far back the walk reaches: a file whose name time is more
+// than LookBack before the newest file's name time ends the walk and is not
+// used. It is the one cap on the walk.
+const LookBack = 180 * 24 * time.Hour
+
+// Need is one thing a question needs found before its answer can be given:
+// a name, and a pure function that says whether it has been found. It is
+// given the State built from the batches held, so which events belong to
+// the current commander is decided by State alone, and the batches
+// themselves, oldest first. While a need of a question is not met the
+// Tracker walks back one file.
+//
+// Later cycles add needs, each with its own test. They do not change the
+// walk. A question that shows the ship, its loadout or the place uses those
+// needs beside its own: after a login on foot or in the SRV they are found
+// only by the walk back.
+type Need struct {
+	Name  string
+	Found func(s *State, held []Batch) bool
+}
+
+// The needs of the questions.
+var (
+	// needLogin is met when a Login is held. A file that is a continued
+	// part and holds none is never the stopping point: the commander of its
+	// events is in the part before, so the walk goes on to it.
+	needLogin = Need{Name: "a login", Found: func(s *State, held []Batch) bool {
+		if _, ok := s.Commander(); !ok {
+			return false
+		}
+		oldest := held[0].File
+		return oldest.Part <= 1 || holdsLogin(held, oldest)
+	}}
+
+	// needPlace is met when the current commander's place is known: an
+	// event that places the player in a system is held for them.
+	needPlace = Need{Name: "a place", Found: func(s *State, _ []Batch) bool {
+		return s.Place().Known == KnownYes
+	}}
+
+	// needShip is met when the current commander's ship is known: an event
+	// that names a ship, not a suit, an SRV, a taxi or a fighter, is held
+	// for them.
+	needShip = Need{Name: "the ship", Found: func(s *State, _ []Batch) bool {
+		return s.Ship().Known == KnownYes
+	}}
+
+	// needLoadout is met when a loadout line of the current ship is held for
+	// the current commander: a ShipSeen of the current ship's id.
+	needLoadout = Need{Name: "the loadout of the current ship", Found: func(s *State, _ []Batch) bool {
+		return s.currentHeld() != nil
+	}}
+
+	// needMissionList is met when a login's mission list is held for the
+	// current commander.
+	needMissionList = Need{Name: "the mission list", Found: func(s *State, _ []Batch) bool {
+		return s.missionsListed()
+	}}
+
+	// needAcceptances is met when every mission the current commander's last
+	// list named as active or complete, and that is still held, has its
+	// acceptance held: a mission's details are written only when it is
+	// accepted, which can be in an older file. A mission the list named as
+	// failed is not looked for. When the walk ends with this need unmet, each
+	// mission still lacking its acceptance is a stub.
+	needAcceptances = Need{Name: "the acceptance of each listed mission", Found: func(s *State, _ []Batch) bool {
+		return s.acceptancesHeld()
+	}}
+
+	// needVouchersSinceDeath is met when a death of the current commander is
+	// held: a death clears every voucher, so the ledger needs nothing older.
+	// With no death in reach it is never met, and the walk goes on to the
+	// look-back cap or the oldest file, so that the ledger counts from the
+	// same point whatever was asked before.
+	needVouchersSinceDeath = Need{Name: "the vouchers since the last death", Found: func(s *State, _ []Batch) bool {
+		return s.diedHeld()
+	}}
+
+	// needStoredModuleList is met when a list of stored modules is held for
+	// the current commander. The game writes one only when the player opens
+	// outfitting, never at a login.
+	needStoredModuleList = Need{Name: "the last list of stored modules", Found: func(s *State, _ []Batch) bool {
+		return s.storedModulesListed()
+	}}
+
+	// needStoredShipList is met when a list of stored ships is held for the
+	// current commander. The game writes one only when the player opens a
+	// shipyard, never at a login.
+	needStoredShipList = Need{Name: "the last list of stored ships", Found: func(s *State, _ []Batch) bool {
+		return s.storedShipsListed()
+	}}
+)
+
+// The needs of each question.
+var (
+	placeNeeds   = []Need{needLogin, needPlace}
+	statusNeeds  = []Need{needLogin, needPlace, needShip}
+	loadoutNeeds = []Need{needLogin, needShip, needLoadout}
+	routeNeeds   = []Need{needLogin, needPlace}
+	// materialsNeeds is a login alone: the game writes the full list of
+	// materials at every login.
+	materialsNeeds = []Need{needLogin}
+	// engineersNeeds is a login alone: the game writes the list of the
+	// player's progress with the engineers at every login.
+	engineersNeeds = []Need{needLogin}
+	// ranksNeeds is a login alone: the game writes the ranks and their
+	// progress at every login.
+	ranksNeeds = []Need{needLogin}
+	// missionsNeeds are the login's mission list and the acceptance of each
+	// mission it names as open.
+	missionsNeeds = []Need{needLogin, needMissionList, needAcceptances}
+	// vouchersNeeds are the vouchers since the last death: the game writes no
+	// list of them, so the ledger is built from every award and redemption
+	// since.
+	vouchersNeeds = []Need{needLogin, needVouchersSinceDeath}
+	// cargoNeeds holds the loadout of the current ship: the hold's size is
+	// on the loadout line, which after a login on foot is in an older file.
+	cargoNeeds = []Need{needLogin, needShip, needLoadout}
+	// storedModulesNeeds are a login and the last list of stored modules,
+	// which the walk back looks for in older files.
+	storedModulesNeeds = []Need{needLogin, needStoredModuleList}
+	// storedShipsNeeds are a login, the last list of stored ships, which the
+	// walk back looks for in older files, and the ship flown, which the
+	// answer shows beside the list: after a login on foot it is in an older
+	// file.
+	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip}
+	// engineeringInputsNeeds are the needs of the three questions it joins,
+	// each once, and no other.
+	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)
+)
+
+// joinNeeds returns every need of the lists, each once by its name, in the
+// order first given.
+func joinNeeds(lists ...[]Need) []Need {
+	var out []Need
+	for _, l := range lists {
+		for _, n := range l {
+			if !slices.ContainsFunc(out, func(m Need) bool { return m.Name == n.Name }) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
+
+// allFound says whether every need is met by s, the State built from the
+// batches held.
+func allFound(needs []Need, s *State, held []Batch) bool {
+	for _, n := range needs {
+		if !n.Found(s, held) {
+			return false
+		}
+	}
+	return true
+}
+
+// holdsLogin says whether the file f holds a Login, outside a Legacy file.
+func holdsLogin(held []Batch, f FileRef) bool {
+	for _, b := range held {
+		if keyOf(b.File) != keyOf(f) || isLegacy(b.Header) {
+			continue
+		}
+		for _, e := range b.Events {
+			if _, ok := e.(Login); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// replay returns the State the batches build, applied oldest first.
+func replay(held []Batch) *State {
+	s := NewState()
+	for _, b := range held {
+		s.ApplyBatch(b)
+	}
+	return s
+}

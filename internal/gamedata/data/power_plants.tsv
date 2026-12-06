@@ -1,0 +1,46 @@
+# The stock power plant table: each plant's capacity in megawatts as it comes
+# from the shipyard. Written by hand from the values coriolis-data and EDSY
+# agree on; nothing is copied. See data/manifest.json.
+code	capacity_mw	alias
+int_powerplant_size2_class1	6.4	int_powerplant_size2_class1_free
+int_powerplant_size2_class2	7.2	
+int_powerplant_size2_class3	8	
+int_powerplant_size2_class4	8.8	
+int_powerplant_size2_class5	9.6	
+int_powerplant_size3_class1	8	
+int_powerplant_size3_class2	9	
+int_powerplant_size3_class3	10	
+int_powerplant_size3_class4	11	
+int_powerplant_size3_class5	12	
+int_powerplant_size4_class1	10.4	
+int_powerplant_size4_class2	11.7	
+int_powerplant_size4_class3	13	
+int_powerplant_size4_class4	14.3	
+int_powerplant_size4_class5	15.6	
+int_powerplant_size5_class1	13.6	
+int_powerplant_size5_class2	15.3	
+int_powerplant_size5_class3	17	
+int_powerplant_size5_class4	18.7	
+int_powerplant_size5_class5	20.4	
+int_powerplant_size6_class1	16.8	
+int_powerplant_size6_class2	18.9	
+int_powerplant_size6_class3	21	
+int_powerplant_size6_class4	23.1	
+int_powerplant_size6_class5	25.2	
+int_powerplant_size7_class1	20	
+int_powerplant_size7_class2	22.5	
+int_powerplant_size7_class3	25	
+int_powerplant_size7_class4	27.5	
+int_powerplant_size7_class5	30	
+int_powerplant_size8_class1	24	
+int_powerplant_size8_class2	27	
+int_powerplant_size8_class3	30	
+int_powerplant_size8_class4	33	
+int_powerplant_size8_class5	36	
+int_guardianpowerplant_size2	12.7	
+int_guardianpowerplant_size3	15.8	
+int_guardianpowerplant_size4	20.6	
+int_guardianpowerplant_size5	26.9	
+int_guardianpowerplant_size6	33.3	
+int_guardianpowerplant_size7	39.6	
+int_guardianpowerplant_size8	47.5	

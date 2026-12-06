@@ -1,27 +1,43 @@
 // Package scenarios holds the owner's questions from
 // docs/acceptance-questions.md as executable scenarios: for each one, the
 // tool call a model would make, what must be true of any correct answer, and
-// the Spansh answers recorded for that call.
+// the data it is asked against: the Spansh answers recorded for that call, a
+// hand-built journal folder, or both.
 //
 // It is test support: only test files import it. The in-process tests in app
 // and the child-process tests in cmd/elite-mcp run the same scenarios
-// against the same recorded sets, so the two levels cannot drift apart, and
-// the live tests run the same calls against the real Spansh. It imports no
-// project package; the test that uses a set hands it to spanshtest.
+// against the same recorded sets and journal folders, so the two levels
+// cannot drift apart, and the live tests run the same calls against the real
+// Spansh or the real journal folder. It imports no project package; the test
+// that uses a set hands it to spanshtest, and the test that uses a journal
+// folder hands it to journaltest.
 package scenarios
 
 import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"math"
+	"strings"
+	"time"
 )
 
 // The properties of an answer that hold its rows.
 const (
-	stationRows = "stations"
-	bodyRows    = "bodies"
-	systemRows  = "systems"
-	starRows    = "stars"
+	stationRows  = "stations"
+	bodyRows     = "bodies"
+	systemRows   = "systems"
+	starRows     = "stars"
+	moduleRows   = "modules"
+	stopRows     = "stops"
+	materialRows = "materials"
+	cargoRows    = "items"
+	engineerRows = "engineers"
+	planRows     = "entries"
+	tradeRows    = "options"
+	missionRows  = "missions"
+	rankRows     = "ranks"
+	shipRows     = "ships"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -33,13 +49,28 @@ var rowsKeys = map[string]string{
 	"find_bodies":            bodyRows,
 	"find_systems":           systemRows,
 	"find_stars":             starRows,
+	"ship_loadout":           moduleRows,
+	"plotted_route":          stopRows,
+	"materials":              materialRows,
+	"ship_cargo":             cargoRows,
+	"engineers":              engineerRows,
+	"engineering_plan":       planRows,
+	"material_trade":         tradeRows,
+	"missions":               missionRows,
+	"commander_ranks":        rankRows,
+	"stored_ships":           shipRows,
+	"stored_modules":         moduleRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
-// figure, not a list. Rows returns nil for each of them. A tool is in this
-// set or in rowsKeys, never in both.
+// figure, or figures and lists of which none is the answer's rows, as
+// unclaimed_vouchers' two lists of bounties and combat bonds beside their
+// sums. Rows returns nil for each of them. A tool is in this set or in
+// rowsKeys, never in both.
 var rowlessTools = map[string]bool{
-	"system_distance": true,
+	"system_distance":    true,
+	"commander_status":   true,
+	"unclaimed_vouchers": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -54,8 +85,49 @@ type Scenario struct {
 	// what is true of any correct answer. A search's check never asserts a
 	// count, a name or a price: those change daily. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
-	// distance between two systems, do not change.
+	// distance between two systems, do not change. A state scenario's check
+	// asserts exact values, because its journal folder is ours, and nothing
+	// that depends on the clock: its golden output, taken on a fixed clock,
+	// holds those.
 	Check func(result map[string]any) error
+	// SetOf names the scenario whose recorded set this one is asked
+	// against, when the two send Spansh the same requests; "" for the
+	// scenario's own set, or none. S6 is asked against S1's set: it is S1's
+	// call from the player's system, which is S1's system. No recording is
+	// copied for it.
+	SetOf string
+	// Journals names the stored journal folder the question is asked
+	// against, testdata/journals/<name>/, read through Journals; "" for
+	// none. Several scenarios may share one folder. A scenario with both a
+	// recorded set and a journal folder is asked at the time its set was
+	// recorded: a test writes the folder moved in time, so that the time
+	// its questions are asked at becomes that time.
+	Journals string
+	// LiveCheck reports what is wrong with a successful result given from
+	// any real journal folder, or nil when it could be right. Each finding
+	// names a check and a field, never a value, so that a live test can
+	// print it: the player's journal is private. A scenario with a journal
+	// folder and no recorded set has one. A scenario with a recorded set
+	// has none: it is never asked against the real journal folder, whose
+	// player's system would then be sent to Spansh.
+	LiveCheck func(result map[string]any) []Finding
+}
+
+// SetID returns the id under which the scenario's recorded set is kept, for
+// Set: the scenario named by SetOf, or else the scenario's own.
+func (s Scenario) SetID() string {
+	if s.SetOf != "" {
+		return s.SetOf
+	}
+	return s.ID
+}
+
+// HasSet reports whether the scenario has a recorded Spansh set, which
+// Set(s.SetID()) returns. A scenario has a recorded set, a journal folder,
+// or both.
+func (s Scenario) HasSet() bool {
+	_, err := Set(s.SetID())
+	return err == nil
 }
 
 // HasRows reports whether s.Tool's answers hold a list of rows. A tool whose
@@ -90,11 +162,7 @@ func All() []Scenario {
 				"large_pad_only":   true,
 			},
 			WantRows: true,
-			Check: eachRow(byDistance,
-				fieldIs("material_trader", "raw"),
-				fieldIs("largest_pad", "large"),
-				fieldIs("kind", "station"),
-			),
+			Check:    nearestRawTraderWithLargePad,
 		},
 		{
 			ID:       "S2",
@@ -158,6 +226,25 @@ func All() []Scenario {
 			Check: eachRow(anyOrder,
 				fieldIs("name", "Jameson Memorial"),
 				fieldIs("system", "Shinrarta Dezhra"),
+			),
+		},
+		{
+			ID:       "S6",
+			Question: "Where is the nearest raw material trader with a large landing pad?",
+			Tool:     "find_stations",
+			// S1's call with no reference system: the player is in Sol, S1's
+			// system, so the server sends Spansh S1's requests, body for
+			// body, and S1's set answers them.
+			Args: map[string]any{
+				"material_trader": []string{"raw"},
+				"large_pad_only":  true,
+			},
+			WantRows: true,
+			SetOf:    "S1",
+			Journals: currentSystemFolder,
+			Check: all(
+				nearestRawTraderWithLargePad,
+				startedFromThePlayersSystem("find_stations"),
 			),
 		},
 		{
@@ -470,7 +557,7 @@ func All() []Scenario {
 			Check: all(
 				resultIs("from_system", "Sol"),
 				resultIs("to_system", "Colonia"),
-				resultNear("distance_ly", 22000.47, 0.01),
+				resultNear("distance_ly", solToColoniaLy, 0.01),
 				resultIs("min_jumps", 367.0),
 			),
 		},
@@ -492,18 +579,985 @@ func All() []Scenario {
 				resultLacks("min_jumps"),
 			),
 		},
+		{
+			ID:       "D3",
+			Question: "How far is Colonia from where I am?",
+			Tool:     "system_distance",
+			// D1's call with no first system and no jump range: the player is
+			// in Sol, so the server makes D1's two system lookups, and D1's
+			// set answers them.
+			Args: map[string]any{
+				"to_system": "Colonia",
+			},
+			WantRows: false,
+			SetOf:    "D1",
+			Journals: currentSystemFolder,
+			// No jump range was given, so the answer has no jump count.
+			Check: all(
+				resultIs("from_system", "Sol"),
+				resultIs("to_system", "Colonia"),
+				resultNear("distance_ly", solToColoniaLy, 0.01),
+				resultLacks("min_jumps"),
+				startedFromThePlayersSystem("system_distance"),
+			),
+		},
+		{
+			ID:       "CS1",
+			Question: "Where am I right now, and am I docked?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The player logged in on foot in the station: the login says not
+			// docked and names the station as the body.
+			Check: all(
+				resultIs("system", commanderSystem),
+				resultIs("station", commanderStation),
+				resultIs("docked", false),
+				resultIs("on_foot", true),
+				resultIs("game_state", "open"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("system", "place", nonEmptyText),
+			),
+		},
+		{
+			ID:       "CS2",
+			Question: "How many credits do I have?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// Status.json is the closed game's, older than the login, so the
+			// balance is the login's.
+			Check: all(
+				resultIs("credits", float64(commanderCredits)),
+				resultIs("credits_source", "login"),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed("credits", "credits", numberNotBelowZero),
+				creditsSourceIsASource,
+			),
+		},
+		{
+			ID:       "CS3",
+			Question: "What ship am I flying?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The newest login is on foot, so the ship is the one the older
+			// file names, which the walk back finds.
+			Check: resultHas("ship", fieldsAre(map[string]any{
+				"name":  commanderShipName,
+				"ident": commanderShipIdent,
+				"type":  commanderShipType,
+			})),
+			LiveCheck: liveChecks(
+				knownOrListed("ship", "ship", objectWithText("type")),
+			),
+		},
+		{
+			ID:       "SL1",
+			Question: "What engineering does my frame shift drive have, and how far through its grade is it?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{"modules": []string{"frame shift drive"}},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The game's loadout has the drive at grade 4; the roll after it,
+			// which no loadout line states, takes it to grade 5 at 20
+			// percent, and keeps its experimental effect. The blueprint's
+			// English name is the blueprints table's for FSD_LongRange.
+			Check: all(
+				rowFieldsAre(moduleRows, "slot", "FrameShiftDrive"),
+				eachRowOf(moduleRows, anyOrder,
+					fieldIs("blueprint", loadoutDriveBlueprint),
+					fieldIsText("blueprint_name", loadoutDriveBlueprintName),
+					fieldIs("grade", 5.0),
+					fieldIs("grade_progress_percent", 20.0),
+					fieldIs("experimental_effect", loadoutDriveEffect),
+					listNotEmpty("modified_values"),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsHaveText(moduleRows, "slot", "code"),
+				rowNumberWithin(moduleRows, "grade", 1, 5),
+				rowNumberWithin(moduleRows, "grade_progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "SL2",
+			Question: "Which of my modules are not engineered yet?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{"engineering": "not_engineered"},
+			Journals: loadoutFolder,
+			WantRows: true,
+			Check: all(
+				rowFieldsAre(moduleRows, "slot", loadoutPlainSlots...),
+				eachRowOf(moduleRows, anyOrder, fieldAbsent("blueprint")),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsLack(moduleRows, "blueprint"),
+			),
+		},
+		{
+			ID:       "SL3",
+			Question: "How much power do my modules draw, against what my power plant gives?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The plant is a stock one, so its capacity is the table's; the
+			// file was written after the roll, so its draw is not stale.
+			Check: resultHas("power", fieldsAre(map[string]any{
+				"capacity_mw":     loadoutPlantCapacity,
+				"capacity_source": "table",
+				"draw_mw":         loadoutDraw,
+				"draw_is_stale":   false,
+			})),
+			LiveCheck: liveChecks(
+				powerIsSound,
+			),
+		},
+		{
+			ID:       "SL4",
+			Question: "What is my ship's jump range?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The roll after the game's loadout makes the figures older than
+			// the modules, and the answer says from when.
+			Check: all(
+				resultIs("max_jump_range_ly", loadoutMaxJumpRange),
+				resultGives("modules_changed_at"),
+			),
+			LiveCheck: liveChecks(
+				knownOrAnyListed("max_jump_range_ly", []string{"loadout", "max_jump_range_ly"}, numberAboveZero),
+			),
+		},
+		{
+			ID:       "PR1",
+			Question: "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?",
+			Tool:     "plotted_route",
+			Args:     map[string]any{},
+			Journals: routeFolder,
+			WantRows: true,
+			// The route was plotted from its first stop, and the player has
+			// made one jump of it.
+			Check: all(
+				resultIs("has_route", true),
+				resultIs("on_route", true),
+				resultIs("jumps_left", 3.0),
+				resultIs("scoopable_stops_left", 1.0),
+				rowFieldsAre(stopRows, "system", routeStopsAhead...),
+				rowFieldsAre(stopRows, "scoopable", true, false, false),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("has_route", "route", isBool),
+				routeIsSound,
+			),
+		},
+		{
+			ID:       "MA1",
+			Question: "How much Arsenic do I have, and how much more can I hold?",
+			Tool:     "materials",
+			Args:     map[string]any{"names": []string{"Arsenic"}},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The login's list holds 100 and a collection adds 3; Arsenic is
+			// of grade 2, whose cap is 250.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", "arsenic"),
+				eachRowOf(materialRows, anyOrder,
+					fieldIs("count", float64(materialsArsenic)),
+					fieldIs("cap", 250.0),
+					fieldIs("room", 250.0-materialsArsenic),
+					fieldIs("at_cap", false),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(materialRows, "materials", isList),
+				rowCountUnlessListed(materialRows, "materials", 1),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "MA2",
+			Question: "Which of my materials are at their cap?",
+			Tool:     "materials",
+			Args:     map[string]any{"at_cap_only": true},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The clamp: 299 Iron and 3 collected is 300, the cap of a grade 1
+			// material, not 302.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", "iron"),
+				eachRowOf(materialRows, anyOrder,
+					fieldIs("count", 300.0),
+					fieldIs("room", 0.0),
+					fieldIs("at_cap", true),
+				),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(materialRows, "materials", isList),
+				rowsFieldIs(materialRows, "at_cap", true),
+				rowsFieldIs(materialRows, "room", 0.0),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "MA3",
+			Question: "Which grade 5 encoded materials do I have?",
+			Tool:     "materials",
+			Args:     map[string]any{"category": "encoded", "grade": 5},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The two grade 5 encoded materials of the list, by name; the
+			// grade 5 manufactured one is left out.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", materialsGrade5Encoded...),
+				rowFieldsAre(materialRows, "count", 7.0, 2.0),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(materialRows, "materials", isList),
+				rowsFieldIs(materialRows, "category", "encoded"),
+				rowsFieldIs(materialRows, "grade", 5.0),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "CG1",
+			Question: "What is in my cargo hold, and how much room is left?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: cargoFolder,
+			WantRows: true,
+			// Cargo.json is newer than the login's cargo line, so it is the
+			// cargo; the capacity is the loadout's.
+			Check: all(
+				resultIs("cargo_source", "cargo_file"),
+				resultIs("used_t", 10.0),
+				resultIs("capacity_t", float64(cargoCapacity)),
+				resultIs("room_t", float64(cargoCapacity)-10),
+				rowFieldsAre(cargoRows, "code", "gold", "painite"),
+				rowFieldsAre(cargoRows, "count", 8.0, 2.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(cargoRows, "cargo", isList),
+				cargoIsSound,
+			),
+		},
+		{
+			ID:       "CG2",
+			Question: "Is any of my cargo stolen, and am I wanted?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: cargoFolder,
+			WantRows: true,
+			// The painite is stolen; Status.json, written after the login,
+			// says Clean.
+			Check: all(
+				resultIs("stolen_total", 2.0),
+				rowFieldsAre(cargoRows, "stolen_count", 0.0, 2.0),
+				resultIs("legal_state", "Clean"),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(cargoRows, "cargo", isList),
+				stolenIsSound,
+				knownOrListed("legal_state", "legal_state", nonEmptyText),
+			),
+		},
+		{
+			ID:       "EN1",
+			Question: "Which engineers have I unlocked, and at what rank?",
+			Tool:     "engineers",
+			Args:     map[string]any{"status": "unlocked"},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The login's list unlocks two; Marco Qwent, invited in the list,
+			// is unlocked at rank 1 by the line the game wrote after it, which
+			// the list alone would not show.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Elvira Martuuk", "Felicity Farseer", "Marco Qwent"),
+				rowFieldsAre(engineerRows, "rank", 5.0, 3.0, 1.0),
+				eachRowOf(engineerRows, anyOrder, fieldIs("status", "unlocked")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(engineerRows),
+				rowsFieldIs(engineerRows, "status", "unlocked"),
+				rowNumberWithin(engineerRows, "rank", 0, 5),
+			),
+		},
+		{
+			ID:       "EN2",
+			Question: "How far am I from rank 5 with Felicity Farseer?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"Felicity Farseer"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// Her row in full: the rank and the percentage of the login's
+			// list, and the table's grade for her frame shift drives.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Felicity Farseer"),
+				eachRowOf(engineerRows, anyOrder,
+					fieldIs("status", "unlocked"),
+					fieldIs("rank", 3.0),
+					fieldIs("rank_progress_percent", 62.0),
+					listHasEntry("offers", map[string]any{"module_group": "Frame Shift Drive", "max_grade": 5.0}),
+				),
+			),
+			LiveCheck: liveChecks(
+				rowCountIs(engineerRows, 1),
+				knownOrListed("progress_as_of", "progress", nonEmptyText),
+				rowsGivenUnlessListed(engineerRows, "status", "progress"),
+				rowNumberWithin(engineerRows, "rank_progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "EN3",
+			Question: "Where is The Dweller, and how do I unlock them?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"The Dweller"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// Known and not yet unlocked: no rank, and the table says where
+			// and how.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "The Dweller"),
+				eachRowOf(engineerRows, anyOrder,
+					fieldIs("status", "known"),
+					fieldIs("system", "Wyrd"),
+					fieldHasText("base"),
+					fieldHasText("how_to_get_invited"),
+					fieldHasText("how_to_unlock"),
+					fieldAbsent("rank"),
+				),
+			),
+			LiveCheck: liveChecks(
+				rowCountIs(engineerRows, 1),
+				rowsHaveText(engineerRows, "system", "how_to_unlock"),
+			),
+		},
+		{
+			ID:       "EP1",
+			Question: "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager",
+			}}},
+			Journals: planFolder,
+			WantRows: true,
+			// One of grade 3's three rolls is done, so two are left, then
+			// four and five at rank 5, then one for the effect. Felicity
+			// Farseer is the one unlocked engineer who offers the drive to
+			// grade 5.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_assumed", true),
+					objectFieldsAre("starts_at", map[string]any{"grade": 3.0, "from": "loadout"}),
+					listFieldsAre("grades", "rolls", 2.0, 4.0, 5.0),
+					objectFieldsAre("experimental_effect", map[string]any{"rolls": 1.0}),
+				),
+				resultIs("rolls_total", 12.0),
+				someRowOf(materialRows, above("shortfall", 0)),
+				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(planRows, "loadout", isList),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+			),
+		},
+		{
+			ID:       "EP2",
+			Question: "I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{
+				map[string]any{"blueprint": "Dirty Drive Tuning", "target_grade": 5, "fitted_module": "thrusters", "experimental_effect": "Drag Drives"},
+				map[string]any{"blueprint": "Overcharged", "target_grade": 5, "fitted_module": "power plant"},
+			}},
+			Journals: planFolder,
+			WantRows: true,
+			// Neither module is engineered, so each takes 1 to 5 rolls at
+			// rank 5, 15 each, and one more for the effect: 31. Professor
+			// Palin is the one unlocked engineer who offers thrusters to grade
+			// 5, and Hera Tani the one who offers power plants.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Professor Palin", "Hera Tani"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_assumed", true),
+					listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0),
+				),
+				resultIs("rolls_total", 31.0),
+				resultPasses(above("kinds_short", 0)),
+				resultGives("early_move_note"),
+				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				rowCountUnlessListed(planRows, "loadout", 2),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+			),
+		},
+		{
+			ID:       "TR1",
+			Question: "I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold?",
+			Tool:     "material_trade",
+			Args:     map[string]any{"material": "Datamined Wake Exceptions", "count": 10},
+			Journals: tradeFolder,
+			WantRows: true,
+			// Sixty of the grade 4 of the target's group pay for ten of its
+			// grade 5 at 6 for 1, the whole count; thirty of another encoded
+			// group's grade 5 pay for five at 6 for 1. Twelve of the group's
+			// grade 1 cannot pay for one unit, which costs 1,296, and iron is a
+			// raw material.
+			Check: all(
+				resultHas("target", fieldsAre(map[string]any{"symbol": tradeTarget, "held": 0.0})),
+				resultIs("trader_kind", "encoded"),
+				resultIs("count_planned", 10.0),
+				firstRowOf(tradeRows,
+					objectFieldsAre("pay", map[string]any{"symbol": tradeGradeUp}),
+					fieldIs("pay_count", 60.0), fieldIs("receive_count", 10.0),
+					fieldIs("gives_whole_count", true), fieldIs("left_after", 0.0),
+				),
+				someRowOf(tradeRows,
+					objectFieldsAre("pay", map[string]any{"symbol": tradeOtherGroup}),
+					fieldIs("pay_count", 30.0), fieldIs("receive_count", 5.0), fieldIs("gives_whole_count", false),
+				),
+				eachRowOf(tradeRows, anyOrder, objectFieldIsNoneOf("pay", "symbol", tradeLeftOut...)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("target", "holdings", isObject),
+				tradeHasOptionsOrReason,
+				tradeOptionsAreSound,
+			),
+		},
+		{
+			ID:       "MI1",
+			Question: "Which missions do I have, where do they send me, and which expires first?",
+			Tool:     "missions",
+			Args:     map[string]any{},
+			Journals: missionsFolder,
+			WantRows: true,
+			// E's time ran out an hour ago, though the game has not called it
+			// failed, so it is first. A's details are in the older file, which
+			// the walk back reads; Z's are in no file. C was redirected to
+			// where it was taken, so it is ready to hand in.
+			Check: all(
+				rowFieldsAre(missionRows, "name", missionE, missionB, missionZ, missionA, missionC),
+				someRowOf(missionRows, fieldIs("name", missionE), fieldIs("status", "expired")),
+				someRowOf(missionRows,
+					fieldIs("name", missionB), fieldIs("status", "active"), fieldIs("destination_system", missionBSystem),
+				),
+				someRowOf(missionRows, fieldIs("name", missionZ), fieldIs("details_known", false), fieldAbsent("destination_system")),
+				someRowOf(missionRows,
+					fieldIs("name", missionA), fieldIs("destination_system", "Barnard's Star"),
+					fieldIs("destination_station", "Miller Depot"), fieldIs("origin_station", "Abraham Lincoln"),
+				),
+				someRowOf(missionRows,
+					fieldIs("name", missionC), fieldIs("status", "ready_to_hand_in"), fieldIs("destination_station", "Abraham Lincoln"),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(missionRows, "missions", isList),
+				rowsFieldIsOneOf(missionRows, "status", missionStatuses...),
+				totalCoversRows(missionRows, "missions"),
+			),
+		},
+		{
+			ID:       "RK1",
+			Question: "What are my ranks, and how far am I to the next combat rank?",
+			Tool:     "commander_ranks",
+			Args:     map[string]any{},
+			Journals: ranksFolder,
+			WantRows: true,
+			// The login's lists give combat 3 at 41 percent; the promotion
+			// since raises trade from 5 to 6, at 0 percent, which the lists
+			// alone would not show.
+			Check: all(
+				rowFieldsAre(rankRows, "ladder", rankLadders...),
+				someRowOf(rankRows,
+					fieldIs("ladder", "combat"), fieldIs("rank", 3.0), fieldIs("name", "Competent"),
+					fieldIs("next_name", "Expert"), fieldIs("progress_percent", 41.0),
+				),
+				someRowOf(rankRows,
+					fieldIs("ladder", "trade"), fieldIs("rank", 6.0), fieldIs("name", "Entrepreneur"),
+					fieldIs("progress_percent", 0.0),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				rowCountUnlessListed(rankRows, "ranks", len(rankLadders)),
+				rowNumberWithin(rankRows, "rank", 0, math.MaxInt32),
+				rowNumberWithin(rankRows, "progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "UV1",
+			Question: "How much do I have in unclaimed bounties and combat bonds, and with which factions?",
+			Tool:     "unclaimed_vouchers",
+			Args:     map[string]any{},
+			Journals: vouchersFolder,
+			// The bounty's 10,000 from Mother Gaia was redeemed, so only Sol
+			// Workers' Party's 5,000 is left of it; the combat bond was not.
+			// The folder holds no death, so the estimate counts from its one
+			// file, the oldest.
+			Check: all(
+				rowFieldsAre(bountyRows, "faction", voucherWorkers),
+				someRowOf(bountyRows, fieldIs("faction", voucherWorkers), fieldIs("estimated_cr", 5000.0)),
+				rowFieldsAre(bondRows, "faction", voucherConstitution),
+				someRowOf(bondRows, fieldIs("faction", voucherConstitution), fieldIs("estimated_cr", 20000.0)),
+				resultIs("estimated_bounties_cr", 5000.0),
+				resultIs("estimated_combat_bonds_cr", 20000.0),
+				resultIs("estimated_total_cr", 25000.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(bountyRows),
+				isAListOfRows(bondRows),
+				rowsAboveZero(bountyRows, "estimated_cr"),
+				rowsAboveZero(bondRows, "estimated_cr"),
+				knownOrListed("counts_from_reason", "vouchers", isOneOf(countsFromReasons...)),
+				knownOrListed("estimated_total_cr", "vouchers", numberNotBelowZero),
+				voucherSumsAreSound,
+			),
+		},
+		{
+			ID:       "SS1",
+			Question: "Where are my ships stored?",
+			Tool:     "stored_ships",
+			Args:     map[string]any{},
+			Journals: fleetFolder,
+			WantRows: true,
+			// The list, in the older file, names the Asp Explorer here and
+			// the Type-6 at Hutton Orbital. The swap since stores the Cobra
+			// at Abraham Lincoln and flies the Asp Explorer, so only lines
+			// written after the list say where the Cobra is. The Type-6 is
+			// in Alpha Centauri, so it comes first, with the list's quote;
+			// the Cobra, stored since the list, has none.
+			Check: all(
+				resultHas("flying", fieldsAre(map[string]any{"name": fleetFlyingName})),
+				rowFieldsAre(shipRows, "type", fleetType6, fleetCobra),
+				someRowOf(shipRows,
+					fieldIs("type", fleetType6), fieldIs("system", fleetRemoteSystem), fieldIs("station", fleetRemoteStation),
+					fieldIs("transfer_cost_cr", float64(fleetTransferPrice)),
+				),
+				someRowOf(shipRows,
+					fieldIs("type", fleetCobra), fieldIs("system", fleetHomeSystem), fieldIs("station", fleetHomeStation),
+					fieldAbsent("transfer_cost_cr"),
+				),
+				resultHas("transfers_quoted_to", fieldsAre(map[string]any{"station": fleetHomeStation})),
+				resultPasses(above("changes_since_list", 0)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(shipRows, "ships", isList),
+				rowsHaveText(shipRows, "type"),
+				rowsPlacedOrInTransit(shipRows),
+				totalCoversRows(shipRows, "ships"),
+			),
+		},
+		{
+			ID:       "SM1",
+			Question: "Do I have a 5A frame shift drive in storage, and where?",
+			Tool:     "stored_modules",
+			Args:     map[string]any{"module": "frame shift drive", "class": 5, "rating": "A"},
+			Journals: fleetFolder,
+			WantRows: true,
+			// The list names two 5A drives, one engineered at Abraham
+			// Lincoln and one plain at Hutton Orbital, and a fuel scoop at a
+			// station no line names. The purchase since stores the Cobra's
+			// power distributor, which no list has named yet: four modules
+			// are stored, and the filters keep the two drives.
+			Check: all(
+				rowCount(moduleRows, 2),
+				someRowOf(moduleRows,
+					fieldIs("system", fleetHomeSystem), fieldIs("station", fleetHomeStation),
+					fieldIs("blueprint", fleetDriveBlueprint), fieldIs("grade", 5.0),
+				),
+				someRowOf(moduleRows,
+					fieldIs("system", fleetRemoteSystem), fieldIs("station", fleetRemoteStation), fieldAbsent("blueprint"),
+				),
+				resultIs("total", 2.0),
+				resultIs("stored_total", 4.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(moduleRows, "modules", isList),
+				rowsFieldIs(moduleRows, "class", 5.0),
+				rowsFieldIs(moduleRows, "rating", "A"),
+				totalNotAboveStoredTotal("modules"),
+			),
+		},
 	}
 }
 
-// recorded holds one replay set per scenario, testdata/<id>/, each with its
-// own manifest at its root.
+// nearestRawTraderWithLargePad is what any correct answer to S1 and to S6
+// must be: raw material traders at stations with a large pad, nearest
+// first.
+var nearestRawTraderWithLargePad = eachRow(byDistance,
+	fieldIs("material_trader", "raw"),
+	fieldIs("largest_pad", "large"),
+	fieldIs("kind", "station"),
+)
+
+// solToColoniaLy is the distance from Sol to Colonia that D1 and D3 assert:
+// Spansh gives Sol as 0, 0, 0 and Colonia as -9530.5, -910.28125,
+// 19808.125, which are 22000.474 ly apart.
+const solToColoniaLy = 22000.47
+
+// The stored journal folder of S6 and D3, and where its player is: the
+// commander logs in docked at a well-known public station in Sol, and the
+// login has finished. Its builder, in this package's tests, writes the same
+// values.
+const (
+	currentSystemFolder  = "current_system"
+	currentSystem        = "Sol"
+	currentSystemStation = "Abraham Lincoln"
+)
+
+// startingSystem is how a tool's call names the system it starts from, and
+// how its answer says that system is where the player is.
+type startingSystem struct {
+	arg  string // the argument that names it
+	flag string // the property of the answer that is true when it was not named
+}
+
+// startingSystems holds the starting system of each tool whose call starts
+// from one: the six searches and the distance between two systems.
+var startingSystems = map[string]startingSystem{
+	"find_stations":          {"reference_system", "reference_is_player_location"},
+	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
+	"find_ships_and_modules": {"reference_system", "reference_is_player_location"},
+	"find_bodies":            {"reference_system", "reference_is_player_location"},
+	"find_systems":           {"reference_system", "reference_is_player_location"},
+	"find_stars":             {"reference_system", "reference_is_player_location"},
+	"system_distance":        {"from_system", "from_is_player_location"},
+}
+
+// startedFromThePlayersSystem returns a Check that requires an answer of
+// tool to have started from the player's system in the folder
+// current_system: the answer names Sol as its starting system, says that
+// it was the player's, and says when the journal placed the player there
+// and how long ago, an age never below zero.
+func startedFromThePlayersSystem(tool string) func(map[string]any) error {
+	start, ok := startingSystems[tool]
+	if !ok {
+		return func(map[string]any) error {
+			return fmt.Errorf("%s starts from no system", tool)
+		}
+	}
+	return all(
+		resultIs(start.arg, currentSystem),
+		resultIs(start.flag, true),
+		resultPasses(fieldHasText("player_location_seen_at")),
+		resultPasses(atLeast("player_location_age_seconds", 0)),
+	)
+}
+
+// AskedFromThePlayersSystem returns s as a player in s's starting system
+// asks it without naming that system: the same call with its starting
+// system left out, asked against the folder current_system, whose player is
+// in Sol, and s's recorded set. Its ID is s's with "_from_the_players_system"
+// after it. The server must send Spansh exactly what it sends for s, which
+// is why s's set answers it; its Check is s's, and also requires that the
+// answer started from the player's system.
+//
+// It returns an error when s's tool starts from no system, when s's call
+// does not start from Sol, or when s has a journal folder or no recorded
+// set.
+func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
+	start, ok := startingSystems[s.Tool]
+	if !ok {
+		return Scenario{}, fmt.Errorf("scenarios: %s calls %s, which starts from no system", s.ID, s.Tool)
+	}
+	if name, _ := s.Args[start.arg].(string); name != currentSystem {
+		return Scenario{}, fmt.Errorf("scenarios: %s's %s is %v; the player of %s is in %s", s.ID, start.arg, s.Args[start.arg], currentSystemFolder, currentSystem)
+	}
+	if s.Journals != "" || !s.HasSet() {
+		return Scenario{}, fmt.Errorf("scenarios: %s is not a search asked against a recorded set alone", s.ID)
+	}
+	args := make(map[string]any, len(s.Args))
+	for k, v := range s.Args {
+		if k != start.arg {
+			args[k] = v
+		}
+	}
+	asked := s
+	asked.ID = s.ID + "_from_the_players_system"
+	asked.Args = args
+	asked.SetOf = s.SetID()
+	asked.Journals = currentSystemFolder
+	asked.Check = all(s.Check, startedFromThePlayersSystem(s.Tool))
+	return asked, nil
+}
+
+// FromThePlayersSystem returns, for each tool whose call starts from a
+// system, in the order of All, the first scenario of All with that tool
+// whose call starts from Sol, asked from the player's system as
+// AskedFromThePlayersSystem gives it: one for each of the six searches and
+// one for the distance between two systems.
+func FromThePlayersSystem() []Scenario {
+	var out []Scenario
+	done := map[string]bool{}
+	for _, s := range All() {
+		if done[s.Tool] {
+			continue
+		}
+		asked, err := s.AskedFromThePlayersSystem()
+		if err != nil {
+			continue
+		}
+		done[s.Tool] = true
+		out = append(out, asked)
+	}
+	return out
+}
+
+// The stored journal folder of CS1 to CS3, and the made-up values it holds
+// that their checks assert. Its builder, in this package's tests, writes the
+// same values.
+const (
+	commanderFolder    = "commander"
+	commanderSystem    = "Sol"
+	commanderStation   = "Abraham Lincoln"
+	commanderCredits   = 1234567
+	commanderShipCode  = "CobraMkIII"
+	commanderShipType  = "Cobra Mk III"
+	commanderShipName  = "Example Voyager"
+	commanderShipIdent = "EX-01"
+)
+
+// The stored journal folder of SL1 to SL4, and the made-up values it holds
+// that their checks assert. The plant's capacity is the stock power plant
+// table's figure for the folder's plant, and the draw the sum of the
+// folder's ModulesInfo.json. Its builder, in this package's tests, writes
+// the same values.
+const (
+	loadoutFolder         = "loadout"
+	loadoutDriveBlueprint = "FSD_LongRange"
+	// loadoutDriveBlueprintName is the blueprints table's English name for
+	// loadoutDriveBlueprint on a frame shift drive, which is EDDI's.
+	loadoutDriveBlueprintName = "Increased FSD Range"
+	loadoutDriveEffect        = "Mass Manager"
+	loadoutMaxJumpRange       = 38.75
+	loadoutPlantCapacity      = 15.3
+	loadoutDraw               = 9.75
+)
+
+// loadoutPlainSlots are the slots of the folder's three modules with no
+// engineering, in the loadout's order.
+var loadoutPlainSlots = []any{"PowerPlant", "LifeSupport", "FuelTank"}
+
+// The stored journal folder of PR1. routeStopsAhead are the systems of its
+// route after the player's, in the route's order.
+const routeFolder = "route"
+
+var routeStopsAhead = []any{"Red Example", "Neutron Example", "Dwarf Example"}
+
+// The stored journal folder of MA1 to MA3, and the made-up count its checks
+// assert: the Arsenic the player holds after the collection.
+const (
+	materialsFolder  = "materials"
+	materialsArsenic = 103
+)
+
+// materialsGrade5Encoded are the symbols of the folder's two grade 5 encoded
+// materials, in the order of their names.
+var materialsGrade5Encoded = []any{"adaptiveencryptors", "dataminedwake"}
+
+// The stored journal folder of CG1 and CG2, and the size of its ship's hold.
+const (
+	cargoFolder   = "cargo"
+	cargoCapacity = 64
+)
+
+// The stored journal folder of EN1 to EN3.
+const engineersFolder = "engineers"
+
+// The stored journal folder of EP1 and EP2.
+const planFolder = "plan"
+
+// The stored journal folder of TR1, and the symbols its check asserts: the
+// material wanted, the source of its own group a grade below it, and the
+// source of another encoded group at its grade. Its builder, in this
+// package's tests, writes them, with the counts the check asserts.
+const (
+	tradeFolder     = "trade"
+	tradeTarget     = "dataminedwake"
+	tradeGradeUp    = "hyperspacetrajectories"
+	tradeOtherGroup = "adaptiveencryptors"
+)
+
+// The stored journal folder of MI1, and its missions as an answer names
+// them: each by the title the game gave it, and Z, which the folder holds
+// no acceptance of, by the code its login's list gives.
+const (
+	missionsFolder = "missions"
+	missionA       = "Deliver 20 units of Gold"
+	missionB       = "Kill 12 pirates in Alpha Centauri"
+	missionC       = "Courier data to Wolf 359"
+	missionE       = "Courier data to Barnard's Star"
+	missionZ       = "Mission_Collect"
+	missionBSystem = "Alpha Centauri"
+)
+
+// missionStatuses are the statuses a row of an answer of missions can have.
+var missionStatuses = []any{"active", "ready_to_hand_in", "failed", "expired"}
+
+// The stored journal folder of RK1.
+const ranksFolder = "ranks"
+
+// The stored journal folder of UV1, its two lists of rows, and the factions
+// it awards vouchers of, well-known public ones.
+const (
+	vouchersFolder      = "vouchers"
+	bountyRows          = "bounties"
+	bondRows            = "combat_bonds"
+	voucherGaia         = "Mother Gaia"
+	voucherWorkers      = "Sol Workers' Party"
+	voucherConstitution = "Sol Constitution Party"
+)
+
+// The stored journal folder of SS1 and SM1, and the made-up values and the
+// well-known public places it holds that their checks assert. Its builder,
+// in this package's tests, writes the same values.
+const (
+	fleetFolder        = "fleet"
+	fleetFlyingName    = "Made Up Two"
+	fleetType6         = "Type-6 Transporter"
+	fleetCobra         = "Cobra Mk III"
+	fleetHomeSystem    = "Sol"
+	fleetHomeStation   = "Abraham Lincoln"
+	fleetRemoteSystem  = "Alpha Centauri"
+	fleetRemoteStation = "Hutton Orbital"
+	fleetTransferPrice = 12345
+	// fleetDriveBlueprint is the blueprint of the engineered drive the
+	// list names.
+	fleetDriveBlueprint = "FSD_LongRange"
+)
+
+// countsFromReasons are the reasons an answer of unclaimed_vouchers can give
+// for the time its estimate counts from.
+var countsFromReasons = []any{"last_death", "oldest_journal", "look_back_limit"}
+
+// rankLadders are the ladders of an answer of commander_ranks, in its
+// order.
+var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiologist", "cqc", "federation", "empire"}
+
+// tradeLeftOut are the symbols of the folder's two materials no option may
+// pay with: the grade 1 of the target's group, too few to pay for one unit,
+// and a raw material.
+var tradeLeftOut = []any{"disruptedwakeechoes", "iron"}
+
+// recorded holds one replay set per scenario that has its own,
+// testdata/<id>/,
+// each with its own manifest at its root, and the stored journal folders,
+// testdata/journals/<name>/.
 //
 //go:embed testdata
 var recorded embed.FS
 
-// Set returns the recorded Spansh answers for the scenario id, as a replay
-// set for spanshtest: the manifest at its root, the golden request bodies
-// and the recorded responses. Every scenario in All has one.
+// journalsDir is the folder of the stored journal folders, in recorded.
+const journalsDir = "testdata/journals"
+
+// askedAtFile is the file, inside a stored journal folder, that holds the
+// time the folder's questions are asked at, in RFC 3339. It is not one of the
+// game's files, so Journals leaves it out of the files it hands a test.
+const askedAtFile = "asked-at.txt"
+
+// JournalFolder is a stored journal folder, as a test needs it.
+type JournalFolder struct {
+	// Files are the game's files of the folder, each line ending in LF as
+	// the repository stores it, for journaltest.WriteStored or
+	// WriteStoredMoved, which add the CR LF.
+	Files fs.FS
+	// AskedAt is the time the folder's questions are asked at: the clock of
+	// a test that writes the folder as stored. A test on the real clock
+	// moves the folder by the time since it.
+	AskedAt time.Time
+}
+
+// Journals returns the stored journal folder name: its game files and the
+// time its questions are asked at. No file is shared between two folders.
+func Journals(name string) (JournalFolder, error) {
+	if name == "" || strings.ContainsAny(name, `/\.`) {
+		return JournalFolder{}, fmt.Errorf("scenarios: %q is not the name of a stored journal folder", name)
+	}
+	sub, err := fs.Sub(recorded, journalsDir+"/"+name)
+	if err != nil {
+		return JournalFolder{}, err
+	}
+	data, err := fs.ReadFile(sub, askedAtFile)
+	if err != nil {
+		return JournalFolder{}, fmt.Errorf("scenarios: no stored journal folder %q: %w", name, err)
+	}
+	at, err := time.Parse(time.RFC3339, strings.TrimSpace(string(data)))
+	if err != nil {
+		return JournalFolder{}, fmt.Errorf("scenarios: the time of the stored journal folder %q: %w", name, err)
+	}
+	return JournalFolder{Files: gameFiles{sub}, AskedAt: at}, nil
+}
+
+// gameFiles is a stored journal folder without its asked-at file: only the
+// game's own files.
+type gameFiles struct{ fsys fs.FS }
+
+// Open opens a file of the folder; the asked-at file is not there.
+func (g gameFiles) Open(name string) (fs.File, error) {
+	if name == askedAtFile {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return g.fsys.Open(name)
+}
+
+// ReadDir lists a folder of the folder, without the asked-at file.
+func (g gameFiles) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(g.fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	out := entries[:0:0]
+	for _, e := range entries {
+		if name == "." && e.Name() == askedAtFile {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// Set returns the recorded Spansh answers kept under the scenario id, as a
+// replay set for spanshtest: the manifest at its root, the golden request
+// bodies and the recorded responses. A scenario's set is the one under its
+// SetID.
 func Set(id string) (fs.FS, error) {
 	sub, err := fs.Sub(recorded, "testdata/"+id)
 	if err != nil {

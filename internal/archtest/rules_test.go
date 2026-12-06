@@ -56,8 +56,12 @@ var projectRules = rules{
 			Project:    []string{"internal/commander"},
 			ThirdParty: []string{xsys},
 		},
-		"internal/scenarios":           {},
-		"internal/commander":           {},
+		"internal/scenarios": {},
+		// The player's state. It asks gamedata for the normal form of a
+		// symbol and for which vessel codes are not a ship.
+		"internal/commander": {
+			Project: []string{"internal/gamedata"},
+		},
 		"internal/journal/journaltest": {},
 		// The game facts the journal does not state outright, and the normal
 		// form of a game symbol. It imports nothing of the project.

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
@@ -334,5 +336,68 @@ func TestNamedSearchReadsNoJournalFile(t *testing.T) {
 	if counts["lines_read"] != float64(lines) || counts["files_walked"] != float64(files) {
 		t.Errorf("the state call read %v lines of %v files, want all %d lines of %d files: the search read some",
 			counts["lines_read"], counts["files_walked"], lines, files)
+	}
+}
+
+// TestEverySearchToolStartsFromThePlayersSystem asks each of the seven
+// tools that start from a system its scenario that starts from Sol, with
+// that system left out, on the stored folder current_system, whose player
+// is in Sol, moved to the time the scenario's set was recorded. The server
+// must send the replay server exactly what the scenario sends, and the
+// answer must pass the scenario's Check and say it started from the
+// player's system, placed there as long before the clock as its age says.
+func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
+	asked := scenarios.FromThePlayersSystem()
+	var tools []string
+	for _, sc := range asked {
+		tools = append(tools, sc.Tool)
+	}
+	slices.Sort(tools)
+	want := []string{
+		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
+		"find_stations", "find_systems", "system_distance",
+	}
+	if !slices.Equal(tools, want) {
+		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)
+	}
+	for _, sc := range asked {
+		t.Run(sc.Tool, func(t *testing.T) {
+			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+				cs, _, srv := askScenario(t, sc, p)
+				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
+				if err := sc.Check(got); err != nil {
+					t.Errorf("the answer fails the check of %s: %v", sc.SetOf, err)
+				}
+				if sc.WantRows && len(sc.Rows(got)) == 0 {
+					t.Error("the answer has no rows, and the recorded data has some")
+				}
+				checkPlayersLocation(t, sc.Tool, got, srv.RecordedAt())
+				sameRequests(t, srv, scenarioByID(t, sc.SetOf), p)
+			})
+		})
+	}
+}
+
+// checkPlayersLocation checks the three properties of an answer of tool
+// that started from the player's system: the property that says so is true,
+// and the age is the whole seconds from the time the player was placed
+// there to now, the server's clock.
+func checkPlayersLocation(t *testing.T, tool string, got map[string]any, now time.Time) {
+	t.Helper()
+	flag := "reference_is_player_location"
+	if tool == "system_distance" {
+		flag = "from_is_player_location"
+	}
+	if got[flag] != true {
+		t.Errorf("the answer's %s is %v, want true", flag, got[flag])
+	}
+	text, _ := got["player_location_seen_at"].(string)
+	seen, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		t.Fatalf("the answer's player_location_seen_at is %v: %v", got["player_location_seen_at"], err)
+	}
+	if want := now.Sub(seen).Seconds(); got["player_location_age_seconds"] != want || want < 0 {
+		t.Errorf("the answer's player_location_age_seconds is %v, want %v: from %s to the clock, %s",
+			got["player_location_age_seconds"], want, text, now.UTC().Format(time.RFC3339))
 	}
 }

@@ -15,7 +15,12 @@ and grades were read from EDDI's DataDefinitions/Material.cs and
 DataDefinitions/Properties/Materials.resx at the same commit, and are held in
 internal/gamedata/data/materials.tsv. The engineers' ids, names, systems,
 bodies and bases were read from EDDI's DataDefinitions/Engineer.cs at the
-same commit, and are held in internal/gamedata/data/engineers.tsv.
+same commit, and are held in internal/gamedata/data/engineers.tsv. The
+engineering blueprints, with their ids, their English names and their recipes
+by grade, were read from EDDI's DataDefinitions/Blueprint.cs,
+DataDefinitions/BlueprintTemplate.cs and
+DataDefinitions/Properties/Modifications.resx at the same commit, and are held
+in internal/gamedata/data/blueprints.tsv.
 internal/gamedata/data/manifest.json records where every column of every
 table came from.
 
@@ -34,8 +39,10 @@ This product includes data derived from EDEngineer
 Which engineer works on which kind of module, and to which highest grade, was
 read from EDEngineer/Resources/Data/blueprints.json at commit
 2cadd66d19509221ea2e5c2c132b8f04dc8167c8, and is held in
-internal/gamedata/data/engineer_offers.tsv. EDEngineer's licence follows, as
-its LICENSE file gives it:
+internal/gamedata/data/engineer_offers.tsv. The English names and the recipes
+of the experimental effects were read from the same file at the same commit,
+and are held in internal/gamedata/data/experimental_effects.tsv. EDEngineer's
+licence follows, as its LICENSE file gives it:
 
   MIT License
 

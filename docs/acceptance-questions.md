@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, and the distance between two systems. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
 
-- as a scripted scenario in its tool's tests, against recorded data and against the real Spansh;
+- as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. In milestone 1 every question names its systems, a search its reference system and a distance both of its ends, because the server does not yet know where the player is.
+System names are well-known public systems, used as examples. Every search and distance question names its systems, a search its reference system and a distance both of its ends: a search does not start from the player's position by itself, and `commander_status` gives the system the player is in.
 
 ## `find_stations`
 
@@ -68,3 +68,11 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 |---|---|---|
 | D1 | How far is Colonia from Sol, and how many jumps is that at 60 ly a jump? | Distance and the least number of jumps |
 | D2 | How far is Achenar from Sol? | Distance alone |
+
+## `commander_status`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CS1 | Where am I right now, and am I docked? | Place, from journal events |
+| CS2 | How many credits do I have? | Credits, and how fresh they are |
+| CS3 | What ship am I flying? | The ship's identity, carried across an on-foot login |

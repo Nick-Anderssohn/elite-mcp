@@ -1,0 +1,154 @@
+# The materials table: one row for each material, raw, manufactured and
+# encoded, each by grade. trader_group is the group a material trader shows
+# it in: 1 to 7 for raw, a name for the others; empty for a material no
+# trader deals in. unsure is empty, or why the row is in doubt. A cap is not
+# stored: materials.go works it out from the grade. See data/manifest.json
+# for where each column came from.
+symbol	name	category	grade	trader_group	unsure
+carbon	Carbon	raw	1	1	
+iron	Iron	raw	1	4	
+lead	Lead	raw	1	7	
+nickel	Nickel	raw	1	5	
+phosphorus	Phosphorus	raw	1	2	
+rhenium	Rhenium	raw	1	6	
+sulphur	Sulphur	raw	1	3	
+arsenic	Arsenic	raw	2	6	
+chromium	Chromium	raw	2	2	
+germanium	Germanium	raw	2	5	
+manganese	Manganese	raw	2	3	
+vanadium	Vanadium	raw	2	1	
+zinc	Zinc	raw	2	4	
+zirconium	Zirconium	raw	2	7	
+boron	Boron	raw	3	7	
+cadmium	Cadmium	raw	3	3	
+mercury	Mercury	raw	3	6	
+molybdenum	Molybdenum	raw	3	2	
+niobium	Niobium	raw	3	1	
+tin	Tin	raw	3	4	
+tungsten	Tungsten	raw	3	5	
+antimony	Antimony	raw	4	7	
+polonium	Polonium	raw	4	6	
+ruthenium	Ruthenium	raw	4	3	
+selenium	Selenium	raw	4	4	
+technetium	Technetium	raw	4	2	
+tellurium	Tellurium	raw	4	5	
+yttrium	Yttrium	raw	4	1	
+basicconductors	Basic Conductors	manufactured	1	Conductive	
+chemicalstorageunits	Chemical Storage Units	manufactured	1	Chemical	
+compactcomposites	Compact Composites	manufactured	1	Composite	
+crystalshards	Crystal Shards	manufactured	1	Crystals	
+gridresistors	Grid Resistors	manufactured	1	Capacitors	
+guardian_powercell	Guardian Power Cell	manufactured	1		
+guardian_sentinel_wreckagecomponents	Guardian Sentinel Wreckage Components	manufactured	1		
+heatconductionwiring	Heat Conduction Wiring	manufactured	1	Heat	
+mechanicalscrap	Mechanical Scrap	manufactured	1	Mechanical Components	
+salvagedalloys	Salvaged Alloys	manufactured	1	Alloys	
+temperedalloys	Tempered Alloys	manufactured	1	Thermic	
+tg_abrasion03	Hardened Surface Fragments	manufactured	1		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+wornshieldemitters	Worn Shield Emitters	manufactured	1	Shielding	
+chemicalprocessors	Chemical Processors	manufactured	2	Chemical	
+conductivecomponents	Conductive Components	manufactured	2	Conductive	
+filamentcomposites	Filament Composites	manufactured	2	Composite	
+galvanisingalloys	Galvanising Alloys	manufactured	2	Alloys	
+guardian_powerconduit	Guardian Power Conduit	manufactured	2		
+heatdispersionplate	Heat Dispersion Plate	manufactured	2	Heat	
+heatresistantceramics	Heat Resistant Ceramics	manufactured	2	Thermic	
+hybridcapacitors	Hybrid Capacitors	manufactured	2	Capacitors	
+mechanicalequipment	Mechanical Equipment	manufactured	2	Mechanical Components	
+shieldemitters	Shield Emitters	manufactured	2	Shielding	
+tg_causticshard	Caustic Shard	manufactured	2		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+uncutfocuscrystals	Flawed Focus Crystals	manufactured	2	Crystals	
+unknowncarapace	Thargoid Carapace	manufactured	2		
+unknowncorechip	Tactical Core Chip	manufactured	2		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+chemicaldistillery	Chemical Distillery	manufactured	3	Chemical	
+conductiveceramics	Conductive Ceramics	manufactured	3	Conductive	
+electrochemicalarrays	Electrochemical Arrays	manufactured	3	Capacitors	
+focuscrystals	Focus Crystals	manufactured	3	Crystals	
+guardian_sentinel_weaponparts	Guardian Sentinel Weapon Parts	manufactured	3		
+guardian_techcomponent	Guardian Technology Component	manufactured	3		
+heatexchangers	Heat Exchangers	manufactured	3	Heat	
+highdensitycomposites	High Density Composites	manufactured	3	Composite	
+mechanicalcomponents	Mechanical Components	manufactured	3	Mechanical Components	
+phasealloys	Phase Alloys	manufactured	3	Alloys	
+precipitatedalloys	Precipitated Alloys	manufactured	3	Thermic	
+shieldingsensors	Shielding Sensors	manufactured	3	Shielding	
+tg_abrasion02	Phasing Membrane Residue	manufactured	3		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+tg_biomechanicalconduits	Thargoid Bio-Mechanical Conduits	manufactured	3		
+tg_causticgeneratorparts	Corrosive Mechanisms	manufactured	3		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+tg_shutdowndata	Massive Energy Surge Analytics	manufactured	3		A newer Thargoid-war material that FDevIDs lacks; EDDI gives manufactured grade 3, EDEngineer encoded with a cap of 300.
+tg_wreckagecomponents	Thargoid Wreckage Components	manufactured	3		
+unknownenergycell	Thargoid Energy Cell	manufactured	3		
+chemicalmanipulators	Chemical Manipulators	manufactured	4	Chemical	
+compoundshielding	Compound Shielding	manufactured	4	Shielding	
+conductivepolymers	Conductive Polymers	manufactured	4	Conductive	
+configurablecomponents	Configurable Components	manufactured	4	Mechanical Components	
+fedproprietarycomposites	Proprietary Composites	manufactured	4	Composite	
+heatvanes	Heat Vanes	manufactured	4	Heat	
+polymercapacitors	Polymer Capacitors	manufactured	4	Capacitors	
+protolightalloys	Proto Light Alloys	manufactured	4	Alloys	
+refinedfocuscrystals	Refined Focus Crystals	manufactured	4	Crystals	
+tg_causticcrystal	Caustic Crystal	manufactured	4		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+tg_weaponparts	Thargoid Weapon Parts	manufactured	4		
+thermicalloys	Thermic Alloys	manufactured	4	Thermic	
+unknowntechnologycomponents	Thargoid Technology Components	manufactured	4		
+biotechconductors	Biotech Conductors	manufactured	5	Conductive	
+exquisitefocuscrystals	Exquisite Focus Crystals	manufactured	5	Crystals	
+fedcorecomposites	Core Dynamics Composites	manufactured	5	Composite	
+imperialshielding	Imperial Shielding	manufactured	5	Shielding	
+improvisedcomponents	Improvised Components	manufactured	5	Mechanical Components	
+militarygradealloys	Military Grade Alloys	manufactured	5	Thermic	
+militarysupercapacitors	Military Supercapacitors	manufactured	5	Capacitors	
+pharmaceuticalisolators	Pharmaceutical Isolators	manufactured	5	Chemical	
+protoheatradiators	Proto Heat Radiators	manufactured	5	Heat	
+protoradiolicalloys	Proto Radiolic Alloys	manufactured	5	Alloys	
+tg_abrasion01	Heat Exposure Specimen	manufactured	5		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.
+tg_propulsionelement	Thargoid Propulsion Element	manufactured	5		
+unknownenergysource	Sensor Fragment	manufactured	5		
+unknownorganiccircuitry	Thargoid Organic Circuitry	manufactured	5		
+bulkscandata	Anomalous Bulk Scan Data	encoded	1	Data Archives	
+disruptedwakeechoes	Atypical Disrupted Wake Echoes	encoded	1	Wake Scans	
+encryptedfiles	Unusual Encrypted Files	encoded	1	Encryption Files	
+legacyfirmware	Specialised Legacy Firmware	encoded	1	Encoded Firmware	
+scrambledemissiondata	Exceptional Scrambled Emission Data	encoded	1	Emission Data	
+shieldcyclerecordings	Distorted Shield Cycle Recordings	encoded	1	Shield Data	
+archivedemissiondata	Irregular Emission Data	encoded	2	Emission Data	
+consumerfirmware	Modified Consumer Firmware	encoded	2	Encoded Firmware	
+encryptioncodes	Tagged Encryption Codes	encoded	2	Encryption Files	
+fsdtelemetry	Anomalous FSD Telemetry	encoded	2	Wake Scans	
+scanarchives	Unidentified Scan Archives	encoded	2	Data Archives	
+shieldsoakanalysis	Inconsistent Shield Soak Analysis	encoded	2	Shield Data	
+tg_structuraldata	Thargoid Structural Data	encoded	2		
+emissiondata	Unexpected Emission Data	encoded	3	Emission Data	
+industrialfirmware	Cracked Industrial Firmware	encoded	3	Encoded Firmware	
+scandatabanks	Classified Scan Databanks	encoded	3	Data Archives	
+shielddensityreports	Untypical Shield Scans	encoded	3	Shield Data	
+symmetrickeys	Open Symmetric Keys	encoded	3	Encryption Files	
+tg_compositiondata	Thargoid Material Composition Data	encoded	3		
+tg_interdictiondata	Thargoid Interdiction Telemetry	encoded	3		A newer Thargoid-war material that FDevIDs lacks; EDDI gives grade 3, EDEngineer a cap of 200.
+tg_shipflightdata	Ship Flight Data	encoded	3		EDDI gives grade 4; FDevIDs and EDSY give grade 3, which is used.
+unknownshipsignature	Thargoid Ship Signature	encoded	3		
+wakesolutions	Strange Wake Solutions	encoded	3	Wake Scans	
+ancientbiologicaldata	Pattern Alpha Obelisk Data (Biological)	encoded	4		
+ancientculturaldata	Pattern Beta Obelisk Data (Cultural)	encoded	4		
+ancienthistoricaldata	Pattern Gamma Obelisk Data (Historical)	encoded	4		
+ancientlanguagedata	Pattern Delta Obelisk Data (Linguistic)	encoded	4		
+ancienttechnologicaldata	Pattern Epsilon Obelisk Data (Technological)	encoded	4		
+decodedemissiondata	Decoded Emission Data	encoded	4	Emission Data	
+encodedscandata	Divergent Scan Data	encoded	4	Data Archives	
+encryptionarchives	Atypical Encryption Archives	encoded	4	Encryption Files	
+guardian_moduleblueprint	Guardian Module Blueprint	encoded	4		
+guardian_weaponblueprint	Guardian Weapon Blueprint	encoded	4		
+hyperspacetrajectories	Eccentric Hyperspace Trajectories	encoded	4	Wake Scans	
+securityfirmware	Security Firmware Patch	encoded	4	Encoded Firmware	
+shieldpatternanalysis	Aberrant Shield Pattern Analysis	encoded	4	Shield Data	
+tg_residuedata	Thargoid Residue Data	encoded	4		
+tg_shipsystemsdata	Ship Systems Data	encoded	4		
+unknownwakedata	Thargoid Wake Data	encoded	4		
+adaptiveencryptors	Adaptive Encryptors Capture	encoded	5	Encryption Files	
+classifiedscandata	Classified Scan Fragment	encoded	5	Data Archives	
+compactemissionsdata	Abnormal Compact Emission Data	encoded	5	Emission Data	
+dataminedwake	Datamined Wake Exceptions	encoded	5	Wake Scans	
+embeddedfirmware	Modified Embedded Firmware	encoded	5	Encoded Firmware	
+guardian_vesselblueprint	Guardian Vessel Blueprint	encoded	5		
+shieldfrequencydata	Peculiar Shield Frequency Data	encoded	5	Shield Data	
+tg_structuraldata02	Thargoid Capitol Ship Data	encoded	5		A newer Thargoid-war material that FDevIDs lacks; the sources disagree on its grade or cap.

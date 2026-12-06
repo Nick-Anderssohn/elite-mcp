@@ -3,10 +3,12 @@
 //
 // Its rules: the normal form of a symbol; which vessel codes of a login name
 // something other than the player's ship; how a module code gives its class,
-// rating, mount and size; and what kind of slot a slot name is.
+// rating, mount and size; what kind of slot a slot name is; and a material's
+// cap from its grade.
 //
 // Its tables: module names with their groups, stock power plant capacities,
-// and star classes. Each table is a file under data/, embedded in the binary
+// star classes, and materials with their category, grade and trader group.
+// Each table is a file under data/, embedded in the binary
 // and read once at its first use, with an entry in data/manifest.json that
 // says where its values came from. table.go describes the pattern; a new
 // table follows it: a data file, a tableDef added to tableDefs, a manifest

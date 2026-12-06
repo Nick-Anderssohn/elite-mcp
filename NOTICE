@@ -10,10 +10,13 @@ table's rows are drawn from, and the rating letters of the modules the
 standard rule does not fit were read from EDDI's
 DataDefinitions/ModuleDefinitions.cs and DataDefinitions/Properties/Modules.resx
 at commit 6e73a37d5308cf8e65bd715f4b2edb5e5c0d34ea, and are held in
-internal/gamedata/data/modules.tsv. internal/gamedata/data/manifest.json
+internal/gamedata/data/modules.tsv. The material names, symbols, categories
+and grades were read from EDDI's DataDefinitions/Material.cs and
+DataDefinitions/Properties/Materials.resx at the same commit, and are held in
+internal/gamedata/data/materials.tsv. internal/gamedata/data/manifest.json
 records where every column of every table came from.
 
 Elite Dangerous and its game data, including the names, codes and figures of
-its ships, modules and stars, belong to Frontier Developments plc. They are
-not covered by this project's licence. This project is not affiliated with
-or endorsed by Frontier Developments.
+its ships, modules, stars and materials, belong to Frontier Developments plc.
+They are not covered by this project's licence. This project is not
+affiliated with or endorsed by Frontier Developments.

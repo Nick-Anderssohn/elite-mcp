@@ -175,9 +175,9 @@ func storedModulesOut(v commander.StoredModulesView, in storedModulesInput) stor
 	var missing []notKnown
 	if effectsNotKnown > 0 {
 		n := storedEffectPart.missing(commander.NotKnownSinceAChange)
-		n.Why = fmt.Sprintf("Not known for %s: each came from the game's list of stored modules, which states no experimental effect, "+
+		n.Why = fmt.Sprintf("Not known for %s: %s came from the game's list of stored modules, which states no experimental effect, "+
 			"or was stored out of a slot whose effect the server did not know.",
-			plural(effectsNotKnown, "engineered module listed", "engineered modules listed"))
+			plural(effectsNotKnown, "engineered module listed", "engineered modules listed"), isAre(effectsNotKnown, "it", "each"))
 		missing = append(missing, n)
 	}
 	warnings := commander.StoredModuleWarnings(shown)

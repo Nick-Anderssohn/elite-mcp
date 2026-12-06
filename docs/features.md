@@ -321,7 +321,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
   - A warning for each row of a table in doubt that the plan uses, and for each grade or effect with no agreed recipe, which the totals leave out; and what every state answer carries.
 - **How it counts:** a grade takes 5 − rank + grade rolls with the engineer, and each roll spends the grade's recipe once; the grade a fitted module stands at takes only the rolls it has left. An experimental effect is one roll with its own recipe. With no engineer named, the highest-ranked unlocked engineer who offers the kind of module to the grade is assumed; with none unlocked, the entry is still planned and lists who offers it. A grade above the player's rank is counted at the lowest rank that allows it. The total is the full path, every grade finished before the next; the game may let the player move up one roll early on a grade of four or five rolls, and the answer says so. Every recipe the game spent in the owner's real journals is checked against the tables, and every roll's rise in progress against this rule.
 - **Limits:**
-  - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked.
+  - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked, and each entry's note says so.
   - The blueprints of 2026 have a recipe only where two sources agree, and are marked in doubt; a grade with no agreed recipe is never guessed.
   - Merc Coin is shown and not compared with what the player holds, which the server cannot read.
   - How many rolls raise a rank is not known, and no trade at a material trader is proposed.
@@ -329,7 +329,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
 
 ### The engineering planner
 
-Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Which sources those tables come from is being researched and is the owner's choice.
+Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
 
 Built as `engineering_plan`, above: what is missing for a blueprint, and the shopping list for a whole plan. The material trader sums are planned.
 

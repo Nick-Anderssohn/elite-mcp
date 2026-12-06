@@ -336,11 +336,12 @@ func decodeDisembark(line []byte) ([]commander.Event, bool) {
 	}}, true
 }
 
-// decodeShipyardSwap decodes a ShipyardSwap line into a ShipSwitched. The
-// ship put into storage is not read.
+// decodeShipyardSwap decodes a ShipyardSwap line into a ShipSwitched, with
+// what became of the ship flown before.
 func decodeShipyardSwap(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
+		oldShip
 		ShipType          field[string]           `json:"ShipType"`
 		ShipTypeLocalised field[string]           `json:"ShipType_Localised"`
 		ShipID            field[commander.ShipID] `json:"ShipID"`
@@ -349,10 +350,14 @@ func decodeShipyardSwap(line []byte) ([]commander.Event, bool) {
 		return nil, false
 	}
 	return []commander.Event{commander.ShipSwitched{
-		Stamp:    raw.stamp(),
-		TypeCode: raw.ShipType.Value,
-		TypeName: raw.ShipTypeLocalised.opt(),
-		ShipID:   raw.ShipID.Value,
+		Stamp:        raw.stamp(),
+		TypeCode:     raw.ShipType.Value,
+		TypeName:     raw.ShipTypeLocalised.opt(),
+		ShipID:       raw.ShipID.Value,
+		StoreShipID:  raw.StoreShipID.opt(),
+		StoreOldShip: raw.StoreOldShip.opt(),
+		SellShipID:   raw.SellShipID.opt(),
+		MarketID:     raw.MarketID.opt(),
 	}}, true
 }
 

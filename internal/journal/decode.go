@@ -62,6 +62,17 @@ var decoders = map[string]decoder{
 	"MassModuleStore":  decodeMassModuleStore,
 	"ModuleRetrieve":   decodeModuleRetrieve,
 
+	"StoredShips":       decodeStoredShips,
+	"StoredModules":     decodeStoredModules,
+	"ShipyardBuy":       decodeShipyardBuy,
+	"ShipyardSell":      decodeShipyardSell,
+	"SellShipOnRebuy":   decodeSellShipOnRebuy,
+	"ShipyardTransfer":  decodeShipyardTransfer,
+	"ShipRedeemed":      decodeShipRedeemed,
+	"ModuleSellRemote":  decodeModuleSellRemote,
+	"FetchRemoteModule": decodeFetchRemoteModule,
+	"ModuleBuyAndStore": decodeModuleBuyAndStore,
+
 	"Materials":            decodeMaterials,
 	"MaterialCollected":    oneMaterial(adds),
 	"MaterialDiscarded":    oneMaterial(spends),

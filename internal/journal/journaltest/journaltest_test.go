@@ -256,6 +256,63 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 		contains("ModuleRetrieve", ModuleRetrieve{SwapOutItem: "int_d"}.Line(), `"SwapOutItem":"$int_d_name;"`)
 	})
 
+	t.Run("fleet_builders", func(t *testing.T) {
+		contains := func(name, line string, want ...string) {
+			t.Helper()
+			for _, w := range want {
+				if !strings.Contains(line, w) {
+					t.Errorf("the %s line lacks %s: %s", name, w, line)
+				}
+			}
+		}
+		lacks := func(name, line string, keys ...string) {
+			t.Helper()
+			for _, k := range keys {
+				if strings.Contains(line, `"`+k+`":`) {
+					t.Errorf("the %s line writes %s: %s", name, k, line)
+				}
+			}
+		}
+
+		// The default swap is the one earlier cycles stored; a sale names the
+		// old ship by the sale's keys instead.
+		contains("default ShipyardSwap", ShipyardSwap{}.Line(), `"ShipID":2, "StoreOldShip":"SideWinder", "StoreShipID":1, "MarketID":3000000001`)
+		sold := ShipyardSwap{OldShip: "asp", OldShipID: 9, SellOld: true, MarketID: 12}.Line()
+		contains("ShipyardSwap", sold, `"SellOldShip":"asp", "SellShipID":9, "SellPrice":25000, "MarketID":12`)
+		lacks("ShipyardSwap", sold, "StoreOldShip", "StoreShipID")
+		contains("ShipyardBuy", ShipyardBuy{ShipType: "asp", OldShipID: 9, MarketID: 12}.Line(), `"ShipType":"asp"`, `"StoreOldShip":"SideWinder", "StoreShipID":9, "MarketID":12`)
+
+		ships := StoredShips{
+			ShipsHere: []ListedShip{{ShipID: 5, ShipType: "asp", Value: 7}},
+			ShipsRemote: []ListedShip{
+				{ShipID: 6, ShipType: "type6", ShipTypeLocalised: "Type-6 Transporter", Name: "Made Up", StarSystem: "Sol", ShipMarketID: 12, TransferPrice: 3, TransferTime: 4, Hot: true},
+				{ShipID: 7, ShipType: "eagle", InTransit: true},
+			},
+		}.Line()
+		contains("StoredShips", ships,
+			`"ShipsHere":[ { "ShipID":5, "ShipType":"asp", "Value":7, "Hot":false } ]`,
+			`{ "ShipID":6, "ShipType":"type6", "ShipType_Localised":"Type-6 Transporter", "Name":"Made Up", "StarSystem":"Sol", "ShipMarketID":12, "TransferPrice":3, "TransferTime":4, "Value":0, "Hot":true }`,
+			`{ "ShipID":7, "ShipType":"eagle", "InTransit":true, "Value":0, "Hot":false } ]`)
+		contains("StoredShips", StoredShips{ShipsHere: []ListedShip{}, ShipsRemote: []ListedShip{}}.Line(), `"ShipsHere":[ ], "ShipsRemote":[ ]`)
+		contains("default StoredShips", StoredShips{}.Line(), `"InTransit":true`, `"ShipMarketID":3000000002`, `"StationName":"Abraham Lincoln"`)
+
+		modules := StoredModules{Items: []ListedModule{
+			{Name: "int_a", StorageSlot: 1, Engineering: StoredEngineering{Blueprint: "FSD_LongRange", Level: 5, Quality: 1}},
+			{Name: "int_b", StorageSlot: 2, InTransit: true, Hot: true},
+		}}.Line()
+		contains("StoredModules", modules,
+			`{ "Name":"$int_a_name;", "Name_Localised":"Made Up Module", "StorageSlot":1, "StarSystem":"Sol", "MarketID":3000000001, "TransferCost":0, "TransferTime":0, "BuyPrice":1000, "Hot":false, "EngineerModifications":"FSD_LongRange", "Level":5, "Quality":1 }`,
+			`{ "Name":"$int_b_name;", "Name_Localised":"Made Up Module", "StorageSlot":2, "InTransit":true, "BuyPrice":1000, "Hot":true }`)
+
+		contains("ShipyardSell", ShipyardSell{SellShipID: 9, MarketID: 12}.Line(), `"MarketID":12`, `"SellShipID":9`)
+		contains("SellShipOnRebuy", SellShipOnRebuy{SellShipID: 9}.Line(), `"SellShipId":9`)
+		contains("ShipyardTransfer", ShipyardTransfer{ShipID: 9, TransferTime: 30, MarketID: 12}.Line(), `"MarketID":12`, `"ShipID":9`, `"TransferTime":30`)
+		contains("ShipRedeemed", ShipRedeemed{ShipType: "python_nx", NewShipID: 9}.Line(), `"ShipType":"python_nx"`, `"NewShipID":9`)
+		contains("ModuleSellRemote", ModuleSellRemote{StorageSlot: 3, SellItem: "int_a"}.Line(), `"StorageSlot":3`, `"SellItem":"$int_a_name;"`)
+		contains("FetchRemoteModule", FetchRemoteModule{StorageSlot: 3, StoredItem: "int_a", TransferTime: 30}.Line(), `"StorageSlot":3`, `"StoredItem":"$int_a_name;"`, `"TransferTime":30`)
+		contains("ModuleBuyAndStore", ModuleBuyAndStore{BuyItem: "int_a", MarketID: 12}.Line(), `"BuyItem":"$int_a_name;"`, `"MarketID":12`)
+	})
+
 	t.Run("side_file_builders", func(t *testing.T) {
 		info := ModulesInfo{At: at}.Content()
 		if !strings.HasPrefix(info, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"ModuleInfo", "Modules":[ `+CRLF+`{ "Slot":"MainEngines", "Item":"int_engine_size2_class1", "Power":2, "Priority":0 },`+CRLF) {

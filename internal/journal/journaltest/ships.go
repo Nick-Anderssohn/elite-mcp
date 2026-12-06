@@ -85,26 +85,48 @@ func (l Loadout) Line() string {
 }
 
 // ShipyardSwap is the line the game writes when the player takes another
-// ship out of a shipyard. The game leaves ShipType_Localised out when the
-// display name equals the code: Omit it for that case.
+// ship out of a shipyard. The ship flown before is stored, or sold when
+// SellOld is true. The game leaves ShipType_Localised out when the display
+// name equals the code: Omit it for that case.
 type ShipyardSwap struct {
 	At                time.Time
 	ShipType          string // "" means DefaultOtherShip
 	ShipTypeLocalised string // "" means DefaultOtherShipLocalised
 	ShipID            uint64 // 0 means DefaultOtherShipID
+	OldShip           string // the type of the ship flown before; "" means DefaultShip
+	OldShipID         uint64 // 0 means DefaultShipID
+	SellOld           bool   // the ship flown before was sold, not stored
+	MarketID          uint64 // 0 means DefaultMarketID
 	Omit              []string
 }
 
 // Line returns the line.
 func (s ShipyardSwap) Line() string {
-	return build(s.At, "ShipyardSwap", s.Omit,
-		KeyValue{"ShipType", or(s.ShipType, DefaultOtherShip)},
-		KeyValue{"ShipType_Localised", or(s.ShipTypeLocalised, DefaultOtherShipLocalised)},
-		KeyValue{"ShipID", or(s.ShipID, DefaultOtherShipID)},
-		KeyValue{"StoreOldShip", DefaultShip},
-		KeyValue{"StoreShipID", DefaultShipID},
-		KeyValue{"MarketID", DefaultMarketID},
-	)
+	fields := []KeyValue{
+		{"ShipType", or(s.ShipType, DefaultOtherShip)},
+		{"ShipType_Localised", or(s.ShipTypeLocalised, DefaultOtherShipLocalised)},
+		{"ShipID", or(s.ShipID, DefaultOtherShipID)},
+	}
+	fields = append(fields, oldShipKeys(s.OldShip, s.OldShipID, s.SellOld)...)
+	fields = append(fields, KeyValue{"MarketID", or(s.MarketID, DefaultMarketID)})
+	return build(s.At, "ShipyardSwap", s.Omit, fields...)
+}
+
+// oldShipKeys are the keys a ShipyardSwap or ShipyardBuy line names the ship
+// flown before by: StoreOldShip and StoreShipID when it was stored, or
+// SellOldShip, SellShipID and SellPrice when it was sold.
+func oldShipKeys(ship string, id uint64, sold bool) []KeyValue {
+	if sold {
+		return []KeyValue{
+			{"SellOldShip", or(ship, DefaultShip)},
+			{"SellShipID", or(id, DefaultShipID)},
+			{"SellPrice", 25000},
+		}
+	}
+	return []KeyValue{
+		{"StoreOldShip", or(ship, DefaultShip)},
+		{"StoreShipID", or(id, DefaultShipID)},
+	}
 }
 
 // ShipyardNew is the line the game writes when the player buys a ship, which

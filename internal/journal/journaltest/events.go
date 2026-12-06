@@ -491,6 +491,20 @@ func Every() map[string]func(omit ...string) string {
 		"ModuleRetrieve": func(omit ...string) string {
 			return ModuleRetrieve{Engineering: everyStored, SwapOutItem: DefaultModuleItem, Omit: omit}.Line()
 		},
+
+		"StoredShips":          func(omit ...string) string { return StoredShips{Omit: omit}.Line() },
+		"StoredModules":        func(omit ...string) string { return StoredModules{Omit: omit}.Line() },
+		EveryShipyardSwapSells: func(omit ...string) string { return ShipyardSwap{SellOld: true, Omit: omit}.Line() },
+		"ShipyardBuy":          func(omit ...string) string { return ShipyardBuy{Omit: omit}.Line() },
+		EveryShipyardBuySells:  func(omit ...string) string { return ShipyardBuy{SellOld: true, Omit: omit}.Line() },
+		"ShipyardSell":         func(omit ...string) string { return ShipyardSell{Omit: omit}.Line() },
+		"SellShipOnRebuy":      func(omit ...string) string { return SellShipOnRebuy{Omit: omit}.Line() },
+		"ShipyardTransfer":     func(omit ...string) string { return ShipyardTransfer{Omit: omit}.Line() },
+		"ShipRedeemed":         func(omit ...string) string { return ShipRedeemed{Omit: omit}.Line() },
+		"ModuleSellRemote":     func(omit ...string) string { return ModuleSellRemote{StorageSlot: 4, Omit: omit}.Line() },
+		"FetchRemoteModule":    func(omit ...string) string { return FetchRemoteModule{StorageSlot: 4, Omit: omit}.Line() },
+		"ModuleBuyAndStore":    func(omit ...string) string { return ModuleBuyAndStore{Omit: omit}.Line() },
+
 		"Materials":            func(omit ...string) string { return Materials{Omit: omit}.Line() },
 		"MaterialCollected":    func(omit ...string) string { return MaterialCollected{Omit: omit}.Line() },
 		"MaterialDiscarded":    func(omit ...string) string { return MaterialDiscarded{Omit: omit}.Line() },

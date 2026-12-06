@@ -1,0 +1,149 @@
+package livecheck
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
+)
+
+// A made-up code of each kind, which no table holds.
+const (
+	madeUpModule     = "int_madeupmodule_size1_class1"
+	madeUpPowerPlant = "int_powerplant_size9_class1"
+	madeUpStarClass  = "Q_MadeUp"
+)
+
+// startJump returns a StartJump line, which names the star class the jump
+// arrives at. No builder writes it, as no decoder reads it.
+func startJump(at time.Time, class string) string {
+	return `{ "timestamp":"` + at.UTC().Format(time.RFC3339) + `", "event":"StartJump", "JumpType":"Hyperspace", ` +
+		`"StarSystem":"Sol", "SystemAddress":10000000001, "StarClass":"` + class + `" }`
+}
+
+// TestLiveSymbolsLogic checks the symbol check on folders built by hand: a
+// folder whose codes are all known passes; a code planted in each place the
+// check reads is reported, once, in normal form; and what it must leave out
+// (a cosmetic slot, the empty slot of a swap, a power plant whose
+// engineering states its capacity) is left out.
+func TestLiveSymbolsLogic(t *testing.T) {
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	header := journaltest.Fileheader{At: at}.Line()
+	known := journaltest.Loadout{At: at, Modules: []journaltest.Module{
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5"},
+		{Slot: "PowerPlant", Item: "Int_PowerPlant_Size2_Class1"},
+		{Slot: "CargoHatch", Item: "modularcargobaydoor"},
+		{Slot: "PaintJob", Item: "paintjob_madeup_01"}, // cosmetic: never looked up
+	}}.Line()
+	engineeredPlant := journaltest.Loadout{At: at, Modules: []journaltest.Module{
+		{Slot: "PowerPlant", Item: madeUpPowerPlant, Engineering: &journaltest.Engineering{
+			BlueprintName: "PowerPlant_Boosted", Modifiers: []journaltest.Modifier{{Label: "PowerCapacity", Value: 40, OriginalValue: 30}},
+		}},
+	}}.Line()
+
+	cases := []struct {
+		name    string
+		lines   []string
+		route   string // NavRoute.json; "" writes none
+		unknown map[string][]string
+		seen    map[string]int
+	}{
+		{
+			name:  "all_known",
+			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K")},
+			route: journaltest.NavRoute{At: at}.Content(),
+			// The hatch, the drive, the stock plant and the weapon swapped;
+			// the engineered plant is a module too, which the rules know.
+			seen: map[string]int{tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3},
+		},
+		{
+			name: "module_in_a_loadout",
+			lines: []string{header, journaltest.Loadout{At: at, Modules: []journaltest.Module{
+				{Slot: "Slot01_Size2", Item: madeUpModule},
+			}}.Line()},
+			unknown: map[string][]string{tableModules: {madeUpModule}},
+		},
+		{
+			name: "module_of_each_module_line",
+			lines: []string{
+				header,
+				journaltest.EngineerCraft{At: at, Module: madeUpModule}.Line(),
+				journaltest.ModuleBuy{At: at, BuyItem: madeUpModule + "_a", SellItem: madeUpModule + "_b", StoredItem: madeUpModule + "_c"}.Line(),
+				journaltest.ModuleSell{At: at, SellItem: madeUpModule + "_d"}.Line(),
+				journaltest.ModuleSwap{At: at, FromItem: madeUpModule + "_e", ToItem: madeUpModule + "_f"}.Line(),
+				journaltest.ModuleStore{At: at, StoredItem: madeUpModule + "_g", ReplacementItem: madeUpModule + "_h"}.Line(),
+				journaltest.MassModuleStore{At: at, Items: []journaltest.StoredModule{{Slot: "Slot01_Size2", Name: madeUpModule + "_i"}}}.Line(),
+				journaltest.ModuleRetrieve{At: at, RetrievedItem: madeUpModule + "_j", SwapOutItem: madeUpModule + "_k"}.Line(),
+			},
+			unknown: map[string][]string{tableModules: {
+				madeUpModule, madeUpModule + "_a", madeUpModule + "_b", madeUpModule + "_c", madeUpModule + "_d", madeUpModule + "_e",
+				madeUpModule + "_f", madeUpModule + "_g", madeUpModule + "_h", madeUpModule + "_i", madeUpModule + "_j", madeUpModule + "_k",
+			}},
+		},
+		{
+			name: "cosmetic_slot_is_not_looked_up",
+			lines: []string{header,
+				journaltest.ModuleBuy{At: at, Slot: "Decal1", BuyItem: madeUpModule}.Line(),
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{{Slot: "ShipKitSpoiler", Item: madeUpModule}}}.Line(),
+			},
+			seen: map[string]int{tableModules: 0},
+		},
+		{
+			name: "stock_power_plant",
+			lines: []string{header, journaltest.Loadout{At: at, Modules: []journaltest.Module{
+				{Slot: "PowerPlant", Item: madeUpPowerPlant},
+			}}.Line()},
+			unknown: map[string][]string{tablePowerPlants: {madeUpPowerPlant}},
+		},
+		{
+			name:    "star_class_of_a_journal_line",
+			lines:   []string{header, startJump(at, madeUpStarClass), startJump(at, "q_madeup")},
+			unknown: map[string][]string{tableStarClasses: {"q_madeup"}},
+		},
+		{
+			name:  "star_class_of_the_route",
+			lines: []string{header},
+			route: journaltest.NavRoute{At: at, Route: []journaltest.RouteStop{
+				{StarSystem: "Sol", SystemAddress: 1, StarClass: "G"},
+				{StarSystem: "Alpha Centauri", SystemAddress: 2, StarClass: madeUpStarClass},
+			}}.Content(),
+			unknown: map[string][]string{tableStarClasses: {"q_madeup"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := journaltest.New(t)
+			f.Journal(journaltest.Name(at, 1), tc.lines...)
+			if tc.route != "" {
+				f.WriteSide(journaltest.NavRouteFile, tc.route)
+			}
+			r, err := checkSymbols(t.Context(), f.Dir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Unreadable != 0 || r.Dropped != 0 {
+				t.Errorf("unreadable=%d dropped=%d, want 0 and 0", r.Unreadable, r.Dropped)
+			}
+			for _, table := range symbolTables {
+				c, ok := r.Tables[table]
+				if !ok || c.Table != table {
+					t.Fatalf("no count for the %s table: %+v", table, r.Tables)
+				}
+				if !slices.Equal(c.Unknown, tc.unknown[table]) {
+					t.Errorf("%s: unknown %v, want %v", table, c.Unknown, tc.unknown[table])
+				}
+				if want, ok := tc.seen[table]; ok && c.Seen != want {
+					t.Errorf("%s: seen %d, want %d", table, c.Seen, want)
+				}
+			}
+		})
+	}
+
+	t.Run("line", func(t *testing.T) {
+		c := symbolCount{Table: tableModules, Seen: 212, Unknown: []string{madeUpModule}}
+		if got, want := c.String(), "live symbols modules: seen=212 unknown=1"; got != want {
+			t.Errorf("String = %q, want %q", got, want)
+		}
+	})
+}

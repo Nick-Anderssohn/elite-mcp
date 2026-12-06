@@ -281,6 +281,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("plotted_route", onlyListedPlottedRoute)
 	t.Run("materials", onlyListedMaterials)
 	t.Run("ship_cargo", onlyListedShipCargo)
+	t.Run("engineers", onlyListedEngineers)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -448,6 +449,17 @@ func TestDescriptionRules(t *testing.T) {
 			"says how old it is",
 		)
 	})
+	t.Run("engineers", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{engineers: engineersView()}, engineers,
+			"Lists the engineers of Elite Dangerous with the player's progress with each",
+			"rank", "how far through that rank", // what it answers
+			"journal files on this pc", "a table bundled with the server", "changes nothing", "calls no outside service", // where each part comes from
+			"rank_progress_percent", "one step behind the game", "pinned", "on-foot engineers", // what it cannot know
+			fmt.Sprintf("name up to %d engineers", commander.MaxNamedEngineers), // the limit, from commander
+			"not_met", "narrow the list together",
+			"says how old it is",
+		)
+	})
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -552,6 +564,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("plotted_route", largestPlottedRoute)
 	t.Run("materials", largestMaterials)
 	t.Run("ship_cargo", largestShipCargo)
+	t.Run("engineers", largestEngineers)
+	t.Run("engineers_named", largestEngineersNamed)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

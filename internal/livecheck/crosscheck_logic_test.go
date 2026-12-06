@@ -1,7 +1,10 @@
 package livecheck
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -213,6 +216,246 @@ func TestCrossCheckLogic(t *testing.T) {
 	t.Run("materials_bad_source", func(t *testing.T) {
 		for _, src := range []string{"", "id,symbol,rarity\n1,Iron,1\n", matHeader + "1,Iron\n"} {
 			if _, err := crossCheckMaterials([]byte(src), nil); err == nil {
+				t.Errorf("source %q gave no error", src)
+			}
+		}
+	})
+
+	// engineersCSV builds an engineers.csv in FDevIDs' form with every row of
+	// the table, but for the names changed and the ids left out (a name of
+	// "") and with the extra lines given.
+	engineersCSV := func(change map[gamedata.EngineerID]string, extra string) []byte {
+		var b strings.Builder
+		b.WriteString("id,system_address,market_id,name\n")
+		for _, e := range gamedata.AllEngineers() {
+			name := e.Name
+			if v, ok := change[e.ID]; ok {
+				name = v
+			}
+			if name == "" {
+				continue
+			}
+			fmt.Fprintf(&b, "%d,1,2,%s\n", e.ID, name)
+		}
+		b.WriteString(extra)
+		return []byte(b.String())
+	}
+	const farseer gamedata.EngineerID = 300100
+
+	t.Run("engineers_matching", func(t *testing.T) {
+		c, err := crossCheckEngineers(append([]byte("\xef\xbb\xbf"), engineersCSV(nil, "")...), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Rows != 38 || c.Compared != 38 || c.Unknown != 0 || c.Differences != 0 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want 38 rows compared and nothing wrong", c, c.Problems)
+		}
+		if want := "cross-check engineers: source=fdevids rows=38 compared=38 unknown=0 differences=0 accepted=0"; c.String() != want {
+			t.Errorf("line %q, want %q", c.String(), want)
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		src  []byte
+		want string
+	}{
+		{"engineers_unknown", engineersCSV(nil, "999999,1,2,Made Up\n"), "999999: not in the table"},
+		{"engineers_wrong_name", engineersCSV(map[gamedata.EngineerID]string{farseer: "Felicity Farsight"}, ""), "300100: name"},
+		{"engineers_row_not_in_source", engineersCSV(map[gamedata.EngineerID]string{farseer: ""}, ""), "300100: not in fdevids"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := crossCheckEngineers(tc.src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(c.Problems) != 1 || !strings.HasPrefix(c.Problems[0], tc.want) {
+				t.Errorf("problems %q, want one that starts %q", c.Problems, tc.want)
+			}
+		})
+	}
+	t.Run("engineers_accepted_difference", func(t *testing.T) {
+		accepted := []gamedata.AcceptedDifference{
+			{Source: "fdevids", Code: "300100", Field: "name", Ours: "Felicity Farseer", Theirs: "Felicity Farsight", Reason: "test"},
+			{Source: "fdevids", Code: "300000", Field: "name", Ours: "Didi Vatermann", Theirs: "Didi", Reason: "test"},
+		}
+		c, err := crossCheckEngineers(engineersCSV(map[gamedata.EngineerID]string{farseer: "Felicity Farsight"}, ""), accepted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Differences != 1 || c.Accepted != 1 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want one difference, accepted", c, c.Problems)
+		}
+		if len(c.Stale) != 1 || !strings.HasPrefix(c.Stale[0], "300000") {
+			t.Errorf("stale %q, want the unused accepted difference", c.Stale)
+		}
+	})
+	t.Run("engineers_bad_source", func(t *testing.T) {
+		for _, src := range []string{"", "id,system_address\n1,2\n", "id,name\nthree,A\n", "id,name\n1\n"} {
+			if _, err := crossCheckEngineers([]byte(src), nil); err == nil {
+				t.Errorf("source %q gave no error", src)
+			}
+		}
+	})
+
+	// offerKeyOf is the first coriolis-data key, in sorted order, of each
+	// module group the check maps.
+	offerKeyOf := map[gamedata.ModuleGroup]string{}
+	for _, key := range slices.Sorted(maps.Keys(coriolisOfferGroups)) {
+		if _, ok := offerKeyOf[coriolisOfferGroups[key]]; !ok {
+			offerKeyOf[coriolisOfferGroups[key]] = key
+		}
+	}
+	type offer struct {
+		key, name string
+		grade     int
+	}
+	// offersJSON builds a modifications/modules.json in coriolis-data's form
+	// that holds every offer of the table, each under the key offerKeyOf
+	// gives its group, but for the offers changed (by the pair's OfferKey; a
+	// grade of 0 leaves it out) and with the extra offers given. Each
+	// engineer is offered every grade up to the highest, as coriolis-data
+	// writes it.
+	offersJSON := func(change map[string]int, extra ...offer) []byte {
+		var offers []offer
+		for _, e := range gamedata.AllEngineers() {
+			for _, o := range gamedata.OffersOf(e.ID) {
+				g := o.MaxGrade
+				if v, ok := change[gamedata.OfferKey(o.EngineerID, o.Group)]; ok {
+					g = v
+				}
+				if g > 0 {
+					offers = append(offers, offer{offerKeyOf[o.Group], e.Name, g})
+				}
+			}
+		}
+		offers = append(offers, extra...)
+		grades := map[string]map[int][]string{}
+		for _, o := range offers {
+			if grades[o.key] == nil {
+				grades[o.key] = map[int][]string{}
+			}
+			for g := 1; g <= o.grade; g++ {
+				grades[o.key][g] = append(grades[o.key][g], o.name)
+			}
+		}
+		src := map[string]any{"xx": map[string]any{"blueprints": map[string]any{}, "modifications": []string{"mass"}}}
+		for key, byGrade := range grades {
+			gs := map[string]any{}
+			for g, names := range byGrade {
+				gs[fmt.Sprint(g)] = map[string]any{"engineers": names, "components": map[string]int{"Iron": 1}}
+			}
+			src[key] = map[string]any{"blueprints": map[string]any{"Some_Blueprint": map[string]any{"grades": gs}}}
+		}
+		b, err := json.Marshal(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	var tableOffers int
+	for _, e := range gamedata.AllEngineers() {
+		tableOffers += len(gamedata.OffersOf(e.ID))
+	}
+
+	t.Run("offers_every_key_maps_to_a_group", func(t *testing.T) {
+		for key, g := range coriolisOfferGroups {
+			if !g.Valid() {
+				t.Errorf("key %s maps to %q, which is not a module group", key, g)
+			}
+		}
+		for _, e := range gamedata.AllEngineers() {
+			for _, o := range gamedata.OffersOf(e.ID) {
+				if _, ok := offerKeyOf[o.Group]; !ok {
+					t.Errorf("no coriolis-data key maps to %s, which the table offers", o.Group)
+				}
+			}
+		}
+	})
+	t.Run("offers_matching", func(t *testing.T) {
+		c, err := crossCheckEngineerOffers(offersJSON(nil), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Rows != tableOffers || c.Compared != tableOffers || c.Unknown != 0 || c.Differences != 0 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want %d pairs compared and nothing wrong", c, c.Problems, tableOffers)
+		}
+		want := fmt.Sprintf("cross-check engineer_offers: source=coriolis-data rows=%d compared=%d unknown=0 differences=0 accepted=0", tableOffers, tableOffers)
+		if c.String() != want {
+			t.Errorf("line %q, want %q", c.String(), want)
+		}
+	})
+	t.Run("offers_spelled_their_way", func(t *testing.T) {
+		src := offersJSON(map[string]int{"300100/frame_shift_drive": 0, "300260/multi_cannon": 0},
+			offer{"fsd", "Felicty Farseer", 5}, offer{"mc", `Tod "The Blaster" McQuinn`, 5})
+		c, err := crossCheckEngineerOffers(src, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Compared != tableOffers || c.Unknown != 0 || c.Differences != 0 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want the two names read as the table's", c, c.Problems)
+		}
+	})
+	t.Run("offers_two_keys_of_one_group", func(t *testing.T) {
+		src := offersJSON(nil, offer{"psg", "Lei Cheung", 5}, offer{"sg", "Lei Cheung", 4})
+		c, err := crossCheckEngineerOffers(src, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Compared != tableOffers+2 || len(c.Problems) != 1 || !strings.HasPrefix(c.Problems[0], "300120/shield_generator: max_grade is \"5\" here and \"4\"") {
+			t.Errorf("got %v with problems %q, want each key compared and the one that differs reported", c, c.Problems)
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		src  []byte
+		want string
+	}{
+		{"offers_wrong_grade", offersJSON(map[string]int{"300100/frame_shift_drive": 4}), `300100/frame_shift_drive: max_grade is "5" here and "4"`},
+		{"offers_pair_not_in_table", offersJSON(nil, offer{"pl", "Felicity Farseer", 2}), `300100/pulse_laser: max_grade is "" here and "2"`},
+		{"offers_pair_not_in_source", offersJSON(map[string]int{"300100/frame_shift_drive": 0}), `300100/frame_shift_drive: max_grade is "5" here and ""`},
+		{"offers_unknown_engineer", offersJSON(nil, offer{"fsd", "Made Up", 5}), `fsd: engineer "Made Up"`},
+		{"offers_unknown_key", offersJSON(nil, offer{"zz", "Felicity Farseer", 5}), "zz: a kind of module"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := crossCheckEngineerOffers(tc.src, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(c.Problems) != 1 || !strings.HasPrefix(c.Problems[0], tc.want) {
+				t.Errorf("problems %q, want one that starts %q", c.Problems, tc.want)
+			}
+		})
+	}
+	t.Run("offers_unknown_are_counted", func(t *testing.T) {
+		c, err := crossCheckEngineerOffers(offersJSON(nil, offer{"fsd", "Made Up", 5}, offer{"zz", "Felicity Farseer", 5}), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Unknown != 2 {
+			t.Errorf("unknown=%d, want 2", c.Unknown)
+		}
+	})
+	t.Run("offers_accepted_difference", func(t *testing.T) {
+		accepted := []gamedata.AcceptedDifference{
+			{Source: "coriolis-data", Code: "300100/pulse_laser", Field: "max_grade", Ours: "", Theirs: "2", Reason: "test"},
+			{Source: "coriolis-data", Code: "300100/thrusters", Field: "max_grade", Ours: "3", Theirs: "5", Reason: "test"},
+			{Source: "fdevids", Code: "300100/pulse_laser", Field: "max_grade", Ours: "", Theirs: "2", Reason: "test"},
+		}
+		c, err := crossCheckEngineerOffers(offersJSON(nil, offer{"pl", "Felicity Farseer", 2}), accepted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Differences != 1 || c.Accepted != 1 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want one difference, accepted", c, c.Problems)
+		}
+		if len(c.Stale) != 1 || !strings.HasPrefix(c.Stale[0], "300100/thrusters") {
+			t.Errorf("stale %q, want the unused accepted difference of this source", c.Stale)
+		}
+	})
+	t.Run("offers_bad_source", func(t *testing.T) {
+		for _, src := range []string{"", "not json", "{}", `{"fsd": {"blueprints": {"X": {"grades": {"six": {"engineers": ["Felicity Farseer"]}}}}}}`,
+			`{"fsd": {"blueprints": {"X": {"grades": {"9": {"engineers": ["Felicity Farseer"]}}}}}}`} {
+			if _, err := crossCheckEngineerOffers([]byte(src), nil); err == nil {
 				t.Errorf("source %q gave no error", src)
 			}
 		}

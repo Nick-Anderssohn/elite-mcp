@@ -1,5 +1,7 @@
 package commander
 
+import "github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+
 // The events of a ship's modules: the modules a Loadout line lists, and the
 // lines that change them between two Loadout lines (an engineering roll, a
 // purchase, a sale, a swap, a store and a retrieval).
@@ -11,8 +13,10 @@ package commander
 // (gamedata.Normalize), never the text as written.
 
 type (
-	// EngineerID is the game's id of an engineer.
-	EngineerID uint64
+	// EngineerID is the game's id of an engineer. It is gamedata's type, so
+	// that the id the journal gives and the engineers table's key are one
+	// type.
+	EngineerID = gamedata.EngineerID
 	// BlueprintID is the game's id of an engineering blueprint at one grade.
 	BlueprintID uint64
 )

@@ -74,6 +74,18 @@ func liveCargoAnswer() map[string]any {
 	return a
 }
 
+// liveEngineersAnswer is an answer of engineers as a real folder could give
+// it: one row, an engineer unlocked, with every part known.
+func liveEngineersAnswer() map[string]any {
+	a := liveAnswer()
+	a["engineers"] = []any{map[string]any{
+		"name": "Felicity Farseer", "status": "unlocked", "rank": 3.0, "rank_progress_percent": 62.0,
+		"system": "Deciat", "on_foot": false, "how_to_unlock": "Hand over a material at the workshop.",
+	}}
+	a["progress_as_of"], a["total"] = "2026-12-02T09:00:06Z", 1.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -97,6 +109,13 @@ func TestLiveChecks(t *testing.T) {
 	fsd := map[string]any{"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "grade": 5.0, "grade_progress_percent": 20.0}
 	material := func(change map[string]any) map[string]any {
 		return row(liveMaterialsAnswer()["materials"].([]any)[0].(map[string]any), change)
+	}
+	engineer := func(change map[string]any) []any {
+		return []any{row(liveEngineersAnswer()["engineers"].([]any)[0].(map[string]any), change)}
+	}
+	progressNotKnown := map[string]any{
+		"progress_as_of": nil, "not_known": notKnown("progress"),
+		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
 	}
 	cases := []struct {
 		id     string
@@ -172,6 +191,32 @@ func TestLiveChecks(t *testing.T) {
 		{"MA3", "grade_4_row", map[string]any{"materials": []any{material(map[string]any{"grade": 4.0})}}, "materials[].grade"},
 		{"MA3", "materials_not_listed", map[string]any{"materials": nil}, "materials"},
 
+		{"EN1", "right", nil, ""},
+		{"EN1", "none_unlocked", map[string]any{"engineers": []any{}}, ""},
+		{"EN1", "progress_not_known", map[string]any{"engineers": []any{}, "progress_as_of": nil, "not_known": notKnown("progress")}, ""},
+		{"EN1", "engineers_not_a_list", map[string]any{"engineers": "Felicity Farseer"}, "engineers"},
+		{"EN1", "engineers_left_out", map[string]any{"engineers": nil}, "engineers"},
+		{"EN1", "row_known", map[string]any{"engineers": engineer(map[string]any{"status": "known"})}, "engineers[].status"},
+		{"EN1", "row_without_status", map[string]any{"engineers": engineer(map[string]any{"status": nil})}, "engineers[].status"},
+		{"EN1", "rank_6", map[string]any{"engineers": engineer(map[string]any{"rank": 6.0})}, "engineers[].rank"},
+		{"EN1", "rank_below_zero", map[string]any{"engineers": engineer(map[string]any{"rank": -1.0})}, "engineers[].rank"},
+
+		{"EN2", "right", nil, ""},
+		{"EN2", "progress_not_known", progressNotKnown, ""},
+		{"EN2", "percentage_not_known", map[string]any{"engineers": engineer(map[string]any{"rank_progress_percent": nil})}, ""},
+		{"EN2", "no_row", map[string]any{"engineers": []any{}}, "engineers"},
+		{"EN2", "two_rows", map[string]any{"engineers": append(engineer(nil), engineer(nil)...)}, "engineers"},
+		{"EN2", "status_not_listed", map[string]any{"engineers": engineer(map[string]any{"status": nil})}, "engineers[].status"},
+		{"EN2", "progress_as_of_not_listed", map[string]any{"progress_as_of": nil}, "progress_as_of"},
+		{"EN2", "percentage_above_100", map[string]any{"engineers": engineer(map[string]any{"rank_progress_percent": 100.5})}, "engineers[].rank_progress_percent"},
+		{"EN2", "percentage_as_text", map[string]any{"engineers": engineer(map[string]any{"rank_progress_percent": "62"})}, "engineers[].rank_progress_percent"},
+
+		{"EN3", "right", nil, ""},
+		{"EN3", "progress_not_known", progressNotKnown, ""},
+		{"EN3", "no_row", map[string]any{"engineers": []any{}}, "engineers"},
+		{"EN3", "no_system", map[string]any{"engineers": engineer(map[string]any{"system": nil})}, "engineers[].system"},
+		{"EN3", "empty_unlock", map[string]any{"engineers": engineer(map[string]any{"how_to_unlock": ""})}, "engineers[].how_to_unlock"},
+
 		{"CG1", "right", nil, ""},
 		{"CG1", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "cargo_source": nil, "not_known": notKnown("cargo")}, ""},
 		{"CG1", "capacity_not_known", map[string]any{"capacity_t": nil, "room_t": nil, "not_known": notKnown("capacity_t")}, ""},
@@ -228,6 +273,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveMaterialsAnswer()
 			case "CG1", "CG2":
 				base = liveCargoAnswer()
+			case "EN1", "EN2", "EN3":
+				base = liveEngineersAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

@@ -1,0 +1,153 @@
+# Who works on what: one row for each pair of a ship engineer and a module
+# group they work on, with the highest grade they offer on it, keyed by the
+# pair. engineer_id is the engineers table's id. max_grade is EDEngineer's,
+# from blueprints.json; where EDEngineer and coriolis-data disagree, the row
+# holds what most sources and the community wiki give. unsure is empty, or why
+# the pair is in doubt. An on-foot engineer has no row. See
+# data/manifest.json for the sources of every column.
+engineer_id	module_group	max_grade	unsure
+300000	shield_generator	3	
+300000	shield_booster	5	
+300010	life_support	3	
+300010	sensors	5	
+300010	fuel_scoop	3	
+300010	refinery	3	
+300010	auto_field_maintenance_unit	3	
+300010	detailed_surface_scanner	5	
+300010	plasma_accelerator	5	
+300010	manifest_scanner	3	coriolis-data gives grade 5; EDEngineer, Spansh and the community wiki give 3.
+300010	frame_shift_wake_scanner	3	
+300010	kill_warrant_scanner	3	
+300030	pulse_laser	5	
+300030	burst_laser	5	
+300030	beam_laser	5	
+300040	collector_limpet_controller	5	
+300040	fuel_transfer_limpet_controller	5	
+300040	hatch_breaker_limpet_controller	5	
+300040	prospector_limpet_controller	5	
+300040	cannon	5	
+300040	rail_gun	3	
+300050	fragment_cannon	5	
+300050	multi_cannon	3	
+300050	plasma_accelerator	2	
+300050	ax_multi_cannon	3	The grade is for the Advanced Multi-Cannon, which coriolis-data and Spansh list and EDEngineer and the community wiki do not name apart from the multi-cannon. The Anti-Xeno Multi-Cannon in the same group takes no engineering.
+300080	armour	1	
+300080	hull_reinforcement_package	1	
+300080	missile_rack	5	
+300080	mine_launcher	3	
+300080	torpedo_pylon	5	
+300080	ax_missile_rack	5	The grade is for the Advanced Missile Rack, which coriolis-data and Spansh list and EDEngineer and the community wiki do not name apart from the missile rack. The Anti-Xeno Missile Rack in the same group takes no engineering.
+300090	power_plant	5	
+300090	power_distributor	3	
+300090	sensors	3	
+300090	detailed_surface_scanner	5	
+300100	power_plant	1	
+300100	thrusters	3	
+300100	frame_shift_drive	5	
+300100	sensors	3	
+300100	frame_shift_drive_interdictor	1	
+300100	detailed_surface_scanner	3	
+300100	shield_booster	1	
+300110	collector_limpet_controller	4	
+300110	fuel_transfer_limpet_controller	4	
+300110	hatch_breaker_limpet_controller	3	coriolis-data gives grade 4; EDEngineer, Spansh and the community wiki give 3.
+300110	prospector_limpet_controller	4	
+300110	chaff_launcher	5	
+300110	electronic_countermeasure	5	
+300110	heat_sink_launcher	5	
+300110	point_defence	5	
+300120	sensors	5	
+300120	shield_generator	5	
+300120	detailed_surface_scanner	5	
+300120	shield_booster	3	
+300130	armour	5	
+300130	hull_reinforcement_package	5	
+300130	auto_field_maintenance_unit	5	
+300130	missile_rack	5	
+300130	mine_launcher	5	
+300130	torpedo_pylon	5	
+300130	chaff_launcher	5	
+300130	electronic_countermeasure	5	
+300130	heat_sink_launcher	5	
+300130	point_defence	5	
+300140	frame_shift_drive	3	
+300140	frame_shift_drive_interdictor	4	
+300150	fuel_scoop	5	
+300150	refinery	5	
+300150	collector_limpet_controller	5	
+300150	fuel_transfer_limpet_controller	5	
+300150	hatch_breaker_limpet_controller	5	
+300150	prospector_limpet_controller	5	
+300150	cannon	5	
+300150	fragment_cannon	5	
+300150	multi_cannon	5	
+300150	ax_multi_cannon	5	The grade is for the Advanced Multi-Cannon, which coriolis-data and Spansh list and EDEngineer and the community wiki do not name apart from the multi-cannon. The Anti-Xeno Multi-Cannon in the same group takes no engineering.
+300160	thrusters	2	
+300160	frame_shift_drive	5	
+300160	shield_generator	3	
+300160	shield_cell_bank	1	
+300180	power_distributor	5	
+300180	pulse_laser	4	
+300180	burst_laser	3	
+300180	beam_laser	3	
+300200	power_plant	4	
+300200	power_distributor	3	
+300210	armour	5	
+300210	hull_reinforcement_package	5	
+300220	thrusters	5	
+300220	frame_shift_drive	3	
+300230	life_support	4	EDEngineer gives grade 5; coriolis-data, Spansh and the community wiki give 4.
+300230	sensors	5	
+300230	shield_cell_bank	3	
+300230	fuel_scoop	4	
+300230	refinery	4	
+300230	auto_field_maintenance_unit	4	
+300230	detailed_surface_scanner	5	
+300230	manifest_scanner	3	coriolis-data gives grade 5; EDEngineer, Spansh and the community wiki give 3.
+300230	frame_shift_wake_scanner	3	
+300230	kill_warrant_scanner	3	
+300250	sensors	5	
+300250	detailed_surface_scanner	5	
+300250	missile_rack	3	
+300250	mine_launcher	5	
+300250	torpedo_pylon	3	
+300250	ax_missile_rack	3	The grade is for the Advanced Missile Rack, which coriolis-data and Spansh list and EDEngineer and the community wiki do not name apart from the missile rack. The Anti-Xeno Missile Rack in the same group takes no engineering.
+300250	manifest_scanner	3	EDEngineer lists no such offer; Spansh and the community wiki give grade 3, and coriolis-data gives 5.
+300250	frame_shift_wake_scanner	3	EDEngineer lists no such offer; coriolis-data, Spansh and the community wiki give grade 3.
+300250	kill_warrant_scanner	3	EDEngineer lists no such offer; coriolis-data, Spansh and the community wiki give grade 3.
+300260	cannon	2	
+300260	fragment_cannon	3	
+300260	multi_cannon	5	
+300260	rail_gun	5	
+300260	ax_multi_cannon	5	The grade is for the Advanced Multi-Cannon, which coriolis-data and Spansh list and EDEngineer and the community wiki do not name apart from the multi-cannon. The Anti-Xeno Multi-Cannon in the same group takes no engineering.
+300270	sensors	5	
+300270	frame_shift_drive_interdictor	3	
+300270	detailed_surface_scanner	3	
+300270	collector_limpet_controller	5	
+300270	fuel_transfer_limpet_controller	5	
+300270	hatch_breaker_limpet_controller	5	
+300270	prospector_limpet_controller	5	
+300270	manifest_scanner	5	
+300270	frame_shift_wake_scanner	5	
+300270	kill_warrant_scanner	5	
+300280	thrusters	5	
+300280	frame_shift_drive	5	
+300280	shield_generator	5	
+300280	shield_cell_bank	4	
+300280	frame_shift_drive_interdictor	5	
+300280	pulse_laser	5	
+300280	burst_laser	5	
+300280	beam_laser	5	
+300280	shield_booster	5	
+300290	power_plant	5	
+300290	life_support	5	
+300290	power_distributor	5	
+300290	sensors	5	
+300290	detailed_surface_scanner	5	
+300290	plasma_accelerator	5	
+300290	rail_gun	5	
+300290	manifest_scanner	5	
+300290	frame_shift_wake_scanner	5	
+300290	kill_warrant_scanner	5	
+300300	thrusters	5	
+300300	frame_shift_drive	3	

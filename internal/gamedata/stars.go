@@ -17,7 +17,7 @@ import (
 var starClassesDef = tableDef{
 	name: "star_classes",
 	file: "star_classes.tsv",
-	key:  "code",
+	key:  []string{"code"},
 	columns: []column{
 		{"code", true},
 		// star is "yes" for a star and "no" for a code that is not one.

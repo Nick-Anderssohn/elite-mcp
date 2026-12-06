@@ -39,12 +39,26 @@ var dataFiles embed.FS
 
 // tableDef describes one table: its name, which is its key in the manifest,
 // its file under data/, its columns in the order the file gives them, and
-// the column that holds each row's key.
+// the columns that together hold each row's key: one column for most tables,
+// two for a table of pairs.
 type tableDef struct {
 	name    string
 	file    string
-	key     string
+	key     []string
 	columns []column
+}
+
+// keySeparator joins the fields of a key that spans several columns, as in
+// "300100/frame_shift_drive". The manifest names such a row by its key.
+const keySeparator = "/"
+
+// keyOf returns r's key: its key fields, joined by keySeparator.
+func (d tableDef) keyOf(r row) string {
+	parts := make([]string, len(d.key))
+	for i, k := range d.key {
+		parts[i] = r.fields[k]
+	}
+	return strings.Join(parts, keySeparator)
 }
 
 // column is one column of a table, and whether every row must fill it.
@@ -64,7 +78,7 @@ func (d tableDef) columnNames() []string {
 
 // tableDefs is every table, in a fixed order. TestTableIntegrity has one
 // subtest for each.
-var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef}
+var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef}
 
 // row is one row of a table file: its line number, for errors, and its
 // fields by column name.

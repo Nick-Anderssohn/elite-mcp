@@ -126,7 +126,7 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 					t.Errorf("%s: the unread key %s is missing", name, kv.Key)
 				}
 			}
-			if !strings.Contains(line, `"event":"`+name+`"`) {
+			if !strings.Contains(line, `"event":"`+EventOf(name)+`"`) {
 				t.Errorf("%s: the line does not name its event: %s", name, line)
 			}
 			for _, key := range keys {

@@ -33,7 +33,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Distance between two systems, and the least jumps at a range | 1, additions | Built |
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
-| Engineer progress, with rank progress in percent | 2 | Planned |
+| Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
 | Stored ships, stored modules | 2 | Planned |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo` and `engineers`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -277,6 +277,31 @@ It reads the game's journal files and its `Cargo.json` on this PC, and changes n
   - The capacity is as old as the ship's last loadout.
   - The legal state is known only while the game runs.
   - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
+
+### `engineers` (built)
+
+**Answers:** "Which engineers have I unlocked, and at what rank?" "How far am I from rank 5 with Felicity Farseer?" "Where is The Dweller, and how do I unlock them?"
+
+It reads the player's progress from the game's journal files on this PC, and the rest from two tables bundled with the server. It changes nothing and calls no outside service.
+
+- **Inputs:**
+  - Up to 5 engineers to list in full, each by name, matched loosely; a nickname in quotes may be left out. A name that matches no engineer gets the closest names back. Left out, every engineer of the game is listed in short rows.
+  - Only the engineers at one stage: not met, known, invited, acquainted, unlocked or barred. Not met is an engineer the journal has never named.
+  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. A kind that matches nothing gets the closest names back.
+  - The inputs narrow the list together.
+- **Each answer gives:**
+  - When the game last wrote the full list of the player's progress.
+  - For each engineer, in name order: the name; the player's stage, with when the journal set it; the rank, once the journal has given one; the percentage toward the next rank, with when the game wrote it, while it is known; the system of the workshop; whether the engineer works on suits and hand weapons rather than ships; and the reason, when the table holds the row in doubt. With a kind of module asked for, the highest grade the engineer offers on it, and the reason when that is in doubt.
+  - For an engineer named, also: the body and base, how the player learns of them, what earns the invitation, what unlocks them, and each kind of module they work on with the highest grade, each with its reason when in doubt.
+  - How many rows, and what every state answer carries.
+- **How it keeps the progress:** the game writes the full list at every login, and between logins a line for one engineer that says only what changed. A list replaces everything held; a single line sets what it gives and keeps what it leaves out. Each list the game writes at a later login is checked against the progress the server held, over the owner's real journals.
+- **Limits:**
+  - The percentage is the figure the game last wrote, normally at the last login. After the rank rises it is absent until the game writes it again.
+  - The game can send an invitation with no line of its own, so a stage can be one step behind the game until the next login.
+  - Pinned blueprints cannot be known: the game writes no line for pinning.
+  - On-foot engineers are listed with the player's progress, not with what they offer.
+  - An engineer whose id the table does not know is shown by the name the journal gives, with a warning.
+  - No blueprint is named: which engineer offers which blueprint to which grade is the engineering planner's.
 
 ### The engineering planner
 

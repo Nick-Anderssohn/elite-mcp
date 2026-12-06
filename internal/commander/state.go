@@ -49,6 +49,8 @@ import (
 //     materials.go.
 //   - The ship's cargo is the cargo file or the last cargo line that listed
 //     the ship's hold, never the SRV's; the rules are those of cargo.go.
+//   - The progress with the engineers is the game's last list, with every
+//     single line since merged into it; the rules are those of engineers.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -151,6 +153,11 @@ type commanderState struct {
 	// cargo is what the cargo lines said of the hold of the ship flown; the
 	// rules are those of cargo.go.
 	cargo heldCargo
+
+	// engineers is the game's last list of the commander's progress with the
+	// engineers, with every single line merged since; the rules are those of
+	// engineers.go.
+	engineers heldEngineers
 }
 
 // shipState is the ship flown.
@@ -314,6 +321,10 @@ func (s *State) Apply(e Event) {
 		c.materials.change(e)
 	case CargoListed:
 		c.cargo.apply(e)
+	case EngineersListed:
+		c.engineers.list(e)
+	case EngineerUpdated:
+		c.engineers.update(e)
 	default:
 		c.moduleEvent(e)
 	}

@@ -23,6 +23,7 @@ type fakeTracker struct {
 	route     commander.RouteView
 	materials commander.MaterialsView
 	cargo     commander.CargoView
+	engineers commander.EngineersView
 	err       error
 	calls     int
 }
@@ -45,6 +46,10 @@ func (f *fakeTracker) Materials(context.Context) (commander.MaterialsView, error
 
 func (f *fakeTracker) Cargo(context.Context) (commander.CargoView, error) {
 	return answer(f, f.cargo)
+}
+
+func (f *fakeTracker) Engineers(context.Context) (commander.EngineersView, error) {
+	return answer(f, f.engineers)
 }
 
 // answer counts a question to f and gives v, or f's error.

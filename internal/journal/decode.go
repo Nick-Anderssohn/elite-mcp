@@ -70,6 +70,8 @@ var decoders = map[string]decoder{
 	"MissionCompleted":     decodeMissionCompleted,
 
 	"Cargo": decodeCargo,
+
+	"EngineerProgress": decodeEngineerProgress,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

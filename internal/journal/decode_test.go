@@ -2,6 +2,7 @@ package journal
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -67,6 +68,7 @@ func TestDecodeTable(t *testing.T) {
 	}
 
 	tested := map[string]bool{}
+	const engineerProgress = journaltest.EngineerProgressEvent
 	for _, tc := range []struct {
 		name  string
 		event string // the row of the table; "" means name
@@ -370,6 +372,30 @@ func TestDecodeTable(t *testing.T) {
 		}},
 		{"Cargo_without_a_list", "Cargo", journaltest.Cargo{At: at, Vessel: journaltest.CargoSRV, Count: 2, Omit: []string{"Inventory"}}.Line(),
 			commander.CargoListed{Stamp: stamp, Vessel: str(journaltest.CargoSRV), Count: commander.Some(2)}},
+		// The engineer progress line: the list of a login, and the three
+		// shapes of a single line the game has written, and one with a
+		// percentage, which it has not.
+		{"EngineerProgress_list", engineerProgress, journaltest.EngineerProgress{At: at, Engineers: []journaltest.EngineerEntry{
+			{Engineer: "Felicity Farseer", EngineerID: 300100, Progress: "Unlocked", Rank: 3, RankProgress: 62},
+			{Engineer: "Elvira Martuuk", EngineerID: 300160, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "The Dweller", EngineerID: 300180, Progress: "Known"},
+			{Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Invited"},
+		}}.Line(), commander.EngineersListed{Stamp: stamp, Engineers: []commander.EngineerReport{
+			{ID: 300100, Name: str("Felicity Farseer"), Stage: str("Unlocked"), Rank: commander.Some(3), RankProgress: commander.Some(62)},
+			{ID: 300160, Name: str("Elvira Martuuk"), Stage: str("Unlocked"), Rank: commander.Some(5), RankProgress: commander.Some(0)},
+			{ID: 300180, Name: str("The Dweller"), Stage: str("Known")},
+			{ID: 300200, Name: str("Marco Qwent"), Stage: str("Invited")},
+		}}},
+		{"EngineerProgress_stage", engineerProgress, journaltest.EngineerUpdate{At: at, Engineer: "The Dweller", EngineerID: 300180, Progress: "Invited"}.Line(),
+			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{ID: 300180, Name: str("The Dweller"), Stage: str("Invited")}}},
+		{"EngineerProgress_stage_and_rank", engineerProgress, journaltest.EngineerUpdate{At: at, Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Unlocked", Rank: 1}.Line(),
+			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{ID: 300200, Name: str("Marco Qwent"), Stage: str("Unlocked"), Rank: commander.Some(1)}}},
+		{"EngineerProgress_rank", engineerProgress, journaltest.EngineerUpdate{At: at, Rank: 4}.Line(),
+			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{
+				ID: journaltest.DefaultEngineerID, Name: str(journaltest.DefaultEngineer), Rank: commander.Some(4)}}},
+		{"EngineerProgress_rank_with_percentage", engineerProgress, journaltest.EngineerUpdate{At: at, Rank: 4, RankProgress: 15}.Line(),
+			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{
+				ID: journaltest.DefaultEngineerID, Name: str(journaltest.DefaultEngineer), Rank: commander.Some(4), RankProgress: commander.Some(15)}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -573,7 +599,7 @@ func TestStolenIsACountOrTrueOrFalse(t *testing.T) {
 
 // requiredKeys are the keys without which a line is dropped: the time, the
 // event's name, and the fields commander declares as required. Every other
-// key may be absent.
+// key may be absent. They are keyed as journaltest.Every keys its builders.
 var requiredKeys = map[string][]string{
 	"Commander":       {"Name"},
 	"LoadGame":        {"Commander", "Credits", "Loan"},
@@ -603,9 +629,15 @@ var requiredKeys = map[string][]string{
 	// every builder's line is; the Material itself is not: a line without
 	// one changes no material.
 	"EngineerContribution": {"Quantity"},
+
+	// The list is known by its Engineers key: without it, the line is one
+	// for a single engineer, and has no id.
+	journaltest.EveryEngineerList:   {"Engineers"},
+	journaltest.EveryEngineerUpdate: {"EngineerID"},
 }
 
-// isRequired reports whether a line of the event is dropped without key.
+// isRequired reports whether a line of the kind event, a key of
+// journaltest.Every, is dropped without key.
 func isRequired(event, key string) bool {
 	return key == "timestamp" || key == "event" || slices.Contains(requiredKeys[event], key)
 }
@@ -933,7 +965,7 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 	builders := journaltest.Every()
 	for event, build := range builders {
 		line := build()
-		if name, ok := eventName([]byte(line)); !ok || name != event {
+		if name, ok := eventName([]byte(line)); !ok || name != journaltest.EventOf(event) {
 			t.Errorf("the %s builder writes a line whose event is %q", event, name)
 			continue
 		}
@@ -961,8 +993,14 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 		}
 	}
 	for event := range decoders {
-		if _, ok := builders[event]; !ok {
+		if !slices.ContainsFunc(slices.Collect(maps.Keys(builders)), func(k string) bool { return journaltest.EventOf(k) == event }) {
 			t.Errorf("the decoder table has a row for %s and journaltest has no builder for it", event)
+		}
+	}
+	// Each form of an event of more than one form has its own builder.
+	for _, form := range []string{journaltest.EveryEngineerList, journaltest.EveryEngineerUpdate} {
+		if _, ok := builders[form]; !ok {
+			t.Errorf("journaltest has no builder for %s", form)
 		}
 	}
 }
@@ -1027,6 +1065,21 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Inventory":[ { "Name":"gold", "Count":1, "Stolen":-2 }, null ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Vessel":7, "Inventory":{ "Name":"gold" } }`,
 		`{}`, `[]`, `null`, ``,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.EngineerProgress{Engineers: []journaltest.EngineerEntry{}}.Line(),
+		journaltest.EngineerProgress{Engineers: []journaltest.EngineerEntry{{EngineerID: math.MaxUint64, Progress: "Barred"}}}.Line(),
+		journaltest.EngineerProgress{Engineers: []journaltest.EngineerEntry{{Engineer: "Made Up", EngineerID: 1, Omit: []string{"EngineerID"}}}}.Line(),
+		journaltest.EngineerProgress{Engineers: []journaltest.EngineerEntry{{EngineerID: 300100, Rank: "3", RankProgress: 62.5}}}.Line(),
+		journaltest.EngineerUpdate{Omit: []string{"Engineer"}}.Line(),
+		journaltest.EngineerUpdate{Rank: -1, RankProgress: 1000}.Line(),
+		journaltest.EngineerUpdate{EngineerID: math.MaxUint64, Progress: "MadeUp", Rank: 5, RankProgress: 0}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":[ null, { "EngineerID":300100 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":{ "EngineerID":300100 } }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":null, "EngineerID":300100, "Rank":2 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "EngineerID":-300100, "Progress":7 }`,
 	} {
 		f.Add(seed)
 	}

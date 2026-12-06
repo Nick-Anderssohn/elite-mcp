@@ -78,7 +78,7 @@ var standardRating = map[int]string{1: "E", 2: "D", 3: "C", 4: "B", 5: "A"}
 var modulesDef = tableDef{
 	name: "modules",
 	file: "modules.tsv",
-	key:  "stem",
+	key:  []string{"stem"},
 	columns: []column{
 		{"stem", true},
 		{"name", true},

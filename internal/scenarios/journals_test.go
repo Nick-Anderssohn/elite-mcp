@@ -38,6 +38,7 @@ var journalBuilders = map[string]func() storedFolder{
 	routeFolder:     buildRouteFolder,
 	materialsFolder: buildMaterialsFolder,
 	cargoFolder:     buildCargoFolder,
+	engineersFolder: buildEngineersFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -343,6 +344,35 @@ func buildCargoFolder() storedFolder {
 			journaltest.StatusFile:  lines(journaltest.Status{At: loaded.Add(time.Minute), LegalState: "Clean"}.Line()),
 		},
 		askedAt: loaded.Add(2 * time.Minute),
+	}
+}
+
+// buildEngineersFolder writes the folder of EN1 to EN3. The commander logs
+// in, and the login's list holds Felicity Farseer, unlocked at rank 3 and 62
+// percent; Elvira Martuuk, unlocked at rank 5 and 0 percent; The Dweller,
+// known; and Marco Qwent, invited. After the login the game writes a line for
+// Marco Qwent alone: unlocked, at rank 1. The engineers' names and ids are
+// the game's own; the progress is made up.
+func buildEngineersFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.EngineerProgress{At: at.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: "Felicity Farseer", EngineerID: 300100, Progress: "Unlocked", Rank: 3, RankProgress: 62},
+			{Engineer: "Elvira Martuuk", EngineerID: 300160, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "The Dweller", EngineerID: 300180, Progress: "Known"},
+			{Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Invited"},
+		}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.EngineerUpdate{At: at.Add(20 * time.Minute), Engineer: "Marco Qwent", EngineerID: 300200, Progress: "Unlocked", Rank: 1}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
 	}
 }
 

@@ -59,6 +59,7 @@ const (
 	checkIsACargoSource   = "is_cargo_file_or_journal"
 	checkNotAboveUsed     = "is_not_above_used_t"
 	checkGivenWithItems   = "is_given_with_items"
+	checkIsAList          = "is_a_list_of_rows"
 )
 
 // gameStates are the values game_state can have.
@@ -342,13 +343,56 @@ func routeIsSound(result map[string]any) *Finding {
 // unless part is listed in not_known: a question that names one material
 // gets one row whenever the materials are known.
 func rowCountUnlessListed(key, part string, n int) liveRule {
+	count := rowCountIs(key, n)
 	return func(result map[string]any) *Finding {
 		if listed, isList := notKnownParts(result); isList && listed[part] {
 			return nil
 		}
+		return count(result)
+	}
+}
+
+// rowCountIs requires the list under key to hold exactly n rows: a question
+// that names one engineer gets that engineer's row, whatever is known of the
+// player's progress.
+func rowCountIs(key string, n int) liveRule {
+	return func(result map[string]any) *Finding {
 		rows, ok := liveRows(result, key)
 		if !ok || len(rows) != n {
 			return &Finding{Check: checkRowCount, Field: key}
+		}
+		return nil
+	}
+}
+
+// isAListOfRows requires the result to hold a list of objects under key, as
+// an answer that is never left out does, empty or not.
+func isAListOfRows(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		if _, ok := liveRows(result, key); !ok {
+			return &Finding{Check: checkIsAList, Field: key}
+		}
+		return nil
+	}
+}
+
+// rowsGivenUnlessListed requires every row of the list under key to have
+// field, unless part is listed in not_known: an engineer's status is given
+// whenever the player's progress is known.
+func rowsGivenUnlessListed(key, field, part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if _, present := row[field]; present {
+				continue
+			}
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed[part] {
+				return &Finding{Check: checkKnownOrListed, Field: key + "[]." + field}
+			}
 		}
 		return nil
 	}

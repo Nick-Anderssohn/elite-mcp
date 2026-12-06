@@ -304,6 +304,13 @@ func markedAnswer() map[string]any {
 		}},
 		"cargo_source": "cargo_file", "cargo_as_of": m("cargo_as_of"), "used_t": 10, "capacity_t": 64,
 		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2,
+		// engineers': one row, unlocked, so that EN1 passes too.
+		"engineers": []any{map[string]any{
+			"name": m("engineers.name"), "status": "unlocked", "status_as_of": m("engineers.status_as_of"),
+			"rank": 3, "rank_progress_percent": 62, "rank_progress_as_of": m("engineers.rank_progress_as_of"),
+			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
+		}},
+		"progress_as_of": m("progress_as_of"), "total": 1,
 	}
 }
 

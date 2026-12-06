@@ -38,7 +38,9 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"ship_loadout, what is fitted to that ship: its modules and their engineering, its jump range, and the power its modules draw against what its power plant gives; " +
 	"plotted_route, how many jumps are left on the route plotted in the galaxy map and which stars on it a ship can scoop fuel from; " +
 	"materials, how many of each raw, manufactured and encoded material the player holds, with its cap and the room left; " +
-	"ship_cargo, what is in the ship's cargo hold, how much room is left, which goods are stolen and the player's legal state. " +
+	"ship_cargo, what is in the ship's cargo hold, how much room is left, which goods are stolen and the player's legal state; " +
+	"engineers, which engineers the player has met, been invited by or unlocked, at what rank and how far through it, " +
+	"where each engineer is, how to unlock them, and which kinds of module each works on, to which grade. " +
 	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
 	"Every search needs a reference system: a search does not start from the player's position by itself. " +
 	"When the user has not named one, call commander_status for the system the player is in, or ask for it rather than guessing. " +

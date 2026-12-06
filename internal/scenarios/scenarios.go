@@ -31,6 +31,7 @@ const (
 	stopRows     = "stops"
 	materialRows = "materials"
 	cargoRows    = "items"
+	engineerRows = "engineers"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -46,6 +47,7 @@ var rowsKeys = map[string]string{
 	"plotted_route":          stopRows,
 	"materials":              materialRows,
 	"ship_cargo":             cargoRows,
+	"engineers":              engineerRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -800,6 +802,79 @@ func All() []Scenario {
 				knownOrListed("legal_state", "legal_state", nonEmptyText),
 			),
 		},
+		{
+			ID:       "EN1",
+			Question: "Which engineers have I unlocked, and at what rank?",
+			Tool:     "engineers",
+			Args:     map[string]any{"status": "unlocked"},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The login's list unlocks two; Marco Qwent, invited in the list,
+			// is unlocked at rank 1 by the line the game wrote after it, which
+			// the list alone would not show.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Elvira Martuuk", "Felicity Farseer", "Marco Qwent"),
+				rowFieldsAre(engineerRows, "rank", 5.0, 3.0, 1.0),
+				eachRowOf(engineerRows, anyOrder, fieldIs("status", "unlocked")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(engineerRows),
+				rowsFieldIs(engineerRows, "status", "unlocked"),
+				rowNumberWithin(engineerRows, "rank", 0, 5),
+			),
+		},
+		{
+			ID:       "EN2",
+			Question: "How far am I from rank 5 with Felicity Farseer?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"Felicity Farseer"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// Her row in full: the rank and the percentage of the login's
+			// list, and the table's grade for her frame shift drives.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Felicity Farseer"),
+				eachRowOf(engineerRows, anyOrder,
+					fieldIs("status", "unlocked"),
+					fieldIs("rank", 3.0),
+					fieldIs("rank_progress_percent", 62.0),
+					listHasEntry("offers", map[string]any{"module_group": "Frame Shift Drive", "max_grade": 5.0}),
+				),
+			),
+			LiveCheck: liveChecks(
+				rowCountIs(engineerRows, 1),
+				knownOrListed("progress_as_of", "progress", nonEmptyText),
+				rowsGivenUnlessListed(engineerRows, "status", "progress"),
+				rowNumberWithin(engineerRows, "rank_progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "EN3",
+			Question: "Where is The Dweller, and how do I unlock them?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"The Dweller"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// Known and not yet unlocked: no rank, and the table says where
+			// and how.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "The Dweller"),
+				eachRowOf(engineerRows, anyOrder,
+					fieldIs("status", "known"),
+					fieldIs("system", "Wyrd"),
+					fieldHasText("base"),
+					fieldHasText("how_to_get_invited"),
+					fieldHasText("how_to_unlock"),
+					fieldAbsent("rank"),
+				),
+			),
+			LiveCheck: liveChecks(
+				rowCountIs(engineerRows, 1),
+				rowsHaveText(engineerRows, "system", "how_to_unlock"),
+			),
+		},
 	}
 }
 
@@ -857,6 +932,9 @@ const (
 	cargoFolder   = "cargo"
 	cargoCapacity = 64
 )
+
+// The stored journal folder of EN1 to EN3.
+const engineersFolder = "engineers"
 
 // recorded holds one replay set per scenario that has one, testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,

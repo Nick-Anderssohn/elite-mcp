@@ -1,0 +1,43 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T10:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "engineers": [
+    {
+      "base": "Black Hide",
+      "body": "Wyrd A 2",
+      "how_to_find": "Every pilot knows of this engineer from the start.",
+      "how_to_get_invited": "Sell goods at five or more different black markets.",
+      "how_to_unlock": "Pay 500,000 credits at the workshop.",
+      "name": "The Dweller",
+      "offers": [
+        {
+          "max_grade": 5,
+          "module_group": "Power Distributor"
+        },
+        {
+          "max_grade": 4,
+          "module_group": "Pulse Laser"
+        },
+        {
+          "max_grade": 3,
+          "module_group": "Burst Laser"
+        },
+        {
+          "max_grade": 3,
+          "module_group": "Beam Laser"
+        }
+      ],
+      "on_foot": false,
+      "status": "known",
+      "status_as_of": "2026-12-06T10:00:06Z",
+      "system": "Wyrd"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "progress_as_of": "2026-12-06T10:00:06Z",
+  "total": 1,
+  "warnings": []
+}

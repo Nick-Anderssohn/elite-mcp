@@ -119,6 +119,17 @@ func warningText(w commander.Warning) string {
 		return fmt.Sprintf("The server's materials table marks %s as in doubt, so no cap is given for it. %s", materialName(w.Symbol), w.Reason)
 	case commander.WarnCargoFileOfTheSRV:
 		return "The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."
+	case commander.WarnEngineerNotInTable:
+		return fmt.Sprintf("%s an id the server's engineers table does not know, so %s shown by the name the journal gives, with nothing from the table.",
+			plural(w.Count, "engineer has", "engineers have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnEngineerStageUnknown:
+		return fmt.Sprintf("%s a stage of progress the server does not know, so %s shown with the game's own word for it.",
+			plural(w.Count, "engineer has", "engineers have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnEngineerUnsure:
+		return fmt.Sprintf("The server's engineers table marks %s as in doubt. %s", engineerName(w.Engineer), w.Reason)
+	case commander.WarnOfferUnsure:
+		return fmt.Sprintf("The server's table of who works on what marks the highest grade %s offers on the %s as in doubt. %s",
+			engineerName(w.Engineer), moduleGroupName(w.Group), w.Reason)
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
@@ -130,6 +141,23 @@ func materialName(symbol string) string {
 		return m.Name + " (" + m.Symbol + ")"
 	}
 	return symbol
+}
+
+// engineerName is an engineer's name, by the id, or the id alone when no
+// table holds it.
+func engineerName(id commander.EngineerID) string {
+	if e, ok := gamedata.EngineerByID(id); ok {
+		return e.Name
+	}
+	return fmt.Sprintf("the engineer of id %d", id)
+}
+
+// moduleGroupName is a module group's name, or its key when it has none.
+func moduleGroupName(g gamedata.ModuleGroup) string {
+	if n := g.Name(); n != "" {
+		return n
+	}
+	return string(g)
 }
 
 // plural writes a count with the noun that fits it.

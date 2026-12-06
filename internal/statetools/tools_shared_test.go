@@ -100,6 +100,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	})
 	t.Run("materials", schemaOfMaterials)
 	t.Run("ship_cargo", schemaOfShipCargo)
+	t.Run("engineers", schemaOfEngineers)
 }
 
 // longText is a text of n characters, longer than any name in the game.
@@ -126,6 +127,9 @@ func markedWarning(w commander.Warning) commander.Warning {
 	}
 	if w.Reason == "" {
 		w.Reason = "M-warningreason"
+	}
+	if w.Group == "" {
+		w.Group = "M-warninggroup"
 	}
 	return w
 }

@@ -1,6 +1,9 @@
 package journaltest
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // The builders of the lines of sessions and location. Each follows the
 // rules of the builders in lines.go: the game's key names in the game's
@@ -442,10 +445,12 @@ func (m Missions) Line() string {
 	)
 }
 
-// Every returns, for each kind of line a builder writes, keyed by its event
-// name, a function that writes the builder's default line without the keys
-// omit names. A test that must cover every builder ranges over it; a new
-// builder gets an entry here.
+// Every returns, for each kind of line a builder writes, a function that
+// writes the builder's default line without the keys omit names. A kind is
+// keyed by its event name, or, for an event the game writes in more than one
+// form, by the event name, a slash and the form, as in EveryEngineerList;
+// EventOf gives the event name of a key. A test that must cover every
+// builder ranges over it; a new builder gets an entry here.
 func Every() map[string]func(omit ...string) string {
 	return map[string]func(omit ...string) string{
 		"Fileheader":       func(omit ...string) string { return Fileheader{Omit: omit}.Line() },
@@ -493,7 +498,21 @@ func Every() map[string]func(omit ...string) string {
 		"ScientificResearch":   func(omit ...string) string { return ScientificResearch{Omit: omit}.Line() },
 		"MissionCompleted":     func(omit ...string) string { return MissionCompleted{Omit: omit}.Line() },
 		"Cargo":                func(omit ...string) string { return Cargo{Omit: omit}.Line() },
+		EveryEngineerList:      func(omit ...string) string { return EngineerProgress{Omit: omit}.Line() },
+		EveryEngineerUpdate: func(omit ...string) string {
+			return EngineerUpdate{Progress: "Unlocked", Rank: 4, RankProgress: 10, Omit: omit}.Line()
+		},
 	}
+}
+
+// formSeparator joins an event name and a form in a key of Every.
+const formSeparator = "/"
+
+// EventOf returns the event name of a key of Every: the key itself, or the
+// part before the form.
+func EventOf(key string) string {
+	event, _, _ := strings.Cut(key, formSeparator)
+	return event
 }
 
 // The module lines of Every write every key their builder can write, the

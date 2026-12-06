@@ -271,7 +271,17 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 		if got := NavRouteClear(at); !strings.HasPrefix(got, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"NavRouteClear", "Route":[ `+CRLF+` ]`) {
 			t.Errorf("a cleared NavRoute.json = %q", got)
 		}
-		for name, content := range map[string]string{"ModulesInfo": info, "NavRoute": route, "NavRouteClear": NavRouteClear(at)} {
+		cargo := Cargo{At: at}.Content()
+		if !strings.HasPrefix(cargo, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"Cargo", "Vessel":"Ship", "Count":12, "Inventory":[ `+CRLF+
+			`{ "Name":"drones", "Name_Localised":"Limpet", "Count":4, "Stolen":0 },`+CRLF+`{ "Name":"gold", "Count":8, "Stolen":0 }`+CRLF+` ]`) {
+			t.Errorf("Cargo.json is not written one item on a line: %q", cargo)
+		}
+		line := Cargo{At: at, Vessel: CargoSRV, Inventory: []CargoItem{{Name: "painite", MissionID: 7, Count: 2, Stolen: true}}}.Line()
+		if !strings.Contains(line, `"Vessel":"SRV", "Count":2, "Inventory":[ { "Name":"painite", "MissionID":7, "Count":2, "Stolen":true } ]`) ||
+			strings.Contains(line, "\r") || strings.Contains(line, "\n") {
+			t.Errorf("a Cargo line = %q, want its list on the line", line)
+		}
+		for name, content := range map[string]string{"ModulesInfo": info, "NavRoute": route, "NavRouteClear": NavRouteClear(at), "Cargo": cargo, "CargoLine": line} {
 			if !json.Valid([]byte(content)) {
 				t.Errorf("%s is not valid JSON: %q", name, content)
 			}

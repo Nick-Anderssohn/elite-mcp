@@ -40,6 +40,8 @@ type (
 	MarketID uint64
 	// ShipID is the game's id of one of the player's ships.
 	ShipID uint64
+	// MissionID is the game's id of a mission.
+	MissionID uint64
 )
 
 // Login is a Commander line: the player chose a commander.
@@ -266,4 +268,21 @@ type ShipRenamed struct {
 	ShipID    ShipID      // ShipID
 	ShipName  Opt[string] // UserShipName
 	ShipIdent Opt[string] // UserShipId
+}
+
+// CargoListed is a Cargo line: the game writes one whenever the cargo of the
+// vessel the player is in changes, and lists the hold only at a load in a
+// ship or an SRV and after a resurrection.
+type CargoListed struct {
+	Stamp
+	// Vessel is the vessel whose hold the line describes, as the game writes
+	// it: CargoVesselShip or CargoVesselSRV. Not given means the ship, as in
+	// the lines of older versions.
+	Vessel Opt[string]
+	// Count is the tons in the hold, as the line gives it. Not read by any
+	// rule.
+	Count Opt[int]
+	// Inventory is the hold's goods, in the line's order; given only when
+	// the line lists them.
+	Inventory Opt[[]CargoItem]
 }

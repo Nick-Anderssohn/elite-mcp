@@ -449,8 +449,8 @@ func TestRouteFile(t *testing.T) {
 	})
 }
 
-// TestEverySideFileReadsThroughTheRoutine checks that ModulesInfo.json and
-// NavRoute.json are read as Status.json is: absent is normal, an empty file
+// TestEverySideFileReadsThroughTheRoutine checks that ModulesInfo.json,
+// NavRoute.json and Cargo.json are read as Status.json is: absent is normal, an empty file
 // is read again and becomes whole, and the folder's problem is the same
 // typed error.
 func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
@@ -466,6 +466,10 @@ func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
 		}},
 		"Route": {journaltest.NavRouteFile, journaltest.NavRoute{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
 			s, err := r.Route(ctx)
+			return s.State, err
+		}},
+		"Cargo": {journaltest.CargoFile, journaltest.Cargo{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
+			s, err := r.Cargo(ctx)
 			return s.State, err
 		}},
 	}
@@ -561,6 +565,146 @@ func FuzzRouteFile(f *testing.F) {
 		}
 		if ok && (v.Event == "" || v.Stops == nil) {
 			t.Fatalf("content that decoded gave no event or no list: %+v", v)
+		}
+	})
+}
+
+// TestCargoFile checks what is kept of Cargo.json: the vessel whose hold it
+// lists, the tons, and each kind of goods with its code, display name,
+// count, stolen units and mission, in the file's order, with the file's own
+// time. A Stolen is a count of units, or true or false; a file that lacks
+// what is required is not ready.
+func TestCargoFile(t *testing.T) {
+	at := clock(2026, 12, 1, 18, 0)
+	read := func(t *testing.T, content string) commander.SideFile[commander.CargoFile] {
+		t.Helper()
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.CargoFile, content)
+		w := &waits{}
+		got, err := sideReader(f, w).Cargo(t.Context())
+		if err != nil {
+			t.Fatalf("Cargo: %v", err)
+		}
+		if got.State == commander.SidePresent && len(w.asked) != 0 {
+			t.Errorf("a whole file was waited for: %v", w.asked)
+		}
+		return got
+	}
+	inventory := func(stolen any) []journaltest.CargoItem {
+		return []journaltest.CargoItem{{Name: "painite", NameLocalised: "Painite", Count: 4, Stolen: stolen}}
+	}
+
+	t.Run("ship", func(t *testing.T) {
+		got := read(t, journaltest.Cargo{At: at, Inventory: []journaltest.CargoItem{
+			{Name: "gold", Count: 8},
+			{Name: "drones", NameLocalised: "Limpet", Count: 4},
+			{Name: "painite", MissionID: journaltest.DefaultMissionID, Count: 2, Stolen: 2},
+		}}.Content())
+		want := commander.CargoFile{
+			Vessel: commander.Some(commander.CargoVesselShip),
+			Count:  commander.Some(14),
+			Inventory: []commander.CargoItem{
+				{Name: "gold", Count: 8},
+				{Name: "drones", DisplayName: commander.Some("Limpet"), Count: 4},
+				{Name: "painite", Count: 2, Stolen: 2, MissionID: commander.Some(commander.MissionID(journaltest.DefaultMissionID))},
+			},
+		}
+		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
+			t.Errorf("Cargo = %+v, want present at %v with %+v", got, at, want)
+		}
+		// A hold with nothing in it, and a file of an older version, which
+		// names no vessel and no count.
+		if got := read(t, journaltest.Cargo{At: at, Inventory: []journaltest.CargoItem{}}.Content()); got.State != commander.SidePresent ||
+			got.Value.Inventory == nil || len(got.Value.Inventory) != 0 || got.Value.Count != commander.Some(0) {
+			t.Errorf("an empty hold = %+v, want present with an empty list", got)
+		}
+		if got := read(t, journaltest.Cargo{At: at, Omit: []string{"Vessel", "Count"}}.Content()); got.State != commander.SidePresent ||
+			got.Value.Vessel.Given || got.Value.Count.Given || len(got.Value.Inventory) != len(journaltest.DefaultCargo) {
+			t.Errorf("a file with no vessel and no count = %+v, want present with neither given", got)
+		}
+	})
+	t.Run("srv", func(t *testing.T) {
+		got := read(t, journaltest.Cargo{At: at, Vessel: journaltest.CargoSRV, Inventory: inventory(0)}.Content())
+		if got.State != commander.SidePresent || got.Value.Vessel != commander.Some(commander.CargoVesselSRV) || len(got.Value.Inventory) != 1 {
+			t.Errorf("the SRV's file = %+v, want present, naming the SRV, with its goods", got)
+		}
+	})
+	t.Run("stolen_as_a_number", func(t *testing.T) {
+		for stolen, want := range map[int]int{0: 0, 1: 1, 4: 4} {
+			got := read(t, journaltest.Cargo{At: at, Inventory: inventory(stolen)}.Content())
+			if it := got.Value.Inventory; got.State != commander.SidePresent || len(it) != 1 || it[0].Stolen != want || it[0].Count != 4 {
+				t.Errorf("Stolen %d: %+v, want %d of 4 stolen", stolen, got, want)
+			}
+		}
+		absent := []journaltest.CargoItem{{Name: "painite", Count: 4, Omit: []string{"Stolen"}}}
+		if got := read(t, journaltest.Cargo{At: at, Inventory: absent}.Content()); got.Value.Inventory[0].Stolen != 0 {
+			t.Errorf("no Stolen: %+v, want none stolen", got)
+		}
+	})
+	t.Run("stolen_as_true", func(t *testing.T) {
+		for stolen, want := range map[bool]int{true: 4, false: 0} {
+			got := read(t, journaltest.Cargo{At: at, Inventory: inventory(stolen)}.Content())
+			if it := got.Value.Inventory; got.State != commander.SidePresent || len(it) != 1 || it[0].Stolen != want {
+				t.Errorf("Stolen %v: %+v, want %d of 4 stolen", stolen, got, want)
+			}
+		}
+	})
+	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+		item := func(c journaltest.CargoItem) []journaltest.CargoItem { return []journaltest.CargoItem{c} }
+		for name, content := range map[string]string{
+			"no timestamp":       journaltest.Cargo{Omit: []string{"timestamp"}}.Content(),
+			"no list":            journaltest.Cargo{Omit: []string{"Inventory"}}.Content(),
+			"an item no code":    journaltest.Cargo{Inventory: item(journaltest.CargoItem{Count: 1, Omit: []string{"Name"}})}.Content(),
+			"an item no count":   journaltest.Cargo{Inventory: item(journaltest.CargoItem{Name: "gold", Omit: []string{"Count"}})}.Content(),
+			"stolen below zero":  journaltest.Cargo{Inventory: item(journaltest.CargoItem{Name: "gold", Count: 1, Stolen: -1})}.Content(),
+			"stolen as text":     journaltest.Cargo{Inventory: item(journaltest.CargoItem{Name: "gold", Count: 1, Stolen: "1"})}.Content(),
+			"a count as a float": `{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Vessel":"Ship", "Count":1, "Inventory":[ { "Name":"gold", "Count":1.5, "Stolen":0 } ] }`,
+		} {
+			f := journaltest.New(t)
+			f.WriteSide(journaltest.CargoFile, content)
+			s, err := sideReader(f, &waits{}).Cargo(t.Context())
+			if err != nil || s.State != commander.SideNotReady {
+				t.Errorf("%s: Cargo = %+v, %v; want not ready and no error", name, s, err)
+			}
+		}
+	})
+}
+
+// FuzzCargoFile checks that no content of Cargo.json, however malformed,
+// makes its decoding panic, that content that does not decode gives
+// nothing, and that content that decodes gives a list, whose stolen units
+// are never below zero.
+func FuzzCargoFile(f *testing.F) {
+	whole := journaltest.Cargo{}.Content()
+	for _, seed := range []string{
+		whole,
+		whole + journaltest.CRLF,
+		whole[:len(whole)/2],
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{}}.Content(),
+		journaltest.Cargo{Vessel: journaltest.CargoSRV, Omit: []string{"Count"}}.Content(),
+		journaltest.Cargo{Omit: []string{"Inventory"}}.Content(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 2, Stolen: true, MissionID: 1 << 63}}}.Content(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Inventory":[ null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Inventory":{ "Name":"gold" } }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Vessel":7, "Inventory":[ { "Name":"gold", "Count":-1, "Stolen":false, "MissionID":-1 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Inventory":[ { "Name":"gold", "Count":1, "Stolen":1e3 } ] }`,
+		journaltest.NotJSON,
+		`{}`, `[]`, `null`, ``,
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		at, v, ok := decodeCargoFile(data)
+		if !ok && (!at.IsZero() || v.Vessel.Given || v.Count.Given || v.Inventory != nil) {
+			t.Fatalf("content that did not decode gave %v and %+v", at, v)
+		}
+		if ok && v.Inventory == nil {
+			t.Fatalf("content that decoded gave no list")
+		}
+		for _, it := range v.Inventory {
+			if it.Stolen < 0 {
+				t.Fatalf("an item has %d stolen units", it.Stolen)
+			}
 		}
 	})
 }

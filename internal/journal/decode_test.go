@@ -354,6 +354,22 @@ func TestDecodeTable(t *testing.T) {
 			Hot:           no,
 			ShipID:        ship,
 		}},
+		{"Cargo", "", journaltest.Cargo{At: at, Inventory: []journaltest.CargoItem{
+			{Name: "drones", NameLocalised: "Limpet", Count: 4},
+			{Name: "painite", Count: 3, Stolen: 2},
+			{Name: "gold", MissionID: journaltest.DefaultMissionID, Count: 8},
+		}}.Line(), commander.CargoListed{
+			Stamp:  stamp,
+			Vessel: str(journaltest.CargoShip),
+			Count:  commander.Some(15),
+			Inventory: commander.Some([]commander.CargoItem{
+				{Name: "drones", DisplayName: str("Limpet"), Count: 4},
+				{Name: "painite", Count: 3, Stolen: 2},
+				{Name: "gold", Count: 8, MissionID: commander.Some(commander.MissionID(journaltest.DefaultMissionID))},
+			}),
+		}},
+		{"Cargo_without_a_list", "Cargo", journaltest.Cargo{At: at, Vessel: journaltest.CargoSRV, Count: 2, Omit: []string{"Inventory"}}.Line(),
+			commander.CargoListed{Stamp: stamp, Vessel: str(journaltest.CargoSRV), Count: commander.Some(2)}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -517,6 +533,41 @@ func TestEngineerContributionIsKnownByItsMaterialKey(t *testing.T) {
 	}
 	if _, _, ok := decodeLine([]byte(journaltest.EngineerContribution{Omit: []string{"Quantity"}}.Line())); ok {
 		t.Error("a contribution of a material with no quantity was kept")
+	}
+}
+
+// TestStolenIsACountOrTrueOrFalse checks the Stolen of a Cargo line's goods:
+// a count of units is kept as it is, true is every unit of the item and false
+// none, and an absent one is none; any other value drops the line, as does an
+// item without its code or its count.
+func TestStolenIsACountOrTrueOrFalse(t *testing.T) {
+	for _, tc := range []struct {
+		stolen any
+		want   int
+	}{
+		{0, 0}, {2, 2}, {5, 5}, {true, 5}, {false, 0}, {nil, 0},
+	} {
+		line := journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Stolen: tc.stolen}}}.Line()
+		got := decodeOne(t, line).(commander.CargoListed)
+		if items := got.Inventory.Value; len(items) != 1 || items[0].Stolen != tc.want || items[0].Count != 5 {
+			t.Errorf("Stolen %v: %+v, want %d of 5 stolen", tc.stolen, got.Inventory, tc.want)
+		}
+	}
+	absent := journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Omit: []string{"Stolen"}}}}.Line()
+	if got := decodeOne(t, absent).(commander.CargoListed); got.Inventory.Value[0].Stolen != 0 {
+		t.Errorf("no Stolen: %+v, want none stolen", got.Inventory)
+	}
+	for _, line := range []string{
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Stolen: -1}}}.Line(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Stolen: 1.5}}}.Line(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Stolen: "1"}}}.Line(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Omit: []string{"Name"}}}}.Line(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 5, Omit: []string{"Count"}}}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Vessel":"Ship", "Count":0, "Inventory":[ null ] }`,
+	} {
+		if events, _, ok := decodeLine([]byte(line)); ok || events != nil {
+			t.Errorf("kept, want the line dropped: %s", line)
+		}
 	}
 }
 
@@ -971,6 +1022,10 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MaterialTrade", "Paid":{ "Material":"iron", "Quantity":"6" }, "Received":null }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"A", "Module":"b", "Ingredients":[ null, {"Count":-1} ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Synthesis", "Materials":{ "Name":"iron" } }`,
+		journaltest.Cargo{Omit: []string{"Inventory"}}.Line(),
+		journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "painite", Count: 2, Stolen: true, MissionID: math.MaxUint64}}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Inventory":[ { "Name":"gold", "Count":1, "Stolen":-2 }, null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Cargo", "Vessel":7, "Inventory":{ "Name":"gold" } }`,
 		`{}`, `[]`, `null`, ``,
 	} {
 		f.Add(seed)

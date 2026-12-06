@@ -492,6 +492,7 @@ func Every() map[string]func(omit ...string) string {
 		"TechnologyBroker":     func(omit ...string) string { return TechnologyBroker{Omit: omit}.Line() },
 		"ScientificResearch":   func(omit ...string) string { return ScientificResearch{Omit: omit}.Line() },
 		"MissionCompleted":     func(omit ...string) string { return MissionCompleted{Omit: omit}.Line() },
+		"Cargo":                func(omit ...string) string { return Cargo{Omit: omit}.Line() },
 	}
 }
 

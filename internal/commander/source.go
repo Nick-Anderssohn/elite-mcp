@@ -46,6 +46,9 @@ type Source interface {
 	ModulePower(ctx context.Context) (SideFile[ModulePower], error)
 	// Route returns NavRoute.json: the route plotted in the galaxy map.
 	Route(ctx context.Context) (SideFile[Route], error)
+	// Cargo returns Cargo.json: what the hold of the vessel the player is
+	// in holds.
+	Cargo(ctx context.Context) (SideFile[CargoFile], error)
 }
 
 // Batch is the events of one journal file, or of the part of it just read.
@@ -168,3 +171,41 @@ type RouteStop struct {
 	Pos       [3]float64    // StarPos: the system's coordinates, in light years
 	StarClass string        // the class of the star a jump arrives at, as the game writes it
 }
+
+// CargoFile is Cargo.json: the hold of the vessel the player is in, which
+// the game rewrites whenever the cargo changes. Its own timestamp is the
+// SideFile's At.
+type CargoFile struct {
+	// Vessel is the vessel whose hold the file lists, as the game writes it:
+	// CargoVesselShip or CargoVesselSRV. Not given means the ship, as in the
+	// files of older versions.
+	Vessel Opt[string]
+	// Count is the tons in the hold, as the file gives it. Not read by any
+	// rule: the tons are worked out from Inventory.
+	Count     Opt[int]
+	Inventory []CargoItem // in the file's order
+}
+
+// CargoItem is one kind of goods in a hold, as a Cargo line or Cargo.json
+// lists it.
+type CargoItem struct {
+	// Name is the goods' code, as the game writes it, such as "gold" or
+	// "drones". Compare its normal form only.
+	Name string
+	// DisplayName is the name the game writes beside the code
+	// (Name_Localised), in the game's language; the game leaves it out for
+	// many goods.
+	DisplayName Opt[string]
+	Count       int // units, which are tons
+	// Stolen is how many of Count are stolen. The game writes a number;
+	// older versions wrote true or false, which the reader turns into Count
+	// or 0.
+	Stolen    int
+	MissionID Opt[MissionID] // given for goods a mission gave or asks for
+}
+
+// The vessels a Cargo line or Cargo.json names, as the game writes them.
+const (
+	CargoVesselShip = "Ship"
+	CargoVesselSRV  = "SRV"
+)

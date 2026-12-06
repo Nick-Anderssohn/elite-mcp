@@ -513,7 +513,26 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		if e["engineer"] != nil || e["engineers_who_offer_it"] == nil {
 			t.Errorf("the entry = %v, want it planned as if none were unlocked", e)
 		}
+		if !noteWith(e, "progress with the engineers is not known", "as if none who offers it to grade 5 were unlocked", "engineers_who_offer_it", "its own rank") {
+			t.Errorf("notes = %v, want one that says the entry is counted as if none were unlocked", e["notes"])
+		}
+		if noteWith(e, "No engineer who offers this") {
+			t.Errorf("notes = %v: a note says as a fact that no engineer is unlocked", e["notes"])
+		}
 		notKnownEntry(t, got, "engineer_progress")
+
+		// An engineer named is counted as if not unlocked, and the note
+		// says so rather than that the rank must rise.
+		named := ep1Entry()
+		named["engineer"] = "Felicity Farseer"
+		_, got = planAnswer(t, v, named)
+		e = rowsOf(t, got, "entries")[0]
+		if !noteWith(e, "progress with the engineers is not known", "as if Felicity Farseer were not unlocked", "rank_must_rise_first") {
+			t.Errorf("notes = %v, want one that says the engineer is counted as if not unlocked", e["notes"])
+		}
+		if noteWith(e, "must rise before") {
+			t.Errorf("notes = %v: a note says as a fact that the rank must rise", e["notes"])
+		}
 	})
 
 	t.Run("labels", func(t *testing.T) {
@@ -721,10 +740,12 @@ func largestPlanEntries(t *testing.T, v commander.EngineeringInputsView) []any {
 }
 
 // largestEngineeringPlan is the largest plan's answer, with every warning of
-// the envelope given.
+// the envelope given. The player's progress with the engineers is not known,
+// so no engineer is unlocked, not_known names it with its longest why, and
+// each entry's note on the engineer is its longest.
 func largestEngineeringPlan(t *testing.T) {
 	v := planInputsView()
-	v.Engineers.Named = nil
+	v.Engineers = commander.Engineers{Known: commander.BeyondLookBack}
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	text, got := planAnswer(t, v, largestPlanEntries(t, v)...)

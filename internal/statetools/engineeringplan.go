@@ -209,7 +209,8 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	}
 
 	standings := map[gamedata.EngineerID]engineering.Standing{}
-	if p := v.Engineers; p.Known == commander.KnownYes {
+	progressKnown := v.Engineers.Known == commander.KnownYes
+	if p := v.Engineers; progressKnown {
 		for _, s := range p.Named {
 			if s.Stage.Given && s.Stage.Value == commander.StageUnlocked {
 				st := engineering.Standing{Unlocked: true}
@@ -247,7 +248,7 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 		if labels[i] == "" {
 			labels[i] = fmt.Sprintf("Entry %d: %s", i+1, module)
 		}
-		out.Entries = append(out.Entries, planEntryOut(e, r.Entries[i], labels[i], module, slot))
+		out.Entries = append(out.Entries, planEntryOut(e, r.Entries[i], labels[i], module, slot, progressKnown))
 	}
 	for _, m := range r.Materials {
 		out.Materials = append(out.Materials, planMaterialOut(m, r.HoldingsKnown, labels))
@@ -286,8 +287,9 @@ func planModule(e engineering.Entry, l commander.Loadout) (module, slot string) 
 	return moduleGroupName(e.Group), ""
 }
 
-// planEntryOut maps one entry's plan to its row.
-func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module, slot string) planEntryOutput {
+// planEntryOut maps one entry's plan to its row. progressKnown is whether
+// the player's progress with the engineers is known.
+func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module, slot string, progressKnown bool) planEntryOutput {
 	row := planEntryOutput{
 		Label: label, Module: module, Slot: slot,
 		Blueprint: e.Blueprint.Name, TargetGrade: e.TargetGrade,
@@ -324,12 +326,15 @@ func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module,
 			Materials: ingredientsOut(x.Materials), RecipeNotKnown: x.RecipeNotKnown,
 		}
 	}
-	row.Notes = entryNotes(e, r, rise)
+	row.Notes = entryNotes(e, r, rise, progressKnown)
 	return row
 }
 
-// entryNotes words what is to know about one entry's plan, in order.
-func entryNotes(e engineering.Entry, r engineering.EntryResult, rise bool) []string {
+// entryNotes words what is to know about one entry's plan, in order. When the
+// player's progress with the engineers is not known, the entry is planned as
+// if none were unlocked, and the notes on the engineer say so rather than
+// state it as a fact about the player.
+func entryNotes(e engineering.Entry, r engineering.EntryResult, rise, progressKnown bool) []string {
 	var notes []string
 	if r.EngineeringNotKnown {
 		notes = append(notes, "The game has not yet written this module's engineering, as for a module bought or retrieved since its last loadout, "+
@@ -347,9 +352,15 @@ func entryNotes(e engineering.Entry, r engineering.EntryResult, rise bool) []str
 			"so the effect is counted as one roll; it may already be applied. "+loadoutHow)
 	}
 	switch {
+	case r.Engineer == nil && !progressKnown:
+		notes = append(notes, fmt.Sprintf("The player's progress with the engineers is not known, so this is counted as if none who offers it to grade %d were unlocked: "+
+			"engineers_who_offer_it lists who offers it, and each grade is counted at its own rank.", e.TargetGrade))
 	case r.Engineer == nil:
 		notes = append(notes, fmt.Sprintf("No engineer who offers this to grade %d is unlocked: unlock one of engineers_who_offer_it. "+
 			"Each grade is counted at its own rank.", e.TargetGrade))
+	case rise && !progressKnown:
+		notes = append(notes, fmt.Sprintf("The player's progress with the engineers is not known, so this is counted as if %s were not unlocked: "+
+			"each grade is counted at its own rank and marked rank_must_rise_first, which may not hold for the player.", r.Engineer.Name))
 	case rise:
 		notes = append(notes, fmt.Sprintf("The player's rank with %s must rise before each grade marked rank_must_rise_first, by rolls not counted here; "+
 			"such a grade is counted at its own rank.", r.Engineer.Name))

@@ -1,0 +1,287 @@
+package statetools
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/engineering"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+)
+
+// This file turns the entries of an engineering plan, as the model typed
+// them, into the entries engineering plans. engineering_plan uses it, and the
+// material trader of a later cycle too: one function, so that a typed entry
+// means the same in every tool. It resolves names and copies the fitted
+// module's engineering, and does no arithmetic: every count is
+// engineering's.
+
+// planEntryInput is one entry of a plan as the model typed it. Exactly one of
+// FittedModule and ModuleKind is given. The tool that takes a plan describes
+// each property in its schema.
+type planEntryInput struct {
+	// Blueprint is the blueprint to apply: its English name, matched
+	// loosely; words of that name that fit no other blueprint of the module;
+	// or the journal's name.
+	Blueprint string `json:"blueprint"`
+	// TargetGrade is the grade to reach, finished.
+	TargetGrade int `json:"target_grade"`
+	// FittedModule is a module fitted to the current ship, by its slot, its
+	// name or its kind.
+	FittedModule string `json:"fitted_module,omitempty"`
+	// ModuleKind is a kind of module, for one that is not fitted.
+	ModuleKind string `json:"module_kind,omitempty"`
+	// ExperimentalEffect is the effect to apply, by name; empty for none.
+	ExperimentalEffect string `json:"experimental_effect,omitempty"`
+	// Engineer is the engineer to use, by name; empty to assume one.
+	Engineer string `json:"engineer,omitempty"`
+	// Label is a name for the entry in the answer; empty for none.
+	Label string `json:"label,omitempty"`
+}
+
+// planField names a property of a typed entry, as the tool's schema names it.
+type planField string
+
+// The properties of a typed entry an error can be about.
+const (
+	fieldBlueprint    planField = "blueprint"
+	fieldFittedModule planField = "fitted_module"
+	fieldModuleKind   planField = "module_kind"
+	fieldEffect       planField = "experimental_effect"
+	fieldEngineer     planField = "engineer"
+)
+
+// The errors below carry data, not the words the model reads: the tool that
+// answers writes those from the fields. Their Error methods are for logs.
+
+// planEntryError is an error about one typed entry: which entry, which
+// property, and what is wrong, as Err. Err is one of the errors of this file,
+// or a *noSuchModuleError or *notFittedError of findFitted.
+type planEntryError struct {
+	// Entry is the entry's place in the plan, from 0.
+	Entry int
+	Field planField
+	Err   error
+}
+
+func (e *planEntryError) Error() string {
+	return fmt.Sprintf("entry %d: %s: %v", e.Entry, e.Field, e.Err)
+}
+
+func (e *planEntryError) Unwrap() error { return e.Err }
+
+// moduleChoiceError is an entry that gives neither of fitted_module and
+// module_kind, or both. Both says which.
+type moduleChoiceError struct {
+	Both bool
+}
+
+func (e *moduleChoiceError) Error() string {
+	if e.Both {
+		return "both fitted_module and module_kind are given; give one"
+	}
+	return "neither fitted_module nor module_kind is given; give one"
+}
+
+// loadoutNotKnownError is an entry that names a fitted module while the
+// loadout of the ship is not known, for the reason Known gives. It is not an
+// error of the call: the tool answers with no plan and names the loadout as
+// not known.
+type loadoutNotKnownError struct {
+	Known commander.Known
+}
+
+func (e *loadoutNotKnownError) Error() string {
+	return fmt.Sprintf("a fitted module is named and the loadout is %v", e.Known)
+}
+
+// severalFittedError is a word that finds more than one fitted module. Slots
+// are theirs, in the loadout's order.
+type severalFittedError struct {
+	Word  string
+	Slots []string
+}
+
+func (e *severalFittedError) Error() string {
+	return fmt.Sprintf("%q finds the modules in %s", e.Word, strings.Join(e.Slots, ", "))
+}
+
+// fittedNotInTableError is a fitted module found by its slot whose code no
+// table holds: its kind, and so its blueprints, are not known.
+type fittedNotInTableError struct {
+	Slot string
+}
+
+func (e *fittedNotInTableError) Error() string {
+	return fmt.Sprintf("the module in %s is in no table", e.Slot)
+}
+
+// unknownNameError is a typed name the tables do not find: a kind of module,
+// a blueprint or an effect of the entry's module group, or an engineer. The
+// planEntryError's Field says which.
+//
+// For a blueprint or an effect, Group is the entry's module group, and
+// Choices are every blueprint or effect it takes, by name, in the table's
+// order: a name that fits two of them, a name of another group's and an
+// unknown name all get them; they are empty for a group that takes none. For
+// a kind of module or an engineer, Group is empty and Choices are the closest
+// names.
+type unknownNameError struct {
+	Word    string
+	Group   gamedata.ModuleGroup
+	Choices []string
+}
+
+func (e *unknownNameError) Error() string {
+	return fmt.Sprintf("%q is not found; choices [%s]", e.Word, strings.Join(e.Choices, ", "))
+}
+
+// onFootEngineerError is an engineer who works on suits and hand weapons, not
+// on ships.
+type onFootEngineerError struct {
+	Engineer gamedata.Engineer
+}
+
+func (e *onFootEngineerError) Error() string {
+	return fmt.Sprintf("%s works on suits and hand weapons, not ships", e.Engineer.Name)
+}
+
+// resolvePlanEntries turns the entries the model typed into the entries
+// engineering plans, in order. loadout is the loadout of the ship the player
+// flies; it is read only for an entry that names a fitted module.
+//
+// For each entry:
+//
+//   - The module: a fitted module is found by findFitted, the helper
+//     ship_loadout uses, among the modules that are not cosmetic: by its
+//     slot, by the module's name, then by its kind. A word that finds two is
+//     an error with their slots. The entry's module group is the fitted
+//     module's, and its engineering is copied out as the planner takes it. A
+//     kind of module is found with gamedata.FindModuleGroup, and the entry
+//     then starts from nothing.
+//   - The blueprint and the effect are looked up within that group, with
+//     gamedata.FindBlueprint and gamedata.FindEffect.
+//   - The engineer is looked up by name with gamedata.FindEngineer. One who
+//     works on suits and hand weapons is refused.
+//
+// The label and the target grade are passed on as typed: engineering checks
+// the grade. The error is a *planEntryError about the first entry, in order,
+// that cannot be resolved, and about the first of its properties in the order
+// above.
+func resolvePlanEntries(typed []planEntryInput, loadout commander.Loadout) ([]engineering.Entry, error) {
+	out := make([]engineering.Entry, len(typed))
+	for i, in := range typed {
+		e, field, err := resolvePlanEntry(in, loadout)
+		if err != nil {
+			return nil, &planEntryError{Entry: i, Field: field, Err: err}
+		}
+		out[i] = e
+	}
+	return out, nil
+}
+
+// resolvePlanEntry resolves one typed entry. On an error it also returns the
+// property the error is about.
+func resolvePlanEntry(in planEntryInput, loadout commander.Loadout) (engineering.Entry, planField, error) {
+	e := engineering.Entry{Label: in.Label, TargetGrade: in.TargetGrade}
+
+	fittedGiven, kindGiven := strings.TrimSpace(in.FittedModule) != "", strings.TrimSpace(in.ModuleKind) != ""
+	switch {
+	case fittedGiven == kindGiven:
+		return engineering.Entry{}, fieldFittedModule, &moduleChoiceError{Both: fittedGiven}
+	case fittedGiven:
+		f, err := fittedFor(in.FittedModule, loadout)
+		if err != nil {
+			return engineering.Entry{}, fieldFittedModule, err
+		}
+		e.Group = f.Module.Group
+		e.Fitted = fittedEngineering(f)
+	default:
+		g, ok, suggestions := gamedata.FindModuleGroup(in.ModuleKind)
+		if !ok {
+			return engineering.Entry{}, fieldModuleKind, &unknownNameError{Word: in.ModuleKind, Choices: suggestions}
+		}
+		e.Group = g
+	}
+
+	b, ok, choices := gamedata.FindBlueprint(e.Group, in.Blueprint)
+	if !ok {
+		return engineering.Entry{}, fieldBlueprint, &unknownNameError{Word: in.Blueprint, Group: e.Group, Choices: choices}
+	}
+	e.Blueprint = b
+
+	if strings.TrimSpace(in.ExperimentalEffect) != "" {
+		x, ok, choices := gamedata.FindEffect(e.Group, in.ExperimentalEffect)
+		if !ok {
+			return engineering.Entry{}, fieldEffect, &unknownNameError{Word: in.ExperimentalEffect, Group: e.Group, Choices: choices}
+		}
+		e.Effect = &x
+	}
+
+	if strings.TrimSpace(in.Engineer) != "" {
+		who, ok, suggestions := gamedata.FindEngineer(in.Engineer)
+		if !ok {
+			return engineering.Entry{}, fieldEngineer, &unknownNameError{Word: in.Engineer, Choices: suggestions}
+		}
+		if who.OnFoot {
+			return engineering.Entry{}, fieldEngineer, &onFootEngineerError{Engineer: who}
+		}
+		e.Engineer = &who
+	}
+	return e, "", nil
+}
+
+// fittedFor finds the one fitted module a word means, among the modules of
+// the loadout that are not cosmetic.
+func fittedFor(word string, loadout commander.Loadout) (commander.Fitted, error) {
+	if loadout.Known != commander.KnownYes {
+		return commander.Fitted{}, &loadoutNotKnownError{Known: loadout.Known}
+	}
+	var modules []commander.Fitted
+	for _, f := range loadout.Modules {
+		if f.SlotKind != gamedata.SlotCosmetic {
+			modules = append(modules, f)
+		}
+	}
+	found, err := findFitted(modules, word)
+	if err != nil {
+		return commander.Fitted{}, err
+	}
+	if len(found.found) > 1 {
+		slots := make([]string, len(found.found))
+		for i, k := range found.found {
+			slots[i] = modules[k].Slot
+		}
+		return commander.Fitted{}, &severalFittedError{Word: word, Slots: slots}
+	}
+	f := modules[found.found[0]]
+	if !f.InTable {
+		return commander.Fitted{}, &fittedNotInTableError{Slot: f.Slot}
+	}
+	return f, nil
+}
+
+// fittedEngineering copies a fitted module's engineering out as the planner
+// takes it. Its blueprint is named by its key in the blueprints table, found
+// with gamedata.BlueprintByJournal; a blueprint the table does not find keeps
+// the journal's name, in normal form, which is no key of the table, so the
+// planner counts it as another blueprint to replace.
+func fittedEngineering(f commander.Fitted) *engineering.Fitted {
+	g := f.Engineering
+	out := &engineering.Fitted{Slot: f.Slot, Known: g.Known == commander.KnownYes}
+	if !out.Known {
+		return out
+	}
+	if g.Engineered() {
+		out.BlueprintKey = gamedata.Normalize(g.Blueprint.Value)
+		if b, ok := gamedata.BlueprintByJournal(g.BlueprintID.Value, g.Blueprint.Value); ok {
+			out.BlueprintKey = b.Key
+		}
+		out.Grade, out.Progress = g.Grade.Value, g.Progress.Value
+	}
+	out.EffectKnown = g.EffectKnown == commander.KnownYes
+	if out.EffectKnown && g.Effect.Given {
+		out.EffectSymbol = g.Effect.Value
+	}
+	return out
+}

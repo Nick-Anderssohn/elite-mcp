@@ -301,7 +301,7 @@ Notes on the order:
 
 ## 9. Milestone 2 outline: player state
 
-This section fixes boundaries and ownership so that milestone 1 does not block milestone 2. It is not ready to cut into cycles. Before it is, two things are needed: reading how the reference project handles the journal (step 2 in `docs/status.md`), and a test with the game running, because how the game writes its files while it is open has never been observed.
+This section fixes boundaries and ownership so that milestone 1 does not block milestone 2. It is not yet cut into cycles. Its two inputs are both in, as of 2026-12-05: how the reference project handles the journal (`docs/research/ed-mcp-journal-handling.md`), and a test with the game running (`docs/research/live-game-test.md`), which observed how the game writes its files while it is open. The per-cycle plans are written from this section and those two reports.
 
 ### 9.1 Packages
 
@@ -343,7 +343,8 @@ The same dependency rule holds: `statetools` knows `commander` and `gamedata` bu
 ### 9.5 Open questions for the milestone 2 plan
 
 - ~~**Where the reference tables come from, and under what terms.**~~ **Decided on 2026-12-05:** the project's own tables, compiled in, seeded only from Apache-2.0 and MIT sources, with the gaps written by hand from facts independent sources agree on; the project takes Apache-2.0 and a NOTICE file. `docs/decisions.md`, "The reference tables: seven decisions".
-- **Material caps for grades 1 to 4** are community figures; only grade 5 was confirmed from real data.
+- ~~**Material caps for grades 1 to 4** are community figures; only grade 5 was confirmed from real data.~~ **Settled on 2026-12-05:** the game's inventory screen shows 300, 250, 200, 150 and 100 for grades 1 to 5 (`docs/research/live-game-test.md`, section 4).
+- ~~**The least path of an engineering plan.**~~ **Decided on 2026-12-05:** one roll does not unlock the next grade, and the unlock mark is known only as a range (same report). So an answer shows one total, the full path, with a note that the game may allow moving up one roll early. `docs/decisions.md`, "The test with the game running".
 - **State not written at login** (stored ships, stored modules, mission details) needs an index over older journals. Whether that index is built in the background and kept on disk decides two things: whether several server processes must share a cache, and whether the no-goroutine rule gets its first exception.
 - **Fleet carrier and Powerplay events** have never been observed on this account.
 

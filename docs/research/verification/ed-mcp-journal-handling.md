@@ -44,3 +44,12 @@ The report can be used as written. Its facts about ed-mcp's code held at every p
 2. **Stated without evidence** (`Missions.Expires` as seconds left, `StoredModules` at login, `Loadout` only on leaving outfitting, the case of `EngineerContribution.Type`). Each is on the report's list for the test with the game running. Two of them disagree with our own verified data.
 
 No personal data is in the report: no commander name, ship name, account id or journal line. Ship types and event names only.
+
+## Settled later by the test with the game running (2026-12-05)
+
+`docs/research/live-game-test.md` checked the four claims listed above as stated without evidence:
+
+- **`Missions.Expires` is seconds left:** right. It matched the mission's `Expiry` to the second.
+- **`StoredModules` at login:** wrong for this account. It is written with the outfitting screen and never in a login block.
+- **`Loadout` only on leaving outfitting:** right about outfitting, where it is written on leaving the screen and not on the purchase. Wrong as a general rule, and none is written after engineering.
+- **The case of `EngineerContribution.Type`:** the one event on this account says `Commodity`, with a capital. A contribution of materials has not been seen.

@@ -625,7 +625,7 @@ The tables are the game facts the journal does not hold: materials, blueprints, 
 | 3 | The project's licence | **Apache-2.0** for the whole project. The cycle that first bundles a table adds the LICENSE and NOTICE files. | Yes |
 | 4 | The 2026 Operations blueprints (about 19, bought with Merc Coin or upgraded from pre-engineered modules) | **In the first version, marked unsure.** Claude recommended leaving them out until a real journal line confirms their names. | No |
 | 5 | The 10 newer Thargoid-war materials | **In, marked unsure** where sources disagree on grade or cap. | Yes |
-| 6 | How many rolls an engineering plan assumes | **Both totals in every answer:** the least path and the full path. | Yes |
+| 6 | How many rolls an engineering plan assumes | **Both totals in every answer:** the least path and the full path. *Replaced later the same day by one total with a note: see "The test with the game running".* | Yes |
 | 7 | How much checking in the game | **A short checklist**, done with the game-running test. Nothing blocks the plans. | Yes |
 
 What each choice binds the plans to:
@@ -634,10 +634,35 @@ What each choice binds the plans to:
 - **3, the NOTICE file.** It credits EDDI, EliteDangerousCore and EDEngineer and keeps their licence notices. It says that Elite Dangerous game data belongs to Frontier and is not covered by the project's licence, and that the project is not affiliated with or endorsed by Frontier. This closes the open item "choose a licence before the repo is made public". The earlier decision still holds that the install guide and the `.mcpb` package belong to an open-source milestone after milestone 2.
 - **4, how "marked unsure" is carried out.** A row is written only for a value that coriolis-data and EDSY both give and agree on. A grade where they differ, or where one has a gap, gets no recipe, and the answer says so. The blueprints are filed under the names EDDI and Spansh use, which the research infers are the journal's. Every answer about them carries a warning that the recipe and the name are unconfirmed. The first real journal line that shows one of these blueprints confirms or corrects the names. The risk the owner accepted: a wrong recipe, or a name that never matches the journal, until that line is seen.
 - **5.** All 10 come from EDDI. The journal itself gives each held material's type and count. For a material whose grade or cap is disputed, the server never clamps the count to a cap, so a wrong cap cannot change a count.
-- **6.** The least path is one roll on each lower grade, where the player's rank with the engineer allows, and then the target grade finished. The full path is every grade finished. Every answer says the per-roll figures are community-measured. Whether a grade must be partly finished before the next is offered is disputed between sources; one roll in the game settles it, and it is on the checklist.
+- **6.** The least path is one roll on each lower grade, where the player's rank with the engineer allows, and then the target grade finished. The full path is every grade finished. Every answer says the per-roll figures are community-measured. Whether a grade must be partly finished before the next is offered is disputed between sources; one roll in the game settles it, and it is on the checklist. *The roll was made the same day and the least path was dropped: see "The test with the game running".*
 - **7.** The checklist holds the one-roll question and any disputed value the owner can see without extra travel. Whatever is checked later corrects the table.
 
 None of this settles Frontier's own rights in the game facts, and none of it is legal advice. The research found no Frontier document that permits redistributing game data; every established tool bundles it with a credit. Asking Frontier's community team for its position stays open to the owner and was not decided.
+
+## 2026-12-05 — The test with the game running
+
+The owner played while a recorder watched the journal folder, and followed the checklist of decision 7 one step at a time. The full results are in `docs/research/live-game-test.md`.
+
+### Owner decision
+
+- **Every side file is read with a retry.** The recorder caught four different side files empty for a moment (`Status.json`, `ShipLocker.json`, `Shipyard.json` and, after the decision, `NavRoute.json`). The owner's words: "we should probably have the retry logic for all files that our code reads". So one shared read routine treats an empty or unparsable side file as "not ready yet" and tries again, and no tool has its own copy of that rule.
+
+### What the checklist of decision 7 settled
+
+- **Material caps** are 300, 250, 200, 150 and 100 for grades 1 to 5, read off the game's inventory screen in all three categories. They are no longer community figures.
+- **Rolls are fixed.** Every past roll in the owner's journals fits the community formula: 5 − rank + grade rolls finish a grade. So an engineering plan can give an exact count. Decision 6 said every answer calls the per-roll figures "community-measured"; they can now be called measured on real rolls as well.
+- **One roll does not unlock the next grade.** At 50% and at 66.5% the next grade stayed locked; in the older journals the owner moved up three times at 85%. The exact mark is not known.
+- **The 2026 blueprints cost Merc Coin** besides materials. One recipe was read off the screen. No roll could be made, so the journal's name for these blueprints is still unconfirmed, and decision 4's warning on every answer about them stays.
+
+### Owner decision: one total, with a note (replaces the two totals of decision 6)
+
+Decision 6 defined the least path as one roll on each lower grade. The game does not allow that path. A least path could only mean "each lower grade raised just past the unlock mark"; it saves at most one roll per grade, and the mark is known only as a range. The owner was given two choices and took the one Claude recommended:
+
+- **Every engineering plan answer shows one total: the full path**, every grade up to the target finished. It is an exact count, worked out from the player's rank with the engineer.
+- **A note goes with it:** the game may let the player move up one roll early on a grade that takes four or five rolls.
+- The other choice, two totals with the least path assuming a 70% mark, was not taken. The 70% comes from one old source; our data fits it and does not prove it.
+
+If the exact mark is ever measured, the note can become a number. Until then the answer claims only what was measured.
 
 ## Open items
 

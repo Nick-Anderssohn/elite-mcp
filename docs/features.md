@@ -35,7 +35,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
-| Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the pilot ranks and the progress toward each next rank (`commander_ranks`). Planned: missions, unclaimed bounties and combat bonds |
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan` and `material_trade`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade` and `commander_ranks`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -349,6 +349,25 @@ It reads the materials the player holds from the game's journal files on this PC
   - A trade that pays with two materials, or a chain of trades, is not worked out.
   - Where the nearest trader is, is `find_stations`'s.
   - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
+
+### `commander_ranks` (built)
+
+**Answers:** "What are my ranks, and how far am I to the next combat rank?"
+
+It reads the player's ranks from the game's journal files on this PC, and their names from a table bundled with the server, from EDDI. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the ranks, at a login.
+  - One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, CQC, federation, empire: the rank's number and English name; the percentage toward the next rank, with when it was set; the next rank's name; and whether the rank is the top of its ladder.
+  - What every state answer carries.
+- **How it keeps the ranks:** the game writes the rank of every ladder at every login, and the percentage toward each next rank just after. Between logins it writes a line only for a promotion, which raises that ladder's rank and sets its percentage to 0, with the promotion's time; the other ladders are untouched. Each list the game writes at a later login is checked against the ranks the server held, over the owner's real journals, and the names against FDevIDs.
+- **Limits:**
+  - Progress made since the last login, short of a promotion, is not known until the next login: the game writes no line for it.
+  - Mercenary and exobiologist are the on-foot ladders.
+  - The Empire's ranks are named in their male form; the game shows a female commander another name for some of them, such as Baroness for Baron, and the journal does not say which it shows.
+  - A rank whose number the table does not know is shown by its number, with a warning.
+  - Reputation with the superpowers and with factions, Powerplay and squadron ranks are not shown.
 
 ### The engineering planner
 

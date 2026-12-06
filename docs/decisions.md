@@ -605,6 +605,15 @@ The owner asked for it: "when you are done drafting the plans, have an opus agen
 
 The background research reported: `docs/research/reference-data-sources.md`, with Claude's spot-check of six of its claims in `docs/research/verification/reference-data-sources.md`. It recommends the project's own tables, seeded only from the two sources whose compilers allow copying (EDDI, Apache-2.0; EDEngineer, MIT). It found no Frontier document that allows game data to be redistributed. Two findings change earlier notes: rolls per grade have been fixed, not random, since August 2024; and coriolis-data's JSON is not MIT-licensed. **Seven decisions are the owner's and are not yet made**; they are listed at the end of the report's summary.
 
+## 2026-12-05 — The additions are built; the station-name fix goes to the tuning cycle
+
+The run of plans 09 and 10 finished with both merged (`docs/status.md` has the checks). One gap was left in `find_stations`, and the owner decided how and when it is fixed.
+
+- **The gap.** `station_name` is resolved through Spansh's name lookup to one exact spelling. If two stations had names that differ only in capitals, spaces or punctuation, a name typed in neither spelling would find one and silently miss the other. A probe of 20 common names found no such pair (`docs/research/verification/spansh-probes.md`, section 15).
+- **The fix (owner: "that sounds like a good plan").** Search for every spelling the lookup returns that matches the name typed, not only the first. Only names the lookup returned are sent; nothing is generated. The `station_name` argument stays one name. The number of calls to Spansh does not change.
+- **When (owner: "Yes note it").** In the tuning cycle that milestone 1 still owes, not as a fix of its own. The owner had asked whether it meant sending every capitalisation; it does not.
+- **Also for the tuning cycle:** the two code nits left on PR #15 (a fallback in `unknownSystemText` that only test code reaches; no test for the NaN and negative guard in `MinJumps`).
+
 ## Open items
 
 - Choose a licence before the repo is made public.

@@ -1,6 +1,6 @@
 # Milestone 2 plan: player state
 
-**Status:** draft by Claude, 2026-12-05, for the owner's review. Not approved. The owner made the four decisions of section 2.2 the same day, and the plan follows them. Section 2.3 lists the design details that approval would also cover. One independent review is folded in; section 18 lists what it changed.
+**Status:** approved by the owner on 2026-12-05 ("Yes, approved", to the question whether the plan is approved as it stands), together with the four decisions of section 2.2, the design details of section 2.3 and the questions of section 13. One independent review was folded in before the approval; section 18 lists what it changed. The ten per-cycle plan files are cut from it.
 
 This plan says what milestone 2 builds, how it is split into packages, which package owns which data, how it is tested, and in what order the build cycles run. It is the source for the per-cycle plan files that `run-pr-cycles` takes. It follows the form of `docs/plan.md`, which stays the plan for the searches; its section 9 was the outline this plan replaces. Decisions already made are in `docs/decisions.md` and are not reopened here. The facts behind the design are in `docs/research/`; this plan cites them and does not repeat them.
 
@@ -39,9 +39,9 @@ Each was put to the owner on its own, with a recommendation. The record is in `d
 | 3 | May the unattended build test against the real journal folder on the build PC? | **Yes, with the guard** of section 10: tests print counts only, and a check fails the cycle if a personal value appears anywhere in the repo. | Yes |
 | 4 | Is a table of module names bundled? The review found the plan needed one. | **Yes, names only:** each kind of module's code, English name and group, seeded from EDDI. No figures. | Yes |
 
-### 2.3 What approval of this plan also covers
+### 2.3 What the approval also covers
 
-These go beyond the words of the decisions above, or settle what they left open.
+These go beyond the words of the decisions above, or settle what they left open. The owner approved them with the plan.
 
 - **The look-back cap is 180 days** before the newest journal file (section 5.3). On the build PC, 180 days of play at the present rate is about 45 MB, a tenth of a second.
 - **The walk back goes only as far as the questions asked so far need,** not all at once on the first question. `commander` decides how far; `journal` only reads the files it is asked for (section 5.3).
@@ -422,7 +422,7 @@ Those of `docs/plan.md`, section 6, hold. Added or made more exact:
   - It first blanks the repository's own address and module path wherever they appear. A value that happens to occur inside them is already public there.
   - It reports the file and line, never the value. An agent cannot see what matched, so a hit stops the cycle for the owner.
   - It cannot cover system and station names, because well-known systems are legitimate fixture names. For those the written rule stands.
-- **Live tests print counts only,** and this is built, not promised (section 11): a live run of a state tool never prints an answer or any part of one.
+- **Live tests print counts only,** and this is built, not promised (section 11): a live run of a state tool never prints an answer or any part of one. One exception, decided on 2026-12-05 (`docs/decisions.md`): a check that finds a game code its table lacks may print that code, and nothing else of its line.
 - **After the run,** Claude runs the same search over the title, text and comments of every pull request the run wrote, before reporting the run as clean.
 
 ## 11. Test strategy
@@ -542,9 +542,9 @@ Notes on the order:
 - **Cycle 11 and cycle 12 are the largest.** Cycle 11 carries all of the file handling; cycle 12 carries the `Tracker`. They are kept apart so that the file handling is proven on its own before any rule of state depends on it.
 - **Every cycle updates the docs it makes untrue:** `docs/features.md`, `docs/acceptance-questions.md`, the package layout in `CLAUDE.md`, the README and the server instructions.
 
-## 13. The owner's questions (draft)
+## 13. The owner's questions
 
-Each becomes a scenario with a hand-built journal folder. They are moved into `docs/acceptance-questions.md` by the cycle that builds the tool, as the star questions were. A state question's id has two letters, which cycle 12 teaches the test that reads that file. Engineer, material and blueprint names are the game's own.
+Drafted by Claude and approved with the plan, as drafted. Each becomes a scenario with a hand-built journal folder. They are moved into `docs/acceptance-questions.md` by the cycle that builds the tool, as the star questions were. A state question's id has two letters, which cycle 12 teaches the test that reads that file. Engineer, material and blueprint names are the game's own.
 
 | Id | Tool | Question | Cycle |
 |---|---|---|---|
@@ -625,7 +625,7 @@ None of these blocks the plan. Each row says how the design avoids relying on th
 
 ## 17. After approval
 
-1. Done: the owner's decisions are recorded in `docs/decisions.md`, and this plan follows them.
+1. Done: the owner's decisions and the approval are recorded in `docs/decisions.md`, and this plan follows them.
 2. The per-cycle plans are written in `plans/`, ten files, each with the Validation list of section 11.1 and the contracts of section 12.
 3. An independent review of the plan set, as before each earlier run.
 4. The docs the plans cite are committed and pushed to the feature branch, and the run is launched on the owner's word.

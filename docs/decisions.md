@@ -715,7 +715,27 @@ What each binds the plan to:
 - **3.** Build agents run read-only tests over the real journals in each cycle's Validation. The tests print counts only, never a value from a journal; the live test of a state tool is built so that it cannot print an answer, and a test proves that. A guard test reads the commander's name, the account id and every ship name and ident out of the real journals and fails the cycle if any appears in any file of the working tree or in a commit message of the branch; it reports the file and line, never the value, and a hit stops the cycle for the owner. After the run Claude makes the same search over the pull requests the run wrote. The risk the owner accepted: an agent that debugs a failing live test sees real lines in its own session. The repo rule is unchanged and is in the run's notes.
 - **4.** The plan's review found that no approved table turns the journal's code for a module (such as `int_hyperdrive_size5_class5`) into a name, and that three tools and the planner need one. The table holds one row for each kind of module, about 150 to 200: its code, English name and group, seeded from EDDI under Apache-2.0 like the other tables. Class, rating, mount and size are read out of the code by rule. It holds no figures, so decision 2 of "More features, from a play session" stands: no module figures are bundled but stock power. The other choice, no table, would have left answers in the game's own codes.
 
-The plan itself is not yet approved. What its approval would also cover is listed in its section 2.3.
+### The plan is approved (2026-12-05)
+
+After the review's findings were applied and the draft was committed and pushed, the owner was asked: "Is the high-level plan approved as it stands?" The answer: "Yes, approved". The approval covers the plan's four decisions, the design details its section 2.3 lists (among them the cap of 180 days on the walk back, the tool list, the three extra packages, the four side files, all 38 engineers, the default on `system_distance`, the current system going to Spansh, and the fold-in of milestone 1's wrap-up) and the questions of its section 13, as drafted. The per-cycle plans are written next; the owner runs a `/compact` first.
+
+## 2026-12-05 — Milestone 2: a table of rank names
+
+Drafting the plan for missions, ranks and vouchers showed a gap like the one behind decision 4 above: the journal gives a pilot rank as a number, and no approved table turns it into a name such as Harmless or Elite. The owner was asked: "Do you approve the rank-names table from EDDI in plan 18?" The answer: "Yes, keep it".
+
+- **What is bundled.** One row for each rank of each of the eight ladders the journal reports (combat, trade, exploration, mercenary, exobiologist, CQC, Federation and Empire), about 110 rows: the ladder, the number and the English name. Seeded from EDDI under Apache-2.0, like the other tables. Names only.
+- **How it is checked.** Against the rank files of FDevIDs, which cover six of the eight ladders; FDevIDs has none for the mercenary and exobiologist ladders. Every rank number in the journals of the build PC must have a name.
+- **A number the table lacks** is shown as the number, with a warning.
+- The other choice, no table, would have left `commander_ranks` answering in numbers.
+
+## 2026-12-05 — Milestone 2: a live check may print an unknown game code
+
+The review of the ten cycle plans found that the live symbol checks could not be diagnosed. They check that every game code in the real journals is in its bundled table, and by decision 3 of the plan they print counts only. So when one reports `unknown=1`, no agent can learn which code is missing, and the cycle stops for the owner. The owner was asked: "May the live symbol checks and cross-checks print an unknown game code (never a name, a line or any other journal value)?" The answer: "Yes, allow it."
+
+- **What may be printed.** A game code that a table lacks, so that its row can be added. A game code is a symbol the game defines and no player types: a module code, a star class, a material symbol, a blueprint or effect symbol, an engineer's id, a rank's ladder and number.
+- **What may not.** Anything else of the line the code stood on, and every other journal value. Every other live test still prints counts only, and the privacy guard is unchanged.
+- **Who uses it.** The symbol checks and the table cross-checks, from cycle 13 on. A cross-check reads no journal: it prints the code of a row that is unknown or that differs from the outside source.
+- On the day of the decision every module code and star class in the build PC's journals was already in its table, so this is a precaution against a stop, not a known gap.
 
 ## Open items
 

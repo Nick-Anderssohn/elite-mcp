@@ -29,6 +29,15 @@ go build -o bin/elite-mcp.exe ./cmd/elite-mcp
 go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
 ```
 
+The journal checks read the real journal folder of this PC, read-only, and are skipped without their flag. They print counts only. The first reads the whole folder; the second is the privacy guard:
+
+```sh
+go test ./internal/livecheck -run '^TestLiveRead$' -v -args -journal
+go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
+```
+
+A `guard:` line with `hits` above 0 stops the work for the owner. Do not edit, delete or rewrite anything to clear it.
+
 ## Package layout
 
 - `cmd/elite-mcp`: the program. `main` calls `run`, which reads flags, asks `app` for a server and serves it on stdio.
@@ -47,6 +56,7 @@ go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite
 - `internal/spansh/spanshtest`: the replay server that stands in for Spansh in every test. Serves a set of recorded files by request path and body, fails the test on a request body that differs from its golden file, ignores timestamp values when comparing, can re-base response timestamps for tests on the real clock, and serves non-200 statuses and series of answers. It is the only source of HTTP answers for test files whose package may not import `net/http`. Test files only.
 - `internal/scenarios`: the owner's questions from `docs/acceptance-questions.md` as executable scenarios: each one's tool call, the `Check` any correct answer passes, and its recorded Spansh answers in `internal/scenarios/testdata/<id>/`, read through `Set`. The in-process tests in `app`, the child-process tests and the live tests in `cmd/elite-mcp` all run these. Imports no project package. Test files only.
 - `internal/mcptest`: test helpers that connect a client to the server, in-process or as a child process, on either protocol path. Test files only.
+- `internal/livecheck`: the checks that need the real journal folder of this PC, and from later cycles the network, each behind its test flag (`-journal`, `-network`) and skipped without it. `TestLiveRead` reads the whole folder through `journal` and passes when no file is unreadable, no line is dropped, a `Login` is found and every file that holds a line has a header. `TestGuard`, the privacy guard, reads the personal values from the raw journal lines by their keys, and searches every file of the checkout that git does not ignore, and the message of every commit on the branch that is not on `origin/main`, for each of them; it blanks the repository's own address first, and reports where a value is, never the value. Its tests print counts only, and a failure about the folder names its problem, never its path. The guard's logic is tested with no flag, on made-up values in a temporary git repository. Test files only; nothing imports it.
 - `internal/archtest`: the test that enforces the package boundaries and the no-goroutine rule.
 
 What each package may import is decided by the table in `internal/archtest/rules_test.go`. That table is the source of truth. A new package gets a row; an existing row is not widened to make a failing import pass.

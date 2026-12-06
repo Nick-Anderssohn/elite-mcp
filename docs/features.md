@@ -36,7 +36,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
-| Stored ships, stored modules | 2 | Planned |
+| Stored ships, stored modules | 2 | Built: the ships in storage and where each is, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks` and `unclaimed_vouchers`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -410,6 +410,48 @@ It estimates the player's unclaimed vouchers from the game's journal files on th
   - Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data, are not counted.
   - Where to redeem a voucher is `find_stations`'s.
   - The rule for a broker's redemption rests on its unit test: the one broker line on the build PC named no faction, so nothing was ever taken from an entry under it.
+
+### `stored_ships` (built)
+
+**Answers:** "Where are my ships stored?"
+
+It reads the player's stored ships from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the ships' names and idents, which the player chose.
+
+- **Inputs:** `limit`, the most ships on one page, 1 to 50, 50 by default; `page`, from 0.
+- **Each answer gives:**
+  - When the game last wrote the list of stored ships, at a shipyard, and how many later lines are applied to it.
+  - Where the list was written, `transfers_quoted_to`: every transfer cost and time in the answer is for a transfer to that station, not to where the player is now.
+  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id.
+  - One row for each stored ship, those at a station first, by system, station and type, then those in transit: its type, with the game's code; its name and ident, as the journal last gave them for its id; its id; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; its value, and whether it is wanted, from the list.
+  - How many ships are stored, the page and the next page.
+  - What every state answer carries.
+- **How it keeps the ships:** the game writes the list only when the player opens a shipyard, so the server finds the last list in whichever file holds it, up to the look-back of 180 days, and applies every later line: a swap stores the ship flown before, or removes it when the line says it was sold, and takes the ship named out of storage; a purchase does the same with the ship flown before; a sale, on rebuy too, removes the ship; a transfer puts the ship in transit to the station the player is docked at, until the clock has passed its arrival; a ship redeemed goes into storage at that station. A ship the list names as in transit keeps the arrival the server held for it. Each list the game writes later is checked against the ships the server held, over the owner's real journals.
+- **Limits:**
+  - The list is as old as the player's last visit to a shipyard. When none is in the journals of the last 180 days, the answer says so, and that opening a shipyard writes one.
+  - A ship stored since the list, or in transit, has no transfer cost or time; one stored since the list has no value either.
+  - A station is named only when a journal line has named its market; otherwise only its system is given, with a warning. No table of stations is bundled.
+  - A stored ship's loadout is not shown, nor whether it was bought pre-built. The fleet carrier is left out.
+
+### `stored_modules` (built)
+
+**Answers:** "Do I have a 5A frame shift drive in storage, and where?"
+
+It reads the player's stored modules from the game's journal files on this PC, and their names from the module table bundled with the server, from EDDI. It changes nothing and calls no outside service.
+
+- **Inputs:** `module`, a module by its name or a kind of module, matched loosely; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
+- **Each answer gives:**
+  - When the game last wrote the list of stored modules, in outfitting, how many later lines are applied to it, and where it was written, `transfers_quoted_to`, as in `stored_ships`.
+  - One row for each module the filters keep, those at a station first, by system, station and name, then those in transit: its English name, class, rating and mount, with the game's code; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; whether it is hot; its blueprint, by the journal's name and the table's English name, grade, progress through the grade and experimental effect; and whether its engineering is not known.
+  - How many modules are stored, whatever the filters; how many the filters keep; the page and the next page.
+  - What every state answer carries.
+- **How it keeps the modules:** as `stored_ships` keeps the ships, from the last list, written only in outfitting: a store adds the module at the station, with the engineering of the slot it came from; a purchase that names a stored module stores the module that was in the slot; a purchase into storage adds one with no engineering; a retrieval removes the module of that code at the station whose blueprint, grade and progress match the line, and stores the one it replaces, unless that came with a redeemed ship; a remote sale removes the module; a fetch puts it in transit to the station the player is docked at. Each list the game writes later is checked against the modules the server held, over the owner's real journals.
+- **Limits:**
+  - The list is as old as the player's last visit to outfitting, and is found as `stored_ships`' is.
+  - The modified values of a stored module are not shown: the list does not hold them.
+  - The list states no experimental effect, so an engineered module from the list has its effect listed as not known.
+  - A module stored out of a slot whose engineering the server did not know, such as one bought since the last loadout, has its engineering not known until the next list, with a warning.
+  - Transfer costs and station names follow the rules of `stored_ships`.
+  - On the build PC no stored module is engineered, so the rules for a stored module's engineering are proved by hand-built tests alone.
 
 ### The engineering planner
 

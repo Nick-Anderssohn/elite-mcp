@@ -112,12 +112,18 @@ func TestProcess(t *testing.T) {
 
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL4 each
-		// make their own call.
+		// make their own call, as do MA1 to MA3, and CG1 and CG2.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
 		t.Run("plotted_route_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "plotted_route", "PR1")
+		})
+		t.Run("materials_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "materials", "MA1")
+		})
+		t.Run("ship_cargo_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "ship_cargo", "CG1")
 		})
 
 		// A folder that does not exist keeps nothing from starting: the

@@ -34,6 +34,8 @@ type storedFolder struct {
 // file is shared between two folders.
 var journalBuilders = map[string]func() storedFolder{
 	commanderFolder: buildCommanderFolder,
+	loadoutFolder:   buildLoadoutFolder,
+	routeFolder:     buildRouteFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -110,6 +112,153 @@ func buildCommanderFolder() storedFolder {
 		},
 		askedAt: newest.Add(time.Minute),
 	}
+}
+
+// buildLoadoutFolder writes the folder of SL1 to SL4. The commander logs in
+// aboard an Asp Explorer of a made-up name and ident, docked at an
+// engineer's base, and the game writes the ship's loadout: twelve modules,
+// a frame shift drive with FSD_LongRange at grade 4, progress 0.5 and the
+// experimental effect Mass Manager, eight other modules engineered, and
+// three with none, among them a stock power plant. Then one roll takes the
+// drive to grade 5 at progress 0.2, and no loadout follows it, as in the
+// game. ModulesInfo.json is written after the roll.
+func buildLoadoutFolder() storedFolder {
+	at := time.Date(2026, 12, 3, 19, 0, 0, 0, time.UTC)
+	rolled := at.Add(10 * time.Minute)
+	panel := at.Add(12 * time.Minute)
+	const (
+		shipID    = 11
+		shipName  = "Example Surveyor"
+		shipIdent = "EX-03"
+	)
+
+	engineering := func(blueprint string, level int, quality float64, mods ...journaltest.Modifier) *journaltest.Engineering {
+		return &journaltest.Engineering{BlueprintName: blueprint, Level: level, Quality: quality, Modifiers: mods}
+	}
+	drive := journaltest.Engineering{
+		BlueprintID:                 journaltest.FSDLongRangeGrade4,
+		BlueprintName:               loadoutDriveBlueprint,
+		Level:                       4,
+		Quality:                     0.5,
+		ExperimentalEffect:          "special_fsd_heavy",
+		ExperimentalEffectLocalised: loadoutDriveEffect,
+		Modifiers: []journaltest.Modifier{
+			{Label: "Mass", Value: 26, OriginalValue: 20, LessIsGood: true},
+			{Label: "FSDOptimalMass", Value: 1350.5, OriginalValue: 1050},
+		},
+	}
+	modules := []journaltest.Module{
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &drive},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5", Priority: 1, Engineering: engineering("Engine_Dirty", 3, 1,
+			journaltest.Modifier{Label: "EngineOptimalMass", Value: 1200.5, OriginalValue: 1260})},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5", Engineering: engineering("PowerDistributor_HighFrequency", 2, 0.75,
+			journaltest.Modifier{Label: "EnginesRecharge", Value: 0.75, OriginalValue: 0.6})},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2, Engineering: engineering("Sensor_LongRange", 1, 1,
+			journaltest.Modifier{Label: "SensorTargetScanAngle", Value: 28.5, OriginalValue: 30})},
+		{Slot: "Armour", Item: "asp_armour_grade3", Engineering: engineering("Armour_HeavyDuty", 2, 0.5,
+			journaltest.Modifier{Label: "DefenceModifierHealthMultiplier", Value: 260.5, OriginalValue: 250})},
+		{Slot: "Slot01_Size6", Item: "int_shieldgenerator_size5_class3", Priority: 1, Engineering: engineering("ShieldGenerator_Reinforced", 3, 0.25,
+			journaltest.Modifier{Label: "ShieldGenStrength", Value: 115.5, OriginalValue: 100})},
+		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Efficient", 3, 1,
+			journaltest.Modifier{Label: "PowerDraw", Value: 0.5, OriginalValue: 0.6, LessIsGood: true})},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
+			journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
+		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Engineering: engineering("ShieldBooster_Resistive", 1, 1,
+			journaltest.Modifier{Label: "KineticResistance", Value: 3.5, OriginalValue: 0})},
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+
+	roll := drive
+	roll.BlueprintID, roll.Level, roll.Quality = journaltest.FSDLongRangeGrade5, 5, 0.2
+	roll.Modifiers = []journaltest.Modifier{
+		{Label: "Mass", Value: 26, OriginalValue: 20, LessIsGood: true},
+		{Label: "FSDOptimalMass", Value: 1500.25, OriginalValue: 1050},
+	}
+
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: "Asp Explorer",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{
+			At: at.Add(10 * time.Second), StarSystem: "Deciat", SystemAddress: journaltest.DefaultSystemAddress + 10,
+			Docked: true, StationName: "Farseer Inc", StationType: "SurfaceStation",
+			Body: "Deciat 6 a", BodyType: "Planet",
+		}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			MaxJumpRange: loadoutMaxJumpRange, UnladenMass: 412.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
+			Modules: modules,
+		}.Line(),
+		journaltest.EngineerCraft{
+			At: rolled, Slot: "FrameShiftDrive", Module: "int_hyperdrive_size5_class5", Engineering: roll,
+		}.Line(),
+	)
+
+	// The draws sum to loadoutDraw; every figure is a sum of halves and
+	// quarters, so the sum is exact.
+	draws := journaltest.ModulesInfo{At: panel, Modules: []journaltest.ModuleDraw{
+		{Slot: "MainEngines", Item: "int_engine_size5_class5", Power: 4, Priority: 1},
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Power: 0.5},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5", Power: 0.75},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Power: 0.5, Priority: 2},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1", Power: 0.5},
+		{Slot: "Slot01_Size6", Item: "int_shieldgenerator_size5_class3", Power: 2.5, Priority: 1},
+		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Power: 0.5, Priority: 3},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Power: 0.25, Priority: 3},
+		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Power: 0.25},
+	}}
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1):     file,
+			journaltest.ModulesInfoFile: stored(draws.Content()),
+		},
+		askedAt: at.Add(15 * time.Minute),
+	}
+}
+
+// buildRouteFolder writes the folder of PR1. The commander logs in in Sol,
+// plots a route of five stops from Sol, whose arrival stars are of the
+// classes G, K, M, N and DA in that order, and makes the first jump of it.
+// The jumps are 5, 12, 10 and 8 ly long. The names but Sol's are made up.
+func buildRouteFolder() storedFolder {
+	at := time.Date(2026, 12, 4, 20, 0, 0, 0, time.UTC)
+	address := uint64(journaltest.DefaultSystemAddress)
+	route := []journaltest.RouteStop{
+		{StarSystem: journaltest.DefaultSystem, SystemAddress: address, StarPos: [3]float64{0, 0, 0}, StarClass: "G"},
+		{StarSystem: "Orange Example", SystemAddress: address + 1, StarPos: [3]float64{3, 4, 0}, StarClass: "K"},
+		{StarSystem: routeStopsAhead[0].(string), SystemAddress: address + 2, StarPos: [3]float64{3, 4, 12}, StarClass: "M"},
+		{StarSystem: routeStopsAhead[1].(string), SystemAddress: address + 3, StarPos: [3]float64{9, 12, 12}, StarClass: "N"},
+		{StarSystem: routeStopsAhead[2].(string), SystemAddress: address + 4, StarPos: [3]float64{9, 12, 20}, StarClass: "DA"},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.FSDJump{At: at.Add(5 * time.Minute), StarSystem: route[1].StarSystem, SystemAddress: route[1].SystemAddress}.Line(),
+	)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1):  file,
+			journaltest.NavRouteFile: stored(journaltest.NavRoute{At: at.Add(time.Minute), Route: route}.Content()),
+		},
+		askedAt: at.Add(6 * time.Minute),
+	}
+}
+
+// stored returns a side file's content as the repository stores it: each
+// line ending in LF, where the game ends each in CR LF.
+func stored(content string) string {
+	return lines(strings.ReplaceAll(content, journaltest.CRLF, "\n"))
 }
 
 // lines joins lines as the repository stores a file: each ends in LF.

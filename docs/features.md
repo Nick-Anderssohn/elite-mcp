@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tool, `commander_status`, is built; the rest is planned.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tools, `commander_status`, `ship_loadout` and `plotted_route`, are built; the rest is planned.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -31,7 +31,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Volcanism and atmosphere filters for bodies | 1, additions | Built |
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
 | Distance between two systems, and the least jumps at a range | 1, additions | Built |
-| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`). Planned: the ship's engineering, jump range and power |
+| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
 | Engineer progress, with rank progress in percent | 2 | Planned |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
@@ -39,7 +39,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
-| Licence, install guide, one-click install package | After 2 | Planned |
+| Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
 The tool names below are provisional. They may change after the owner's hands-on check of milestone 1.
 
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tool, `commander_status`, is built; its section follows the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout` and `plotted_route`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -200,7 +200,43 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - `open` can also be a game that crashed, because a crash writes no closing line.
   - It looks back at most 180 days of journal files. What is not found is left out of the answer and listed as not known, never shown as empty.
   - Only the live galaxy is read, and only the commander who logged in last is shown.
-  - The ship's modules, jump range and power are a later step.
+  - The ship's modules, jump range and power are `ship_loadout`'s.
+
+### `ship_loadout` (built)
+
+**Answers:** "What engineering does my frame shift drive have, and how far through its grade is it?" "Which of my modules are not engineered yet?" "How much power do my modules draw, against what my power plant gives?" "What is my ship's jump range?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:**
+  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
+  - Which modules to list: any, only the engineered ones, or only those not engineered.
+- **Each answer gives:**
+  - The ship: its type, the game's code for it, the name and ident the player gave it, and the game's id for it.
+  - When the game last wrote the ship's loadout and, when a module changed after that, when.
+  - The game's own figures from that loadout: the MAX jump range (no cargo, and fuel for one jump only), the unladen mass, the cargo capacity and the two fuel tanks.
+  - Power: what the power plant gives, from its engineering or from the stock figure for its code; what the modules draw, from the game's `ModulesInfo.json`, with and without the weapon hardpoints; when the game wrote that, and whether a module changed since.
+  - Each module that is not cosmetic: its slot and kind of slot, its English name, class, rating and mount, the game's code, whether it is on and its priority, its power draw, and its engineering: the engineer, the blueprint by the journal's own name, the grade, the progress through the grade in percent, and the experimental effect. The modified values for the modules asked for.
+  - How many cosmetic slots are left out, and what every state answer carries.
+- **How it keeps the loadout:** the game writes no loadout after an engineering roll, and none while the outfitting screen stays open. So the server takes the game's last loadout and applies every roll, purchase, sale, swap, store and retrieval since. What such a line does not say is listed as not known, never guessed: the engineering of a module bought, the experimental effect and modified values of a module retrieved, and whether a module that entered a slot is on, with its priority. Each loadout the game writes later is checked against the one the server held, over the owner's real journals.
+- **Limits:**
+  - No laden jump range is worked out, nor any other figure of the build the game does not state itself.
+  - The power draw is as fresh as the last time the player opened the right-hand modules panel, and the file does not say which modules are switched on.
+  - A blueprint is shown by the journal's own name, such as `FSD_LongRange`, until the blueprint table is built.
+  - A module whose code the server's tables do not know is shown by its code, with a warning.
+
+### `plotted_route` (built)
+
+**Answers:** "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?"
+
+It reads the route plotted in the game's galaxy map from the game's `NavRoute.json` on this PC, and changes nothing. It is not a route planner.
+
+- **Inputs:** a page size, 25 stops by default and 100 at most, and the page.
+- **Each answer gives:** whether a route is plotted and when; its destination; whether the player's system is on it; the jumps left and their total length in light years; how many stars ahead a ship can scoop fuel from; and one page of the stops ahead, each with its system, the class and kind of its arrival star, whether it is scoopable, and the length of the jump to it.
+- **Limits:**
+  - The star class is that of the star the jump arrives at; the system's other stars are not listed.
+  - A route can be from an earlier session; the answer says when it was plotted.
+  - When the player is not on the route, it was plotted from elsewhere: no jumps left are given, and the stops are the whole route.
 
 ### The engineering planner
 
@@ -251,6 +287,8 @@ The research found that these can be read from the journal or its companion file
 ## Part 3: Open-source release (after milestone 2, planned)
 
 No new gameplay features. A licence, an install guide, and a package that installs the server into Claude Desktop in one step. Until then the owner registers the program by hand.
+
+The licence is in place: the project is under the Apache License 2.0 (`LICENSE`), and `NOTICE` credits EDDI for the module names and says that the game's data belongs to Frontier Developments.
 
 ## Not planned
 

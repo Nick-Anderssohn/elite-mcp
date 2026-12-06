@@ -1,6 +1,6 @@
 # High-level plan
 
-**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it. **Extended on 2026-12-05** by three more cycles the owner approved after the first run: a star search (cycle 8, built), new filters on the search tools (cycle 9) and the distance between two systems (cycle 10). They are marked where they appear below; the record of each approval is in `docs/decisions.md`.
+**Status:** approved by the owner on 2026-12-04, together with the ten decisions in section 2 and the question list in `docs/acceptance-questions.md`. The seven per-cycle plan files are cut from it. **Extended on 2026-12-05** by three more cycles the owner approved after the first run: a star search (cycle 8), new filters on the search tools (cycle 9) and the distance between two systems (cycle 10). All three are built and merged into `feat/searches`. They are marked where they appear below; the record of each approval is in `docs/decisions.md`.
 
 This plan says what gets built, how it is split into packages, which package owns which data, how it is tested, and in what order the build cycles run. It is the source for the per-cycle plan files that `run-pr-cycles` takes. Decisions already made are in `docs/decisions.md` and are not reopened here. The facts behind the design are in `docs/research/`; this plan cites them, it does not repeat them.
 
@@ -9,7 +9,7 @@ Two independent reviews of the first draft are folded in: one against the owner'
 ## 1. Summary
 
 - **Milestone 1, searches** is planned in full: five search tools backed by Spansh, built in seven cycles in one unattended run, followed by the owner's hands-on check.
-- **Added on 2026-12-05:** a sixth search tool, `find_stars` (cycle 8, built and merged); new filters on the existing tools (cycle 9); and a seventh tool that is not a search, `system_distance` (cycle 10). Sections 4 and 8 list them.
+- **Added on 2026-12-05:** a sixth search tool, `find_stars` (cycle 8); new filters on the existing tools (cycle 9); and a seventh tool that is not a search, `system_distance` (cycle 10). All three are built and merged. Sections 4 and 8 list them.
 - **Because the owner's check comes at the end, the automated checks carry more weight.** Every cycle's Validation section follows a fixed, thorough list (section 7.1), and the owner's own questions run as scripted scenarios in every tool's cycle.
 - **Milestone 2, player state** is outlined: package boundaries, data ownership and a provisional cycle list. It gets its own plan for review before its cycles start, because two inputs are still missing (section 9).
 - The design is driven by one finding from the research: **Spansh accepts almost any request and silently ignores what it does not understand.** A wrong filter does not fail; it returns unfiltered results that look right. Section 5 shows where each such case is stopped.
@@ -285,8 +285,8 @@ One cycle is one plan file and one pull request into the feature branch `feat/se
 | 6 | Bodies | `BodyQuery`, the Spansh bodies search (materials, signals, ring hotspots, ring types, physical filters), `find_bodies` | Levels 1 to 6 pass | Yes |
 | 7 | Systems | `SystemQuery`, the Spansh systems search (faction state, allegiance, security, Powerplay), `find_systems` | Levels 1 to 6 pass | Yes |
 | 8 | Stars (added 2026-12-05, merged) | `StarQuery`, star kinds as a closed set, the main-star filter, `find_stars` | Levels 1 to 6 pass | Yes |
-| 9 | New filters (added 2026-12-05) | Volcanism and atmosphere on `find_bodies`; a station name on `find_stations`, resolved through Spansh's name lookup; `reference_system_only` on every search tool; the answer budget raised to 45,000 characters | Levels 1 to 6 pass for each addition | Yes |
-| 10 | Distance (added 2026-12-05) | `Service.Distance`, `MinJumps`, `system_distance` | Levels 1 to 6 pass | Yes |
+| 9 | New filters (added 2026-12-05, merged) | Volcanism and atmosphere on `find_bodies`; a station name on `find_stations`, resolved through Spansh's name lookup; `reference_system_only` on every search tool; the answer budget raised to 45,000 characters | Levels 1 to 6 pass for each addition | Yes |
+| 10 | Distance (added 2026-12-05, merged) | `Service.Distance`, `MinJumps`, `system_distance` | Levels 1 to 6 pass | Yes |
 
 ### After the run
 

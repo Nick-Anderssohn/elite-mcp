@@ -60,7 +60,9 @@ type Power struct {
 	// is older than the first ship the journals held show, a change before
 	// that ship is not in them, so the file's own modules are the evidence:
 	// it is stale when it lists a module the loadout held does not hold in
-	// that slot, or when no loadout is held to compare.
+	// that slot, or when no loadout is held to compare. That comparison
+	// does not see engineering, nor a module fitted in a slot the file does
+	// not list, so false does not rule those out there.
 	DrawIsStale bool
 }
 

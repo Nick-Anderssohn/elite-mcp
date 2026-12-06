@@ -122,6 +122,33 @@ func TestPowerDraw(t *testing.T) {
 			t.Errorf("power %+v, warnings %+v; want stale under a login aboard ship 2", v.Power, v.Warnings)
 		}
 	})
+	t.Run("change_the_older_file_cannot_show_is_not_seen", func(t *testing.T) {
+		// A known limit, which the tool's description states. A file of
+		// minute 5 under a login at minute 10 is judged by the modules it
+		// lists. This one does not list the weapon the ship holds, as when
+		// the weapon was fitted in an empty slot before the journals held:
+		// every module it lists is held, so it is not called stale, though
+		// its sum leaves the weapon out.
+		f := powerFile(5)
+		f.Value.Modules = slices.Clone(f.Value.Modules[:3])
+		v := withPowerFile(t, f, aboardFrom(10)...)
+		if v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) || v.Power.DrawMW != 1.75 {
+			t.Errorf("power %+v, warnings %+v; want the file's draw of 1.75, not stale", v.Power, v.Warnings)
+		}
+		// Nor is engineering compared: the file is judged the same whether
+		// the drive the ship holds is engineered, as in the made-up
+		// loadout, or plain.
+		plainDrive := fitted()
+		plainDrive[1] = plain("FrameShiftDrive", "int_hyperdrive_size5_class5")
+		for name, events := range map[string][]Event{
+			"engineered_drive": aboardFrom(10),
+			"plain_drive":      aboardFrom(10, seen(12, 1, plainDrive...)),
+		} {
+			if v := withPowerFile(t, powerFile(5), events...); v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) {
+				t.Errorf("%s: power %+v, warnings %+v; want not stale", name, v.Power, v.Warnings)
+			}
+		}
+	})
 	t.Run("not_stale_after_a_loadout_line", func(t *testing.T) {
 		v := withPowerFile(t, powerFile(5), aboard(seen(10, 1, fitted()...))...)
 		if v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) {

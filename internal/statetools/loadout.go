@@ -38,7 +38,8 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. " +
 	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date. " +
 	"When the journals read do not reach back to that time, the modules the file lists are compared with those fitted instead: " +
-	"draw_is_stale then means it lists one the ship does not hold in that slot, or no loadout is known to compare; " +
+	"draw_is_stale then means it lists one the ship does not hold in that slot, or no loadout is known to compare, " +
+	"and false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read; " +
 	"opening the panel makes the game write a new one if a figure changed. " +
 	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
 	"Every module is listed by default, without its modified values. " +
@@ -89,7 +90,7 @@ type powerOutput struct {
 	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on."`
 	DrawRetractedMW *float64 `json:"draw_retracted_mw,omitempty" jsonschema:"draw_mw without the weapon hardpoints, in megawatts."`
 	DrawAsOf        string   `json:"draw_as_of,omitempty" jsonschema:"When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed."`
-	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. When the journals read do not reach back to draw_as_of, true when the file lists a module the ship does not hold in that slot, or no loadout is known to compare. Opening the right-hand modules panel makes the game write it again if a figure changed."`
+	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. When the journals read do not reach back to draw_as_of, true when the file lists a module the ship does not hold in that slot, or no loadout is known to compare; false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read. Opening the right-hand modules panel makes the game write it again if a figure changed."`
 }
 
 // moduleOutput is one module fitted.

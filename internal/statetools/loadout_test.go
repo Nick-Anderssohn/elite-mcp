@@ -394,7 +394,9 @@ func TestShipLoadoutDescriptionSaysWhatItsFiguresAre(t *testing.T) {
 			"the figure the game last wrote", "when the right-hand modules panel is opened and a figure has changed",
 			"draw_is_stale means a module changed", "may be out of date",
 			"the journals read do not reach back to that time", "the modules the file lists are compared with those fitted",
-			"one the ship does not hold in that slot", "no loadout is known to compare", "opening the panel makes the game write a new one if a figure changed",
+			"one the ship does not hold in that slot", "no loadout is known to compare",
+			"false then does not rule out engineering", "a module fitted in a slot the file does not list", "from before the journals read",
+			"opening the panel makes the game write a new one if a figure changed",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

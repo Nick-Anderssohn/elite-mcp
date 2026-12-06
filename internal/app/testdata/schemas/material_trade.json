@@ -1,0 +1,318 @@
+{
+  "name": "material_trade",
+  "description": "Works out the cheapest trade at a material trader in Elite Dangerous for more units of one material, from the materials the player holds: each material that can pay for it, how many units that pays, how many it gets and how many are left after. It reads the materials the player holds from the game's own journal files on this PC; it changes nothing and calls no outside service. The trader's rates are 6 for 1 a grade up, 1 for 3 a grade down and 6 for 1 between two groups of one kind, multiplied together, so two grades up in another group is 216 for 1, and a trade is made in whole batches of that rate. A trader deals in one kind of material only, raw, manufactured or encoded, so only a material of the same kind can pay, and some materials cannot be traded at all. Each option pays with one material alone, never a mix, and never takes the material wanted over its cap. Options that give the whole count come first, the lowest cost first, where the cost counts every unit paid as the grade 1 units it would take to trade up to it within a group; between two of one cost, the one that pays fewer units comes first, then by name. Options that give only part of the count follow, the one that gives most first. At most 10 options are listed, and options_left_out counts the rest. An engineering plan passed in plan, in the form engineering_plan takes, is left what it needs: no option spends a material below what the plan needs, and kept_for_plan says how many are kept. When there is no option, no_trade_reason says why. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"material\": \"Datamined Wake Exceptions\", \"count\": 10}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "count": {
+        "description": "How many more units of it are wanted.",
+        "maximum": 300,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "material": {
+        "description": "The material wanted, by its English name (Datamined Wake Exceptions) or the game's symbol (dataminedwake), matched loosely.",
+        "type": "string"
+      },
+      "plan": {
+        "description": "An engineering plan, its entries as engineering_plan takes them. No option then spends a material below what the plan needs. Left out, every material held may be spent.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "blueprint": {
+              "description": "The blueprint to apply, by its English name, matched loosely, such as Increased FSD Range; by words of that name that fit no other blueprint of the module, such as Increased Range; or by the journal's name, such as FSD_LongRange.",
+              "type": "string"
+            },
+            "engineer": {
+              "description": "The engineer to use, by name, matched loosely. Left out, the highest-ranked unlocked engineer who offers the kind of module to target_grade is assumed.",
+              "type": "string"
+            },
+            "experimental_effect": {
+              "description": "The experimental effect to apply, by its name, matched loosely, such as Mass Manager. Left out, none is planned.",
+              "type": "string"
+            },
+            "fitted_module": {
+              "description": "A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its name or its kind (frame shift drive), matched loosely. The plan then starts from the engineering it has. Give this or module_kind, not both.",
+              "type": "string"
+            },
+            "label": {
+              "description": "A name for the entry in the answer, at most 40 characters. Left out, the entry is named by its place and its module.",
+              "type": "string"
+            },
+            "module_kind": {
+              "description": "A kind of module, such as thrusters or shield booster, for one that is not fitted. The plan then starts from nothing. Give this or fitted_module, not both.",
+              "type": "string"
+            },
+            "target_grade": {
+              "description": "The grade to reach, finished.",
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "blueprint",
+            "target_grade"
+          ],
+          "type": "object"
+        },
+        "maxItems": 11,
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "material",
+      "count"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "changes_since_list": {
+        "description": "How many journal lines after that list held includes. Absent with target.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "count_asked": {
+        "description": "The count asked for.",
+        "type": "integer"
+      },
+      "count_planned": {
+        "description": "The count the options are worked out for: count_asked, or the room under the cap when that is smaller. Absent with target, and when the target has no cap.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "holdings_as_of": {
+        "description": "When the game last wrote the full list of the player's materials, in UTC, RFC 3339; held counts that list with every later change applied. Absent with target.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "no_trade_reason": {
+        "description": "Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch. Present only when options is absent and the reason is known.",
+        "type": "string"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "options": {
+        "description": "One row for each material that can pay, in order: those that give the whole count first, the lowest cost first; then those that give part of it, the most first. Absent when there is none; no_trade_reason then says why.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "batch_pay": {
+              "description": "The trader's batch: batch_pay units paid give batch_receive units received. A trade is whole batches.",
+              "type": "integer"
+            },
+            "batch_receive": {
+              "description": "The units one batch gives.",
+              "type": "integer"
+            },
+            "gives_whole_count": {
+              "description": "True when receive_count is at least count_planned.",
+              "type": "boolean"
+            },
+            "held": {
+              "description": "How many of the material paid with the player holds.",
+              "type": "integer"
+            },
+            "kept_for_plan": {
+              "description": "How many of it are kept for the plan passed with the call. Present only when that plan needs it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "left_after": {
+              "description": "How many of it the player holds after the trade: held less pay_count, never below kept_for_plan.",
+              "type": "integer"
+            },
+            "pay": {
+              "additionalProperties": false,
+              "description": "The material paid with.",
+              "properties": {
+                "grade": {
+                  "description": "The material's grade, 1 to 5.",
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "The material's English name.",
+                  "type": "string"
+                },
+                "symbol": {
+                  "description": "The game's symbol of the material, in lower case.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "symbol",
+                "grade"
+              ],
+              "type": "object"
+            },
+            "pay_count": {
+              "description": "How many units of it are paid.",
+              "type": "integer"
+            },
+            "receive_count": {
+              "description": "How many units of the material wanted are received.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "pay",
+            "pay_count",
+            "receive_count",
+            "gives_whole_count",
+            "batch_pay",
+            "batch_receive",
+            "held",
+            "left_after"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "options_left_out": {
+        "description": "How many more options there are than are listed. Present only when some are left out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "target": {
+        "additionalProperties": false,
+        "description": "The material wanted, with what the player holds of it. Absent when the trade could not be worked out; not_known then says why.",
+        "properties": {
+          "cap": {
+            "description": "The most of it the player can hold. Absent when its grade is in doubt.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "category": {
+            "description": "raw, manufactured or encoded.",
+            "type": "string"
+          },
+          "grade": {
+            "description": "The material's grade, 1 to 5.",
+            "type": "integer"
+          },
+          "held": {
+            "description": "How many of it the player holds.",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The material's English name.",
+            "type": "string"
+          },
+          "room": {
+            "description": "How many more of it the player can hold: cap less held, never below 0. Absent with cap.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "symbol": {
+            "description": "The game's symbol of the material, in lower case.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "symbol",
+          "category",
+          "grade",
+          "held"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "trader_kind": {
+        "description": "Which kind of material trader deals in it: raw, manufactured or encoded. Absent when no trader deals in it.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "count_asked",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

@@ -366,6 +366,25 @@ type EngineersView struct {
 	Engineers Engineers
 }
 
+// EngineeringInputsView is what an engineering plan starts from: the ship the
+// player flies and its loadout, the materials held and the progress with the
+// engineers, taken from one snapshot, so that the three parts are of one
+// moment. Each part says whether it is known, as in its own view: Loadout as
+// in LoadoutView, Materials as in MaterialsView, Engineers as in
+// EngineersView. The loadout carries no module's power draw: the view reads
+// no side file.
+//
+// Its Meta carries no warning about the loadout, a material or an engineer:
+// an answer adds the warnings of what it shows, through MaterialWarnings and
+// EngineerWarnings.
+type EngineeringInputsView struct {
+	Meta
+	Ship      ShipIdentity
+	Loadout   Loadout
+	Materials Materials
+	Engineers Engineers
+}
+
 // CargoView answers what the ship's hold holds, how much room is left in
 // it, how much of it is stolen, and the player's legal state.
 type CargoView struct {

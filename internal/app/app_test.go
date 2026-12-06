@@ -104,6 +104,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
 		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
 		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank"},
+		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -182,16 +183,17 @@ func TestToolListIsStatic(t *testing.T) {
 // stateTools are the tools that answer from the game's journal files on
 // this PC. Every other tool searches, or measures, through Spansh.
 var stateTools = map[string]bool{
-	"commander_status": true,
-	"ship_loadout":     true,
-	"plotted_route":    true,
-	"materials":        true,
-	"ship_cargo":       true,
-	"engineers":        true,
-	"engineering_plan": true,
-	"material_trade":   true,
-	"missions":         true,
-	"commander_ranks":  true,
+	"commander_status":   true,
+	"ship_loadout":       true,
+	"plotted_route":      true,
+	"materials":          true,
+	"ship_cargo":         true,
+	"engineers":          true,
+	"engineering_plan":   true,
+	"material_trade":     true,
+	"missions":           true,
+	"commander_ranks":    true,
+	"unclaimed_vouchers": true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

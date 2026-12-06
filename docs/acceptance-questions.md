@@ -139,3 +139,9 @@ System names are well-known public systems, used as examples. Every search and d
 | Id | Question | What it exercises |
 |---|---|---|
 | RK1 | What are my ranks, and how far am I to the next combat rank? | The login's lists; a promotion since |
+
+## `unclaimed_vouchers`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| UV1 | How much do I have in unclaimed bounties and combat bonds, and with which factions? | Awards by faction; a redemption for one faction |

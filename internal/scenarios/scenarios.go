@@ -60,11 +60,14 @@ var rowsKeys = map[string]string{
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
-// figure, not a list. Rows returns nil for each of them. A tool is in this
-// set or in rowsKeys, never in both.
+// figure, or figures and lists of which none is the answer's rows, as
+// unclaimed_vouchers' two lists of bounties and combat bonds beside their
+// sums. Rows returns nil for each of them. A tool is in this set or in
+// rowsKeys, never in both.
 var rowlessTools = map[string]bool{
-	"system_distance":  true,
-	"commander_status": true,
+	"system_distance":    true,
+	"commander_status":   true,
+	"unclaimed_vouchers": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -1050,6 +1053,39 @@ func All() []Scenario {
 				rowNumberWithin(rankRows, "progress_percent", 0, 100),
 			),
 		},
+		{
+			ID:       "UV1",
+			Question: "How much do I have in unclaimed bounties and combat bonds, and with which factions?",
+			Tool:     "unclaimed_vouchers",
+			Args:     map[string]any{},
+			Journals: vouchersFolder,
+			// The bounty's 10,000 from Mother Gaia was redeemed, so only Sol
+			// Workers' Party's 5,000 is left of it; the combat bond was not.
+			// The folder holds no death, so the estimate counts from its one
+			// file, the oldest.
+			Check: all(
+				rowFieldsAre(bountyRows, "faction", voucherWorkers),
+				someRowOf(bountyRows, fieldIs("faction", voucherWorkers), fieldIs("estimated_cr", 5000.0)),
+				rowFieldsAre(bondRows, "faction", voucherConstitution),
+				someRowOf(bondRows, fieldIs("faction", voucherConstitution), fieldIs("estimated_cr", 20000.0)),
+				resultIs("estimated_bounties_cr", 5000.0),
+				resultIs("estimated_combat_bonds_cr", 20000.0),
+				resultIs("estimated_total_cr", 25000.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(bountyRows),
+				isAListOfRows(bondRows),
+				rowsAboveZero(bountyRows, "estimated_cr"),
+				rowsAboveZero(bondRows, "estimated_cr"),
+				knownOrListed("counts_from_reason", "vouchers", isOneOf(countsFromReasons...)),
+				knownOrListed("estimated_total_cr", "vouchers", numberNotBelowZero),
+				voucherSumsAreSound,
+			),
+		},
 	}
 }
 
@@ -1146,6 +1182,21 @@ var missionStatuses = []any{"active", "ready_to_hand_in", "failed", "expired"}
 
 // The stored journal folder of RK1.
 const ranksFolder = "ranks"
+
+// The stored journal folder of UV1, its two lists of rows, and the factions
+// it awards vouchers of, well-known public ones.
+const (
+	vouchersFolder      = "vouchers"
+	bountyRows          = "bounties"
+	bondRows            = "combat_bonds"
+	voucherGaia         = "Mother Gaia"
+	voucherWorkers      = "Sol Workers' Party"
+	voucherConstitution = "Sol Constitution Party"
+)
+
+// countsFromReasons are the reasons an answer of unclaimed_vouchers can give
+// for the time its estimate counts from.
+var countsFromReasons = []any{"last_death", "oldest_journal", "look_back_limit"}
 
 // rankLadders are the ladders of an answer of commander_ranks, in its
 // order.

@@ -15,5 +15,6 @@
   "plotted_route",
   "ship_cargo",
   "ship_loadout",
-  "system_distance"
+  "system_distance",
+  "unclaimed_vouchers"
 ]

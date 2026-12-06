@@ -128,6 +128,20 @@ func liveMissionsAnswer() map[string]any {
 	return a
 }
 
+// liveVouchersAnswer is an answer of unclaimed_vouchers as a real folder
+// could give it: a faction of each kind, and their sums.
+func liveVouchersAnswer() map[string]any {
+	a := liveAnswer()
+	a["bounties"] = []any{
+		map[string]any{"faction": "Mother Gaia", "estimated_cr": 12000.0},
+		map[string]any{"faction": "Sol Workers' Party", "estimated_cr": 5000.0},
+	}
+	a["combat_bonds"] = []any{map[string]any{"faction": "Sol Constitution Party", "estimated_cr": 20000.0}}
+	a["estimated_bounties_cr"], a["estimated_combat_bonds_cr"], a["estimated_total_cr"] = 17000.0, 20000.0, 37000.0
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	return a
+}
+
 // liveRanksAnswer is an answer of commander_ranks as a real folder could
 // give it: the eight ladders, every part known.
 func liveRanksAnswer() map[string]any {
@@ -207,6 +221,28 @@ func TestLiveChecks(t *testing.T) {
 		{"MI1", "total_as_text", map[string]any{"total": "2"}, "total"},
 		{"MI1", "total_left_out", map[string]any{"total": nil}, "total"},
 		{"MI1", "total_left_out_with_rows_and_not_known", map[string]any{"total": nil, "not_known": notKnown("missions")}, "total"},
+
+		{"UV1", "right", nil, ""},
+		{"UV1", "nothing_unclaimed", map[string]any{"bounties": []any{}, "combat_bonds": []any{},
+			"estimated_bounties_cr": 0.0, "estimated_combat_bonds_cr": 0.0, "estimated_total_cr": 0.0}, ""},
+		{"UV1", "from_a_death", map[string]any{"counts_from_reason": "last_death"}, ""},
+		{"UV1", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"UV1", "with_rows_left_out", map[string]any{"rows_left_out": 2.0, "left_out_cr": 300.0, "estimated_total_cr": 37300.0,
+			"estimated_bounties_cr": 17300.0}, ""},
+		{"UV1", "vouchers_not_known", map[string]any{"bounties": []any{}, "combat_bonds": []any{}, "estimated_bounties_cr": nil,
+			"estimated_combat_bonds_cr": nil, "estimated_total_cr": nil, "counts_from": nil, "counts_from_reason": nil, "not_known": notKnown("vouchers")}, ""},
+		{"UV1", "total_not_the_sum", map[string]any{"estimated_total_cr": 37001.0}, "estimated_total_cr"},
+		{"UV1", "total_as_text", map[string]any{"estimated_total_cr": "37000"}, "estimated_total_cr"},
+		{"UV1", "a_sum_left_out", map[string]any{"estimated_combat_bonds_cr": nil}, "estimated_total_cr"},
+		{"UV1", "total_left_out", map[string]any{"estimated_total_cr": nil}, "estimated_total_cr"},
+		{"UV1", "a_bounty_at_zero", map[string]any{"bounties": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": 0.0}}}, "bounties[].estimated_cr"},
+		{"UV1", "a_bond_below_zero", map[string]any{"combat_bonds": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": -5.0}}}, "combat_bonds[].estimated_cr"},
+		{"UV1", "an_estimate_as_text", map[string]any{"bounties": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": "12000"}}}, "bounties[].estimated_cr"},
+		{"UV1", "an_estimate_left_out", map[string]any{"combat_bonds": []any{map[string]any{"faction": "Mother Gaia"}}}, "combat_bonds[].estimated_cr"},
+		{"UV1", "bounties_left_out", map[string]any{"bounties": nil}, "bounties"},
+		{"UV1", "bonds_not_a_list", map[string]any{"combat_bonds": "Mother Gaia"}, "combat_bonds"},
+		{"UV1", "reason_not_in_the_list", map[string]any{"counts_from_reason": "first_login"}, "counts_from_reason"},
+		{"UV1", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
 
 		{"RK1", "right", nil, ""},
 		{"RK1", "ranks_not_known", map[string]any{"ranks": []any{}, "ranks_as_of": nil, "not_known": notKnown("ranks")}, ""},
@@ -414,6 +450,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveMissionsAnswer()
 			case "RK1":
 				base = liveRanksAnswer()
+			case "UV1":
+				base = liveVouchersAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

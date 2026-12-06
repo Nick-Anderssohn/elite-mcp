@@ -43,6 +43,7 @@ var journalBuilders = map[string]func() storedFolder{
 	tradeFolder:     buildTradeFolder,
 	missionsFolder:  buildMissionsFolder,
 	ranksFolder:     buildRanksFolder,
+	vouchersFolder:  buildVouchersFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -585,6 +586,35 @@ func buildRanksFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// buildVouchersFolder writes the folder of UV1: one file, with a login, a
+// bounty whose rewards are 10,000 from Mother Gaia and 5,000 from Sol
+// Workers' Party, a combat bond of 20,000 from Sol Constitution Party, and a
+// redemption of bounties that names Mother Gaia with 10,000. The folder
+// holds no death. Every amount is made up; the factions are well-known public
+// ones.
+func buildVouchersFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 21, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Bounty{At: at.Add(20 * time.Minute), Rewards: []journaltest.BountyReward{
+			{Faction: voucherGaia, Reward: 10000}, {Faction: voucherWorkers, Reward: 5000},
+		}}.Line(),
+		journaltest.FactionKillBond{At: at.Add(25 * time.Minute), AwardingFaction: voucherConstitution, Reward: 20000}.Line(),
+		journaltest.RedeemVoucher{At: at.Add(40 * time.Minute), Factions: []journaltest.RedeemedFaction{
+			{Faction: voucherGaia, Amount: 10000},
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Hour),
 	}
 }
 

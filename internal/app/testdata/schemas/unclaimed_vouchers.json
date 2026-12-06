@@ -1,0 +1,185 @@
+{
+  "name": "unclaimed_vouchers",
+  "description": "Estimates how much the player holds in unclaimed bounties and combat bonds in Elite Dangerous, by faction; every figure is an estimate, not the game's own count. The figures are the awards the journal recorded since counts_from, less what the journal shows as redeemed, by faction. The game awards some vouchers without writing a line, and redeems some without naming a faction, so the true figure can be higher or lower; redemptions_naming_no_faction counts the parts of redemptions that named none, which may still be counted here. A death clears every voucher, so the estimate counts from the last death; with no death in the journal files read, from the oldest of them. counts_from_reason says which: last_death, oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest of the last 180 days, older files not being read. A broker's cut is not taken off: a redemption through a broker pays less than the estimate. Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data vouchers, are not counted. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. At most 50 factions of each kind are listed, the largest first; rows_left_out and left_out_cr say what is left out, and the sums count it. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "bounties": {
+        "description": "One row for each faction with unclaimed bounties, the largest first. Empty when there are none, or when the vouchers are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "estimated_cr": {
+              "description": "The estimate of the faction's unclaimed vouchers of this kind, in credits.",
+              "type": "integer"
+            },
+            "faction": {
+              "description": "The faction that awarded the vouchers, as the game names it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "faction",
+            "estimated_cr"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "combat_bonds": {
+        "description": "One row for each faction with unclaimed combat bonds, the largest first. Empty when there are none, or when the vouchers are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "estimated_cr": {
+              "description": "The estimate of the faction's unclaimed vouchers of this kind, in credits.",
+              "type": "integer"
+            },
+            "faction": {
+              "description": "The faction that awarded the vouchers, as the game names it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "faction",
+            "estimated_cr"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "counts_from": {
+        "description": "The time the estimate counts from, in UTC, RFC 3339: the last death, or the start of the oldest journal file read.",
+        "type": "string"
+      },
+      "counts_from_reason": {
+        "description": "Why the estimate counts from counts_from: last_death, oldest_journal or look_back_limit.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "estimated_bounties_cr": {
+        "description": "The estimated bounties of every faction added up, those left out included, in credits.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "estimated_combat_bonds_cr": {
+        "description": "The estimated combat bonds of every faction added up, those left out included, in credits.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "estimated_total_cr": {
+        "description": "estimated_bounties_cr plus estimated_combat_bonds_cr, in credits.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "left_out_cr": {
+        "description": "The estimates of the rows left out, added up, in credits. Present with rows_left_out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "redemptions_naming_no_faction": {
+        "description": "How many parts of redemptions since counts_from named no faction, so took from no row: the estimate may still hold vouchers they paid. Present only when above zero.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "rows_left_out": {
+        "description": "How many factions' rows are not listed, of both kinds, past the most one answer lists. Present only then.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "bounties",
+      "combat_bonds",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

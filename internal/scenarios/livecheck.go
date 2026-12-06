@@ -66,6 +66,7 @@ const (
 	checkGivenWithTarget  = "is_given_with_target"
 	checkRowIsOneOf       = "is_one_of_its_values_in_every_row"
 	checkTotalCoversRows  = "is_not_below_the_number_of_rows"
+	checkSumOfKinds       = "is_the_sum_of_its_kinds"
 )
 
 // gameStates are the values game_state can have.
@@ -457,6 +458,43 @@ func totalCoversRows(key, part string) liveRule {
 		}
 		return nil
 	}
+}
+
+// isOneOf returns a test that v is one of wants: a reason of a closed list.
+func isOneOf(wants ...any) func(v any) bool {
+	return func(v any) bool { return slices.Contains(wants, v) }
+}
+
+// rowsAboveZero requires every row of the list under key to have field, a
+// number above zero: an estimate of a faction's vouchers is listed only when
+// it is.
+func rowsAboveZero(key, field string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !numberAboveZero(row[field]) {
+				return &Finding{Check: checkAboveZero, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// voucherSumsAreSound requires, when estimated_total_cr is given, the sums
+// of the two kinds to be given with it, and the total to be their sum.
+// Without it, the rule that it is known or listed says whether it must be.
+func voucherSumsAreSound(result map[string]any) *Finding {
+	raw, present := result["estimated_total_cr"]
+	if !present {
+		return nil
+	}
+	total, ok := raw.(float64)
+	bounties, okB := result["estimated_bounties_cr"].(float64)
+	bonds, okC := result["estimated_combat_bonds_cr"].(float64)
+	if !ok || !okB || !okC || total != bounties+bonds {
+		return &Finding{Check: checkSumOfKinds, Field: "estimated_total_cr"}
+	}
+	return nil
 }
 
 // materialRowsAreSound requires, of every row of materials, its count to be

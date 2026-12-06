@@ -342,6 +342,11 @@ func markedAnswer() map[string]any {
 		}},
 		// commander_ranks': the eight ladders.
 		"ranks": markedRanks(), "ranks_as_of": m("ranks_as_of"),
+		// unclaimed_vouchers': a faction of each kind, and their sums.
+		"bounties":              []any{map[string]any{"faction": m("bounties.faction"), "estimated_cr": 5000}},
+		"combat_bonds":          []any{map[string]any{"faction": m("combat_bonds.faction"), "estimated_cr": 20000}},
+		"estimated_bounties_cr": 5000, "estimated_combat_bonds_cr": 20000, "estimated_total_cr": 25000,
+		"counts_from": m("counts_from"), "counts_from_reason": "look_back_limit", "redemptions_naming_no_faction": 2,
 	}
 }
 

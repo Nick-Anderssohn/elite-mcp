@@ -381,6 +381,21 @@ func TestChecks(t *testing.T) {
 	}
 	mi1 := missionList(missionE, missionB, missionZ, missionA, missionC)
 
+	// The answer from the stored journal folder vouchers, as UV1 asks it:
+	// Sol Workers' Party's bounty, Mother Gaia's being redeemed, and Sol
+	// Constitution Party's combat bond.
+	gaiaBounty := map[string]any{"faction": "Mother Gaia", "estimated_cr": 10000.0}
+	workersBounty := map[string]any{"faction": "Sol Workers' Party", "estimated_cr": 5000.0}
+	constitutionBond := map[string]any{"faction": "Sol Constitution Party", "estimated_cr": 20000.0}
+	vouchers := func(bounties, bonds []map[string]any, bountiesCr, bondsCr float64) map[string]any {
+		return map[string]any{
+			"bounties": result(bounties...)["stations"], "combat_bonds": result(bonds...)["stations"],
+			"estimated_bounties_cr": bountiesCr, "estimated_combat_bonds_cr": bondsCr, "estimated_total_cr": bountiesCr + bondsCr,
+			"counts_from": "2026-12-06T21:00:00Z", "counts_from_reason": "oldest_journal",
+		}
+	}
+	uv1 := vouchers([]map[string]any{workersBounty}, []map[string]any{constitutionBond}, 5000, 20000)
+
 	cases := []struct {
 		id     string
 		name   string
@@ -404,6 +419,16 @@ func TestChecks(t *testing.T) {
 		{"MI1", "c_redirected_but_active", missionList(missionE, missionB, missionZ, missionA, row(missionC, map[string]any{"status": "active"})), false},
 		{"MI1", "no_missions", missionList(), false},
 		{"MI1", "missions_left_out", map[string]any{"total": 5.0}, false},
+		{"UV1", "right", uv1, true},
+		{"UV1", "redemption_not_applied", vouchers([]map[string]any{gaiaBounty, workersBounty}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "redemption_took_every_faction", vouchers(nil, []map[string]any{constitutionBond}, 0, 20000), false},
+		{"UV1", "other_amount", vouchers([]map[string]any{row(workersBounty, map[string]any{"estimated_cr": 15000.0})}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "bond_as_a_bounty", vouchers([]map[string]any{constitutionBond, workersBounty}, nil, 25000, 0), false},
+		{"UV1", "bond_from_another_faction", vouchers([]map[string]any{workersBounty}, []map[string]any{row(constitutionBond, map[string]any{"faction": "Mother Gaia"})}, 5000, 20000), false},
+		{"UV1", "total_not_the_sum", row(uv1, map[string]any{"estimated_total_cr": 20000.0}), false},
+		{"UV1", "from_a_death", row(uv1, map[string]any{"counts_from_reason": "last_death"}), false},
+		{"UV1", "no_time_it_counts_from", row(uv1, map[string]any{"counts_from": nil}), false},
+		{"UV1", "lists_left_out", map[string]any{"estimated_total_cr": 25000.0, "counts_from_reason": "oldest_journal"}, false},
 		{"RK1", "right", rk1, true},
 		{"RK1", "combat_other_rank", ranks(row(combat, map[string]any{"rank": 4.0, "name": "Expert", "next_name": "Master"}), tradeRank, otherRanks...), false},
 		{"RK1", "combat_progress_lost", ranks(row(combat, map[string]any{"progress_percent": nil}), tradeRank, otherRanks...), false},

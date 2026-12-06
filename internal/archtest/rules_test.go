@@ -59,6 +59,9 @@ var projectRules = rules{
 		"internal/scenarios":           {},
 		"internal/commander":           {},
 		"internal/journal/journaltest": {},
+		// The game facts the journal does not state outright, and the normal
+		// form of a game symbol. It imports nothing of the project.
+		"internal/gamedata": {},
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, and from later cycles download
 		// public reference tables.

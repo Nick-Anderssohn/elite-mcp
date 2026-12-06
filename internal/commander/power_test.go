@@ -107,6 +107,32 @@ func TestPowerDraw(t *testing.T) {
 			t.Errorf("power %+v after a login aboard the same ship, want fresh", v.Power)
 		}
 	})
+	t.Run("module_changed_in_a_listed_slot", func(t *testing.T) {
+		// The file still names the shield generator bought over.
+		bought := ModuleBought{Stamp: st(10), Slot: "Slot01_Size4", BuyItem: "int_shieldgenerator_size4_class3_fast"}
+		v := withPowerFile(t, powerFile(5), aboard(bought)...)
+		if f := slotIn(t, v.Loadout, "Slot01_Size4"); f.PowerMW.Given {
+			t.Errorf("the module bought draws %+v, the figure of the module it replaced", f.PowerMW)
+		}
+		if f := slotIn(t, v.Loadout, "FrameShiftDrive"); f.PowerMW != Some(0.5) {
+			t.Errorf("drive draws %+v, want 0.5 from the file", f.PowerMW)
+		}
+		// After a swap of two slots the file lists, neither module takes
+		// the figure of the other's slot.
+		f := powerFile(5)
+		f.Value.Modules = append(f.Value.Modules, ModuleDraw{Slot: "Slot02_Size4", Item: "int_cargorack_size4_class1", Power: 0})
+		rack := plain("Slot02_Size4", "int_cargorack_size4_class1")
+		swap := ModulesSwapped{Stamp: st(10), FromSlot: "Slot01_Size4", ToSlot: "Slot02_Size4"}
+		v = withPowerFile(t, f, aboard(seen(2, 1, append(fitted(), rack)...), swap)...)
+		for _, slot := range []string{"Slot01_Size4", "Slot02_Size4"} {
+			if m := slotIn(t, v.Loadout, slot); m.PowerMW.Given {
+				t.Errorf("%s holds %s after the swap and draws %+v, the figure of the module the file lists there", slot, m.Code, m.PowerMW)
+			}
+		}
+		if f := slotIn(t, v.Loadout, "FrameShiftDrive"); f.PowerMW != Some(0.5) {
+			t.Errorf("drive draws %+v after the swap, want 0.5 from the file", f.PowerMW)
+		}
+	})
 	t.Run("file_absent", func(t *testing.T) {
 		v := withPowerFile(t, SideFile[ModulePower]{}, aboard()...)
 		if v.Power.Draw != NotWrittenYet || v.Power.DrawMW != 0 || v.Power.Capacity != KnownYes || len(v.Warnings) != 0 {

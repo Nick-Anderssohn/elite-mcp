@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -85,6 +87,75 @@ func TestProcess(t *testing.T) {
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The child runs on the real clock, so CS1's folder is written moved
+		// in time: the scenario's time becomes the present. No age and no
+		// timestamp is compared with a fixed value. The scenarios that share
+		// the folder and the call are checked on the same answer.
+		t.Run("commander_status_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "CS1")
+			dir := movedJournals(t, sc)
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(dir)))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			for _, other := range scenarios.All() {
+				if other.Journals == sc.Journals && other.Tool == sc.Tool && reflect.DeepEqual(other.Args, sc.Args) {
+					checkAnswer(t, other, got)
+				}
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A folder that does not exist keeps nothing from starting: the
+		// tools are listed, and the state tool answers with an error result
+		// that names the problem and the flag, and never the path.
+		t.Run("state_tool_with_a_missing_journal_folder", func(t *testing.T) {
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(missing)))
+			cs := proc.Connect(p)
+			res, err := cs.ListTools(callContext(t), nil)
+			if err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == stateTool }) {
+				t.Errorf("tools/list returned %d tools, none of them %s", len(res.Tools), stateTool)
+			}
+			text := stateErrorText(t, proc, cs)
+			for _, want := range []string{missingFolderText, journalDirFlag} {
+				if !strings.Contains(text, want) {
+					t.Errorf("the error lacks %q: %s", want, text)
+				}
+			}
+			if strings.Contains(text, missing) || strings.Contains(text, filepath.Base(missing)) {
+				t.Errorf("the error names the path: %s", text)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A state call changes nothing in the journal folder: the same
+		// files, byte for byte, with the same modification times, and no
+		// file added, after the program has exited.
+		t.Run("journal_folder_is_unchanged", func(t *testing.T) {
+			sc := scenarioByID(t, "CS1")
+			dir := movedJournals(t, sc)
+			before := snapshot(t, dir)
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(dir)))
+			cs := proc.Connect(p)
+			for range 2 {
+				callScenario(t, proc, cs, sc)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+			after := snapshot(t, dir)
+			if !maps.Equal(before, after) {
+				t.Errorf("the journal folder changed in the calls: it held %v and holds %v", slices.Sorted(maps.Keys(before)), slices.Sorted(maps.Keys(after)))
 			}
 		})
 

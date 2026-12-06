@@ -79,6 +79,12 @@ var projectRules = rules{
 		"internal/gamedata": {
 			Project: []string{"internal/match"},
 		},
+		// The engineering planner's arithmetic: pure functions over
+		// gamedata's rows and plain values. It knows nothing of the journal,
+		// the Tracker or MCP, and it and commander do not import each other.
+		"internal/engineering": {
+			Project: []string{"internal/gamedata"},
+		},
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, replay it through commander, check
 		// gamedata's vessel rule against it, and from later cycles download

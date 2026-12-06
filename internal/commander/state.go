@@ -44,6 +44,9 @@ import (
 //     gave for its code.
 //   - A loadout is kept under its ship's id and patched by the module lines
 //     between two loadout lines; the rules are those of loadout.go.
+//   - The materials are the game's last list, with every change since
+//     applied and clamped after each event; the rules are those of
+//     materials.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -133,6 +136,10 @@ type commanderState struct {
 	// What changed before it is not in them, so a power draw written before
 	// it is judged by the modules it lists. Zero while no ship is known.
 	firstShipAt time.Time
+
+	// materials are the game's last list of the commander's materials, with
+	// every change since; the rules are those of materials.go.
+	materials heldMaterials
 }
 
 // shipState is the ship flown.
@@ -290,6 +297,10 @@ func (s *State) Apply(e Event) {
 		c.ship.switched = true
 	case ShipRenamed:
 		c.renamed(e)
+	case MaterialsListed:
+		c.materials.list(e)
+	case MaterialsChanged:
+		c.materials.change(e)
 	default:
 		c.moduleEvent(e)
 	}

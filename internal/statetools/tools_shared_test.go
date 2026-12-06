@@ -103,13 +103,29 @@ func TestSchemaComesFromDomain(t *testing.T) {
 // longText is a text of n characters, longer than any name in the game.
 func longText(n int) string { return strings.Repeat("W", n) }
 
-// largestWarnings is every warning kind, with the largest count.
+// largestWarnings is every warning kind, with the largest count, and a
+// material's symbol and reason longer than any in the table, each marked.
 func largestWarnings() []commander.Warning {
 	var out []commander.Warning
 	for _, k := range warningKinds {
-		out = append(out, commander.Warning{Kind: k.kind, Count: 999999999, File: commander.ModulePowerSideFile})
+		out = append(out, markedWarning(commander.Warning{
+			Kind: k.kind, Count: 999999999, File: commander.ModulePowerSideFile,
+			Symbol: "M-" + longText(58), Reason: "M-" + longText(198),
+		}))
 	}
 	return out
+}
+
+// markedWarning returns w with a marker in each text it can hold that it
+// does not fill.
+func markedWarning(w commander.Warning) commander.Warning {
+	if w.Symbol == "" {
+		w.Symbol = "M-warningsymbol"
+	}
+	if w.Reason == "" {
+		w.Reason = "M-warningreason"
+	}
+	return w
 }
 
 // largestModule is a module with every field filled, each text long.

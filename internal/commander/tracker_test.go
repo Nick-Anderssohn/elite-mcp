@@ -521,7 +521,8 @@ func TestStateAndTrackerAgree(t *testing.T) {
 
 func TestNoViewHoldsTheAccountID(t *testing.T) {
 	const marker = "FMARKERACCOUNT"
-	f := file(0, session(0, pilot, marker, "Sol", 1000)...)
+	f := file(0, append(session(0, pilot, marker, "Sol", 1000),
+		MaterialsListed{Stamp: st(2), Materials: []MaterialAmount{{Name: "iron", Count: 3}}})...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -530,6 +531,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	src.route = routeFile()
 	tr := track(src)
 	views := []any{status(t, tr), place(t, tr), loadout(t, tr)}
+	if m, err := tr.Materials(t.Context()); err == nil {
+		views = append(views, m)
+	} else {
+		t.Fatal(err)
+	}
 	if r, err := tr.Route(t.Context()); err == nil {
 		views = append(views, r)
 	} else {

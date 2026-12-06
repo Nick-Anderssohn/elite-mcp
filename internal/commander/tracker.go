@@ -124,6 +124,18 @@ func (t *Tracker) Route(ctx context.Context) (RouteView, error) {
 	})
 }
 
+// Materials answers what materials the player holds: the game's last full
+// list, with every later change applied. It needs a login, because the game
+// writes the list at every login, and reads no side file.
+func (t *Tracker) Materials(ctx context.Context) (MaterialsView, error) {
+	return ask(ctx, t, question[MaterialsView]{
+		needs: materialsNeeds,
+		take: func(r reading) MaterialsView {
+			return MaterialsView{Meta: r.meta, Materials: r.state.Materials()}
+		},
+	})
+}
+
 // question is what one Tracker method asks: the needs its walk must meet,
 // the side files it reads, and how it copies its part out.
 type question[V any] struct {

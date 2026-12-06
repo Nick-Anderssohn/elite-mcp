@@ -64,6 +64,9 @@ var (
 	statusNeeds  = []Need{needLogin, needPlace, needShip}
 	loadoutNeeds = []Need{needLogin, needShip, needLoadout}
 	routeNeeds   = []Need{needLogin, needPlace}
+	// materialsNeeds is a login alone: the game writes the full list of
+	// materials at every login.
+	materialsNeeds = []Need{needLogin}
 )
 
 // allFound says whether every need is met by s, the State built from the

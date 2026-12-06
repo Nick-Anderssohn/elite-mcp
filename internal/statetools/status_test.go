@@ -313,11 +313,11 @@ func markedView() commander.StatusView {
 		Meta: commander.Meta{
 			AsOf: asOf, TakenAt: fixedNow, Game: commander.GameIsOpen, LoginArriving: true,
 			Warnings: []commander.Warning{
-				{Kind: commander.WarnLinesDropped, Count: 9101},
-				{Kind: commander.WarnFilesUnreadable, Count: 9102},
-				{Kind: commander.WarnLoginArriving},
-				{Kind: commander.WarnSideFileNotReady, File: commander.StatusSideFile},
-				{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.StatusSideFile},
+				markedWarning(commander.Warning{Kind: commander.WarnLinesDropped, Count: 9101}),
+				markedWarning(commander.Warning{Kind: commander.WarnFilesUnreadable, Count: 9102}),
+				markedWarning(commander.Warning{Kind: commander.WarnLoginArriving}),
+				markedWarning(commander.Warning{Kind: commander.WarnSideFileNotReady, File: commander.StatusSideFile}),
+				markedWarning(commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.StatusSideFile}),
 			},
 			Counts: commander.ReadCounts{Lines: 9201, Dropped: 9202, FilesWalked: 9203},
 		},

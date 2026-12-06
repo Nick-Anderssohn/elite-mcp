@@ -704,6 +704,8 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnPowerDrawStale.String(), "power draw stale"},
 		{WarnModuleNotInTable.String(), "module not in table"},
 		{WarnRoutePlottedElsewhere.String(), "route plotted elsewhere"},
+		{WarnMaterialNotInTable.String(), "material not in table"},
+		{WarnMaterialUnsure.String(), "material unsure"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

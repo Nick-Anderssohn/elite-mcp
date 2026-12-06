@@ -366,3 +366,123 @@ func TestOlderWalksBackOneFileAtATime(t *testing.T) {
 		}
 	}
 }
+
+// TestNewerWhenTheCurrentFileIsGone checks Newer when the file it reads on
+// from has left the folder: it hands over the files after it, and no batch
+// for the file that went away.
+func TestNewerWhenTheCurrentFileIsGone(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		olderToo  bool // Older has handed over the file before the current one
+		wantAfter int  // batches Older still has after the new file
+	}{
+		{"no_other_file_handed_over", false, 1},
+		{"an_older_file_handed_over", true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := journaltest.New(t)
+			f.Journal(journaltest.Name(clock(2026, 12, 1, 10, 0), 1), header(clock(2026, 12, 1, 18, 0)), login(clock(2026, 12, 1, 18, 1), "Pilot 1"))
+			current := journaltest.Name(clock(2026, 12, 2, 10, 0), 1)
+			f.Journal(current, header(clock(2026, 12, 2, 18, 0)), login(clock(2026, 12, 2, 18, 1), "Pilot 2"))
+			r := open(f)
+			if b := one(t, r); !slices.Equal(logins(b), []string{"Pilot 2"}) {
+				t.Fatalf("Newer read %q, want the newest file", logins(b))
+			}
+			if tc.olderToo {
+				if b, ok := older(t, r); !ok || !slices.Equal(logins(b), []string{"Pilot 1"}) {
+					t.Fatalf("Older read %q, ok=%v, want the first file", logins(b), ok)
+				}
+			}
+
+			if err := os.Remove(f.Path(current)); err != nil {
+				t.Fatal(err)
+			}
+			f.Journal(journaltest.Name(clock(2026, 12, 3, 10, 0), 1), header(clock(2026, 12, 3, 18, 0)), login(clock(2026, 12, 3, 18, 1), "Pilot 3"))
+
+			bs := newer(t, r)
+			want := []commander.FileRef{{NameTime: clock(2026, 12, 3, 10, 0), Part: 1}}
+			if got := refs(bs); !slices.Equal(got, want) {
+				t.Fatalf("Newer after the current file went away read %v, want just the new file %v", got, want)
+			}
+			if bs[0].Unreadable || !slices.Equal(logins(bs[0]), []string{"Pilot 3"}) {
+				t.Errorf("batch of the new file: unreadable=%v logins %q, want false [Pilot 3]", bs[0].Unreadable, logins(bs[0]))
+			}
+			if bs := newer(t, r); len(bs) != 0 {
+				t.Errorf("Newer with nothing new returned %d batches, want none", len(bs))
+			}
+			after := 0
+			for {
+				b, ok := older(t, r)
+				if !ok {
+					break
+				}
+				if b.Unreadable || after > 5 {
+					t.Fatalf("Older read %+v after the current file went away", b)
+				}
+				after++
+			}
+			if after != tc.wantAfter {
+				t.Errorf("Older handed over %d more files, want %d", after, tc.wantAfter)
+			}
+		})
+	}
+}
+
+// TestNewerWhenTheCurrentFileCannotBeRead checks Newer when the file it
+// reads on from is still listed but cannot be opened: each call hands over
+// an unreadable batch of that file, with its header, and the read position
+// is kept, so that once the file can be read again only what was added
+// since is handed over.
+func TestNewerWhenTheCurrentFileCannotBeRead(t *testing.T) {
+	f := journaltest.New(t)
+	name := journaltest.Name(clock(2026, 12, 1, 10, 0), 1)
+	ref := commander.FileRef{NameTime: clock(2026, 12, 1, 10, 0), Part: 1}
+	f.Journal(name, header(clock(2026, 12, 1, 18, 0)), login(clock(2026, 12, 1, 18, 1), "Test Pilot"))
+	away := f.Path(name + ".away") // not a journal file's name, so never listed as one
+	hidden := false
+	list := func(dir string) ([]fs.DirEntry, error) {
+		entries, err := os.ReadDir(dir)
+		if hidden {
+			entries = append(entries, ghostEntry{name})
+		}
+		return entries, err
+	}
+	r := newReader(Options{Dir: f.Dir(), Wait: noWait}, noDefaultDir, list)
+	if b := one(t, r); b.Unreadable || !slices.Equal(logins(b), []string{"Test Pilot"}) {
+		t.Fatalf("first read: unreadable=%v logins %q, want false [Test Pilot]", b.Unreadable, logins(b))
+	}
+
+	if err := os.Rename(f.Path(name), away); err != nil {
+		t.Fatal(err)
+	}
+	hidden = true
+	for call := 1; call <= 2; call++ {
+		b := one(t, r)
+		if b.File != ref || !b.Unreadable || !b.Header.Known || b.Lines != 0 || len(b.Events) != 0 || b.Dropped != 0 {
+			t.Errorf("call %d while the file cannot be read: %+v, want an unreadable batch of %v with its header and nothing else", call, b, ref)
+		}
+	}
+
+	hidden = false
+	if err := os.Rename(away, f.Path(name)); err != nil {
+		t.Fatal(err)
+	}
+	w, err := os.OpenFile(f.Path(name), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.WriteString(login(clock(2026, 12, 1, 18, 5), "Made Up") + journaltest.CRLF)
+	if cerr := w.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := one(t, r)
+	if b.File != ref || b.Unreadable || b.Lines != 1 || !slices.Equal(logins(b), []string{"Made Up"}) {
+		t.Errorf("read once the file is back: %+v, want the one line added since", b)
+	}
+	if bs := newer(t, r); len(bs) != 0 {
+		t.Errorf("Newer with nothing new returned %d batches, want none", len(bs))
+	}
+}

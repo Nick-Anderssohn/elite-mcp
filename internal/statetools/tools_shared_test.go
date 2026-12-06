@@ -102,6 +102,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("ship_cargo", schemaOfShipCargo)
 	t.Run("engineers", schemaOfEngineers)
 	t.Run("engineering_plan", schemaOfEngineeringPlan)
+	t.Run("material_trade", schemaOfMaterialTrade)
 }
 
 // longText is a text of n characters, longer than any name in the game.

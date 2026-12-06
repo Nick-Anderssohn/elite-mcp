@@ -150,16 +150,11 @@ var (
 // highest grade come from engineering. The tool reads files on this PC only,
 // so it is not open-world.
 func engineeringPlanDef() toolkit.Def {
-	maxEntries := engineering.MaxPlanEntries
-	lowest, highest := 1.0, float64(engineering.MaxGrade)
 	return toolkit.Def{
 		Name:        engineeringPlanName,
 		Description: engineeringPlanDescription,
 		OpenWorld:   false,
-		Props: map[string]toolkit.Prop{
-			"entries":              {MaxItems: &maxEntries},
-			"entries.target_grade": {Min: &lowest, Max: &highest},
-		},
+		Props:       planEntryProps("entries"),
 	}
 }
 
@@ -182,10 +177,16 @@ func checkPlanInput(in engineeringPlanInput) error {
 	if len(in.Entries) == 0 {
 		return toolkit.UserError("The plan has no entry. Give at least one in entries: a blueprint, a target_grade, and a fitted_module or a module_kind.")
 	}
-	for i, en := range in.Entries {
+	return checkPlanLabels(in.Entries)
+}
+
+// checkPlanLabels checks that no label of a typed plan is longer than
+// maxPlanLabelChars, which the schema cannot say.
+func checkPlanLabels(entries []planEntryInput) error {
+	for i, en := range entries {
 		if n := utf8.RuneCountInString(en.Label); n > maxPlanLabelChars {
 			return toolkit.UserError(fmt.Sprintf("%s has a label of %d characters; a label may have at most %d. Call again with a shorter one, or with none.",
-				entryName(i, in.Entries), n, maxPlanLabelChars))
+				entryName(i, entries), n, maxPlanLabelChars))
 		}
 	}
 	return nil
@@ -208,28 +209,14 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 		return engineeringPlanOutput{}, planErrorText(err, in.Entries)
 	}
 
-	standings := map[gamedata.EngineerID]engineering.Standing{}
-	progressKnown := v.Engineers.Known == commander.KnownYes
-	if p := v.Engineers; progressKnown {
-		for _, s := range p.Named {
-			if s.Stage.Given && s.Stage.Value == commander.StageUnlocked {
-				st := engineering.Standing{Unlocked: true}
-				if s.Rank.Given {
-					st.Rank = s.Rank.Value
-				}
-				standings[s.ID] = st
-			}
-		}
-	} else {
-		missing = append(missing, engineerProgressPart.missing(p.Known))
+	standings, progressKnown := planStandings(v.Engineers)
+	if !progressKnown {
+		missing = append(missing, engineerProgressPart.missing(v.Engineers.Known))
 	}
 
 	var holdings map[string]int
 	if m := v.Materials; m.Known == commander.KnownYes {
-		holdings = map[string]int{}
-		for _, h := range m.Held {
-			holdings[h.Symbol] = h.Count
-		}
+		holdings = holdingCounts(m)
 		out.HoldingsAsOf = timestamp(m.ListedAt)
 		out.ChangesSinceList = ptr(m.ChangesSinceList)
 	} else {

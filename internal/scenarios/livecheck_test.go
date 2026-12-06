@@ -100,6 +100,20 @@ func livePlanAnswer() map[string]any {
 	return a
 }
 
+// liveTradeAnswer is an answer of material_trade as a real folder could give
+// it: the target, and one option that gives the whole count.
+func liveTradeAnswer() map[string]any {
+	a := liveAnswer()
+	a["target"] = map[string]any{"name": "Datamined Wake Exceptions", "symbol": "dataminedwake", "category": "encoded", "grade": 5.0, "held": 0.0, "cap": 100.0, "room": 100.0}
+	a["trader_kind"], a["count_asked"], a["count_planned"] = "encoded", 10.0, 10.0
+	a["options"] = []any{map[string]any{
+		"pay":       map[string]any{"name": "Eccentric Hyperspace Trajectories", "symbol": "hyperspacetrajectories", "grade": 4.0},
+		"pay_count": 60.0, "receive_count": 10.0, "gives_whole_count": true, "batch_pay": 6.0, "batch_receive": 1.0, "held": 60.0, "left_after": 0.0,
+	}}
+	a["holdings_as_of"], a["changes_since_list"] = "2026-12-02T09:00:05Z", 0.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -126,6 +140,9 @@ func TestLiveChecks(t *testing.T) {
 	}
 	engineer := func(change map[string]any) []any {
 		return []any{row(liveEngineersAnswer()["engineers"].([]any)[0].(map[string]any), change)}
+	}
+	tradeOption := func(change map[string]any) []any {
+		return []any{row(liveTradeAnswer()["options"].([]any)[0].(map[string]any), change)}
 	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
@@ -249,6 +266,20 @@ func TestLiveChecks(t *testing.T) {
 		{"EP2", "rolls_as_text", map[string]any{"rolls_total": "31"}, "rolls_total"},
 		{"EP2", "shortfall_above_need", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0, "held": 0.0, "shortfall": 6.0}}}, "materials[].shortfall"},
 
+		{"TR1", "right", nil, ""},
+		{"TR1", "holdings_not_known", map[string]any{"target": nil, "options": nil, "count_planned": nil, "not_known": notKnown("holdings")}, ""},
+		{"TR1", "no_trade", map[string]any{"options": nil, "no_trade_reason": "at_cap"}, ""},
+		{"TR1", "kept_for_plan", map[string]any{"options": tradeOption(map[string]any{"kept_for_plan": 4.0, "left_after": 4.0})}, ""},
+		{"TR1", "target_not_listed", map[string]any{"target": nil}, "target"},
+		{"TR1", "target_not_an_object", map[string]any{"target": "dataminedwake"}, "target"},
+		{"TR1", "neither_options_nor_reason", map[string]any{"options": nil}, "options"},
+		{"TR1", "options_not_a_list", map[string]any{"options": "hyperspacetrajectories"}, "options"},
+		{"TR1", "pays_nothing", map[string]any{"options": tradeOption(map[string]any{"pay_count": 0.0})}, "options[].pay_count"},
+		{"TR1", "receives_nothing", map[string]any{"options": tradeOption(map[string]any{"receive_count": 0.0})}, "options[].receive_count"},
+		{"TR1", "receive_as_text", map[string]any{"options": tradeOption(map[string]any{"receive_count": "10"})}, "options[].receive_count"},
+		{"TR1", "left_below_zero", map[string]any{"options": tradeOption(map[string]any{"left_after": -1.0})}, "options[].left_after"},
+		{"TR1", "left_out", map[string]any{"options": tradeOption(map[string]any{"left_after": nil})}, "options[].left_after"},
+
 		{"CG1", "right", nil, ""},
 		{"CG1", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "cargo_source": nil, "not_known": notKnown("cargo")}, ""},
 		{"CG1", "capacity_not_known", map[string]any{"capacity_t": nil, "room_t": nil, "not_known": notKnown("capacity_t")}, ""},
@@ -309,6 +340,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveEngineersAnswer()
 			case "EP1", "EP2":
 				base = livePlanAnswer()
+			case "TR1":
+				base = liveTradeAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

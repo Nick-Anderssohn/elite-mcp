@@ -121,3 +121,9 @@ System names are well-known public systems, used as examples. Every search and d
 |---|---|---|
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
+
+## `material_trade`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |

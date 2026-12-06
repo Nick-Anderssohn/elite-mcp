@@ -142,6 +142,18 @@ func AllMaterials() []Material {
 	return slices.Clone(materials.get().rows)
 }
 
+// The cap rule's two figures: a material's cap is capBase less capPerGrade
+// for each grade.
+const (
+	capBase     = 350
+	capPerGrade = 50
+)
+
+// MaxMaterialCap is the largest cap a material can have: that of grade 1,
+// the most of any one material a player can hold, and so the most a single
+// trade can ask for.
+const MaxMaterialCap = capBase - capPerGrade*MinMaterialGrade
+
 // MaterialCap returns the most of m a player can hold: 350 − 50 × grade, so
 // 300, 250, 200, 150 and 100 for grades 1 to 5, as the game's inventory
 // screen shows them. The cap is worked out here and stored nowhere.
@@ -153,5 +165,5 @@ func MaterialCap(m Material) (limit int, ok bool) {
 	if m.Unsure != "" || m.Grade < MinMaterialGrade || m.Grade > MaxMaterialGrade {
 		return 0, false
 	}
-	return 350 - 50*m.Grade, true
+	return capBase - capPerGrade*m.Grade, true
 }

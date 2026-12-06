@@ -186,6 +186,21 @@ func TestMaterialCap(t *testing.T) {
 			}
 		}
 	})
+	t.Run("largest_cap", func(t *testing.T) {
+		// MaxMaterialCap is the cap of one grade, and no grade's is larger.
+		largest, seen := 0, false
+		for g := MinMaterialGrade; g <= MaxMaterialGrade; g++ {
+			limit, ok := MaterialCap(Material{Symbol: "madeup", Grade: g})
+			if !ok {
+				t.Fatalf("MaterialCap of grade %d is not given", g)
+			}
+			largest = max(largest, limit)
+			seen = seen || limit == MaxMaterialCap
+		}
+		if largest != MaxMaterialCap || !seen {
+			t.Errorf("MaxMaterialCap = %d, want the largest cap of a grade, %d", MaxMaterialCap, largest)
+		}
+	})
 }
 
 // TestNoCapIsStored checks that a cap is held nowhere: not in a column of the

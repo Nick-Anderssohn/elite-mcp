@@ -34,7 +34,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
-| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the engineer reference is `engineers`. Planned: material trader sums |
+| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers` and `engineering_plan`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan` and `material_trade`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -257,7 +257,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 - **Limits:**
   - A cap is worked out from the grade: 300, 250, 200, 150 and 100 for grades 1 to 5. A material whose grade is in doubt, such as some of the newer Thargoid materials, has no cap, and the answer gives the reason.
   - A material whose symbol the server's table does not know is shown by its symbol, with a warning and no cap.
-  - What a material trader gives for what is not worked out yet.
+  - What a material trader gives for what is `material_trade`'s.
 
 ### `ship_cargo` (built)
 
@@ -324,14 +324,37 @@ It reads the ship's loadout, the materials the player holds and the player's ran
   - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked, and each entry's note says so.
   - The blueprints of 2026 have a recipe only where two sources agree, and are marked in doubt; a grade with no agreed recipe is never guessed.
   - Merc Coin is shown and not compared with what the player holds, which the server cannot read.
-  - How many rolls raise a rank is not known, and no trade at a material trader is proposed.
+  - How many rolls raise a rank is not known. No trade at a material trader is proposed: `material_trade` works one out, and takes the same plan.
   - Ship modules only: not suits or hand weapons.
+
+### `material_trade` (built)
+
+**Answers:** "I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold?"
+
+It reads the materials the player holds from the game's journal files on this PC, and, when a plan is passed, the ship's loadout and the player's ranks with the engineers too. It changes nothing, calls no outside service and stores nothing.
+
+- **Inputs:**
+  - The material wanted, by its English name or the game's symbol, matched loosely. A name that matches nothing gets the closest names back.
+  - How many more units are wanted, 1 to 300, the largest cap a material has.
+  - Optionally an engineering plan, in the form `engineering_plan` takes. The trade then leaves alone what the plan needs.
+- **Each answer gives:**
+  - The material wanted: its name, symbol, category and grade, how many the player holds, its cap and the room left; and which kind of material trader deals in it.
+  - The count asked and the count the options are worked out for, which is smaller when the room under the cap is.
+  - Up to 10 options, each paying with one material: what it pays with, how many units it pays and gets, whether that is the whole count, the trader's batch, how many the player holds of it, how many are kept for the plan, and how many are left after. Options that give the whole count come first, the cheapest first, then those that give part of it, the most first; the answer counts the options left out.
+  - When there is no option, why: no trader deals in the material, its grade is in doubt, the player is at its cap, or nothing held pays for one batch.
+  - A warning for each material it shows whose row is in doubt, and what every state answer carries.
+- **How it counts:** a material trader deals in one kind of material, raw, manufactured or encoded. One grade up costs 6 for 1, one grade down gives 3 for 1, and another group of the same kind costs 6 for 1 at the same grade; the factors multiply, and a trade is made in whole batches of that rate in lowest terms. An option pays with one material alone: the fewest batches that give the count, or the most that fit under the cap, or the most the player can pay for. Its cost counts every unit paid as the grade 1 units it would take to trade up to it within a group, and the cheapest comes first; between two of one cost, the one that pays fewer units, then by name. No option spends a material below what the plan passed with the call needs.
+- **Limits:**
+  - When the materials held are not known, no trade is given; when a plan names a fitted module and the game has not written the ship's loadout, what the plan needs cannot be worked out, so no trade is given either. Each answer says how to make the game write what is missing.
+  - A trade that pays with two materials, or a chain of trades, is not worked out.
+  - Where the nearest trader is, is `find_stations`'s.
+  - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
 
 ### The engineering planner
 
 Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
 
-Built as `engineering_plan`, above: what is missing for a blueprint, and the shopping list for a whole plan. The material trader sums are planned.
+Built as `engineering_plan` and `material_trade`, above: what is missing for a blueprint, the shopping list for a whole plan, and the material trader sums.
 
 - **What is missing for a blueprint,** with its experimental effect, at a target grade.
 - **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate: 5 − rank + grade rolls finish a grade, which every past roll on the build PC fits. The answer shows one total, every grade finished, with a note that the game may let the player move up one roll early.

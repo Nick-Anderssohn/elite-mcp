@@ -318,6 +318,16 @@ func markedAnswer() map[string]any {
 			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
 		},
 		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
+		// material_trade's: the target, and one option.
+		"target": map[string]any{
+			"name": m("target.name"), "symbol": m("target.symbol"), "category": m("target.category"),
+			"grade": 5, "held": 0, "cap": 100, "room": 100,
+		},
+		"trader_kind": m("trader_kind"), "count_asked": 10, "count_planned": 10,
+		"options": []any{map[string]any{
+			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
+			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
+		}},
 	}
 }
 

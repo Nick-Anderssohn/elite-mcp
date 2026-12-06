@@ -40,6 +40,7 @@ var journalBuilders = map[string]func() storedFolder{
 	cargoFolder:     buildCargoFolder,
 	engineersFolder: buildEngineersFolder,
 	planFolder:      buildPlanFolder,
+	tradeFolder:     buildTradeFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -437,6 +438,40 @@ func buildPlanFolder() storedFolder {
 			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 			Modules: modules,
 		}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildTradeFolder writes the folder of TR1. The commander logs in, and the
+// login's list holds 60 Eccentric Hyperspace Trajectories, the grade 4 of the
+// group Datamined Wake Exceptions is the grade 5 of; 30 Adaptive Encryptors
+// Capture, a grade 5 encoded material of another group; 12 Atypical
+// Disrupted Wake Echoes, the grade 1 of the target's group; 100 Iron; and no
+// Datamined Wake Exceptions. The materials are the game's own; every count is
+// made up.
+func buildTradeFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           at.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m(tradeLeftOut[1].(string), 100)},
+			Manufactured: []journaltest.Material{},
+			Encoded: []journaltest.Material{
+				m(tradeGradeUp, 60), m(tradeOtherGroup, 30), m(tradeLeftOut[0].(string), 12),
+			},
+		}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
 	)
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},

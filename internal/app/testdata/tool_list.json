@@ -8,6 +8,7 @@
   "find_stars",
   "find_stations",
   "find_systems",
+  "material_trade",
   "materials",
   "plotted_route",
   "ship_cargo",

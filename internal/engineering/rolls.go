@@ -1,6 +1,7 @@
 // Package engineering is the engineering planner's arithmetic: how many rolls
 // a grade takes at a rank with an engineer, where an entry of a plan starts,
-// which engineer is assumed, and what a plan needs in all.
+// which engineer is assumed, and what a plan needs in all; and the material
+// trader's rates, with the options for a trade.
 //
 // It is handed plain values and returns plain values. It knows nothing of the
 // journal, the Tracker or MCP, takes no type of commander, and does no name

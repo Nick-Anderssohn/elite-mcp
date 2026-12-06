@@ -1,0 +1,181 @@
+{
+  "name": "ship_cargo",
+  "description": "Reports what is in the cargo hold of the ship the player flies in Elite Dangerous: each kind of goods with its tons, how many of them are stolen and whether they are for a mission; the tons in the hold, the hold's capacity and the room left; the stolen units in all; and the player's legal state. It reads the game's own journal files and its Cargo.json on this PC, and changes nothing; it calls no outside service. It is the ship's hold, never the SRV's: a cargo list of the SRV is not used. The cargo is the game's Cargo.json when that lists the ship's hold and is not older than the journal's last cargo line, and otherwise the last journal line that listed the hold; cargo_source says which, and cargo_as_of when it was written. capacity_t is the cargo capacity the game wrote with the ship's last loadout, so it is as old as that loadout, which capacity_as_of gives. The name of goods is the display name the game wrote beside their code, in the game's language, or the code when the game wrote none. At most 100 kinds of goods are listed, the largest first; kinds_left_out and tons_left_out count the rest. The legal state is known only while the game runs. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "capacity_as_of": {
+        "description": "When the game wrote that loadout, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "capacity_t": {
+        "description": "The size of the hold, in tons, as the game wrote it with the ship's last loadout.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "cargo_as_of": {
+        "description": "When the game wrote the cargo listed, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "cargo_source": {
+        "description": "Where the cargo comes from: cargo_file, the game's Cargo.json; or journal, the last journal line that listed the hold.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "items": {
+        "description": "The goods in the hold, one row for each kind, the largest count first. Empty when the hold is empty. Absent when the cargo is not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "description": "The game's code of the goods, in lower case.",
+              "type": "string"
+            },
+            "count": {
+              "description": "How many units, which are tons.",
+              "type": "integer"
+            },
+            "for_a_mission": {
+              "description": "Whether the goods are for a mission.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The display name the game wrote beside the goods' code, in the game's language; the code when it wrote none.",
+              "type": "string"
+            },
+            "stolen_count": {
+              "description": "How many of the units are stolen.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "name",
+            "code",
+            "count",
+            "stolen_count",
+            "for_a_mission"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "kinds_left_out": {
+        "description": "How many kinds of goods the hold holds past the rows listed. Present only then.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "legal_state": {
+        "description": "The player's legal state, as the game names it, such as Clean or Wanted.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "room_t": {
+        "description": "The tons free in the hold: capacity_t minus used_t. Absent when either is not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "stolen_total": {
+        "description": "The stolen units in the hold, of every kind of goods.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "tons_left_out": {
+        "description": "The tons of the kinds left out. Present with kinds_left_out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "used_t": {
+        "description": "The tons in the hold, of every kind of goods, those left out included.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

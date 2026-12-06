@@ -15,7 +15,7 @@ import (
 
 // The subtests of the tests every state tool shares, for ship_loadout and
 // plotted_route: the schema, the fields that reach the model, and the
-// largest answer.
+// largest answer. Those of materials and ship_cargo are in their own files.
 
 // TestSchemaComesFromDomain checks that each limit and default of a state
 // tool's schema is commander's, and that the schema refuses what it limits.
@@ -98,6 +98,8 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("a call with no limit gives %d stops and next_page %v, want %d and 1", n, got["next_page"], commander.DefaultRouteStops)
 		}
 	})
+	t.Run("materials", schemaOfMaterials)
+	t.Run("ship_cargo", schemaOfShipCargo)
 }
 
 // longText is a text of n characters, longer than any name in the game.

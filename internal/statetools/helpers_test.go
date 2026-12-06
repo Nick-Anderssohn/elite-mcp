@@ -17,12 +17,14 @@ import (
 // fakeTracker answers each question with its view (view for Status), or
 // err. It needs no source: the tools see only views.
 type fakeTracker struct {
-	mu      sync.Mutex
-	view    commander.StatusView
-	loadout commander.LoadoutView
-	route   commander.RouteView
-	err     error
-	calls   int
+	mu        sync.Mutex
+	view      commander.StatusView
+	loadout   commander.LoadoutView
+	route     commander.RouteView
+	materials commander.MaterialsView
+	cargo     commander.CargoView
+	err       error
+	calls     int
 }
 
 func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
@@ -35,6 +37,14 @@ func (f *fakeTracker) Loadout(context.Context) (commander.LoadoutView, error) {
 
 func (f *fakeTracker) Route(context.Context) (commander.RouteView, error) {
 	return answer(f, f.route)
+}
+
+func (f *fakeTracker) Materials(context.Context) (commander.MaterialsView, error) {
+	return answer(f, f.materials)
+}
+
+func (f *fakeTracker) Cargo(context.Context) (commander.CargoView, error) {
+	return answer(f, f.cargo)
 }
 
 // answer counts a question to f and gives v, or f's error.

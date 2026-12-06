@@ -279,6 +279,8 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	})
 	t.Run("ship_loadout", onlyListedShipLoadout)
 	t.Run("plotted_route", onlyListedPlottedRoute)
+	t.Run("materials", onlyListedMaterials)
+	t.Run("ship_cargo", onlyListedShipCargo)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -422,6 +424,30 @@ func TestDescriptionRules(t *testing.T) {
 			"says how old it is",
 		)
 	})
+	t.Run("materials", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{materials: materialsView()}, materials,
+			"Reports the materials the player holds in Elite Dangerous",
+			"raw, manufactured and encoded", "how many the player holds", // what it lists
+			"journal files on this pc", "changes nothing", "calls no outside service", // what it reads
+			"the game's last full list", "with every later change applied", // what the counts are
+			"cap is the most of that material the player can hold", "room is what is left", // what cap and room are
+			"absent for a material whose grade is in doubt", "unsure",
+			fmt.Sprintf("name up to %d materials", commander.MaxNamedMaterials), // the limit, from commander
+			"says how old it is",
+		)
+	})
+	t.Run("ship_cargo", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{cargo: cargoView()}, shipCargo,
+			"Reports what is in the cargo hold of the ship the player flies in Elite Dangerous",
+			"stolen", "room left", "legal state", // what it answers
+			"journal files and its cargo.json on this pc", "changes nothing", "calls no outside service", // what it reads
+			"the ship's hold, never the srv's",     // whose hold it is
+			"capacity_t", "as old as that loadout", // how old the capacity is
+			"the legal state is known only while the game runs",              // when the legal state is known
+			fmt.Sprintf("at most %d kinds of goods", commander.MaxCargoRows), // the limit, from commander
+			"says how old it is",
+		)
+	})
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -524,6 +550,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("ship_loadout", largestShipLoadout)
 	t.Run("ship_loadout_detailed", largestShipLoadoutDetailed)
 	t.Run("plotted_route", largestPlottedRoute)
+	t.Run("materials", largestMaterials)
+	t.Run("ship_cargo", largestShipCargo)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

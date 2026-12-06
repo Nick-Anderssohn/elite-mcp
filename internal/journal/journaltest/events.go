@@ -502,8 +502,15 @@ func Every() map[string]func(omit ...string) string {
 		EveryEngineerUpdate: func(omit ...string) string {
 			return EngineerUpdate{Progress: "Unlocked", Rank: 4, RankProgress: 10, Omit: omit}.Line()
 		},
+		"Rank":      func(omit ...string) string { return Rank{Ranks: everyLadders, Omit: omit}.Line() },
+		"Progress":  func(omit ...string) string { return Progress{Percent: everyLadders, Omit: omit}.Line() },
+		"Promotion": func(omit ...string) string { return Promotion{Omit: omit}.Line() },
 	}
 }
+
+// everyLadders are the values the rank lines of Every write: one for each
+// ladder, each its own, so that a test that confuses two ladders fails.
+var everyLadders = Ladders{Combat: 1, Trade: 2, Explore: 3, Soldier: 4, Exobiologist: 5, Empire: 6, Federation: 7, CQC: 8}
 
 // formSeparator joins an event name and a form in a key of Every.
 const formSeparator = "/"

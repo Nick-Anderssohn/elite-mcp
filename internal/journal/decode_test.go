@@ -396,6 +396,22 @@ func TestDecodeTable(t *testing.T) {
 		{"EngineerProgress_rank_with_percentage", engineerProgress, journaltest.EngineerUpdate{At: at, Rank: 4, RankProgress: 15}.Line(),
 			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{
 				ID: journaltest.DefaultEngineerID, Name: str(journaltest.DefaultEngineer), Rank: commander.Some(4), RankProgress: commander.Some(15)}}},
+		// The rank lines: a value for each of the eight ladders, each under
+		// its own key, and a promotion on one.
+		{"Rank", "", journaltest.Rank{At: at, Ranks: journaltest.Ladders{
+			Combat: 3, Trade: 5, Explore: 4, Soldier: 1, Exobiologist: 2, Empire: 7, Federation: 9, CQC: 0,
+		}}.Line(), commander.RanksListed{Stamp: stamp, Ranks: map[commander.Ladder]int{
+			commander.LadderCombat: 3, commander.LadderTrade: 5, commander.LadderExploration: 4, commander.LadderMercenary: 1,
+			commander.LadderExobiologist: 2, commander.LadderEmpire: 7, commander.LadderFederation: 9, commander.LadderCQC: 0,
+		}}},
+		{"Progress", "", journaltest.Progress{At: at, Percent: journaltest.Ladders{
+			Combat: 41, Trade: 88, Explore: 10, Soldier: 100, Exobiologist: 5, Empire: 6, Federation: 7, CQC: 0,
+		}}.Line(), commander.RankProgressListed{Stamp: stamp, Percent: map[commander.Ladder]int{
+			commander.LadderCombat: 41, commander.LadderTrade: 88, commander.LadderExploration: 10, commander.LadderMercenary: 100,
+			commander.LadderExobiologist: 5, commander.LadderEmpire: 6, commander.LadderFederation: 7, commander.LadderCQC: 0,
+		}}},
+		{"Promotion", "", journaltest.Promotion{At: at, Ladder: "Trade", Rank: 6}.Line(),
+			commander.Promoted{Stamp: stamp, Ranks: map[commander.Ladder]int{commander.LadderTrade: 6}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -1081,6 +1097,18 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":{ "EngineerID":300100 } }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":null, "EngineerID":300100, "Rank":2 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "EngineerID":-300100, "Progress":7 }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Rank{Omit: []string{"Combat", "Trade", "Explore", "Soldier", "Exobiologist", "Empire", "Federation", "CQC"}}.Line(),
+		journaltest.Progress{Percent: journaltest.Ladders{Combat: 100, Trade: -1}}.Line(),
+		journaltest.Promotion{Ladder: "Soldier", Rank: 13}.Line(),
+		journaltest.Promotion{Ladder: "Powerplay", Rank: 2}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Rank", "Combat":"3", "Trade":5.5 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Progress", "Combat":41.5, "CQC":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Promotion", "Combat":[ 4 ], "Empire":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Promotion" }`,
 	} {
 		f.Add(seed)
 	}

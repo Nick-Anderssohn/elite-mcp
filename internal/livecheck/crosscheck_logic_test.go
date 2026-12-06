@@ -150,4 +150,71 @@ func TestCrossCheckLogic(t *testing.T) {
 			t.Error("a plant with no pgen gave no error")
 		}
 	})
+
+	// A material.csv in FDevIDs' form: a raw, a manufactured and an encoded
+	// material, and one no trader deals in.
+	const matHeader = "id,symbol,rarity,type,category,name\n"
+	matGood := matHeader +
+		"1,Arsenic,2,Raw,6,Arsenic\n" +
+		"2,MilitaryGradeAlloys,5,Manufactured,Thermic,Military Grade Alloys\n" +
+		"3,DataminedWake,5,Encoded,Wake Scans,Datamined Wake Exceptions\n" +
+		"4,TG_ShipFlightData,3,Encoded,None,Ship Flight Data\n"
+
+	t.Run("materials_matching", func(t *testing.T) {
+		c, err := crossCheckMaterials([]byte("\xef\xbb\xbf"+matGood), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Rows != 4 || c.Compared != 4 || c.Unknown != 0 || c.Differences != 0 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want 4 rows compared and nothing wrong", c, c.Problems)
+		}
+		if want := "cross-check materials: source=fdevids rows=4 compared=4 unknown=0 differences=0 accepted=0"; c.String() != want {
+			t.Errorf("line %q, want %q", c.String(), want)
+		}
+	})
+	for _, tc := range []struct {
+		name, line, want string
+	}{
+		{"materials_unknown", "9,MadeUpMaterial,1,Raw,1,Made Up\n", "madeupmaterial: not in the table"},
+		{"materials_wrong_grade", "9,Iron,2,Raw,4,Iron\n", "iron: grade"},
+		{"materials_wrong_category", "9,Iron,1,Manufactured,4,Iron\n", "iron: category"},
+		{"materials_wrong_trader_group", "9,Iron,1,Raw,5,Iron\n", "iron: trader_group"},
+		{"materials_tradeable_here_not_there", "9,Iron,1,Raw,None,Iron\n", "iron: trader_group"},
+		{"materials_tradeable_there_not_here", "9,UnknownCarapace,2,Manufactured,Alloys,Thargoid Carapace\n", "unknowncarapace: trader_group"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, err := crossCheckMaterials([]byte(matGood+tc.line), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(c.Problems) != 1 || !strings.HasPrefix(c.Problems[0], tc.want) {
+				t.Errorf("problems %q, want one that starts %q", c.Problems, tc.want)
+			}
+		})
+	}
+	t.Run("materials_accepted_difference", func(t *testing.T) {
+		line := "9,Iron,2,Raw,4,Iron\n"
+		accepted := []gamedata.AcceptedDifference{
+			{Source: "fdevids", Code: "iron", Field: "grade", Ours: "1", Theirs: "2", Reason: "test"},
+			{Source: "fdevids", Code: "zinc", Field: "grade", Ours: "2", Theirs: "3", Reason: "test"},
+			{Source: "edsy", Code: "iron", Field: "grade", Ours: "1", Theirs: "2", Reason: "test"},
+		}
+		c, err := crossCheckMaterials([]byte(matGood+line), accepted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Differences != 1 || c.Accepted != 1 || len(c.Problems) != 0 {
+			t.Errorf("got %v with problems %q, want one difference, accepted", c, c.Problems)
+		}
+		if len(c.Stale) != 1 || !strings.HasPrefix(c.Stale[0], "zinc") {
+			t.Errorf("stale %q, want the unused accepted difference of this source", c.Stale)
+		}
+	})
+	t.Run("materials_bad_source", func(t *testing.T) {
+		for _, src := range []string{"", "id,symbol,rarity\n1,Iron,1\n", matHeader + "1,Iron\n"} {
+			if _, err := crossCheckMaterials([]byte(src), nil); err == nil {
+				t.Errorf("source %q gave no error", src)
+			}
+		}
+	})
 }

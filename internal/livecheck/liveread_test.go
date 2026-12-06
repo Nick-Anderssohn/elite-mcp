@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
-	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 )
 
 // readCount is what one reading of a journal folder came to, in counts.
@@ -83,23 +82,11 @@ func countBatches(batches []commander.Batch) readCount {
 // starting. It logs one line of counts.
 func TestLiveRead(t *testing.T) {
 	dir := journalFolder(t)
-	r := journal.New(journal.Options{Dir: dir})
-	ctx := t.Context()
 
 	start := time.Now()
-	batches, err := r.Newer(ctx)
+	batches, err := readFolder(t.Context(), dir)
 	if err != nil {
 		t.Fatal(folderFailure(err))
-	}
-	for {
-		b, ok, err := r.Older(ctx)
-		if err != nil {
-			t.Fatal(folderFailure(err))
-		}
-		if !ok {
-			break
-		}
-		batches = append(batches, b)
 	}
 	took := time.Since(start)
 

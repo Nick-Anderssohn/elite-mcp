@@ -44,6 +44,7 @@ var journalBuilders = map[string]func() storedFolder{
 	missionsFolder:  buildMissionsFolder,
 	ranksFolder:     buildRanksFolder,
 	vouchersFolder:  buildVouchersFolder,
+	fleetFolder:     buildFleetFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -615,6 +616,124 @@ func buildVouchersFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(time.Hour),
+	}
+}
+
+// buildFleetFolder writes the folder of SS1 and SM1. In the older file the
+// commander logs in aboard a Cobra Mk III named Made Up, docks at Hutton
+// Orbital in Alpha Centauri, jumps to Sol and docks at Abraham Lincoln.
+// There the game writes the list of stored ships: an Asp Explorer here,
+// with no name, and a Type-6 Transporter at Hutton Orbital's market, with a
+// transfer price of fleetTransferPrice. It also writes the list of stored
+// modules: a 5A frame shift drive here, engineered with FSD_LongRange at
+// grade 5; another, not engineered, at Hutton Orbital's market; and a fuel
+// scoop in Barnard's Star at a market no line names. The game is closed. In
+// the newest file the commander logs in docked at Abraham Lincoln, buys a
+// power distributor whose line stores the one it replaces, swaps into the
+// Asp Explorer, which stores the Cobra, and the game writes the Asp
+// Explorer's loadout, which names it fleetFlyingName.
+func buildFleetFolder() storedFolder {
+	older := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	closed := older.Add(40 * time.Minute)
+	newest := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	const (
+		cobraID       = 1
+		aspID         = 3
+		type6ID       = 4
+		cobraName     = "Made Up"
+		cobraIdent    = "TP-01"
+		aspIdent      = "TP-02"
+		homeMarket    = journaltest.DefaultMarketID
+		huttonMarket  = journaltest.DefaultRemoteMarketID
+		unnamedMarket = 3000000099
+		oldPower      = "int_powerdistributor_size4_class1"
+		newPower      = "int_powerdistributor_size4_class5"
+		drive         = "int_hyperdrive_size5_class5"
+	)
+	cobraLoadout := func(at time.Time, power string) string {
+		return journaltest.Loadout{
+			At: at, Ship: "cobramkiii", ShipID: cobraID, ShipName: cobraName, ShipIdent: cobraIdent,
+			Modules: []journaltest.Module{
+				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size4_class5"},
+				{Slot: "PowerDistributor", Item: power},
+				{Slot: "PowerPlant", Item: "int_powerplant_size4_class2", Priority: 1},
+			},
+		}.Line()
+	}
+	cobraLogin := func(at time.Time) string {
+		return journaltest.LoadGame{
+			At: at, Ship: "CobraMkIII", ShipLocalised: fleetCobra, ShipID: cobraID, ShipName: cobraName, ShipIdent: cobraIdent,
+		}.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		cobraLogin(older.Add(5*time.Second)),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: fleetRemoteSystem, SystemAddress: journaltest.DefaultSystemAddress + 1,
+			Body: fleetRemoteSystem, BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		cobraLoadout(older.Add(16*time.Second), oldPower),
+		journaltest.Docked{
+			At: older.Add(5 * time.Minute), StationName: fleetRemoteStation, StationType: "Orbis",
+			StarSystem: fleetRemoteSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, MarketID: huttonMarket,
+		}.Line(),
+		journaltest.Undocked{At: older.Add(10 * time.Minute), StationName: fleetRemoteStation, MarketID: huttonMarket}.Line(),
+		journaltest.FSDJump{At: older.Add(20 * time.Minute), StarSystem: fleetHomeSystem}.Line(),
+		journaltest.Docked{At: older.Add(30 * time.Minute), StationName: fleetHomeStation, StarSystem: fleetHomeSystem, MarketID: homeMarket}.Line(),
+		journaltest.StoredShips{
+			At: older.Add(32 * time.Minute), StationName: fleetHomeStation, MarketID: homeMarket, StarSystem: fleetHomeSystem,
+			ShipsHere: []journaltest.ListedShip{{ShipID: aspID, ShipType: "asp", ShipTypeLocalised: "Asp Explorer", Value: 6000000}},
+			ShipsRemote: []journaltest.ListedShip{{
+				ShipID: type6ID, ShipType: "type6", ShipTypeLocalised: fleetType6, Value: 1000000,
+				StarSystem: fleetRemoteSystem, ShipMarketID: huttonMarket, TransferPrice: fleetTransferPrice, TransferTime: 600,
+			}},
+		}.Line(),
+		journaltest.StoredModules{
+			At: older.Add(34 * time.Minute), MarketID: homeMarket, StationName: fleetHomeStation, StarSystem: fleetHomeSystem,
+			Items: []journaltest.ListedModule{
+				{
+					Name: drive, StorageSlot: 1, StarSystem: fleetHomeSystem, MarketID: homeMarket,
+					Engineering: journaltest.StoredEngineering{Blueprint: fleetDriveBlueprint, Level: 5, Quality: 1},
+				},
+				{Name: drive, StorageSlot: 2, StarSystem: fleetRemoteSystem, MarketID: huttonMarket, TransferCost: 1500, TransferTime: 600},
+				{Name: "int_fuelscoop_size3_class5", StorageSlot: 3, StarSystem: "Barnard's Star", MarketID: unnamedMarket, TransferCost: 2500, TransferTime: 900},
+			},
+		}.Line(),
+		journaltest.Shutdown{At: closed}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		cobraLogin(newest.Add(5*time.Second)),
+		journaltest.Location{
+			At: newest.Add(10 * time.Second), StarSystem: fleetHomeSystem, Docked: true,
+			StationName: fleetHomeStation, MarketID: homeMarket, Body: fleetHomeStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		cobraLoadout(newest.Add(16*time.Second), oldPower),
+		journaltest.ModuleBuy{
+			At: newest.Add(5 * time.Minute), Slot: "PowerDistributor", BuyItem: newPower, StoredItem: oldPower,
+			MarketID: homeMarket, ShipID: cobraID,
+		}.Line(),
+		journaltest.ShipyardSwap{
+			At: newest.Add(8 * time.Minute), ShipType: "asp", ShipTypeLocalised: "Asp Explorer", ShipID: aspID,
+			OldShip: "CobraMkIII", OldShipID: cobraID, MarketID: homeMarket,
+		}.Line(),
+		journaltest.Loadout{
+			At: newest.Add(8*time.Minute + 2*time.Second), Ship: "asp", ShipID: aspID, ShipName: fleetFlyingName, ShipIdent: aspIdent,
+		}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+		},
+		askedAt: newest.Add(10 * time.Minute),
 	}
 }
 

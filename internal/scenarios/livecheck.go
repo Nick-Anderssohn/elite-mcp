@@ -67,6 +67,8 @@ const (
 	checkRowIsOneOf       = "is_one_of_its_values_in_every_row"
 	checkTotalCoversRows  = "is_not_below_the_number_of_rows"
 	checkSumOfKinds       = "is_the_sum_of_its_kinds"
+	checkPlacedOrMoving   = "is_given_unless_in_transit"
+	checkNotAboveStored   = "is_not_above_stored_total"
 )
 
 // gameStates are the values game_state can have.
@@ -455,6 +457,43 @@ func totalCoversRows(key, part string) liveRule {
 		}
 		if n, ok := raw.(float64); !ok || n < float64(len(rows)) {
 			return &Finding{Check: checkTotalCoversRows, Field: "total"}
+		}
+		return nil
+	}
+}
+
+// rowsPlacedOrInTransit requires every row of the list under key to have a
+// system, a text that is not empty, or in_transit true: a stored ship or
+// module is somewhere, or on its way.
+func rowsPlacedOrInTransit(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !nonEmptyText(row["system"]) && row["in_transit"] != true {
+				return &Finding{Check: checkPlacedOrMoving, Field: key + "[].system"}
+			}
+		}
+		return nil
+	}
+}
+
+// totalNotAboveStoredTotal requires total and stored_total to be numbers,
+// total not above stored_total: the modules the filters keep are among
+// those stored. Both are absent only when part is listed in not_known.
+func totalNotAboveStoredTotal(part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rawTotal, hasTotal := result["total"]
+		rawStored, hasStored := result["stored_total"]
+		if !hasTotal && !hasStored {
+			if listed, isList := notKnownParts(result); isList && listed[part] {
+				return nil
+			}
+			return &Finding{Check: checkNotAboveStored, Field: "total"}
+		}
+		total, ok1 := rawTotal.(float64)
+		stored, ok2 := rawStored.(float64)
+		if !ok1 || !ok2 || total < 0 || total > stored {
+			return &Finding{Check: checkNotAboveStored, Field: "total"}
 		}
 		return nil
 	}

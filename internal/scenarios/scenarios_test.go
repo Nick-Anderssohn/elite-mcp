@@ -396,12 +396,68 @@ func TestChecks(t *testing.T) {
 	}
 	uv1 := vouchers([]map[string]any{workersBounty}, []map[string]any{constitutionBond}, 5000, 20000)
 
+	// The answer from the stored journal folder fleet, as SS1 asks it: the
+	// Type-6 at Hutton Orbital, with the list's quote, then the Cobra the
+	// swap stored at Abraham Lincoln, with none; the Asp Explorer flown.
+	type6 := map[string]any{
+		"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "station": "Hutton Orbital",
+		"in_transit": false, "transfer_cost_cr": 12345.0, "transfer_time_s": 600.0, "value_cr": 1000000.0, "hot": false,
+	}
+	cobra := map[string]any{
+		"type": "Cobra Mk III", "type_code": "cobramkiii", "name": "Made Up", "ident": "TP-01", "id": 1.0,
+		"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
+	}
+	flown := map[string]any{"type": "Asp Explorer", "type_code": "asp", "name": "Made Up Two", "ident": "TP-02", "id": 3.0}
+	fleet := func(rows ...map[string]any) map[string]any {
+		return map[string]any{
+			"ships": result(rows...)["stations"], "flying": flown, "total": float64(len(rows)), "page": 0.0,
+			"transfers_quoted_to": map[string]any{"system": "Sol", "station": "Abraham Lincoln"},
+			"list_as_of":          "2026-12-04T18:32:00Z", "changes_since_list": 1.0,
+		}
+	}
+	ss1 := fleet(type6, cobra)
+
+	// The answer from the same folder, as SM1 asks it: the two 5A drives,
+	// the plain one at Hutton Orbital first, of the four modules stored.
+	storedDrive := map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A", "code": "int_hyperdrive_size5_class5", "in_transit": false, "hot": false, "engineering_not_known": false}
+	plainDrive := row(storedDrive, map[string]any{"system": "Alpha Centauri", "station": "Hutton Orbital", "transfer_cost_cr": 1500.0, "transfer_time_s": 600.0})
+	engineeredDrive := row(storedDrive, map[string]any{
+		"system": "Sol", "station": "Abraham Lincoln", "transfer_cost_cr": 0.0, "transfer_time_s": 0.0,
+		"blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range", "grade": 5.0, "grade_progress_percent": 100.0,
+	})
+	drives := func(total, stored float64, rows ...map[string]any) map[string]any {
+		return map[string]any{"modules": result(rows...)["stations"], "total": total, "stored_total": stored, "page": 0.0}
+	}
+	sm1 := drives(2, 4, plainDrive, engineeredDrive)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"SS1", "right", ss1, true},
+		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
+		{"SS1", "swap_not_applied", row(fleet(type6, row(cobra, map[string]any{"type": "Asp Explorer", "type_code": "asp", "id": 3.0})),
+			map[string]any{"flying": row(flown, map[string]any{"type": "Cobra Mk III", "name": "Made Up"})}), false},
+		{"SS1", "cobra_left_out", fleet(type6), false},
+		{"SS1", "flown_ship_also_stored", fleet(type6, cobra, map[string]any{"type": "Asp Explorer", "system": "Sol", "station": "Abraham Lincoln"}), false},
+		{"SS1", "remote_station_not_named", fleet(row(type6, map[string]any{"station": nil}), cobra), false},
+		{"SS1", "remote_without_its_quote", fleet(row(type6, map[string]any{"transfer_cost_cr": nil}), cobra), false},
+		{"SS1", "quote_given_for_one_stored_since", fleet(type6, row(cobra, map[string]any{"transfer_cost_cr": 2000.0})), false},
+		{"SS1", "quoted_to_where_the_player_was", row(ss1, map[string]any{"transfers_quoted_to": map[string]any{"system": "Alpha Centauri", "station": "Hutton Orbital"}}), false},
+		{"SS1", "nothing_since_the_list", row(ss1, map[string]any{"changes_since_list": 0.0}), false},
+		{"SS1", "no_flying_ship", row(ss1, map[string]any{"flying": nil}), false},
+		{"SM1", "right", sm1, true},
+		{"SM1", "in_the_other_order", drives(2, 4, engineeredDrive, plainDrive), true},
+		{"SM1", "engineering_lost", drives(2, 4, plainDrive, row(engineeredDrive, map[string]any{"blueprint": nil, "grade": nil})), false},
+		{"SM1", "engineering_on_the_other", drives(2, 4, row(plainDrive, map[string]any{"blueprint": "FSD_LongRange"}), engineeredDrive), false},
+		{"SM1", "other_grade", drives(2, 4, plainDrive, row(engineeredDrive, map[string]any{"grade": 4.0})), false},
+		{"SM1", "remote_station_not_named", drives(2, 4, row(plainDrive, map[string]any{"station": nil}), engineeredDrive), false},
+		{"SM1", "one_drive", drives(1, 4, engineeredDrive), false},
+		{"SM1", "filter_not_applied", drives(3, 4, plainDrive, engineeredDrive, row(storedDrive, map[string]any{"class": 4.0, "system": "Sol"})), false},
+		{"SM1", "purchase_not_applied", drives(2, 3, plainDrive, engineeredDrive), false},
+		{"SM1", "no_modules", drives(0, 4), false},
 		{"MI1", "right", mi1, true},
 		{"MI1", "expired_last", missionList(missionB, missionZ, missionA, missionC, missionE), false},
 		{"MI1", "e_not_expired", missionList(row(missionE, map[string]any{"status": "active"}), missionB, missionZ, missionA, missionC), false},

@@ -465,6 +465,21 @@ func rowFieldsAre(key, field string, want ...any) func(map[string]any) error {
 	}
 }
 
+// rowCount returns a Check that requires the result's list of rows under
+// key to hold exactly n rows, whatever they are.
+func rowCount(key string, n int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) != n {
+			return fmt.Errorf("the result's %s has %d rows, want %d", key, len(rows), n)
+		}
+		return nil
+	}
+}
+
 // resultGives returns a Check that requires the result to have a field of
 // that name, whatever its value, as a time the clock moves.
 func resultGives(field string) func(map[string]any) error {

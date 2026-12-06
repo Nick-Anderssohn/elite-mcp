@@ -472,6 +472,36 @@ func Every() map[string]func(omit ...string) string {
 		"ShipyardSwap":     func(omit ...string) string { return ShipyardSwap{Omit: omit}.Line() },
 		"ShipyardNew":      func(omit ...string) string { return ShipyardNew{Omit: omit}.Line() },
 		"SetUserShipName":  func(omit ...string) string { return SetUserShipName{Omit: omit}.Line() },
+		"EngineerCraft":    func(omit ...string) string { return everyCraft(omit).Line() },
+		"ModuleBuy":        func(omit ...string) string { return ModuleBuy{SellItem: DefaultModuleItem, Omit: omit}.Line() },
+		"ModuleSell":       func(omit ...string) string { return ModuleSell{Omit: omit}.Line() },
+		"ModuleSwap":       func(omit ...string) string { return ModuleSwap{Omit: omit}.Line() },
+		"ModuleStore": func(omit ...string) string {
+			return ModuleStore{Engineering: everyStored, ReplacementItem: DefaultModuleItem, Omit: omit}.Line()
+		},
+		"MassModuleStore": func(omit ...string) string { return MassModuleStore{Omit: omit}.Line() },
+		"ModuleRetrieve": func(omit ...string) string {
+			return ModuleRetrieve{Engineering: everyStored, SwapOutItem: DefaultModuleItem, Omit: omit}.Line()
+		},
+	}
+}
+
+// The module lines of Every write every key their builder can write, the
+// optional ones among them.
+var everyStored = StoredEngineering{Blueprint: DefaultBlueprint, Level: 4, Quality: 0.5}
+
+// everyCraft is the roll Every writes: one that applied an experimental
+// effect, with the blueprint's id.
+func everyCraft(omit []string) EngineerCraft {
+	return EngineerCraft{
+		Engineering: Engineering{
+			BlueprintID:                 FSDLongRangeGrade5,
+			Quality:                     0.2,
+			ExperimentalEffect:          "special_fsd_heavy",
+			ExperimentalEffectLocalised: "Mass Manager",
+		},
+		ApplyExperimentalEffect: "special_fsd_heavy",
+		Omit:                    omit,
 	}
 }
 

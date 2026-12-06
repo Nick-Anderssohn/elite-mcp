@@ -1,11 +1,19 @@
 // Package gamedata holds the game facts the journal does not state outright,
 // and owns the normal form of a game symbol.
 //
-// In this cycle it holds two rules and no table: the normal form of a symbol,
-// and which vessel codes of a login name something other than the player's
-// ship. Its tables come in later cycles.
+// Its rules: the normal form of a symbol; which vessel codes of a login name
+// something other than the player's ship; how a module code gives its class,
+// rating, mount and size; and what kind of slot a slot name is.
 //
-// It imports nothing of the project, no file access and no MCP.
+// Its tables: module names with their groups, stock power plant capacities,
+// and star classes. Each table is a file under data/, embedded in the binary
+// and read once at its first use, with an entry in data/manifest.json that
+// says where its values came from. table.go describes the pattern; a new
+// table follows it: a data file, a tableDef added to tableDefs, a manifest
+// entry, and a subtest of TestTableIntegrity.
+//
+// It imports match, to look a typed name up loosely, and nothing else of the
+// project: no file access but its own embedded files, and no MCP.
 package gamedata
 
 import (

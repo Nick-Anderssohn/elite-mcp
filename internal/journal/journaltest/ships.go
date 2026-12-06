@@ -22,21 +22,51 @@ const (
 	DefaultOtherShipID        = 2
 )
 
+// Made-up figures a Loadout line writes by default.
+const (
+	DefaultMaxJumpRange  = 9.25
+	DefaultUnladenMass   = 26.5
+	DefaultCargoCapacity = 4
+	DefaultFuelMain      = 2.0
+	DefaultFuelReserve   = 0.25
+)
+
 // Loadout is the line the game writes with the ship the player is in: at
 // login, on boarding and after a change in the outfitting. The game never
-// writes the type's display name on it. It is written here with one module,
-// whose keys the reader does not read in this cycle.
+// writes the type's display name on it, and writes none after an
+// engineering roll.
+//
+// With Modules nil it lists one module, a stock power plant in its slot,
+// switched on. With Modules set it lists those, each as Module.Object
+// writes it.
 type Loadout struct {
-	At        time.Time
-	Ship      string // "" means DefaultShipCode
-	ShipID    uint64 // 0 means DefaultShipID
-	ShipName  string // "" means DefaultShipName
-	ShipIdent string // "" means DefaultShipIdent
-	Omit      []string
+	At            time.Time
+	Ship          string  // "" means DefaultShipCode
+	ShipID        uint64  // 0 means DefaultShipID
+	ShipName      string  // "" means DefaultShipName
+	ShipIdent     string  // "" means DefaultShipIdent
+	MaxJumpRange  float64 // 0 means DefaultMaxJumpRange
+	UnladenMass   float64 // 0 means DefaultUnladenMass
+	CargoCapacity int     // 0 means DefaultCargoCapacity
+	FuelMain      float64 // 0 means DefaultFuelMain
+	FuelReserve   float64 // 0 means DefaultFuelReserve
+	Modules       []Module
+	Omit          []string
 }
 
 // Line returns the line.
 func (l Loadout) Line() string {
+	var modules any = []any{map[string]any{
+		"Slot": "PowerPlant", "Item": "int_powerplant_size2_class1",
+		"On": true, "Priority": 1, "Health": 1.0,
+	}}
+	if l.Modules != nil {
+		items := make([]string, len(l.Modules))
+		for i, m := range l.Modules {
+			items[i] = m.Object()
+		}
+		modules = list(items)
+	}
 	return build(l.At, "Loadout", l.Omit,
 		KeyValue{"Ship", or(l.Ship, DefaultShipCode)},
 		KeyValue{"ShipID", or(l.ShipID, DefaultShipID)},
@@ -45,15 +75,12 @@ func (l Loadout) Line() string {
 		KeyValue{"ModulesValue", 0},
 		KeyValue{"HullValue", 0},
 		KeyValue{"HullHealth", 1.0},
-		KeyValue{"UnladenMass", 26.5},
-		KeyValue{"CargoCapacity", 4},
-		KeyValue{"MaxJumpRange", 9.25},
-		KeyValue{"FuelCapacity", map[string]any{"Main": 2.0, "Reserve": 0.25}},
+		KeyValue{"UnladenMass", or(l.UnladenMass, DefaultUnladenMass)},
+		KeyValue{"CargoCapacity", or(l.CargoCapacity, DefaultCargoCapacity)},
+		KeyValue{"MaxJumpRange", or(l.MaxJumpRange, DefaultMaxJumpRange)},
+		KeyValue{"FuelCapacity", map[string]any{"Main": or(l.FuelMain, DefaultFuelMain), "Reserve": or(l.FuelReserve, DefaultFuelReserve)}},
 		KeyValue{"Rebuy", 0},
-		KeyValue{"Modules", []any{map[string]any{
-			"Slot": "PowerPlant", "Item": "int_powerplant_size2_class1",
-			"On": true, "Priority": 1, "Health": 1.0,
-		}}},
+		KeyValue{"Modules", modules},
 	)
 }
 

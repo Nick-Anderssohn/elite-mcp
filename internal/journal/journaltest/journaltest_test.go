@@ -108,7 +108,9 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 
 	t.Run("builders", func(t *testing.T) {
 		lines := map[string]func(omit ...string) string{
-			"Status": func(omit ...string) string { return Status{Omit: omit}.Line() },
+			"Status":     func(omit ...string) string { return Status{Omit: omit}.Line() },
+			"ModuleInfo": func(omit ...string) string { return ModulesInfo{Omit: omit}.Content() },
+			"NavRoute":   func(omit ...string) string { return NavRoute{Omit: omit}.Content() },
 		}
 		for name, build := range Every() {
 			lines[name] = build
@@ -185,6 +187,94 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 		line = Fileheader{Part: 3, GameVersion: "4.0.0.1"}.Line()
 		if !strings.Contains(line, `"part":3`) || !strings.Contains(line, `"gameversion":"4.0.0.1"`) {
 			t.Errorf("the Fileheader line ignores its values: %s", line)
+		}
+	})
+
+	t.Run("module_builders", func(t *testing.T) {
+		contains := func(name, line string, want ...string) {
+			t.Helper()
+			for _, w := range want {
+				if !strings.Contains(line, w) {
+					t.Errorf("the %s line lacks %s: %s", name, w, line)
+				}
+			}
+		}
+		lacks := func(name, line string, keys ...string) {
+			t.Helper()
+			for _, k := range keys {
+				if strings.Contains(line, `"`+k+`":`) {
+					t.Errorf("the %s line writes %s: %s", name, k, line)
+				}
+			}
+		}
+
+		// The default Loadout line is the one earlier cycles stored.
+		contains("default Loadout", Loadout{}.Line(),
+			`"Modules":[{"Health":1,"Item":"int_powerplant_size2_class1","On":true,"Priority":1,"Slot":"PowerPlant"}]`,
+			`"MaxJumpRange":9.25`, `"FuelCapacity":{"Main":2,"Reserve":0.25}`)
+		line := Loadout{MaxJumpRange: 31.5, CargoCapacity: 64, Modules: []Module{
+			{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &Engineering{Level: 4, Quality: 0.5, BlueprintID: FSDLongRangeGrade4}},
+			{Slot: "PowerPlant", Item: "int_powerplant_size2_class1", Off: true, Priority: 2},
+		}}.Line()
+		contains("Loadout", line, `"MaxJumpRange":31.5`, `"CargoCapacity":64`,
+			`{ "Slot":"FrameShiftDrive", "Item":"int_hyperdrive_size5_class5", "On":true, "Priority":0, "Health":1, "Value":1000, "Engineering":{ "Engineer":"Felicity Farseer", "EngineerID":300100, "BlueprintID":128673693, "BlueprintName":"FSD_LongRange", "Level":4, "Quality":0.5, "Modifiers":[ { "Label":"Mass", "Value":26, "OriginalValue":20, "LessIsGood":1 }, { "Label":"FSDOptimalMass", "Value":1500.5, "OriginalValue":1050, "LessIsGood":0 } ] } }`,
+			`{ "Slot":"PowerPlant", "Item":"int_powerplant_size2_class1", "On":false, "Priority":2, "Health":1, "Value":1000 }`)
+		if strings.Contains(line, "\n") || strings.Contains(line, "\r") {
+			t.Errorf("a Loadout line holds a line end: %q", line)
+		}
+
+		craft := EngineerCraft{}.Line()
+		contains("EngineerCraft", craft, `"Slot":"FrameShiftDrive"`, `"Module":"int_hyperdrive_size5_class5"`, `"BlueprintName":"FSD_LongRange"`, `"Level":5`, `"Ingredients":`)
+		lacks("EngineerCraft", craft, "BlueprintID", "ExperimentalEffect", "ApplyExperimentalEffect")
+		craft = EngineerCraft{Engineering: Engineering{ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
+			Modifiers: []Modifier{{Label: "WeaponMode", ValueStr: "$WeaponMode_PulseContinuous;"}}}, ApplyExperimentalEffect: "special_fsd_heavy"}.Line()
+		contains("EngineerCraft", craft, `"ApplyExperimentalEffect":"special_fsd_heavy", "ExperimentalEffect":"special_fsd_heavy", "ExperimentalEffect_Localised":"Mass Manager"`,
+			`{ "Label":"WeaponMode", "ValueStr":"$WeaponMode_PulseContinuous;", "ValueStr_Localised":"Made Up" }`)
+
+		if got := Wrapped("int_cargorack_size2_class1"); got != "$int_cargorack_size2_class1_name;" {
+			t.Errorf("Wrapped = %q", got)
+		}
+		if got := Wrapped(EmptySlot); got != "Null" {
+			t.Errorf("Wrapped(EmptySlot) = %q, want Null as it is", got)
+		}
+		buy := ModuleBuy{}.Line()
+		contains("ModuleBuy", buy, `"BuyItem":"$int_shieldgenerator_size2_class3_fast_name;"`, `"Slot":"Slot03_Size2"`, `"ShipID":1`, `"MarketID":3000000001`)
+		lacks("ModuleBuy", buy, "SellItem", "StoredItem")
+		contains("ModuleBuy", ModuleBuy{SellItem: "int_a", StoredItem: "int_b", ShipID: 9}.Line(), `"SellItem":"$int_a_name;"`, `"StoredItem":"$int_b_name;"`, `"ShipID":9`)
+		contains("ModuleSell", ModuleSell{Slot: "Slot01_Size2"}.Line(), `"Slot":"Slot01_Size2"`, `"SellItem":"$int_shieldgenerator_size2_class3_fast_name;"`)
+		contains("ModuleSwap", ModuleSwap{}.Line(), `"FromSlot":"MediumHardpoint1"`, `"ToSlot":"MediumHardpoint2"`, `"FromItem":"$hpt_pulselaser_fixed_medium_name;"`, `"ToItem":"Null"`)
+		store := ModuleStore{}.Line()
+		contains("ModuleStore", store, `"StoredItem":"$int_shieldgenerator_size2_class3_fast_name;"`, `"Hot":false`)
+		lacks("ModuleStore", store, "EngineerModifications", "Level", "Quality", "ReplacementItem")
+		contains("ModuleStore", ModuleStore{Engineering: StoredEngineering{Blueprint: "ShieldGenerator_Thermic", Level: 3, Quality: 0.5}, Hot: true, ReplacementItem: "int_c"}.Line(),
+			`"Hot":true, "EngineerModifications":"ShieldGenerator_Thermic", "Level":3, "Quality":0.5`, `"ReplacementItem":"$int_c_name;"`)
+		contains("MassModuleStore", MassModuleStore{}.Line(),
+			`"Items":[ { "Slot":"MediumHardpoint1", "Name":"$hpt_pulselaser_fixed_medium_name;", "Name_Localised":"Made Up Module", "Hot":false, "EngineerModifications":"Weapon_Overcharged", "Level":2, "Quality":0.5 }, { "Slot":"MediumHardpoint2", "Name":"$hpt_pulselaser_fixed_medium_name;", "Name_Localised":"Made Up Module", "Hot":false } ]`)
+		retrieve := ModuleRetrieve{}.Line()
+		contains("ModuleRetrieve", retrieve, `"RetrievedItem":"$int_shieldgenerator_size2_class3_fast_name;"`, `"Hot":false`)
+		lacks("ModuleRetrieve", retrieve, "SwapOutItem", "EngineerModifications")
+		contains("ModuleRetrieve", ModuleRetrieve{SwapOutItem: "int_d"}.Line(), `"SwapOutItem":"$int_d_name;"`)
+	})
+
+	t.Run("side_file_builders", func(t *testing.T) {
+		info := ModulesInfo{At: at}.Content()
+		if !strings.HasPrefix(info, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"ModuleInfo", "Modules":[ `+CRLF+`{ "Slot":"MainEngines", "Item":"int_engine_size2_class1", "Power":2, "Priority":0 },`+CRLF) {
+			t.Errorf("ModulesInfo.json is not written one module on a line: %q", info)
+		}
+		if got := strings.Count(info, CRLF); got != len(DefaultModuleDraws)+1 {
+			t.Errorf("ModulesInfo.json holds %d CR LF, want %d", got, len(DefaultModuleDraws)+1)
+		}
+		route := NavRoute{Route: []RouteStop{{StarSystem: "Sol", SystemAddress: 7, StarPos: [3]float64{1, -2.5, 3}, StarClass: "DA"}}}.Content()
+		if !strings.Contains(route, `"Route":[ `+CRLF+`{ "StarSystem":"Sol", "SystemAddress":7, "StarPos":[1,-2.5,3], "StarClass":"DA" }`+CRLF+` ]`) {
+			t.Errorf("NavRoute.json is not written one stop on a line: %q", route)
+		}
+		if got := NavRouteClear(at); !strings.HasPrefix(got, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"NavRouteClear", "Route":[ `+CRLF+` ]`) {
+			t.Errorf("a cleared NavRoute.json = %q", got)
+		}
+		for name, content := range map[string]string{"ModulesInfo": info, "NavRoute": route, "NavRouteClear": NavRouteClear(at)} {
+			if !json.Valid([]byte(content)) {
+				t.Errorf("%s is not valid JSON: %q", name, content)
+			}
 		}
 	})
 }

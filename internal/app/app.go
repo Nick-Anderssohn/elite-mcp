@@ -24,7 +24,7 @@ import (
 
 // instructions is the server-level text a client shows the model. Key words
 // come first. It names each kind of search the tools make, the distance, and
-// the kind of question the state tool answers.
+// the kind of question each state tool answers.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
@@ -34,7 +34,9 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"It also gives the straight-line distance between two systems, and the least number of jumps at a given jump range. " +
 	"The search data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
 	"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. " +
-	"commander_status tells where the player is right now, what ship they are flying and how many credits they have. " +
+	"commander_status tells where the player is right now, what ship they are flying and how many credits they have; " +
+	"ship_loadout, what is fitted to that ship: its modules and their engineering, its jump range, and the power its modules draw against what its power plant gives; " +
+	"plotted_route, how many jumps are left on the route plotted in the galaxy map and which stars on it a ship can scoop fuel from. " +
 	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
 	"Every search needs a reference system: a search does not start from the player's position by itself. " +
 	"When the user has not named one, call commander_status for the system the player is in, or ask for it rather than guessing. " +

@@ -27,6 +27,8 @@ const (
 	bodyRows    = "bodies"
 	systemRows  = "systems"
 	starRows    = "stars"
+	moduleRows  = "modules"
+	stopRows    = "stops"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -38,6 +40,8 @@ var rowsKeys = map[string]string{
 	"find_bodies":            bodyRows,
 	"find_systems":           systemRows,
 	"find_stars":             starRows,
+	"ship_loadout":           moduleRows,
+	"plotted_route":          stopRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -573,6 +577,111 @@ func All() []Scenario {
 				knownOrListed("ship", "ship", objectWithText("type")),
 			),
 		},
+		{
+			ID:       "SL1",
+			Question: "What engineering does my frame shift drive have, and how far through its grade is it?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{"modules": []string{"frame shift drive"}},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The game's loadout has the drive at grade 4; the roll after it,
+			// which no loadout line states, takes it to grade 5 at 20
+			// percent, and keeps its experimental effect.
+			Check: all(
+				rowFieldsAre(moduleRows, "slot", "FrameShiftDrive"),
+				eachRowOf(moduleRows, anyOrder,
+					fieldIs("blueprint", loadoutDriveBlueprint),
+					fieldIs("grade", 5.0),
+					fieldIs("grade_progress_percent", 20.0),
+					fieldIs("experimental_effect", loadoutDriveEffect),
+					listNotEmpty("modified_values"),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsHaveText(moduleRows, "slot", "code"),
+				rowNumberWithin(moduleRows, "grade", 1, 5),
+				rowNumberWithin(moduleRows, "grade_progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "SL2",
+			Question: "Which of my modules are not engineered yet?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{"engineering": "not_engineered"},
+			Journals: loadoutFolder,
+			WantRows: true,
+			Check: all(
+				rowFieldsAre(moduleRows, "slot", loadoutPlainSlots...),
+				eachRowOf(moduleRows, anyOrder, fieldAbsent("blueprint")),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsLack(moduleRows, "blueprint"),
+			),
+		},
+		{
+			ID:       "SL3",
+			Question: "How much power do my modules draw, against what my power plant gives?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The plant is a stock one, so its capacity is the table's; the
+			// file was written after the roll, so its draw is not stale.
+			Check: resultHas("power", fieldsAre(map[string]any{
+				"capacity_mw":     loadoutPlantCapacity,
+				"capacity_source": "table",
+				"draw_mw":         loadoutDraw,
+				"draw_is_stale":   false,
+			})),
+			LiveCheck: liveChecks(
+				powerIsSound,
+			),
+		},
+		{
+			ID:       "SL4",
+			Question: "What is my ship's jump range?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The roll after the game's loadout makes the figures older than
+			// the modules, and the answer says from when.
+			Check: all(
+				resultIs("max_jump_range_ly", loadoutMaxJumpRange),
+				resultGives("modules_changed_at"),
+			),
+			LiveCheck: liveChecks(
+				knownOrAnyListed("max_jump_range_ly", []string{"loadout", "max_jump_range_ly"}, numberAboveZero),
+			),
+		},
+		{
+			ID:       "PR1",
+			Question: "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?",
+			Tool:     "plotted_route",
+			Args:     map[string]any{},
+			Journals: routeFolder,
+			WantRows: true,
+			// The route was plotted from its first stop, and the player has
+			// made one jump of it.
+			Check: all(
+				resultIs("has_route", true),
+				resultIs("on_route", true),
+				resultIs("jumps_left", 3.0),
+				resultIs("scoopable_stops_left", 1.0),
+				rowFieldsAre(stopRows, "system", routeStopsAhead...),
+				rowFieldsAre(stopRows, "scoopable", true, false, false),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("has_route", "route", isBool),
+				routeIsSound,
+			),
+		},
 	}
 }
 
@@ -589,6 +698,30 @@ const (
 	commanderShipName  = "Example Voyager"
 	commanderShipIdent = "EX-01"
 )
+
+// The stored journal folder of SL1 to SL4, and the made-up values it holds
+// that their checks assert. The plant's capacity is the stock power plant
+// table's figure for the folder's plant, and the draw the sum of the
+// folder's ModulesInfo.json. Its builder, in this package's tests, writes
+// the same values.
+const (
+	loadoutFolder         = "loadout"
+	loadoutDriveBlueprint = "FSD_LongRange"
+	loadoutDriveEffect    = "Mass Manager"
+	loadoutMaxJumpRange   = 38.75
+	loadoutPlantCapacity  = 15.3
+	loadoutDraw           = 9.75
+)
+
+// loadoutPlainSlots are the slots of the folder's three modules with no
+// engineering, in the loadout's order.
+var loadoutPlainSlots = []any{"PowerPlant", "LifeSupport", "FuelTank"}
+
+// The stored journal folder of PR1. routeStopsAhead are the systems of its
+// route after the player's, in the route's order.
+const routeFolder = "route"
+
+var routeStopsAhead = []any{"Red Example", "Neutron Example", "Dwarf Example"}
 
 // recorded holds one replay set per scenario that has one, testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,

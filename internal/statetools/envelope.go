@@ -3,6 +3,7 @@ package statetools
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -71,7 +72,9 @@ func gameStateWord(g commander.GameState) string {
 // sideFileNames names each side file as the player sees it in the folder,
 // for the words of a warning.
 var sideFileNames = map[commander.SideFileKind]string{
-	commander.StatusSideFile: "Status.json",
+	commander.StatusSideFile:      "Status.json",
+	commander.ModulePowerSideFile: "ModulesInfo.json",
+	commander.RouteSideFile:       "NavRoute.json",
 }
 
 // sideFileName names a side file; one this version has no name for is
@@ -98,6 +101,15 @@ func warningText(w commander.Warning) string {
 		return sideFileName(w.File) + " was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
+	case commander.WarnFiguresOlderThanModules:
+		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
+	case commander.WarnPowerDrawStale:
+		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."
+	case commander.WarnModuleNotInTable:
+		return fmt.Sprintf("%s a code the server's tables do not know, so %s shown by %s code alone.",
+			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+	case commander.WarnRoutePlottedElsewhere:
+		return "The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
@@ -151,6 +163,10 @@ func (p part) missing(k commander.Known) notKnown {
 		if p.arriving != "" {
 			n.HowToGetIt = p.arriving
 		}
+	case commander.NotKnownSinceAChange:
+		n.Why = "A module changed after the game last wrote this ship's loadout, and the line of that change does not say it."
+	case commander.NotInTable:
+		n.Why = "The game does not state it, and the server's tables have no figure for this module's code."
 	default:
 		n.Why = "It was not found in the journal files."
 	}
@@ -184,3 +200,13 @@ const (
 func timestamp(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
+
+// round2 is how an answer shows a figure commander worked out as a sum or a
+// length: to two decimals, so that the noise of adding floats does not reach
+// the model. A figure the game wrote is shown as it wrote it.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// ptr returns a pointer to a copy of v, for an optional field of an answer.
+func ptr[T any](v T) *T { return &v }

@@ -121,6 +121,34 @@ func TestNeeds(t *testing.T) {
 			}
 		}
 	})
+	t.Run("loadout_of_the_current_ship", func(t *testing.T) {
+		if !found(needLoadout, held(file(0, login(0, pilot, pilotFID), ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1}))) {
+			t.Error("a loadout line of the current ship did not meet the need")
+		}
+		for name, events := range map[string][]Event{
+			"the ship alone": {login(0, pilot, pilotFID), loadedShip(0, pilot, pilotFID, 1000)},
+			"another ship's loadout": {login(0, pilot, pilotFID), ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1},
+				ShipSwitched{Stamp: st(2), TypeCode: "eagle", ShipID: 2}},
+			"another commander's loadout": {login(0, other, otherFID), ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1},
+				login(2, pilot, pilotFID), loadedShip(2, pilot, pilotFID, 1000)},
+			"a loadout before any login": {ShipSeen{Stamp: st(0), TypeCode: "sidewinder", ShipID: 1},
+				login(1, pilot, pilotFID), loadedShip(1, pilot, pilotFID, 1000)},
+			"a suit": {login(0, pilot, pilotFID), loadedIn(0, pilot, pilotFID, "FlightSuit", 1000)},
+		} {
+			if found(needLoadout, held(file(0, events...))) {
+				t.Errorf("%s met the need", name)
+			}
+		}
+		if found(needLoadout, held(legacyFile(0, login(0, pilot, pilotFID), ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1}),
+			file(1, login(1440, pilot, pilotFID), loadedShip(1440, pilot, pilotFID, 1000)))) {
+			t.Error("a loadout in a Legacy file met the need")
+		}
+		// The loadout of a ship switched back to, from an older file.
+		if !found(needLoadout, held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(1, login(1440, pilot, pilotFID), ShipSwitched{Stamp: st(1441), TypeCode: "sidewinder", ShipID: 1}))) {
+			t.Error("the loadout of the ship switched back to did not meet the need")
+		}
+	})
 	t.Run("pure", func(t *testing.T) {
 		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
 		before := slices.Clone(h)
@@ -199,6 +227,29 @@ func TestWalkBack(t *testing.T) {
 		}
 		if !v.Place.OnFoot || v.Credits.Amount != 2000 {
 			t.Errorf("on foot %v, credits %d; want the newest login's", v.Place.OnFoot, v.Credits.Amount)
+		}
+	})
+	t.Run("loadout_after_an_on_foot_login", func(t *testing.T) {
+		src := source(
+			file(0, aboard()...),
+			file(1, onFootLogin(1440, "Sol")...),
+		)
+		v := loadout(t, track(src))
+		if v.Loadout.Known != KnownYes || v.Loadout.ShipID != 1 || len(v.Loadout.Modules) != len(fitted()) || v.Ship.ID != Some(ShipID(1)) {
+			t.Errorf("loadout %v of ship %d with %d modules, want ship 1's from the older file", v.Loadout.Known, v.Loadout.ShipID, len(v.Loadout.Modules))
+		}
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 2 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 2", src.olderCalls, v.Counts.FilesWalked)
+		}
+		// The ship's identity alone does not stop the walk: the loadout
+		// is a file further back.
+		src = source(
+			file(0, aboard()...),
+			file(1, session(1440, pilot, pilotFID, "Sol", 1000)[:4]...),
+			file(2, onFootLogin(2880, "Sol")...),
+		)
+		if v := loadout(t, track(src)); v.Loadout.Known != KnownYes || v.Counts.FilesWalked != 3 {
+			t.Errorf("loadout %v after %d files, want known after 3", v.Loadout.Known, v.Counts.FilesWalked)
 		}
 	})
 	t.Run("stops_at_the_look_back", func(t *testing.T) {
@@ -475,8 +526,15 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
 		Value: Status{Balance: 5, HasBalance: true, LegalState: "Clean", HasLegalState: true}}
+	src.modulePower = powerFile(5)
+	src.route = routeFile()
 	tr := track(src)
-	views := []any{status(t, tr), place(t, tr)}
+	views := []any{status(t, tr), place(t, tr), loadout(t, tr)}
+	if r, err := tr.Route(t.Context()); err == nil {
+		views = append(views, r)
+	} else {
+		t.Fatal(err)
+	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {
 			if strings.Contains(s, marker) {

@@ -30,6 +30,8 @@ import (
 // Later cycles add one method for each question they add.
 type Tracker interface {
 	Status(ctx context.Context) (commander.StatusView, error)
+	Loadout(ctx context.Context) (commander.LoadoutView, error)
+	Route(ctx context.Context) (commander.RouteView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -47,5 +49,14 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		return errors.New("statetools: no name for the journal folder flag")
 	}
 	e := errorTexts{flag: "--" + journalDirFlag}
-	return addCommanderStatus(s, t, e)
+	for _, add := range []func(*mcp.Server, Tracker, errorTexts) error{
+		addCommanderStatus,
+		addShipLoadout,
+		addPlottedRoute,
+	} {
+		if err := add(s, t, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }

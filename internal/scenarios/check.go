@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 )
 
@@ -409,4 +410,52 @@ func number(row map[string]any, field string) (float64, error) {
 		return 0, fmt.Errorf("%s is %T, want a number", field, raw)
 	}
 	return v, nil
+}
+
+// rowFieldsAre returns a Check that requires the result's list of rows under
+// key to hold exactly as many rows as want, each with its field equal to
+// the value of want at its place: the rows a state scenario's folder gives,
+// in order.
+func rowFieldsAre(key, field string, want ...any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		got := make([]any, len(rows))
+		same := len(rows) == len(want)
+		for i, row := range rows {
+			got[i] = row[field]
+			same = same && reflect.DeepEqual(got[i], want[i])
+		}
+		if !same {
+			return fmt.Errorf("the %s of the result's %s are %v, want %v", field, key, got, want)
+		}
+		return nil
+	}
+}
+
+// resultGives returns a Check that requires the result to have a field of
+// that name, whatever its value, as a time the clock moves.
+func resultGives(field string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		if _, ok := result[field]; !ok {
+			return fmt.Errorf("the result has no %s", field)
+		}
+		return nil
+	}
+}
+
+// listNotEmpty requires the row's list field to hold at least one entry.
+func listNotEmpty(field string) rowRule {
+	return func(row map[string]any) error {
+		list, ok := row[field].([]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want a list", field, row[field])
+		}
+		if len(list) == 0 {
+			return fmt.Errorf("%s is empty", field)
+		}
+		return nil
+	}
 }

@@ -1,0 +1,238 @@
+{
+  "name": "plotted_route",
+  "description": "Reports the route the player plotted in Elite Dangerous's galaxy map: how many jumps are left and how far they go, how many stars ahead a ship can scoop fuel from, and, for each stop, its system, the class and kind of its star, whether a ship can scoop fuel from it, and the length of the jump to it. It reads the route from the game's own NavRoute.json file on this PC, as the game wrote it, and changes nothing; it calls no outside service. It is the route the game plotted, not a route the server plans. The star class of a stop is that of its arrival star, the star the jump to it arrives at; the system's other stars are not listed. A route can be from an earlier session, so the answer says when it was plotted, in plotted_at. Jumps left are counted from the system the player is in. When that system is not on the route, the route was plotted from elsewhere: on_route is false, no jumps left are given, and stops lists the whole route. stops is one page of the stops ahead, limit at a time; stops_total, page and next_page page through them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"limit\": 10}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 25,
+        "description": "Most stops on one page.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of stops, from 0.",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "destination": {
+        "additionalProperties": false,
+        "description": "The route's last stop.",
+        "properties": {
+          "jump_ly": {
+            "description": "The length of the jump to this stop from the one before it, in light years. Absent for the route's first stop.",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "scoopable": {
+            "description": "Whether a ship can scoop fuel from that star. Absent when the server's table does not know the class.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "star_class": {
+            "description": "The class of the star the jump arrives at, as the game writes it, such as K or DA.",
+            "type": "string"
+          },
+          "star_kind": {
+            "description": "The kind of that star, such as k, neutron_star or white_dwarf. Absent when the server's table does not know the class, or it is not a star.",
+            "type": "string"
+          },
+          "system": {
+            "description": "The stop's star system.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "star_class"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "distance_left_ly": {
+        "description": "The sum of the lengths of the jumps left, in light years. Present only when on_route.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "has_route": {
+        "description": "Whether a route is plotted: false when none is, or the player cleared it. Absent when the route is not known.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "jumps_left": {
+        "description": "How many jumps are left from the player's system to the destination. Present only when on_route.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more stops.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "on_route": {
+        "description": "Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0.",
+        "type": "integer"
+      },
+      "plotted_at": {
+        "description": "When the game wrote the route, in UTC, RFC 3339. A route can be from an earlier session.",
+        "type": "string"
+      },
+      "scoopable_stops_left": {
+        "description": "How many of the stops ahead have a star a ship can scoop fuel from: of the stops after the player's system, or of the whole route when the player is not on it.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "stops": {
+        "description": "One page of the stops ahead, in the route's order: the stops after the player's system, or the whole route when the player is not on it. Empty when there is no route.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "jump_ly": {
+              "description": "The length of the jump to this stop from the one before it, in light years. Absent for the route's first stop.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "scoopable": {
+              "description": "Whether a ship can scoop fuel from that star. Absent when the server's table does not know the class.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "star_class": {
+              "description": "The class of the star the jump arrives at, as the game writes it, such as K or DA.",
+              "type": "string"
+            },
+            "star_kind": {
+              "description": "The kind of that star, such as k, neutron_star or white_dwarf. Absent when the server's table does not know the class, or it is not a star.",
+              "type": "string"
+            },
+            "system": {
+              "description": "The stop's star system.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "system",
+            "star_class"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "stops_total": {
+        "description": "How many stops ahead there are, on every page.",
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "stops",
+      "stops_total",
+      "page",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

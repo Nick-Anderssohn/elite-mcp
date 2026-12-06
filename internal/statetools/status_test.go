@@ -277,6 +277,33 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 			}
 		}
 	})
+	t.Run("ship_loadout", onlyListedShipLoadout)
+	t.Run("plotted_route", onlyListedPlottedRoute)
+}
+
+// onlyListed checks an answer against the fields its tool may answer
+// with, and each marker of allowed against the one field it belongs in.
+func onlyListed(t *testing.T, text string, got map[string]any, fields []string, allowed map[string]string) {
+	t.Helper()
+	for path, value := range leaves(got, "") {
+		if !slices.Contains(fields, path) {
+			t.Errorf("answer has %s, which is not a listed field", path)
+		}
+		s, ok := value.(string)
+		if !ok {
+			continue
+		}
+		for marker, want := range allowed {
+			if strings.Contains(s, marker) && path != want {
+				t.Errorf("%s holds %s, which belongs in %s", path, marker, want)
+			}
+		}
+	}
+	for marker := range allowed {
+		if !strings.Contains(text, marker) {
+			t.Errorf("answer does not hold %s: the test no longer reaches every field", marker)
+		}
+	}
 }
 
 // markedView is a view with every part known and every value a marker: a
@@ -362,48 +389,81 @@ func leaves(v any, path string) map[string]any {
 // TestDescriptionRules checks what a state tool's description must say.
 func TestDescriptionRules(t *testing.T) {
 	t.Run("commander_status", func(t *testing.T) {
-		fake := &fakeTracker{view: knownView()}
-		cs, _ := connect(t, fake)
-		d := listedStatusTool(t, cs).Description
-
-		if len(d) >= 4000 {
-			t.Errorf("description is %d characters, want under 4000", len(d))
-		}
-		if !strings.HasPrefix(d, "Reports where the player is in Elite Dangerous") {
-			t.Errorf("description does not start with what the tool does: %q", d)
-		}
-		body, example, ok := strings.Cut(d, "\nExample: ")
-		if !ok {
-			t.Fatalf("description does not end with an example call: %q", d)
-		}
-		if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
-			t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
-		}
-		for _, want := range []string{
+		descriptionRules(t, &fakeTracker{view: knownView()}, commanderStatus,
+			"Reports where the player is in Elite Dangerous",
 			"where the player is", "what they are flying", "how many credits", // what it answers
 			"journal files on this pc", "changes nothing", // what it reads, and that it writes nothing
 			"open can also be a game that crashed",                        // the game's state
 			"credits are as of the last login unless the game is running", // the credits' age
 			"says how old it is", "not_known",                             // the answer's age, and what it could not find
-		} {
-			if !strings.Contains(strings.ToLower(body), want) {
-				t.Errorf("description does not say %q", want)
-			}
-		}
-
-		// One example, a call the tool accepts.
-		if strings.Contains(example, "\nExample: ") {
-			t.Fatalf("description has more than one example: %q", example)
-		}
-		var args map[string]any
-		if err := json.Unmarshal([]byte(example), &args); err != nil {
-			t.Fatalf("the example is not a JSON object: %v: %q", err, example)
-		}
-		mcptest.Answer(t, callWith(t, cs, args))
-		if fake.calls != 1 {
-			t.Errorf("the example asked the tracker %d times, want 1", fake.calls)
-		}
+		)
 	})
+	t.Run("ship_loadout", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{loadout: loadoutView()}, shipLoadout,
+			"Reports what is fitted to the ship the player flies in Elite Dangerous",
+			"english name, class and rating", "the game's code", "engineering", "blueprint", "experimental effect", // the modules
+			"jump range", "power its modules draw", // the figures
+			"journal files on this pc", "changes nothing", "calls no outside service",
+			"the server keeps the loadout itself", "listed in not_known, never guessed", // the loadout held
+			"modules_changed_at", "cosmetic slots are not listed",
+			fmt.Sprintf("name up to %d modules", commander.MaxDetailedModules), // the limit, from commander
+			"says how old it is",
+		)
+	})
+	t.Run("plotted_route", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{route: routeView()}, plottedRoute,
+			"Reports the route the player plotted in Elite Dangerous's galaxy map",
+			"how many jumps are left", "scoop fuel", // what it answers
+			"navroute.json file on this pc", "changes nothing", "calls no outside service", // what it reads
+			"not a route the server plans",                     // whose route it is
+			"star class of a stop is that of its arrival star", // what a star class is
+			"from an earlier session", "plotted_at",            // how old the route can be
+			"plotted from elsewhere", "stops_total, page and next_page",
+			"says how old it is",
+		)
+	})
+}
+
+// descriptionRules checks a state tool's description: under 4000
+// characters, opening with what the tool does, at least four sentences that
+// say each of wants, in lower case, and one example that is a call the tool
+// accepts and answers by asking the tracker once.
+func descriptionRules(t *testing.T, fake *fakeTracker, tool, opening string, wants ...string) {
+	t.Helper()
+	cs, _ := connect(t, fake)
+	d := listedTool(t, cs, tool).Description
+
+	if len(d) >= 4000 {
+		t.Errorf("description is %d characters, want under 4000", len(d))
+	}
+	if !strings.HasPrefix(d, opening) {
+		t.Errorf("description does not start with what the tool does: %q", d)
+	}
+	body, example, ok := strings.Cut(d, "\nExample: ")
+	if !ok {
+		t.Fatalf("description does not end with an example call: %q", d)
+	}
+	if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
+		t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
+	}
+	for _, want := range wants {
+		if !strings.Contains(strings.ToLower(body), want) {
+			t.Errorf("description does not say %q", want)
+		}
+	}
+
+	// One example, a call the tool accepts.
+	if strings.Contains(example, "\nExample: ") {
+		t.Fatalf("description has more than one example: %q", example)
+	}
+	var args map[string]any
+	if err := json.Unmarshal([]byte(example), &args); err != nil {
+		t.Fatalf("the example is not a JSON object: %v: %q", err, example)
+	}
+	mcptest.Answer(t, callTool(t, cs, tool, args))
+	if fake.calls != 1 {
+		t.Errorf("the example asked the tracker %d times, want 1", fake.calls)
+	}
 }
 
 // TestDescriptionNamesWhatLeavesThePC checks that a tool returning a name
@@ -413,6 +473,15 @@ func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 		cs, _ := connect(t, &fakeTracker{view: knownView()})
 		d := strings.ToLower(listedStatusTool(t, cs).Description)
 		for _, want := range []string{"the commander's name", "the ship's name and ident", "which the player chose", "leave the pc"} {
+			if !strings.Contains(d, want) {
+				t.Errorf("description does not say %q", want)
+			}
+		}
+	})
+	t.Run("ship_loadout", func(t *testing.T) {
+		cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
+		d := strings.ToLower(listedTool(t, cs, shipLoadout).Description)
+		for _, want := range []string{"the ship's name and ident", "which the player chose", "leave the pc"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("description does not say %q", want)
 			}
@@ -452,6 +521,9 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 			t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
 		}
 	})
+	t.Run("ship_loadout", largestShipLoadout)
+	t.Run("ship_loadout_detailed", largestShipLoadoutDetailed)
+	t.Run("plotted_route", largestPlottedRoute)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

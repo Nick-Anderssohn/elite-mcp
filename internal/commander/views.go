@@ -5,9 +5,8 @@ import "time"
 // Known says whether a part of a view was found, and when it was not, why.
 //
 // What was not found is never reported as empty: a part whose Known is not
-// KnownYes holds no value, and says which of the three reasons applies. The
-// zero value is none of them, so a part that was never filled in claims
-// nothing.
+// KnownYes holds no value, and says which of the reasons applies. The zero
+// value is none of them, so a part that was never filled in claims nothing.
 type Known int
 
 // Whether a part was found, and the three reasons it may not have been.
@@ -23,6 +22,17 @@ const (
 	// NotWrittenYet is a part the game has not written yet: a login that
 	// is still arriving, or a value only the running game writes.
 	NotWrittenYet
+	// NotKnownSinceAChange is a part of the ship's loadout that a change
+	// since the game's last loadout line leaves unknown, and that the game's
+	// next loadout line states: the engineering of a module bought, the
+	// modified values and the experimental effect of a module retrieved,
+	// whether a module that entered a slot is on and its priority. It is
+	// never guessed.
+	NotKnownSinceAChange
+	// NotInTable is a figure the game does not state and no table of
+	// gamedata holds for the code at hand, such as the capacity of a stock
+	// power plant whose code the table lacks.
+	NotInTable
 )
 
 // String returns the value's name, for logs and test failures.
@@ -36,6 +46,10 @@ func (k Known) String() string {
 		return "not in the look-back"
 	case NotWrittenYet:
 		return "not written yet"
+	case NotKnownSinceAChange:
+		return "not known since a change"
+	case NotInTable:
+		return "not in a table"
 	}
 	return "unknown Known"
 }
@@ -92,6 +106,22 @@ const (
 	// another commander was playing when it was written. Warning.File says
 	// which.
 	WarnSideFileOfAnotherCommander
+	// WarnFiguresOlderThanModules is a loadout whose modules changed after
+	// the game's last loadout line: the ship's figures (jump range, masses,
+	// capacities) are that line's, older than the modules shown.
+	// Loadout.AsOf and Loadout.ModulesChangedAt say from when.
+	WarnFiguresOlderThanModules
+	// WarnPowerDrawStale is a power draw from a ModulesInfo.json written
+	// before a module was bought, sold, swapped, stored, retrieved or
+	// engineered, or the ship was switched: the figure may be out of date.
+	WarnPowerDrawStale
+	// WarnModuleNotInTable is modules, not cosmetic, whose code no table
+	// holds: each is shown by its code alone, and its row says InTable is
+	// false. Warning.Count says how many.
+	WarnModuleNotInTable
+	// WarnRoutePlottedElsewhere is a route the player is not on: it was
+	// plotted from another system, and no jumps left are given.
+	WarnRoutePlottedElsewhere
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -107,6 +137,14 @@ func (k WarningKind) String() string {
 		return "side file not ready"
 	case WarnSideFileOfAnotherCommander:
 		return "side file of another commander"
+	case WarnFiguresOlderThanModules:
+		return "figures older than modules"
+	case WarnPowerDrawStale:
+		return "power draw stale"
+	case WarnModuleNotInTable:
+		return "module not in table"
+	case WarnRoutePlottedElsewhere:
+		return "route plotted elsewhere"
 	}
 	return "unknown warning kind"
 }
@@ -119,13 +157,17 @@ type SideFileKind int
 const (
 	// StatusSideFile is Status.json.
 	StatusSideFile SideFileKind = iota + 1
+	// ModulePowerSideFile is ModulesInfo.json.
+	ModulePowerSideFile
+	// RouteSideFile is NavRoute.json.
+	RouteSideFile
 )
 
 // Warning is one warning, as data: its kind and its figures. It never holds
 // a journal value.
 type Warning struct {
 	Kind  WarningKind
-	Count int          // for WarnLinesDropped and WarnFilesUnreadable
+	Count int          // for WarnLinesDropped, WarnFilesUnreadable and WarnModuleNotInTable
 	File  SideFileKind // for the side-file kinds
 }
 
@@ -227,4 +269,19 @@ type StatusView struct {
 	Ship       ShipIdentity
 	Credits    Credits
 	LegalState LegalState
+}
+
+// LoadoutView answers what is fitted to the ship the player flies, what its
+// modules draw and what its power plant gives.
+type LoadoutView struct {
+	Meta
+	Ship    ShipIdentity
+	Loadout Loadout
+	Power   Power
+}
+
+// RouteView answers the route plotted in the galaxy map.
+type RouteView struct {
+	Meta
+	Route PlottedRoute
 }

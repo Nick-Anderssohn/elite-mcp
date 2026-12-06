@@ -225,14 +225,29 @@ type GameClosed struct{ Stamp }
 type LoginListsArrived struct{ Stamp }
 
 // ShipSeen is a Loadout line: the ship the player is in, as the game
-// describes it at login, on boarding and after a change in the outfitting.
-// The line never gives the type's display name.
+// describes it at login, on boarding and after a change in the outfitting,
+// with its figures and every module fitted. The line never gives the type's
+// display name. The game writes none after an engineering roll.
+//
+// HullValue, ModulesValue, each module's Health and Value, and the
+// ammunition counts are not read.
 type ShipSeen struct {
 	Stamp
 	TypeCode  string      // Ship: the game's code of the ship's type, in lower case
 	ShipID    ShipID      // ShipID
 	ShipName  Opt[string] // ShipName: the name the player gave the ship
 	ShipIdent Opt[string] // ShipIdent: the ident the player gave the ship
+
+	// The ship's figures, as the game worked them out for this loadout.
+	MaxJumpRange  Opt[float64] // MaxJumpRange: light years, with no cargo and fuel for one jump only
+	UnladenMass   Opt[float64] // UnladenMass: tonnes
+	CargoCapacity Opt[int]     // CargoCapacity: tonnes
+	FuelMain      Opt[float64] // FuelCapacity.Main: tonnes
+	FuelReserve   Opt[float64] // FuelCapacity.Reserve: tonnes
+
+	// Modules is every slot the line lists, cosmetic ones among them, in
+	// the line's order.
+	Modules Opt[[]FittedModule]
 }
 
 // ShipSwitched is a ShipyardSwap or a ShipyardNew line: the player took

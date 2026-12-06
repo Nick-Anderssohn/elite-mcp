@@ -6,5 +6,7 @@
   "find_stars",
   "find_stations",
   "find_systems",
+  "plotted_route",
+  "ship_loadout",
   "system_distance"
 ]

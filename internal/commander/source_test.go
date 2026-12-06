@@ -35,6 +35,13 @@ func TestEveryEventCarriesItsTime(t *testing.T) {
 		commander.ShipSeen{Stamp: s},
 		commander.ShipSwitched{Stamp: s},
 		commander.ShipRenamed{Stamp: s},
+		commander.ModuleEngineered{Stamp: s},
+		commander.ModuleBought{Stamp: s},
+		commander.ModuleSold{Stamp: s},
+		commander.ModulesSwapped{Stamp: s},
+		commander.ModuleStored{Stamp: s},
+		commander.ModulesStored{Stamp: s},
+		commander.ModuleRetrieved{Stamp: s},
 	}
 	for _, e := range events {
 		if !e.When().Equal(at) {

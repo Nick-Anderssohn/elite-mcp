@@ -218,12 +218,72 @@ func TestChecks(t *testing.T) {
 		"not_known": []any{}, "warnings": []any{},
 	}
 
+	// The answers from the stored journal folder loadout, as SL1 to SL4
+	// ask it, and from the folder route, as PR1 does.
+	drive := map[string]any{
+		"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "blueprint": "FSD_LongRange", "grade": 5.0,
+		"grade_progress_percent": 20.0, "experimental_effect": "Mass Manager", "experimental_effect_code": "special_fsd_heavy",
+		"modified_values": []any{map[string]any{"label": "Mass", "value": 26.0}},
+	}
+	sl1 := map[string]any{"modules": []any{drive}}
+	plain := func(slot string) map[string]any { return map[string]any{"slot": slot, "code": "int_made_up"} }
+	sl2 := map[string]any{"modules": []any{plain("PowerPlant"), plain("LifeSupport"), plain("FuelTank")}}
+	power := map[string]any{"capacity_mw": 15.3, "capacity_source": "table", "draw_mw": 9.75, "draw_retracted_mw": 9.0, "draw_is_stale": false}
+	sl3 := map[string]any{"power": power}
+	sl4 := map[string]any{"max_jump_range_ly": 38.75, "modules_changed_at": "2026-12-03T19:10:00Z", "loadout_as_of": "2026-12-03T19:00:16Z"}
+	stop := func(system string, scoopable bool) map[string]any {
+		return map[string]any{"system": system, "star_class": "M", "scoopable": scoopable}
+	}
+	pr1 := map[string]any{
+		"has_route": true, "on_route": true, "jumps_left": 3.0, "scoopable_stops_left": 1.0,
+		"stops": []any{stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", false)},
+	}
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"SL1", "right", sl1, true},
+		{"SL1", "grade_4", map[string]any{"modules": []any{row(drive, map[string]any{"grade": 4.0})}}, false},
+		{"SL1", "progress_as_a_fraction", map[string]any{"modules": []any{row(drive, map[string]any{"grade_progress_percent": 0.2})}}, false},
+		{"SL1", "other_blueprint", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint": "FSD_FastBoot"})}}, false},
+		{"SL1", "effect_lost", map[string]any{"modules": []any{row(drive, map[string]any{"experimental_effect": nil})}}, false},
+		{"SL1", "no_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": nil})}}, false},
+		{"SL1", "empty_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": []any{}})}}, false},
+		{"SL1", "two_rows", map[string]any{"modules": []any{drive, drive}}, false},
+		{"SL1", "other_slot", map[string]any{"modules": []any{row(drive, map[string]any{"slot": "Slot01_Size6"})}}, false},
+		{"SL1", "no_modules", map[string]any{}, false},
+
+		{"SL2", "right", sl2, true},
+		{"SL2", "one_missing", map[string]any{"modules": []any{plain("PowerPlant"), plain("FuelTank")}}, false},
+		{"SL2", "one_more", map[string]any{"modules": []any{plain("PowerPlant"), plain("LifeSupport"), plain("FuelTank"), plain("Radar")}}, false},
+		{"SL2", "with_a_blueprint", map[string]any{"modules": []any{plain("PowerPlant"), row(plain("LifeSupport"), map[string]any{"blueprint": "Misc_LightWeight"}), plain("FuelTank")}}, false},
+		{"SL2", "other_order", map[string]any{"modules": []any{plain("LifeSupport"), plain("PowerPlant"), plain("FuelTank")}}, false},
+
+		{"SL3", "right", sl3, true},
+		{"SL3", "engineered_capacity", map[string]any{"power": row(power, map[string]any{"capacity_source": "engineering"})}, false},
+		{"SL3", "other_capacity", map[string]any{"power": row(power, map[string]any{"capacity_mw": 20.4})}, false},
+		{"SL3", "draw_without_hardpoints", map[string]any{"power": row(power, map[string]any{"draw_mw": 9.0})}, false},
+		{"SL3", "stale", map[string]any{"power": row(power, map[string]any{"draw_is_stale": true})}, false},
+		{"SL3", "no_draw", map[string]any{"power": row(power, map[string]any{"draw_mw": nil})}, false},
+		{"SL3", "no_power", map[string]any{}, false},
+
+		{"SL4", "right", sl4, true},
+		{"SL4", "other_range", row(sl4, map[string]any{"max_jump_range_ly": 40.0}), false},
+		{"SL4", "no_range", row(sl4, map[string]any{"max_jump_range_ly": nil}), false},
+		{"SL4", "no_change_said", row(sl4, map[string]any{"modules_changed_at": nil}), false},
+
+		{"PR1", "right", pr1, true},
+		{"PR1", "no_route", row(pr1, map[string]any{"has_route": false}), false},
+		{"PR1", "off_the_route", row(pr1, map[string]any{"on_route": false}), false},
+		{"PR1", "jumps_counted_from_the_start", row(pr1, map[string]any{"jumps_left": 4.0}), false},
+		{"PR1", "neutron_star_scoopable", row(pr1, map[string]any{"scoopable_stops_left": 2.0}), false},
+		{"PR1", "whole_route", row(pr1, map[string]any{"stops": []any{stop("Orange Example", true), stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", false)}}), false},
+		{"PR1", "stops_out_of_order", row(pr1, map[string]any{"stops": []any{stop("Neutron Example", false), stop("Red Example", true), stop("Dwarf Example", false)}}), false},
+		{"PR1", "white_dwarf_scoopable", row(pr1, map[string]any{"stops": []any{stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", true)}}), false},
+
 		{"S1", "right", result(s1, row(s1, map[string]any{"distance_ly": 2.0})), true},
 		{"S1", "empty", result(), true},
 		{"S1", "no_stations_list", map[string]any{}, false},

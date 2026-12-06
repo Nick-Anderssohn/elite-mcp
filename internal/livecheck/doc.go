@@ -1,22 +1,32 @@
 // Package livecheck holds the checks that need what the default test run
-// does not touch: the real journal folder of the PC the tests run on, and,
-// from later cycles, the network.
+// does not touch: the real journal folder of the PC the tests run on, and
+// the network.
 //
 // Everything lives in its test files, as in archtest, and nothing imports
 // it. A test that reads the real journal folder runs only with the test flag
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplayLoadout$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 //
 // TestLiveTracker asks the Tracker for the player's status over the real
-// folder. TestLiveVessels and TestLivePlace are live comparisons: each is a
-// function over a journal folder, which the flagged test hands the real
-// folder, and which a test named for it with Logic at the end hands folders
-// built by hand, one matching and one with each thing it looks at planted
-// wrong, without a flag. A comparison that looks at nothing cannot pass its
-// Logic test.
+// folder. TestLiveSymbols checks that every module code, stock power plant
+// and star class the real journals write is in gamedata's table for it; its
+// check is a function over a journal folder, with a Logic test of its own.
+// TestReplayLoadout is the loadout replay: it replays every journal file
+// through commander.State, one event at a time, and compares each loadout
+// line the game wrote with the loadout the State held for that ship just
+// before it, slot by slot, leaving out only what the State holds as not
+// known since a change, the cosmetic slots, and each ship's first line.
+// TestLiveVessels and TestLivePlace are live comparisons too. Each of the
+// three is a function over a journal folder, which the flagged test hands
+// the real folder, and which a test named for it with Logic at the end hands
+// folders built by hand, one matching and one with each thing it looks at
+// planted wrong, without a flag. A comparison that looks at nothing cannot
+// pass its Logic test.
 //
 // The journals are private. A test here prints counts and nothing else: no
 // name, no line and no value from a journal, in a log line or in a failure.
@@ -29,6 +39,12 @@
 // The owner may be playing while a test runs, so the folder can grow under
 // it. A test takes one reading of the folder and checks that reading against
 // itself.
+//
+// TestCrossCheck compares gamedata's tables with public sources the project
+// may read but not copy, fetched into memory and never written: one subtest
+// for each table that has such a source. It reads no journal. Its
+// comparisons are functions over the fetched bytes, and TestCrossCheckLogic
+// hands them sources built by hand, without the network.
 //
 // TestGuard is the privacy guard. It reads the personal values from the raw
 // lines of the real journals by their keys, and searches every file of the

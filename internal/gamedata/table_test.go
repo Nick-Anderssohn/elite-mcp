@@ -1,0 +1,385 @@
+package gamedata
+
+import (
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+// buildsAtStart is how often each table had been built when the tests
+// started: after the package was initialised, before any test ran.
+var buildsAtStart map[string]int
+
+func TestMain(m *testing.M) {
+	buildsAtStart = map[string]int{
+		"modules":      modules.builds,
+		"power_plants": powerPlants.builds,
+		"star_classes": starClasses.builds,
+		"manifest":     theManifest.builds,
+	}
+	os.Exit(m.Run())
+}
+
+// TestNothingLoadsBeforeFirstUse checks that initialising the package reads
+// no table: every table and the manifest were still unbuilt when the tests
+// started. And that a lazy value is not built by being made.
+func TestNothingLoadsBeforeFirstUse(t *testing.T) {
+	for name, n := range buildsAtStart {
+		if n != 0 {
+			t.Errorf("table %s was built %d times before any test ran, want 0", name, n)
+		}
+	}
+	calls := 0
+	l := newLazy(func() (*moduleIndex, error) { calls++; return loadModules(dataFiles) })
+	if calls != 0 || l.builds != 0 {
+		t.Fatalf("making a lazy table built it: calls=%d builds=%d", calls, l.builds)
+	}
+	if _, ok := l.get().byCode("int_hyperdrive_size5_class5"); !ok {
+		t.Fatal("the fresh module table does not know int_hyperdrive_size5_class5")
+	}
+	if calls != 1 || l.builds != 1 {
+		t.Errorf("after the first use: calls=%d builds=%d, want 1 and 1", calls, l.builds)
+	}
+}
+
+// TestTablesLoadOnce checks that each table is built once, however often it
+// is used.
+func TestTablesLoadOnce(t *testing.T) {
+	for range 3 {
+		ModuleByCode("int_powerplant_size2_class1")
+		FindModule("pulse laser")
+		StockPowerCapacity("int_powerplant_size2_class1")
+		StockPowerPlantCodes()
+		StarClassOf("K")
+		StarClasses()
+		AcceptedDifferences("modules")
+	}
+	for name, builds := range map[string]int{
+		"modules":      modules.builds,
+		"power_plants": powerPlants.builds,
+		"star_classes": starClasses.builds,
+		"manifest":     theManifest.builds,
+	} {
+		if builds != 1 {
+			t.Errorf("table %s was built %d times, want 1", name, builds)
+		}
+	}
+
+	calls := 0
+	l := newLazy(func() (int, error) { calls++; return 7, nil })
+	for range 5 {
+		if got := l.get(); got != 7 {
+			t.Fatalf("get() = %d, want 7", got)
+		}
+	}
+	if calls != 1 {
+		t.Errorf("build ran %d times, want 1", calls)
+	}
+}
+
+// TestBrokenTableFailsOnFirstUse checks that a table that cannot be read
+// stops the program at its first use, with the table's problem, rather than
+// answering from an empty table.
+func TestBrokenTableFailsOnFirstUse(t *testing.T) {
+	l := newLazy(func() (int, error) { return 0, os.ErrNotExist })
+	defer func() {
+		r := recover()
+		if s, _ := r.(string); !strings.Contains(s, "gamedata:") {
+			t.Errorf("recovered %v, want a gamedata panic", r)
+		}
+	}()
+	l.get()
+	t.Error("get on a broken table did not panic")
+}
+
+// TestTableIntegrity checks each table against its rules and its manifest
+// entry: every key is in normal form and used once; every required column is
+// filled; every reference to another table resolves; and the manifest has an
+// entry for the table that names every column.
+func TestTableIntegrity(t *testing.T) {
+	man, err := readManifest(dataFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := map[string]func(t *testing.T, rows []row){
+		"modules":      checkModuleRows,
+		"power_plants": checkPowerPlantRows,
+		"star_classes": checkStarClassRows,
+	}
+	if len(checks) != len(tableDefs) {
+		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
+	}
+	for _, d := range tableDefs {
+		t.Run(d.name, func(t *testing.T) {
+			rows, err := readTable(dataFiles, d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) == 0 {
+				t.Fatal("the table has no rows")
+			}
+			if !slices.Contains(d.columnNames(), d.key) {
+				t.Fatalf("the key column %q is not a column", d.key)
+			}
+			seen := map[string]int{}
+			for _, r := range rows {
+				for _, c := range d.columns {
+					if c.required && r.fields[c.name] == "" {
+						t.Errorf("line %d: required column %s is empty", r.line, c.name)
+					}
+				}
+				key := r.fields[d.key]
+				if key != Normalize(key) || key != strings.TrimSpace(key) {
+					t.Errorf("line %d: key %q is not in normal form", r.line, key)
+				}
+				if first, dup := seen[key]; dup {
+					t.Errorf("line %d: key %q is used on line %d too", r.line, key, first)
+				}
+				seen[key] = r.line
+			}
+
+			entry, ok := man.Tables[d.name]
+			if !ok {
+				t.Fatalf("the manifest has no entry for table %s", d.name)
+			}
+			if entry.File != d.file {
+				t.Errorf("the manifest names file %q, want %q", entry.File, d.file)
+			}
+			var named []string
+			for c := range entry.Columns {
+				named = append(named, c)
+			}
+			want := d.columnNames()
+			slices.Sort(named)
+			slices.Sort(want)
+			if !slices.Equal(named, want) {
+				t.Errorf("the manifest names columns %q, want %q", named, want)
+			}
+			for c, mc := range entry.Columns {
+				if (mc.Source == "") == !mc.WrittenByHand {
+					t.Errorf("column %s: want exactly one of a source and written_by_hand", c)
+				}
+				if mc.WrittenByHand && len(mc.AgreeingSources) < 2 {
+					t.Errorf("column %s is written by hand from %d agreeing sources, want at least 2", c, len(mc.AgreeingSources))
+				}
+				for _, s := range mc.AgreeingSources {
+					if _, ok := man.Sources[s]; !ok {
+						t.Errorf("column %s names source %q, which the manifest does not list", c, s)
+					}
+				}
+			}
+			for _, u := range entry.UnsureRows {
+				if _, ok := seen[u.Key]; !ok || u.Reason == "" {
+					t.Errorf("unsure row %q: want a key of the table and a reason", u.Key)
+				}
+			}
+			for _, k := range entry.HandWrittenRows {
+				if _, ok := seen[k]; !ok {
+					t.Errorf("hand-written row %q is not a key of the table", k)
+				}
+			}
+			for _, a := range entry.AcceptedDifferences {
+				if _, ok := man.Sources[a.Source]; !ok || a.Code != Normalize(a.Code) || a.Field == "" || a.Reason == "" {
+					t.Errorf("accepted difference %+v: want a listed source, a code in normal form, a field and a reason", a)
+				}
+			}
+			checks[d.name](t, rows)
+		})
+	}
+}
+
+// checkModuleRows checks what is particular to the module table: every
+// group is one of the closed list and every group has a row; every letters
+// field reads; and no code can find two rows, because rows of one base stem
+// that keep as many parts differ in a part of the same kind.
+func checkModuleRows(t *testing.T, rows []row) {
+	used := map[ModuleGroup]bool{}
+	var parsed []parsedCode
+	for _, r := range rows {
+		g := ModuleGroup(r.fields["group"])
+		if !g.Valid() {
+			t.Errorf("line %d: group %q is not a module group", r.line, g)
+		}
+		used[g] = true
+		if _, err := parseLetters(r.fields["letters"]); err != nil {
+			t.Errorf("line %d: %v", r.line, err)
+		}
+		parsed = append(parsed, parseCode(r.fields["stem"]))
+	}
+	for _, g := range ModuleGroups() {
+		if !used[g] {
+			t.Errorf("group %s has no module", g)
+		}
+	}
+	for i, a := range parsed {
+		for j := i + 1; j < len(parsed); j++ {
+			b := parsed[j]
+			if a.base == b.base && len(a.parts) == len(b.parts) && !partsConflict(a.parts, b.parts) {
+				t.Errorf("rows %q and %q could both match one code", rows[i].fields["stem"], rows[j].fields["stem"])
+			}
+		}
+	}
+	names := map[string]bool{}
+	for _, g := range ModuleGroups() {
+		if names[g.Name()] || g != ModuleGroup(Normalize(string(g))) {
+			t.Errorf("group %s: its key is not in normal form or its name %q is used twice", g, g.Name())
+		}
+		names[g.Name()] = true
+	}
+}
+
+// partsConflict reports whether a and b each hold a part of one kind with
+// different values, so that no code has both.
+func partsConflict(a, b []string) bool {
+	for _, x := range a {
+		kx, vx, _ := strings.Cut(x, ":")
+		for _, y := range b {
+			ky, vy, _ := strings.Cut(y, ":")
+			if kx == ky && vx != vy {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// checkPowerPlantRows checks what is particular to the power plant table:
+// 42 rows; every code and alias is a power plant in the module table; an
+// alias is in normal form and is no row's code.
+func checkPowerPlantRows(t *testing.T, rows []row) {
+	if len(rows) != 42 {
+		t.Errorf("%d rows, want 42", len(rows))
+	}
+	codes := map[string]bool{}
+	for _, r := range rows {
+		codes[r.fields["code"]] = true
+	}
+	for _, r := range rows {
+		for _, code := range []string{r.fields["code"], r.fields["alias"]} {
+			if code == "" {
+				continue
+			}
+			m, ok := ModuleByCode(code)
+			if !ok || m.Group != "power_plant" {
+				t.Errorf("line %d: %q is not a power plant in the module table", r.line, code)
+			}
+		}
+		if a := r.fields["alias"]; a != "" && (a != Normalize(a) || codes[a]) {
+			t.Errorf("line %d: alias %q is not in normal form, or is a row's code", r.line, a)
+		}
+	}
+}
+
+// checkStarClassRows checks what is particular to the star class table: a
+// star has a kind and a code that is not a star has none and cannot be
+// scooped. That each kind is one of search's is checked in app.
+func checkStarClassRows(t *testing.T, rows []row) {
+	for _, r := range rows {
+		star, kind, scoop := r.fields["star"], r.fields["kind"], r.fields["scoopable"]
+		if (star == "yes") != (kind != "") || (star == "no" && scoop != "no") {
+			t.Errorf("line %d: star=%q kind=%q scoopable=%q", r.line, star, kind, scoop)
+		}
+	}
+}
+
+// TestManifestNamesOnlyAllowedSourcesForCopies checks that every copied
+// column comes from EDDI, EliteDangerousCore or EDEngineer under their
+// licences, with the repository and the commit read; and that every other
+// source is used only to check.
+func TestManifestNamesOnlyAllowedSourcesForCopies(t *testing.T) {
+	man, err := readManifest(dataFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := map[string]string{"eddi": "Apache-2.0", "elitedangerouscore": "Apache-2.0", "edengineer": "MIT"}
+	for id, s := range man.Sources {
+		switch s.Use {
+		case "copy":
+			if allowed[id] == "" || s.Licence != allowed[id] {
+				t.Errorf("source %s (%s) is marked for copying, but only EDDI, EliteDangerousCore and EDEngineer may be copied", id, s.Licence)
+			}
+			if s.Repository == "" || len(s.Commit) < 7 {
+				t.Errorf("source %s: a source that is copied names its repository and commit", id)
+			}
+		case "check":
+		default:
+			t.Errorf("source %s: use %q, want copy or check", id, s.Use)
+		}
+	}
+	for table, e := range man.Tables {
+		for c, mc := range e.Columns {
+			if mc.Source == "" {
+				continue
+			}
+			if s, ok := man.Sources[mc.Source]; !ok || s.Use != "copy" {
+				t.Errorf("table %s, column %s: copied from %q, which is not a source that may be copied", table, c, mc.Source)
+			}
+			if mc.Path == "" {
+				t.Errorf("table %s, column %s: a copied column names the path it was copied from", table, c)
+			}
+		}
+	}
+}
+
+// TestLoadersRejectBadFiles checks that each loader refuses a broken file
+// with an error that names the problem.
+func TestLoadersRejectBadFiles(t *testing.T) {
+	file := func(name, body string) fstest.MapFS {
+		return fstest.MapFS{"data/" + name: {Data: []byte(body)}}
+	}
+	modHead := "stem\tname\tgroup\tletters\n"
+	ppHead := "code\tcapacity_mw\talias\n"
+	starHead := "code\tstar\tkind\tscoopable\n"
+	load := map[string]func(fstest.MapFS) error{
+		"modules":      func(f fstest.MapFS) error { _, err := loadModules(f); return err },
+		"power_plants": func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
+		"star_classes": func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
+		"manifest":     func(f fstest.MapFS) error { _, err := readManifest(f); return err },
+	}
+	for _, tc := range []struct {
+		name, table string
+		fs          fstest.MapFS
+		want        string
+	}{
+		{"missing_file", "modules", fstest.MapFS{}, "modules"},
+		{"no_header", "modules", file("modules.tsv", "# only a comment\n"), "no header"},
+		{"wrong_header", "modules", file("modules.tsv", "stem\tname\n"), "header"},
+		{"wrong_field_count", "modules", file("modules.tsv", modHead+"a\tb\n"), "fields"},
+		{"empty_required", "modules", file("modules.tsv", modHead+"a\t\tcannon\t\n"), "empty"},
+		{"bad_letters", "modules", file("modules.tsv", modHead+"a\tA\tcannon\t1=Z\n"), "letters"},
+		{"twice_letters", "modules", file("modules.tsv", modHead+"a\tA\tcannon\t1=H 1=G\n"), "twice"},
+		{"bad_capacity", "power_plants", file("power_plants.tsv", ppHead+"a\tmany\t\n"), "positive"},
+		{"twice_code", "power_plants", file("power_plants.tsv", ppHead+"a\t1\t\na\t2\t\n"), "twice"},
+		{"missing_pp_file", "power_plants", fstest.MapFS{}, "power_plants"},
+		{"bad_star", "star_classes", file("star_classes.tsv", starHead+"k\tmaybe\tk\tyes\n"), "yes or no"},
+		{"bad_scoopable", "star_classes", file("star_classes.tsv", starHead+"k\tyes\tk\tmaybe\n"), "yes or no"},
+		{"star_without_kind", "star_classes", file("star_classes.tsv", starHead+"k\tyes\t\tyes\n"), "kind"},
+		{"twice_star", "star_classes", file("star_classes.tsv", starHead+"k\tyes\tk\tyes\nk\tyes\tk\tyes\n"), "twice"},
+		{"missing_star_file", "star_classes", fstest.MapFS{}, "star_classes"},
+		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
+		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := load[tc.table](tc.fs)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want one that mentions %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestFindLoose checks the one helper every table's typed lookup uses.
+func TestFindLoose(t *testing.T) {
+	type entry struct{ id, name string }
+	entries := []entry{{"a", "Pulse Laser"}, {"b", "Beam Laser"}}
+	name := func(e entry) string { return e.name }
+	if got, ok, _ := findLoose("beam-laser", entries, name); !ok || got.id != "b" {
+		t.Errorf("findLoose(beam-laser) = %v, %v, want b", got, ok)
+	}
+	got, ok, sugg := findLoose("pulse lazer", entries, name)
+	if ok || got != (entry{}) || !slices.Contains(sugg, "Pulse Laser") {
+		t.Errorf("findLoose(pulse lazer) = %v, %v, %q, want no match and Pulse Laser suggested", got, ok, sugg)
+	}
+}

@@ -1,0 +1,247 @@
+package gamedata
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestModuleByCode checks the module table and the rules on codes of each
+// shape, in the forms the journal writes them.
+func TestModuleByCode(t *testing.T) {
+	type want struct {
+		name   string
+		group  ModuleGroup
+		class  int // -1 when the code does not tell it
+		rating string
+		mount  Mount
+		size   HardpointSize
+	}
+	for _, tc := range []struct {
+		name  string
+		codes map[string]want
+	}{
+		{"core_internal", map[string]want{
+			"Int_Hyperdrive_Size5_Class5":            {"Frame Shift Drive", "frame_shift_drive", 5, "A", "", ""},
+			"int_hyperdrive_overcharge_size6_class3": {"Frame Shift Drive with Supercruise Overcharge", "frame_shift_drive", 6, "C", "", ""},
+			"$int_powerplant_size2_class1_name;":     {"Power Plant", "power_plant", 2, "E", "", ""},
+			"Int_PowerPlant_Size2_Class1_free":       {"Power Plant", "power_plant", 2, "E", "", ""},
+			"Int_Engine_Size3_Class5_Fast":           {"Enhanced Performance Thrusters", "thrusters", 3, "A", "", ""},
+			"int_sensors_size4_class2":               {"Sensors", "sensors", 4, "D", "", ""},
+		}},
+		{"optional_internal", map[string]want{
+			"Int_FuelScoop_Size6_Class5":               {"Fuel Scoop", "fuel_scoop", 6, "A", "", ""},
+			"Int_ShieldGenerator_Size5_Class3_Fast":    {"Bi-Weave Shield Generator", "shield_generator", 5, "C", "", ""},
+			"Int_PassengerCabin_Size6_Class3":          {"First Class Passenger Cabin", "passenger_cabin", 6, "C", "", ""},
+			"Int_PassengerCabin_Size4_Class1":          {"Economy Class Passenger Cabin", "passenger_cabin", 4, "E", "", ""},
+			"Int_DroneControl_Collection_Size1_Class5": {"Collector Limpet Controller", "collector_limpet_controller", 1, "A", "", ""},
+		}},
+		{"own_class_letters", map[string]want{
+			"Int_BuggyBay_Size2_Class1":                {"Planetary Vehicle Hangar", "planetary_vehicle_hangar", 2, "H", "", ""},
+			"Int_BuggyBay_Size6_Class2":                {"Planetary Vehicle Hangar", "planetary_vehicle_hangar", 6, "G", "", ""},
+			"Int_FighterBay_Size5_Class1":              {"Vessel Hangar", "vessel_hangar", 5, "D", "", ""},
+			"Int_mkii_passengercabin_size4_class2":     {"Mark II Business Class Passenger Cabin", "passenger_cabin", 4, "C", "", ""},
+			"Int_CorrosionProofCargoRack_Size1_Class2": {"Corrosion Resistant Cargo Rack", "cargo_rack", 1, "F", "", ""},
+		}},
+		{"hardpoint_with_mount_and_size", map[string]want{
+			"Hpt_PulseLaser_Gimbal_Medium":   {"Pulse Laser", "pulse_laser", 2, "", MountGimballed, SizeMedium},
+			"hpt_beamlaser_turret_large":     {"Beam Laser", "beam_laser", 3, "", MountTurreted, SizeLarge},
+			"Hpt_Railgun_Fixed_Medium_Burst": {"Imperial Hammer", "rail_gun", 2, "", MountFixed, SizeMedium},
+			"Hpt_MultiCannon_Fixed_Huge":     {"Multi-Cannon", "multi_cannon", 4, "", MountFixed, SizeHuge},
+			"Hpt_ATMultiCannon_Fixed_Large":  {"Anti-Xeno Multi-Cannon", "ax_multi_cannon", 3, "", MountFixed, SizeLarge},
+			"Hpt_ATMultiCannon_Gimbal_Large": {"Enhanced Anti-Xeno Multi-Cannon", "ax_multi_cannon", 3, "", MountGimballed, SizeLarge},
+			"Hpt_PulseLaser_Fixed_Small":     {"Pulse Laser", "pulse_laser", 1, "", MountFixed, SizeSmall},
+		}},
+		{"utility", map[string]want{
+			"Hpt_HeatSinkLauncher_Turret_Tiny":   {"Heat Sink Launcher", "heat_sink_launcher", 0, "", "", SizeTiny},
+			"Hpt_PlasmaPointDefence_Turret_Tiny": {"Point Defence", "point_defence", 0, "", "", SizeTiny},
+			"Hpt_ShieldBooster_Size0_Class5":     {"Shield Booster", "shield_booster", 0, "A", "", ""},
+			"Hpt_CargoScanner_Size0_Class3":      {"Manifest Scanner", "manifest_scanner", 0, "C", "", ""},
+		}},
+		{"hull_armour", map[string]want{
+			"Python_Armour_Grade3":                {"Military Grade Composite", "armour", 1, "", "", ""},
+			"Federation_Dropship_Armour_Reactive": {"Reactive Surface Composite", "armour", 1, "", "", ""},
+			"SideWinder_Armour_Grade1":            {"Lightweight Alloy", "armour", 1, "", "", ""},
+			"anacondamkii_armour_grade1":          {"Ablative Lightweight Alloy", "armour", 1, "", "", ""},
+			"anacondamkii_armour_grade1_default":  {"Lightweight Alloy", "armour", 1, "", "", ""},
+		}},
+		{"no_rating_in_the_code", map[string]want{
+			"Int_DockingComputer_Advanced":       {"Advanced Docking Computer", "docking_computer", -1, "", "", ""},
+			"Int_GuardianFSDBooster_Size5":       {"Guardian FSD Booster", "guardian_fsd_booster", 5, "", "", ""},
+			"Int_SupercruiseAssist":              {"Supercruise Assist", "supercruise_assist", -1, "", "", ""},
+			"Hpt_BeamLaser_Fixed_Empire_Fighter": {"Beam Laser", "beam_laser", -1, "", "", ""},
+			"python_cockpit":                     {"Cockpit Canopy", "cockpit", -1, "", "", ""},
+			"ModularCargoBayDoor":                {"Cargo Hatch", "cargo_hatch", -1, "", "", ""},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for code, w := range tc.codes {
+				m, ok := ModuleByCode(code)
+				if !ok {
+					t.Errorf("ModuleByCode(%q) is not found", code)
+					continue
+				}
+				if m.Code != Normalize(code) || m.Name != w.name || m.Group != w.group {
+					t.Errorf("ModuleByCode(%q) = %q %q in %q, want %q %q in %q", code, m.Code, m.Name, m.Group, Normalize(code), w.name, w.group)
+				}
+				class := -1
+				if m.HasClass {
+					class = m.Class
+				}
+				if class != w.class || m.Rating != w.rating || m.Mount != w.mount || m.Size != w.size {
+					t.Errorf("ModuleByCode(%q): class %d rating %q mount %q size %q, want %d %q %q %q",
+						code, class, m.Rating, m.Mount, m.Size, w.class, w.rating, w.mount, w.size)
+				}
+			}
+		})
+	}
+	t.Run("unknown_code", func(t *testing.T) {
+		for _, code := range []string{"Int_MadeUpModule_Size3_Class2", "", "$;", "hpt_", "made_up_armour_", "_armour_grade1"} {
+			m, ok := ModuleByCode(code)
+			if ok {
+				t.Errorf("ModuleByCode(%q) = %+v, want not found", code, m)
+			}
+			if m != (Module{Code: Normalize(code)}) {
+				t.Errorf("ModuleByCode(%q) = %+v, want only the code in normal form", code, m)
+			}
+		}
+	})
+}
+
+// TestOwnLettersAreFewAndNeeded checks the rows that carry their own letters:
+// each letter is one the standard rule would not give.
+func TestOwnLettersAreFewAndNeeded(t *testing.T) {
+	letters := moduleLetters()
+	if len(letters) == 0 {
+		t.Fatal("no row carries its own letters, but some kinds need them")
+	}
+	for stem, ls := range letters {
+		for n, l := range ls {
+			if standardRating[n] == l {
+				t.Errorf("row %s: class %d's letter %s is what the rule gives already", stem, n, l)
+			}
+		}
+	}
+	if !slices.Contains(moduleStems(), "int_buggybay") {
+		t.Error("the table has no row int_buggybay")
+	}
+}
+
+// TestFindModule checks the loose lookup of a typed module name.
+func TestFindModule(t *testing.T) {
+	t.Run("exact", func(t *testing.T) {
+		for _, name := range []string{"Frame Shift Drive", "Pulse Laser", "Bi-Weave Shield Generator"} {
+			if got, ok, _ := FindModule(name); !ok || got != name {
+				t.Errorf("FindModule(%q) = %q, %v, want itself", name, got, ok)
+			}
+		}
+	})
+	t.Run("loose", func(t *testing.T) {
+		for typed, want := range map[string]string{
+			"frame shift drive":             "Frame Shift Drive",
+			"FRAMESHIFTDRIVE":               "Frame Shift Drive",
+			"bi weave shield generator":     "Bi-Weave Shield Generator",
+			" auto field maintenance unit ": "Auto Field-Maintenance Unit",
+		} {
+			if got, ok, _ := FindModule(typed); !ok || got != want {
+				t.Errorf("FindModule(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
+	t.Run("unknown_gets_suggestions", func(t *testing.T) {
+		got, ok, sugg := FindModule("pulse lazer")
+		if ok || got != "" {
+			t.Errorf("FindModule(pulse lazer) = %q, %v, want no match", got, ok)
+		}
+		if !slices.Contains(sugg, "Pulse Laser") {
+			t.Errorf("FindModule(pulse lazer) suggests %q, want Pulse Laser among them", sugg)
+		}
+		if _, ok, sugg := FindModule("!!!"); ok || len(sugg) != 0 {
+			t.Errorf("FindModule(!!!) = %v, %q, want no match and no suggestion", ok, sugg)
+		}
+	})
+}
+
+// TestFindModuleGroup checks the loose lookup of a typed group name.
+func TestFindModuleGroup(t *testing.T) {
+	t.Run("exact", func(t *testing.T) {
+		for name, want := range map[string]ModuleGroup{
+			"Frame Shift Drive": "frame_shift_drive",
+			"Multi-Cannon":      "multi_cannon",
+			"Pulse Laser":       "pulse_laser",
+		} {
+			if got, ok, _ := FindModuleGroup(name); !ok || got != want {
+				t.Errorf("FindModuleGroup(%q) = %q, %v, want %q", name, got, ok, want)
+			}
+		}
+	})
+	t.Run("loose", func(t *testing.T) {
+		for typed, want := range map[string]ModuleGroup{
+			"multi cannon":      "multi_cannon",
+			"frame_shift_drive": "frame_shift_drive",
+			"SHIELD GENERATOR":  "shield_generator",
+		} {
+			if got, ok, _ := FindModuleGroup(typed); !ok || got != want {
+				t.Errorf("FindModuleGroup(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
+	t.Run("unknown_gets_suggestions", func(t *testing.T) {
+		got, ok, sugg := FindModuleGroup("multi canon")
+		if ok || got != "" {
+			t.Errorf("FindModuleGroup(multi canon) = %q, %v, want no match", got, ok)
+		}
+		if !slices.Contains(sugg, "Multi-Cannon") {
+			t.Errorf("FindModuleGroup(multi canon) suggests %q, want Multi-Cannon among them", sugg)
+		}
+	})
+	if ModuleGroup("not_a_group").Valid() || ModuleGroup("not_a_group").Name() != "" {
+		t.Error("an unknown group is valid or has a name")
+	}
+}
+
+// FuzzModuleByCode checks that no code makes the lookup panic, and that what
+// it returns is whole: the same for every form of a code, a name and a valid
+// group when found, and only values the rules can give.
+func FuzzModuleByCode(f *testing.F) {
+	for _, seed := range []string{
+		"", "_", "__", "$;", "hpt", "hpt_", "hpt__fixed", "int_", "_armour_", "x_armour_", "armour_",
+		"_cockpit", "cockpit", "modularcargobaydoorfdl", "Int_Hyperdrive_Size5_Class5",
+		"$int_powerplant_size2_class1_name;", "Hpt_PulseLaser_Gimbal_Medium", "Python_Armour_Grade3",
+		"int_buggybay_size2_class9", "int_x_size99999_class1", "hpt_beamlaser_tiny_huge_fixed_turret",
+		"Int_PassengerCabin_Size6_Class4", "size1_class1", "\xff_size1", "İnt_hyperdrive_size5_class5",
+	} {
+		f.Add(seed)
+	}
+	ratings := []string{"", "A", "B", "C", "D", "E", "F", "G", "H", "I"}
+	mounts := []Mount{"", MountFixed, MountGimballed, MountTurreted}
+	sizes := []HardpointSize{"", SizeTiny, SizeSmall, SizeMedium, SizeLarge, SizeHuge}
+	f.Fuzz(func(t *testing.T, code string) {
+		m, ok := ModuleByCode(code)
+		again, okAgain := ModuleByCode(Normalize(code))
+		if m != again || ok != okAgain {
+			t.Fatalf("ModuleByCode(%q) = %+v, %v, but its normal form gives %+v, %v", code, m, ok, again, okAgain)
+		}
+		if m.Code != Normalize(code) {
+			t.Fatalf("ModuleByCode(%q).Code = %q, want the normal form", code, m.Code)
+		}
+		if !ok {
+			if m != (Module{Code: m.Code}) {
+				t.Fatalf("ModuleByCode(%q) is not found but gives %+v", code, m)
+			}
+			return
+		}
+		if m.Name == "" || !m.Group.Valid() || m.Stem == "" {
+			t.Fatalf("ModuleByCode(%q) = %+v: found without a name, a group or a stem", code, m)
+		}
+		if !slices.Contains(ratings, m.Rating) || !slices.Contains(mounts, m.Mount) || !slices.Contains(sizes, m.Size) {
+			t.Fatalf("ModuleByCode(%q) = %+v: a rating, mount or size the rules cannot give", code, m)
+		}
+		if (m.HasClass && m.Class < 0) || (!m.HasClass && m.Class != 0) {
+			t.Fatalf("ModuleByCode(%q) = %+v: class %d with HasClass %v", code, m, m.Class, m.HasClass)
+		}
+		if m.Mount != "" && (m.Size == "" || m.Size == SizeTiny || !strings.HasPrefix(m.Code, "hpt_")) {
+			t.Fatalf("ModuleByCode(%q) = %+v: a mount on a code that is not a hardpoint", code, m)
+		}
+	})
+}

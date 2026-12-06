@@ -74,8 +74,11 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		// The game facts the journal does not state outright, and the normal
-		// form of a game symbol. It imports nothing of the project.
-		"internal/gamedata": {},
+		// form of a game symbol. It looks a typed name up loosely through
+		// match, and imports nothing else of the project.
+		"internal/gamedata": {
+			Project: []string{"internal/match"},
+		},
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, replay it through commander, check
 		// gamedata's vessel rule against it, and from later cycles download

@@ -1,0 +1,497 @@
+package statetools
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// shipLoadoutName is the tool's name.
+const shipLoadoutName = "ship_loadout"
+
+// shipLoadoutDescription is what the model reads to decide when and how to
+// call the tool. What the tool does comes first. It says exactly what the
+// jump range and the two power draw figures are, when the game writes the
+// draw and what draw_is_stale means, which names leave the PC, and ends with
+// one example call.
+var shipLoadoutDescription = "Reports what is fitted to the ship the player flies in Elite Dangerous: " +
+	"each module by its English name, class and rating, with the game's code beside it, and its engineering: " +
+	"the engineer, the blueprint by the journal's own name, the grade and how far through it the module is, and the experimental effect; " +
+	"the ship's jump range, masses and capacities; and the power its modules draw against what its power plant gives. " +
+	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
+	"The answer holds the ship's name and ident, which the player chose, so they leave the PC with the answer. " +
+	"The game writes no loadout after an engineering roll, and none while the outfitting screen stays open, " +
+	"so the server keeps the loadout itself: the game's last loadout, with every roll, purchase, sale, swap, store and retrieval since applied. " +
+	"What such a change does not say is listed in not_known, never guessed. " +
+	"max_jump_range_ly is the game's own MAX figure: the range with no cargo and fuel for one jump only. No laden range is worked out. " +
+	"When modules_changed_at is present, a module changed after the game last wrote the loadout, " +
+	"so the jump range, masses and capacities are the game's figures from before that change. " +
+	"power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which gives one for each module the right-hand modules panel lists " +
+	"and does not say which modules are switched on; power.draw_retracted_mw is the same sum without the weapon hardpoints. " +
+	"The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. " +
+	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date. " +
+	"When the journals read do not reach back to that time, the modules the file lists are compared with those fitted instead: " +
+	"draw_is_stale then means it lists one the ship does not hold in that slot, or no loadout is known to compare, " +
+	"and false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read; " +
+	"opening the panel makes the game write a new one if a figure changed. " +
+	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
+	"Every module is listed by default, without its modified values. " +
+	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, " +
+	"to list only those, with their modified values. " +
+	"engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. " +
+	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	`Example: {"modules": ["frame shift drive"]}`
+
+// The values of engineering.
+const (
+	engineeringAny           = "any"
+	engineeringEngineered    = "engineered"
+	engineeringNotEngineered = "not_engineered"
+)
+
+// engineeringFilters are the values engineering accepts, in the order the
+// schema lists them.
+var engineeringFilters = []string{engineeringAny, engineeringEngineered, engineeringNotEngineered}
+
+// shipLoadoutInput is the tool's arguments.
+type shipLoadoutInput struct {
+	Modules     []string `json:"modules,omitempty" jsonschema:"Modules to list in full, with their modified values, each by its slot (FrameShiftDrive), its name (Frame Shift Drive) or its kind (pulse laser), matched loosely. A kind finds every module of it. Left out, every module is listed without modified values."`
+	Engineering string   `json:"engineering,omitempty" jsonschema:"Which modules to list: any; engineered, only those with a blueprint; or not_engineered, only those known to have none."`
+}
+
+// shipLoadoutOutput is the tool's answer. A part that is not known is left
+// out and listed in not_known.
+type shipLoadoutOutput struct {
+	Ship                 *shipOutput     `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
+	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339."`
+	ModulesChangedAt     string          `json:"modules_changed_at,omitempty" jsonschema:"When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed."`
+	MaxJumpRangeLY       *float64        `json:"max_jump_range_ly,omitempty" jsonschema:"The game's MAX jump range, in light years: with no cargo and fuel for one jump only. As the game wrote it with the loadout."`
+	UnladenMassT         *float64        `json:"unladen_mass_t,omitempty" jsonschema:"The ship's mass with no cargo and no fuel, in tonnes, as the game wrote it with the loadout."`
+	CargoCapacityT       *int            `json:"cargo_capacity_t,omitempty" jsonschema:"The ship's cargo capacity, in tonnes, as the game wrote it with the loadout."`
+	FuelCapacityT        *float64        `json:"fuel_capacity_t,omitempty" jsonschema:"The capacity of the ship's main fuel tank, in tonnes, as the game wrote it with the loadout."`
+	FuelReserveT         *float64        `json:"fuel_reserve_t,omitempty" jsonschema:"The capacity of the ship's reserve fuel tank, in tonnes, as the game wrote it with the loadout."`
+	Power                *powerOutput    `json:"power,omitempty" jsonschema:"What the ship's modules draw and what its power plant gives. Absent when neither is known."`
+	Modules              *[]moduleOutput `json:"modules,omitempty" jsonschema:"The modules listed, one row each, in the order of the game's loadout. Empty when none passes the filter. Absent when the loadout is not known."`
+	CosmeticSlotsLeftOut *int            `json:"cosmetic_slots_left_out,omitempty" jsonschema:"How many cosmetic slots, such as paint jobs, decals and bobbleheads, the loadout holds and the answer does not list."`
+	envelope
+}
+
+// powerOutput is the ship's power.
+type powerOutput struct {
+	CapacityMW      *float64 `json:"capacity_mw,omitempty" jsonschema:"What the power plant gives, in megawatts."`
+	CapacitySource  string   `json:"capacity_source,omitempty" jsonschema:"Where capacity_mw comes from: engineering, the power plant's own engineered figure; or table, the stock figure for its code."`
+	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on."`
+	DrawRetractedMW *float64 `json:"draw_retracted_mw,omitempty" jsonschema:"draw_mw without the weapon hardpoints, in megawatts."`
+	DrawAsOf        string   `json:"draw_as_of,omitempty" jsonschema:"When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed."`
+	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. When the journals read do not reach back to draw_as_of, true when the file lists a module the ship does not hold in that slot, or no loadout is known to compare; false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read. Opening the right-hand modules panel makes the game write it again if a figure changed."`
+}
+
+// moduleOutput is one module fitted.
+type moduleOutput struct {
+	Slot                   string           `json:"slot" jsonschema:"The slot, as the game names it, such as FrameShiftDrive or Slot03_Size4."`
+	SlotKind               string           `json:"slot_kind" jsonschema:"The kind of slot: hardpoint, utility, core_internal, optional_internal, or other for a slot the server does not know."`
+	Name                   string           `json:"name,omitempty" jsonschema:"The module's English name. Absent when the server's tables do not know its code, which is then the only name it has."`
+	Class                  *int             `json:"class,omitempty" jsonschema:"The module's class: the number of its size, such as 5 for a size 5 frame shift drive; 1 to 4 for a small to huge weapon, and 0 for a utility. Absent when its code does not tell it."`
+	Rating                 string           `json:"rating,omitempty" jsonschema:"The module's rating letter. Absent when its code does not tell it, as for most weapons."`
+	Mount                  string           `json:"mount,omitempty" jsonschema:"How a weapon is mounted: fixed, gimballed or turreted. Absent for a module that has no mount."`
+	Code                   string           `json:"code" jsonschema:"The game's code of the module, in lower case."`
+	On                     *bool            `json:"on,omitempty" jsonschema:"Whether the module is switched on, as the game wrote it with the loadout."`
+	Priority               *int             `json:"priority,omitempty" jsonschema:"The module's power priority, as the journal gives it, counted from 0."`
+	PowerMW                *float64         `json:"power_mw,omitempty" jsonschema:"What the module draws, in megawatts, from the game's ModulesInfo.json when it lists this module in this slot."`
+	Engineer               string           `json:"engineer,omitempty" jsonschema:"The engineer who last worked on the module. Absent when it has no engineering."`
+	Blueprint              string           `json:"blueprint,omitempty" jsonschema:"The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering."`
+	Grade                  *int             `json:"grade,omitempty" jsonschema:"The blueprint's grade, 1 to 5."`
+	GradeProgressPercent   *float64         `json:"grade_progress_percent,omitempty" jsonschema:"How far through its grade the module is, 0 to 100."`
+	ExperimentalEffect     string           `json:"experimental_effect,omitempty" jsonschema:"The experimental effect on the module, by the name the journal gives it."`
+	ExperimentalEffectCode string           `json:"experimental_effect_code,omitempty" jsonschema:"The game's code of the experimental effect."`
+	ModifiedValues         *[]modifiedValue `json:"modified_values,omitempty" jsonschema:"The values the engineering changes, for a module named in modules; empty for one with no engineering. Absent for every other module."`
+}
+
+// modifiedValue is one value engineering changes.
+type modifiedValue struct {
+	Label         string   `json:"label" jsonschema:"What is changed, as the game names it, such as Mass or FSDOptimalMass."`
+	Value         *float64 `json:"value,omitempty" jsonschema:"The value with the engineering."`
+	OriginalValue *float64 `json:"original_value,omitempty" jsonschema:"The module's value without engineering."`
+	LessIsGood    *bool    `json:"less_is_good,omitempty" jsonschema:"True when a lower value is better."`
+	ValueText     string   `json:"value_text,omitempty" jsonschema:"The value as text, where the game gives it as text and not as a number."`
+}
+
+// The parts of ship_loadout that can be not known, and how each is worded.
+var (
+	loadoutPart = part{
+		name:       "loadout",
+		how:        loadoutHow,
+		notWritten: "The game has not written this ship's loadout since the player switched to it or logged in.",
+	}
+	capacityPart = part{name: "power.capacity_mw", how: loadoutHow}
+	drawPart     = part{
+		name:       "power.draw_mw",
+		how:        "Open the right-hand modules panel in the cockpit: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
+		notWritten: "The game has not written ModulesInfo.json, or the file could not be used; the warnings say why when there is a reason.",
+	}
+)
+
+// loadoutHow is what makes the game write the ship's loadout again.
+const loadoutHow = "The game writes it with the ship's next loadout: when the player leaves outfitting, boards the ship or logs in aboard it."
+
+// shipLoadoutDef returns the tool's Def. The most modules one call may name
+// comes from commander. The tool reads files on this PC only, so it is not
+// open-world.
+func shipLoadoutDef() toolkit.Def {
+	maxModules := commander.MaxDetailedModules
+	return toolkit.Def{
+		Name:        shipLoadoutName,
+		Description: shipLoadoutDescription,
+		OpenWorld:   false,
+		Props: map[string]toolkit.Prop{
+			"modules":     {MaxItems: &maxModules},
+			"engineering": {Enum: engineeringFilters, Default: engineeringAny},
+		},
+	}
+}
+
+func addShipLoadout(s *mcp.Server, t Tracker, e errorTexts) error {
+	return toolkit.Add(s, shipLoadoutDef(), func(ctx context.Context, in shipLoadoutInput) (shipLoadoutOutput, error) {
+		v, err := ask(ctx, e, t.Loadout, func(v commander.LoadoutView) commander.Meta { return v.Meta })
+		if err != nil {
+			return shipLoadoutOutput{}, err
+		}
+		return loadoutOutput(v, in)
+	})
+}
+
+// loadoutOutput maps a view to the answer, field by field, keeping the
+// modules the arguments ask for. Only the fields named here reach the model.
+func loadoutOutput(v commander.LoadoutView, in shipLoadoutInput) (shipLoadoutOutput, error) {
+	var out shipLoadoutOutput
+	var missing []notKnown
+
+	if sh := v.Ship; sh.Known == commander.KnownYes {
+		ship, gaps := shipOut(sh)
+		out.Ship = &ship
+		missing = append(missing, gaps...)
+	} else {
+		missing = append(missing, shipPart.missing(sh.Known))
+	}
+
+	if l := v.Loadout; l.Known == commander.KnownYes {
+		gaps, err := loadoutOut(&out, l, in)
+		if err != nil {
+			return shipLoadoutOutput{}, err
+		}
+		missing = append(missing, gaps...)
+	} else {
+		missing = append(missing, loadoutPart.missing(l.Known))
+	}
+
+	power, gaps := powerOut(v.Power)
+	out.Power = power
+	missing = append(missing, gaps...)
+
+	out.envelope = newEnvelope(v.Meta, missing)
+	return out, nil
+}
+
+// loadoutOut fills the parts of the answer a known loadout gives: its time,
+// its figures and the modules the arguments ask for. It returns the parts it
+// found not known, or the error the model reads when the modules named
+// cannot be listed.
+func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput) ([]notKnown, error) {
+	var missing []notKnown
+	out.LoadoutAsOf = timestamp(l.AsOf)
+	if !l.ModulesChangedAt.IsZero() {
+		out.ModulesChangedAt = timestamp(l.ModulesChangedAt)
+	}
+	figures := []struct {
+		name string
+		v    commander.Opt[float64]
+		dst  **float64
+	}{
+		{"max_jump_range_ly", l.Figures.MaxJumpRange, &out.MaxJumpRangeLY},
+		{"unladen_mass_t", l.Figures.UnladenMass, &out.UnladenMassT},
+		{"fuel_capacity_t", l.Figures.FuelMain, &out.FuelCapacityT},
+		{"fuel_reserve_t", l.Figures.FuelReserve, &out.FuelReserveT},
+	}
+	for _, f := range figures {
+		if f.v.Given {
+			*f.dst = ptr(f.v.Value)
+		} else {
+			missing = append(missing, notGiven(f.name))
+		}
+	}
+	if c := l.Figures.CargoCapacity; c.Given {
+		out.CargoCapacityT = ptr(c.Value)
+	} else {
+		missing = append(missing, notGiven("cargo_capacity_t"))
+	}
+
+	var fitted []commander.Fitted
+	cosmetic := 0
+	for _, f := range l.Modules {
+		if f.SlotKind == gamedata.SlotCosmetic {
+			cosmetic++
+			continue
+		}
+		fitted = append(fitted, f)
+	}
+	out.CosmeticSlotsLeftOut = ptr(cosmetic)
+
+	detailed := len(in.Modules) > 0
+	listed := make([]int, len(fitted))
+	for i := range fitted {
+		listed[i] = i
+	}
+	if detailed {
+		found, err := findAllFitted(fitted, in.Modules)
+		if err != nil {
+			return nil, findError(err)
+		}
+		if len(found) > commander.MaxDetailedModules {
+			return nil, tooManyModulesError(fitted, found)
+		}
+		listed = found
+	}
+
+	rows := make([]moduleOutput, 0, len(listed))
+	var gaps moduleGaps
+	for _, i := range listed {
+		f := fitted[i]
+		if !passes(f.Engineering, in.Engineering) {
+			gaps.filteredOut(f)
+			continue
+		}
+		rows = append(rows, moduleOut(f, detailed))
+		gaps.note(f, detailed)
+	}
+	out.Modules = &rows
+	return append(missing, gaps.missing()...), nil
+}
+
+// notGiven words a figure the game's loadout line for the ship did not
+// give.
+func notGiven(name string) notKnown {
+	return notKnown{Part: name, Why: "The game's last loadout line for this ship does not give it.", HowToGetIt: loadoutHow}
+}
+
+// passes says whether a module of that engineering is listed under the
+// filter. A module whose engineering is not known passes only no filter:
+// whether it is engineered is not known.
+func passes(e commander.FittedEngineering, filter string) bool {
+	switch filter {
+	case engineeringEngineered:
+		return e.Engineered()
+	case engineeringNotEngineered:
+		return e.Known == commander.KnownYes && !e.Engineered()
+	}
+	return true
+}
+
+// moduleOut maps one module to its row. Its modified values are given when
+// detailed and known.
+func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
+	row := moduleOutput{Slot: f.Slot, SlotKind: string(f.SlotKind), Code: f.Code}
+	if f.InTable {
+		m := f.Module
+		row.Name, row.Rating, row.Mount = m.Name, m.Rating, string(m.Mount)
+		if m.HasClass {
+			row.Class = ptr(m.Class)
+		}
+	}
+	if f.OnKnown == commander.KnownYes {
+		if f.On.Given {
+			row.On = ptr(f.On.Value)
+		}
+		if f.Priority.Given {
+			row.Priority = ptr(f.Priority.Value)
+		}
+	}
+	if f.PowerMW.Given {
+		row.PowerMW = ptr(f.PowerMW.Value)
+	}
+	e := f.Engineering
+	if e.Known != commander.KnownYes {
+		return row
+	}
+	if e.Engineered() {
+		row.Blueprint = e.Blueprint.Value
+		if e.Engineer.Given {
+			row.Engineer = e.Engineer.Value
+		}
+		if e.Grade.Given {
+			row.Grade = ptr(e.Grade.Value)
+		}
+		if e.Progress.Given {
+			row.GradeProgressPercent = ptr(round2(e.Progress.Value * 100))
+		}
+	}
+	if e.EffectKnown == commander.KnownYes && e.Effect.Given && e.Effect.Value != "" {
+		row.ExperimentalEffectCode = e.Effect.Value
+		if e.EffectName.Given {
+			row.ExperimentalEffect = e.EffectName.Value
+		}
+	}
+	if detailed && e.ValuesKnown == commander.KnownYes {
+		values := make([]modifiedValue, len(e.Values))
+		for i, m := range e.Values {
+			mv := modifiedValue{Label: m.Label}
+			if m.Value.Given {
+				mv.Value = ptr(m.Value.Value)
+			}
+			if m.OriginalValue.Given {
+				mv.OriginalValue = ptr(m.OriginalValue.Value)
+			}
+			if m.LessIsGood.Given {
+				mv.LessIsGood = ptr(m.LessIsGood.Value)
+			}
+			if m.ValueStr.Given {
+				mv.ValueText = m.ValueStr.Value
+			}
+			values[i] = mv
+		}
+		row.ModifiedValues = &values
+	}
+	return row
+}
+
+// moduleGaps collects, for the modules listed, the slots of each part a
+// change since the game's last loadout line leaves not known. Each part is
+// one entry of not_known, which names the slots.
+type moduleGaps struct {
+	onAndPriority, engineering, effect, values []string
+}
+
+// note adds a module listed.
+func (g *moduleGaps) note(f commander.Fitted, detailed bool) {
+	if f.OnKnown != commander.KnownYes {
+		g.onAndPriority = append(g.onAndPriority, f.Slot)
+	}
+	e := f.Engineering
+	if e.Known != commander.KnownYes {
+		g.engineering = append(g.engineering, f.Slot)
+		return
+	}
+	if e.EffectKnown != commander.KnownYes {
+		g.effect = append(g.effect, f.Slot)
+	}
+	if detailed && e.ValuesKnown != commander.KnownYes {
+		g.values = append(g.values, f.Slot)
+	}
+}
+
+// filteredOut adds a module the engineering filter leaves out. One whose
+// engineering is not known is left out by either filter, so not_known names
+// it: the list is not complete without it.
+func (g *moduleGaps) filteredOut(f commander.Fitted) {
+	if f.Engineering.Known != commander.KnownYes {
+		g.engineering = append(g.engineering, f.Slot)
+	}
+}
+
+// missing words the gaps, one entry for each part, in a fixed order.
+func (g moduleGaps) missing() []notKnown {
+	var out []notKnown
+	add := func(part string, slots []string, why string) {
+		if len(slots) > 0 {
+			out = append(out, notKnown{Part: part, Why: "Not known for " + slotList(slots) + ": " + why, HowToGetIt: loadoutHow})
+		}
+	}
+	entered := "each entered its slot after the game last wrote this ship's loadout, and the line that put it there does not say."
+	add("modules[].on", g.onAndPriority, entered)
+	add("modules[].priority", g.onAndPriority, entered)
+	add("modules[].engineering", g.engineering,
+		"each was bought after the game last wrote this ship's loadout, and a module can be sold already engineered. "+
+			"Its engineer, blueprint, grade, experimental effect and modified values are left out, and a filter on engineering leaves it out.")
+	retrieved := "each was taken out of storage after the game last wrote this ship's loadout, and the line that retrieved it does not say."
+	add("modules[].experimental_effect", g.effect, retrieved)
+	add("modules[].modified_values", g.values, retrieved)
+	return out
+}
+
+// slotList names slots for a sentence: "the module in A", or "the modules
+// in A, B and C".
+func slotList(slots []string) string {
+	if len(slots) == 1 {
+		return "the module in " + slots[0]
+	}
+	return "the modules in " + strings.Join(slots[:len(slots)-1], ", ") + " and " + slots[len(slots)-1]
+}
+
+// capacitySources are the values of capacity_source, by where commander
+// took the capacity from.
+var capacitySources = map[commander.CapacitySource]string{
+	commander.CapacityFromEngineering: "engineering",
+	commander.CapacityFromTable:       "table",
+}
+
+// powerOut maps the ship's power to its part of the answer, and lists the
+// parts of it that are not known. It is nil when neither the capacity nor
+// the draw is known.
+func powerOut(p commander.Power) (*powerOutput, []notKnown) {
+	var out powerOutput
+	var missing []notKnown
+	known := false
+	if p.Capacity == commander.KnownYes {
+		known = true
+		out.CapacityMW = ptr(p.CapacityMW)
+		out.CapacitySource = capacitySources[p.CapacitySource]
+	} else {
+		missing = append(missing, capacityPart.missing(p.Capacity))
+	}
+	if p.Draw == commander.KnownYes {
+		known = true
+		out.DrawMW = ptr(round2(p.DrawMW))
+		out.DrawRetractedMW = ptr(round2(p.DrawRetractedMW))
+		out.DrawAsOf = timestamp(p.DrawAsOf)
+		out.DrawIsStale = ptr(p.DrawIsStale)
+	} else {
+		missing = append(missing, drawPart.missing(p.Draw))
+	}
+	if !known {
+		return nil, missing
+	}
+	return &out, missing
+}
+
+// findError turns an error of findAllFitted into the text the model reads.
+func findError(err error) error {
+	var none *noSuchModuleError
+	var notFitted *notFittedError
+	switch {
+	case errors.As(err, &none):
+		if len(none.suggestions) == 0 {
+			return toolkit.UserError(fmt.Sprintf("No slot, module or kind of module is named %q. "+
+				"Call again without modules to see every module fitted, and name one as its row does.", none.word))
+		}
+		quoted := make([]string, len(none.suggestions))
+		for i, s := range none.suggestions {
+			quoted[i] = fmt.Sprintf("%q", s)
+		}
+		return toolkit.UserError(fmt.Sprintf("No slot, module or kind of module is named %q. The closest names are: %s. "+
+			"If one of them is what the user meant, call again with it in modules; otherwise call without modules to see every module fitted.",
+			none.word, strings.Join(quoted, ", ")))
+	case errors.As(err, &notFitted):
+		return toolkit.UserError(fmt.Sprintf("No module fitted to the ship is %q. "+
+			"Call again without modules to see every module fitted.", notFitted.word))
+	}
+	return err
+}
+
+// tooManyModulesError is the text the model reads when the names in modules
+// find more modules than one call may list in full: it names their slots,
+// so the model can name fewer.
+func tooManyModulesError(fitted []commander.Fitted, found []int) error {
+	slots := make([]string, len(found))
+	for i, k := range found {
+		slots[i] = fitted[k].Slot
+	}
+	return toolkit.UserError(fmt.Sprintf("The names in modules find %d modules, and one call lists at most %d in full. "+
+		"They are in the slots %s. Call again with fewer of them, each by its slot.",
+		len(found), commander.MaxDetailedModules, strings.Join(slots, ", ")))
+}

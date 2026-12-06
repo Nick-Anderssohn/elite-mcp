@@ -336,28 +336,6 @@ func decodeDisembark(line []byte) ([]commander.Event, bool) {
 	}}, true
 }
 
-// decodeLoadout decodes a Loadout line into a ShipSeen. Only the ship's
-// identity is read: its modules and figures are left for a later cycle.
-func decodeLoadout(line []byte) ([]commander.Event, bool) {
-	var raw struct {
-		stamped
-		Ship      field[string]           `json:"Ship"`
-		ShipID    field[commander.ShipID] `json:"ShipID"`
-		ShipName  field[string]           `json:"ShipName"`
-		ShipIdent field[string]           `json:"ShipIdent"`
-	}
-	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.Ship, raw.ShipID) {
-		return nil, false
-	}
-	return []commander.Event{commander.ShipSeen{
-		Stamp:     raw.stamp(),
-		TypeCode:  raw.Ship.Value,
-		ShipID:    raw.ShipID.Value,
-		ShipName:  raw.ShipName.opt(),
-		ShipIdent: raw.ShipIdent.opt(),
-	}}, true
-}
-
 // decodeShipyardSwap decodes a ShipyardSwap line into a ShipSwitched. The
 // ship put into storage is not read.
 func decodeShipyardSwap(line []byte) ([]commander.Event, bool) {

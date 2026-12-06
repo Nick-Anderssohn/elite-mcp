@@ -95,6 +95,8 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
 		"system_distance":        {"distance between two systems", "least number of jumps"},
 		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
+		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
+		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -174,6 +176,8 @@ func TestToolListIsStatic(t *testing.T) {
 // this PC. Every other tool searches, or measures, through Spansh.
 var stateTools = map[string]bool{
 	"commander_status": true,
+	"ship_loadout":     true,
+	"plotted_route":    true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

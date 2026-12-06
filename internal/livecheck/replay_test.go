@@ -1,0 +1,244 @@
+package livecheck
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+)
+
+// The loadout replay: every loadout line the game writes, against the
+// loadout the server held for that ship just before it. It replays a journal
+// folder through commander.State, the one implementation of the rules, one
+// event at a time, so the rules under test are those the Tracker runs.
+//
+// What it compares is fixed by docs/plan-milestone-2.md, section 11, and may
+// not change to get a pass. For every slot that is not cosmetic, filled in
+// the game's line or in the loadout held: the module's code; its blueprint,
+// grade, progress and experimental effect; and each modified value, as
+// numbers equal to within one part in a million. A slot filled in one and
+// empty in the other is a mismatch. Health, ammunition, on or off, priority
+// and the ship's figures are not compared. A part the loadout held says is
+// not known since a change is not compared: that is the only reason a part
+// is left out. The first loadout line of a ship is set aside: nothing was
+// held.
+
+// sameWithin is how near two numbers must be to be equal: one part in a
+// million.
+const sameWithin = 1e-6
+
+// replayCount is what the replay found, in counts.
+type replayCount struct {
+	Cases         int // loadout lines of a ship whose loadout was held
+	Matched       int // cases in which every slot compared agreed
+	SetAside      int // loadout lines of a ship whose loadout was not held
+	SlotsCompared int // slots compared, over every case
+
+	// The slots that disagreed, by what disagreed. A slot whose code
+	// differs is counted there alone.
+	WrongCode          int
+	WrongBlueprint     int
+	WrongGrade         int
+	WrongProgress      int
+	WrongEffect        int
+	WrongModifiedValue int
+	FilledInOneOnly    int
+}
+
+// String is the one line the replay logs. It holds counts only.
+func (c replayCount) String() string {
+	return fmt.Sprintf("replay loadout: cases=%d matched=%d set_aside=%d slots_compared=%d",
+		c.Cases, c.Matched, c.SetAside, c.SlotsCompared)
+}
+
+// mismatches names what disagreed, with counts only.
+func (c replayCount) mismatches() string {
+	return fmt.Sprintf("code=%d blueprint=%d grade=%d progress=%d effect=%d modified_value=%d slot_filled_in_one_only=%d",
+		c.WrongCode, c.WrongBlueprint, c.WrongGrade, c.WrongProgress, c.WrongEffect, c.WrongModifiedValue, c.FilledInOneOnly)
+}
+
+// replayLoadoutFolder reads the journal folder dir whole and replays it.
+func replayLoadoutFolder(ctx context.Context, dir string) (replayCount, error) {
+	batches, err := readFolder(ctx, dir)
+	if err != nil {
+		return replayCount{}, err
+	}
+	return replayLoadouts(batches), nil
+}
+
+// replayLoadouts applies batches, oldest first, to a new State one event at
+// a time. A case is a loadout line the State applied for a ship whose
+// loadout it already held: the loadout held just before the line is compared
+// with the one the line gives, read from the State just after it. A line the
+// State did not apply, such as one of a Legacy file or one before any login,
+// is no case: after it the State holds no loadout of the line's time.
+func replayLoadouts(batches []commander.Batch) replayCount {
+	var c replayCount
+	s := commander.NewState()
+	for _, b := range batches {
+		events := b.Events
+		b.Events = nil
+		s.ApplyBatch(b) // the facts of the file, then its events one at a time
+		for _, e := range events {
+			line, isLoadout := e.(commander.ShipSeen)
+			if !isLoadout {
+				s.Apply(e)
+				continue
+			}
+			held, wasHeld := s.LoadoutOf(line.ShipID)
+			s.Apply(e)
+			game, ok := s.LoadoutOf(line.ShipID)
+			if !ok || !game.AsOf.Equal(line.At) {
+				continue // not applied
+			}
+			if !wasHeld {
+				c.SetAside++
+				continue
+			}
+			c.judge(held, game)
+		}
+	}
+	return c
+}
+
+// judge counts one case: the loadout held against the game's.
+func (c *replayCount) judge(held, game commander.Loadout) {
+	h, g := bySlot(held), bySlot(game)
+	slots := make([]string, 0, len(h)+len(g))
+	for k := range h {
+		slots = append(slots, k)
+	}
+	for k := range g {
+		if _, ok := h[k]; !ok {
+			slots = append(slots, k)
+		}
+	}
+	slices.Sort(slots)
+	matched := true
+	for _, k := range slots {
+		c.SlotsCompared++
+		hf, inHeld := h[k]
+		gf, inGame := g[k]
+		if inHeld != inGame {
+			c.FilledInOneOnly++
+			matched = false
+			continue
+		}
+		if !c.sameSlot(hf, gf) {
+			matched = false
+		}
+	}
+	c.Cases++
+	if matched {
+		c.Matched++
+	}
+}
+
+// bySlot returns the slots of a loadout that are not cosmetic, by name in
+// normal form.
+func bySlot(l commander.Loadout) map[string]commander.Fitted {
+	out := map[string]commander.Fitted{}
+	for _, f := range l.Modules {
+		if f.SlotKind != gamedata.SlotCosmetic {
+			out[gamedata.Normalize(f.Slot)] = f
+		}
+	}
+	return out
+}
+
+// sameSlot compares one slot filled in both, counts what differs, and says
+// whether nothing did. The parts held as not known are not compared.
+func (c *replayCount) sameSlot(held, game commander.Fitted) bool {
+	if held.Code != game.Code {
+		c.WrongCode++
+		return false
+	}
+	h, g := held.Engineering, game.Engineering
+	if h.Known != commander.KnownYes {
+		return true
+	}
+	same := true
+	differs := func(n *int) {
+		*n++
+		same = false
+	}
+	if !sameSymbol(h.Blueprint, g.Blueprint) {
+		differs(&c.WrongBlueprint)
+	}
+	if h.Grade != g.Grade {
+		differs(&c.WrongGrade)
+	}
+	if !sameOptNumber(h.Progress, g.Progress) {
+		differs(&c.WrongProgress)
+	}
+	if h.EffectKnown == commander.KnownYes && !sameSymbol(h.Effect, g.Effect) {
+		differs(&c.WrongEffect)
+	}
+	if h.ValuesKnown == commander.KnownYes && !sameValues(h.Values, g.Values) {
+		differs(&c.WrongModifiedValue)
+	}
+	return same
+}
+
+// sameSymbol says whether two symbols are equal in normal form, an empty one
+// and one not given being the same.
+func sameSymbol(a, b commander.Opt[string]) bool {
+	return gamedata.Normalize(a.Value) == gamedata.Normalize(b.Value)
+}
+
+// sameOptNumber says whether two numbers are both not given, or both given
+// and equal to within one part in a million.
+func sameOptNumber(a, b commander.Opt[float64]) bool {
+	if a.Given != b.Given {
+		return false
+	}
+	return !a.Given || sameNumber(a.Value, b.Value)
+}
+
+// sameNumber says whether two numbers are equal to within one part in a
+// million of the larger.
+func sameNumber(a, b float64) bool {
+	return math.Abs(a-b) <= sameWithin*max(math.Abs(a), math.Abs(b))
+}
+
+// sameValues says whether two lists of modified values hold the same labels,
+// each with the same value: as a number when either gives one, and as text
+// otherwise.
+func sameValues(a, b []commander.Modifier) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	byLabel := map[string]commander.Modifier{}
+	for _, m := range b {
+		byLabel[gamedata.Normalize(m.Label)] = m
+	}
+	for _, m := range a {
+		o, ok := byLabel[gamedata.Normalize(m.Label)]
+		if !ok || !sameOptNumber(m.Value, o.Value) || m.ValueStr != o.ValueStr {
+			return false
+		}
+	}
+	return len(byLabel) == len(a)
+}
+
+// TestReplayLoadout runs the loadout replay over the real journal folder. It
+// passes when every case matches and there is at least one. It logs one line
+// of counts, and on a mismatch the counts of what disagreed.
+func TestReplayLoadout(t *testing.T) {
+	dir := journalFolder(t)
+	c, err := replayLoadoutFolder(t.Context(), dir)
+	if err != nil {
+		t.Fatal(folderFailure(err))
+	}
+	t.Log(c)
+	if c.Cases == 0 {
+		t.Error("no loadout line followed an earlier one of its ship, so the loadout rules were not tested")
+	}
+	if c.Matched != c.Cases {
+		t.Errorf("%d of %d loadout lines disagree with the loadout held; slots that disagree: %s", c.Cases-c.Matched, c.Cases, c.mismatches())
+	}
+}

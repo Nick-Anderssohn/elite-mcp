@@ -55,6 +55,35 @@ func TestVoucherLineShapes(t *testing.T) {
 		}
 	})
 
+	t.Run("faction_symbol_is_its_name", func(t *testing.T) {
+		// The game names the faction of a bond for a Thargoid kill by its
+		// symbol, and the redemption of it by the bare name: both decode to
+		// the bare name. The localised name beside it is not read.
+		bond := decodeOne(t, `{ "timestamp":"2026-12-01T18:00:00Z", "event":"FactionKillBond", "Reward":80000, `+
+			`"AwardingFaction":"$faction_PilotsFederation;", "AwardingFaction_Localised":"Pilots' Federation", `+
+			`"VictimFaction":"$faction_Thargoid;", "VictimFaction_Localised":"Thargoids" }`).(commander.VoucherAwarded)
+		if want := []commander.FactionAmount{{Faction: "PilotsFederation", Amount: 80000}}; !reflect.DeepEqual(bond.Awards, want) {
+			t.Errorf("a Thargoid bond = %+v, want %+v", bond.Awards, want)
+		}
+		redeemed := decodeOne(t, journaltest.RedeemVoucher{Type: "CombatBond", Faction: "PilotsFederation", Amount: 80000}.Line()).(commander.VouchersRedeemed)
+		if want := []commander.FactionAmount{{Faction: "PilotsFederation", Amount: 80000}}; !reflect.DeepEqual(redeemed.Parts, want) {
+			t.Errorf("its redemption = %+v, want %+v", redeemed.Parts, want)
+		}
+		// Every faction field of a voucher line reads the symbol the same
+		// way; a name that is not a symbol is kept as it is.
+		bounty := decodeOne(t, journaltest.Bounty{Rewards: []journaltest.BountyReward{
+			{Faction: "$faction_Federation;", Reward: 100}, {Faction: "$faction_;", Reward: 200}, {Faction: "Mother Gaia", Reward: 300},
+		}}.Line()).(commander.VoucherAwarded)
+		if want := amountsOf("Federation", 100, "$faction_;", 200, "Mother Gaia", 300); !reflect.DeepEqual(bounty.Awards, want) {
+			t.Errorf("bounty rewards = %+v, want %+v", bounty.Awards, want)
+		}
+		other := decodeOne(t, journaltest.FactionBounty{Faction: "$faction_Empire;", Reward: 50}.Line()).(commander.VoucherAwarded)
+		parts := decodeOne(t, journaltest.RedeemVoucher{Factions: []journaltest.RedeemedFaction{{Faction: "$faction_Empire;", Amount: 50}}}.Line()).(commander.VouchersRedeemed)
+		if other.Awards[0].Faction != "Empire" || parts.Parts[0].Faction != "Empire" {
+			t.Errorf("a bounty of one faction = %+v, a redemption's list = %+v; want each named Empire", other.Awards, parts.Parts)
+		}
+	})
+
 	t.Run("dropped", func(t *testing.T) {
 		for name, line := range map[string]string{
 			"a_reward_with_no_amount": journaltest.Bounty{Rewards: []journaltest.BountyReward{{Faction: "Mother Gaia", Omit: []string{"Reward"}}}}.Line(),
@@ -73,6 +102,39 @@ func TestVoucherLineShapes(t *testing.T) {
 			}
 		}
 	})
+}
+
+// amountsOf turns pairs of a faction and an amount into FactionAmounts.
+func amountsOf(pairs ...any) []commander.FactionAmount {
+	var out []commander.FactionAmount
+	for i := 0; i < len(pairs); i += 2 {
+		out = append(out, commander.FactionAmount{Faction: pairs[i].(string), Amount: int64(pairs[i+1].(int))})
+	}
+	return out
+}
+
+// TestTrackerThargoidBondRedeemed runs the vouchers question on a folder in
+// which a bond for a Thargoid kill, named by the game's symbol, is redeemed
+// under the bare name: the redemption takes it, so nothing is left.
+func TestTrackerThargoidBondRedeemed(t *testing.T) {
+	day := clock(2026, 12, 1, 12, 0)
+	f := journaltest.New(t)
+	f.Journal(journaltest.Name(day, 1), append(append([]string{header(day)}, loginBlock(day, "Sol")...),
+		`{ "timestamp":"`+day.Add(time.Minute).Format(time.RFC3339)+`", "event":"FactionKillBond", "Reward":80000, `+
+			`"AwardingFaction":"$faction_PilotsFederation;", "AwardingFaction_Localised":"Pilots' Federation", `+
+			`"VictimFaction":"$faction_Thargoid;", "VictimFaction_Localised":"Thargoids" }`,
+		journaltest.FactionKillBond{At: day.Add(2 * time.Minute), AwardingFaction: "$faction_PilotsFederation;", Reward: 20000}.Line(),
+		journaltest.RedeemVoucher{At: day.Add(3 * time.Minute), Type: "CombatBond", Faction: "PilotsFederation", Amount: 80000}.Line())...)
+	v, err := trackerOn(f, day.Add(time.Hour)).Vouchers(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []commander.VoucherRow{{Faction: "PilotsFederation", Estimated: 20000}}; !reflect.DeepEqual(v.Vouchers.CombatBonds.Rows, want) {
+		t.Errorf("combat bonds = %+v, want %+v: the redemption takes from the award", v.Vouchers.CombatBonds.Rows, want)
+	}
+	if v.Vouchers.Total != 20000 || v.Vouchers.RedemptionsNamingNoFaction != 0 {
+		t.Errorf("total %d, %d parts naming no faction; want 20000 and 0", v.Vouchers.Total, v.Vouchers.RedemptionsNamingNoFaction)
+	}
 }
 
 // TestTrackerVouchersOnAFolder runs the vouchers question on a folder

@@ -52,7 +52,7 @@ type unclaimedVouchersOutput struct {
 
 // voucherOutput is one faction's unclaimed vouchers of one kind.
 type voucherOutput struct {
-	Faction     string `json:"faction" jsonschema:"The faction that awarded the vouchers, as the game names it."`
+	Faction     string `json:"faction" jsonschema:"The faction that awarded the vouchers, as the game names it; the Pilots' Federation, which pays the bonds for Thargoid kills, is PilotsFederation."`
 	EstimatedCr int64  `json:"estimated_cr" jsonschema:"The estimate of the faction's unclaimed vouchers of this kind, in credits."`
 }
 

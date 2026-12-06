@@ -13,6 +13,12 @@ import (
 // reads only the keys its event keeps. A faction's name is game data and is
 // kept; a line that names none gives an empty name, never a dropped line.
 //
+// A faction's name goes through voucherFaction, the one place that reads the
+// game's symbol form of it: the game names the Pilots' Federation, which pays
+// the bonds for Thargoid kills, "$faction_PilotsFederation;" on the bond and
+// "PilotsFederation" on its redemption. Both are kept as "PilotsFederation",
+// so the redemption takes from the award.
+//
 // No field that can name a pilot is read: a bounty's Target and PilotName,
 // which name who was killed, have no key here, so they are never decoded.
 //
@@ -42,9 +48,21 @@ func factionAmounts(entries []field[rawFactionAmount], amount func(rawFactionAmo
 		if !required(a) {
 			return nil, false
 		}
-		out = append(out, commander.FactionAmount{Faction: e.Value.Faction.Value, Amount: a.Value})
+		out = append(out, commander.FactionAmount{Faction: voucherFaction(e.Value.Faction.Value), Amount: a.Value})
 	}
 	return out, true
+}
+
+// voucherFaction returns a faction's name as a voucher line gives it, with
+// the game's symbol form taken off: "$faction_X;" is "X". Any other name is
+// kept as it is.
+func voucherFaction(name string) string {
+	if inner, ok := strings.CutPrefix(name, "$faction_"); ok {
+		if inner, ok = strings.CutSuffix(inner, ";"); ok && inner != "" {
+			return inner
+		}
+	}
+	return name
 }
 
 // decodeBounty decodes a Bounty line, in either shape, into a VoucherAwarded
@@ -69,7 +87,7 @@ func decodeBounty(line []byte) ([]commander.Event, bool) {
 		if !required(raw.Reward) {
 			return nil, false
 		}
-		awards = []commander.FactionAmount{{Faction: raw.Faction.Value, Amount: raw.Reward.Value}}
+		awards = []commander.FactionAmount{{Faction: voucherFaction(raw.Faction.Value), Amount: raw.Reward.Value}}
 	}
 	return []commander.Event{commander.VoucherAwarded{Stamp: raw.stamp(), Kind: commander.VoucherBounty, Awards: awards}}, true
 }
@@ -88,7 +106,7 @@ func decodeBond(line []byte) ([]commander.Event, bool) {
 	return []commander.Event{commander.VoucherAwarded{
 		Stamp:  raw.stamp(),
 		Kind:   commander.VoucherCombatBond,
-		Awards: []commander.FactionAmount{{Faction: raw.AwardingFaction.Value, Amount: raw.Reward.Value}},
+		Awards: []commander.FactionAmount{{Faction: voucherFaction(raw.AwardingFaction.Value), Amount: raw.Reward.Value}},
 	}}, true
 }
 
@@ -123,7 +141,7 @@ func decodeRedeemVoucher(line []byte) ([]commander.Event, bool) {
 			return nil, false
 		}
 	case raw.Faction.Given:
-		parts = []commander.FactionAmount{{Faction: raw.Faction.Value, Amount: raw.Amount.Value}}
+		parts = []commander.FactionAmount{{Faction: voucherFaction(raw.Faction.Value), Amount: raw.Amount.Value}}
 	}
 	return []commander.Event{commander.VouchersRedeemed{
 		Stamp:         raw.stamp(),

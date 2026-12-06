@@ -467,6 +467,31 @@ func TestDecodeTable(t *testing.T) {
 		}},
 		{"CargoDepot", "", journaltest.CargoDepot{At: at, MissionID: 26, ItemsCollected: 10, ItemsDelivered: 5, TotalItemsToDeliver: 20}.Line(),
 			commander.MissionCargoMoved{Stamp: stamp, ID: 26, Collected: commander.Some(10), Delivered: commander.Some(5), Total: commander.Some(20)}},
+		// The voucher lines: the bounty in its two shapes, the two combat
+		// bonds, and the redemption in its two shapes and through a broker.
+		{"Bounty_rewards_list", "Bounty", journaltest.Bounty{At: at, Rewards: []journaltest.BountyReward{
+			{Faction: "Mother Gaia", Reward: 10000}, {Faction: "Sol Workers' Party", Reward: 5000}, {Reward: 250},
+		}}.Line(), commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherBounty, Awards: []commander.FactionAmount{
+			{Faction: "Mother Gaia", Amount: 10000}, {Faction: "Sol Workers' Party", Amount: 5000}, {Amount: 250},
+		}}},
+		{"Bounty_single_faction", "Bounty", journaltest.FactionBounty{At: at, Faction: "Sol Workers' Party", Reward: 1500}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherBounty, Awards: []commander.FactionAmount{{Faction: "Sol Workers' Party", Amount: 1500}}}},
+		{"FactionKillBond", "", journaltest.FactionKillBond{At: at, AwardingFaction: "Sol Constitution Party", Reward: 20000}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherCombatBond, Awards: []commander.FactionAmount{{Faction: "Sol Constitution Party", Amount: 20000}}}},
+		{"CapShipBond", "", journaltest.CapShipBond{At: at, AwardingFaction: "Mother Gaia", Reward: 2000000}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherCombatBond, Awards: []commander.FactionAmount{{Faction: "Mother Gaia", Amount: 2000000}}}},
+		{"RedeemVoucher_factions_list", "RedeemVoucher", journaltest.RedeemVoucher{At: at, Factions: []journaltest.RedeemedFaction{
+			{Faction: "Mother Gaia", Amount: 10000}, {Faction: "", Amount: 400},
+		}}.Line(), commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherBounty, Amount: 10400, Parts: []commander.FactionAmount{
+			{Faction: "Mother Gaia", Amount: 10000}, {Amount: 400},
+		}}},
+		{"RedeemVoucher_single_faction", "RedeemVoucher", journaltest.RedeemVoucher{At: at, Faction: "Sol Constitution Party", Amount: 20000}.Line(),
+			commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherCombatBond, Amount: 20000,
+				Parts: []commander.FactionAmount{{Faction: "Sol Constitution Party", Amount: 20000}}}},
+		{"RedeemVoucher_through_a_broker", "RedeemVoucher", journaltest.RedeemVoucher{At: at, BrokerPercentage: 25, Factions: []journaltest.RedeemedFaction{
+			{Faction: "Mother Gaia", Amount: 7500},
+		}}.Line(), commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherBounty, Amount: 7500, BrokerPercent: commander.Some(25.0),
+			Parts: []commander.FactionAmount{{Faction: "Mother Gaia", Amount: 7500}}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -716,6 +741,16 @@ var requiredKeys = map[string][]string{
 	"MissionAbandoned":  {"MissionID"},
 	"MissionRedirected": {"MissionID"},
 	"CargoDepot":        {"MissionID"},
+
+	// A voucher line is about its amount. A bounty with its Rewards list is
+	// dropped without it, since the line then has no Reward of its other
+	// shape either; a redemption needs its kind and total.
+	journaltest.EveryBountyRewards:    {"Rewards"},
+	journaltest.EveryBountyFaction:    {"Reward"},
+	"FactionKillBond":                 {"Reward"},
+	"CapShipBond":                     {"Reward"},
+	journaltest.EveryRedeemFactions:   {"Type", "Amount"},
+	journaltest.EveryRedeemOneFaction: {"Type", "Amount"},
 }
 
 // isRequired reports whether a line of the kind event, a key of
@@ -1197,6 +1232,27 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MissionRedirected", "MissionID":1, "NewDestinationSystem":[] }`,
 		journaltest.CargoDepot{ItemsCollected: -1, ItemsDelivered: 1000}.Line(),
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CargoDepot", "MissionID":1, "ItemsCollected":2.5 }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Bounty{Rewards: []journaltest.BountyReward{}}.Line(),
+		journaltest.Bounty{Rewards: []journaltest.BountyReward{{Faction: "Made Up", Reward: -1}, {Omit: []string{"Reward"}}}}.Line(),
+		journaltest.Bounty{Omit: []string{"Rewards"}}.Line(),
+		journaltest.FactionBounty{Reward: math.MaxInt64, Omit: []string{"Faction"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Rewards":[ null, { "Faction":7, "Reward":"10" } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Rewards":{ "Faction":"Made Up" }, "Reward":5 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Faction":null, "Reward":1.5 }`,
+		journaltest.FactionKillBond{Reward: -20000, Omit: []string{"AwardingFaction"}}.Line(),
+		journaltest.CapShipBond{Omit: []string{"Reward"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CapShipBond", "Reward":"lots", "AwardingFaction":[] }`,
+		journaltest.RedeemVoucher{Factions: []journaltest.RedeemedFaction{}, BrokerPercentage: 100}.Line(),
+		journaltest.RedeemVoucher{Type: "codex", Amount: 1, Omit: []string{"Faction"}}.Line(),
+		journaltest.RedeemVoucher{Factions: []journaltest.RedeemedFaction{{Faction: "Made Up", Omit: []string{"Amount"}}}}.Line(),
+		journaltest.RedeemVoucher{BrokerPercentage: -25}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"bounty", "Amount":5, "Factions":[ null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":3, "Amount":5, "BrokerPercentage":"25" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"CombatBond", "Amount":5, "Faction":{}, "Factions":"none" }`,
 	} {
 		f.Add(seed)
 	}

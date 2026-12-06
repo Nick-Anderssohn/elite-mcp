@@ -133,6 +133,9 @@ func TestNamesOfPilotsAreNeverDecoded(t *testing.T) {
 	}{
 		{"mission_target", journaltest.MissionAccepted{Target: marker, TargetFaction: "Made Up Pirates", KillCount: 1}.Line()},
 		{"killer_name", strings.Replace(journaltest.Died{}.Line(), "Made Up Killer", marker, 1)},
+		{"bounty_target", journaltest.Bounty{Target: marker}.Line()},
+		{"bounty_pilot_name", journaltest.Bounty{PilotName: marker}.Line()},
+		{"bounty_target_of_its_other_shape", journaltest.FactionBounty{Target: marker}.Line()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(tc.line, marker) {

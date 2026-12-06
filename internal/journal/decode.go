@@ -28,7 +28,8 @@ type decoder func(line []byte) (events []commander.Event, ok bool)
 // Later cycles add rows here and change nothing else in the reader. No row
 // is ever added for a chat, friends or wing line: having no decoder is what
 // keeps those lines out. A line that can name another player, such as Died
-// with its KillerName, is decoded only into fields that never do.
+// with its KillerName or Bounty with its PilotName, is decoded only into
+// fields that never do.
 var decoders = map[string]decoder{
 	"Commander":        decodeCommander,
 	"LoadGame":         decodeLoadGame,
@@ -84,6 +85,11 @@ var decoders = map[string]decoder{
 	"MissionAbandoned":  missionEnd(commander.MissionWasAbandoned),
 	"MissionRedirected": decodeMissionRedirected,
 	"CargoDepot":        decodeCargoDepot,
+
+	"Bounty":          decodeBounty,
+	"FactionKillBond": decodeBond,
+	"CapShipBond":     decodeBond,
+	"RedeemVoucher":   decodeRedeemVoucher,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

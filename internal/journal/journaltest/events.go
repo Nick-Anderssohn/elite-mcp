@@ -514,6 +514,15 @@ func Every() map[string]func(omit ...string) string {
 		"MissionAbandoned":  func(omit ...string) string { return MissionAbandoned{Omit: omit}.Line() },
 		"MissionRedirected": func(omit ...string) string { return MissionRedirected{Omit: omit}.Line() },
 		"CargoDepot":        func(omit ...string) string { return CargoDepot{Omit: omit}.Line() },
+
+		EveryBountyRewards: func(omit ...string) string { return Bounty{Rewards: everyBounty, Omit: omit}.Line() },
+		EveryBountyFaction: func(omit ...string) string { return FactionBounty{Omit: omit}.Line() },
+		"FactionKillBond":  func(omit ...string) string { return FactionKillBond{Omit: omit}.Line() },
+		"CapShipBond":      func(omit ...string) string { return CapShipBond{Omit: omit}.Line() },
+		EveryRedeemFactions: func(omit ...string) string {
+			return RedeemVoucher{Factions: everyRedemption, BrokerPercentage: 25, Omit: omit}.Line()
+		},
+		EveryRedeemOneFaction: func(omit ...string) string { return RedeemVoucher{Omit: omit}.Line() },
 	}
 }
 

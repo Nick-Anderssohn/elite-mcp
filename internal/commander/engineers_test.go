@@ -267,7 +267,7 @@ func TestUnknownEngineerStageIsKept(t *testing.T) {
 	if m.Stage != Some(EngineerStage("shunned")) {
 		t.Errorf("Martuuk = %+v, want the single line's word kept", m.Stage)
 	}
-	w := EngineerWarnings(s.Engineers().Named, nil, nil)
+	w := EngineerWarnings(s.Engineers().Named, nil)
 	if want := []Warning{{Kind: WarnEngineerStageUnknown, Count: 2}}; !reflect.DeepEqual(w, want) {
 		t.Errorf("warnings = %+v, want %+v", w, want)
 	}
@@ -286,7 +286,7 @@ func TestEngineerInNoTable(t *testing.T) {
 	if f := standing(t, s, farseer); !f.InTable || f.Engineer.Name != "Felicity Farseer" || f.Engineer.System == "" {
 		t.Errorf("Farseer = %+v, want the table's row", f)
 	}
-	w := EngineerWarnings(s.Engineers().Named, nil, nil)
+	w := EngineerWarnings(s.Engineers().Named, nil)
 	if want := []Warning{{Kind: WarnEngineerNotInTable, Count: 1}}; !reflect.DeepEqual(w, want) {
 		t.Errorf("warnings = %+v, want %+v", w, want)
 	}
@@ -311,11 +311,14 @@ func TestEngineerWarnings(t *testing.T) {
 	if doubtful.Unsure == "" || sure.Unsure != "" {
 		t.Fatalf("the offers: %+v and %+v; want one in doubt and one not", doubtful, sure)
 	}
+	// The engineer whose row is in doubt comes first, so that the order
+	// checked is the warnings', not the progress': counts first.
 	progress := []EngineerStanding{
-		{ID: madeUpEng, Stage: Some(EngineerStage("befriended"))},
-		{ID: farseer, InTable: true, Stage: Some(StageUnlocked)},
+		{ID: turner, Engineer: bill, InTable: true, Stage: Some(StageInvited)},
+		{ID: madeUpEng, Engineer: gamedata.Engineer{ID: madeUpEng}, Stage: Some(EngineerStage("befriended"))},
+		{ID: farseer, Engineer: felicity, InTable: true, Stage: Some(StageUnlocked)},
 	}
-	got := EngineerWarnings(progress, []gamedata.Engineer{felicity, bill}, []gamedata.EngineerOffer{sure, doubtful})
+	got := EngineerWarnings(progress, []gamedata.EngineerOffer{sure, doubtful})
 	want := []Warning{
 		{Kind: WarnEngineerNotInTable, Count: 1},
 		{Kind: WarnEngineerStageUnknown, Count: 1},
@@ -325,7 +328,7 @@ func TestEngineerWarnings(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("warnings = %+v\nwant %+v", got, want)
 	}
-	if got := EngineerWarnings(progress[1:], []gamedata.Engineer{felicity}, []gamedata.EngineerOffer{sure}); got != nil {
+	if got := EngineerWarnings(progress[2:], []gamedata.EngineerOffer{sure}); got != nil {
 		t.Errorf("warnings of what is not in doubt = %+v, want none", got)
 	}
 }

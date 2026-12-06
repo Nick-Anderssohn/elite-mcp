@@ -269,13 +269,13 @@ func (s *State) Engineers() Engineers {
 }
 
 // EngineerWarnings returns the warnings an answer that shows the given
-// progress, engineer rows and offers carries: how many of the engineers shown
-// are in no table, how many have a stage the closed list lacks, each row in
-// doubt with its reason, and each offer in doubt with its reason, in the
-// order given. A question's view does not add them itself, because only the
-// answer knows what it shows.
-func EngineerWarnings(progress []EngineerStanding, rows []gamedata.Engineer, offers []gamedata.EngineerOffer) []Warning {
-	var w []Warning
+// progress and offers carries: how many of the engineers shown are in no
+// table, how many have a stage the closed list lacks, each engineer shown
+// whose table row is in doubt with its reason, and each offer in doubt with
+// its reason, in the order given. A question's view does not add them itself,
+// because only the answer knows what it shows.
+func EngineerWarnings(progress []EngineerStanding, offers []gamedata.EngineerOffer) []Warning {
+	var w, unsure []Warning
 	unknown, odd := 0, 0
 	for _, p := range progress {
 		if !p.InTable {
@@ -284,6 +284,9 @@ func EngineerWarnings(progress []EngineerStanding, rows []gamedata.Engineer, off
 		if p.Stage.Given && !p.Stage.Value.InList() {
 			odd++
 		}
+		if p.InTable && p.Engineer.Unsure != "" {
+			unsure = append(unsure, Warning{Kind: WarnEngineerUnsure, Engineer: p.ID, Reason: p.Engineer.Unsure})
+		}
 	}
 	if unknown > 0 {
 		w = append(w, Warning{Kind: WarnEngineerNotInTable, Count: unknown})
@@ -291,11 +294,7 @@ func EngineerWarnings(progress []EngineerStanding, rows []gamedata.Engineer, off
 	if odd > 0 {
 		w = append(w, Warning{Kind: WarnEngineerStageUnknown, Count: odd})
 	}
-	for _, r := range rows {
-		if r.Unsure != "" {
-			w = append(w, Warning{Kind: WarnEngineerUnsure, Engineer: r.ID, Reason: r.Unsure})
-		}
-	}
+	w = append(w, unsure...)
 	for _, o := range offers {
 		if o.Unsure != "" {
 			w = append(w, Warning{Kind: WarnOfferUnsure, Engineer: o.EngineerID, Group: o.Group, Reason: o.Unsure})

@@ -202,7 +202,6 @@ func engineersOut(v commander.EngineersView, q engineersQuery) engineersOutput {
 
 	var (
 		shownProgress []commander.EngineerStanding
-		shownRows     []gamedata.Engineer
 		shownOffers   []gamedata.EngineerOffer
 	)
 	for _, s := range engineerStandings(progress) {
@@ -212,9 +211,6 @@ func engineersOut(v commander.EngineersView, q engineersQuery) engineersOutput {
 		full := len(q.named) > 0
 		row := engineerRow(s, full)
 		shownProgress = append(shownProgress, s)
-		if s.InTable {
-			shownRows = append(shownRows, s.Engineer)
-		}
 		if o, ok := q.offers[s.ID]; ok {
 			row.OffersMaxGrade, row.OffersUnsure = ptr(o.MaxGrade), o.Unsure
 			shownOffers = addOffer(shownOffers, o)
@@ -232,7 +228,7 @@ func engineersOut(v commander.EngineersView, q engineersQuery) engineersOutput {
 
 	meta := v.Meta
 	// A copy, so that the view's own list is never changed.
-	meta.Warnings = append(slices.Clone(meta.Warnings), commander.EngineerWarnings(shownProgress, shownRows, shownOffers)...)
+	meta.Warnings = append(slices.Clone(meta.Warnings), commander.EngineerWarnings(shownProgress, shownOffers)...)
 	out.envelope = newEnvelope(meta, missing)
 	return out
 }

@@ -258,6 +258,20 @@ func fieldAbsent(field string) rowRule {
 	}
 }
 
+// fieldHasText requires the row's field to be a text that is not empty.
+func fieldHasText(field string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s", field)
+		}
+		if s, ok := raw.(string); !ok || s == "" {
+			return fmt.Errorf("%s is %v, want a text that is not empty", field, raw)
+		}
+		return nil
+	}
+}
+
 // atLeast requires the row's numeric field to be no less than limit.
 func atLeast(field string, limit float64) rowRule {
 	return func(row map[string]any) error {

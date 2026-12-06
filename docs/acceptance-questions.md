@@ -106,3 +106,11 @@ System names are well-known public systems, used as examples. Every search and d
 |---|---|---|
 | CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
 | CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |
+
+## `engineers`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| EN1 | Which engineers have I unlocked, and at what rank? | The login list; a single line merged into it |
+| EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
+| EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |

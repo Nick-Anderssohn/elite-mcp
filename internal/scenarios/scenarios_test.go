@@ -263,12 +263,59 @@ func TestChecks(t *testing.T) {
 		"items": []any{gold, painite}, "stolen_total": 2.0, "legal_state": "Clean",
 	}
 
+	// The answers from the stored journal folder engineers, as EN1 to EN3 ask
+	// it.
+	engineer := func(name string, rank float64) map[string]any {
+		return map[string]any{"name": name, "status": "unlocked", "status_as_of": "2026-12-06T10:00:06Z", "rank": rank, "system": "A", "on_foot": false}
+	}
+	engineerRows := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"engineers": result(rows...)["stations"], "total": float64(len(rows))}
+	}
+	elvira, felicity, marco := engineer("Elvira Martuuk", 5), engineer("Felicity Farseer", 3), engineer("Marco Qwent", 1)
+	offer := func(group string, grade float64) map[string]any {
+		return map[string]any{"module_group": group, "max_grade": grade}
+	}
+	felicityFull := row(felicity, map[string]any{
+		"rank_progress_percent": 62.0, "system": "Deciat", "base": "Farseer Inc",
+		"offers": []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+	})
+	dweller := map[string]any{
+		"name": "The Dweller", "status": "known", "system": "Wyrd", "body": "Wyrd A 2", "base": "Black Hide",
+		"how_to_find": "Known from the start.", "how_to_get_invited": "Sell at black markets.", "how_to_unlock": "Pay at the workshop.",
+	}
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
+		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
+		{"EN1", "marco_at_rank_0", engineerRows(elvira, felicity, row(marco, map[string]any{"rank": 0.0})), false},
+		{"EN1", "marco_without_rank", engineerRows(elvira, felicity, row(marco, map[string]any{"rank": nil})), false},
+		{"EN1", "marco_invited", engineerRows(elvira, felicity, row(marco, map[string]any{"status": "invited"})), false},
+		{"EN1", "dweller_too", engineerRows(elvira, felicity, marco, row(dweller, map[string]any{"status": "unlocked", "rank": 1.0})), false},
+		{"EN1", "out_of_order", engineerRows(felicity, elvira, marco), false},
+		{"EN1", "no_rows", engineerRows(), false},
+
+		{"EN2", "right", engineerRows(felicityFull), true},
+		{"EN2", "other_rank", engineerRows(row(felicityFull, map[string]any{"rank": 4.0})), false},
+		{"EN2", "percentage_not_known", engineerRows(row(felicityFull, map[string]any{"rank_progress_percent": nil})), false},
+		{"EN2", "percentage_as_a_fraction", engineerRows(row(felicityFull, map[string]any{"rank_progress_percent": 0.62})), false},
+		{"EN2", "drive_at_grade_3", engineerRows(row(felicityFull, map[string]any{"offers": []any{offer("Frame Shift Drive", 3.0)}})), false},
+		{"EN2", "no_offers", engineerRows(row(felicityFull, map[string]any{"offers": nil})), false},
+		{"EN2", "two_rows", engineerRows(felicityFull, elvira), false},
+
+		{"EN3", "right", engineerRows(dweller), true},
+		{"EN3", "unlocked", engineerRows(row(dweller, map[string]any{"status": "unlocked"})), false},
+		{"EN3", "with_a_rank", engineerRows(row(dweller, map[string]any{"rank": 0.0})), false},
+		{"EN3", "other_system", engineerRows(row(dweller, map[string]any{"system": "Deciat"})), false},
+		{"EN3", "no_base", engineerRows(row(dweller, map[string]any{"base": nil})), false},
+		{"EN3", "empty_invitation", engineerRows(row(dweller, map[string]any{"how_to_get_invited": ""})), false},
+		{"EN3", "no_unlock", engineerRows(row(dweller, map[string]any{"how_to_unlock": nil})), false},
+		{"EN3", "short_row", engineerRows(row(dweller, map[string]any{"base": nil, "how_to_get_invited": nil, "how_to_unlock": nil, "how_to_find": nil, "body": nil})), false},
+
 		{"MA1", "right", materials(arsenic), true},
 		{"MA1", "collection_lost", materials(row(arsenic, map[string]any{"count": 100.0, "room": 150.0})), false},
 		{"MA1", "cap_of_grade_1", materials(row(arsenic, map[string]any{"cap": 300.0, "room": 197.0})), false},

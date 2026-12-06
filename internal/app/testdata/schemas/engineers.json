@@ -1,0 +1,243 @@
+{
+  "name": "engineers",
+  "description": "Lists the engineers of Elite Dangerous with the player's progress with each: whether the player has met them, been invited or unlocked them, the player's rank with each and how far through that rank. Each row also says in which system the engineer's workshop is and whether they work on suits and hand weapons on foot rather than on ships; the row of an engineer named in names also gives the body and base, how the player learns of them, what earns the invitation, what unlocks them, and the highest grade they offer on each kind of module they work on. The player's progress is read from the game's own journal files on this PC, and the rest from a table bundled with the server; it changes nothing and calls no outside service. rank_progress_percent is the figure the game last wrote, normally at the last login, with its time in rank_progress_as_of; it is absent after the rank has risen, until the game writes it again. The journal may not show an invitation until the next login, so a status of known can be one step behind the game. The tool cannot know which blueprints the player has pinned at an engineer, because the game writes no line for pinning. On-foot engineers are listed with the player's progress and not with what they offer. With no argument, every engineer of the game is listed, in short rows, in name order. Name up to 5 engineers in names, matched loosely, to list only those, in full. status keeps only the engineers at that stage; not_met gives those the journal has never named. offers, a kind of module such as frame shift drive, keeps only the engineers who work on it, each with the highest grade they offer on it. The arguments narrow the list together. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"names\": [\"Felicity Farseer\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "names": {
+        "description": "Engineers to list, in full, each by name, such as Felicity Farseer, matched loosely: case, spaces and punctuation are ignored, and a nickname in quotes may be left out. Left out, every engineer is listed, in short rows.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 5,
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "offers": {
+        "description": "A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it.",
+        "type": "string"
+      },
+      "status": {
+        "description": "Only the engineers at this stage of the player's progress. not_met is an engineer the journal has never named.",
+        "enum": [
+          "not_met",
+          "known",
+          "invited",
+          "acquainted",
+          "unlocked",
+          "barred"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "engineers": {
+        "description": "One row for each engineer listed, in name order. Empty when none passes the filters.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "description": "Full rows only: the engineer's base.",
+              "type": "string"
+            },
+            "body": {
+              "description": "Full rows only: the body the engineer's base is on.",
+              "type": "string"
+            },
+            "how_to_find": {
+              "description": "Full rows only: how the player learns of the engineer.",
+              "type": "string"
+            },
+            "how_to_get_invited": {
+              "description": "Full rows only: what earns the engineer's invitation.",
+              "type": "string"
+            },
+            "how_to_unlock": {
+              "description": "Full rows only: what unlocks the engineer once the player is invited.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The engineer's name. For an engineer the server's table does not know, the name the journal gives.",
+              "type": "string"
+            },
+            "offers": {
+              "description": "Full rows only, and only for an engineer who works on ships: each kind of module the engineer works on, with the highest grade they offer on it.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "max_grade": {
+                    "description": "The highest grade the engineer offers on it, 1 to 5.",
+                    "type": "integer"
+                  },
+                  "module_group": {
+                    "description": "The kind of module, by its English name, such as Frame Shift Drive.",
+                    "type": "string"
+                  },
+                  "unsure": {
+                    "description": "Why the server's table holds that grade in doubt. Present only then.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module_group",
+                  "max_grade"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "offers_max_grade": {
+              "description": "With offers: the highest grade the engineer offers on the kind of module asked for, 1 to 5.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "offers_unsure": {
+              "description": "With offers: why the server's table holds that grade in doubt. Present only then.",
+              "type": "string"
+            },
+            "on_foot": {
+              "description": "True for an engineer who works on suits and hand weapons, false for one who works on ships. Absent when the server's table does not know the engineer.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "rank": {
+              "description": "The player's rank with the engineer, once the journal has given one.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "rank_progress_as_of": {
+              "description": "When the game wrote rank_progress_percent, in UTC, RFC 3339; normally the last login.",
+              "type": "string"
+            },
+            "rank_progress_percent": {
+              "description": "How far through the rank the player is, 0 to 100, as the game last wrote it. Absent after the rank has changed until the game writes it again.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "status": {
+              "description": "The player's progress with the engineer: not_met, known, invited, acquainted, unlocked or barred, or the game's own word for a stage the server does not know. Absent when the player's progress is not known.",
+              "type": "string"
+            },
+            "status_as_of": {
+              "description": "When the journal last set status, in UTC, RFC 3339. Absent for not_met.",
+              "type": "string"
+            },
+            "system": {
+              "description": "The star system of the engineer's workshop. Absent when the server's table does not know the engineer.",
+              "type": "string"
+            },
+            "unsure": {
+              "description": "Why the server's table holds this engineer's row in doubt. Present only then.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "progress_as_of": {
+        "description": "When the game last wrote the full list of the player's progress with the engineers, in UTC, RFC 3339. It writes one at every login.",
+        "type": "string"
+      },
+      "total": {
+        "description": "How many rows engineers holds.",
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "engineers",
+      "total",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

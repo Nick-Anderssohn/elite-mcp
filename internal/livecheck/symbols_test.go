@@ -49,6 +49,10 @@ import (
 //   - experimental_effects: the symbol of every effect a roll applied or
 //     names, and of every engineered module of a Loadout line, read through
 //     journal's decoders.
+//   - ranks: every rank a login's rank list or a promotion gives, read
+//     through journal's decoders. Its code is the ladder, a slash and the
+//     number, as the rank names table keys it. A percentage of a progress
+//     list is no rank, and is not looked up.
 //
 // It is the one check allowed to print a value: a game code its table
 // lacks, one on a line, and nothing else of the line it stood on (approved
@@ -63,10 +67,11 @@ const (
 	tableEngineers   = "engineers"
 	tableBlueprints  = "blueprints"
 	tableEffects     = "experimental_effects"
+	tableRanks       = "ranks"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -135,7 +140,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
-	blueprints, effects := codeSet{}, codeSet{}
+	blueprints, effects, ranks := codeSet{}, codeSet{}, codeSet{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
@@ -144,6 +149,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			materialSymbols(e, materials)
 			engineerIDs(e, engineers)
 			engineeringCodes(e, blueprints, effects)
+			rankCodes(e, ranks)
 		}
 	}
 	for _, data := range files {
@@ -183,6 +189,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			_, ok := gamedata.EffectBySymbol(code)
 			return ok
 		}),
+		tableRanks: ranks.count(tableRanks, knownRank),
 	}
 	return r, nil
 }
@@ -317,6 +324,36 @@ func engineeringCodes(e commander.Event, blueprints, effects codeSet) {
 	}
 }
 
+// rankCodeSeparator parts the ladder and the number in a rank's code.
+const rankCodeSeparator = "/"
+
+// rankCodes adds the code of every rank a rank list or a promotion gives to
+// ranks.
+func rankCodes(e commander.Event, ranks codeSet) {
+	var given map[commander.Ladder]int
+	switch e := e.(type) {
+	case commander.RanksListed:
+		given = e.Ranks
+	case commander.Promoted:
+		given = e.Ranks
+	}
+	for l, n := range given {
+		ranks.add(string(l) + rankCodeSeparator + strconv.Itoa(n))
+	}
+}
+
+// knownRank reports whether the rank names table holds the rank a code of
+// rankCodes names.
+func knownRank(code string) bool {
+	ladder, number, ok := strings.Cut(code, rankCodeSeparator)
+	n, err := strconv.Atoi(number)
+	if !ok || err != nil {
+		return false
+	}
+	_, known := gamedata.RankName(ladder, n)
+	return known
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -345,9 +382,9 @@ func starClassesOf(data []byte, stars codeSet) {
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
-// on a line, and nothing else. The materials, modules, engineers, blueprints
-// and experimental_effects subtests also need one of their kind to have been
-// seen. The check needs every
+// on a line, and nothing else. The materials, modules, engineers, blueprints,
+// experimental_effects and ranks subtests also need one of their kind to have
+// been seen. The check needs every
 // journal file to be read and every line to be decoded, or it could miss a
 // code.
 func TestLiveSymbols(t *testing.T) {
@@ -372,7 +409,7 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects}, table) && c.Seen == 0 {
+			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects, tableRanks}, table) && c.Seen == 0 {
 				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})

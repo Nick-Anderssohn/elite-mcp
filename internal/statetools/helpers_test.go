@@ -27,41 +27,45 @@ type fakeTracker struct {
 	inputs    commander.EngineeringInputsView
 	err       error
 	calls     int
+	// asked names each question asked, in order.
+	asked []string
 }
 
 func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
-	return answer(f, f.view)
+	return answer(f, "status", f.view)
 }
 
 func (f *fakeTracker) Loadout(context.Context) (commander.LoadoutView, error) {
-	return answer(f, f.loadout)
+	return answer(f, "loadout", f.loadout)
 }
 
 func (f *fakeTracker) Route(context.Context) (commander.RouteView, error) {
-	return answer(f, f.route)
+	return answer(f, "route", f.route)
 }
 
 func (f *fakeTracker) Materials(context.Context) (commander.MaterialsView, error) {
-	return answer(f, f.materials)
+	return answer(f, "materials", f.materials)
 }
 
 func (f *fakeTracker) Cargo(context.Context) (commander.CargoView, error) {
-	return answer(f, f.cargo)
+	return answer(f, "cargo", f.cargo)
 }
 
 func (f *fakeTracker) Engineers(context.Context) (commander.EngineersView, error) {
-	return answer(f, f.engineers)
+	return answer(f, "engineers", f.engineers)
 }
 
 func (f *fakeTracker) EngineeringInputs(context.Context) (commander.EngineeringInputsView, error) {
-	return answer(f, f.inputs)
+	return answer(f, "engineering_inputs", f.inputs)
 }
 
-// answer counts a question to f and gives v, or f's error.
-func answer[V any](f *fakeTracker, v V) (V, error) {
+// answer counts the question named question to f and gives v, or f's
+// error.
+func answer[V any](f *fakeTracker, question string, v V) (V, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
+	f.asked = append(f.asked, question)
 	if f.err != nil {
 		var zero V
 		return zero, f.err

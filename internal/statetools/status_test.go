@@ -284,6 +284,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("ship_cargo", onlyListedShipCargo)
 	t.Run("engineers", onlyListedEngineers)
 	t.Run("engineering_plan", onlyListedEngineeringPlan)
+	t.Run("material_trade", onlyListedMaterialTrade)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -473,6 +474,17 @@ func TestDescriptionRules(t *testing.T) {
 			"says how old it is",
 		)
 	})
+	t.Run("material_trade", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{materials: tradeView(tradeHoldings()...)}, materialTrade,
+			"Works out the cheapest trade at a material trader in Elite Dangerous",
+			"how many units that pays", "how many it gets", "how many are left after", // what it works out
+			"journal files on this pc", "changes nothing", "calls no outside service", // what it reads
+			"6 for 1 a grade up", "one kind of material only", "pays with one material alone", // the rates and the trader
+			fmt.Sprintf("at most %d options", engineering.MaxTradeOptions), // the limit, from engineering
+			"in the form engineering_plan takes", "no_trade_reason",
+			"says how old it is",
+		)
+	})
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -580,6 +592,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("engineers", largestEngineers)
 	t.Run("engineers_named", largestEngineersNamed)
 	t.Run("engineering_plan", largestEngineeringPlan)
+	t.Run("material_trade", largestMaterialTrade)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

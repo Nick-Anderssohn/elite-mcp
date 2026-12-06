@@ -7,14 +7,62 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/engineering"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 )
 
 // This file turns the entries of an engineering plan, as the model typed
-// them, into the entries engineering plans. engineering_plan uses it, and the
-// material trader of a later cycle too: one function, so that a typed entry
-// means the same in every tool. It resolves names and copies the fitted
-// module's engineering, and does no arithmetic: every count is
-// engineering's.
+// them, into the entries engineering plans. engineering_plan and
+// material_trade both use it: one schema and one function, so that a typed
+// entry means the same in every tool. It resolves names and copies the fitted
+// module's engineering and the player's standings and holdings, and does no
+// arithmetic: every count is engineering's.
+
+// planEntryProps returns the limits of a tool's list of typed plan entries,
+// the input property named list: at most engineering.MaxPlanEntries entries,
+// each with a target_grade from 1 to engineering.MaxGrade. Every tool that
+// takes a plan refines its list with it, so an entry has one schema in all of
+// them.
+func planEntryProps(list string) map[string]toolkit.Prop {
+	maxEntries := engineering.MaxPlanEntries
+	lowest, highest := 1.0, float64(engineering.MaxGrade)
+	return map[string]toolkit.Prop{
+		list:                   {MaxItems: &maxEntries},
+		list + ".target_grade": {Min: &lowest, Max: &highest},
+	}
+}
+
+// planStandings copies out the player's progress with the engineers as
+// engineering takes it: each engineer unlocked, by id, with its rank when the
+// game gave one. known is false when the progress is not known; the
+// standings are then empty, and a plan is worked out as if no engineer were
+// unlocked.
+func planStandings(p commander.Engineers) (standings map[gamedata.EngineerID]engineering.Standing, known bool) {
+	standings = map[gamedata.EngineerID]engineering.Standing{}
+	if p.Known != commander.KnownYes {
+		return standings, false
+	}
+	for _, s := range p.Named {
+		if s.Stage.Given && s.Stage.Value == commander.StageUnlocked {
+			st := engineering.Standing{Unlocked: true}
+			if s.Rank.Given {
+				st.Rank = s.Rank.Value
+			}
+			standings[s.ID] = st
+		}
+	}
+	return standings, true
+}
+
+// holdingCounts copies out the materials the player holds as engineering
+// takes them: the count of each, by symbol. The caller checks that they are
+// known.
+func holdingCounts(m commander.Materials) map[string]int {
+	holdings := make(map[string]int, len(m.Held))
+	for _, h := range m.Held {
+		holdings[h.Symbol] = h.Count
+	}
+	return holdings
+}
 
 // planEntryInput is one entry of a plan as the model typed it. Exactly one of
 // FittedModule and ModuleKind is given. Its schema's descriptions are what

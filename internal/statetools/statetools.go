@@ -61,6 +61,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addShipCargo,
 		addEngineers,
 		addEngineeringPlan,
+		addMaterialTrade,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

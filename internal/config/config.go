@@ -8,17 +8,27 @@ import (
 	"io"
 	"log/slog"
 	"net/url"
+	"path/filepath"
 	"strings"
 )
 
 // DefaultSpanshURL is the Spansh base URL used when --spansh-url is not given.
 const DefaultSpanshURL = "https://spansh.co.uk"
 
+// JournalDirFlag is the name of the flag that gives the game's journal
+// folder, without its dashes. It is written here and nowhere else: a text
+// that names the flag gets it from here.
+const JournalDirFlag = "journal-dir"
+
 // Config is the parsed command line.
 type Config struct {
 	SpanshURL   string     // --spansh-url
 	LogLevel    slog.Level // --log-level: debug, info, warn or error
 	ShowVersion bool       // --version
+	// JournalDir is the game's journal folder, from --journal-dir. Empty
+	// means the default folder. When given it is an absolute path; the
+	// folder itself is not looked at here.
+	JournalDir string
 }
 
 // Parse reads args (without the program name). It never writes to stdout or
@@ -32,6 +42,7 @@ func Parse(args []string) (Config, error) {
 	fs.StringVar(&cfg.SpanshURL, "spansh-url", cfg.SpanshURL, "base URL of the Spansh API")
 	fs.StringVar(&level, "log-level", level, "log level: debug, info, warn or error")
 	fs.BoolVar(&cfg.ShowVersion, "version", false, "print the version and exit")
+	fs.StringVar(&cfg.JournalDir, JournalDirFlag, "", "the game's journal folder, as an absolute path; empty means the default folder")
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
@@ -47,6 +58,9 @@ func Parse(args []string) (Config, error) {
 	cfg.LogLevel = lvl
 
 	if err := checkURL(cfg.SpanshURL); err != nil {
+		return Config{}, err
+	}
+	if err := checkJournalDir(cfg.JournalDir); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
@@ -78,4 +92,15 @@ func checkURL(s string) error {
 		return errors.New("--spansh-url must be an absolute http or https URL")
 	}
 	return nil
+}
+
+// checkJournalDir accepts an empty value, which means the default folder, and
+// an absolute path. A relative path is refused: a client may start the server
+// in any folder (Claude Desktop starts it in the Windows system folder), so a
+// relative path would point somewhere the user never meant.
+func checkJournalDir(dir string) error {
+	if dir == "" || filepath.IsAbs(dir) {
+		return nil
+	}
+	return fmt.Errorf("--%s must be an absolute path, got %q", JournalDirFlag, dir)
 }

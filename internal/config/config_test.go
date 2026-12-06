@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,9 @@ func TestParseDefaults(t *testing.T) {
 }
 
 func TestParseFlags(t *testing.T) {
+	// The test's temporary folder is an absolute path on every system; a
+	// path that starts with a drive letter is absolute only on Windows.
+	dir := t.TempDir()
 	tests := []struct {
 		name string
 		args []string
@@ -34,7 +38,11 @@ func TestParseFlags(t *testing.T) {
 		{"warn", []string{"--log-level", "warn"}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelWarn}},
 		{"error", []string{"--log-level", "error"}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelError}},
 		{"upper case level", []string{"--log-level", "WARN"}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelWarn}},
-		{"all", []string{"--version", "--log-level=error", "--spansh-url=http://localhost:1"}, Config{SpanshURL: "http://localhost:1", LogLevel: slog.LevelError, ShowVersion: true}},
+		{"journal dir", []string{"--journal-dir", dir}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelInfo, JournalDir: dir}},
+		{"journal dir equals", []string{"--journal-dir=" + dir}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelInfo, JournalDir: dir}},
+		{"journal dir not looked at", []string{"--journal-dir", filepath.Join(dir, "missing")}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelInfo, JournalDir: filepath.Join(dir, "missing")}},
+		{"empty journal dir is the default", []string{"--journal-dir="}, Config{SpanshURL: DefaultSpanshURL, LogLevel: slog.LevelInfo}},
+		{"all", []string{"--version", "--log-level=error", "--spansh-url=http://localhost:1", "--journal-dir=" + dir}, Config{SpanshURL: "http://localhost:1", LogLevel: slog.LevelError, ShowVersion: true, JournalDir: dir}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -73,6 +81,9 @@ func TestParseRejects(t *testing.T) {
 		{"no host", []string{"--spansh-url", "https://"}, "http or https"},
 		{"unparsable url", []string{"--spansh-url", "http://[::1"}, "invalid --spansh-url"},
 		{"bad bool", []string{"--version=maybe"}, "version"},
+		{"relative journal dir", []string{"--journal-dir", "relative/path"}, "--journal-dir"},
+		{"dot journal dir", []string{"--journal-dir=."}, "--journal-dir"},
+		{"missing journal dir value", []string{"--journal-dir"}, "needs an argument"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,5 +98,17 @@ func TestParseRejects(t *testing.T) {
 				t.Errorf("Parse(%v) returned %+v with an error, want the zero Config", tt.args, got)
 			}
 		})
+	}
+}
+
+// TestJournalDirFlagName pins the flag's name: it is part of how a user
+// configures the server, and texts that name the flag read it from here.
+func TestJournalDirFlagName(t *testing.T) {
+	if JournalDirFlag != "journal-dir" {
+		t.Errorf("JournalDirFlag = %q, want journal-dir", JournalDirFlag)
+	}
+	_, err := Parse([]string{"--" + JournalDirFlag, "relative"})
+	if err == nil || !strings.Contains(err.Error(), "--"+JournalDirFlag+" must be an absolute path") {
+		t.Errorf("error = %v, want one that names --%s", err, JournalDirFlag)
 	}
 }

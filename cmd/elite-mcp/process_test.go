@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
@@ -58,6 +60,26 @@ func TestProcess(t *testing.T) {
 			}
 			// Only that the list is served and holds a known tool: the exact
 			// list is app's TestToolSchemasMatchGolden, and grows each cycle.
+			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
+				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The journal folder is not looked at when the flag is read nor
+		// when the server starts, so a folder that does not exist keeps
+		// nothing from starting: only a tool that reads the journals will
+		// report it.
+		t.Run("starts_with_a_missing_journal_folder", func(t *testing.T) {
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, "--"+config.JournalDirFlag+"="+missing))
+			cs := proc.Connect(p)
+			res, err := cs.ListTools(callContext(t), nil)
+			if err != nil {
+				t.Fatalf("tools/list: %v\nstderr:\n%s", err, proc.Stderr())
+			}
 			if !slices.ContainsFunc(res.Tools, func(tool *mcp.Tool) bool { return tool.Name == "find_stations" }) {
 				t.Errorf("tools/list returned %d tools, none of them find_stations", len(res.Tools))
 			}

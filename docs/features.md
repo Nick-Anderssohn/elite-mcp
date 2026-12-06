@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`, are built; the rest is planned.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -38,7 +38,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
 | Stored ships, stored modules | 2 | Built: the ships in storage and where each is, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
-| Searches start from the player's current system by default | 2 | Planned |
+| Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
 The tool names below are provisional. They may change after the owner's hands-on check of milestone 1.
@@ -47,7 +47,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### Rules every search follows
 
-- **A search is always "things near a system".** The call names a reference system, and results are measured from it. A search does not start from the player's position by itself, so the system must be named; `commander_status` gives the system the player is in. Searches that start there by default are the last step of milestone 2.
+- **A search is always "things near a system".** Results are measured from a reference system. The call can name it, or leave it out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so, when the journal placed the player there and how old that is. The name of that system is then sent to Spansh, as a named system's is; nothing else from the journal is. When the server cannot give that system, because it has no journal folder to read or the journal does not say where the player is, the search does not run, and the answer says why and tells Claude to ask the user for a system. A search that names its system reads no journal file.
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
@@ -153,22 +153,22 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `system_distance` (built)
 
-**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?"
+**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?" "How far is Colonia from where I am?"
 
-It is not a search: it measures between two named systems, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
+It is not a search: it measures between two systems, the first of which may be left out for the one the player is in, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
 
 - **Inputs:**
-  - The two systems, each by its exact name. Both must be named; `commander_status` gives the one the player is in. A misspelt name gets the closest names back, with the input it came from.
+  - The two systems, each by its exact name. The first, `from_system`, may be left out: the distance is then measured from the system the player is in, read from the game's journal files as for a search, and that system's name is sent to Spansh. A misspelt name gets the closest names back, with the input it came from.
   - The ship's jump range in light years, optional and at least 1 ly.
-- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range.
+- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range. When the first system was left out, it also says that it is the player's, when the journal placed the player there and how old that is.
 - **Limits:**
   - It is not a route. A real route goes from star to star, so it can take more jumps; a neutron star or white dwarf boost makes a jump longer than the range, so a boosted route can take fewer. The game's galaxy map plots the real route.
   - It knows nothing of fuel or refuelling stops.
   - It measures between systems only. For a station or a body, name its system.
 
-## Part 2: Player state (milestone 2, being built)
+## Part 2: Player state (milestone 2, built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expected to build them. Every step is built: the tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` answer steps 1 to 6, and their sections follow the list; step 7 is how the searches of Part 1 start.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -176,7 +176,7 @@ This milestone reads the game's journal files, so that the player no longer has 
 4. **The engineering planner.** See the next section.
 5. **Missions and ranks.** Active missions; pilot ranks and their progress; unclaimed bounties and combat bonds since the last redemption.
 6. **Fleet.** Stored ships and where they are; stored modules. The fleet carrier is left out (owner, 2026-12-05).
-7. **Searches default to the current system.** Every search in Part 1 can then leave the reference system out and start from where the player is.
+7. **Searches default to the current system.** Every search in Part 1 can leave the reference system out and start from where the player is, and `system_distance` its first system. Built; see the rules every search follows, in Part 1.
 
 The outline also has the server read the files for the Odyssey ship locker and backpack. No step above names a tool for on-foot inventory yet.
 

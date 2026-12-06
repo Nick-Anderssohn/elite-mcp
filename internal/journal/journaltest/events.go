@@ -1,0 +1,552 @@
+package journaltest
+
+import "time"
+
+// The builders of the lines of sessions and location. Each follows the
+// rules of the builders in lines.go: the game's key names in the game's
+// order, a zero value means the made-up default, a bool is written as
+// given, Omit leaves keys out, and the Unread keys come last. Each also
+// writes a few keys of the game's own that the reader does not read.
+
+// Made-up defaults of the lines of sessions and location. The system and
+// station are well-known public ones; every id is made up.
+const (
+	DefaultShip          = "SideWinder"
+	DefaultShipLocalised = "Sidewinder"
+	DefaultShipID        = 1
+	DefaultShipName      = "Made Up"
+	DefaultShipIdent     = "TP-01"
+	DefaultCredits       = 1000000
+	DefaultSystem        = "Sol"
+	DefaultSystemAddress = 10000000001
+	DefaultBody          = "Earth"
+	DefaultBodyType      = "Planet"
+	DefaultStation       = "Abraham Lincoln"
+	DefaultStationType   = "Orbis"
+	DefaultMarketID      = 3000000001
+	DefaultCarrier       = "X0X-00X"
+	DefaultCarrierType   = "FleetCarrier"
+	DefaultLegalState    = "Clean"
+)
+
+// LoadGame is the line the game writes when it has loaded the commander.
+type LoadGame struct {
+	At            time.Time
+	FID           string // "" means DefaultFID
+	Commander     string // "" means DefaultCommander
+	Ship          string // "" means DefaultShip
+	ShipLocalised string // "" means DefaultShipLocalised
+	ShipID        uint64 // 0 means DefaultShipID
+	ShipName      string // "" means DefaultShipName
+	ShipIdent     string // "" means DefaultShipIdent
+	Credits       int64  // 0 means DefaultCredits
+	Loan          int64
+	StartLanded   bool // written only when true, as the game does
+	Omit          []string
+}
+
+// Line returns the line.
+func (l LoadGame) Line() string {
+	fields := []KeyValue{
+		{"FID", or(l.FID, DefaultFID)},
+		{"Commander", or(l.Commander, DefaultCommander)},
+		{"Horizons", true},
+		{"Odyssey", true},
+		{"Ship", or(l.Ship, DefaultShip)},
+		{"Ship_Localised", or(l.ShipLocalised, DefaultShipLocalised)},
+		{"ShipID", or(l.ShipID, DefaultShipID)},
+		{"ShipName", or(l.ShipName, DefaultShipName)},
+		{"ShipIdent", or(l.ShipIdent, DefaultShipIdent)},
+		{"FuelLevel", 2.0},
+		{"FuelCapacity", 2.0},
+	}
+	if l.StartLanded {
+		fields = append(fields, KeyValue{"StartLanded", true})
+	}
+	fields = append(fields,
+		KeyValue{"GameMode", "Solo"},
+		KeyValue{"Credits", or(l.Credits, DefaultCredits)},
+		KeyValue{"Loan", l.Loan},
+		KeyValue{"language", "English/UK"},
+		KeyValue{"gameversion", DefaultGameVersion},
+		KeyValue{"build", "r000000/r0 "},
+	)
+	return build(l.At, "LoadGame", l.Omit, fields...)
+}
+
+// Location is the line the game writes at login and after a death: where
+// the player is. The station's keys are written only when Docked is true,
+// as the game does.
+type Location struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	BodyType      string // "" means DefaultBodyType
+	Docked        bool
+	StationName   string // "" means DefaultStation
+	StationType   string // "" means DefaultStationType
+	MarketID      uint64 // 0 means DefaultMarketID
+	OnFoot        bool
+	InSRV         bool
+	Taxi          bool
+	Multicrew     bool
+	Omit          []string
+}
+
+// Line returns the line.
+func (l Location) Line() string {
+	fields := []KeyValue{
+		{"DistFromStarLS", 500.25},
+		{"Docked", l.Docked},
+	}
+	if l.Docked {
+		fields = append(fields, stationKeys(l.StationName, l.StationType, l.MarketID, DefaultStation, DefaultStationType)...)
+	}
+	fields = append(fields,
+		KeyValue{"Taxi", l.Taxi},
+		KeyValue{"Multicrew", l.Multicrew},
+		KeyValue{"StarSystem", or(l.StarSystem, DefaultSystem)},
+		KeyValue{"SystemAddress", or(l.SystemAddress, DefaultSystemAddress)},
+		KeyValue{"StarPos", []float64{0, 0, 0}},
+		KeyValue{"Body", or(l.Body, DefaultBody)},
+		KeyValue{"BodyID", 3},
+		KeyValue{"BodyType", or(l.BodyType, DefaultBodyType)},
+		KeyValue{"OnFoot", l.OnFoot},
+		KeyValue{"InSRV", l.InSRV},
+	)
+	return build(l.At, "Location", l.Omit, fields...)
+}
+
+// FSDJump is the line the game writes when the player's ship arrives in a
+// system.
+type FSDJump struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultSystem, the main star
+	BodyType      string // "" means Star
+	Taxi          bool
+	Multicrew     bool
+	Omit          []string
+}
+
+// Line returns the line.
+func (j FSDJump) Line() string {
+	system := or(j.StarSystem, DefaultSystem)
+	return build(j.At, "FSDJump", j.Omit,
+		KeyValue{"Taxi", j.Taxi},
+		KeyValue{"Multicrew", j.Multicrew},
+		KeyValue{"StarSystem", system},
+		KeyValue{"SystemAddress", or(j.SystemAddress, DefaultSystemAddress)},
+		KeyValue{"StarPos", []float64{0, 0, 0}},
+		KeyValue{"Body", or(j.Body, system)},
+		KeyValue{"BodyID", 0},
+		KeyValue{"BodyType", or(j.BodyType, "Star")},
+		KeyValue{"JumpDist", 8.25},
+		KeyValue{"FuelUsed", 0.5},
+		KeyValue{"FuelLevel", 1.5},
+	)
+}
+
+// CarrierJump is the line the game writes when the fleet carrier the player
+// is on arrives in a system. The carrier's keys are written only when
+// Docked is true, as the game does.
+type CarrierJump struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	BodyType      string // "" means DefaultBodyType
+	Docked        bool
+	StationName   string // "" means DefaultCarrier
+	StationType   string // "" means DefaultCarrierType
+	MarketID      uint64 // 0 means DefaultMarketID
+	Omit          []string
+}
+
+// Line returns the line.
+func (j CarrierJump) Line() string {
+	fields := []KeyValue{{"Docked", j.Docked}}
+	if j.Docked {
+		fields = append(fields, stationKeys(j.StationName, j.StationType, j.MarketID, DefaultCarrier, DefaultCarrierType)...)
+	}
+	fields = append(fields,
+		KeyValue{"Taxi", false},
+		KeyValue{"Multicrew", false},
+		KeyValue{"StarSystem", or(j.StarSystem, DefaultSystem)},
+		KeyValue{"SystemAddress", or(j.SystemAddress, DefaultSystemAddress)},
+		KeyValue{"StarPos", []float64{0, 0, 0}},
+		KeyValue{"Body", or(j.Body, DefaultBody)},
+		KeyValue{"BodyID", 3},
+		KeyValue{"BodyType", or(j.BodyType, DefaultBodyType)},
+	)
+	return build(j.At, "CarrierJump", j.Omit, fields...)
+}
+
+// Docked is the line the game writes when the player docks at a station.
+type Docked struct {
+	At            time.Time
+	StationName   string // "" means DefaultStation
+	StationType   string // "" means DefaultStationType
+	Taxi          bool
+	Multicrew     bool
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	MarketID      uint64 // 0 means DefaultMarketID
+	Omit          []string
+}
+
+// Line returns the line.
+func (d Docked) Line() string {
+	return build(d.At, "Docked", d.Omit,
+		KeyValue{"StationName", or(d.StationName, DefaultStation)},
+		KeyValue{"StationType", or(d.StationType, DefaultStationType)},
+		KeyValue{"Taxi", d.Taxi},
+		KeyValue{"Multicrew", d.Multicrew},
+		KeyValue{"StarSystem", or(d.StarSystem, DefaultSystem)},
+		KeyValue{"SystemAddress", or(d.SystemAddress, DefaultSystemAddress)},
+		KeyValue{"MarketID", or(d.MarketID, DefaultMarketID)},
+		KeyValue{"StationServices", []string{"dock", "refuel"}},
+		KeyValue{"DistFromStarLS", 500.25},
+	)
+}
+
+// Undocked is the line the game writes when the player leaves a station.
+type Undocked struct {
+	At          time.Time
+	StationName string // "" means DefaultStation
+	MarketID    uint64 // 0 means DefaultMarketID
+	Omit        []string
+}
+
+// Line returns the line.
+func (u Undocked) Line() string {
+	return build(u.At, "Undocked", u.Omit,
+		KeyValue{"StationName", or(u.StationName, DefaultStation)},
+		KeyValue{"StationType", DefaultStationType},
+		KeyValue{"MarketID", or(u.MarketID, DefaultMarketID)},
+		KeyValue{"Taxi", false},
+		KeyValue{"Multicrew", false},
+	)
+}
+
+// SupercruiseEntry is the line the game writes when the player's ship
+// enters supercruise.
+type SupercruiseEntry struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Omit          []string
+}
+
+// Line returns the line.
+func (s SupercruiseEntry) Line() string {
+	return build(s.At, "SupercruiseEntry", s.Omit,
+		KeyValue{"Taxi", false},
+		KeyValue{"Multicrew", false},
+		KeyValue{"StarSystem", or(s.StarSystem, DefaultSystem)},
+		KeyValue{"SystemAddress", or(s.SystemAddress, DefaultSystemAddress)},
+	)
+}
+
+// SupercruiseExit is the line the game writes when the player's ship drops
+// out of supercruise.
+type SupercruiseExit struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	BodyType      string // "" means DefaultBodyType
+	Omit          []string
+}
+
+// Line returns the line.
+func (s SupercruiseExit) Line() string {
+	return build(s.At, "SupercruiseExit", s.Omit,
+		KeyValue{"Taxi", false},
+		KeyValue{"Multicrew", false},
+		KeyValue{"StarSystem", or(s.StarSystem, DefaultSystem)},
+		KeyValue{"SystemAddress", or(s.SystemAddress, DefaultSystemAddress)},
+		KeyValue{"Body", or(s.Body, DefaultBody)},
+		KeyValue{"BodyID", 3},
+		KeyValue{"BodyType", or(s.BodyType, DefaultBodyType)},
+	)
+}
+
+// ApproachBody is the line the game writes when the player comes near a
+// planet.
+type ApproachBody struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	Omit          []string
+}
+
+// Line returns the line.
+func (a ApproachBody) Line() string {
+	return build(a.At, "ApproachBody", a.Omit, bodyKeys(a.StarSystem, a.SystemAddress, a.Body)...)
+}
+
+// LeaveBody is the line the game writes when the player leaves a planet's
+// vicinity.
+type LeaveBody struct {
+	At            time.Time
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	Omit          []string
+}
+
+// Line returns the line.
+func (l LeaveBody) Line() string {
+	return build(l.At, "LeaveBody", l.Omit, bodyKeys(l.StarSystem, l.SystemAddress, l.Body)...)
+}
+
+// Touchdown is the line the game writes when a ship or SRV lands.
+type Touchdown struct {
+	At               time.Time
+	PlayerControlled bool
+	Body             string // "" means DefaultBody
+	OnStation        bool
+	OnPlanet         bool
+	Omit             []string
+}
+
+// Line returns the line.
+func (l Touchdown) Line() string {
+	return build(l.At, "Touchdown", l.Omit, landingKeys(l.PlayerControlled, l.Body, l.OnStation, l.OnPlanet)...)
+}
+
+// Liftoff is the line the game writes when a ship or SRV takes off.
+type Liftoff struct {
+	At               time.Time
+	PlayerControlled bool
+	Body             string // "" means DefaultBody
+	OnStation        bool
+	OnPlanet         bool
+	Omit             []string
+}
+
+// Line returns the line.
+func (l Liftoff) Line() string {
+	return build(l.At, "Liftoff", l.Omit, landingKeys(l.PlayerControlled, l.Body, l.OnStation, l.OnPlanet)...)
+}
+
+// Embark is the line the game writes when the player on foot boards a
+// ship, an SRV or a taxi. The station's keys are written only when
+// OnStation is true, as the game does.
+type Embark struct {
+	At            time.Time
+	SRV           bool
+	Taxi          bool
+	Multicrew     bool
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	OnStation     bool
+	OnPlanet      bool
+	StationName   string // "" means DefaultStation
+	StationType   string // "" means DefaultStationType
+	MarketID      uint64 // 0 means DefaultMarketID
+	Omit          []string
+}
+
+// Line returns the line.
+func (e Embark) Line() string {
+	return build(e.At, "Embark", e.Omit, boardingKeys(boarding(e))...)
+}
+
+// Disembark is the line the game writes when the player leaves a ship, an
+// SRV or a taxi on foot. The station's keys are written only when
+// OnStation is true, as the game does.
+type Disembark struct {
+	At            time.Time
+	SRV           bool
+	Taxi          bool
+	Multicrew     bool
+	StarSystem    string // "" means DefaultSystem
+	SystemAddress uint64 // 0 means DefaultSystemAddress
+	Body          string // "" means DefaultBody
+	OnStation     bool
+	OnPlanet      bool
+	StationName   string // "" means DefaultStation
+	StationType   string // "" means DefaultStationType
+	MarketID      uint64 // 0 means DefaultMarketID
+	Omit          []string
+}
+
+// Line returns the line.
+func (d Disembark) Line() string {
+	return build(d.At, "Disembark", d.Omit, boardingKeys(boarding(d))...)
+}
+
+// Died is the line the game writes when the player dies. It names who
+// killed the player, which the reader never reads: the default killer is
+// made up.
+type Died struct {
+	At   time.Time
+	Omit []string
+}
+
+// Line returns the line.
+func (d Died) Line() string {
+	return build(d.At, "Died", d.Omit,
+		KeyValue{"KillerName", "Made Up Killer"},
+		KeyValue{"KillerShip", "viper"},
+		KeyValue{"KillerRank", "Harmless"},
+	)
+}
+
+// Resurrect is the line the game writes when the player is rebuilt after a
+// death.
+type Resurrect struct {
+	At   time.Time
+	Omit []string
+}
+
+// Line returns the line.
+func (r Resurrect) Line() string {
+	return build(r.At, "Resurrect", r.Omit,
+		KeyValue{"Option", "rebuy"},
+		KeyValue{"Cost", 0},
+		KeyValue{"Bankrupt", false},
+	)
+}
+
+// Shutdown is the line the game writes when it closes.
+type Shutdown struct {
+	At   time.Time
+	Omit []string
+}
+
+// Line returns the line.
+func (s Shutdown) Line() string {
+	return build(s.At, "Shutdown", s.Omit)
+}
+
+// Missions is the line the game writes at login with the player's mission
+// lists, written here empty.
+type Missions struct {
+	At   time.Time
+	Omit []string
+}
+
+// Line returns the line.
+func (m Missions) Line() string {
+	return build(m.At, "Missions", m.Omit,
+		KeyValue{"Active", []any{}},
+		KeyValue{"Failed", []any{}},
+		KeyValue{"Complete", []any{}},
+	)
+}
+
+// Every returns, for each kind of line a builder writes, keyed by its event
+// name, a function that writes the builder's default line without the keys
+// omit names. A test that must cover every builder ranges over it; a new
+// builder gets an entry here.
+func Every() map[string]func(omit ...string) string {
+	return map[string]func(omit ...string) string{
+		"Fileheader":       func(omit ...string) string { return Fileheader{Omit: omit}.Line() },
+		"Commander":        func(omit ...string) string { return Commander{Omit: omit}.Line() },
+		"LoadGame":         func(omit ...string) string { return LoadGame{Omit: omit}.Line() },
+		"Location":         func(omit ...string) string { return Location{Docked: true, Omit: omit}.Line() },
+		"FSDJump":          func(omit ...string) string { return FSDJump{Omit: omit}.Line() },
+		"CarrierJump":      func(omit ...string) string { return CarrierJump{Docked: true, Omit: omit}.Line() },
+		"Docked":           func(omit ...string) string { return Docked{Omit: omit}.Line() },
+		"Undocked":         func(omit ...string) string { return Undocked{Omit: omit}.Line() },
+		"SupercruiseEntry": func(omit ...string) string { return SupercruiseEntry{Omit: omit}.Line() },
+		"SupercruiseExit":  func(omit ...string) string { return SupercruiseExit{Omit: omit}.Line() },
+		"ApproachBody":     func(omit ...string) string { return ApproachBody{Omit: omit}.Line() },
+		"LeaveBody":        func(omit ...string) string { return LeaveBody{Omit: omit}.Line() },
+		"Touchdown":        func(omit ...string) string { return Touchdown{Omit: omit}.Line() },
+		"Liftoff":          func(omit ...string) string { return Liftoff{Omit: omit}.Line() },
+		"Embark":           func(omit ...string) string { return Embark{OnStation: true, Omit: omit}.Line() },
+		"Disembark":        func(omit ...string) string { return Disembark{OnStation: true, Omit: omit}.Line() },
+		"Died":             func(omit ...string) string { return Died{Omit: omit}.Line() },
+		"Resurrect":        func(omit ...string) string { return Resurrect{Omit: omit}.Line() },
+		"Shutdown":         func(omit ...string) string { return Shutdown{Omit: omit}.Line() },
+		"Missions":         func(omit ...string) string { return Missions{Omit: omit}.Line() },
+	}
+}
+
+// stationKeys are the keys of the station a Location or CarrierJump line
+// names when the player is docked.
+func stationKeys(name, kind string, market uint64, defName, defKind string) []KeyValue {
+	return []KeyValue{
+		{"StationName", or(name, defName)},
+		{"StationType", or(kind, defKind)},
+		{"MarketID", or(market, DefaultMarketID)},
+		{"StationFaction", map[string]any{"Name": "Made Up Faction"}},
+	}
+}
+
+// bodyKeys are the keys of an ApproachBody or LeaveBody line.
+func bodyKeys(system string, address uint64, body string) []KeyValue {
+	return []KeyValue{
+		{"StarSystem", or(system, DefaultSystem)},
+		{"SystemAddress", or(address, DefaultSystemAddress)},
+		{"Body", or(body, DefaultBody)},
+		{"BodyID", 3},
+	}
+}
+
+// landingKeys are the keys of a Touchdown or Liftoff line.
+func landingKeys(playerControlled bool, body string, onStation, onPlanet bool) []KeyValue {
+	return []KeyValue{
+		{"PlayerControlled", playerControlled},
+		{"Taxi", false},
+		{"Multicrew", false},
+		{"StarSystem", DefaultSystem},
+		{"SystemAddress", DefaultSystemAddress},
+		{"Body", or(body, DefaultBody)},
+		{"BodyID", 3},
+		{"OnStation", onStation},
+		{"OnPlanet", onPlanet},
+		{"Latitude", 1.5},
+		{"Longitude", -2.5},
+	}
+}
+
+// boarding is the values of an Embark or Disembark line, which have the
+// same keys.
+type boarding struct {
+	At            time.Time
+	SRV           bool
+	Taxi          bool
+	Multicrew     bool
+	StarSystem    string
+	SystemAddress uint64
+	Body          string
+	OnStation     bool
+	OnPlanet      bool
+	StationName   string
+	StationType   string
+	MarketID      uint64
+	Omit          []string
+}
+
+// boardingKeys are the keys of an Embark or Disembark line.
+func boardingKeys(b boarding) []KeyValue {
+	fields := []KeyValue{
+		{"SRV", b.SRV},
+		{"Taxi", b.Taxi},
+		{"Multicrew", b.Multicrew},
+		{"ID", 1},
+		{"StarSystem", or(b.StarSystem, DefaultSystem)},
+		{"SystemAddress", or(b.SystemAddress, DefaultSystemAddress)},
+		{"Body", or(b.Body, DefaultBody)},
+		{"BodyID", 3},
+		{"OnStation", b.OnStation},
+		{"OnPlanet", b.OnPlanet},
+	}
+	if b.OnStation {
+		fields = append(fields,
+			KeyValue{"StationName", or(b.StationName, DefaultStation)},
+			KeyValue{"StationType", or(b.StationType, DefaultStationType)},
+			KeyValue{"MarketID", or(b.MarketID, DefaultMarketID)},
+		)
+	}
+	return fields
+}

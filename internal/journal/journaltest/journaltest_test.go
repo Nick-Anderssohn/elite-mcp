@@ -3,7 +3,10 @@ package journaltest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -104,10 +107,14 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 	})
 
 	t.Run("builders", func(t *testing.T) {
-		for name, line := range map[string]string{
-			"Fileheader": Fileheader{}.Line(),
-			"Commander":  Commander{}.Line(),
-		} {
+		lines := map[string]func(omit ...string) string{
+			"Status": func(omit ...string) string { return Status{Omit: omit}.Line() },
+		}
+		for name, build := range Every() {
+			lines[name] = build
+		}
+		for name, build := range lines {
+			line := build()
 			keys := keysOf(t, line)
 			if len(keys) < 2 || keys[0] != "timestamp" || keys[1] != "event" {
 				t.Errorf("%s: keys %v, want timestamp and event first", name, keys)
@@ -119,6 +126,42 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 			}
 			if !strings.Contains(line, `"event":"`+name+`"`) {
 				t.Errorf("%s: the line does not name its event: %s", name, line)
+			}
+			for _, key := range keys {
+				if without := build(key); slices.Contains(keysOf(t, without), key) || len(keysOf(t, without)) != len(keys)-1 {
+					t.Errorf("%s: Omit %s did not leave out exactly that key: %s", name, key, without)
+				}
+			}
+		}
+		for name, line := range map[string]string{
+			"LoadGame":    LoadGame{Credits: 5, Loan: 7, ShipID: 9, StartLanded: true}.Line(),
+			"Location":    Location{Docked: true, StarSystem: "Made Up", SystemAddress: 11, MarketID: 12, OnFoot: true}.Line(),
+			"CarrierJump": CarrierJump{Docked: true, StationName: "Made Up", MarketID: 12}.Line(),
+			"Embark":      Embark{OnStation: true, SRV: true, StationName: "Made Up"}.Line(),
+			"Status":      Status{Balance: 5, LegalState: "Wanted"}.Line(),
+		} {
+			for _, want := range map[string][]string{
+				"LoadGame":    {`"Credits":5`, `"Loan":7`, `"ShipID":9`, `"StartLanded":true`},
+				"Location":    {`"Docked":true`, `"StarSystem":"Made Up"`, `"SystemAddress":11`, `"MarketID":12`, `"OnFoot":true`, `"StationName":"Abraham Lincoln"`},
+				"CarrierJump": {`"Docked":true`, `"StationName":"Made Up"`, `"MarketID":12`, `"StationType":"FleetCarrier"`},
+				"Embark":      {`"OnStation":true`, `"SRV":true`, `"StationName":"Made Up"`},
+				"Status":      {`"Balance":5`, `"LegalState":"Wanted"`},
+			}[name] {
+				if !strings.Contains(line, want) {
+					t.Errorf("the %s line lacks %s: %s", name, want, line)
+				}
+			}
+		}
+		for name, line := range map[string]string{
+			"LoadGame":  LoadGame{}.Line(),
+			"Location":  Location{}.Line(),
+			"Embark":    Embark{}.Line(),
+			"Disembark": Disembark{}.Line(),
+		} {
+			for _, key := range []string{"StartLanded", "StationName", "MarketID"} {
+				if strings.Contains(line, `"`+key+`":`) {
+					t.Errorf("the default %s line writes %s, which the game writes only when it applies: %s", name, key, line)
+				}
 			}
 		}
 		line := Commander{}.Line()
@@ -134,6 +177,105 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 		line = Fileheader{Part: 3, GameVersion: "4.0.0.1"}.Line()
 		if !strings.Contains(line, `"part":3`) || !strings.Contains(line, `"gameversion":"4.0.0.1"`) {
 			t.Errorf("the Fileheader line ignores its values: %s", line)
+		}
+	})
+}
+
+// TestSideFileStates checks each state this package can leave a side file
+// in, as the game leaves one while it rewrites it: whole, empty, half
+// written, absent, rewritten in place, and held open by a writer.
+func TestSideFileStates(t *testing.T) {
+	content := Status{Balance: 1234}.Line()
+
+	t.Run("whole", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		if got := string(read(t, f, StatusFile)); got != content+CRLF {
+			t.Errorf("the file holds %q, want the content and CR LF", got)
+		}
+		if !json.Valid([]byte(content)) {
+			t.Errorf("the Status content is not JSON: %s", content)
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		f.EmptySide(StatusFile)
+		if got := read(t, f, StatusFile); len(got) != 0 {
+			t.Errorf("an emptied file holds %d bytes", len(got))
+		}
+	})
+
+	t.Run("half_written", func(t *testing.T) {
+		f := New(t)
+		f.HalfSide(StatusFile, content)
+		got := read(t, f, StatusFile)
+		if string(got) != content[:len(content)/2] || json.Valid(got) {
+			t.Errorf("a half-written file holds %q, want the first half, which is not JSON", got)
+		}
+	})
+
+	t.Run("absent", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		f.RemoveSide(StatusFile)
+		if _, err := os.Stat(f.Path(StatusFile)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a removed file: stat gives %v, want that it does not exist", err)
+		}
+	})
+
+	t.Run("rewritten_in_place", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		before, err := os.Stat(f.Path(StatusFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.EmptySide(StatusFile)
+		f.HalfSide(StatusFile, content)
+		closed := StatusClosed(time.Time{})
+		f.WriteSide(StatusFile, closed)
+		after, err := os.Stat(f.Path(StatusFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(before, after) {
+			t.Errorf("the rewritten file is not the same file: the game rewrites in place")
+		}
+		if got := string(read(t, f, StatusFile)); got != closed+CRLF {
+			t.Errorf("the rewritten file holds %q, want only the new content", got)
+		}
+		if err := os.Remove(f.Path(StatusFile)); err != nil {
+			t.Errorf("the file cannot be removed after the rewrites, so a handle was left open: %v", err)
+		}
+	})
+
+	t.Run("held_open", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		release := f.HoldOpen(StatusFile)
+		if got := string(read(t, f, StatusFile)); got != content+CRLF {
+			t.Errorf("a held file reads %q, want its content", got)
+		}
+		f.WriteSide(StatusFile, StatusClosed(time.Time{}))
+		if got := string(read(t, f, StatusFile)); got != StatusClosed(time.Time{})+CRLF {
+			t.Errorf("a held file rewritten reads %q, want the new content", got)
+		}
+		release()
+		release() // a second release does nothing
+		if err := os.Remove(f.Path(StatusFile)); err != nil {
+			t.Errorf("the file cannot be removed once released: %v", err)
+		}
+	})
+
+	t.Run("closed_status", func(t *testing.T) {
+		line := StatusClosed(DefaultTime)
+		if got := keysOf(t, line); !slices.Equal(got, []string{"timestamp", "event", "Flags"}) {
+			t.Errorf("the closed Status holds the keys %v, want timestamp, event and Flags only", got)
+		}
+		if line != StatusClosed(time.Time{}) || !strings.Contains(line, `"Flags":0`) {
+			t.Errorf("the closed Status is %s", line)
 		}
 	})
 }

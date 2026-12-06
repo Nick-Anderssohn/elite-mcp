@@ -36,6 +36,7 @@ type Tracker interface {
 	Cargo(ctx context.Context) (commander.CargoView, error)
 	Engineers(ctx context.Context) (commander.EngineersView, error)
 	EngineeringInputs(ctx context.Context) (commander.EngineeringInputsView, error)
+	Ranks(ctx context.Context) (commander.RanksView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -62,6 +63,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addEngineers,
 		addEngineeringPlan,
 		addMaterialTrade,
+		addCommanderRanks,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

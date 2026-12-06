@@ -20,7 +20,11 @@ engineering blueprints, with their ids, their English names and their recipes
 by grade, were read from EDDI's DataDefinitions/Blueprint.cs,
 DataDefinitions/BlueprintTemplate.cs and
 DataDefinitions/Properties/Modifications.resx at the same commit, and are held
-in internal/gamedata/data/blueprints.tsv.
+in internal/gamedata/data/blueprints.tsv. The English names of the pilot
+ranks, by ladder and number, were read from EDDI's
+DataDefinitions/*Rating.cs and the English resource files of the ratings in
+DataDefinitions/Properties at the same commit, and are held in
+internal/gamedata/data/ranks.tsv.
 internal/gamedata/data/manifest.json records where every column of every
 table came from.
 

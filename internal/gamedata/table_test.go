@@ -22,6 +22,7 @@ func TestMain(m *testing.M) {
 		"engineer_offers":      engineerOffers.builds,
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
+		"ranks":                ranks.builds,
 		"manifest":             theManifest.builds,
 	}
 	os.Exit(m.Run())
@@ -75,6 +76,8 @@ func TestTablesLoadOnce(t *testing.T) {
 		FindEffect("frame_shift_drive", "Mass Manager")
 		EffectsFor("frame_shift_drive")
 		AllEffects()
+		RankName("combat", 3)
+		TopRank("empire")
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
@@ -86,6 +89,7 @@ func TestTablesLoadOnce(t *testing.T) {
 		"engineer_offers":      engineerOffers.builds,
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
+		"ranks":                ranks.builds,
 		"manifest":             theManifest.builds,
 	} {
 		if builds != 1 {
@@ -138,6 +142,7 @@ func TestTableIntegrity(t *testing.T) {
 		"engineer_offers":      checkEngineerOfferRows,
 		"blueprints":           checkBlueprintRows,
 		"experimental_effects": checkEffectRows,
+		"ranks":                checkRankRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -386,6 +391,7 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		return key + "\t" + group + "\tA Name\t" + names + "\t" + ids + "\t\t\t\t\t\t\t\t\n"
 	}
 	fxHead := "symbol\tname\tmodule_groups\tingredients\tunsure\n"
+	rankHead := "ladder\tnumber\tname\n"
 	load := map[string]func(fstest.MapFS) error{
 		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
 		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
@@ -395,6 +401,7 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		"engineer_offers":      func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
 		"blueprints":           func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
 		"experimental_effects": func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
+		"ranks":                func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
 		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
@@ -464,6 +471,14 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"effect_symbol_not_normal", "experimental_effects", file("experimental_effects.tsv", fxHead+"Special_X\tX\tarmour\t\t\n"), "normal form"},
 		{"effect_twice", "experimental_effects", file("experimental_effects.tsv", fxHead+"special_x\tX\tarmour\t\t\nspecial_x\tX\tarmour\t\t\n"), "twice"},
 		{"missing_effect_file", "experimental_effects", fstest.MapFS{}, "experimental_effects"},
+		{"rank_number_not_a_number", "ranks", file("ranks.tsv", rankHead+"combat\tthree\tCompetent\n"), "number"},
+		{"rank_number_below_zero", "ranks", file("ranks.tsv", rankHead+"combat\t-1\tHarmless\n"), "number"},
+		{"rank_ladder_not_normal", "ranks", file("ranks.tsv", rankHead+"Combat\t0\tHarmless\n"), "normal form"},
+		{"rank_twice", "ranks", file("ranks.tsv", rankHead+"combat\t0\tHarmless\ncombat\t0\tHarmless\n"), "twice"},
+		{"rank_gap", "ranks", file("ranks.tsv", rankHead+"combat\t0\tHarmless\ncombat\t2\tNovice\n"), "gap"},
+		{"rank_not_from_zero", "ranks", file("ranks.tsv", rankHead+"combat\t1\tMostly Harmless\n"), "gap"},
+		{"rank_without_a_name", "ranks", file("ranks.tsv", rankHead+"combat\t0\t\n"), "empty"},
+		{"missing_rank_file", "ranks", fstest.MapFS{}, "ranks"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

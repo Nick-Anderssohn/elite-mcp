@@ -758,6 +758,46 @@
           "reason": "EDEngineer and EDSY give 5 Carbon."
         }
       ]
+    },
+    "ranks": {
+      "file": "ranks.tsv",
+      "columns": {
+        "ladder": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "journal-manual"],
+          "note": "The project's name for each of the eight ladders the journal's Rank, Progress and Promotion lines write: combat (the journal's Combat), trade (Trade), exploration (Explore), mercenary (Soldier), exobiologist (Exobiologist), cqc (CQC), federation (Federation) and empire (Empire). EDDI has one rating class for each; commander holds the same list."
+        },
+        "number": {
+          "source": "eddi",
+          "path": "DataDefinitions/CombatRating.cs, TradeRating.cs, ExplorationRating.cs, MercenaryRating.cs, ExobiologistRating.cs, CQCRating.cs, FederationRating.cs, EmpireRating.cs",
+          "note": "The rank as the journal writes it, the second argument of each rating EDDI defines: 0 to 13 for six ladders, 0 to 14 for the federation and the empire."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/CombatRatings.resx, TradeRatings.resx, ExplorationRatings.resx, MercenaryRatings.resx, ExobiologistRatings.resx, CQCRatings.resx, FederationRatings.resx, EmpireRatingsMale.resx",
+          "note": "The English name, keyed by EDDI's code of the rating. Mercenary rank 3, whose code is Soldier, has no entry in MercenaryRatings.resx, so EDDI shows the code, Soldier, as the game does. Two points are settled by hand. The five ranks above Elite are Elite I to Elite V, as the game shows them and FDevIDs writes them, where EDDI writes Elite 1 to Elite 5. The empire's names are the male form, EmpireRatingsMale.resx, as FDevIDs has it, because the journal does not say which form the game shows the player; EmpireRatingsFemale.resx holds the other."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "fdevids",
+          "code": "exploration/4",
+          "field": "name",
+          "ours": "Trailblazer",
+          "theirs": "Explorer",
+          "reason": "EDDI names exploration rank 4 Trailblazer, and FDevIDs' ExplorationRank.csv names it Explorer. The table keeps EDDI's, as it does wherever the two differ."
+        },
+        {
+          "source": "fdevids",
+          "code": "federation/9",
+          "field": "name",
+          "ours": "Lieutenant Commander",
+          "theirs": "Lt Commander",
+          "reason": "FDevIDs' FederationRank.csv abbreviates the name EDDI writes in full. The table keeps EDDI's."
+        }
+      ]
     }
   }
 }

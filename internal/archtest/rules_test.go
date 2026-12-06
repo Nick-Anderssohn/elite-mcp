@@ -49,6 +49,7 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/scenarios": {},
+		"internal/commander": {},
 	},
 
 	// Test support. Only test files may import these.

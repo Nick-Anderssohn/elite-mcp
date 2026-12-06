@@ -48,9 +48,10 @@ const asIfRecordedEarlier = 365 * 24 * time.Hour
 // TestProcess runs the server as a child process over real stdio, on both
 // protocol paths. With -exe it runs a built program instead of this test
 // binary; mcptest logs which program each subtest started. The subtests that
-// call a tool put the replay server, serving scenario S1's, S5's, M1's,
-// P2's, B1's, Y3's, T1's or D1's recorded set, behind the program in place
-// of Spansh.
+// call a search tool put the replay server, serving scenario S1's, S5's,
+// M1's, P2's, B1's, Y3's, T1's or D1's recorded set, behind the program in
+// place of Spansh; S6 and D3, asked from the player's system, are served
+// S1's and D1's.
 func TestProcess(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		t.Run("serves_tool_list", func(t *testing.T) {
@@ -422,6 +423,79 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// S6 names no reference system, so the program starts the search from
+		// the player's system: Sol, in the folder current_system, written
+		// moved in time so that its questions are asked now. It sends S1's
+		// request, which the replay server checks against S1's golden body,
+		// and S1's set, served as recorded as for find_stations_answers,
+		// answers it.
+		t.Run("find_stations_from_the_current_system", func(t *testing.T) {
+			sc := scenarioByID(t, "S6")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// D3 names no first system, so the distance is measured from the
+		// player's system, Sol, in the same folder: the program makes D1's
+		// two system lookups, which D1's set answers, served a year earlier
+		// as for system_distance_answers.
+		t.Run("system_distance_from_the_current_system", func(t *testing.T) {
+			sc := scenarioByID(t, "D3")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/search/systems"); n != 2 {
+				t.Errorf("%d system lookups reached the replay server, want 2", n)
+			}
+			if n := srv.Requests(); n != 2 {
+				t.Errorf("%d requests reached the replay server, want only the 2 lookups", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A search that names no system, on a program whose journal folder
+		// does not exist, does not run: the answer is an error result that
+		// says no system was named, that no journal folder could be used,
+		// names the flag and never the path, and tells the model to ask the
+		// user. Nothing reaches the replay server.
+		t.Run("search_with_no_system_and_no_journal_folder", func(t *testing.T) {
+			sc := scenarioByID(t, "S6")
+			srv := replayScenario(t, sc, 0)
+			missing := filepath.Join(t.TempDir(), "no-such-folder")
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(missing)))
+			cs := proc.Connect(p)
+			text := toolErrorText(t, proc, cs, sc.Tool, sc.Args)
+			for _, want := range []string{"No reference_system was named", "could not use a journal folder", journalDirFlag, "Ask the user"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("the error lacks %q: %s", want, text)
+				}
+			}
+			for _, unwanted := range []string{missing, filepath.Base(missing), missingFolderText} {
+				if strings.Contains(text, unwanted) {
+					t.Errorf("the error says %q: %s", unwanted, text)
+				}
+			}
+			if n := srv.Requests(); n != 0 {
+				t.Errorf("%d requests reached the replay server, want none", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		t.Run("no_request_before_first_call", func(t *testing.T) {
 			sc := scenarioByID(t, "S1")
 			srv := replayScenario(t, sc, 0)
@@ -479,14 +553,15 @@ func scenarioByID(t *testing.T, id string) scenarios.Scenario {
 	return scenarios.Scenario{}
 }
 
-// replayScenario starts a replay server for the answers recorded for sc: the
-// same set app's in-process tests use, served as if recorded earlier by
-// earlier. The child runs on the real clock, so the set is served re-based:
-// each row is as old as it was when the set was recorded, and no test here
-// compares an age or a timestamp with a fixed value.
+// replayScenario starts a replay server for the answers recorded for sc,
+// the set under sc.SetID(): the same set app's in-process tests use, served
+// as if recorded earlier by earlier. The child runs on the real clock, so
+// the set is served re-based: each row is as old as it was when the set was
+// recorded, and no test here compares an age or a timestamp with a fixed
+// value.
 func replayScenario(t *testing.T, sc scenarios.Scenario, earlier time.Duration) *spanshtest.Server {
 	t.Helper()
-	set, err := scenarios.Set(sc.ID)
+	set, err := scenarios.Set(sc.SetID())
 	if err != nil {
 		t.Fatal(err)
 	}

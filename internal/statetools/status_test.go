@@ -286,6 +286,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("engineering_plan", onlyListedEngineeringPlan)
 	t.Run("material_trade", onlyListedMaterialTrade)
 	t.Run("commander_ranks", onlyListedCommanderRanks)
+	t.Run("missions", onlyListedMissions)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -487,6 +488,7 @@ func TestDescriptionRules(t *testing.T) {
 		)
 	})
 	t.Run("commander_ranks", commanderRanksDescriptionRules)
+	t.Run("missions", missionsDescriptionRules)
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -596,6 +598,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("engineering_plan", largestEngineeringPlan)
 	t.Run("material_trade", largestMaterialTrade)
 	t.Run("commander_ranks", largestCommanderRanks)
+	t.Run("missions", largestMissions)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

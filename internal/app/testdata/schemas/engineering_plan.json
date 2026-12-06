@@ -112,11 +112,11 @@
               ]
             },
             "engineer_unlocked": {
-              "description": "Whether the player has unlocked engineer.",
+              "description": "Whether the player has unlocked engineer. False also when the player's progress with the engineers is not known; not_known then names engineer_progress.",
               "type": "boolean"
             },
             "engineers_who_offer_it": {
-              "description": "When none was named and none who offers the kind of module to the target grade is unlocked: every engineer who does, by name, to unlock first.",
+              "description": "When none was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first.",
               "items": {
                 "type": "string"
               },
@@ -224,7 +224,7 @@
                     ]
                   },
                   "rank_must_rise_first": {
-                    "description": "True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here.",
+                    "description": "True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here. When the player's progress with the engineers is not known, every grade is counted at its own rank and so marked, which may not hold for the player.",
                     "type": "boolean"
                   },
                   "recipe_not_known": {

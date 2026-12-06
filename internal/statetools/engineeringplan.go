@@ -75,9 +75,9 @@ type planEntryOutput struct {
 	TargetGrade         int               `json:"target_grade" jsonschema:"The grade to reach, finished."`
 	Engineer            string            `json:"engineer,omitempty" jsonschema:"The engineer the entry is counted with: the one named, or the one assumed. Absent when none was named and none who offers the target grade is unlocked."`
 	EngineerAssumed     bool              `json:"engineer_assumed" jsonschema:"True when no engineer was named and engineer is the highest-ranked unlocked one who offers the kind of module to the target grade."`
-	EngineerUnlocked    bool              `json:"engineer_unlocked" jsonschema:"Whether the player has unlocked engineer."`
+	EngineerUnlocked    bool              `json:"engineer_unlocked" jsonschema:"Whether the player has unlocked engineer. False also when the player's progress with the engineers is not known; not_known then names engineer_progress."`
 	EngineerRank        *int              `json:"engineer_rank,omitempty" jsonschema:"The player's rank with engineer, 1 to 5. Absent when engineer is not unlocked."`
-	EngineersWhoOfferIt []string          `json:"engineers_who_offer_it,omitempty" jsonschema:"When none was named and none who offers the kind of module to the target grade is unlocked: every engineer who does, by name, to unlock first."`
+	EngineersWhoOfferIt []string          `json:"engineers_who_offer_it,omitempty" jsonschema:"When none was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first."`
 	StartsAt            planStartOutput   `json:"starts_at" jsonschema:"Where the entry starts."`
 	Grades              []planGradeOutput `json:"grades" jsonschema:"One row for each grade still to do, lowest first. Empty when the module is already at the target grade, finished."`
 	ExperimentalEffect  *planEffectOutput `json:"experimental_effect,omitempty" jsonschema:"The experimental effect asked for. Absent when none was."`
@@ -96,7 +96,7 @@ type planStartOutput struct {
 type planGradeOutput struct {
 	Grade             int              `json:"grade" jsonschema:"The grade, 1 to 5."`
 	Rolls             int              `json:"rolls" jsonschema:"How many rolls the grade still takes."`
-	RankMustRiseFirst bool             `json:"rank_must_rise_first" jsonschema:"True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here."`
+	RankMustRiseFirst bool             `json:"rank_must_rise_first" jsonschema:"True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here. When the player's progress with the engineers is not known, every grade is counted at its own rank and so marked, which may not hold for the player."`
 	Materials         []planIngredient `json:"materials" jsonschema:"What all the rolls of the grade spend: each roll spends the grade's recipe once. Empty when recipe_not_known."`
 	MercCoin          *int             `json:"merc_coin,omitempty" jsonschema:"What all the rolls of the grade cost in Merc Coin. Present only when there is a cost."`
 	RecipeNotKnown    bool             `json:"recipe_not_known,omitempty" jsonschema:"True when the server's tables have no agreed recipe for the grade: the totals leave it out."`

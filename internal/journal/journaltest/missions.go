@@ -191,8 +191,12 @@ func missionEndKeys(id uint64) []KeyValue {
 type MissionRedirected struct {
 	At                    time.Time
 	MissionID             uint64 // 0 means DefaultMissionID
+	Name                  string // "" means DefaultMissionName
+	LocalisedName         string // "" means DefaultMissionTitle
 	NewDestinationStation string // "" means DefaultStation
 	NewDestinationSystem  string // "" means DefaultSystem
+	OldDestinationStation string // "" means DefaultMissionStation
+	OldDestinationSystem  string // "" means DefaultMissionSystem
 	Omit                  []string
 }
 
@@ -200,12 +204,12 @@ type MissionRedirected struct {
 func (m MissionRedirected) Line() string {
 	return build(m.At, "MissionRedirected", m.Omit,
 		KeyValue{"MissionID", or(m.MissionID, DefaultMissionID)},
-		KeyValue{"Name", DefaultMissionName},
-		KeyValue{"LocalisedName", DefaultMissionTitle},
+		KeyValue{"Name", or(m.Name, DefaultMissionName)},
+		KeyValue{"LocalisedName", or(m.LocalisedName, DefaultMissionTitle)},
 		KeyValue{"NewDestinationStation", or(m.NewDestinationStation, DefaultStation)},
 		KeyValue{"NewDestinationSystem", or(m.NewDestinationSystem, DefaultSystem)},
-		KeyValue{"OldDestinationStation", DefaultMissionStation},
-		KeyValue{"OldDestinationSystem", DefaultMissionSystem},
+		KeyValue{"OldDestinationStation", or(m.OldDestinationStation, DefaultMissionStation)},
+		KeyValue{"OldDestinationSystem", or(m.OldDestinationSystem, DefaultMissionSystem)},
 	)
 }
 

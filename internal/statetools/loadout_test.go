@@ -388,7 +388,7 @@ func TestShipLoadoutDescriptionSaysWhatItsFiguresAre(t *testing.T) {
 		},
 		"power_panel": {
 			"the figure the game last wrote", "when the right-hand modules panel is opened and a figure has changed",
-			"draw_is_stale means a module changed", "may be out of date", "opening the panel makes the game write a new one if a figure changed",
+			"draw_is_stale means a module changed", "the journals read do not reach back to that time", "may be out of date", "opening the panel makes the game write a new one if a figure changed",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

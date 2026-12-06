@@ -126,8 +126,9 @@ type commanderState struct {
 	// line for it, patched since.
 	loadouts map[ShipID]*heldLoadout
 	// outfitChangedAt is the latest time a module of the ship flown changed
-	// (a module line), or the ship flown changed: a power draw written
-	// before it is stale. Zero when neither happened.
+	// (a module line), or the ship flown changed, the first ship the
+	// journals held show counting as a change: a power draw written before
+	// it is stale. Zero when no ship and no module line was seen.
 	outfitChangedAt time.Time
 }
 
@@ -331,9 +332,12 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 // fly makes a ship the one flown, at a time. A name or ident the line gives
 // is remembered for the ship's id; one it leaves out is the one the journal
 // gave that id before, or not known. When another ship was flown before, the
-// ship flown changed then.
+// ship flown changed then. So it did when no ship was known before: the
+// journals held do not show what was flown or fitted earlier, so a power
+// draw written before the first ship they show may be of another ship or
+// another fit.
 func (c *commanderState) fly(at time.Time, code, written string, id Opt[ShipID], name, ident Opt[string]) {
-	if c.ship.known && (c.ship.id != id || c.ship.code != code) {
+	if !c.ship.known || c.ship.id != id || c.ship.code != code {
 		c.outfitChanged(at)
 	}
 	if id.Given {

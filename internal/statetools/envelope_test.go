@@ -214,7 +214,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"power_draw_stale": {
 			{commander.Warning{Kind: commander.WarnPowerDrawStale},
-				"A module changed, or the ship was switched, after the game last wrote its power figures, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."},
+				"A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read do not reach back to that time to rule this out, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."},
 		},
 		"module_not_in_table": {
 			{commander.Warning{Kind: commander.WarnModuleNotInTable, Count: 1},

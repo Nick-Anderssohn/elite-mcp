@@ -81,6 +81,21 @@ func TestPowerDraw(t *testing.T) {
 			t.Errorf("power %+v after a login aboard another ship, want stale", v.Power)
 		}
 	})
+	t.Run("stale_when_older_than_the_journals_held", func(t *testing.T) {
+		// The only file held is a login at minute 10, as after a fresh
+		// login: the file of minute 5 may be of another ship, or of a fit
+		// changed in a file not held, so its draw cannot be called fresh.
+		v := withPowerFile(t, powerFile(5), aboardFrom(10)...)
+		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
+		}
+		// The same, logged in aboard another ship than the file's.
+		v = withPowerFile(t, powerFile(5), login(10, pilot, pilotFID),
+			GameLoaded{Stamp: st(10), AccountID: Some(pilotFID), Name: pilot, Vessel: Some("Eagle"), ShipID: Some(ShipID(2))})
+		if !v.Power.DrawIsStale || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want stale under a login aboard ship 2", v.Power, v.Warnings)
+		}
+	})
 	t.Run("not_stale_after_a_loadout_line", func(t *testing.T) {
 		v := withPowerFile(t, powerFile(5), aboard(seen(10, 1, fitted()...))...)
 		if v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) {

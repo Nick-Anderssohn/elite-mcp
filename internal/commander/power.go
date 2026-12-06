@@ -56,7 +56,9 @@ type Power struct {
 	DrawAsOf time.Time
 	// DrawIsStale is true when a module was bought, sold, swapped, stored,
 	// retrieved or engineered, or the ship was switched, after the file was
-	// written. A loadout line alone does not make it stale.
+	// written. It is also true when the file is older than the first ship
+	// the journals held show, since such a change cannot be ruled out then.
+	// A loadout line alone does not make it stale.
 	DrawIsStale bool
 }
 

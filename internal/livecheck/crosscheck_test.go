@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,6 +38,8 @@ const (
 	fdevidsMaterialURL   = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/material.csv"
 	coriolisPowerURL     = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
 	edsyURL              = "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
+	fdevidsEngineersURL  = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/engineers.csv"
+	coriolisOffersURL    = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/modules.json"
 )
 
 // fdevidsNoGroup is what FDevIDs' material.csv writes in its category column
@@ -54,7 +58,7 @@ const coriolisNotAModule = "int_missing_powerplant"
 type crossCount struct {
 	Table       string
 	Source      string
-	Rows        int // rows compared from: the source's for modules and materials, the table's for power plants
+	Rows        int // rows compared from: the source's for modules, materials and engineers, the table's for power plants, the source's pairs for engineer offers
 	Compared    int // rows compared
 	Unknown     int // rows of the source the table does not know
 	Differences int // values that differ
@@ -303,6 +307,209 @@ func crossCheckPowerPlants(coriolis, edsy []byte, accepted []gamedata.AcceptedDi
 	return c, nil
 }
 
+// crossCheckEngineers compares the engineers table with FDevIDs'
+// engineers.csv. For every id there, the table must know it and the name
+// must agree; and every row of the table must be compared, so a row FDevIDs
+// lacks is a problem too.
+func crossCheckEngineers(engineersCSV []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "engineers", Source: "fdevids"}
+	r, col, err := readCSV("engineers.csv", engineersCSV, "id", "name")
+	if err != nil {
+		return c, err
+	}
+	used := map[int]bool{}
+	listed := map[gamedata.EngineerID]bool{}
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return c, fmt.Errorf("engineers.csv: %w", err)
+		}
+		c.Rows++
+		code := strings.TrimSpace(rec[col["id"]])
+		n, err := strconv.ParseUint(code, 10, 64)
+		if err != nil {
+			return c, fmt.Errorf("engineers.csv: id %q is not a whole number", code)
+		}
+		id := gamedata.EngineerID(n)
+		listed[id] = true
+		e, ok := gamedata.EngineerByID(id)
+		if !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, code+": not in the table")
+			continue
+		}
+		c.Compared++
+		if theirs := strings.TrimSpace(rec[col["name"]]); e.Name != theirs {
+			c.differ(accepted, used, c.Source, code, "name", e.Name, theirs)
+		}
+	}
+	for _, e := range gamedata.AllEngineers() {
+		if !listed[e.ID] {
+			c.Problems = append(c.Problems, strconv.FormatUint(uint64(e.ID), 10)+": not in fdevids, so not compared")
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
+// coriolisOfferGroups says, by hand, which module group each key of
+// coriolis-data's modifications/modules.json is, for every key whose
+// blueprints name an engineer. Three kinds of shield generator are one group,
+// as are the Advanced Multi-Cannon and the Anti-Xeno Multi-Cannon, and the
+// Advanced Missile Rack and the Anti-Xeno Missile Rack, as in the module
+// table. A key that names an engineer and is not here is a problem.
+var coriolisOfferGroups = map[string]gamedata.ModuleGroup{
+	"am":    "auto_field_maintenance_unit",
+	"bh":    "armour",
+	"bl":    "beam_laser",
+	"bsg":   "shield_generator",
+	"c":     "cannon",
+	"cc":    "collector_limpet_controller",
+	"ch":    "chaff_launcher",
+	"cs":    "manifest_scanner",
+	"csl":   "caustic_sink_launcher",
+	"ec":    "electronic_countermeasure",
+	"fc":    "fragment_cannon",
+	"fi":    "frame_shift_drive_interdictor",
+	"fs":    "fuel_scoop",
+	"fsd":   "frame_shift_drive",
+	"fx":    "fuel_transfer_limpet_controller",
+	"hb":    "hatch_breaker_limpet_controller",
+	"hr":    "hull_reinforcement_package",
+	"hs":    "heat_sink_launcher",
+	"kw":    "kill_warrant_scanner",
+	"ls":    "life_support",
+	"mc":    "multi_cannon",
+	"advmc": "ax_multi_cannon",
+	"mr":    "missile_rack",
+	"amr":   "ax_missile_rack",
+	"nl":    "mine_launcher",
+	"pa":    "plasma_accelerator",
+	"pc":    "prospector_limpet_controller",
+	"pd":    "power_distributor",
+	"pl":    "pulse_laser",
+	"po":    "point_defence",
+	"pp":    "power_plant",
+	"psg":   "shield_generator",
+	"rf":    "refinery",
+	"rg":    "rail_gun",
+	"s":     "sensors",
+	"sb":    "shield_booster",
+	"scb":   "shield_cell_bank",
+	"sg":    "shield_generator",
+	"ss":    "detailed_surface_scanner",
+	"t":     "thrusters",
+	"tp":    "torpedo_pylon",
+	"ul":    "burst_laser",
+	"ws":    "frame_shift_wake_scanner",
+}
+
+// coriolisEngineerNames are the two engineers coriolis-data spells its own
+// way, each with the name the engineers table gives: one misspelt once, and
+// one written with the nickname in double quotes.
+var coriolisEngineerNames = map[string]string{
+	"Felicty Farseer":           "Felicity Farseer",
+	`Tod "The Blaster" McQuinn`: "Tod 'The Blaster' McQuinn",
+}
+
+// crossCheckEngineerOffers compares the table of who works on what with
+// coriolis-data's modifications/modules.json. For every pair there of an
+// engineer and a kind of module, the highest grade must equal the table's;
+// and every pair of the table must be in it. A key whose blueprints name no
+// engineer has no pair and is not compared. A difference is named by the
+// pair's key in the table, as gamedata.OfferKey gives it.
+func crossCheckEngineerOffers(modules []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "engineer_offers", Source: "coriolis-data"}
+	var src map[string]struct {
+		Blueprints map[string]struct {
+			Grades map[string]struct {
+				Engineers []string `json:"engineers"`
+			} `json:"grades"`
+		} `json:"blueprints"`
+	}
+	if err := json.Unmarshal(modules, &src); err != nil {
+		return c, fmt.Errorf("modules.json: %w", err)
+	}
+	if len(src) == 0 {
+		return c, errors.New("modules.json: no kind of module")
+	}
+	byName := map[string]gamedata.EngineerID{}
+	for _, e := range gamedata.AllEngineers() {
+		byName[e.Name] = e.ID
+	}
+	type pair struct {
+		id    gamedata.EngineerID
+		group gamedata.ModuleGroup
+	}
+	ours := map[pair]int{}
+	for _, e := range gamedata.AllEngineers() {
+		for _, o := range gamedata.OffersOf(e.ID) {
+			ours[pair{o.EngineerID, o.Group}] = o.MaxGrade
+		}
+	}
+	seen := map[pair]bool{}
+	used := map[int]bool{}
+	keys := slices.Sorted(maps.Keys(src))
+	for _, key := range keys {
+		highest := map[string]int{}
+		for _, bp := range src[key].Blueprints {
+			for g, grade := range bp.Grades {
+				n, err := strconv.Atoi(g)
+				if err != nil || n < gamedata.MinOfferGrade || n > gamedata.MaxOfferGrade {
+					return c, fmt.Errorf("modules.json: %s has grade %q", key, g)
+				}
+				for _, name := range grade.Engineers {
+					highest[name] = max(highest[name], n)
+				}
+			}
+		}
+		if len(highest) == 0 {
+			continue
+		}
+		group, ok := coriolisOfferGroups[key]
+		if !ok {
+			c.Unknown += len(highest)
+			c.Problems = append(c.Problems, key+": a kind of module the check does not map to a module group")
+			continue
+		}
+		for _, written := range slices.Sorted(maps.Keys(highest)) {
+			c.Rows++
+			name := written
+			if n, ok := coriolisEngineerNames[written]; ok {
+				name = n
+			}
+			id, ok := byName[name]
+			if !ok {
+				c.Unknown++
+				c.Problems = append(c.Problems, fmt.Sprintf("%s: engineer %q is not in the engineers table", key, name))
+				continue
+			}
+			c.Compared++
+			p := pair{id, group}
+			seen[p] = true
+			mine := ""
+			if g, ok := ours[p]; ok {
+				mine = strconv.Itoa(g)
+			}
+			if theirs := strconv.Itoa(highest[written]); mine != theirs {
+				c.differ(accepted, used, c.Source, gamedata.OfferKey(id, group), "max_grade", mine, theirs)
+			}
+		}
+	}
+	for _, e := range gamedata.AllEngineers() {
+		for _, o := range gamedata.OffersOf(e.ID) {
+			if !seen[pair{o.EngineerID, o.Group}] {
+				c.differ(accepted, used, c.Source, gamedata.OfferKey(o.EngineerID, o.Group), "max_grade", strconv.Itoa(o.MaxGrade), "")
+			}
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
 // fetch downloads url into memory, read-only. A source that cannot be
 // reached stops the test: its check could not run.
 func fetch(t *testing.T, url string) []byte {
@@ -370,6 +577,26 @@ func TestCrossCheck(t *testing.T) {
 	})
 	t.Run("materials", func(t *testing.T) {
 		c, err := crossCheckMaterials(fetch(t, fdevidsMaterialURL), gamedata.AcceptedDifferences("materials"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Rows == 0 || c.Compared == 0 {
+			t.Error("nothing was compared")
+		}
+	})
+	t.Run("engineers", func(t *testing.T) {
+		c, err := crossCheckEngineers(fetch(t, fdevidsEngineersURL), gamedata.AcceptedDifferences("engineers"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if n := len(gamedata.AllEngineers()); c.Compared != n {
+			t.Errorf("compared %d of the table's %d rows with FDevIDs, want every row", c.Compared, n)
+		}
+	})
+	t.Run("engineer_offers", func(t *testing.T) {
+		c, err := crossCheckEngineerOffers(fetch(t, coriolisOffersURL), gamedata.AcceptedDifferences("engineer_offers"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -529,6 +529,8 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		Value: Status{Balance: 5, HasBalance: true, LegalState: "Clean", HasLegalState: true}}
 	src.modulePower = powerFile(5)
 	src.route = routeFile()
+	src.cargo = SideFile[CargoFile]{State: SidePresent, At: at(5), Value: CargoFile{Vessel: Some(CargoVesselShip),
+		Inventory: []CargoItem{{Name: "gold", DisplayName: Some("Gold"), Count: 1, MissionID: Some(MissionID(7))}}}}
 	tr := track(src)
 	views := []any{status(t, tr), place(t, tr), loadout(t, tr)}
 	if m, err := tr.Materials(t.Context()); err == nil {
@@ -538,6 +540,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	}
 	if r, err := tr.Route(t.Context()); err == nil {
 		views = append(views, r)
+	} else {
+		t.Fatal(err)
+	}
+	if c, err := tr.Cargo(t.Context()); err == nil {
+		views = append(views, c)
 	} else {
 		t.Fatal(err)
 	}

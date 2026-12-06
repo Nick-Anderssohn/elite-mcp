@@ -67,6 +67,9 @@ var (
 	// materialsNeeds is a login alone: the game writes the full list of
 	// materials at every login.
 	materialsNeeds = []Need{needLogin}
+	// cargoNeeds holds the loadout of the current ship: the hold's size is
+	// on the loadout line, which after a login on foot is in an older file.
+	cargoNeeds = []Need{needLogin, needShip, needLoadout}
 )
 
 // allFound says whether every need is met by s, the State built from the

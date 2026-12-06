@@ -128,6 +128,10 @@ const (
 	// WarnMaterialUnsure is a material whose row in the table is in doubt:
 	// it has no cap. Warning.Symbol names it and Warning.Reason says why.
 	WarnMaterialUnsure
+	// WarnCargoFileOfTheSRV is a Cargo.json that lists the SRV's hold, not
+	// the ship's: it was not used, and the ship's cargo is the last a journal
+	// line listed, older than the file.
+	WarnCargoFileOfTheSRV
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -155,6 +159,8 @@ func (k WarningKind) String() string {
 		return "material not in table"
 	case WarnMaterialUnsure:
 		return "material unsure"
+	case WarnCargoFileOfTheSRV:
+		return "cargo file of the SRV"
 	}
 	return "unknown warning kind"
 }
@@ -171,6 +177,8 @@ const (
 	ModulePowerSideFile
 	// RouteSideFile is NavRoute.json.
 	RouteSideFile
+	// CargoSideFile is Cargo.json.
+	CargoSideFile
 )
 
 // Warning is one warning, as data: its kind and its figures. It never holds
@@ -306,4 +314,17 @@ type RouteView struct {
 type MaterialsView struct {
 	Meta
 	Materials Materials
+}
+
+// CargoView answers what the ship's hold holds, how much room is left in
+// it, how much of it is stolen, and the player's legal state.
+type CargoView struct {
+	Meta
+	Cargo    Cargo
+	Capacity HoldCapacity
+	// RoomT is Capacity.Tons minus Cargo.UsedT: given when both are known
+	// and the hold holds no more than its capacity, which a capacity older
+	// than the cargo can show.
+	RoomT      Opt[int]
+	LegalState LegalState
 }

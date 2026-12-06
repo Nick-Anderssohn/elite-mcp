@@ -136,6 +136,31 @@ func (t *Tracker) Materials(ctx context.Context) (MaterialsView, error) {
 	})
 }
 
+// Cargo answers what the ship's hold holds, how much room is left in it,
+// how much of it is stolen, and the player's legal state. It needs a login,
+// the ship and the loadout of the current ship, because the hold's size is
+// on the loadout line, which after a login on foot is in an older file. It
+// reads Status.json, for the legal state, and Cargo.json.
+func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
+	return ask(ctx, t, question[CargoView]{
+		needs:  cargoNeeds,
+		status: true,
+		cargo:  true,
+		take: func(r reading) CargoView {
+			capacity, w := r.state.holdCapacity()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, w...)
+			return CargoView{
+				Meta:       meta,
+				Cargo:      r.cargo,
+				Capacity:   capacity,
+				RoomT:      roomIn(r.cargo, capacity),
+				LegalState: r.status.legal,
+			}
+		},
+	})
+}
+
 // question is what one Tracker method asks: the needs its walk must meet,
 // the side files it reads, and how it copies its part out.
 type question[V any] struct {
@@ -143,6 +168,7 @@ type question[V any] struct {
 	status      bool // reads Status.json
 	modulePower bool // reads ModulesInfo.json
 	route       bool // reads NavRoute.json
+	cargo       bool // reads Cargo.json
 	// take copies the part asked for out of r. It runs under the lock, and
 	// what it returns must share nothing with the state.
 	take func(r reading) V
@@ -154,6 +180,7 @@ type reading struct {
 	status statusJudgement // zero unless the question reads Status.json
 	power  powerJudgement  // zero unless the question reads ModulesInfo.json
 	route  PlottedRoute    // zero unless the question reads NavRoute.json
+	cargo  Cargo           // zero unless the question reads Cargo.json
 	meta   Meta
 }
 
@@ -209,6 +236,15 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		}
 		var w []Warning
 		r.route, w = t.state.judgeRoute(f)
+		sideWarnings = append(sideWarnings, w...)
+	}
+	if q.cargo {
+		f, err := t.src.Cargo(ctx)
+		if err != nil {
+			return zero, err
+		}
+		var w []Warning
+		r.cargo, w = t.state.judgeCargo(f)
 		sideWarnings = append(sideWarnings, w...)
 	}
 	// 5. Copy out the part asked for.

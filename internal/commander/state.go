@@ -47,6 +47,8 @@ import (
 //   - The materials are the game's last list, with every change since
 //     applied and clamped after each event; the rules are those of
 //     materials.go.
+//   - The ship's cargo is the cargo file or the last cargo line that listed
+//     the ship's hold, never the SRV's; the rules are those of cargo.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -136,10 +138,19 @@ type commanderState struct {
 	// What changed before it is not in them, so a power draw written before
 	// it is judged by the modules it lists. Zero while no ship is known.
 	firstShipAt time.Time
+	// shipSince is when the ship flown became the one flown: the first ship
+	// the journals held show, or the latest switch to another. A cargo file
+	// written before it lists another ship's hold. Zero while no ship is
+	// known.
+	shipSince time.Time
 
 	// materials are the game's last list of the commander's materials, with
 	// every change since; the rules are those of materials.go.
 	materials heldMaterials
+
+	// cargo is what the cargo lines said of the hold of the ship flown; the
+	// rules are those of cargo.go.
+	cargo heldCargo
 }
 
 // shipState is the ship flown.
@@ -301,6 +312,8 @@ func (s *State) Apply(e Event) {
 		c.materials.list(e)
 	case MaterialsChanged:
 		c.materials.change(e)
+	case CargoListed:
+		c.cargo.apply(e)
 	default:
 		c.moduleEvent(e)
 	}
@@ -348,13 +361,16 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 // gave that id before, or not known. When another ship was flown before, the
 // ship flown changed then. When no ship was known before, this is the first
 // ship the journals held show, and its time is kept: they do not show what
-// was flown or fitted earlier.
+// was flown or fitted earlier. When the ship flown changes, the cargo held
+// is the ship left's, and is dropped.
 func (c *commanderState) fly(at time.Time, code, written string, id Opt[ShipID], name, ident Opt[string]) {
 	switch {
 	case !c.ship.known:
-		c.firstShipAt = at
+		c.firstShipAt, c.shipSince = at, at
 	case c.ship.id != id || c.ship.code != code:
 		c.outfitChanged(at)
+		c.shipSince = at
+		c.cargo = heldCargo{}
 	}
 	if id.Given {
 		n := c.names[id.Value]

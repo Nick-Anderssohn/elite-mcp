@@ -76,6 +76,7 @@ var sideFileNames = map[commander.SideFileKind]string{
 	commander.StatusSideFile:      "Status.json",
 	commander.ModulePowerSideFile: "ModulesInfo.json",
 	commander.RouteSideFile:       "NavRoute.json",
+	commander.CargoSideFile:       "Cargo.json",
 }
 
 // sideFileName names a side file; one this version has no name for is
@@ -116,6 +117,8 @@ func warningText(w commander.Warning) string {
 			plural(w.Count, "material has", "materials have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
 	case commander.WarnMaterialUnsure:
 		return fmt.Sprintf("The server's materials table marks %s as in doubt, so no cap is given for it. %s", materialName(w.Symbol), w.Reason)
+	case commander.WarnCargoFileOfTheSRV:
+		return "The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

@@ -32,8 +32,10 @@
 package journal
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -264,19 +266,19 @@ func readFrom(path string, offset int64) ([]byte, error) {
 	return io.ReadAll(f)
 }
 
-// peekSize is how much of a file is read to find its first line when only
-// the header is wanted. A Fileheader line is about 200 bytes.
-const peekSize = 4096
-
 // header returns a file's header, reading its first line once when it has
 // not been read. A file with no whole first line yet, or whose first line is
 // not a Fileheader, has no known header.
+//
+// The first line is read whole, however long, so that a file's header is the
+// same here as after read has handed the file over: were it not, the order
+// of the files could change between two calls, and Older skip a file.
 func (r *Reader) header(dir string, f listed) commander.Header {
 	st := r.state(f)
 	if st.firstRead {
 		return st.header
 	}
-	data, err := readHead(filepath.Join(dir, f.name))
+	data, err := readFirstLine(filepath.Join(dir, f.name))
 	if err != nil {
 		return st.header
 	}
@@ -299,13 +301,18 @@ func (r *Reader) header(dir string, f listed) commander.Header {
 	return st.header
 }
 
-// readHead opens a file, reads at most peekSize bytes from its start, and
-// closes it before it returns.
-func readHead(path string) ([]byte, error) {
+// readFirstLine opens a file, reads it from its start up to and including
+// its first line end, or to its end when it has none, and closes it before
+// it returns.
+func readFirstLine(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, peekSize))
+	data, err := bufio.NewReader(f).ReadBytes('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return data, nil
 }

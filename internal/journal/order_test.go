@@ -12,12 +12,14 @@ import (
 )
 
 // fixtureFile is one journal file of an ordering test: its name's time and
-// part, the name format, and the time of its first line, or none.
+// part, the name format, and its first line: a Fileheader at started, the
+// line first, or none.
 type fixtureFile struct {
 	name    time.Time
 	part    int
 	old     bool
-	started time.Time // zero: the file has no first line yet
+	started time.Time // zero, with first empty: the file has no first line yet
+	first   string    // the first line, in place of a Fileheader at started
 }
 
 func (ff fixtureFile) fileName() string {
@@ -36,6 +38,9 @@ func (ff fixtureFile) ref() commander.FileRef {
 // written in the reverse order, so that no case can pass on the order of
 // writing.
 func TestFileOrder(t *testing.T) {
+	// Longer than any one read of a file's start could be, were the first
+	// line peeked at: a Fileheader is about 200 bytes.
+	long := strings.Repeat("4", 10000)
 	for _, tc := range []struct {
 		name  string
 		files []fixtureFile
@@ -77,6 +82,26 @@ func TestFileOrder(t *testing.T) {
 			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
 			{name: clock(2026, 12, 1, 10, 30), part: 1},
 		}},
+		// The middle file's first line is not a Fileheader. Its timestamp,
+		// before both of the others' first lines, is not its start: it keeps
+		// the place its name gives it.
+		{"a_first_line_that_is_not_a_fileheader_keeps_its_place", []fixtureFile{
+			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
+			{name: clock(2026, 12, 1, 10, 20), part: 1, first: login(clock(2026, 12, 1, 16, 0), "Test Pilot")},
+			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
+		}},
+		{"a_long_first_line_that_is_not_a_fileheader_keeps_its_place", []fixtureFile{
+			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
+			{name: clock(2026, 12, 1, 10, 20), part: 1, first: login(clock(2026, 12, 1, 16, 0), "Test Pilot "+long)},
+			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
+		}},
+		// A long Fileheader is a first line like any other: the file takes
+		// its place by its timestamp, before it is read and after.
+		{"a_long_fileheader_takes_its_place_by_its_timestamp", []fixtureFile{
+			{name: clock(2026, 12, 1, 10, 20), part: 1, first: journaltest.Fileheader{At: clock(2026, 12, 1, 16, 0), GameVersion: long}.Line()},
+			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
+			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := journaltest.New(t)
@@ -84,7 +109,10 @@ func TestFileOrder(t *testing.T) {
 			for i, ff := range slices.Backward(tc.files) {
 				want[i] = ff.ref()
 				var lines []string
-				if !ff.started.IsZero() {
+				switch {
+				case ff.first != "":
+					lines = []string{ff.first}
+				case !ff.started.IsZero():
 					lines = []string{journaltest.Fileheader{At: ff.started, Part: ff.part}.Line()}
 				}
 				f.Journal(ff.fileName(), lines...)

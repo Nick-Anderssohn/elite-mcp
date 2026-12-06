@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tools, `commander_status`, `ship_loadout` and `plotted_route`, are built; the rest is planned.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`, are built; the rest is planned.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -32,7 +32,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
 | Distance between two systems, and the least jumps at a range | 1, additions | Built |
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
-| Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
+| Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Planned |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout` and `plotted_route`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials` and `ship_cargo`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -237,6 +237,46 @@ It reads the route plotted in the game's galaxy map from the game's `NavRoute.js
   - The star class is that of the star the jump arrives at; the system's other stars are not listed.
   - A route can be from an earlier session; the answer says when it was plotted.
   - When the player is not on the route, it was plotted from elsewhere: no jumps left are given, and the stops are the whole route.
+
+### `materials` (built)
+
+**Answers:** "How much Arsenic do I have, and how much more can I hold?" "Which of my materials are at their cap?" "Which grade 5 encoded materials do I have?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:**
+  - Up to 20 materials to list, each by its English name or the game's symbol, matched loosely. A material named is listed even when the player holds none. A name that matches nothing gets the closest names back. Left out, every material the player holds at least one of is listed.
+  - Only one category: raw, manufactured or encoded.
+  - Only one grade, 1 to 5.
+  - Only the materials the player can hold no more of.
+- **Each answer gives:**
+  - When the game last wrote the full list of materials, and how many later lines the counts include.
+  - For each material: its English name and the game's symbol, its category and grade, how many the player holds, its cap, the room left under the cap, whether it is at its cap, and whether a material trader deals in it.
+  - How many materials are listed, and what every state answer carries.
+- **How it keeps the counts:** the game writes the full list only at a login. Between two lists the server applies every line that adds or spends materials: a collection, a discard, a trade, the ingredients of an engineering roll, a contribution to an engineer, a synthesis, a technology broker's unlock, a research donation and a mission's reward. After each line every count it touched is clamped, never below zero and never above the cap, because the game logs a collection in full even at the cap. Each list the game writes at a later login is checked against the counts the server held, over the owner's real journals.
+- **Limits:**
+  - A cap is worked out from the grade: 300, 250, 200, 150 and 100 for grades 1 to 5. A material whose grade is in doubt, such as some of the newer Thargoid materials, has no cap, and the answer gives the reason.
+  - A material whose symbol the server's table does not know is shown by its symbol, with a warning and no cap.
+  - What a material trader gives for what is not worked out yet.
+
+### `ship_cargo` (built)
+
+**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?"
+
+It reads the game's journal files and its `Cargo.json` on this PC, and changes nothing. It calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the cargo was written, and whether it is the game's `Cargo.json` or the last journal line that listed the hold.
+  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; and whether it is for a mission. At most 100 kinds; the answer counts the kinds and tons left out.
+  - The tons in the hold, the hold's capacity from the ship's last loadout, with when the game wrote it, and the room left.
+  - The stolen units in all, and the player's legal state.
+  - What every state answer carries.
+- **Limits:**
+  - It is the ship's hold, never the SRV's. When the game's file lists the SRV's hold, the ship's cargo is the last journal line that listed it, with a warning.
+  - The capacity is as old as the ship's last loadout.
+  - The legal state is known only while the game runs.
+  - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
 
 ### The engineering planner
 

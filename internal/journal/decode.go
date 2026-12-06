@@ -57,7 +57,13 @@ var decoders = map[string]decoder{
 // decoder refused.
 func decodeLine(line []byte) (events []commander.Event, known, ok bool) {
 	name, ok := eventName(line)
-	if !ok {
+	return decodeNamed(line, name, ok)
+}
+
+// decodeNamed is decodeLine for a line whose event name has been read:
+// named is false when the line has none.
+func decodeNamed(line []byte, name string, named bool) (events []commander.Event, known, ok bool) {
+	if !named {
 		return nil, true, false
 	}
 	decode, known := decoders[name]

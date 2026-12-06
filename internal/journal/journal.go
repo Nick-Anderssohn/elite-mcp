@@ -21,7 +21,9 @@
 //     over exactly once.
 //   - A folder listing finds files and never decides whether to read one.
 //   - A line is decoded only when its event has a decoder: its name is read
-//     first, and every other line is skipped without being parsed. A line
+//     first, and every other line is skipped without being parsed. The
+//     line's time, which the game writes before the name, is kept from that
+//     first read, so that a batch knows the time of its newest line. A line
 //     that does not parse, and a file that does not open, are counted and
 //     skipped; the line's content is never kept, logged or put in an error.
 //   - Every side file is read by one routine: open, read whole, close at
@@ -226,10 +228,14 @@ func (r *Reader) read(dir, name string) (b commander.Batch, moved bool) {
 		st.offset += int64(skip + len(whole))
 		eachLine(whole, func(line []byte) {
 			b.Lines++
+			name, at, named := lineHead(line)
+			if at.After(b.Newest) {
+				b.Newest = at
+			}
 			if first {
 				first = false
 				st.firstRead = true
-				if event, ok := eventName(line); ok && event == "Fileheader" {
+				if named && name == "Fileheader" {
 					if h, ok := decodeHeader(line); ok {
 						st.header = h
 					} else {
@@ -238,7 +244,7 @@ func (r *Reader) read(dir, name string) (b commander.Batch, moved bool) {
 					return
 				}
 			}
-			events, known, ok := decodeLine(line)
+			events, known, ok := decodeNamed(line, name, named)
 			switch {
 			case !known:
 			case !ok:

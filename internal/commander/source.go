@@ -18,8 +18,10 @@ import (
 // it.
 //
 // After the first cycle the interface gains one method for each further side
-// file, in the cycle that first reads it, and nothing else: Newer, Older and
-// Batch do not change.
+// file, in the cycle that first reads it, and nothing else: Newer and Older
+// do not change. Batch changed once, in the second cycle, which added Newest:
+// an answer says how old it is by the time of the newest line read, and
+// most lines have no decoder, so no event carries their time.
 type Source interface {
 	// Newer returns what was written since the last call, as one batch for
 	// each file touched, oldest first. The first call returns the newest
@@ -44,6 +46,11 @@ type Batch struct {
 	Lines      int     // lines read, decoded or not
 	Dropped    int     // lines that could not be decoded
 	Unreadable bool    // the file could not be opened or read; Events is empty
+	// Newest is the time of the newest line read, decoded or not, in UTC.
+	// It is zero when no line read gave a time: a line's time is its
+	// timestamp, when the line writes it before its event's name, as the
+	// game does.
+	Newest time.Time
 }
 
 // FileRef names one journal file by what its name holds.

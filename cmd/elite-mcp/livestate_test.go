@@ -328,6 +328,18 @@ func markedAnswer() map[string]any {
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
 		}},
+		// missions': one row, with its details, of a status of the closed
+		// list; total, which engineers' rows share, counts it.
+		"missions": []any{map[string]any{
+			"name": m("missions.name"), "status": "active", "faction": m("missions.faction"),
+			"accepted_at": m("missions.accepted_at"), "expires_at": m("missions.expires_at"),
+			"origin_system": m("missions.origin_system"), "origin_station": m("missions.origin_station"),
+			"destination_system": m("missions.destination_system"), "destination_station": m("missions.destination_station"),
+			"destination_settlement": m("missions.destination_settlement"), "reward_cr": 50000,
+			"commodity": m("missions.commodity"), "count": 20, "collected": 20, "delivered": 5, "kill_count": 12,
+			"target_type": m("missions.target_type"), "target_faction": m("missions.target_faction"),
+			"wing": false, "details_known": true,
+		}},
 		// commander_ranks': the eight ladders.
 		"ranks": markedRanks(), "ranks_as_of": m("ranks_as_of"),
 	}

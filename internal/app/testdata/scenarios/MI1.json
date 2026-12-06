@@ -1,0 +1,81 @@
+{
+  "age_seconds": 1800,
+  "as_of": "2026-12-07T20:30:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "list_as_of": "2026-12-07T20:00:15Z",
+  "login_in_progress": false,
+  "missions": [
+    {
+      "accepted_at": "2026-12-06T18:12:00Z",
+      "destination_station": "Miller Depot",
+      "destination_system": "Barnard's Star",
+      "details_known": true,
+      "expires_at": "2026-12-07T20:00:00Z",
+      "faction": "Mother Gaia",
+      "name": "Courier data to Barnard's Star",
+      "origin_station": "Abraham Lincoln",
+      "origin_system": "Sol",
+      "reward_cr": 12000,
+      "status": "expired",
+      "wing": false
+    },
+    {
+      "accepted_at": "2026-12-07T20:10:00Z",
+      "destination_system": "Alpha Centauri",
+      "details_known": true,
+      "expires_at": "2026-12-08T03:00:00Z",
+      "faction": "Sol Workers' Party",
+      "kill_count": 12,
+      "name": "Kill 12 pirates in Alpha Centauri",
+      "origin_station": "Abraham Lincoln",
+      "origin_system": "Sol",
+      "reward_cr": 250000,
+      "status": "active",
+      "target_type": "Pirates",
+      "wing": false
+    },
+    {
+      "details_known": false,
+      "details_missing_because": "It is in no journal file on this PC.",
+      "expires_at": "2026-12-08T20:00:15Z",
+      "name": "Mission_Collect",
+      "status": "active"
+    },
+    {
+      "accepted_at": "2026-12-06T18:10:00Z",
+      "commodity": "Gold",
+      "count": 20,
+      "destination_station": "Miller Depot",
+      "destination_system": "Barnard's Star",
+      "details_known": true,
+      "expires_at": "2026-12-09T21:00:00Z",
+      "faction": "Mother Gaia",
+      "name": "Deliver 20 units of Gold",
+      "origin_station": "Abraham Lincoln",
+      "origin_system": "Sol",
+      "reward_cr": 50000,
+      "status": "active",
+      "wing": false
+    },
+    {
+      "accepted_at": "2026-12-07T20:12:00Z",
+      "destination_station": "Abraham Lincoln",
+      "destination_system": "Sol",
+      "details_known": true,
+      "expires_at": "2026-12-10T21:00:00Z",
+      "faction": "Mother Gaia",
+      "name": "Courier data to Wolf 359",
+      "origin_station": "Abraham Lincoln",
+      "origin_system": "Sol",
+      "reward_cr": 30000,
+      "status": "ready_to_hand_in",
+      "wing": false
+    }
+  ],
+  "not_known": [],
+  "total": 5,
+  "warnings": [
+    "1 mission has no details: the line the game wrote when it was accepted is not in the journals read, so only name, status and expiry are shown."
+  ]
+}

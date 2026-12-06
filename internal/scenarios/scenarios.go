@@ -35,6 +35,7 @@ const (
 	engineerRows = "engineers"
 	planRows     = "entries"
 	tradeRows    = "options"
+	missionRows  = "missions"
 	rankRows     = "ranks"
 )
 
@@ -54,6 +55,7 @@ var rowsKeys = map[string]string{
 	"engineers":              engineerRows,
 	"engineering_plan":       planRows,
 	"material_trade":         tradeRows,
+	"missions":               missionRows,
 	"commander_ranks":        rankRows,
 }
 
@@ -986,6 +988,40 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "MI1",
+			Question: "Which missions do I have, where do they send me, and which expires first?",
+			Tool:     "missions",
+			Args:     map[string]any{},
+			Journals: missionsFolder,
+			WantRows: true,
+			// E's time ran out an hour ago, though the game has not called it
+			// failed, so it is first. A's details are in the older file, which
+			// the walk back reads; Z's are in no file. C was redirected to
+			// where it was taken, so it is ready to hand in.
+			Check: all(
+				rowFieldsAre(missionRows, "name", missionE, missionB, missionZ, missionA, missionC),
+				someRowOf(missionRows, fieldIs("name", missionE), fieldIs("status", "expired")),
+				someRowOf(missionRows,
+					fieldIs("name", missionB), fieldIs("status", "active"), fieldIs("destination_system", missionBSystem),
+				),
+				someRowOf(missionRows, fieldIs("name", missionZ), fieldIs("details_known", false), fieldAbsent("destination_system")),
+				someRowOf(missionRows,
+					fieldIs("name", missionA), fieldIs("destination_system", "Barnard's Star"),
+					fieldIs("destination_station", "Miller Depot"), fieldIs("origin_station", "Abraham Lincoln"),
+				),
+				someRowOf(missionRows,
+					fieldIs("name", missionC), fieldIs("status", "ready_to_hand_in"), fieldIs("destination_station", "Abraham Lincoln"),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(missionRows, "missions", isList),
+				rowsFieldIsOneOf(missionRows, "status", missionStatuses...),
+				totalCoversRows(missionRows, "missions"),
+			),
+		},
+		{
 			ID:       "RK1",
 			Question: "What are my ranks, and how far am I to the next combat rank?",
 			Tool:     "commander_ranks",
@@ -1091,6 +1127,22 @@ const (
 	tradeGradeUp    = "hyperspacetrajectories"
 	tradeOtherGroup = "adaptiveencryptors"
 )
+
+// The stored journal folder of MI1, and its missions as an answer names
+// them: each by the title the game gave it, and Z, which the folder holds
+// no acceptance of, by the code its login's list gives.
+const (
+	missionsFolder = "missions"
+	missionA       = "Deliver 20 units of Gold"
+	missionB       = "Kill 12 pirates in Alpha Centauri"
+	missionC       = "Courier data to Wolf 359"
+	missionE       = "Courier data to Barnard's Star"
+	missionZ       = "Mission_Collect"
+	missionBSystem = "Alpha Centauri"
+)
+
+// missionStatuses are the statuses a row of an answer of missions can have.
+var missionStatuses = []any{"active", "ready_to_hand_in", "failed", "expired"}
 
 // The stored journal folder of RK1.
 const ranksFolder = "ranks"

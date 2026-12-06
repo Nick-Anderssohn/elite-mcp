@@ -128,6 +128,12 @@ System names are well-known public systems, used as examples. Every search and d
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
 
+## `missions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MI1 | Which missions do I have, where do they send me, and which expires first? | Details from an older file; a redirect; a mission with no details; expiry |
+
 ## `commander_ranks`
 
 | Id | Question | What it exercises |

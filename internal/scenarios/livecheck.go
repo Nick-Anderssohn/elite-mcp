@@ -1,5 +1,7 @@
 package scenarios
 
+import "slices"
+
 // A LiveCheck runs on an answer given from the player's real journal folder,
 // which is private: no value of it may reach a test's output. So a live check
 // never returns a value, nor an error whose text could hold one. It returns
@@ -62,6 +64,8 @@ const (
 	checkIsAList          = "is_a_list_of_rows"
 	checkNotAboveNeed     = "is_not_below_zero_nor_above_need"
 	checkGivenWithTarget  = "is_given_with_target"
+	checkRowIsOneOf       = "is_one_of_its_values_in_every_row"
+	checkTotalCoversRows  = "is_not_below_the_number_of_rows"
 )
 
 // gameStates are the values game_state can have.
@@ -415,6 +419,41 @@ func rowsFieldIs(key, field string, want any) liveRule {
 			if row[field] != want {
 				return &Finding{Check: checkRowIs, Field: key + "[]." + field}
 			}
+		}
+		return nil
+	}
+}
+
+// rowsFieldIsOneOf requires every row of the list under key to have field
+// equal to one of wants: a mission's status is one of a closed list.
+func rowsFieldIsOneOf(key, field string, wants ...any) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if !slices.Contains(wants, row[field]) {
+				return &Finding{Check: checkRowIsOneOf, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// totalCoversRows requires total to be a number not below the number of rows
+// of the list under key: total counts the rows an answer leaves out too.
+// Without part listed in not_known, total is given; with it, there are no
+// rows to count.
+func totalCoversRows(key, part string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		raw, present := result["total"]
+		if !present {
+			if listed, isList := notKnownParts(result); isList && listed[part] && len(rows) == 0 {
+				return nil
+			}
+			return &Finding{Check: checkTotalCoversRows, Field: "total"}
+		}
+		if n, ok := raw.(float64); !ok || n < float64(len(rows)) {
+			return &Finding{Check: checkTotalCoversRows, Field: "total"}
 		}
 		return nil
 	}

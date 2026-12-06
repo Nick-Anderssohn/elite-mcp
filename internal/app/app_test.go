@@ -102,6 +102,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
+		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
 		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank"},
 	}
 	for tool, ws := range words {
@@ -189,6 +190,7 @@ var stateTools = map[string]bool{
 	"engineers":        true,
 	"engineering_plan": true,
 	"material_trade":   true,
+	"missions":         true,
 	"commander_ranks":  true,
 }
 

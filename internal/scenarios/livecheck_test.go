@@ -114,6 +114,20 @@ func liveTradeAnswer() map[string]any {
 	return a
 }
 
+// liveMissionsAnswer is an answer of missions as a real folder could give
+// it: two missions, one with its details and one without.
+func liveMissionsAnswer() map[string]any {
+	a := liveAnswer()
+	a["missions"] = []any{
+		map[string]any{"name": "Deliver 20 units of Gold", "status": "active", "faction": "Mother Gaia",
+			"expires_at": "2026-12-04T09:00:00Z", "destination_system": "Barnard's Star", "details_known": true},
+		map[string]any{"name": "Mission_Collect", "status": "expired", "expires_at": "2026-12-02T08:00:00Z",
+			"details_known": false, "details_missing_because": "It is in no journal file on this PC."},
+	}
+	a["total"], a["list_as_of"] = 2.0, "2026-12-02T09:00:15Z"
+	return a
+}
+
 // liveRanksAnswer is an answer of commander_ranks as a real folder could
 // give it: the eight ladders, every part known.
 func liveRanksAnswer() map[string]any {
@@ -157,6 +171,11 @@ func TestLiveChecks(t *testing.T) {
 	tradeOption := func(change map[string]any) []any {
 		return []any{row(liveTradeAnswer()["options"].([]any)[0].(map[string]any), change)}
 	}
+	missionRow := func(change map[string]any) []any {
+		rows := append([]any(nil), liveMissionsAnswer()["missions"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return rows
+	}
 	rankRow := func(change map[string]any) []any {
 		rows := append([]any(nil), liveRanksAnswer()["ranks"].([]any)...)
 		rows[0] = row(rows[0].(map[string]any), change)
@@ -172,6 +191,23 @@ func TestLiveChecks(t *testing.T) {
 		change map[string]any // nil removes a key
 		field  string         // the field a finding must name; "" for none
 	}{
+		{"MI1", "right", nil, ""},
+		{"MI1", "no_missions", map[string]any{"missions": []any{}, "total": 0.0}, ""},
+		{"MI1", "more_than_listed", map[string]any{"total": 31.0, "left_out": 29.0}, ""},
+		{"MI1", "missions_not_known", map[string]any{"missions": []any{}, "total": nil, "list_as_of": nil, "not_known": notKnown("missions")}, ""},
+		{"MI1", "every_status", map[string]any{"missions": []any{
+			map[string]any{"status": "active"}, map[string]any{"status": "ready_to_hand_in"},
+			map[string]any{"status": "failed"}, map[string]any{"status": "expired"},
+		}, "total": 4.0}, ""},
+		{"MI1", "missions_left_out", map[string]any{"missions": nil}, "missions"},
+		{"MI1", "missions_not_a_list", map[string]any{"missions": "Deliver 20 units of Gold"}, "missions"},
+		{"MI1", "status_not_in_the_list", map[string]any{"missions": missionRow(map[string]any{"status": "complete"})}, "missions[].status"},
+		{"MI1", "status_left_out", map[string]any{"missions": missionRow(map[string]any{"status": nil})}, "missions[].status"},
+		{"MI1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
+		{"MI1", "total_as_text", map[string]any{"total": "2"}, "total"},
+		{"MI1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"MI1", "total_left_out_with_rows_and_not_known", map[string]any{"total": nil, "not_known": notKnown("missions")}, "total"},
+
 		{"RK1", "right", nil, ""},
 		{"RK1", "ranks_not_known", map[string]any{"ranks": []any{}, "ranks_as_of": nil, "not_known": notKnown("ranks")}, ""},
 		{"RK1", "progress_not_known", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": nil, "progress_as_of": nil}), "not_known": notKnown("ranks.progress_percent")}, ""},
@@ -374,6 +410,8 @@ func TestLiveChecks(t *testing.T) {
 				base = livePlanAnswer()
 			case "TR1":
 				base = liveTradeAnswer()
+			case "MI1":
+				base = liveMissionsAnswer()
 			case "RK1":
 				base = liveRanksAnswer()
 			}

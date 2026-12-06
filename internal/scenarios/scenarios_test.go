@@ -347,12 +347,63 @@ func TestChecks(t *testing.T) {
 	}
 	rk1 := ranks(combat, tradeRank, otherRanks...)
 
+	// The answer from the stored journal folder missions, as MI1 asks it: E,
+	// past its expiry; B, a kill mission; Z, with no details; A, taken in the
+	// older file; and C, redirected to where it was taken.
+	sol := map[string]any{"origin_system": "Sol", "origin_station": "Abraham Lincoln", "wing": false, "details_known": true}
+	missionE := row(sol, map[string]any{
+		"name": "Courier data to Barnard's Star", "status": "expired", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:12:00Z", "expires_at": "2026-12-07T20:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 12000.0,
+	})
+	missionB := row(sol, map[string]any{
+		"name": "Kill 12 pirates in Alpha Centauri", "status": "active", "faction": "Sol Workers' Party",
+		"accepted_at": "2026-12-07T20:10:00Z", "expires_at": "2026-12-08T03:00:00Z",
+		"destination_system": "Alpha Centauri", "reward_cr": 250000.0, "kill_count": 12.0, "target_type": "Pirates",
+	})
+	missionZ := map[string]any{
+		"name": "Mission_Collect", "status": "active", "expires_at": "2026-12-08T20:00:15Z",
+		"details_known": false, "details_missing_because": "It is in no journal file on this PC.",
+	}
+	missionA := row(sol, map[string]any{
+		"name": "Deliver 20 units of Gold", "status": "active", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:10:00Z", "expires_at": "2026-12-09T21:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 50000.0,
+		"commodity": "Gold", "count": 20.0,
+	})
+	missionC := row(sol, map[string]any{
+		"name": "Courier data to Wolf 359", "status": "ready_to_hand_in", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-07T20:12:00Z", "expires_at": "2026-12-10T21:00:00Z",
+		"destination_system": "Sol", "destination_station": "Abraham Lincoln", "reward_cr": 30000.0,
+	})
+	missionList := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"missions": result(rows...)["stations"], "total": float64(len(rows)), "list_as_of": "2026-12-07T20:00:15Z"}
+	}
+	mi1 := missionList(missionE, missionB, missionZ, missionA, missionC)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"MI1", "right", mi1, true},
+		{"MI1", "expired_last", missionList(missionB, missionZ, missionA, missionC, missionE), false},
+		{"MI1", "e_not_expired", missionList(row(missionE, map[string]any{"status": "active"}), missionB, missionZ, missionA, missionC), false},
+		{"MI1", "e_dropped", missionList(missionB, missionZ, missionA, missionC), false},
+		{"MI1", "b_other_destination", missionList(missionE, row(missionB, map[string]any{"destination_system": "Sol"}), missionZ, missionA, missionC), false},
+		{"MI1", "b_not_active", missionList(missionE, row(missionB, map[string]any{"status": "failed"}), missionZ, missionA, missionC), false},
+		{"MI1", "z_dropped", missionList(missionE, missionB, missionA, missionC), false},
+		{"MI1", "z_with_details", missionList(missionE, missionB, row(missionZ, map[string]any{"details_known": true}), missionA, missionC), false},
+		{"MI1", "z_with_a_destination", missionList(missionE, missionB, row(missionZ, map[string]any{"destination_system": "Sol"}), missionA, missionC), false},
+		{"MI1", "a_without_its_details", missionList(missionE, missionB, missionZ, row(missionZ, map[string]any{"name": "Deliver 20 units of Gold"}), missionC), false},
+		{"MI1", "a_origin_is_the_newest_place", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"origin_station": nil}), missionC), false},
+		{"MI1", "a_other_station", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"destination_station": "Abraham Lincoln"}), missionC), false},
+		{"MI1", "c_not_redirected", missionList(missionE, missionB, missionZ, missionA,
+			row(missionC, map[string]any{"status": "active", "destination_system": "Wolf 359", "destination_station": nil})), false},
+		{"MI1", "c_redirected_but_active", missionList(missionE, missionB, missionZ, missionA, row(missionC, map[string]any{"status": "active"})), false},
+		{"MI1", "no_missions", missionList(), false},
+		{"MI1", "missions_left_out", map[string]any{"total": 5.0}, false},
 		{"RK1", "right", rk1, true},
 		{"RK1", "combat_other_rank", ranks(row(combat, map[string]any{"rank": 4.0, "name": "Expert", "next_name": "Master"}), tradeRank, otherRanks...), false},
 		{"RK1", "combat_progress_lost", ranks(row(combat, map[string]any{"progress_percent": nil}), tradeRank, otherRanks...), false},

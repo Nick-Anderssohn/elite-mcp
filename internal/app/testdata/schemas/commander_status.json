@@ -1,0 +1,191 @@
+{
+  "name": "commander_status",
+  "description": "Reports where the player is in Elite Dangerous right now, what they are flying and how many credits they have: the commander's name; the system, body and station they are in, and whether they are docked, landed or on foot; the ship's type, name and ident; the credit balance; and the legal state. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the commander's name and the ship's name and ident, which the player chose, so they leave the PC with the answer. game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. The legal state is known only while the game runs. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "body": {
+        "description": "The body the player is at or near. Absent when there is none.",
+        "type": "string"
+      },
+      "commander": {
+        "description": "The commander's name, as the player chose it.",
+        "type": "string"
+      },
+      "credits": {
+        "description": "The credit balance.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "credits_as_of": {
+        "description": "When the game wrote the balance, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "credits_source": {
+        "description": "Where the balance comes from: login, the balance the game wrote at the last login; or status_file, the newer one the running game wrote.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "docked": {
+        "description": "Whether the ship is docked, from the journal's events. Absent when the place is not known.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "landed": {
+        "description": "Whether the ship is landed on a body, from the journal's events. Absent when the place is not known.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "legal_state": {
+        "description": "The player's legal state, as the game names it, such as Clean or Wanted.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "on_foot": {
+        "description": "Whether the player is on foot, from the journal's events. Absent when the place is not known.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "ship": {
+        "additionalProperties": false,
+        "description": "The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.",
+        "properties": {
+          "id": {
+            "description": "The game's id of the ship among the player's ships. Absent when not known.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "ident": {
+            "description": "The ident the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The name the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+            "type": "string"
+          },
+          "type_code": {
+            "description": "The game's code of the ship's type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "type_code"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "station": {
+        "description": "The station the player is docked at or on foot in. Absent when there is none.",
+        "type": "string"
+      },
+      "station_type": {
+        "description": "The station's type, as the game names it.",
+        "type": "string"
+      },
+      "system": {
+        "description": "The star system the player is in.",
+        "type": "string"
+      },
+      "system_seen_at": {
+        "description": "When the journal last said the player was in system, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

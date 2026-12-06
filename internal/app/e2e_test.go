@@ -31,23 +31,21 @@ const (
 const acceptanceQuestions = "../../docs/acceptance-questions.md"
 
 // scenarioGolden is the golden output of one scenario, as the in-process
-// server answers it on a clock fixed at the time its set was recorded.
+// server answers it on a clock fixed at the time its journal folder's
+// questions are asked at, or else at the time its set was recorded.
 func scenarioGolden(id string) string {
 	return filepath.Join("testdata", "scenarios", id+".json")
 }
 
 // TestScenarios runs each of the owner's questions through the real server
-// against the Spansh answers recorded for it. Each answer must pass the
+// against the data it is asked against: the Spansh answers recorded for it,
+// its journal folder written as stored, or both. Each answer must pass the
 // scenario's Check and match its golden output.
 func TestScenarios(t *testing.T) {
 	for _, sc := range scenarios.All() {
 		t.Run(sc.ID, func(t *testing.T) {
-			set, err := scenarios.Set(sc.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
 			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
-				cs, _ := connectTo(t, replay(t, set), p)
+				cs, _ := connectToScenario(t, sc, p)
 				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
@@ -112,9 +110,10 @@ func TestEveryQuestionHasAScenario(t *testing.T) {
 	}
 }
 
-// TestServerOffersTheSevenTools checks that the server offers exactly the
-// tools docs/acceptance-questions.md has a section for, on both paths.
-func TestServerOffersTheSevenTools(t *testing.T) {
+// TestServerOffersExactlyTheQuestionedTools checks that the server offers
+// exactly the tools docs/acceptance-questions.md has a section for, on both
+// paths. It fixes no number: the list grows with the file.
+func TestServerOffersExactlyTheQuestionedTools(t *testing.T) {
 	var want []string
 	for _, q := range readQuestions(t) {
 		if !slices.Contains(want, q.tool) {
@@ -122,8 +121,8 @@ func TestServerOffersTheSevenTools(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if len(want) != 7 {
-		t.Fatalf("%s names %d tools, want 7: %v", acceptanceQuestions, len(want), want)
+	if len(want) == 0 {
+		t.Fatalf("%s names no tool", acceptanceQuestions)
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))
@@ -138,7 +137,8 @@ type question struct{ tool, id, text string }
 
 var (
 	toolHeading = regexp.MustCompile("^## `([a-z_]+)`$")
-	questionRow = regexp.MustCompile(`^\| *([A-Z][0-9]+) *\| *([^|]*[^| ]) *\|`)
+	// A question's id is one or two capital letters and a number: S1, CS1.
+	questionRow = regexp.MustCompile(`^\| *([A-Z]{1,2}[0-9]+) *\| *([^|]*[^| ]) *\|`)
 )
 
 // readQuestions reads every question from the acceptance file, with the tool

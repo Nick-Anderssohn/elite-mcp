@@ -4,55 +4,66 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/statetools"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/upstream"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // instructions is the server-level text a client shows the model. Key words
-// come first. It names each kind of search the tools make, and the distance.
-const instructions = "Elite Dangerous search server: finds stations near a star system, " +
+// come first. It names each kind of search the tools make, the distance, and
+// the kind of question the state tool answers.
+const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
 	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +
 	"stars by kind, such as neutron stars or the stars a ship can scoop fuel from, and the main star a ship arrives at; " +
 	"and star systems by faction state, allegiance, security level or Powerplay. " +
 	"It also gives the straight-line distance between two systems, and the least number of jumps at a given jump range. " +
-	"The data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
+	"The search data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
 	"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. " +
-	"Every search needs a reference system named by the user, because this server does not know where the player is. " +
-	"If the user has not named one, ask for it rather than guessing. " +
+	"commander_status tells where the player is right now, what ship they are flying and how many credits they have. " +
+	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
+	"Every search needs a reference system: a search does not start from the player's position by itself. " +
+	"When the user has not named one, call commander_status for the system the player is in, or ask for it rather than guessing. " +
 	"The server only reads data, and changes nothing in the game or on any website."
 
 // Options is what New needs.
 type Options struct {
 	Config config.Config
 	Logger *slog.Logger     // nil discards
-	Now    func() time.Time // the clock of the search domain and of row ages; nil means time.Now
+	Now    func() time.Time // the clock of the search domain, of row ages and of the player's state; nil means time.Now
 
 	// Clock is for tests only: it is handed to the HTTP caller unchanged,
-	// so an in-process test does not wait on pacing or on the retry delay.
-	// Nil means the real clock. It is a Go value and never a flag or
-	// anything else a user can set: the program always runs at the real
-	// pace.
+	// so an in-process test does not wait on pacing or on the retry delay,
+	// and its Sleep is the wait of the journal reader, so a test does not
+	// wait on a side file the game is rewriting. Nil means the real clock.
+	// It is a Go value and never a flag or anything else a user can set:
+	// the program always runs at the real pace.
 	Clock upstream.Clock
 }
 
-// New returns a ready server. It makes no network call and reads no file, so
-// the server can answer its first request at once; the first request to
-// Spansh happens inside the first tool call.
+// New returns a ready server. It makes no network call, reads no file and
+// looks for no folder, so the server can answer its first request at once;
+// the first request to Spansh happens inside the first search, and the first
+// read of the journal folder inside the first state call.
 //
 // It builds, in order, the HTTP caller, the Spansh adapter on
-// Config.SpanshURL, the search service and the search tools. The server
+// Config.SpanshURL, the search service and the search tools; then the
+// journal reader on Config.JournalDir, the Tracker on that reader, and the
+// state tools. The server
 // reports the name and version from buildinfo, sends the server
 // instructions, and advertises a tools capability with a static list (no
 // list-changed notifications). Every request goes through toolkit.Protect.
@@ -82,6 +93,20 @@ func New(opts Options) (*mcp.Server, error) {
 	)
 	toolkit.Protect(s, toolkit.Options{Logger: logger})
 	if err := searchtools.Register(s, service, opts.Now); err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
+
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	var wait func(ctx context.Context, d time.Duration) error // nil: the reader waits on the real clock
+	if opts.Clock != nil {
+		wait = opts.Clock.Sleep
+	}
+	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
+	tracker := commander.NewTracker(reader, now)
+	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	return s, nil

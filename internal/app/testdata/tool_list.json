@@ -1,4 +1,5 @@
 [
+  "commander_status",
   "find_bodies",
   "find_commodity_markets",
   "find_ships_and_modules",

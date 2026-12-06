@@ -22,10 +22,29 @@ type decoder func(line []byte) (events []commander.Event, ok bool)
 // event is not here is skipped without being parsed.
 //
 // Later cycles add rows here and change nothing else in the reader. No row
-// is ever added for a line that carries chat, friends, wings or another
-// player's name: having no decoder is what keeps those lines out.
+// is ever added for a chat, friends or wing line: having no decoder is what
+// keeps those lines out. A line that can name another player, such as Died
+// with its KillerName, is decoded only into fields that never do.
 var decoders = map[string]decoder{
-	"Commander": decodeCommander,
+	"Commander":        decodeCommander,
+	"LoadGame":         decodeLoadGame,
+	"Location":         decodeLocation,
+	"FSDJump":          decodeFSDJump,
+	"CarrierJump":      decodeCarrierJump,
+	"Docked":           decodeDocked,
+	"Undocked":         decodeUndocked,
+	"SupercruiseEntry": decodeSupercruiseEntry,
+	"SupercruiseExit":  decodeSupercruiseExit,
+	"ApproachBody":     decodeApproachBody,
+	"LeaveBody":        decodeLeaveBody,
+	"Touchdown":        decodeTouchdown,
+	"Liftoff":          decodeLiftoff,
+	"Embark":           decodeEmbark,
+	"Disembark":        decodeDisembark,
+	"Died":             timeOnly(func(s commander.Stamp) commander.Event { return commander.Died{Stamp: s} }),
+	"Resurrect":        timeOnly(func(s commander.Stamp) commander.Event { return commander.Resurrected{Stamp: s} }),
+	"Shutdown":         timeOnly(func(s commander.Stamp) commander.Event { return commander.GameClosed{Stamp: s} }),
+	"Missions":         timeOnly(func(s commander.Stamp) commander.Event { return commander.LoginListsArrived{Stamp: s} }),
 }
 
 // decodeLine decodes one line through the table. known is false for a line

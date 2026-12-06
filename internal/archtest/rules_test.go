@@ -87,10 +87,11 @@ var projectRules = rules{
 		},
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, replay it through commander, check
-		// gamedata's vessel rule against it, and from later cycles download
-		// public reference tables.
+		// gamedata's vessel rule against it, check every past roll against
+		// engineering's roll rule, and from later cycles download public
+		// reference tables.
 		"internal/livecheck": {
-			Project: []string{"internal/journal", "internal/commander", "internal/gamedata"},
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata", "internal/engineering"},
 			NetHTTP: true,
 		},
 	},

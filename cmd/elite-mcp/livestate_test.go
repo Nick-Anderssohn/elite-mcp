@@ -281,6 +281,16 @@ func markedAnswer() map[string]any {
 		"as_of":       m("as_of"), "age_seconds": 3, "game_state": "open", "login_in_progress": false,
 		"not_known": []any{map[string]any{"part": m("part"), "why": m("why"), "how_to_get_it": m("how")}},
 		"warnings":  []any{m("warning")}, "data_source": m("data_source"),
+		// ship_loadout's: a row with no blueprint, so that SL2 passes too.
+		"modules": []any{map[string]any{
+			"slot": m("modules.slot"), "code": m("modules.code"), "name": m("modules.name"),
+			"grade": 5, "grade_progress_percent": 20,
+		}},
+		"power":             map[string]any{"capacity_mw": 15.3, "capacity_source": m("power.capacity_source"), "draw_mw": 9.75, "draw_retracted_mw": 9},
+		"max_jump_range_ly": 38.75, "loadout_as_of": m("loadout_as_of"),
+		// plotted_route's.
+		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
+		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
 	}
 }
 

@@ -110,6 +110,16 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// Each of these asks every scenario of its tool, from the folder
+		// they share moved in time, of one child process: SL1 to SL4 each
+		// make their own call.
+		t.Run("ship_loadout_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
+		})
+		t.Run("plotted_route_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "plotted_route", "PR1")
+		})
+
 		// A folder that does not exist keeps nothing from starting: the
 		// tools are listed, and the state tool answers with an error result
 		// that names the problem and the flag, and never the path.
@@ -401,6 +411,29 @@ func TestProcess(t *testing.T) {
 			}
 		})
 	})
+}
+
+// askEveryScenarioOf starts the program on the journal folder of the
+// scenario first, moved in time, and asks it every scenario of tool that
+// shares that folder, on path p. Each answer must pass its scenario's
+// check.
+func askEveryScenarioOf(t *testing.T, p mcptest.Path, tool, first string) {
+	t.Helper()
+	sc := scenarioByID(t, first)
+	if sc.Tool != tool || sc.Journals == "" {
+		t.Fatalf("%s is not a scenario of %s with a journal folder", first, tool)
+	}
+	proc := mcptest.Start(t, serverProgram(t, journalDirArg(movedJournals(t, sc))))
+	cs := proc.Connect(p)
+	for _, other := range scenarios.All() {
+		if other.Tool == tool && other.Journals == sc.Journals {
+			got, _ := callScenario(t, proc, cs, other)
+			checkAnswer(t, other, got)
+		}
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+	}
 }
 
 // scenarioByID returns the owner's question with the given id.

@@ -16,37 +16,49 @@ func TestLookBackIs180Days(t *testing.T) {
 	}
 }
 
+// found tests a need as the walk does: against the State built from the
+// batches held.
+func found(n Need, h []Batch) bool { return n.Found(replay(h), h) }
+
+// legacyFile returns a file of a game version of the Legacy galaxy.
+func legacyFile(days int, events ...Event) *fakeFile {
+	f := file(days, events...)
+	f.header.GameVersion = "3.8.0.407"
+	return f
+}
+
 func TestNeeds(t *testing.T) {
 	t.Run("login", func(t *testing.T) {
-		if needLogin.Found(nil) {
+		if found(needLogin, nil) {
 			t.Error("found a login with nothing held")
 		}
-		if needLogin.Found(held(file(0, locatedIn(0, "Sol")))) {
+		if found(needLogin, held(file(0, locatedIn(0, "Sol")))) {
 			t.Error("found a login in a file that holds none")
 		}
-		if !needLogin.Found(held(file(0, login(0, pilot, pilotFID)))) {
+		if !found(needLogin, held(file(0, login(0, pilot, pilotFID)))) {
 			t.Error("did not find the login held")
 		}
-		if needLogin.Found(held(&fakeFile{ref: FileRef{NameTime: t0, Part: 1},
-			header: Header{Known: true, GameVersion: "3.8.0.407"},
-			events: []Event{login(0, pilot, pilotFID)}})) {
+		if found(needLogin, held(legacyFile(0, login(0, pilot, pilotFID)))) {
 			t.Error("found a login in a Legacy file")
+		}
+		if found(needLogin, held(legacyFile(0, login(0, pilot, pilotFID)), part(1, 2, jumped(1440, "Sol")))) {
+			t.Error("stopped at a continued part, with a login only in a Legacy file")
 		}
 	})
 	t.Run("login_not_in_a_continued_part", func(t *testing.T) {
 		partOne := part(0, 1, login(0, pilot, pilotFID))
 		partTwo := part(0, 2, jumped(5, "Achenar"))
 		newest := file(1, login(1440, pilot, pilotFID))
-		if needLogin.Found(held(partTwo)) {
+		if found(needLogin, held(partTwo)) {
 			t.Error("found a login in a continued part that holds none")
 		}
-		if needLogin.Found(held(partTwo, newest)) {
+		if found(needLogin, held(partTwo, newest)) {
 			t.Error("stopped at a continued part that holds no login, with a login in a newer file")
 		}
-		if !needLogin.Found(held(partOne, partTwo, newest)) {
+		if !found(needLogin, held(partOne, partTwo, newest)) {
 			t.Error("did not stop at part one")
 		}
-		if !needLogin.Found(held(part(0, 2, login(0, pilot, pilotFID)), newest)) {
+		if !found(needLogin, held(part(0, 2, login(0, pilot, pilotFID)), newest)) {
 			t.Error("did not stop at a continued part that holds a login")
 		}
 	})
@@ -56,21 +68,27 @@ func TestNeeds(t *testing.T) {
 			"Jumped":        jumped(1, "Sol"),
 			"CarrierJumped": CarrierJumped{Stamp: st(1), System: "Sol"},
 		} {
-			if !needPlace.Found(held(file(0, login(0, pilot, pilotFID), e))) {
+			if !found(needPlace, held(file(0, login(0, pilot, pilotFID), e))) {
 				t.Errorf("%s of the current commander did not meet the need", name)
 			}
 		}
-		if needPlace.Found(held(file(0, login(0, pilot, pilotFID), Docked{Stamp: st(1), StationName: "Abraham Lincoln"}))) {
+		if found(needPlace, held(file(0, login(0, pilot, pilotFID), Docked{Stamp: st(1), StationName: "Abraham Lincoln"}))) {
 			t.Error("a Docked, which names no system that changes the place, met the need")
 		}
-		if needPlace.Found(held(file(0, locatedIn(0, "Sol"), login(1, pilot, pilotFID)))) {
+		if found(needPlace, held(file(0, locatedIn(0, "Sol"), login(1, pilot, pilotFID)))) {
 			t.Error("a place before any login met the need")
 		}
-		if needPlace.Found(held(file(0, login(0, other, otherFID), locatedIn(1, "Sol"), login(2, pilot, pilotFID)))) {
+		if found(needPlace, held(file(0, login(0, other, otherFID), locatedIn(1, "Sol"), login(2, pilot, pilotFID)))) {
 			t.Error("another commander's place met the need")
 		}
-		if !needPlace.Found(held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol"), login(2, other, otherFID), login(3, pilot, pilotFID)))) {
+		if !found(needPlace, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol"), login(2, other, otherFID), login(3, pilot, pilotFID)))) {
 			t.Error("the current commander's place from an earlier session did not meet the need")
+		}
+		if found(needPlace, held(legacyFile(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")), file(1, login(1440, pilot, pilotFID)))) {
+			t.Error("a place in a Legacy file met the need")
+		}
+		if !found(needPlace, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")), legacyFile(1, login(1440, pilot, pilotFID)), file(2, login(2880, pilot, pilotFID)))) {
+			t.Error("a Legacy file in between hid the current commander's place")
 		}
 	})
 	t.Run("ship", func(t *testing.T) {
@@ -79,20 +97,26 @@ func TestNeeds(t *testing.T) {
 			"ShipSeen":     ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1},
 			"ShipSwitched": ShipSwitched{Stamp: st(1), TypeCode: "eagle", ShipID: 2},
 		} {
-			if !needShip.Found(held(file(0, login(0, pilot, pilotFID), e))) {
+			if !found(needShip, held(file(0, login(0, pilot, pilotFID), e))) {
 				t.Errorf("%s of the current commander did not meet the need", name)
 			}
 		}
-		if needShip.Found(held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")))) {
+		if found(needShip, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")))) {
 			t.Error("met with no line that names a ship")
 		}
-		if needShip.Found(held(file(0, login(0, other, otherFID), loadedShip(1, other, otherFID, 1), login(2, pilot, pilotFID)))) {
+		if found(needShip, held(file(0, login(0, other, otherFID), loadedShip(1, other, otherFID, 1), login(2, pilot, pilotFID)))) {
 			t.Error("another commander's ship met the need")
+		}
+		if found(needShip, held(legacyFile(0, login(0, pilot, pilotFID), loadedShip(1, pilot, pilotFID, 1000)), file(1, login(1440, pilot, pilotFID)))) {
+			t.Error("a ship in a Legacy file met the need")
+		}
+		if found(needShip, held(file(0, login(0, other, otherFID)), legacyFile(1, login(1440, pilot, pilotFID), loadedShip(1441, pilot, pilotFID, 1000)))) {
+			t.Error("a ship after a login in a Legacy file met the need, for the commander of the login before it")
 		}
 	})
 	t.Run("ship_not_a_suit", func(t *testing.T) {
 		for _, vessel := range []string{"FlightSuit", "TacticalSuit_Class1", "TestBuggy", "Combat_Multicrew_SRV_01", "Adder_Taxi", "Independent_Fighter"} {
-			if needShip.Found(held(file(0, login(0, pilot, pilotFID), loadedIn(1, pilot, pilotFID, vessel, 1000)))) {
+			if found(needShip, held(file(0, login(0, pilot, pilotFID), loadedIn(1, pilot, pilotFID, vessel, 1000)))) {
 				t.Errorf("a login in %s met the ship need", vessel)
 			}
 		}
@@ -100,8 +124,9 @@ func TestNeeds(t *testing.T) {
 	t.Run("pure", func(t *testing.T) {
 		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
 		before := slices.Clone(h)
+		s := replay(h)
 		for range 2 {
-			if !needLogin.Found(h) || !needPlace.Found(h) || !needShip.Found(h) {
+			if !needLogin.Found(s, h) || !needPlace.Found(s, h) || !needShip.Found(s, h) {
 				t.Fatal("a need was not met by a whole session")
 			}
 		}

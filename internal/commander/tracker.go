@@ -17,8 +17,11 @@ import (
 //     Older, one file at a time, until every need is met, the source has no
 //     older file, or the next file is more than LookBack older than the
 //     newest. The walk ends with an error when the call's context ends.
+//     The needs are tested against the state built from every batch held,
+//     so the walk applies the events held before each test.
 //  3. Apply the events in order. When step 2 brought older files, the state
-//     is rebuilt by replaying every batch held, oldest first.
+//     is rebuilt by replaying every batch held, oldest first. This is the
+//     same apply the walk runs, so what the needs saw is what is served.
 //  4. Read the side files the question needs, and judge each one against
 //     the state.
 //  5. Copy out the part asked for, with the facts every view carries.
@@ -156,11 +159,16 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 }
 
 // walk asks the source for older files, one at a time, while a need is not
-// met. Each file it takes is held, and makes the state stale. It ends for
-// good when the source has no older file, or at the look-back cap: the file
-// past the cap is not used.
+// met. The needs are tested against the state of every batch held, so it
+// brings the state up to them before each test. Each file it takes is held,
+// and makes the state stale. It ends for good when the source has no older
+// file, or at the look-back cap: the file past the cap is not used.
 func (t *Tracker) walk(ctx context.Context, needs []Need, counts *ReadCounts) error {
-	for t.ended == 0 && !allFound(needs, t.held) {
+	for t.ended == 0 {
+		t.apply()
+		if allFound(needs, t.state, t.held) {
+			return nil
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -184,13 +192,11 @@ func (t *Tracker) walk(ctx context.Context, needs []Need, counts *ReadCounts) er
 }
 
 // apply brings the state up to the batches held: it replays them all when
-// older ones were added, and applies the new ones otherwise.
+// older ones were added, and applies the new ones otherwise. With nothing
+// new held it changes nothing but the reason a part was not found.
 func (t *Tracker) apply() {
 	if t.stale {
-		t.state = NewState()
-		for _, b := range t.held {
-			t.state.ApplyBatch(b)
-		}
+		t.state = replay(t.held)
 		t.stale = false
 	} else {
 		for _, b := range t.pending {

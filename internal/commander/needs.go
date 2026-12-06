@@ -2,8 +2,6 @@ package commander
 
 import (
 	"time"
-
-	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 )
 
 // LookBack is how far back the walk reaches: a file whose name time is more
@@ -12,9 +10,11 @@ import (
 const LookBack = 180 * 24 * time.Hour
 
 // Need is one thing a question needs found before its answer can be given:
-// a name, and a pure function that says, from the batches held, oldest
-// first, whether it has been found. While a need of a question is not met
-// the Tracker walks back one file.
+// a name, and a pure function that says whether it has been found. It is
+// given the State built from the batches held, so which events belong to
+// the current commander is decided by State alone, and the batches
+// themselves, oldest first. While a need of a question is not met the
+// Tracker walks back one file.
 //
 // Later cycles add needs, each with its own test. They do not change the
 // walk. A question that shows the ship, its loadout or the place uses those
@@ -22,7 +22,7 @@ const LookBack = 180 * 24 * time.Hour
 // only by the walk back.
 type Need struct {
 	Name  string
-	Found func(held []Batch) bool
+	Found func(s *State, held []Batch) bool
 }
 
 // The needs of this cycle.
@@ -30,41 +30,25 @@ var (
 	// needLogin is met when a Login is held. A file that is a continued
 	// part and holds none is never the stopping point: the commander of its
 	// events is in the part before, so the walk goes on to it.
-	needLogin = Need{Name: "a login", Found: func(held []Batch) bool {
-		if !holdsLogin(held, nil) {
+	needLogin = Need{Name: "a login", Found: func(s *State, held []Batch) bool {
+		if _, ok := s.Commander(); !ok {
 			return false
 		}
 		oldest := held[0].File
-		if oldest.Part > 1 {
-			return holdsLogin(held, &oldest)
-		}
-		return true
+		return oldest.Part <= 1 || holdsLogin(held, oldest)
 	}}
 
-	// needPlace is met when an event that places the player in a system is
-	// held for the current commander.
-	needPlace = Need{Name: "a place", Found: func(held []Batch) bool {
-		return anyOfCurrent(held, func(e Event) bool {
-			switch e.(type) {
-			case Located, Jumped, CarrierJumped:
-				return true
-			}
-			return false
-		})
+	// needPlace is met when the current commander's place is known: an
+	// event that places the player in a system is held for them.
+	needPlace = Need{Name: "a place", Found: func(s *State, _ []Batch) bool {
+		return s.Place().Known == KnownYes
 	}}
 
-	// needShip is met when an event that names a ship, not a suit, an SRV, a
-	// taxi or a fighter, is held for the current commander.
-	needShip = Need{Name: "the ship", Found: func(held []Batch) bool {
-		return anyOfCurrent(held, func(e Event) bool {
-			switch e := e.(type) {
-			case ShipSeen, ShipSwitched:
-				return true
-			case GameLoaded:
-				return e.Vessel.Given && gamedata.VesselKindOf(e.Vessel.Value) == gamedata.VesselShip
-			}
-			return false
-		})
+	// needShip is met when the current commander's ship is known: an event
+	// that names a ship, not a suit, an SRV, a taxi or a fighter, is held
+	// for them.
+	needShip = Need{Name: "the ship", Found: func(s *State, _ []Batch) bool {
+		return s.Ship().Known == KnownYes
 	}}
 )
 
@@ -74,21 +58,21 @@ var (
 	statusNeeds = []Need{needLogin, needPlace, needShip}
 )
 
-// allFound says whether every need is met.
-func allFound(needs []Need, held []Batch) bool {
+// allFound says whether every need is met by s, the State built from the
+// batches held.
+func allFound(needs []Need, s *State, held []Batch) bool {
 	for _, n := range needs {
-		if !n.Found(held) {
+		if !n.Found(s, held) {
 			return false
 		}
 	}
 	return true
 }
 
-// holdsLogin says whether a Login is held outside a Legacy file: in any
-// file when only is nil, and otherwise in that file.
-func holdsLogin(held []Batch, only *FileRef) bool {
+// holdsLogin says whether the file f holds a Login, outside a Legacy file.
+func holdsLogin(held []Batch, f FileRef) bool {
 	for _, b := range held {
-		if isLegacy(b.Header) || only != nil && keyOf(b.File) != keyOf(*only) {
+		if keyOf(b.File) != keyOf(f) || isLegacy(b.Header) {
 			continue
 		}
 		for _, e := range b.Events {
@@ -100,42 +84,11 @@ func holdsLogin(held []Batch, only *FileRef) bool {
 	return false
 }
 
-// anyOfCurrent says whether match holds for any event of the current
-// commander among the batches held: the events after a Login of the
-// commander of the latest Login, up to the next Login of another. It
-// attributes events as State does: Legacy files are skipped, and an event
-// before any Login belongs to no one.
-func anyOfCurrent(held []Batch, match func(Event) bool) bool {
-	var current account
-	found := false
+// replay returns the State the batches build, applied oldest first.
+func replay(held []Batch) *State {
+	s := NewState()
 	for _, b := range held {
-		if isLegacy(b.Header) {
-			continue
-		}
-		for _, e := range b.Events {
-			if l, ok := e.(Login); ok {
-				current, found = accountOf(l), true
-			}
-		}
+		s.ApplyBatch(b)
 	}
-	if !found {
-		return false
-	}
-	var owner account
-	owned := false
-	for _, b := range held {
-		if isLegacy(b.Header) {
-			continue
-		}
-		for _, e := range b.Events {
-			if l, ok := e.(Login); ok {
-				owner, owned = accountOf(l), true
-				continue
-			}
-			if owned && owner == current && match(e) {
-				return true
-			}
-		}
-	}
-	return false
+	return s
 }

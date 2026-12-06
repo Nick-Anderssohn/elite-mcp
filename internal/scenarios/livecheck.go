@@ -50,6 +50,15 @@ const (
 	checkAboveZero        = "is_a_number_above_zero"
 	checkNotBelowRetract  = "is_not_below_draw_retracted_mw"
 	checkStopsTotal       = "is_above_zero_unless_no_jump_is_left"
+	checkRowCount         = "has_as_many_rows_as_asked_for"
+	checkRowIs            = "is_the_value_asked_for_in_every_row"
+	checkNotAboveCap      = "is_not_above_cap"
+	checkCapLessCount     = "is_cap_minus_count"
+	checkGivenWithCap     = "is_given_only_with_cap"
+	checkCapacityLessUsed = "is_capacity_t_minus_used_t"
+	checkIsACargoSource   = "is_cargo_file_or_journal"
+	checkNotAboveUsed     = "is_not_above_used_t"
+	checkGivenWithItems   = "is_given_with_items"
 )
 
 // gameStates are the values game_state can have.
@@ -325,6 +334,109 @@ func routeIsSound(result map[string]any) *Finding {
 				return &Finding{Check: checkRowHasText, Field: stopRows + "[]." + f}
 			}
 		}
+	}
+	return nil
+}
+
+// rowCountUnlessListed requires the list under key to hold exactly n rows,
+// unless part is listed in not_known: a question that names one material
+// gets one row whenever the materials are known.
+func rowCountUnlessListed(key, part string, n int) liveRule {
+	return func(result map[string]any) *Finding {
+		if listed, isList := notKnownParts(result); isList && listed[part] {
+			return nil
+		}
+		rows, ok := liveRows(result, key)
+		if !ok || len(rows) != n {
+			return &Finding{Check: checkRowCount, Field: key}
+		}
+		return nil
+	}
+}
+
+// rowsFieldIs requires every row of the list under key to have field equal
+// to want: a filter's rows each match it.
+func rowsFieldIs(key, field string, want any) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if row[field] != want {
+				return &Finding{Check: checkRowIs, Field: key + "[]." + field}
+			}
+		}
+		return nil
+	}
+}
+
+// materialRowsAreSound requires, of every row of materials, its count to be
+// a number not below zero; and, where its cap is given, the count not to be
+// above the cap and room to be the cap minus the count. Without a cap there
+// is no room.
+func materialRowsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, materialRows)
+	for _, row := range rows {
+		count, ok := row["count"].(float64)
+		if !ok || count < 0 {
+			return &Finding{Check: checkNotBelowZero, Field: materialRows + "[].count"}
+		}
+		raw, capped := row["cap"]
+		if !capped {
+			if _, roomGiven := row["room"]; roomGiven {
+				return &Finding{Check: checkGivenWithCap, Field: materialRows + "[].room"}
+			}
+			continue
+		}
+		limit, ok := raw.(float64)
+		if !ok || count > limit {
+			return &Finding{Check: checkNotAboveCap, Field: materialRows + "[].count"}
+		}
+		if room, ok := row["room"].(float64); !ok || room != limit-count {
+			return &Finding{Check: checkCapLessCount, Field: materialRows + "[].room"}
+		}
+	}
+	return nil
+}
+
+// cargoIsSound requires used_t, when given, to be a number not below zero;
+// room_t, when given, to be capacity_t minus used_t; and cargo_source to be
+// one of its two values whenever items are given.
+func cargoIsSound(result map[string]any) *Finding {
+	used, usedGiven := result["used_t"]
+	if usedGiven && !numberNotBelowZero(used) {
+		return &Finding{Check: checkNotBelowZero, Field: "used_t"}
+	}
+	if raw, ok := result["room_t"]; ok {
+		room, roomOK := raw.(float64)
+		capacity, capacityOK := result["capacity_t"].(float64)
+		u, uOK := used.(float64)
+		if !roomOK || !capacityOK || !uOK || room != capacity-u {
+			return &Finding{Check: checkCapacityLessUsed, Field: "room_t"}
+		}
+	}
+	if _, ok := result[cargoRows]; ok {
+		if v, _ := result["cargo_source"].(string); v != "cargo_file" && v != "journal" {
+			return &Finding{Check: checkIsACargoSource, Field: "cargo_source"}
+		}
+	}
+	return nil
+}
+
+// stolenIsSound requires stolen_total to be given whenever items are, and,
+// when given, to be a number not below zero and not above used_t.
+func stolenIsSound(result map[string]any) *Finding {
+	raw, given := result["stolen_total"]
+	if !given {
+		if _, items := result[cargoRows]; items {
+			return &Finding{Check: checkGivenWithItems, Field: "stolen_total"}
+		}
+		return nil
+	}
+	stolen, ok := raw.(float64)
+	if !ok || stolen < 0 {
+		return &Finding{Check: checkNotBelowZero, Field: "stolen_total"}
+	}
+	if used, ok := result["used_t"].(float64); !ok || stolen > used {
+		return &Finding{Check: checkNotAboveUsed, Field: "stolen_total"}
 	}
 	return nil
 }

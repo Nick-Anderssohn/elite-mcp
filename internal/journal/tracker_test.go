@@ -124,6 +124,43 @@ func TestTrackerOnAFolder(t *testing.T) {
 		}
 	})
 
+	t.Run("cargo_from_the_file_and_the_lines", func(t *testing.T) {
+		// A login aboard the ship whose cargo line lists the hold, then a
+		// cargo file written later for the ship; then one for the SRV.
+		f := journaltest.New(t)
+		later := day1.Add(10 * time.Minute)
+		f.Journal(journaltest.Name(day1, 1), append(append([]string{header(day1)}, loginBlock(day1, "Sol")...),
+			journaltest.Cargo{At: day1}.Line())...)
+		f.WriteSide(journaltest.CargoFile, journaltest.Cargo{At: later, Inventory: []journaltest.CargoItem{
+			{Name: "gold", Count: 3}, {Name: "painite", Count: 1, Stolen: 1},
+		}}.Content())
+		f.WriteSide(journaltest.StatusFile, journaltest.Status{At: later, LegalState: "Wanted"}.Line())
+		tr := trackerOn(f, now)
+		v, err := tr.Cargo(t.Context())
+		if err != nil {
+			t.Fatalf("Cargo: %v", err)
+		}
+		c := v.Cargo
+		if c.Known != commander.KnownYes || c.Source != commander.CargoFromFile || !c.AsOf.Equal(later) ||
+			c.UsedT != 4 || c.StolenTotal != 1 || len(c.Items) != 2 || c.Items[0].Code != "gold" {
+			t.Errorf("cargo %+v, want the file's 3 gold and 1 stolen painite", c)
+		}
+		if v.Capacity.Tons != journaltest.DefaultCargoCapacity || v.RoomT != commander.Some(journaltest.DefaultCargoCapacity-4) ||
+			v.LegalState.Value != "Wanted" {
+			t.Errorf("capacity %+v, room %+v, legal %+v", v.Capacity, v.RoomT, v.LegalState)
+		}
+
+		f.WriteSide(journaltest.CargoFile, journaltest.Cargo{At: later.Add(time.Minute), Vessel: journaltest.CargoSRV}.Content())
+		v, err = tr.Cargo(t.Context())
+		if err != nil {
+			t.Fatalf("Cargo: %v", err)
+		}
+		if c := v.Cargo; c.Source != commander.CargoFromJournal || !c.AsOf.Equal(day1) || c.UsedT != 12 ||
+			!slices.Contains(v.Warnings, commander.Warning{Kind: commander.WarnCargoFileOfTheSRV}) {
+			t.Errorf("cargo %+v, warnings %+v; want the login's line and the SRV's file warned of", c, v.Warnings)
+		}
+	})
+
 	t.Run("as_of_is_the_newest_line_read", func(t *testing.T) {
 		// The newest line has no decoder: the answer is still as of it.
 		f := journaltest.New(t)

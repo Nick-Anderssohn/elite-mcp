@@ -95,8 +95,8 @@ func readManifest(fsys fs.FS) (manifest, error) {
 var theManifest = newLazy(func() (manifest, error) { return readManifest(dataFiles) })
 
 // AcceptedDifferences returns the differences the manifest accepts between
-// the table of that name ("modules", "power_plants") and the sources it is
-// cross-checked against. A table with none, or no such table, gives none.
+// the table of that name ("modules", "power_plants", "materials") and the
+// sources it is cross-checked against. A table with none, or no such table, gives none.
 func AcceptedDifferences(table string) []AcceptedDifference {
 	return theManifest.get().Tables[table].AcceptedDifferences
 }

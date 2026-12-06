@@ -39,6 +39,12 @@
       "licence": "CC BY-SA",
       "repository": "https://elite-dangerous.fandom.com",
       "use": "check"
+    },
+    "edengineer": {
+      "name": "EDEngineer",
+      "licence": "MIT",
+      "repository": "https://github.com/msarilar/EDEngineer",
+      "use": "check"
     }
   },
   "tables": {
@@ -139,6 +145,44 @@
           "written_by_hand": true,
           "agreeing_sources": ["journal-manual", "wiki"],
           "note": "A ship can scoop fuel from the main-sequence classes O, B, A, F, G, K and M, their giants and supergiants included, and from no other star."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "materials": {
+      "file": "materials.tsv",
+      "columns": {
+        "symbol": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "The journal symbol of each of the 147 materials there. searchrescuevoucher, which EDDI gives no category and no grade, is left out."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/Materials.resx",
+          "note": "The English name, keyed by the symbol."
+        },
+        "category": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "EDDI's Element is raw, Manufactured is manufactured, and Data and Encoded are encoded."
+        },
+        "grade": {
+          "source": "eddi",
+          "path": "DataDefinitions/Material.cs",
+          "note": "EDDI's rarity, VeryCommon to VeryRare, is grade 1 to 5. One value is settled by hand: tg_shipflightdata, grade 4 in EDDI and 3 in FDevIDs and EDSY, is 3, by what most sources give, and its row is marked unsure."
+        },
+        "trader_group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["fdevids", "edsy", "wiki"],
+          "note": "The grid a material trader shows: raw groups 1 to 7 at grades 1 to 4; ten manufactured and six encoded groups at grades 1 to 5; 108 cells in all, on which FDevIDs (material.csv), EDSY and the wiki agree cell for cell. Written the way FDevIDs' category column writes it, so the cross-check compares it as it is. Empty for a material no trader deals in."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "fdevids", "edsy", "edengineer"],
+          "note": "Why a row is in doubt, or empty. Eleven rows: the ten Thargoid-war materials FDevIDs lacks, whose grade or cap the sources dispute, and tg_shipflightdata, whose grade they dispute. The reason is held in this column alone, so unsure_rows is empty."
         }
       },
       "hand_written_rows": [],

@@ -122,6 +122,16 @@ const (
 	// WarnRoutePlottedElsewhere is a route the player is not on: it was
 	// plotted from another system, and no jumps left are given.
 	WarnRoutePlottedElsewhere
+	// WarnMaterialNotInTable is materials whose symbol no table holds: each
+	// is shown by its symbol alone, with no cap. Warning.Count says how many.
+	WarnMaterialNotInTable
+	// WarnMaterialUnsure is a material whose row in the table is in doubt:
+	// it has no cap. Warning.Symbol names it and Warning.Reason says why.
+	WarnMaterialUnsure
+	// WarnCargoFileOfTheSRV is a Cargo.json that lists the SRV's hold, not
+	// the ship's: it was not used, and the ship's cargo is the last a journal
+	// line listed, older than the file.
+	WarnCargoFileOfTheSRV
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -145,6 +155,12 @@ func (k WarningKind) String() string {
 		return "module not in table"
 	case WarnRoutePlottedElsewhere:
 		return "route plotted elsewhere"
+	case WarnMaterialNotInTable:
+		return "material not in table"
+	case WarnMaterialUnsure:
+		return "material unsure"
+	case WarnCargoFileOfTheSRV:
+		return "cargo file of the SRV"
 	}
 	return "unknown warning kind"
 }
@@ -161,14 +177,20 @@ const (
 	ModulePowerSideFile
 	// RouteSideFile is NavRoute.json.
 	RouteSideFile
+	// CargoSideFile is Cargo.json.
+	CargoSideFile
 )
 
 // Warning is one warning, as data: its kind and its figures. It never holds
-// a journal value.
+// a journal value: its words are the table's, never a line's.
 type Warning struct {
 	Kind  WarningKind
-	Count int          // for WarnLinesDropped, WarnFilesUnreadable and WarnModuleNotInTable
+	Count int          // for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable and WarnMaterialNotInTable
 	File  SideFileKind // for the side-file kinds
+	// Symbol and Reason are for WarnMaterialUnsure: the material's symbol and
+	// why its row is in doubt, both from the materials table.
+	Symbol string
+	Reason string
 }
 
 // ReadCounts is what one call read.
@@ -284,4 +306,25 @@ type LoadoutView struct {
 type RouteView struct {
 	Meta
 	Route PlottedRoute
+}
+
+// MaterialsView answers what materials the player holds, and how much more
+// of each they can hold. Its Meta carries no warning about a material: an
+// answer adds MaterialWarnings of the materials it shows.
+type MaterialsView struct {
+	Meta
+	Materials Materials
+}
+
+// CargoView answers what the ship's hold holds, how much room is left in
+// it, how much of it is stolen, and the player's legal state.
+type CargoView struct {
+	Meta
+	Cargo    Cargo
+	Capacity HoldCapacity
+	// RoomT is Capacity.Tons minus Cargo.UsedT: given when both are known
+	// and the hold holds no more than its capacity, which a capacity older
+	// than the cargo can show.
+	RoomT      Opt[int]
+	LegalState LegalState
 }

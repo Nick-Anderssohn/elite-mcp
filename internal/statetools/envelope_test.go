@@ -164,6 +164,9 @@ var warningKinds = []namedKind{
 	{"power_draw_stale", commander.WarnPowerDrawStale},
 	{"module_not_in_table", commander.WarnModuleNotInTable},
 	{"route_plotted_elsewhere", commander.WarnRoutePlottedElsewhere},
+	{"material_not_in_table", commander.WarnMaterialNotInTable},
+	{"material_unsure", commander.WarnMaterialUnsure},
+	{"cargo_file_of_the_srv", commander.WarnCargoFileOfTheSRV},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -207,6 +210,8 @@ func TestWarningWording(t *testing.T) {
 				"The game's ModulesInfo.json file was written while another commander was playing, so it was not used."},
 			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.RouteSideFile},
 				"The game's NavRoute.json file was written while another commander was playing, so it was not used."},
+			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.CargoSideFile},
+				"The game's Cargo.json file was written while another commander was playing, so it was not used."},
 		},
 		"figures_older_than_modules": {
 			{commander.Warning{Kind: commander.WarnFiguresOlderThanModules},
@@ -225,6 +230,22 @@ func TestWarningWording(t *testing.T) {
 		"route_plotted_elsewhere": {
 			{commander.Warning{Kind: commander.WarnRoutePlottedElsewhere},
 				"The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."},
+		},
+		"material_not_in_table": {
+			{commander.Warning{Kind: commander.WarnMaterialNotInTable, Count: 1},
+				"1 material has a symbol the server's materials table does not know, so it is shown by its symbol alone, with no cap."},
+			{commander.Warning{Kind: commander.WarnMaterialNotInTable, Count: 2},
+				"2 materials have a symbol the server's materials table does not know, so they are shown by their symbol alone, with no cap."},
+		},
+		"cargo_file_of_the_srv": {
+			{commander.Warning{Kind: commander.WarnCargoFileOfTheSRV},
+				"The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."},
+		},
+		"material_unsure": {
+			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
+				"The server's materials table marks Phasing Membrane Residue (tg_abrasion02) as in doubt, so no cap is given for it. The sources disagree on its grade."},
+			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "madeupmaterial", Reason: "Made up."},
+				"The server's materials table marks madeupmaterial as in doubt, so no cap is given for it. Made up."},
 		},
 	}
 	for _, k := range warningKinds {

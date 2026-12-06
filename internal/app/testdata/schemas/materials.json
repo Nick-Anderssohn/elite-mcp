@@ -1,0 +1,205 @@
+{
+  "name": "materials",
+  "description": "Reports the materials the player holds in Elite Dangerous: raw, manufactured and encoded, each by its English name with the game's symbol, its category and grade, how many the player holds, its cap, the room left under the cap, and whether a material trader deals in it. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The counts are the game's last full list, which it writes at every login, with every later change applied: each collection, discard, trade, engineering roll, contribution to an engineer, synthesis, technology broker unlock, research donation and mission reward since. list_as_of says when the game wrote that list, and changes_since_list how many later lines the counts include. cap is the most of that material the player can hold, and room is what is left: cap minus count, so at_cap is true when room is 0. cap, room and at_cap are absent for a material whose grade is in doubt, whose row then gives the reason in unsure, and for a material the server's table does not know. With no argument, every material the player holds at least one of is listed. Name up to 20 materials in names, each by its name or symbol, matched loosely, to list only those, each even when the player holds none. category, grade and at_cap_only keep only the materials that match all of them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"names\": [\"Arsenic\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "at_cap_only": {
+        "default": false,
+        "description": "Only materials the player can hold no more of.",
+        "type": "boolean"
+      },
+      "category": {
+        "description": "Only materials of this category.",
+        "enum": [
+          "raw",
+          "manufactured",
+          "encoded"
+        ],
+        "type": "string"
+      },
+      "grade": {
+        "description": "Only materials of this grade.",
+        "maximum": 5,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "names": {
+        "description": "Materials to list, each by its English name (Arsenic) or the game's symbol (arsenic), matched loosely. A material named is listed even when the player holds none. Left out, every material the player holds at least one of is listed.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "changes_since_list": {
+        "description": "How many journal lines after that list the counts include: collections, discards, trades, engineering rolls and the like.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "list_as_of": {
+        "description": "When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "materials": {
+        "description": "The materials listed, one row each: by category in the order raw, manufactured, encoded, then by grade, then by name, those the server's table does not know last; or in the order of names. Empty when none passes the filters, or when the materials are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at_cap": {
+              "description": "True when the player can hold no more of it. Absent with cap.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "cap": {
+              "description": "The most of this material the player can hold. Absent when its grade is in doubt or the server's table does not know it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "category": {
+              "description": "The material's category: raw, manufactured or encoded. Absent when the server's table does not know the material.",
+              "type": "string"
+            },
+            "count": {
+              "description": "How many the player holds; never below zero.",
+              "type": "integer"
+            },
+            "grade": {
+              "description": "The material's grade, 1 to 5. Absent when the server's table does not know the material.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "name": {
+              "description": "The material's English name. Absent when the server's table does not know its symbol, which is then the only name it has.",
+              "type": "string"
+            },
+            "room": {
+              "description": "How many more the player can hold: cap minus count. Absent with cap.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "symbol": {
+              "description": "The game's symbol of the material, in lower case, such as arsenic.",
+              "type": "string"
+            },
+            "tradeable": {
+              "description": "Whether a material trader deals in it. Absent when the server's table does not know the material.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "unsure": {
+              "description": "Why the server's table holds this material's row in doubt. Present only then; cap, room and at_cap are then absent.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "symbol",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total_kinds": {
+        "description": "How many rows materials holds.",
+        "type": "integer"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "materials",
+      "total_kinds",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

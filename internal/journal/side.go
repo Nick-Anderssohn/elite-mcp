@@ -34,6 +34,9 @@ const (
 	modulesInfoFile = "ModulesInfo.json"
 	// navRouteFile is the side file of the route plotted in the galaxy map.
 	navRouteFile = "NavRoute.json"
+	// cargoFile is the side file of the hold of the vessel the player is
+	// in, rewritten whenever the cargo changes.
+	cargoFile = "Cargo.json"
 )
 
 // sideDecoder turns the whole content of a side file into its own timestamp
@@ -95,6 +98,12 @@ func (r *Reader) ModulePower(ctx context.Context) (commander.SideFile[commander.
 // Status returns Status.json.
 func (r *Reader) Route(ctx context.Context) (commander.SideFile[commander.Route], error) {
 	return readSideIn(ctx, r, navRouteFile, decodeNavRoute)
+}
+
+// Cargo returns Cargo.json, read through the side-file routine, as Status
+// returns Status.json.
+func (r *Reader) Cargo(ctx context.Context) (commander.SideFile[commander.CargoFile], error) {
+	return readSideIn(ctx, r, cargoFile, decodeCargoFile)
 }
 
 // readSideIn reads the side file name of r's folder through readSide. It
@@ -196,4 +205,20 @@ func decodeNavRoute(data []byte) (time.Time, commander.Route, bool) {
 		})
 	}
 	return raw.stamp().At, commander.Route{Event: raw.Event.Value, Stops: stops}, true
+}
+
+// decodeCargoFile decodes Cargo.json. It requires the file's timestamp and
+// its list of goods, which the file always holds, and each item's code and
+// count; the vessel and the count may be absent. A Stolen is read as on a
+// Cargo line.
+func decodeCargoFile(data []byte) (time.Time, commander.CargoFile, bool) {
+	var raw rawHold
+	if json.Unmarshal(data, &raw) != nil || !required(raw.Timestamp, raw.Inventory) {
+		return time.Time{}, commander.CargoFile{}, false
+	}
+	items, ok := cargoItems(raw.Inventory.Value)
+	if !ok {
+		return time.Time{}, commander.CargoFile{}, false
+	}
+	return raw.stamp().At, commander.CargoFile{Vessel: raw.Vessel.opt(), Count: raw.Count.opt(), Inventory: items}, true
 }

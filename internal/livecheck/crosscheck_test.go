@@ -33,9 +33,14 @@ import (
 // The sources, read-only.
 const (
 	fdevidsOutfittingURL = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/outfitting.csv"
+	fdevidsMaterialURL   = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/material.csv"
 	coriolisPowerURL     = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
 	edsyURL              = "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
 )
+
+// fdevidsNoGroup is what FDevIDs' material.csv writes in its category column
+// for a material no trader deals in.
+const fdevidsNoGroup = "None"
 
 // maxSourceBytes is the most a fetched source may hold.
 const maxSourceBytes = 32 << 20
@@ -49,7 +54,7 @@ const coriolisNotAModule = "int_missing_powerplant"
 type crossCount struct {
 	Table       string
 	Source      string
-	Rows        int // rows compared from: the source's for modules, the table's for power plants
+	Rows        int // rows compared from: the source's for modules and materials, the table's for power plants
 	Compared    int // rows compared
 	Unknown     int // rows of the source the table does not know
 	Differences int // values that differ
@@ -106,19 +111,9 @@ func (c *crossCount) stale(accepted []gamedata.AcceptedDifference, used map[int]
 // compared.
 func crossCheckModules(outfitting []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
 	c := crossCount{Table: "modules", Source: "fdevids"}
-	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(outfitting, []byte("\xef\xbb\xbf"))))
-	header, err := r.Read()
+	r, col, err := readCSV("outfitting.csv", outfitting, "symbol", "class", "rating", "mount")
 	if err != nil {
-		return c, fmt.Errorf("outfitting.csv: %w", err)
-	}
-	col := map[string]int{}
-	for i, h := range header {
-		col[strings.TrimSpace(h)] = i
-	}
-	for _, need := range []string{"symbol", "class", "rating", "mount"} {
-		if _, ok := col[need]; !ok {
-			return c, fmt.Errorf("outfitting.csv: no column %q", need)
-		}
+		return c, err
 	}
 	used := map[int]bool{}
 	for {
@@ -153,6 +148,74 @@ func crossCheckModules(outfitting []byte, accepted []gamedata.AcceptedDifference
 			if theirs := strings.ToLower(strings.TrimSpace(rec[col["mount"]])); string(m.Mount) != theirs {
 				c.differ(accepted, used, c.Source, code, "mount", string(m.Mount), theirs)
 			}
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
+// readCSV reads a CSV source, a byte-order mark allowed, and returns a
+// reader at its first record and the index of each column by name. It fails
+// when a column in need is missing.
+func readCSV(name string, src []byte, need ...string) (*csv.Reader, map[string]int, error) {
+	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(src, []byte("\xef\xbb\xbf"))))
+	header, err := r.Read()
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", name, err)
+	}
+	col := map[string]int{}
+	for i, h := range header {
+		col[strings.TrimSpace(h)] = i
+	}
+	for _, n := range need {
+		if _, ok := col[n]; !ok {
+			return nil, nil, fmt.Errorf("%s: no column %q", name, n)
+		}
+	}
+	return r, col, nil
+}
+
+// crossCheckMaterials compares the materials table with FDevIDs'
+// material.csv. For every symbol there, the table must know it, and its
+// grade (FDevIDs' rarity), category (its type) and trader group (its
+// category, "None" for none) must agree. English names are not compared.
+// The materials FDevIDs lacks are not differences.
+func crossCheckMaterials(material []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "materials", Source: "fdevids"}
+	r, col, err := readCSV("material.csv", material, "symbol", "rarity", "type", "category")
+	if err != nil {
+		return c, err
+	}
+	used := map[int]bool{}
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return c, fmt.Errorf("material.csv: %w", err)
+		}
+		c.Rows++
+		code := gamedata.Normalize(strings.TrimSpace(rec[col["symbol"]]))
+		m, ok := gamedata.MaterialBySymbol(code)
+		if !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, code+": not in the table")
+			continue
+		}
+		c.Compared++
+		if ours, theirs := strconv.Itoa(m.Grade), strings.TrimSpace(rec[col["rarity"]]); ours != theirs {
+			c.differ(accepted, used, c.Source, code, "grade", ours, theirs)
+		}
+		if ours, theirs := string(m.Category), strings.ToLower(strings.TrimSpace(rec[col["type"]])); ours != theirs {
+			c.differ(accepted, used, c.Source, code, "category", ours, theirs)
+		}
+		theirs := strings.TrimSpace(rec[col["category"]])
+		if theirs == fdevidsNoGroup {
+			theirs = ""
+		}
+		if m.TraderGroup != theirs {
+			c.differ(accepted, used, c.Source, code, "trader_group", m.TraderGroup, theirs)
 		}
 	}
 	c.stale(accepted, used, c.Source)
@@ -303,6 +366,16 @@ func TestCrossCheck(t *testing.T) {
 		report(t, c)
 		if c.Compared != c.Rows || c.Rows == 0 {
 			t.Errorf("compared %d of %d rows with coriolis-data, want every row", c.Compared, c.Rows)
+		}
+	})
+	t.Run("materials", func(t *testing.T) {
+		c, err := crossCheckMaterials(fetch(t, fdevidsMaterialURL), gamedata.AcceptedDifferences("materials"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Rows == 0 || c.Compared == 0 {
+			t.Error("nothing was compared")
 		}
 	})
 }

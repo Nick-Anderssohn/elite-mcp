@@ -180,16 +180,18 @@ type EngineerCraft struct {
 	// ApplyExperimentalEffect is the code of the effect the roll applied;
 	// "" leaves the key out.
 	ApplyExperimentalEffect string
-	Omit                    []string // keys left out, the engineering's among them
+	// Ingredients are the materials the roll spent; nil means
+	// DefaultIngredients. They carry no category, as the game writes them.
+	Ingredients []Material
+	Omit        []string // keys left out, the engineering's among them
 }
 
-// Line returns the line, with one ingredient, which the reader does not
-// read in this cycle.
+// Line returns the line.
 func (c EngineerCraft) Line() string {
 	fields := []KeyValue{
 		{"Slot", or(c.Slot, DefaultCraftSlot)},
 		{"Module", or(c.Module, DefaultCraftItem)},
-		{"Ingredients", []any{map[string]any{"Name": "chemicalprocessors", "Name_Localised": "Chemical Processors", "Count": 1}}},
+		{"Ingredients", materialList(c.Ingredients, DefaultIngredients, "")},
 	}
 	fields = append(fields, c.Engineering.keys(c.ApplyExperimentalEffect)...)
 	return build(c.At, "EngineerCraft", c.Omit, fields...)

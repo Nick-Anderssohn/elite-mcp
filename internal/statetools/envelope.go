@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 )
 
@@ -75,6 +76,7 @@ var sideFileNames = map[commander.SideFileKind]string{
 	commander.StatusSideFile:      "Status.json",
 	commander.ModulePowerSideFile: "ModulesInfo.json",
 	commander.RouteSideFile:       "NavRoute.json",
+	commander.CargoSideFile:       "Cargo.json",
 }
 
 // sideFileName names a side file; one this version has no name for is
@@ -110,8 +112,24 @@ func warningText(w commander.Warning) string {
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
 	case commander.WarnRoutePlottedElsewhere:
 		return "The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."
+	case commander.WarnMaterialNotInTable:
+		return fmt.Sprintf("%s a symbol the server's materials table does not know, so %s shown by %s symbol alone, with no cap.",
+			plural(w.Count, "material has", "materials have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+	case commander.WarnMaterialUnsure:
+		return fmt.Sprintf("The server's materials table marks %s as in doubt, so no cap is given for it. %s", materialName(w.Symbol), w.Reason)
+	case commander.WarnCargoFileOfTheSRV:
+		return "The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."
 	}
 	return "The server noted something about this answer that this version has no words for."
+}
+
+// materialName is a material's name and symbol, by its symbol, or the symbol
+// alone when no table holds it.
+func materialName(symbol string) string {
+	if m, ok := gamedata.MaterialBySymbol(symbol); ok {
+		return m.Name + " (" + m.Symbol + ")"
+	}
+	return symbol
 }
 
 // plural writes a count with the noun that fits it.

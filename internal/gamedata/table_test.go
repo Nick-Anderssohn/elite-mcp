@@ -17,6 +17,7 @@ func TestMain(m *testing.M) {
 		"modules":      modules.builds,
 		"power_plants": powerPlants.builds,
 		"star_classes": starClasses.builds,
+		"materials":    materials.builds,
 		"manifest":     theManifest.builds,
 	}
 	os.Exit(m.Run())
@@ -54,12 +55,16 @@ func TestTablesLoadOnce(t *testing.T) {
 		StockPowerPlantCodes()
 		StarClassOf("K")
 		StarClasses()
+		MaterialBySymbol("arsenic")
+		FindMaterial("arsenic")
+		AllMaterials()
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
 		"modules":      modules.builds,
 		"power_plants": powerPlants.builds,
 		"star_classes": starClasses.builds,
+		"materials":    materials.builds,
 		"manifest":     theManifest.builds,
 	} {
 		if builds != 1 {
@@ -107,6 +112,7 @@ func TestTableIntegrity(t *testing.T) {
 		"modules":      checkModuleRows,
 		"power_plants": checkPowerPlantRows,
 		"star_classes": checkStarClassRows,
+		"materials":    checkMaterialRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -332,10 +338,12 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	modHead := "stem\tname\tgroup\tletters\n"
 	ppHead := "code\tcapacity_mw\talias\n"
 	starHead := "code\tstar\tkind\tscoopable\n"
+	matHead := "symbol\tname\tcategory\tgrade\ttrader_group\tunsure\n"
 	load := map[string]func(fstest.MapFS) error{
 		"modules":      func(f fstest.MapFS) error { _, err := loadModules(f); return err },
 		"power_plants": func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
 		"star_classes": func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
+		"materials":    func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
 		"manifest":     func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
@@ -358,6 +366,12 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"star_without_kind", "star_classes", file("star_classes.tsv", starHead+"k\tyes\t\tyes\n"), "kind"},
 		{"twice_star", "star_classes", file("star_classes.tsv", starHead+"k\tyes\tk\tyes\nk\tyes\tk\tyes\n"), "twice"},
 		{"missing_star_file", "star_classes", fstest.MapFS{}, "star_classes"},
+		{"bad_category", "materials", file("materials.tsv", matHead+"iron\tIron\telement\t1\t4\t\n"), "category"},
+		{"grade_not_a_number", "materials", file("materials.tsv", matHead+"iron\tIron\traw\tone\t4\t\n"), "grade"},
+		{"grade_too_high", "materials", file("materials.tsv", matHead+"iron\tIron\traw\t6\t4\t\n"), "grade"},
+		{"grade_too_low", "materials", file("materials.tsv", matHead+"iron\tIron\traw\t0\t4\t\n"), "grade"},
+		{"twice_material", "materials", file("materials.tsv", matHead+"iron\tIron\traw\t1\t4\t\niron\tIron\traw\t1\t4\t\n"), "twice"},
+		{"missing_material_file", "materials", fstest.MapFS{}, "materials"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

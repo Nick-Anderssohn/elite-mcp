@@ -13,6 +13,7 @@ const (
 	madeUpModule     = "int_madeupmodule_size1_class1"
 	madeUpPowerPlant = "int_powerplant_size9_class1"
 	madeUpStarClass  = "Q_MadeUp"
+	madeUpMaterial   = "madeupmaterial"
 )
 
 // startJump returns a StartJump line, which names the star class the jump
@@ -50,12 +51,38 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		seen    map[string]int
 	}{
 		{
-			name:  "all_known",
-			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K")},
+			name: "all_known",
+			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K"),
+				journaltest.Materials{At: at}.Line(), journaltest.MaterialCollected{At: at, Name: "Iron"}.Line()},
 			route: journaltest.NavRoute{At: at}.Content(),
 			// The hatch, the drive, the stock plant and the weapon swapped;
 			// the engineered plant is a module too, which the rules know.
-			seen: map[string]int{tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3},
+			// The list's four materials, iron among them in two spellings.
+			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3},
+		},
+		{
+			name: "material_of_each_material_line",
+			lines: []string{
+				header,
+				journaltest.Materials{At: at, Raw: []journaltest.Material{{Name: madeUpMaterial, Count: 1}},
+					Manufactured: []journaltest.Material{{Name: madeUpMaterial + "_a", Count: 1}},
+					Encoded:      []journaltest.Material{{Name: "$" + madeUpMaterial + "_b_name;", Count: 1}}}.Line(),
+				journaltest.MaterialCollected{At: at, Name: madeUpMaterial + "_c"}.Line(),
+				journaltest.MaterialDiscarded{At: at, Name: madeUpMaterial + "_d"}.Line(),
+				journaltest.MaterialTrade{At: at, Paid: journaltest.TradeSide{Material: madeUpMaterial + "_e", Quantity: 6},
+					Received: journaltest.TradeSide{Material: madeUpMaterial + "_f", Quantity: 1}}.Line(),
+				journaltest.EngineerCraft{At: at, Ingredients: []journaltest.Material{{Name: madeUpMaterial + "_g", Count: 1}}}.Line(),
+				journaltest.EngineerContribution{At: at, Material: madeUpMaterial + "_h"}.Line(),
+				journaltest.Synthesis{At: at, Materials: []journaltest.Material{{Name: madeUpMaterial + "_i", Count: 1}}}.Line(),
+				journaltest.TechnologyBroker{At: at, Materials: []journaltest.Material{{Name: madeUpMaterial + "_j", Count: 1}}}.Line(),
+				journaltest.ScientificResearch{At: at, Name: madeUpMaterial + "_k"}.Line(),
+				journaltest.MissionCompleted{At: at, MaterialsReward: []journaltest.Material{{Name: madeUpMaterial + "_l", Count: 1}}}.Line(),
+			},
+			unknown: map[string][]string{tableMaterials: {
+				madeUpMaterial, madeUpMaterial + "_a", madeUpMaterial + "_b", madeUpMaterial + "_c", madeUpMaterial + "_d", madeUpMaterial + "_e",
+				madeUpMaterial + "_f", madeUpMaterial + "_g", madeUpMaterial + "_h", madeUpMaterial + "_i", madeUpMaterial + "_j",
+				madeUpMaterial + "_k", madeUpMaterial + "_l",
+			}},
 		},
 		{
 			name: "module_in_a_loadout",

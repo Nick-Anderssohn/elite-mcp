@@ -1,0 +1,25 @@
+{
+  "age_seconds": 240,
+  "as_of": "2026-12-05T18:06:00Z",
+  "changes_since_list": 2,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "list_as_of": "2026-12-05T18:00:05Z",
+  "login_in_progress": false,
+  "materials": [
+    {
+      "at_cap": true,
+      "cap": 300,
+      "category": "raw",
+      "count": 300,
+      "grade": 1,
+      "name": "Iron",
+      "room": 0,
+      "symbol": "iron",
+      "tradeable": true
+    }
+  ],
+  "not_known": [],
+  "total_kinds": 1,
+  "warnings": []
+}

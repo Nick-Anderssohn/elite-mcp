@@ -291,6 +291,19 @@ func markedAnswer() map[string]any {
 		// plotted_route's.
 		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
 		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
+		// materials': one row, of the category and grade MA3 asks for, at its
+		// cap, so that MA2 passes too.
+		"materials": []any{map[string]any{
+			"symbol": m("materials.symbol"), "name": m("materials.name"), "category": "encoded", "grade": 5,
+			"count": 100, "cap": 100, "room": 0, "at_cap": true,
+		}},
+		"list_as_of": m("list_as_of"), "changes_since_list": 2, "total_kinds": 1,
+		// ship_cargo's.
+		"items": []any{map[string]any{
+			"name": m("items.name"), "code": m("items.code"), "count": 10, "stolen_count": 2, "for_a_mission": false,
+		}},
+		"cargo_source": "cargo_file", "cargo_as_of": m("cargo_as_of"), "used_t": 10, "capacity_t": 64,
+		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2,
 	}
 }
 

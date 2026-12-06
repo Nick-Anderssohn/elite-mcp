@@ -97,6 +97,8 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
 		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
+		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
+		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -178,6 +180,8 @@ var stateTools = map[string]bool{
 	"commander_status": true,
 	"ship_loadout":     true,
 	"plotted_route":    true,
+	"materials":        true,
+	"ship_cargo":       true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

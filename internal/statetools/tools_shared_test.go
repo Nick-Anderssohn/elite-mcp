@@ -15,7 +15,7 @@ import (
 
 // The subtests of the tests every state tool shares, for ship_loadout and
 // plotted_route: the schema, the fields that reach the model, and the
-// largest answer.
+// largest answer. Those of materials and ship_cargo are in their own files.
 
 // TestSchemaComesFromDomain checks that each limit and default of a state
 // tool's schema is commander's, and that the schema refuses what it limits.
@@ -98,18 +98,36 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("a call with no limit gives %d stops and next_page %v, want %d and 1", n, got["next_page"], commander.DefaultRouteStops)
 		}
 	})
+	t.Run("materials", schemaOfMaterials)
+	t.Run("ship_cargo", schemaOfShipCargo)
 }
 
 // longText is a text of n characters, longer than any name in the game.
 func longText(n int) string { return strings.Repeat("W", n) }
 
-// largestWarnings is every warning kind, with the largest count.
+// largestWarnings is every warning kind, with the largest count, and a
+// material's symbol and reason longer than any in the table, each marked.
 func largestWarnings() []commander.Warning {
 	var out []commander.Warning
 	for _, k := range warningKinds {
-		out = append(out, commander.Warning{Kind: k.kind, Count: 999999999, File: commander.ModulePowerSideFile})
+		out = append(out, markedWarning(commander.Warning{
+			Kind: k.kind, Count: 999999999, File: commander.ModulePowerSideFile,
+			Symbol: "M-" + longText(58), Reason: "M-" + longText(198),
+		}))
 	}
 	return out
+}
+
+// markedWarning returns w with a marker in each text it can hold that it
+// does not fill.
+func markedWarning(w commander.Warning) commander.Warning {
+	if w.Symbol == "" {
+		w.Symbol = "M-warningsymbol"
+	}
+	if w.Reason == "" {
+		w.Reason = "M-warningreason"
+	}
+	return w
 }
 
 // largestModule is a module with every field filled, each text long.

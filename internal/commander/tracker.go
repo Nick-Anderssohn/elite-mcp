@@ -183,6 +183,24 @@ func (t *Tracker) Missions(ctx context.Context) (MissionsView, error) {
 	})
 }
 
+// Vouchers answers how much the player holds in unclaimed bounties and
+// combat bonds, by faction: an estimate, from the awards and redemptions the
+// journals hold since the last death. It needs a login and the vouchers
+// since the last death, which with no death in reach walks back to the
+// look-back cap or the oldest file, and reads no side file. Its Meta warns of
+// redemptions that named no faction.
+func (t *Tracker) Vouchers(ctx context.Context) (VouchersView, error) {
+	return ask(ctx, t, question[VouchersView]{
+		needs: vouchersNeeds,
+		take: func(r reading) VouchersView {
+			v := r.state.Vouchers()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, voucherWarnings(v)...)
+			return VouchersView{Meta: meta, Vouchers: v}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

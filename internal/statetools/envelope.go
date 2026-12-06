@@ -139,6 +139,12 @@ func warningText(w commander.Warning) string {
 	case commander.WarnMissionWithoutDetails:
 		return fmt.Sprintf("%s shown with name, status and expiry alone: %s acceptance is in no journal read.",
 			plural(w.Count, "mission is", "missions are"), isAre(w.Count, "its", "their"))
+	case commander.WarnRedemptionsNamingNoFaction:
+		// The words of the three kinds of this cycle are short: the largest
+		// engineering_plan answer, which carries every kind, is near the
+		// budget.
+		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
+			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

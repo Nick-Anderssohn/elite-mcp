@@ -330,4 +330,26 @@ func TestMissionsRanksAndVouchersAreKeptByCommander(t *testing.T) {
 			t.Errorf("the other commander: combat %+v, trade %+v; want combat 8 and trade 7 at 0 percent", c, tr)
 		}
 	})
+	t.Run("vouchers", func(t *testing.T) {
+		s := applied(
+			login(0, pilot, pilotFID), awarded(1, VoucherBounty, gaia, 10000), awarded(2, VoucherCombatBond, consti, 4000),
+			login(3, other, otherFID), awarded(4, VoucherBounty, gaia, 500), awarded(4, VoucherBounty, workers, 700),
+			redeemed(5, VoucherCombatBond, consti, 4000), redeemed(5, VoucherBounty, "", 1), Died{Stamp: st(6)},
+			awarded(7, VoucherCombatBond, consti, 900),
+			login(8, pilot, pilotFID),
+		)
+		v := vouchersOf(t, s)
+		rowsAre(t, "the first commander's bounties", v.Bounties, VoucherRow{gaia, 10000})
+		rowsAre(t, "the first commander's combat bonds", v.CombatBonds, VoucherRow{consti, 4000})
+		if v.CountsFromReason != CountsFromOldestJournal || v.RedemptionsNamingNoFaction != 0 {
+			t.Errorf("the first commander's ledger = %+v: the other's death and redemptions are not theirs", v)
+		}
+		s.Apply(login(9, other, otherFID))
+		v = vouchersOf(t, s)
+		rowsAre(t, "the other commander's bounties", v.Bounties)
+		rowsAre(t, "the other commander's combat bonds", v.CombatBonds, VoucherRow{consti, 900})
+		if v.CountsFromReason != CountsFromLastDeath || !v.CountsFrom.Equal(at(6)) {
+			t.Errorf("the other commander counts from %v, %v; want their death", v.CountsFrom, v.CountsFromReason)
+		}
+	})
 }

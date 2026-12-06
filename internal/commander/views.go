@@ -164,6 +164,11 @@ const (
 	// accepted is not in the journal files read. Each is shown with its name,
 	// status and expiry alone. Warning.Count says how many.
 	WarnMissionWithoutDetails
+	// WarnRedemptionsNamingNoFaction is parts of redemptions of bounties or
+	// combat bonds, since the vouchers count from, that named no faction:
+	// each took from no faction's estimate, so the estimate may still hold
+	// vouchers they paid. Warning.Count says how many.
+	WarnRedemptionsNamingNoFaction
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -207,6 +212,8 @@ func (k WarningKind) String() string {
 		return "rank not in table"
 	case WarnMissionWithoutDetails:
 		return "mission without details"
+	case WarnRedemptionsNamingNoFaction:
+		return "redemptions naming no faction"
 	}
 	return "unknown warning kind"
 }
@@ -233,8 +240,8 @@ type Warning struct {
 	Kind WarningKind
 	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
-	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable
-	// and WarnMissionWithoutDetails.
+	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
+	// WarnMissionWithoutDetails and WarnRedemptionsNamingNoFaction.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -413,6 +420,15 @@ type RanksView struct {
 type MissionsView struct {
 	Meta
 	Missions Missions
+}
+
+// VouchersView answers how much the player holds in unclaimed bounties and
+// combat bonds, by faction: an estimate. Its Meta carries a
+// WarnRedemptionsNamingNoFaction when a redemption since the ledger counts
+// from named no faction for part of what it paid.
+type VouchersView struct {
+	Meta
+	Vouchers Vouchers
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

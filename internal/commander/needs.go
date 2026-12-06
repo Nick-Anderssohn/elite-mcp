@@ -73,6 +73,15 @@ var (
 	needAcceptances = Need{Name: "the acceptance of each listed mission", Found: func(s *State, _ []Batch) bool {
 		return s.acceptancesHeld()
 	}}
+
+	// needVouchersSinceDeath is met when a death of the current commander is
+	// held: a death clears every voucher, so the ledger needs nothing older.
+	// With no death in reach it is never met, and the walk goes on to the
+	// look-back cap or the oldest file, so that the ledger counts from the
+	// same point whatever was asked before.
+	needVouchersSinceDeath = Need{Name: "the vouchers since the last death", Found: func(s *State, _ []Batch) bool {
+		return s.diedHeld()
+	}}
 )
 
 // The needs of each question.
@@ -93,6 +102,10 @@ var (
 	// missionsNeeds are the login's mission list and the acceptance of each
 	// mission it names as open.
 	missionsNeeds = []Need{needLogin, needMissionList, needAcceptances}
+	// vouchersNeeds are the vouchers since the last death: the game writes no
+	// list of them, so the ledger is built from every award and redemption
+	// since.
+	vouchersNeeds = []Need{needLogin, needVouchersSinceDeath}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

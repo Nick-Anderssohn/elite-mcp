@@ -1,0 +1,186 @@
+package statetools
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// This file holds what every state tool's answer shares: the envelope, the
+// words of the parts that are not known and of each warning, and the one
+// path a question takes from the Tracker to the call's log line.
+
+// dataSource is the data_source property of every state answer.
+const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
+
+// envelope is what every state tool's answer holds beside its own fields.
+// It is built in one place, newEnvelope.
+type envelope struct {
+	AsOf            string     `json:"as_of,omitempty" jsonschema:"The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read."`
+	AgeSeconds      *int64     `json:"age_seconds,omitempty" jsonschema:"How old as_of is, in whole seconds; never below zero. Absent with as_of."`
+	GameState       string     `json:"game_state" jsonschema:"The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line."`
+	LoginInProgress bool       `json:"login_in_progress" jsonschema:"True while a login is still arriving; parts of the answer are then from before it."`
+	NotKnown        []notKnown `json:"not_known" jsonschema:"Each part of the answer that is not known and is left out of it, with why. Empty when every part is known."`
+	Warnings        []string   `json:"warnings" jsonschema:"Things to know about this answer, one sentence each. Empty when there are none."`
+	DataSource      string     `json:"data_source" jsonschema:"Where the data comes from."`
+}
+
+// notKnown is one part of an answer that is not known.
+type notKnown struct {
+	Part       string `json:"part" jsonschema:"The property of the answer that is left out, such as place or ship.name."`
+	Why        string `json:"why" jsonschema:"Why it is not known."`
+	HowToGetIt string `json:"how_to_get_it,omitempty" jsonschema:"What makes the game write it, when something does."`
+}
+
+// newEnvelope builds the envelope of an answer from the view's Meta and the
+// parts the tool found not known. It is the only place an envelope is built.
+func newEnvelope(m commander.Meta, missing []notKnown) envelope {
+	e := envelope{
+		GameState:       gameStateWord(m.Game),
+		LoginInProgress: m.LoginArriving,
+		NotKnown:        append([]notKnown{}, missing...),
+		Warnings:        make([]string, 0, len(m.Warnings)),
+		DataSource:      dataSource,
+	}
+	if !m.AsOf.IsZero() {
+		e.AsOf = timestamp(m.AsOf)
+		age := int64(m.Age() / time.Second)
+		e.AgeSeconds = &age
+	}
+	for _, w := range m.Warnings {
+		e.Warnings = append(e.Warnings, warningText(w))
+	}
+	return e
+}
+
+// gameStateWord is the wire value of a game state. Any state but closed and
+// starting is open, as commander defines it: a game that crashed is open.
+func gameStateWord(g commander.GameState) string {
+	switch g {
+	case commander.GameIsClosed:
+		return "closed"
+	case commander.GameIsStarting:
+		return "starting"
+	}
+	return "open"
+}
+
+// sideFileNames names each side file as the player sees it in the folder,
+// for the words of a warning.
+var sideFileNames = map[commander.SideFileKind]string{
+	commander.StatusSideFile: "Status.json",
+}
+
+// sideFileName names a side file; one this version has no name for is
+// called a side file.
+func sideFileName(k commander.SideFileKind) string {
+	if n, ok := sideFileNames[k]; ok {
+		return "The game's " + n + " file"
+	}
+	return "One of the game's side files"
+}
+
+// warningText is the sentence the model reads for a warning.
+func warningText(w commander.Warning) string {
+	switch w.Kind {
+	case commander.WarnLinesDropped:
+		return fmt.Sprintf("%s of the journal files could not be read and %s skipped, so the answer may miss what %s.",
+			plural(w.Count, "line", "lines"), isAre(w.Count, "was", "were"), isAre(w.Count, "it said", "they said"))
+	case commander.WarnFilesUnreadable:
+		return fmt.Sprintf("%s could not be opened and %s skipped, so the answer may miss what %s.",
+			plural(w.Count, "journal file", "journal files"), isAre(w.Count, "was", "were"), isAre(w.Count, "it holds", "they hold"))
+	case commander.WarnLoginArriving:
+		return "A login is still arriving: the game writes a login's lines over up to a minute, so parts of this answer may be from before it. Ask again in a minute."
+	case commander.WarnSideFileNotReady:
+		return sideFileName(w.File) + " was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."
+	case commander.WarnSideFileOfAnotherCommander:
+		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
+	}
+	return "The server noted something about this answer that this version has no words for."
+}
+
+// plural writes a count with the noun that fits it.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// isAre picks the form that fits a count of n.
+func isAre(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// lookBackDays is the walk's cap in whole days, as the model reads it.
+var lookBackDays = int(commander.LookBack / (24 * time.Hour))
+
+// part says how a part of an answer that is not known is worded: its
+// property, and what makes the game write it.
+type part struct {
+	name string
+	// how is what makes the game write the part; "" when nothing does.
+	how string
+	// arriving is what to do while the game has not written it yet; ""
+	// means how.
+	arriving string
+	// notWritten is why, when the game has not written it yet; "" means
+	// the reason every part shares.
+	notWritten string
+}
+
+// missing words a part that is not known, for the reason k.
+func (p part) missing(k commander.Known) notKnown {
+	n := notKnown{Part: p.name, HowToGetIt: p.how}
+	switch k {
+	case commander.NotInJournals:
+		n.Why = "It is in no journal file on this PC."
+	case commander.BeyondLookBack:
+		n.Why = fmt.Sprintf("It is not in the journal files of the last %d days, and older files are not read.", lookBackDays)
+	case commander.NotWrittenYet:
+		n.Why = "The game has not written it yet."
+		if p.notWritten != "" {
+			n.Why = p.notWritten
+		}
+		if p.arriving != "" {
+			n.HowToGetIt = p.arriving
+		}
+	default:
+		n.Why = "It was not found in the journal files."
+	}
+	return n
+}
+
+// ask runs one state question: it asks, turns an error into the text the
+// model reads, and adds the view's read counts to the call's log line. Every
+// state tool's handler goes through it.
+func ask[V any](ctx context.Context, e errorTexts, question func(context.Context) (V, error), meta func(V) commander.Meta) (V, error) {
+	v, err := question(ctx)
+	if err != nil {
+		var zero V
+		return zero, e.toolError(err)
+	}
+	c := meta(v).Counts
+	toolkit.Count(ctx, countLinesRead, int64(c.Lines))
+	toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
+	toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+	return v, nil
+}
+
+// The names of the counts a state call adds to its log line.
+const (
+	countLinesRead    = "lines_read"
+	countLinesDropped = "lines_dropped"
+	countFilesWalked  = "files_walked"
+)
+
+// timestamp writes t as an answer does: in UTC, RFC 3339.
+func timestamp(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
+}

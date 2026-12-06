@@ -1,0 +1,34 @@
+{
+  "age_seconds": 45,
+  "as_of": "2026-12-02T09:00:15Z",
+  "body": "Abraham Lincoln",
+  "commander": "Test Pilot",
+  "credits": 1234567,
+  "credits_as_of": "2026-12-02T09:00:05Z",
+  "credits_source": "login",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "docked": false,
+  "game_state": "open",
+  "landed": false,
+  "login_in_progress": false,
+  "not_known": [
+    {
+      "how_to_get_it": "Start the game; it writes the legal state while it runs.",
+      "part": "legal_state",
+      "why": "The game writes it only while it runs, and it has not written it."
+    }
+  ],
+  "on_foot": true,
+  "ship": {
+    "id": 7,
+    "ident": "EX-01",
+    "name": "Example Voyager",
+    "type": "Cobra Mk III",
+    "type_code": "cobramkiii"
+  },
+  "station": "Abraham Lincoln",
+  "station_type": "Orbis",
+  "system": "Sol",
+  "system_seen_at": "2026-12-02T09:00:10Z",
+  "warnings": []
+}

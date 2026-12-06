@@ -93,6 +93,26 @@ func resultLacks(field string) func(map[string]any) error {
 	return resultPasses(fieldAbsent(field))
 }
 
+// resultHas returns a Check that requires the result's own field to be an
+// object that passes every one of tests, as the ship of an answer must have
+// the right name, ident and type.
+func resultHas(field string, tests ...entryTest) func(map[string]any) error {
+	return func(result map[string]any) error {
+		raw, ok := result[field]
+		if !ok {
+			return fmt.Errorf("the result has no %s", field)
+		}
+		obj, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("the result's %s is %T, want an object", field, raw)
+		}
+		if err := passes(obj, tests); err != nil {
+			return fmt.Errorf("the result's %s: %w", field, err)
+		}
+		return nil
+	}
+}
+
 // resultPasses returns a Check that applies rule to the result's own fields,
 // outside any rows, as if the result were one row.
 func resultPasses(rule rowRule) func(map[string]any) error {

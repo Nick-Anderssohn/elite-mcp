@@ -1,0 +1,307 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// readJournal turns on TestLiveState, which asks the state tools of the
+// built program, with its default settings, about the real journal folder of
+// this PC, read-only:
+//
+//	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
+//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp.exe
+var readJournal = flag.Bool("journal", false, "ask the state tools about the real journal folder of this PC, read-only; needs -exe")
+
+// folderNotFound is all TestLiveState says when the program could not use
+// the journal folder. A validator tells by it that the step could not run,
+// which is not a failed answer.
+const folderNotFound = "journal folder not found"
+
+// TestLiveState asks every scenario that has a LiveCheck of the built
+// program, started with its default settings so that it reads the real
+// journal folder, on the newest protocol path, from one process.
+//
+// The journals are private. The test never prints an answer, any part of
+// one, an error text or the program's stderr: for each scenario it logs the
+// id, the tool, how long the call took and pass or fail, and on a failure
+// the name of each failed check and field. When a call comes back as an
+// error result that names the journal folder flag, which only a folder
+// problem's text does, it stops and fails with the words of folderNotFound.
+func TestLiveState(t *testing.T) {
+	if !*readJournal || *exe == "" {
+		t.Skip("reads the real journal folder through a built program; run with -args -journal -exe=bin/elite-mcp.exe")
+	}
+	proc := startLiveState(t, defaultFolderProgram(t))
+	cs := proc.Connect(mcptest.Newest)
+	for _, sc := range liveStateScenarios() {
+		stop := false
+		t.Run(sc.ID, func(t *testing.T) { askLiveState(t, cs, sc, &stop) })
+		if stop {
+			break
+		}
+	}
+	if err := proc.Stop(); err != nil {
+		t.Error("the program did not exit cleanly after its stdin closed")
+	}
+}
+
+// startLiveState starts prog as TestLiveState does: so that its stderr is
+// never printed, when it fails to connect or exit as when it passes.
+func startLiveState(tb testing.TB, prog mcptest.Program) *mcptest.Process {
+	tb.Helper()
+	prog.Private = true
+	return mcptest.Start(tb, prog)
+}
+
+// liveStateScenarios are the scenarios TestLiveState asks: every one with a
+// LiveCheck.
+func liveStateScenarios() []scenarios.Scenario {
+	var out []scenarios.Scenario
+	for _, sc := range scenarios.All() {
+		if sc.LiveCheck != nil {
+			out = append(out, sc)
+		}
+	}
+	return out
+}
+
+// askLiveState makes sc's call and reports it as judgeLive words it. It
+// sets stop when the journal folder could not be used, after which no other
+// scenario is asked.
+func askLiveState(t *testing.T, cs *mcp.ClientSession, sc scenarios.Scenario, stop *bool) {
+	start := time.Now()
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: sc.Args})
+	v := judgeLive(sc, res, err, time.Since(start))
+	t.Log(v.line)
+	if v.folderUnusable {
+		*stop = true
+		t.Fatal(folderNotFound)
+	}
+	for _, f := range v.failures {
+		t.Error(f)
+	}
+}
+
+// liveVerdict is everything TestLiveState prints of one call, and whether
+// the journal folder could not be used. It never holds a value of the
+// answer nor a word of an error's text.
+type liveVerdict struct {
+	line           string   // the one line logged
+	failures       []string // what is reported as failing, in this test's own words
+	folderUnusable bool     // an error result named the journal folder flag
+}
+
+// judgeLive judges the result of sc's call, or the error of the call, and
+// words what TestLiveState prints of it. Only names this package's code or
+// the scenarios chose reach the words: the scenario's id and tool, the time
+// the call took, and the check and field of each finding.
+func judgeLive(sc scenarios.Scenario, res *mcp.CallToolResult, callErr error, took time.Duration) liveVerdict {
+	head := fmt.Sprintf("live state: %s %s %v", sc.ID, sc.Tool, took.Round(time.Millisecond))
+	fail := func(reason string, failures ...string) liveVerdict {
+		return liveVerdict{line: head + " fail: " + reason, failures: failures}
+	}
+	if callErr != nil {
+		return fail("protocol_error", "the call failed with a protocol error")
+	}
+	text, isText := oneText(res)
+	if res.IsError {
+		if isText && strings.Contains(text, journalDirFlag) {
+			v := fail("journal_folder", folderNotFound)
+			v.folderUnusable = true
+			return v
+		}
+		return fail("error_result", "the call returned an error result")
+	}
+	var got map[string]any
+	if !isText || json.Unmarshal([]byte(text), &got) != nil || got == nil {
+		return fail("not_a_json_object", "the answer is not one text block holding a JSON object")
+	}
+	findings := sc.LiveCheck(got)
+	if len(findings) == 0 {
+		return liveVerdict{line: head + " pass"}
+	}
+	names := make([]string, len(findings))
+	for i, f := range findings {
+		names[i] = f.String()
+	}
+	return fail(strings.Join(names, ", "), "the answer fails its live checks: "+strings.Join(names, ", "))
+}
+
+// oneText returns the text of a result that is one text block.
+func oneText(res *mcp.CallToolResult) (string, bool) {
+	if res == nil || len(res.Content) != 1 {
+		return "", false
+	}
+	tc, ok := res.Content[0].(*mcp.TextContent)
+	if !ok {
+		return "", false
+	}
+	return tc.Text, true
+}
+
+// printedMarker is in every value of the answers TestLiveStatePrintsNoValue
+// hands judgeLive; nothing it prints may hold it.
+const printedMarker = "MARKER"
+
+// TestLiveStatePrintsNoValue proves, without a flag, that TestLiveState
+// cannot print a value of the player's journals:
+//
+//   - failed_checks: every LiveCheck runs, with the function that words what
+//     is printed, on an answer whose every text is a marker, made to fail
+//     each check in turn; no marker is in anything printed.
+//   - error_results: an error result, a protocol error and an answer that
+//     is not JSON, each carrying a marker, print no marker; an error result
+//     that names the flag prints folderNotFound and nothing of its text.
+//   - child_that_fails: a child started as TestLiveState starts its child,
+//     which writes a marker to its stderr and fails, prints no marker.
+func TestLiveStatePrintsNoValue(t *testing.T) {
+	scs := liveStateScenarios()
+	if len(scs) == 0 {
+		t.Fatal("no scenario has a LiveCheck")
+	}
+
+	t.Run("failed_checks", func(t *testing.T) {
+		for _, sc := range scs {
+			if v := judgeLive(sc, answerOf(t, markedAnswer()), nil, time.Second); len(v.failures) != 0 || v.line != "live state: "+sc.ID+" "+sc.Tool+" 1s pass" {
+				t.Fatalf("%s: the marked answer that should pass does not: %q %q", sc.ID, v.line, v.failures)
+			}
+			failed := map[string]bool{}
+			for _, broken := range brokenAnswers() {
+				v := judgeLive(sc, answerOf(t, broken), nil, time.Second)
+				printed := v.line + "\n" + strings.Join(v.failures, "\n")
+				if strings.Contains(printed, printedMarker) {
+					t.Errorf("%s: a value of the answer is printed: %s", sc.ID, printed)
+				}
+				if len(v.failures) > 0 {
+					failed[v.line] = true
+				}
+			}
+			// Each check fails in at least one of the broken answers: a
+			// rule that a value can break, and one about a part left out.
+			if len(failed) < 2 {
+				t.Errorf("%s: the broken answers failed its live checks in %d ways, want at least 2", sc.ID, len(failed))
+			}
+		}
+	})
+
+	t.Run("error_results", func(t *testing.T) {
+		sc := scs[0]
+		text := func(s string, isError bool) *mcp.CallToolResult {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}, IsError: isError}
+		}
+		cases := []struct {
+			name     string
+			res      *mcp.CallToolResult
+			err      error
+			unusable bool
+		}{
+			{name: "folder_problem", res: text(printedMarker+" folder; start with "+journalDirFlag+" "+printedMarker, true), unusable: true},
+			{name: "other_error_result", res: text(printedMarker+" went wrong", true)},
+			{name: "protocol_error", err: fmt.Errorf("%s in the output schema", printedMarker)},
+			{name: "not_json", res: text(printedMarker, false)},
+			{name: "two_blocks", res: &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: printedMarker}, &mcp.TextContent{Text: printedMarker}}}},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				v := judgeLive(sc, tc.res, tc.err, time.Second)
+				printed := v.line + "\n" + strings.Join(v.failures, "\n")
+				if strings.Contains(printed, printedMarker) {
+					t.Errorf("the error's text is printed: %s", printed)
+				}
+				if len(v.failures) == 0 {
+					t.Errorf("the call passes: %s", v.line)
+				}
+				if v.folderUnusable != tc.unusable {
+					t.Errorf("folder unusable = %v, want %v", v.folderUnusable, tc.unusable)
+				}
+				if tc.unusable && (len(v.failures) != 1 || v.failures[0] != folderNotFound) {
+					t.Errorf("failures = %q, want only %q", v.failures, folderNotFound)
+				}
+			})
+		}
+	})
+
+	t.Run("child_that_fails", func(t *testing.T) {
+		// An unknown log level makes the program write it to stderr and
+		// exit at once, so the connection and the exit both fail.
+		prog := serverProgram(t, "--log-level="+printedMarker)
+		rec := mcptest.NewRecorder(t)
+		var proc *mcptest.Process
+		rec.Run(func(tb testing.TB) {
+			proc = startLiveState(tb, prog)
+			proc.Connect(mcptest.Newest)
+		})
+		if !rec.Failed() {
+			t.Fatal("starting a program that exits at once did not fail")
+		}
+		if proc == nil || !strings.Contains(proc.Stderr(), printedMarker) {
+			t.Fatal("the child's stderr lacks the marker, so this test shows nothing")
+		}
+		if printed := rec.Printed(); strings.Contains(printed, printedMarker) {
+			t.Errorf("the child's stderr is printed:\n%s", printed)
+		}
+	})
+}
+
+// answerOf returns a successful result whose one text block is answer as
+// JSON.
+func answerOf(t *testing.T, answer map[string]any) *mcp.CallToolResult {
+	t.Helper()
+	data, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(data)}}}
+}
+
+// markedAnswer returns an answer of the state tool that passes every live
+// check, and whose every text is a marker. Only a value a check reads as
+// one of a closed set, or as a number, is not.
+func markedAnswer() map[string]any {
+	m := func(field string) string { return printedMarker + "-" + field }
+	return map[string]any{
+		"commander": m("commander"), "system": m("system"), "system_seen_at": m("system_seen_at"),
+		"body": m("body"), "station": m("station"), "station_type": m("station_type"),
+		"docked": false, "landed": false, "on_foot": true,
+		"ship": map[string]any{
+			"type": m("ship.type"), "type_code": m("ship.type_code"), "name": m("ship.name"),
+			"ident": m("ship.ident"), "id": 1,
+		},
+		"credits": 5, "credits_as_of": m("credits_as_of"), "credits_source": "login",
+		"legal_state": m("legal_state"),
+		"as_of":       m("as_of"), "age_seconds": 3, "game_state": "open", "login_in_progress": false,
+		"not_known": []any{map[string]any{"part": m("part"), "why": m("why"), "how_to_get_it": m("how")}},
+		"warnings":  []any{m("warning")}, "data_source": m("data_source"),
+	}
+}
+
+// brokenAnswers returns markedAnswer broken one field at a time: the field
+// set to a marker, the field left out, and the field left out with
+// not_known a marker too.
+func brokenAnswers() []map[string]any {
+	var out []map[string]any
+	for field := range markedAnswer() {
+		marked := markedAnswer()
+		marked[field] = printedMarker
+		out = append(out, marked)
+
+		left := markedAnswer()
+		delete(left, field)
+		out = append(out, left)
+
+		noList := markedAnswer()
+		delete(noList, field)
+		noList["not_known"] = printedMarker
+		out = append(out, noList)
+	}
+	return out
+}

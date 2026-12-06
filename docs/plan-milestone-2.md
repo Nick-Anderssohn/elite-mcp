@@ -274,7 +274,7 @@ Each row is something the game does that would give a wrong answer if ignored. "
 
 | The game's behaviour | Rule | Proved by |
 |---|---|---|
-| A login arrives over up to a minute: materials and ranks at once; location, missions and loadout about 57 s later; cargo 2 s after those (live) | Each snapshot event replaces only its own part of the state. Nothing is reset at login. The envelope says a login is still arriving, from the login line until the missions line of the same block. | A login cut off after each of its lines in turn |
+| A login arrives over up to a minute: materials and ranks at once; location, missions and loadout about 57 s later; cargo 2 s after those (live) | Each snapshot event replaces only its own part of the state. Nothing is reset at login. The envelope says a login is still arriving, from the login line until the missions line of the same block, a shutdown line, or the start of a new game's file (not a continued part): a login block never spans two files, so one cut off by a crash ends there. | A login cut off after each of its lines in turn; a login cut off, then the game restarted |
 | After dying, the game writes a partial block with no login line (history) | The same rule covers it: each part is replaced when its line arrives. | Fixture test |
 | Several commanders share one folder | State is kept by account id. An event belongs to the commander of the latest login line before it, carried across files. Only the current commander's state is served. | Two commanders' sessions interleaved; a continued part; two logins in one file |
 | The Legacy galaxy writes into the same folder | A file whose header gives a game version below 4.0.0 is skipped whole. | Fixture test |

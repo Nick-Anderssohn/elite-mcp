@@ -23,10 +23,13 @@ var projectRules = rules{
 			Project:    []string{"internal/app", "internal/config", "internal/buildinfo"},
 			ThirdParty: []string{sdk},
 		},
+		// The wiring: it builds every dependency, of the searches and of the
+		// player's state, and connects them.
 		"internal/app": {
 			Project: []string{
 				"internal/config", "internal/buildinfo", "internal/toolkit",
 				"internal/searchtools", "internal/search", "internal/spansh", "internal/upstream",
+				"internal/journal", "internal/commander", "internal/gamedata", "internal/statetools",
 			},
 			ThirdParty: []string{sdk},
 		},
@@ -56,14 +59,29 @@ var projectRules = rules{
 			Project:    []string{"internal/commander"},
 			ThirdParty: []string{xsys},
 		},
-		"internal/scenarios":           {},
-		"internal/commander":           {},
+		"internal/scenarios": {},
+		// The player's state. It asks gamedata for the normal form of a
+		// symbol and for which vessel codes are not a ship.
+		"internal/commander": {
+			Project: []string{"internal/gamedata"},
+		},
 		"internal/journal/journaltest": {},
+		// The edge between the player's state and the model: the state
+		// tools. It reaches the journal files only through commander's
+		// Tracker, never through journal.
+		"internal/statetools": {
+			Project:    []string{"internal/commander", "internal/gamedata", "internal/toolkit"},
+			ThirdParty: []string{sdk},
+		},
+		// The game facts the journal does not state outright, and the normal
+		// form of a game symbol. It imports nothing of the project.
+		"internal/gamedata": {},
 		// Test files only, and nothing imports it. Its tests read the real
-		// journal folder through journal, and from later cycles download
+		// journal folder through journal, replay it through commander, check
+		// gamedata's vessel rule against it, and from later cycles download
 		// public reference tables.
 		"internal/livecheck": {
-			Project: []string{"internal/journal", "internal/commander"},
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata"},
 			NetHTTP: true,
 		},
 	},

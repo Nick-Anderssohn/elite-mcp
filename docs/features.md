@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. This part is not built yet.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. Its first tool, `commander_status`, is built; the rest is planned.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -31,7 +31,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Volcanism and atmosphere filters for bodies | 1, additions | Built |
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
 | Distance between two systems, and the least jumps at a range | 1, additions | Built |
-| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Planned |
+| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`). Planned: the ship's engineering, jump range and power |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
 | Engineer progress, with rank progress in percent | 2 | Planned |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
@@ -47,7 +47,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### Rules every search follows
 
-- **A search is always "things near a system".** The call names a reference system, and results are measured from it. Until the last step of milestone 2, the server does not know where the player is, so the system must be named.
+- **A search is always "things near a system".** The call names a reference system, and results are measured from it. A search does not start from the player's position by itself, so the system must be named; `commander_status` gives the system the player is in. Searches that start there by default are the last step of milestone 2.
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
@@ -158,7 +158,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 It is not a search: it measures between two named systems, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
 
 - **Inputs:**
-  - The two systems, each by its exact name. Both must be named, because the server does not know where the player is. A misspelt name gets the closest names back, with the input it came from.
+  - The two systems, each by its exact name. Both must be named; `commander_status` gives the one the player is in. A misspelt name gets the closest names back, with the input it came from.
   - The ship's jump range in light years, optional and at least 1 ly.
 - **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range.
 - **Limits:**
@@ -166,9 +166,9 @@ It is not a search: it measures between two named systems, so the rules above ab
   - It knows nothing of fuel or refuelling stops.
   - It measures between systems only. For a station or a body, name its system.
 
-## Part 2: Player state (milestone 2, planned)
+## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. It has an approved outline but no detailed plan yet. The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tool, `commander_status`, is built; its section follows the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -179,6 +179,28 @@ This milestone reads the game's journal files, so that the player no longer has 
 7. **Searches default to the current system.** Every search in Part 1 can then leave the reference system out and start from where the player is.
 
 The outline also has the server read the files for the Odyssey ship locker and backpack. No step above names a tool for on-foot inventory yet.
+
+### `commander_status` (built)
+
+**Answers:** "Where am I right now, and am I docked?" "How many credits do I have?" "What ship am I flying?"
+
+It reads the game's journal files on this PC and changes nothing. It calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The commander's name.
+  - The system the player is in, and when the journal last said so; the body, and the station when the player is docked at it or on foot in it, with the station's type.
+  - Whether the ship is docked or landed and whether the player is on foot, from the journal's events.
+  - The ship: its type, by the display name the journal gives, and the game's code for it; the name and ident the player gave it; the game's id for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
+  - Credits, with when the game wrote them and where from: the balance written at the last login, or a newer one the running game wrote.
+  - The legal state, such as Clean or Wanted, while the game is running.
+  - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings; and where the data comes from.
+- **Limits:**
+  - The answer is as fresh as the journal. The game writes some things only at login, so credits are as of the last login unless the game is running.
+  - `open` can also be a game that crashed, because a crash writes no closing line.
+  - It looks back at most 180 days of journal files. What is not found is left out of the answer and listed as not known, never shown as empty.
+  - Only the live galaxy is read, and only the commander who logged in last is shown.
+  - The ship's modules, jump range and power are a later step.
 
 ### The engineering planner
 

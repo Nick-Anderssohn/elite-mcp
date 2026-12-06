@@ -292,10 +292,16 @@ func TestOneLogLinePerCall(t *testing.T) {
 	mustAdd(t, s, toolkit.Def{Name: "crashed"}, func(_ context.Context, in in) (okOutput, error) {
 		panic("crash")
 	})
+	// Counts join the call's one line; they never make a line of their own.
+	mustAdd(t, s, toolkit.Def{Name: "counted"}, func(ctx context.Context, in in) (okOutput, error) {
+		toolkit.Count(ctx, "lines_read", 2)
+		toolkit.Count(ctx, "files_walked", 1)
+		return okOutput{Message: "done"}, nil
+	})
 	cs := mcptest.Connect(t, s, mcptest.Newest)
 
 	args := map[string]any{"query": secret}
-	for _, name := range []string{"fine", "told", "failed", "crashed"} {
+	for _, name := range []string{"fine", "told", "failed", "crashed", "counted"} {
 		call(t, cs, name, args)
 	}
 	// The SDK's own argument check fails before the handler runs, and its
@@ -309,6 +315,7 @@ func TestOneLogLinePerCall(t *testing.T) {
 		"told":    {"error"},
 		"failed":  {"error"},
 		"crashed": {"panic"},
+		"counted": {"ok"},
 	}
 	for name, outcomes := range want {
 		recs := toolCallsOf(t, logs, name)
@@ -325,8 +332,8 @@ func TestOneLogLinePerCall(t *testing.T) {
 			}
 		}
 	}
-	if n := len(logs.Records(t)); n != 5 {
-		t.Errorf("%d log lines in all, want 5 (one per call):\n%s", n, logs.String())
+	if n := len(logs.Records(t)); n != 6 {
+		t.Errorf("%d log lines in all, want 6 (one per call):\n%s", n, logs.String())
 	}
 	if strings.Contains(logs.String(), secret) {
 		t.Errorf("the log holds an argument value:\n%s", logs.String())

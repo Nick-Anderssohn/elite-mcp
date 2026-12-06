@@ -7,8 +7,16 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLiveRead$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
+//
+// TestLiveTracker asks the Tracker for the player's status over the real
+// folder. TestLiveVessels and TestLivePlace are live comparisons: each is a
+// function over a journal folder, which the flagged test hands the real
+// folder, and which a test named for it with Logic at the end hands folders
+// built by hand, one matching and one with each thing it looks at planted
+// wrong, without a flag. A comparison that looks at nothing cannot pass its
+// Logic test.
 //
 // The journals are private. A test here prints counts and nothing else: no
 // name, no line and no value from a journal, in a log line or in a failure.

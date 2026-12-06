@@ -32,7 +32,8 @@ type Options struct {
 // unknown tool name stays a protocol error; the handler's context carries a
 // deadline of CallTimeout; and one log line records the tool name, duration
 // and outcome, never the arguments. That line also holds the detail of an
-// unexpected error, and the cause of an error made with UserErrorWithCause.
+// unexpected error, the cause of an error made with UserErrorWithCause, and
+// the counts the handler added with Count.
 //
 // For any other method, a panic becomes an error reply.
 //
@@ -97,12 +98,16 @@ func invoke(ctx context.Context, next mcp.MethodHandler, method string, req mcp.
 func (g *guard) callTool(ctx context.Context, next mcp.MethodHandler, method string, req mcp.Request) (mcp.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
+	ctx, counts := withCounts(ctx)
 	start := time.Now()
 	r := invoke(ctx, next, method, req)
 
 	attrs := []slog.Attr{
 		slog.String("tool", toolName(req)),
 		slog.Duration("duration", time.Since(start)),
+	}
+	if a, ok := counts.attr(); ok {
+		attrs = append(attrs, a)
 	}
 	level := slog.LevelInfo
 	outcome := outcomeOK

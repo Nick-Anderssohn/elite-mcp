@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -26,28 +28,57 @@ import (
 // committing it.
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
 
-// noWait is the clock the in-process tests hand the HTTP caller: it reads
-// the real time and never waits, so pacing and the retry delay cost nothing.
+// noWait is the clock the in-process tests hand the HTTP caller and the
+// journal reader: it reads the real time and never waits, so pacing, the
+// retry delay and the wait on a side file cost nothing.
 type noWait struct{}
 
 func (noWait) Now() time.Time { return time.Now() }
 
 func (noWait) Sleep(ctx context.Context, _ time.Duration) error { return ctx.Err() }
 
-// newServer returns the server as the program builds it with its default
-// flags. A test that never calls a tool can use it: the server makes no
-// request before the first tool call.
-func newServer(t *testing.T) *mcp.Server {
+// testServer builds the server for a test from opts. Every server a test of
+// this package builds is built here, so that none is built on the default
+// journal folder, which on this PC is the owner's: when opts names no journal
+// folder, the server gets one of the test's own, a path inside the test's
+// temporary folder that does not exist. TestNoTestServerUsesTheDefaultFolder
+// holds every test to it.
+func testServer(t *testing.T, opts Options) *mcp.Server {
 	t.Helper()
-	cfg, err := config.Parse(nil)
-	if err != nil {
-		t.Fatalf("config.Parse(nil): %v", err)
+	if opts.Config.JournalDir == "" {
+		opts.Config.JournalDir = missingJournalDir(t)
 	}
-	s, err := New(Options{Config: cfg})
+	s, err := New(opts)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
 	return s
+}
+
+// missingJournalDir returns a path of the test's own for a journal folder
+// that does not exist.
+func missingJournalDir(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "no-journal-folder")
+}
+
+// newServer returns the server as the program builds it with its default
+// flags, but on a journal folder of the test's own that does not exist. A
+// test that never calls a tool can use it: the server makes no request and
+// reads no file before the first tool call.
+func newServer(t *testing.T) *mcp.Server {
+	t.Helper()
+	return testServer(t, Options{Config: parseConfig(t)})
+}
+
+// parseConfig parses args as the program does, failing the test on an error.
+func parseConfig(t *testing.T, args ...string) config.Config {
+	t.Helper()
+	cfg, err := config.Parse(args)
+	if err != nil {
+		t.Fatalf("config.Parse(%q): %v", args, err)
+	}
+	return cfg
 }
 
 // appSet is the replay set of this package's own end-to-end tests.
@@ -61,25 +92,66 @@ func replay(t *testing.T, set fs.FS) *spanshtest.Server {
 
 // connectTo builds the server against the replay server srv, with the clock
 // fixed at the time srv's set was recorded and an HTTP caller that does not
-// wait, and connects a client to it on path p. It returns the session and
-// the server's log.
+// wait, and connects a client to it on path p. Its journal folder is one of
+// the test's own that does not exist. It returns the session and the
+// server's log.
 func connectTo(t *testing.T, srv *spanshtest.Server, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
-	cfg, err := config.Parse([]string{"--spansh-url=" + srv.URL()})
-	if err != nil {
-		t.Fatalf("config.Parse: %v", err)
+	return connectWith(t, srv.RecordedAt(), p, "--spansh-url="+srv.URL())
+}
+
+// connectToJournals builds the server on the journal folder dir, with the
+// clock fixed at now, and connects a client to it on path p. It returns the
+// session and the server's log.
+func connectToJournals(t *testing.T, dir string, now time.Time, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
+	return connectWith(t, now, p, "--"+config.JournalDirFlag+"="+dir)
+}
+
+// connectToScenario builds the server for sc and connects a client to it on
+// path p: a replay server of sc's recorded set behind it when sc has one, and
+// sc's journal folder written as stored when it has one. The clock is fixed
+// at the time the folder's questions are asked at, or else at the time the
+// set was recorded.
+func connectToScenario(t *testing.T, sc scenarios.Scenario, p mcptest.Path) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
+	var (
+		args []string
+		now  time.Time
+	)
+	if sc.HasSet() {
+		set, err := scenarios.Set(sc.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := replay(t, set)
+		args = append(args, "--spansh-url="+srv.URL())
+		now = srv.RecordedAt()
 	}
+	if sc.Journals != "" {
+		jf, err := scenarios.Journals(sc.Journals)
+		if err != nil {
+			t.Fatal(err)
+		}
+		args = append(args, "--"+config.JournalDirFlag+"="+journaltest.WriteStored(t, jf.Files).Dir())
+		now = jf.AskedAt
+	}
+	return connectWith(t, now, p, args...)
+}
+
+// connectWith builds the server with the flags args, the clock fixed at now
+// and an HTTP caller and journal reader that do not wait, and connects a
+// client to it on path p. It returns the session and the server's log, at
+// debug level.
+func connectWith(t *testing.T, now time.Time, p mcptest.Path, args ...string) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
 	logs := &mcptest.LogBuffer{}
-	recordedAt := srv.RecordedAt()
-	s, err := New(Options{
-		Config: cfg,
+	s := testServer(t, Options{
+		Config: parseConfig(t, args...),
 		Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		Now:    func() time.Time { return recordedAt },
+		Now:    func() time.Time { return now },
 		Clock:  noWait{},
 	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
 	return mcptest.Connect(t, s, p), logs
 }
 

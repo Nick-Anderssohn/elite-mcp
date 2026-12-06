@@ -1,0 +1,539 @@
+package commander
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestLookBackIs180Days(t *testing.T) {
+	if LookBack != 180*24*time.Hour {
+		t.Errorf("LookBack = %v, want 180 days", LookBack)
+	}
+}
+
+// found tests a need as the walk does: against the State built from the
+// batches held.
+func found(n Need, h []Batch) bool { return n.Found(replay(h), h) }
+
+// legacyFile returns a file of a game version of the Legacy galaxy.
+func legacyFile(days int, events ...Event) *fakeFile {
+	f := file(days, events...)
+	f.header.GameVersion = "3.8.0.407"
+	return f
+}
+
+func TestNeeds(t *testing.T) {
+	t.Run("login", func(t *testing.T) {
+		if found(needLogin, nil) {
+			t.Error("found a login with nothing held")
+		}
+		if found(needLogin, held(file(0, locatedIn(0, "Sol")))) {
+			t.Error("found a login in a file that holds none")
+		}
+		if !found(needLogin, held(file(0, login(0, pilot, pilotFID)))) {
+			t.Error("did not find the login held")
+		}
+		if found(needLogin, held(legacyFile(0, login(0, pilot, pilotFID)))) {
+			t.Error("found a login in a Legacy file")
+		}
+		if found(needLogin, held(legacyFile(0, login(0, pilot, pilotFID)), part(1, 2, jumped(1440, "Sol")))) {
+			t.Error("stopped at a continued part, with a login only in a Legacy file")
+		}
+	})
+	t.Run("login_not_in_a_continued_part", func(t *testing.T) {
+		partOne := part(0, 1, login(0, pilot, pilotFID))
+		partTwo := part(0, 2, jumped(5, "Achenar"))
+		newest := file(1, login(1440, pilot, pilotFID))
+		if found(needLogin, held(partTwo)) {
+			t.Error("found a login in a continued part that holds none")
+		}
+		if found(needLogin, held(partTwo, newest)) {
+			t.Error("stopped at a continued part that holds no login, with a login in a newer file")
+		}
+		if !found(needLogin, held(partOne, partTwo, newest)) {
+			t.Error("did not stop at part one")
+		}
+		if !found(needLogin, held(part(0, 2, login(0, pilot, pilotFID)), newest)) {
+			t.Error("did not stop at a continued part that holds a login")
+		}
+	})
+	t.Run("place", func(t *testing.T) {
+		for name, e := range map[string]Event{
+			"Located":       locatedIn(1, "Sol"),
+			"Jumped":        jumped(1, "Sol"),
+			"CarrierJumped": CarrierJumped{Stamp: st(1), System: "Sol"},
+		} {
+			if !found(needPlace, held(file(0, login(0, pilot, pilotFID), e))) {
+				t.Errorf("%s of the current commander did not meet the need", name)
+			}
+		}
+		if found(needPlace, held(file(0, login(0, pilot, pilotFID), Docked{Stamp: st(1), StationName: "Abraham Lincoln"}))) {
+			t.Error("a Docked, which names no system that changes the place, met the need")
+		}
+		if found(needPlace, held(file(0, locatedIn(0, "Sol"), login(1, pilot, pilotFID)))) {
+			t.Error("a place before any login met the need")
+		}
+		if found(needPlace, held(file(0, login(0, other, otherFID), locatedIn(1, "Sol"), login(2, pilot, pilotFID)))) {
+			t.Error("another commander's place met the need")
+		}
+		if !found(needPlace, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol"), login(2, other, otherFID), login(3, pilot, pilotFID)))) {
+			t.Error("the current commander's place from an earlier session did not meet the need")
+		}
+		if found(needPlace, held(legacyFile(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")), file(1, login(1440, pilot, pilotFID)))) {
+			t.Error("a place in a Legacy file met the need")
+		}
+		if !found(needPlace, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")), legacyFile(1, login(1440, pilot, pilotFID)), file(2, login(2880, pilot, pilotFID)))) {
+			t.Error("a Legacy file in between hid the current commander's place")
+		}
+	})
+	t.Run("ship", func(t *testing.T) {
+		for name, e := range map[string]Event{
+			"GameLoaded":   loadedShip(1, pilot, pilotFID, 1000),
+			"ShipSeen":     ShipSeen{Stamp: st(1), TypeCode: "sidewinder", ShipID: 1},
+			"ShipSwitched": ShipSwitched{Stamp: st(1), TypeCode: "eagle", ShipID: 2},
+		} {
+			if !found(needShip, held(file(0, login(0, pilot, pilotFID), e))) {
+				t.Errorf("%s of the current commander did not meet the need", name)
+			}
+		}
+		if found(needShip, held(file(0, login(0, pilot, pilotFID), locatedIn(1, "Sol")))) {
+			t.Error("met with no line that names a ship")
+		}
+		if found(needShip, held(file(0, login(0, other, otherFID), loadedShip(1, other, otherFID, 1), login(2, pilot, pilotFID)))) {
+			t.Error("another commander's ship met the need")
+		}
+		if found(needShip, held(legacyFile(0, login(0, pilot, pilotFID), loadedShip(1, pilot, pilotFID, 1000)), file(1, login(1440, pilot, pilotFID)))) {
+			t.Error("a ship in a Legacy file met the need")
+		}
+		if found(needShip, held(file(0, login(0, other, otherFID)), legacyFile(1, login(1440, pilot, pilotFID), loadedShip(1441, pilot, pilotFID, 1000)))) {
+			t.Error("a ship after a login in a Legacy file met the need, for the commander of the login before it")
+		}
+	})
+	t.Run("ship_not_a_suit", func(t *testing.T) {
+		for _, vessel := range []string{"FlightSuit", "TacticalSuit_Class1", "TestBuggy", "Combat_Multicrew_SRV_01", "Adder_Taxi", "Independent_Fighter"} {
+			if found(needShip, held(file(0, login(0, pilot, pilotFID), loadedIn(1, pilot, pilotFID, vessel, 1000)))) {
+				t.Errorf("a login in %s met the ship need", vessel)
+			}
+		}
+	})
+	t.Run("pure", func(t *testing.T) {
+		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
+		before := slices.Clone(h)
+		s := replay(h)
+		for range 2 {
+			if !needLogin.Found(s, h) || !needPlace.Found(s, h) || !needShip.Found(s, h) {
+				t.Fatal("a need was not met by a whole session")
+			}
+		}
+		if !reflect.DeepEqual(h, before) {
+			t.Error("a need changed the batches it was given")
+		}
+	})
+}
+
+// onFootLogin is a login on foot in Sol, with its lists: it names no ship.
+func onFootLogin(minutes int, system string) []Event {
+	return []Event{
+		login(minutes, pilot, pilotFID),
+		loadedIn(minutes, pilot, pilotFID, "FlightSuit", 2000),
+		Located{Stamp: st(minutes + 1), System: system, Body: Some(system), BodyType: Some("Star"),
+			Docked: Some(false), OnFoot: Some(true)},
+		LoginListsArrived{Stamp: st(minutes + 1)},
+	}
+}
+
+func TestWalkBack(t *testing.T) {
+	t.Run("stops_when_all_is_found", func(t *testing.T) {
+		src := source(
+			file(0, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(1, session(1440, pilot, pilotFID, "Achenar", 2000)...),
+		)
+		v := status(t, track(src))
+		if src.olderCalls != 0 || v.Counts.FilesWalked != 1 {
+			t.Errorf("Older called %d times, %d files walked; want 0 and 1", src.olderCalls, v.Counts.FilesWalked)
+		}
+		if v.Place.System != "Achenar" || v.Ship.Known != KnownYes {
+			t.Errorf("place %q, ship %v; want Achenar and known", v.Place.System, v.Ship.Known)
+		}
+	})
+	t.Run("goes_on_to_part_one", func(t *testing.T) {
+		src := source(
+			part(0, 1, session(0, pilot, pilotFID, "Sol", 1000)...),
+			part(0, 2, jumped(30, "Achenar")),
+			part(0, 3),
+		)
+		v := status(t, track(src))
+		if src.olderCalls != 2 || v.Counts.FilesWalked != 3 {
+			t.Errorf("Older called %d times, %d files walked; want 2 and 3", src.olderCalls, v.Counts.FilesWalked)
+		}
+		if v.Commander != pilot || v.Place.System != "Achenar" {
+			t.Errorf("commander %q in %q; want %q in Achenar", v.Commander, v.Place.System, pilot)
+		}
+	})
+	t.Run("place_during_a_login", func(t *testing.T) {
+		src := source(
+			file(0, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(1, login(1440, pilot, pilotFID), loadedShip(1440, pilot, pilotFID, 2000)),
+		)
+		v := place(t, track(src))
+		if v.Known != KnownYes || v.System != "Sol" || !v.LoginArriving {
+			t.Errorf("place %v %q, login arriving %v; want Sol from the file before, during a login", v.Known, v.System, v.LoginArriving)
+		}
+		if v.Counts.FilesWalked != 2 {
+			t.Errorf("%d files walked, want 2", v.Counts.FilesWalked)
+		}
+	})
+	t.Run("ship_after_an_on_foot_login", func(t *testing.T) {
+		src := source(
+			file(0, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(1, onFootLogin(1440, "Sol")...),
+		)
+		v := status(t, track(src))
+		if v.Ship.Known != KnownYes || v.Ship.TypeName != "Sidewinder" || v.Ship.Name != Some("Made Up") {
+			t.Errorf("ship %+v, want the Sidewinder of the older file", v.Ship)
+		}
+		if !v.Place.OnFoot || v.Credits.Amount != 2000 {
+			t.Errorf("on foot %v, credits %d; want the newest login's", v.Place.OnFoot, v.Credits.Amount)
+		}
+	})
+	t.Run("stops_at_the_look_back", func(t *testing.T) {
+		src := source(
+			file(-181, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(0, onFootLogin(10, "Sol")...),
+		)
+		v := status(t, track(src))
+		if v.Ship.Known != BeyondLookBack {
+			t.Errorf("ship %v, want %v", v.Ship.Known, BeyondLookBack)
+		}
+		if v.Counts.FilesWalked != 1 {
+			t.Errorf("%d files walked, want 1: the file past the cap is not used", v.Counts.FilesWalked)
+		}
+		// A file exactly LookBack older is inside the cap.
+		src = source(
+			file(-180, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(0, onFootLogin(10, "Sol")...),
+		)
+		if v := status(t, track(src)); v.Ship.Known != KnownYes {
+			t.Errorf("ship %v in a file exactly LookBack older, want known", v.Ship.Known)
+		}
+	})
+	t.Run("stops_when_files_run_out", func(t *testing.T) {
+		src := source(file(0, onFootLogin(0, "Sol")...))
+		tr := track(src)
+		v := status(t, tr)
+		if v.Ship.Known != NotInJournals || src.olderCalls != 1 {
+			t.Errorf("ship %v after %d Older calls, want %v after 1", v.Ship.Known, src.olderCalls, NotInJournals)
+		}
+		status(t, tr)
+		if src.olderCalls != 1 {
+			t.Errorf("Older called again after it said there was no older file: %d calls", src.olderCalls)
+		}
+	})
+	t.Run("deeper_question_extends_and_replays", func(t *testing.T) {
+		src := source(
+			file(0, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(1, onFootLogin(1440, "Achenar")...),
+		)
+		tr := track(src)
+		p := place(t, tr)
+		if src.olderCalls != 0 || p.System != "Achenar" {
+			t.Fatalf("Place: %d Older calls, in %q; want 0 and Achenar", src.olderCalls, p.System)
+		}
+		v := status(t, tr)
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 1 {
+			t.Errorf("Status: %d Older calls, %d files walked; want 1 and 1", src.olderCalls, v.Counts.FilesWalked)
+		}
+		if v.Ship.Known != KnownYes || v.Ship.ID != Some(ShipID(1)) {
+			t.Errorf("ship %+v, want the ship of the older file", v.Ship)
+		}
+		// Replayed oldest first: the older file's Sol does not win.
+		if v.Place.System != "Achenar" || !v.Place.OnFoot || v.Credits.Amount != 2000 {
+			t.Errorf("after the replay: %q, on foot %v, credits %d; want Achenar, true, 2000", v.Place.System, v.Place.OnFoot, v.Credits.Amount)
+		}
+		if p := place(t, tr); p.System != "Achenar" {
+			t.Errorf("Place after the replay: %q, want Achenar", p.System)
+		}
+	})
+	t.Run("ends_with_the_context", func(t *testing.T) {
+		newest := file(1, login(1440, pilot, pilotFID), loadedIn(1440, pilot, pilotFID, "FlightSuit", 2000))
+		src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), newest)
+		tr := track(src)
+		ctx, cancel := context.WithCancel(t.Context())
+		src.onNewer = cancel // the context ends once Newer has handed over the newest file
+		if _, err := tr.Status(ctx); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Status = %v, want the context's error", err)
+		}
+		if src.olderCalls != 0 {
+			t.Errorf("Older called %d times after the context ended", src.olderCalls)
+		}
+		src.onNewer = nil
+		v := status(t, tr)
+		// What the first Newer handed over was kept: the newest login.
+		if !v.LoginArriving || v.Credits.Amount != 2000 || v.Place.System != "Sol" {
+			t.Errorf("after the ended call: arriving %v, credits %d, in %q; want true, 2000, Sol", v.LoginArriving, v.Credits.Amount, v.Place.System)
+		}
+	})
+}
+
+func TestNotFoundSaysWhy(t *testing.T) {
+	t.Run("not_in_journals", func(t *testing.T) {
+		v := status(t, track(source(file(0, onFootLogin(0, "Sol")...))))
+		if v.Ship != (ShipIdentity{Known: NotInJournals}) {
+			t.Errorf("ship %+v, want only Known %v", v.Ship, NotInJournals)
+		}
+	})
+	t.Run("beyond_look_back", func(t *testing.T) {
+		v := status(t, track(source(
+			file(-200, session(0, pilot, pilotFID, "Sol", 1000)...),
+			file(0, onFootLogin(0, "Sol")...),
+		)))
+		if v.Ship != (ShipIdentity{Known: BeyondLookBack}) {
+			t.Errorf("ship %+v, want only Known %v", v.Ship, BeyondLookBack)
+		}
+	})
+	t.Run("not_written_yet", func(t *testing.T) {
+		v := status(t, track(source(file(0, login(0, pilot, pilotFID)))))
+		if v.Place != (Place{Known: NotWrittenYet}) || v.Ship != (ShipIdentity{Known: NotWrittenYet}) ||
+			v.Credits != (Credits{Known: NotWrittenYet}) || v.LegalState != (LegalState{Known: NotWrittenYet}) {
+			t.Errorf("during the first login: place %+v, ship %+v, credits %+v, legal %+v; want each not written yet",
+				v.Place, v.Ship, v.Credits, v.LegalState)
+		}
+	})
+	t.Run("never_empty", func(t *testing.T) {
+		// Every part of every view says whether it is known.
+		for _, src := range []*fakeSource{
+			source(file(0)),
+			source(file(0, onFootLogin(0, "Sol")...)),
+			source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...)),
+		} {
+			v := status(t, track(src))
+			for name, k := range map[string]Known{
+				"place": v.Place.Known, "ship": v.Ship.Known, "credits": v.Credits.Known, "legal state": v.LegalState.Known,
+			} {
+				if k < KnownYes || k > NotWrittenYet {
+					t.Errorf("%s has no Known: %d", name, k)
+				}
+			}
+		}
+	})
+}
+
+func TestLockCanBeLeftAtTheDeadline(t *testing.T) {
+	src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
+	tr := track(src)
+	ended, cancel := context.WithDeadline(t.Context(), time.Unix(1, 0))
+	defer cancel()
+
+	// While the first call holds the lock, a second call waits for it with
+	// a context that has ended. It must give up, not wait for ever: the
+	// call is made from inside the first, so a lock a waiter cannot leave
+	// would never be freed.
+	var waiterErr error
+	waited := false
+	src.onNewer = func() {
+		if waited {
+			return
+		}
+		waited = true
+		_, waiterErr = tr.Status(ended)
+	}
+	if _, err := tr.Status(t.Context()); err != nil {
+		t.Fatalf("the call holding the lock: %v", err)
+	}
+	if !waited || !errors.Is(waiterErr, context.DeadlineExceeded) {
+		t.Errorf("the waiter returned %v, want the context's deadline error", waiterErr)
+	}
+	if src.newerCalls != 1 {
+		t.Errorf("Newer called %d times, want 1: the waiter must not run", src.newerCalls)
+	}
+
+	// The lock is free again, and a call whose context has ended does not
+	// run even then.
+	if _, err := tr.Status(ended); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a call with an ended context returned %v", err)
+	}
+	if src.newerCalls != 1 {
+		t.Errorf("a call with an ended context read the source")
+	}
+	status(t, tr)
+}
+
+func TestViewIsACopy(t *testing.T) {
+	f := file(0, session(0, pilot, pilotFID, "Sol", 1000)...)
+	f.dropped = 2
+	tr := track(source(f))
+	v := status(t, tr)
+	if len(v.Warnings) == 0 {
+		t.Fatal("no warning to change")
+	}
+	want := status(t, tr)
+	v.Warnings[0].Count = 99
+	v.Warnings = append(v.Warnings, Warning{Kind: WarnLoginArriving})
+	v.Place.System = "Changed"
+	v.Ship.Name = Some("Changed")
+	v.Commander = "Changed"
+	got := status(t, tr)
+	got.TakenAt, want.TakenAt = time.Time{}, time.Time{}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("changing a view changed the Tracker:\n got %+v\nwant %+v", got, want)
+	}
+	p := place(t, tr)
+	p.System = "Changed"
+	if place(t, tr).System != "Sol" {
+		t.Error("changing a place view changed the Tracker")
+	}
+}
+
+func TestReadCounts(t *testing.T) {
+	older := file(0, session(0, pilot, pilotFID, "Sol", 1000)...) // 5 events and a header
+	newest := file(1, login(1440, pilot, pilotFID), loadedIn(1440, pilot, pilotFID, "FlightSuit", 2000))
+	newest.extra, newest.dropped = 3, 1 // 2 events, a header, 3 lines with no decoder, 1 bad
+	src := source(older, newest)
+	tr := track(src)
+
+	if got, want := status(t, tr).Counts, (ReadCounts{Lines: 6 + 7, Dropped: 1, FilesWalked: 2}); got != want {
+		t.Errorf("first call: %+v, want %+v", got, want)
+	}
+	src.add(newest, locatedIn(1441, "Sol"), LoginListsArrived{Stamp: st(1441)})
+	if got, want := status(t, tr).Counts, (ReadCounts{Lines: 2, FilesWalked: 1}); got != want {
+		t.Errorf("second call: %+v, want %+v", got, want)
+	}
+	if got := place(t, tr).Counts; got != (ReadCounts{}) {
+		t.Errorf("a call with nothing new: %+v, want none", got)
+	}
+}
+
+func TestStateAndTrackerAgree(t *testing.T) {
+	files := func() []*fakeFile {
+		legacy := file(1, session(1440, pilot, pilotFID, "Achenar", 7777)...)
+		legacy.header.GameVersion = "3.8.0.407"
+		bad := file(3, session(4320, other, otherFID, "Alioth", 3000)...)
+		bad.dropped = 2
+		return []*fakeFile{
+			file(0, append(session(0, pilot, pilotFID, "Sol", 1000),
+				GameLoaded{Stamp: st(5), AccountID: Some(pilotFID), Name: pilot, Vessel: Some("Eagle"),
+					VesselName: Some("Eagle"), ShipID: Some(ShipID(2)), Credits: 1100},
+				Docked{Stamp: st(6), StationName: "Abraham Lincoln", StationType: Some("Orbis")},
+				ShipRenamed{Stamp: st(7), ShipID: 2, ShipName: Some("Second")},
+				Undocked{Stamp: st(8)},
+				jumped(9, "Alpha Centauri"),
+				GameClosed{Stamp: st(10)})...),
+			legacy,
+			part(2, 1, append(onFootLogin(2880, "Barnard's Star"), Boarded{Stamp: st(2885)}, jumped(2890, "Wolf 359"))...),
+			part(2, 2, TouchedDown{Stamp: st(2900), Body: Some("Wolf 359 1"), PlayerControlled: Some(true)},
+				Disembarked{Stamp: st(2901), OnPlanet: Some(true), Body: Some("Wolf 359 1")}),
+			bad,
+			file(4, onFootLogin(5760, "Sol")...),
+		}
+	}
+
+	// The Tracker, asked a question whose walk reaches the oldest file: the
+	// current commander's ship is named only there.
+	tr := track(source(files()...))
+	v := status(t, tr)
+	if v.Counts.FilesWalked != len(files()) {
+		t.Fatalf("the Tracker walked %d files, want all %d", v.Counts.FilesWalked, len(files()))
+	}
+
+	// The exported state, driven one event at a time.
+	s := NewState()
+	replay := source(files()...)
+	for _, f := range replay.files {
+		b := replay.batch(f)
+		events := b.Events
+		b.Events = nil
+		s.ApplyBatch(b)
+		for _, e := range events {
+			s.Apply(e)
+		}
+	}
+
+	name, _ := s.Commander()
+	got := StatusView{
+		Meta: Meta{AsOf: s.AsOf(), TakenAt: v.TakenAt, Game: s.Game(), LoginArriving: s.LoginArriving(),
+			Warnings: s.Warnings(), Counts: v.Counts},
+		Commander: name, Place: s.Place(), Ship: s.Ship(), Credits: s.Credits(),
+		LegalState: LegalState{Known: NotWrittenYet},
+	}
+	if !reflect.DeepEqual(got, v) {
+		t.Errorf("the state driven event by event differs from the Tracker:\nstate   %+v\ntracker %+v", got, v)
+	}
+	if v.Ship.Name != Some("Second") || v.Ship.TypeName != "Eagle" || v.Place.System != "Sol" || v.Commander != pilot {
+		t.Errorf("the Tracker's answer is not the one the files give: %+v", v)
+	}
+}
+
+func TestNoViewHoldsTheAccountID(t *testing.T) {
+	const marker = "FMARKERACCOUNT"
+	f := file(0, session(0, pilot, marker, "Sol", 1000)...)
+	f.dropped = 1
+	src := source(f)
+	src.status = SideFile[Status]{State: SidePresent, At: at(5),
+		Value: Status{Balance: 5, HasBalance: true, LegalState: "Clean", HasLegalState: true}}
+	tr := track(src)
+	views := []any{status(t, tr), place(t, tr)}
+	for _, v := range views {
+		for _, s := range stringsIn(reflect.ValueOf(v)) {
+			if strings.Contains(s, marker) {
+				t.Errorf("%T holds the account id in %q", v, s)
+			}
+		}
+	}
+}
+
+// stringsIn returns every string a value holds, however deep.
+func stringsIn(v reflect.Value) []string {
+	switch v.Kind() {
+	case reflect.String:
+		return []string{v.String()}
+	case reflect.Struct:
+		var out []string
+		for i := range v.NumField() {
+			out = append(out, stringsIn(v.Field(i))...)
+		}
+		return out
+	case reflect.Slice, reflect.Array:
+		var out []string
+		for i := range v.Len() {
+			out = append(out, stringsIn(v.Index(i))...)
+		}
+		return out
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+		return stringsIn(v.Elem())
+	case reflect.Map:
+		var out []string
+		iter := v.MapRange()
+		for iter.Next() {
+			out = append(out, stringsIn(iter.Key())...)
+			out = append(out, stringsIn(iter.Value())...)
+		}
+		return out
+	}
+	return nil
+}
+
+func TestAgeIsNeverBelowZero(t *testing.T) {
+	ahead := Meta{AsOf: t0.Add(time.Second), TakenAt: t0}
+	if got := ahead.Age(); got != 0 {
+		t.Errorf("a line a second ahead of the clock: age %v, want 0", got)
+	}
+	if got := (Meta{TakenAt: t0}).Age(); got != 0 {
+		t.Errorf("no line read: age %v, want 0", got)
+	}
+	if got := (Meta{AsOf: t0, TakenAt: t0.Add(90 * time.Second)}).Age(); got != 90*time.Second {
+		t.Errorf("age %v, want 90s", got)
+	}
+	// Through the Tracker, on a clock behind the newest line.
+	tr := NewTracker(source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...)), fixedNow(t0))
+	if v := status(t, tr); v.Age() != 0 || !v.AsOf.Equal(at(1)) {
+		t.Errorf("as of %v, age %v; want %v and 0", v.AsOf, v.Age(), at(1))
+	}
+}

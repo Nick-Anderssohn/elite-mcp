@@ -34,43 +34,66 @@ func eachLine(data []byte, fn func(line []byte)) {
 }
 
 // eventName reads the value of a line's top-level "event" key without
-// parsing the rest of the line: it stops as soon as it has the name, which
-// the game writes second. ok is false when the line is not a JSON object or
-// has no event name before it stops being one.
+// parsing the rest of the line, as lineHead does.
 func eventName(line []byte) (name string, ok bool) {
+	name, _, ok = lineHead(line)
+	return name, ok
+}
+
+// lineHead reads the value of a line's top-level "event" key without parsing
+// the rest of the line: it stops as soon as it has the name, which the game
+// writes second. ok is false when the line is not a JSON object or has no
+// event name before it stops being one.
+//
+// at is the line's time, taken from its "timestamp" key when that key comes
+// before the event's name, as the game writes it first. It is read from the
+// tokens read on the way to the name and from nothing after it, so a line
+// that has no decoder is still read no further than its name. at is zero
+// when ok is false, when the timestamp comes after the name, and when it is
+// not a time.
+func lineHead(line []byte) (name string, at time.Time, ok bool) {
 	dec := json.NewDecoder(bytes.NewReader(line))
 	dec.UseNumber()
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return "", false
+		return "", time.Time{}, false
 	}
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return "", false
+			return "", time.Time{}, false
 		}
 		key, isKey := tok.(string)
 		if !isKey {
-			return "", false // the object ended with no event key
+			return "", time.Time{}, false // the object ended with no event key
 		}
 		if key == "event" {
 			tok, err := dec.Token()
 			name, isString := tok.(string)
-			return name, err == nil && isString && name != ""
+			if err != nil || !isString || name == "" {
+				return "", time.Time{}, false
+			}
+			return name, at, true
 		}
-		if !skipValue(dec) {
-			return "", false
+		tok, err = dec.Token()
+		if err != nil {
+			return "", time.Time{}, false
+		}
+		if stamp, isString := tok.(string); isString && key == "timestamp" {
+			if t, err := time.Parse(time.RFC3339, stamp); err == nil {
+				at = t.UTC()
+			}
+		}
+		if !skipRest(dec, tok) {
+			return "", time.Time{}, false
 		}
 	}
 }
 
-// skipValue reads past one value, of any depth.
-func skipValue(dec *json.Decoder) bool {
+// skipRest reads past the rest of a value whose first token, tok, has been
+// read, of any depth.
+func skipRest(dec *json.Decoder, tok json.Token) bool {
 	depth := 0
 	for {
-		tok, err := dec.Token()
-		if err != nil {
-			return false
-		}
 		switch tok {
 		case json.Delim('{'), json.Delim('['):
 			depth++
@@ -79,6 +102,10 @@ func skipValue(dec *json.Decoder) bool {
 		}
 		if depth == 0 {
 			return true
+		}
+		var err error
+		if tok, err = dec.Token(); err != nil {
+			return false
 		}
 	}
 }

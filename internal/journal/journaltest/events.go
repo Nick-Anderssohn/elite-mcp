@@ -468,6 +468,10 @@ func Every() map[string]func(omit ...string) string {
 		"Resurrect":        func(omit ...string) string { return Resurrect{Omit: omit}.Line() },
 		"Shutdown":         func(omit ...string) string { return Shutdown{Omit: omit}.Line() },
 		"Missions":         func(omit ...string) string { return Missions{Omit: omit}.Line() },
+		"Loadout":          func(omit ...string) string { return Loadout{Omit: omit}.Line() },
+		"ShipyardSwap":     func(omit ...string) string { return ShipyardSwap{Omit: omit}.Line() },
+		"ShipyardNew":      func(omit ...string) string { return ShipyardNew{Omit: omit}.Line() },
+		"SetUserShipName":  func(omit ...string) string { return SetUserShipName{Omit: omit}.Line() },
 	}
 }
 

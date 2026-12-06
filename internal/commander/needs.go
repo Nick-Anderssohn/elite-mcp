@@ -1,0 +1,94 @@
+package commander
+
+import (
+	"time"
+)
+
+// LookBack is how far back the walk reaches: a file whose name time is more
+// than LookBack before the newest file's name time ends the walk and is not
+// used. It is the one cap on the walk.
+const LookBack = 180 * 24 * time.Hour
+
+// Need is one thing a question needs found before its answer can be given:
+// a name, and a pure function that says whether it has been found. It is
+// given the State built from the batches held, so which events belong to
+// the current commander is decided by State alone, and the batches
+// themselves, oldest first. While a need of a question is not met the
+// Tracker walks back one file.
+//
+// Later cycles add needs, each with its own test. They do not change the
+// walk. A question that shows the ship, its loadout or the place uses those
+// needs beside its own: after a login on foot or in the SRV they are found
+// only by the walk back.
+type Need struct {
+	Name  string
+	Found func(s *State, held []Batch) bool
+}
+
+// The needs of this cycle.
+var (
+	// needLogin is met when a Login is held. A file that is a continued
+	// part and holds none is never the stopping point: the commander of its
+	// events is in the part before, so the walk goes on to it.
+	needLogin = Need{Name: "a login", Found: func(s *State, held []Batch) bool {
+		if _, ok := s.Commander(); !ok {
+			return false
+		}
+		oldest := held[0].File
+		return oldest.Part <= 1 || holdsLogin(held, oldest)
+	}}
+
+	// needPlace is met when the current commander's place is known: an
+	// event that places the player in a system is held for them.
+	needPlace = Need{Name: "a place", Found: func(s *State, _ []Batch) bool {
+		return s.Place().Known == KnownYes
+	}}
+
+	// needShip is met when the current commander's ship is known: an event
+	// that names a ship, not a suit, an SRV, a taxi or a fighter, is held
+	// for them.
+	needShip = Need{Name: "the ship", Found: func(s *State, _ []Batch) bool {
+		return s.Ship().Known == KnownYes
+	}}
+)
+
+// The needs of each question.
+var (
+	placeNeeds  = []Need{needLogin, needPlace}
+	statusNeeds = []Need{needLogin, needPlace, needShip}
+)
+
+// allFound says whether every need is met by s, the State built from the
+// batches held.
+func allFound(needs []Need, s *State, held []Batch) bool {
+	for _, n := range needs {
+		if !n.Found(s, held) {
+			return false
+		}
+	}
+	return true
+}
+
+// holdsLogin says whether the file f holds a Login, outside a Legacy file.
+func holdsLogin(held []Batch, f FileRef) bool {
+	for _, b := range held {
+		if keyOf(b.File) != keyOf(f) || isLegacy(b.Header) {
+			continue
+		}
+		for _, e := range b.Events {
+			if _, ok := e.(Login); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// replay returns the State the batches build, applied oldest first.
+func replay(held []Batch) *State {
+	s := NewState()
+	for _, b := range held {
+		s.ApplyBatch(b)
+	}
+	return s
+}

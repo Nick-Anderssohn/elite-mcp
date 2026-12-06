@@ -45,6 +45,10 @@ var decoders = map[string]decoder{
 	"Resurrect":        timeOnly(func(s commander.Stamp) commander.Event { return commander.Resurrected{Stamp: s} }),
 	"Shutdown":         timeOnly(func(s commander.Stamp) commander.Event { return commander.GameClosed{Stamp: s} }),
 	"Missions":         timeOnly(func(s commander.Stamp) commander.Event { return commander.LoginListsArrived{Stamp: s} }),
+	"Loadout":          decodeLoadout,
+	"ShipyardSwap":     decodeShipyardSwap,
+	"ShipyardNew":      decodeShipyardNew,
+	"SetUserShipName":  decodeSetUserShipName,
 }
 
 // decodeLine decodes one line through the table. known is false for a line
@@ -53,7 +57,13 @@ var decoders = map[string]decoder{
 // decoder refused.
 func decodeLine(line []byte) (events []commander.Event, known, ok bool) {
 	name, ok := eventName(line)
-	if !ok {
+	return decodeNamed(line, name, ok)
+}
+
+// decodeNamed is decodeLine for a line whose event name has been read:
+// named is false when the line has none.
+func decodeNamed(line []byte, name string, named bool) (events []commander.Event, known, ok bool) {
+	if !named {
 		return nil, true, false
 	}
 	decode, known := decoders[name]

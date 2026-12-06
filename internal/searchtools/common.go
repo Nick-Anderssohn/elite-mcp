@@ -29,6 +29,24 @@ type originArgs struct {
 // it describes, so that the six descriptions cannot drift apart.
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
+// PlayerSystemTool is the tool the descriptions send the model to for the
+// system the player is in. That tool is a state tool, and this package does
+// not import the state tools, so its name is written here; app's tests check
+// that the server offers a tool of this name.
+const PlayerSystemTool = "commander_status"
+
+// referenceSystemSentence is what every search tool's description says about
+// where a search starts: a reference system must be named, and a search never
+// starts from the player's position by itself. It is written once, here, so
+// that the six descriptions cannot drift apart.
+const referenceSystemSentence = "A reference system must be named: a search does not start from the player's position by itself. " +
+	"When the user has not named one, call " + PlayerSystemTool + " for the system the player is in, or ask for it. "
+
+// bothSystemsSentence is system_distance's counterpart of
+// referenceSystemSentence: both ends of a distance must be named.
+const bothSystemsSentence = "Both systems must be named: a distance does not start from the player's position by itself. " +
+	"When the user has not named one, call " + PlayerSystemTool + " for the system the player is in, or ask for it. "
+
 // originArgFields maps each query field originArgs sets, by its Go name, to
 // the property that sets it, for error wording.
 var originArgFields = map[string]string{

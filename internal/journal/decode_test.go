@@ -152,6 +152,31 @@ func TestDecodeTable(t *testing.T) {
 		{"Resurrect", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
 		{"Shutdown", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
 		{"Missions", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp}},
+		{"Loadout", journaltest.Loadout{At: at, ShipID: 7}.Line(), commander.ShipSeen{
+			Stamp:     stamp,
+			TypeCode:  journaltest.DefaultShipCode,
+			ShipID:    7,
+			ShipName:  str(journaltest.DefaultShipName),
+			ShipIdent: str(journaltest.DefaultShipIdent),
+		}},
+		{"ShipyardSwap", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
+			Stamp:    stamp,
+			TypeCode: journaltest.DefaultOtherShip,
+			TypeName: str(journaltest.DefaultOtherShipLocalised),
+			ShipID:   journaltest.DefaultOtherShipID,
+		}},
+		{"ShipyardNew", journaltest.ShipyardNew{At: at, NewShipID: 8}.Line(), commander.ShipSwitched{
+			Stamp:    stamp,
+			TypeCode: journaltest.DefaultOtherShip,
+			TypeName: str(journaltest.DefaultOtherShipLocalised),
+			ShipID:   8,
+		}},
+		{"SetUserShipName", journaltest.SetUserShipName{At: at, ShipID: 7, UserShipName: "Made Up Two", UserShipID: "TP-02"}.Line(), commander.ShipRenamed{
+			Stamp:     stamp,
+			ShipID:    7,
+			ShipName:  str("Made Up Two"),
+			ShipIdent: str("TP-02"),
+		}},
 	} {
 		tested[tc.name] = true
 		t.Run(tc.name, func(t *testing.T) {
@@ -178,13 +203,17 @@ func TestDecodeTable(t *testing.T) {
 // event's name, and the fields commander declares as required. Every other
 // key may be absent.
 var requiredKeys = map[string][]string{
-	"Commander":    {"Name"},
-	"LoadGame":     {"Commander", "Credits", "Loan"},
-	"Location":     {"StarSystem", "SystemAddress"},
-	"FSDJump":      {"StarSystem", "SystemAddress"},
-	"CarrierJump":  {"StarSystem", "SystemAddress"},
-	"Docked":       {"StationName"},
-	"ApproachBody": {"Body"},
+	"Commander":       {"Name"},
+	"LoadGame":        {"Commander", "Credits", "Loan"},
+	"Location":        {"StarSystem", "SystemAddress"},
+	"FSDJump":         {"StarSystem", "SystemAddress"},
+	"CarrierJump":     {"StarSystem", "SystemAddress"},
+	"Docked":          {"StationName"},
+	"ApproachBody":    {"Body"},
+	"Loadout":         {"Ship", "ShipID"},
+	"ShipyardSwap":    {"ShipType", "ShipID"},
+	"ShipyardNew":     {"ShipType", "NewShipID"},
+	"SetUserShipName": {"ShipID"},
 }
 
 // isRequired reports whether a line of the event is dropped without key.
@@ -227,6 +256,30 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 		got := decodeOne(t, journaltest.LoadGame{Omit: []string{"Ship_Localised", "ShipID", "ShipName", "ShipIdent", "FID"}}.Line()).(commander.GameLoaded)
 		if got.VesselName.Given || got.ShipID.Given || got.AccountID.Given || !got.Vessel.Given {
 			t.Errorf("a LoadGame with only a vessel code = %+v", got)
+		}
+	})
+
+	t.Run("shipyard_lines_without_a_display_name", func(t *testing.T) {
+		// The game leaves the display name out when it equals the code.
+		for _, line := range []string{
+			journaltest.ShipyardSwap{ShipType: "Asp", Omit: []string{"ShipType_Localised"}}.Line(),
+			journaltest.ShipyardNew{ShipType: "Asp", Omit: []string{"ShipType_Localised"}}.Line(),
+		} {
+			got := decodeOne(t, line).(commander.ShipSwitched)
+			if got.TypeName.Given || got.TypeCode != "Asp" {
+				t.Errorf("a shipyard line with no display name = %+v, want the code and no name", got)
+			}
+		}
+	})
+
+	t.Run("loadout_and_rename_without_a_name_or_ident", func(t *testing.T) {
+		seen := decodeOne(t, journaltest.Loadout{Omit: []string{"ShipName", "ShipIdent"}}.Line()).(commander.ShipSeen)
+		if seen.ShipName.Given || seen.ShipIdent.Given || seen.ShipID != journaltest.DefaultShipID {
+			t.Errorf("a Loadout with no name or ident = %+v", seen)
+		}
+		renamed := decodeOne(t, journaltest.SetUserShipName{Omit: []string{"UserShipName", "UserShipId"}}.Line()).(commander.ShipRenamed)
+		if renamed.ShipName.Given || renamed.ShipIdent.Given || renamed.ShipID != journaltest.DefaultShipID {
+			t.Errorf("a SetUserShipName with no name or ident = %+v", renamed)
 		}
 	})
 
@@ -410,6 +463,10 @@ func FuzzDecodeLine(f *testing.F) {
 	for _, seed := range []string{
 		journaltest.NotJSON,
 		journaltest.LoadGame{ShipID: math.MaxUint64}.Line(),
+		journaltest.Loadout{ShipID: math.MaxUint64}.Line(),
+		journaltest.ShipyardNew{NewShipID: math.MaxUint64, Omit: []string{"ShipType_Localised"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ShipyardSwap", "ShipType":"eagle", "ShipID":-2 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"SetUserShipName", "ShipID":1, "UserShipName":null, "UserShipId":7 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ReceiveText", "From":"Made Up" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Location", "SystemAddress":-1, "StarSystem":"Sol" }`,
 		`{ "event":"Docked", "StationName":{"a":[1,2]} }`,

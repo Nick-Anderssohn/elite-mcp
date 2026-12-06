@@ -32,8 +32,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
 	referenceSystemOnlySentence +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Deciat", "modules": [{"name": "Frame Shift Drive", "class": 5, "rating": "A"}]}`
 

@@ -20,6 +20,10 @@
 //     written again. A reader can catch it empty, and in principle half
 //     written.
 //
+// A folder kept in the repository, a stored folder, is written to disk with
+// WriteStored or WriteStoredMoved, which add the CR LF and can move every
+// time in the folder by the same amount (stored.go).
+//
 // # Made-up values
 //
 // Every name and value this package writes by default is made up: the

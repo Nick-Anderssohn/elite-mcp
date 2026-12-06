@@ -1,0 +1,230 @@
+package commander
+
+import "time"
+
+// Known says whether a part of a view was found, and when it was not, why.
+//
+// What was not found is never reported as empty: a part whose Known is not
+// KnownYes holds no value, and says which of the three reasons applies. The
+// zero value is none of them, so a part that was never filled in claims
+// nothing.
+type Known int
+
+// Whether a part was found, and the three reasons it may not have been.
+const (
+	// KnownYes is a part that was found.
+	KnownYes Known = iota + 1
+	// NotInJournals is a part that no journal file on this PC holds: the
+	// walk back read every file.
+	NotInJournals
+	// BeyondLookBack is a part that no journal file of the last LookBack
+	// holds: the walk back stopped at the cap.
+	BeyondLookBack
+	// NotWrittenYet is a part the game has not written yet: a login that
+	// is still arriving, or a value only the running game writes.
+	NotWrittenYet
+)
+
+// String returns the value's name, for logs and test failures.
+func (k Known) String() string {
+	switch k {
+	case KnownYes:
+		return "known"
+	case NotInJournals:
+		return "not in any journal file"
+	case BeyondLookBack:
+		return "not in the look-back"
+	case NotWrittenYet:
+		return "not written yet"
+	}
+	return "unknown Known"
+}
+
+// GameState is the game's state, read from the journal alone. Status.json
+// is never used for it: the game writes the same file closed, at the menu
+// and during a login.
+type GameState int
+
+// The game's states. The names say "Is" because GameClosed is the event of
+// the Shutdown line.
+const (
+	// GameIsClosed is a newest journal file that ends in a GameClosed.
+	GameIsClosed GameState = iota + 1
+	// GameIsStarting is a newest journal file that is empty or holds no
+	// Login yet.
+	GameIsStarting
+	// GameIsOpen is every other case. A game that crashed is open too: it
+	// wrote no GameClosed.
+	GameIsOpen
+)
+
+// String returns the state's name, for logs and test failures.
+func (g GameState) String() string {
+	switch g {
+	case GameIsClosed:
+		return "closed"
+	case GameIsStarting:
+		return "starting"
+	case GameIsOpen:
+		return "open"
+	}
+	return "unknown game state"
+}
+
+// WarningKind is what a warning is about. statetools owns its words.
+type WarningKind int
+
+// The kinds of warning.
+const (
+	// WarnLinesDropped is lines of the journal files held that could not be
+	// decoded. Warning.Count says how many.
+	WarnLinesDropped WarningKind = iota + 1
+	// WarnFilesUnreadable is journal files that could not be read.
+	// Warning.Count says how many.
+	WarnFilesUnreadable
+	// WarnLoginArriving is a login whose lines are still arriving: parts of
+	// the view are from before it.
+	WarnLoginArriving
+	// WarnSideFileNotReady is a side file that stayed empty or unparsable
+	// through every try: the game was writing it. Warning.File says which.
+	WarnSideFileNotReady
+	// WarnSideFileOfAnotherCommander is a side file discarded because
+	// another commander was playing when it was written. Warning.File says
+	// which.
+	WarnSideFileOfAnotherCommander
+)
+
+// String returns the kind's name, for logs and test failures.
+func (k WarningKind) String() string {
+	switch k {
+	case WarnLinesDropped:
+		return "lines dropped"
+	case WarnFilesUnreadable:
+		return "files unreadable"
+	case WarnLoginArriving:
+		return "login arriving"
+	case WarnSideFileNotReady:
+		return "side file not ready"
+	case WarnSideFileOfAnotherCommander:
+		return "side file of another commander"
+	}
+	return "unknown warning kind"
+}
+
+// SideFileKind names a side file, without its file name: journal owns
+// that, statetools the words.
+type SideFileKind int
+
+// The side files read.
+const (
+	// StatusSideFile is Status.json.
+	StatusSideFile SideFileKind = iota + 1
+)
+
+// Warning is one warning, as data: its kind and its figures. It never holds
+// a journal value.
+type Warning struct {
+	Kind  WarningKind
+	Count int          // for WarnLinesDropped and WarnFilesUnreadable
+	File  SideFileKind // for the side-file kinds
+}
+
+// ReadCounts is what one call read.
+type ReadCounts struct {
+	Lines       int // journal lines read, decoded or not
+	Dropped     int // of those, lines that could not be decoded
+	FilesWalked int // journal files read from, wholly or in part
+}
+
+// Meta is what every view carries beside its part of the state. Later
+// cycles add views and warning kinds; they do not change Meta.
+type Meta struct {
+	// AsOf is the time of the newest journal line read, in UTC; zero when
+	// none was.
+	AsOf time.Time
+	// TakenAt is the clock's time when the view was taken.
+	TakenAt time.Time
+	// Game is the game's state.
+	Game GameState
+	// LoginArriving is true from a Login until the LoginListsArrived of the
+	// same block: parts of the view are then from before the login.
+	LoginArriving bool
+	// Warnings are data, not words.
+	Warnings []Warning
+	// Counts is what the call that took the view read.
+	Counts ReadCounts
+}
+
+// Age is TakenAt minus AsOf, and never below zero: a line's timestamp can
+// be up to a second ahead of the PC's clock. It is zero when no line was
+// read.
+func (m Meta) Age() time.Duration {
+	if m.AsOf.IsZero() {
+		return 0
+	}
+	return max(m.TakenAt.Sub(m.AsOf), 0)
+}
+
+// Place is where the player is. Its values are set only when Known is
+// KnownYes; Body, Station and StationType are empty when there is none.
+type Place struct {
+	Known       Known
+	System      string
+	SeenAt      time.Time // when the journal last placed the player in System
+	Body        string
+	Station     string
+	StationType string
+	Docked      bool
+	Landed      bool
+	OnFoot      bool
+}
+
+// PlaceView answers where the player is.
+type PlaceView struct {
+	Meta
+	Place
+}
+
+// ShipIdentity is which ship the player flies. Its values are set only when
+// Known is KnownYes.
+type ShipIdentity struct {
+	Known Known
+	// TypeCode is the game's code of the ship's type, in normal form.
+	TypeCode string
+	// TypeName is the latest display name the journal gave for TypeCode,
+	// or the code as the journal wrote it when it gave none.
+	TypeName string
+	ID       Opt[ShipID]
+	Name     Opt[string] // the name the player gave the ship
+	Ident    Opt[string] // the ident the player gave the ship
+}
+
+// Credits is the commander's credit balance.
+type Credits struct {
+	Known  Known
+	Amount int64
+	// At is the time of the line or file the amount was taken from.
+	At time.Time
+	// FromStatusFile is true when the amount is the balance of Status.json,
+	// false when it is that of the latest login.
+	FromStatusFile bool
+}
+
+// LegalState is the player's legal state, as the game names it. Only the
+// running game writes it.
+type LegalState struct {
+	Known Known
+	Value string
+	At    time.Time // the time of the Status.json it was read from
+}
+
+// StatusView answers who, where and in what the player is, and with how
+// many credits.
+type StatusView struct {
+	Meta
+	Commander  string // the commander's name; empty when no login was found
+	Place      Place
+	Ship       ShipIdentity
+	Credits    Credits
+	LegalState LegalState
+}

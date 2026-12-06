@@ -21,8 +21,7 @@ const systemDistanceDescription = "Measures the straight-line distance between t
 	"A real route goes from star to star, so it can need more jumps; the game's galaxy map plots the real route. " +
 	"A boost from a neutron star or a white dwarf makes a jump longer than the range, so a boosted route can need fewer. " +
 	"This is not a route planner: it does not choose stars to jump between, and it knows nothing of fuel. " +
-	"Both systems must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	bothSystemsSentence +
 	"It measures between systems: for a station, name the system it is in. " +
 	"The systems' coordinates come from " + sourceName + ".\n" +
 	`Example: {"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 60}`

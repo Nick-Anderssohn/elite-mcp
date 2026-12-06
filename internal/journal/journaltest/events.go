@@ -483,6 +483,15 @@ func Every() map[string]func(omit ...string) string {
 		"ModuleRetrieve": func(omit ...string) string {
 			return ModuleRetrieve{Engineering: everyStored, SwapOutItem: DefaultModuleItem, Omit: omit}.Line()
 		},
+		"Materials":            func(omit ...string) string { return Materials{Omit: omit}.Line() },
+		"MaterialCollected":    func(omit ...string) string { return MaterialCollected{Omit: omit}.Line() },
+		"MaterialDiscarded":    func(omit ...string) string { return MaterialDiscarded{Omit: omit}.Line() },
+		"MaterialTrade":        func(omit ...string) string { return MaterialTrade{Omit: omit}.Line() },
+		"EngineerContribution": func(omit ...string) string { return EngineerContribution{Omit: omit}.Line() },
+		"Synthesis":            func(omit ...string) string { return Synthesis{Omit: omit}.Line() },
+		"TechnologyBroker":     func(omit ...string) string { return TechnologyBroker{Omit: omit}.Line() },
+		"ScientificResearch":   func(omit ...string) string { return ScientificResearch{Omit: omit}.Line() },
+		"MissionCompleted":     func(omit ...string) string { return MissionCompleted{Omit: omit}.Line() },
 	}
 }
 

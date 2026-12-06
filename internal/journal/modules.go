@@ -173,8 +173,9 @@ func (f *flag) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// decodeEngineerCraft decodes an EngineerCraft line into a ModuleEngineered.
-// Its ingredients are not read here.
+// decodeEngineerCraft decodes an EngineerCraft line into a ModuleEngineered
+// and, when it lists ingredients, a MaterialsChanged that spends them. A
+// line whose ingredient lacks its symbol or count is dropped whole.
 func decodeEngineerCraft(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
@@ -190,13 +191,17 @@ func decodeEngineerCraft(line []byte) ([]commander.Event, bool) {
 	if !ok {
 		return nil, false
 	}
-	return []commander.Event{commander.ModuleEngineered{
+	spent, ok := craftIngredients(line, raw.stamp())
+	if !ok {
+		return nil, false
+	}
+	return append([]commander.Event{commander.ModuleEngineered{
 		Stamp:                   raw.stamp(),
 		Slot:                    raw.Slot.Value,
 		Module:                  raw.Module.Value,
 		Engineering:             e,
 		ApplyExperimentalEffect: raw.ApplyExperimentalEffect.opt(),
-	}}, true
+	}}, spent...), true
 }
 
 // decodeModuleBuy decodes a ModuleBuy line into a ModuleBought.

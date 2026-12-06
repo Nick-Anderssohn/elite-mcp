@@ -21,6 +21,21 @@ func decodeOne(t *testing.T, line string) commander.Event {
 	return events[0]
 }
 
+// decodeRoll decodes an EngineerCraft line that must give the roll and the
+// materials its ingredients spent, and returns the roll.
+func decodeRoll(t *testing.T, line string) commander.ModuleEngineered {
+	t.Helper()
+	events, known, ok := decodeLine([]byte(line))
+	if !known || !ok || len(events) != 2 {
+		t.Fatalf("decodeLine: known=%v ok=%v events=%d, want true true 2, for %s", known, ok, len(events), line)
+	}
+	roll, isRoll := events[0].(commander.ModuleEngineered)
+	if _, spent := events[1].(commander.MaterialsChanged); !isRoll || !spent {
+		t.Fatalf("decodeLine: %T and %T, want the roll and the materials it spent", events[0], events[1])
+	}
+	return roll
+}
+
 // TestDecodeTable checks that each journal line of the table decodes into
 // its event, with each field it keeps.
 func TestDecodeTable(t *testing.T) {
@@ -251,6 +266,7 @@ func TestDecodeTable(t *testing.T) {
 				ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
 			},
 			ApplyExperimentalEffect: "special_fsd_heavy",
+			Omit:                    []string{"Ingredients"},
 		}.Line(), commander.ModuleEngineered{
 			Stamp:  stamp,
 			Slot:   journaltest.DefaultCraftSlot,
@@ -357,10 +373,150 @@ func TestDecodeTable(t *testing.T) {
 			}
 		})
 	}
+
+	// The material lines, and the roll whose ingredients it spent. Each
+	// gives its amounts their sign; a roll gives two events.
+	changed := func(amounts ...commander.MaterialAmount) commander.MaterialsChanged {
+		return commander.MaterialsChanged{Stamp: stamp, Changes: amounts}
+	}
+	amt := func(name string, count int) commander.MaterialAmount {
+		return commander.MaterialAmount{Name: name, Count: count}
+	}
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	for _, tc := range []struct {
+		name  string
+		event string // the row of the table; "" means name
+		line  string
+		want  []commander.Event
+	}{
+		{"Materials", "", journaltest.Materials{At: at,
+			Raw:          []journaltest.Material{m("iron", 120), m("Nickel", 30)},
+			Manufactured: []journaltest.Material{m("chemicalprocessors", 12)},
+			Encoded:      []journaltest.Material{m("dataminedwake", 4), m("$adaptiveencryptors_name;", 1)},
+		}.Line(), []commander.Event{commander.MaterialsListed{Stamp: stamp, Materials: []commander.MaterialAmount{
+			amt("iron", 120), amt("Nickel", 30), amt("chemicalprocessors", 12), amt("dataminedwake", 4), amt("$adaptiveencryptors_name;", 1),
+		}}}},
+		{"MaterialCollected", "", journaltest.MaterialCollected{At: at, Name: "iron", Count: 3}.Line(),
+			[]commander.Event{changed(amt("iron", 3))}},
+		{"MaterialDiscarded", "", journaltest.MaterialDiscarded{At: at, Name: "arsenic", Count: 4}.Line(),
+			[]commander.Event{changed(amt("arsenic", -4))}},
+		{"MaterialTrade", "", journaltest.MaterialTrade{At: at,
+			Paid:     journaltest.TradeSide{Material: "chemicalprocessors", Quantity: 6},
+			Received: journaltest.TradeSide{Material: "chemicaldistillery", Quantity: 1},
+		}.Line(), []commander.Event{changed(amt("chemicalprocessors", -6), amt("chemicaldistillery", 1))}},
+		{"EngineerCraft_ingredients", "EngineerCraft", journaltest.EngineerCraft{At: at,
+			Ingredients: []journaltest.Material{m("chemicalprocessors", 1), m("$shieldsoakanalysis_name;", 2)},
+			Omit:        []string{"Modifiers", "BlueprintName", "Level", "Quality", "Engineer", "EngineerID"},
+		}.Line(), []commander.Event{
+			commander.ModuleEngineered{Stamp: stamp, Slot: journaltest.DefaultCraftSlot, Module: journaltest.DefaultCraftItem},
+			changed(amt("chemicalprocessors", -1), amt("$shieldsoakanalysis_name;", -2)),
+		}},
+		{"EngineerContribution", "", journaltest.EngineerContribution{At: at, Material: "iron", Quantity: 5}.Line(),
+			[]commander.Event{changed(amt("iron", -5))}},
+		{"Synthesis", "", journaltest.Synthesis{At: at, Materials: []journaltest.Material{m("iron", 10), m("Nickel", 10)}}.Line(),
+			[]commander.Event{changed(amt("iron", -10), amt("Nickel", -10))}},
+		{"TechnologyBroker", "", journaltest.TechnologyBroker{At: at, Materials: []journaltest.Material{m("shieldsoakanalysis", 15)}}.Line(),
+			[]commander.Event{changed(amt("shieldsoakanalysis", -15))}},
+		{"ScientificResearch", "", journaltest.ScientificResearch{At: at, Name: "nickel", Count: 5}.Line(),
+			[]commander.Event{changed(amt("nickel", -5))}},
+		{"MissionCompleted_materials", "MissionCompleted", journaltest.MissionCompleted{At: at,
+			MaterialsReward: []journaltest.Material{m("dataminedwake", 3), m("iron", 2)},
+		}.Line(), []commander.Event{changed(amt("dataminedwake", 3), amt("iron", 2))}},
+	} {
+		event := tc.event
+		if event == "" {
+			event = tc.name
+		}
+		tested[event] = true
+		t.Run(tc.name, func(t *testing.T) {
+			if _, ok := decoders[event]; !ok {
+				t.Fatalf("the table has no row for %s", event)
+			}
+			got, known, ok := decodeLine([]byte(tc.line))
+			if !known || !ok || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("decoded known=%v ok=%v\n%+v\nwant\n%+v", known, ok, got, tc.want)
+			}
+		})
+	}
+
 	for name := range decoders {
 		if !tested[name] {
 			t.Errorf("the table has a row for %s and this test has no case for it", name)
 		}
+	}
+}
+
+// TestCategoryOnALineIsNeverRead checks that a material line decodes to the
+// same amounts whatever its category says, or when it has none: a line can
+// leave it out, or write it as Elements or as a "$…;" symbol, so the reader
+// never reads it.
+func TestCategoryOnALineIsNeverRead(t *testing.T) {
+	for _, category := range []string{"Raw", "Encoded", "Elements", "$MICRORESOURCE_CATEGORY_Encoded;", "omitted"} {
+		t.Run(category, func(t *testing.T) {
+			var omit []string
+			c := category
+			if category == "omitted" {
+				omit, c = []string{"Category", "Category_Localised"}, ""
+			}
+			reward := []journaltest.Material{{Name: "scrambledemissiondata", Count: 3, Category: c, Omit: omit}}
+			broker := []journaltest.Material{{Name: "shieldsoakanalysis", Count: 2, Category: c, Omit: omit}}
+			for _, tc := range []struct {
+				line string
+				want []commander.MaterialAmount
+			}{
+				{journaltest.MaterialCollected{Category: c, Name: "iron", Count: 3, Omit: omit}.Line(), []commander.MaterialAmount{{Name: "iron", Count: 3}}},
+				{journaltest.MaterialDiscarded{Category: c, Name: "iron", Count: 3, Omit: omit}.Line(), []commander.MaterialAmount{{Name: "iron", Count: -3}}},
+				{journaltest.ScientificResearch{Category: c, Name: "iron", Count: 3, Omit: omit}.Line(), []commander.MaterialAmount{{Name: "iron", Count: -3}}},
+				{journaltest.MaterialTrade{
+					Paid:     journaltest.TradeSide{Material: "chemicalprocessors", Quantity: 6, Category: c, Omit: omit},
+					Received: journaltest.TradeSide{Material: "conductivecomponents", Quantity: 1, Category: c, Omit: omit},
+				}.Line(), []commander.MaterialAmount{{Name: "chemicalprocessors", Count: -6}, {Name: "conductivecomponents", Count: 1}}},
+				{journaltest.MissionCompleted{MaterialsReward: reward}.Line(), []commander.MaterialAmount{{Name: "scrambledemissiondata", Count: 3}}},
+				{journaltest.TechnologyBroker{Materials: broker}.Line(), []commander.MaterialAmount{{Name: "shieldsoakanalysis", Count: -2}}},
+			} {
+				got := decodeOne(t, tc.line).(commander.MaterialsChanged)
+				if !reflect.DeepEqual(got.Changes, tc.want) {
+					t.Errorf("%s: %+v, want %+v", tc.line, got.Changes, tc.want)
+				}
+			}
+		})
+	}
+	t.Run("a_category_of_the_wrong_type", func(t *testing.T) {
+		line := `{ "timestamp":"2026-12-01T18:00:00Z", "event":"MaterialCollected", "Category":7, "Name":"iron", "Count":3 }`
+		got := decodeOne(t, line).(commander.MaterialsChanged)
+		if !reflect.DeepEqual(got.Changes, []commander.MaterialAmount{{Name: "iron", Count: 3}}) {
+			t.Errorf("a category that is a number: %+v, want the line kept as it is", got.Changes)
+		}
+	})
+}
+
+// TestEngineerContributionIsKnownByItsMaterialKey checks that a contribution
+// to an engineer spends a material when the line has a Material key, however
+// its Type is spelled, and changes nothing when it has none: credits, a
+// commodity or bounty vouchers.
+func TestEngineerContributionIsKnownByItsMaterialKey(t *testing.T) {
+	want := []commander.MaterialAmount{{Name: "iron", Count: -5}}
+	for _, kind := range []string{"Materials", "materials", "Material", "Commodity", "$made_up;"} {
+		got := decodeOne(t, journaltest.EngineerContribution{Type: kind, Material: "iron", Quantity: 5}.Line()).(commander.MaterialsChanged)
+		if !reflect.DeepEqual(got.Changes, want) {
+			t.Errorf("Type %q with a Material: %+v, want %+v", kind, got.Changes, want)
+		}
+	}
+	for _, kind := range []string{"Credits", "Commodity", "Bounty", "Materials"} {
+		line := journaltest.EngineerContribution{Type: kind, Omit: []string{"Material", "Material_Localised"}}.Line()
+		if events, known, ok := decodeLine([]byte(line)); !known || !ok || events != nil {
+			t.Errorf("Type %q with no Material: %d events, known=%v ok=%v; want none, kept", kind, len(events), known, ok)
+		}
+	}
+	commodity := `{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerContribution", "Engineer":"Felicity Farseer", "EngineerID":300100, ` +
+		`"Type":"Commodity", "Commodity":"meta_alloys", "Quantity":1, "TotalQuantity":1 }`
+	if events, _, ok := decodeLine([]byte(commodity)); !ok || events != nil {
+		t.Errorf("a contribution of a commodity: %d events, ok=%v; want none, kept", len(events), ok)
+	}
+	if _, _, ok := decodeLine([]byte(journaltest.EngineerContribution{Omit: []string{"Quantity"}}.Line())); ok {
+		t.Error("a contribution of a material with no quantity was kept")
 	}
 }
 
@@ -386,6 +542,16 @@ var requiredKeys = map[string][]string{
 	"ModuleStore":     {"Slot", "StoredItem"},
 	"MassModuleStore": {"Items"},
 	"ModuleRetrieve":  {"Slot", "RetrievedItem"},
+
+	"Materials":          {"Raw", "Manufactured", "Encoded"},
+	"MaterialCollected":  {"Name", "Count"},
+	"MaterialDiscarded":  {"Name", "Count"},
+	"MaterialTrade":      {"Paid", "Received"},
+	"ScientificResearch": {"Name", "Count"},
+	// A contribution's Quantity is required of a line with a Material, as
+	// every builder's line is; the Material itself is not: a line without
+	// one changes no material.
+	"EngineerContribution": {"Quantity"},
 }
 
 // isRequired reports whether a line of the event is dropped without key.
@@ -472,7 +638,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;")},
 			{Label: "DamageType", ValueStr: commander.Some("$Thermic;")},
 		})
-		roll := decodeOne(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line()).(commander.ModuleEngineered)
+		roll := decodeRoll(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line())
 		if !reflect.DeepEqual(roll.Engineering.Modifiers, want) {
 			t.Errorf("a roll's modified values given as text = %+v, want %+v", roll.Engineering.Modifiers, want)
 		}
@@ -483,9 +649,9 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			t.Errorf("a loadout's modified values given as text = %+v, want %+v", got, want)
 		}
 		// A number with no original value, and both forms on one value.
-		both := decodeOne(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: []journaltest.Modifier{
+		both := decodeRoll(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: []journaltest.Modifier{
 			{Label: "Mass", Value: 26, Omit: []string{"OriginalValue", "LessIsGood"}},
-		}}}.Line()).(commander.ModuleEngineered)
+		}}}.Line())
 		if m := both.Engineering.Modifiers.Value[0]; m.Value != commander.Some(26.0) || m.OriginalValue.Given || m.LessIsGood.Given || m.ValueStr.Given {
 			t.Errorf("a modified value with only a number = %+v", m)
 		}
@@ -531,7 +697,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 		if retrieve.Engineering.Blueprint.Given || retrieve.SwapOutItem.Given {
 			t.Errorf("a retrieval of a plain module into an empty slot = %+v", retrieve)
 		}
-		roll := decodeOne(t, journaltest.EngineerCraft{}.Line()).(commander.ModuleEngineered)
+		roll := decodeRoll(t, journaltest.EngineerCraft{}.Line())
 		if roll.ApplyExperimentalEffect.Given || roll.Engineering.ExperimentalEffect.Given || roll.Engineering.BlueprintID.Given {
 			t.Errorf("a roll with no effect and no blueprint id = %+v", roll)
 		}
@@ -726,13 +892,21 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 			}
 			continue
 		}
+		// One event for each line, but a roll, which also spends its
+		// ingredients.
+		want := 1
+		if event == "EngineerCraft" {
+			want = 2
+		}
 		events, known, ok := decodeLine([]byte(line))
-		if !known || !ok || len(events) != 1 {
-			t.Errorf("the %s builder's line: known=%v ok=%v events=%d, want true true 1", event, known, ok, len(events))
+		if !known || !ok || len(events) != want {
+			t.Errorf("the %s builder's line: known=%v ok=%v events=%d, want true true %d", event, known, ok, len(events), want)
 			continue
 		}
-		if events[0].When() != journaltest.DefaultTime {
-			t.Errorf("the %s builder's line gives the time %v, want %v", event, events[0].When(), journaltest.DefaultTime)
+		for _, e := range events {
+			if e.When() != journaltest.DefaultTime {
+				t.Errorf("the %s builder's line gives the time %v, want %v", event, e.When(), journaltest.DefaultTime)
+			}
 		}
 	}
 	for event := range decoders {
@@ -742,10 +916,17 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 	}
 }
 
+// mayChangeNothing are the lines that, decoded, can give no event: a line
+// of one of them that names no material holds nothing a rule uses.
+var mayChangeNothing = map[string]bool{
+	"EngineerContribution": true, "Synthesis": true, "TechnologyBroker": true, "MissionCompleted": true,
+}
+
 // FuzzDecodeLine checks that no line, however malformed, makes decoding
 // panic, and that what it returns is consistent: an unknown line gives no
 // event and is not dropped, a dropped line gives no event, and a decoded
-// line gives at least one.
+// line gives at least one, but a line of mayChangeNothing, which may give
+// none.
 func FuzzDecodeLine(f *testing.F) {
 	for event, build := range journaltest.Every() {
 		line := build()
@@ -782,18 +963,27 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", "Modifiers":null, "Level":"5" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MassModuleStore", "Items":[ { "Slot":"A", "Name":"b", "Quality":"high" } ] }`,
 		`{ "event":"Docked", "StationName":{"a":[1,2]} }`,
+		journaltest.Materials{Raw: []journaltest.Material{}, Manufactured: []journaltest.Material{}, Encoded: []journaltest.Material{}}.Line(),
+		journaltest.EngineerCraft{Ingredients: []journaltest.Material{}}.Line(),
+		journaltest.EngineerContribution{Type: "Credits", Omit: []string{"Material"}}.Line(),
+		journaltest.MissionCompleted{Omit: []string{"MaterialsReward"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Materials", "Raw":[ {"Name":"iron"} ], "Manufactured":[], "Encoded":[] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MaterialTrade", "Paid":{ "Material":"iron", "Quantity":"6" }, "Received":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"A", "Module":"b", "Ingredients":[ null, {"Count":-1} ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Synthesis", "Materials":{ "Name":"iron" } }`,
 		`{}`, `[]`, `null`, ``,
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, line string) {
 		events, known, ok := decodeLine([]byte(line))
+		name, _ := eventName([]byte(line))
 		switch {
 		case !known && (!ok || events != nil):
 			t.Fatalf("an unknown line gave %d events, ok=%v", len(events), ok)
 		case known && !ok && events != nil:
 			t.Fatalf("a dropped line gave %d events", len(events))
-		case known && ok && len(events) == 0:
+		case known && ok && len(events) == 0 && !mayChangeNothing[name]:
 			t.Fatalf("a decoded line gave no event")
 		}
 		for _, e := range events {

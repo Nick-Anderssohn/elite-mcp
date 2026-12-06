@@ -452,7 +452,8 @@ func TestDecodeTable(t *testing.T) {
 			Ingredients: []journaltest.Material{m("chemicalprocessors", 1), m("$shieldsoakanalysis_name;", 2)},
 			Omit:        []string{"Modifiers", "BlueprintName", "Level", "Quality", "Engineer", "EngineerID"},
 		}.Line(), []commander.Event{
-			commander.ModuleEngineered{Stamp: stamp, Slot: journaltest.DefaultCraftSlot, Module: journaltest.DefaultCraftItem},
+			commander.ModuleEngineered{Stamp: stamp, Slot: journaltest.DefaultCraftSlot, Module: journaltest.DefaultCraftItem,
+				Ingredients: []commander.MaterialAmount{amt("chemicalprocessors", 1), amt("$shieldsoakanalysis_name;", 2)}},
 			changed(amt("chemicalprocessors", -1), amt("$shieldsoakanalysis_name;", -2)),
 		}},
 		{"EngineerContribution", "", journaltest.EngineerContribution{At: at, Material: "iron", Quantity: 5}.Line(),
@@ -1100,7 +1101,42 @@ func FuzzDecodeLine(f *testing.F) {
 			}
 			_ = e.When()
 		}
+		if roll, isRoll := firstRoll(events); isRoll && !rollSpendsItsIngredients(roll, events[1:]) {
+			t.Fatalf("a roll's ingredients and what its line spent disagree: %d ingredients, %d other events", len(roll.Ingredients), len(events)-1)
+		}
 	})
+}
+
+// firstRoll returns the first event when it is a roll.
+func firstRoll(events []commander.Event) (commander.ModuleEngineered, bool) {
+	if len(events) == 0 {
+		return commander.ModuleEngineered{}, false
+	}
+	roll, ok := events[0].(commander.ModuleEngineered)
+	return roll, ok
+}
+
+// rollSpendsItsIngredients says whether the events a roll's line gave after
+// it are one MaterialsChanged that spends exactly the roll's ingredients, in
+// their order, or none when it has none: so that a replay may pair a roll
+// with what it spent through the roll alone.
+func rollSpendsItsIngredients(roll commander.ModuleEngineered, rest []commander.Event) bool {
+	if len(roll.Ingredients) == 0 {
+		return len(rest) == 0
+	}
+	if len(rest) != 1 {
+		return false
+	}
+	spent, ok := rest[0].(commander.MaterialsChanged)
+	if !ok || !spent.At.Equal(roll.At) || len(spent.Changes) != len(roll.Ingredients) {
+		return false
+	}
+	for i, m := range roll.Ingredients {
+		if spent.Changes[i] != (commander.MaterialAmount{Name: m.Name, Count: -m.Count}) {
+			return false
+		}
+	}
+	return true
 }
 
 // keysOf returns the top-level keys of a line, sorted, and fails the test

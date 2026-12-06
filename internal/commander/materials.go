@@ -45,7 +45,8 @@ type MaterialAmount struct {
 	Name string
 	// Count is how many: in a MaterialsListed, the count held; in a
 	// MaterialsChanged, the change, positive for materials added and
-	// negative for materials spent.
+	// negative for materials spent; in a roll's Ingredients, the count the
+	// line lists.
 	Count int
 }
 

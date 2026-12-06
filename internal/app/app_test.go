@@ -105,6 +105,8 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
 		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank"},
 		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
+		"stored_ships":           {"stored_ships", "ships in storage", "where each is"},
+		"stored_modules":         {"stored_modules", "modules in storage", "by name, class and rating"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -194,6 +196,8 @@ var stateTools = map[string]bool{
 	"missions":           true,
 	"commander_ranks":    true,
 	"unclaimed_vouchers": true,
+	"stored_ships":       true,
+	"stored_modules":     true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

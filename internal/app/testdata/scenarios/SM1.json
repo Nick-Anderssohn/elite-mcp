@@ -1,0 +1,56 @@
+{
+  "age_seconds": 118,
+  "as_of": "2026-12-05T09:08:02Z",
+  "changes_since_list": 1,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "list_as_of": "2026-12-04T18:34:00Z",
+  "login_in_progress": false,
+  "modules": [
+    {
+      "class": 5,
+      "code": "int_hyperdrive_size5_class5",
+      "engineering_not_known": false,
+      "hot": false,
+      "in_transit": false,
+      "name": "Frame Shift Drive",
+      "rating": "A",
+      "station": "Hutton Orbital",
+      "system": "Alpha Centauri",
+      "transfer_cost_cr": 1500,
+      "transfer_time_s": 600
+    },
+    {
+      "blueprint": "FSD_LongRange",
+      "blueprint_name": "Increased FSD Range",
+      "class": 5,
+      "code": "int_hyperdrive_size5_class5",
+      "engineering_not_known": false,
+      "grade": 5,
+      "grade_progress_percent": 100,
+      "hot": false,
+      "in_transit": false,
+      "name": "Frame Shift Drive",
+      "rating": "A",
+      "station": "Abraham Lincoln",
+      "system": "Sol",
+      "transfer_cost_cr": 0,
+      "transfer_time_s": 0
+    }
+  ],
+  "not_known": [
+    {
+      "how_to_get_it": "The game writes it in the loadout of a ship the module is fitted to.",
+      "part": "modules[].experimental_effect",
+      "why": "Not known for 1 engineered module listed: it came from the game's list of stored modules, which states no experimental effect, or was stored out of a slot whose effect the server did not know."
+    }
+  ],
+  "page": 0,
+  "stored_total": 4,
+  "total": 2,
+  "transfers_quoted_to": {
+    "station": "Abraham Lincoln",
+    "system": "Sol"
+  },
+  "warnings": []
+}

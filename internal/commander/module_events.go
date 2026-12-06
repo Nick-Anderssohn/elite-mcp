@@ -18,7 +18,9 @@ type (
 	// type.
 	EngineerID = gamedata.EngineerID
 	// BlueprintID is the game's id of an engineering blueprint at one grade.
-	BlueprintID uint64
+	// It is gamedata's type, so that the id the journal gives and the
+	// blueprints table's id are one type.
+	BlueprintID = gamedata.BlueprintID
 )
 
 // EmptyItem is the item a ModuleSwap line names for an empty slot.

@@ -70,6 +70,34 @@ func TestLoginArrivesInParts(t *testing.T) {
 			t.Errorf("arriving %v, game %v; a closed game has no login arriving", v.LoginArriving, v.Game)
 		}
 	})
+	t.Run("cut_off_then_the_game_restarted", func(t *testing.T) {
+		// The game stopped after LoadGame, with no Shutdown, and the new
+		// game waits at the menu: its file holds only a header. Seen live,
+		// the Tracker first reads the cut-off file as the newest one.
+		for _, live := range []bool{false, true} {
+			t.Run(map[bool]string{false: "walked_back", true: "seen_live"}[live], func(t *testing.T) {
+				src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), file(1, lines[0], lines[1]))
+				tr := track(src)
+				if live {
+					if v := status(t, tr); !v.LoginArriving {
+						t.Fatal("the login was not arriving before the restart")
+					}
+				}
+				src.files = append(src.files, file(2))
+				v := status(t, tr)
+				if v.LoginArriving || v.Game != GameIsStarting {
+					t.Errorf("arriving %v, game %v; want no login arriving, starting", v.LoginArriving, v.Game)
+				}
+				if slices.ContainsFunc(v.Warnings, func(w Warning) bool { return w.Kind == WarnLoginArriving }) {
+					t.Errorf("warnings %+v: a login cut off is not arriving", v.Warnings)
+				}
+				if v.Credits.Amount != 2000 || v.Ship.ID != Some(ShipID(2)) || v.Place.System != "Sol" {
+					t.Errorf("credits %d, ship %d, in %q; want the cut-off login's 2000 and ship 2, still in Sol",
+						v.Credits.Amount, v.Ship.ID.Value, v.Place.System)
+				}
+			})
+		}
+	})
 	t.Run("one_line_at_a_time", func(t *testing.T) {
 		newest := file(1)
 		src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), newest)

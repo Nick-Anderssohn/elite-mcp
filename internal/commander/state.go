@@ -26,6 +26,10 @@ import (
 //     at a login, so a login still arriving serves the earlier values of the
 //     parts that have not come yet. A partial block after a death is the
 //     same.
+//   - A login arrives from its Login until the LoginListsArrived of the
+//     same block. A GameClosed ends it, and so does the start of a file
+//     that is not a continued part: a login block never spans two files,
+//     so one cut off by a crash never ends.
 //   - State is kept by account id, and an event belongs to the commander of
 //     the latest Login before it, across files. Only the current
 //     commander's state is read: the commander of the latest Login. The
@@ -156,6 +160,11 @@ func (s *State) ApplyBatch(b Batch) {
 		return
 	}
 	if k := keyOf(b.File); !s.file.started || k != s.file.key {
+		if b.File.Part <= 1 && s.current != nil {
+			// A login block never spans two files, so one still arriving
+			// when a new game's file starts was cut off and never ends.
+			s.current.arriving = false
+		}
 		s.file = fileFacts{started: true, key: k, part: b.File.Part}
 	}
 	s.dropped += b.Dropped
@@ -426,7 +435,8 @@ func (s *State) Commander() (name string, ok bool) {
 }
 
 // LoginArriving says whether the current commander's login is still
-// arriving: from its Login until the LoginListsArrived of the same block.
+// arriving: from its Login until the LoginListsArrived of the same block,
+// a GameClosed, or the start of a file that is not a continued part.
 func (s *State) LoginArriving() bool {
 	return s.current != nil && s.current.arriving
 }

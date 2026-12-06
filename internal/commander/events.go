@@ -223,3 +223,32 @@ type GameClosed struct{ Stamp }
 // LoginListsArrived is a Missions line, written at login. Only its time is
 // kept; the lists are read by a later cycle.
 type LoginListsArrived struct{ Stamp }
+
+// ShipSeen is a Loadout line: the ship the player is in, as the game
+// describes it at login, on boarding and after a change in the outfitting.
+// The line never gives the type's display name.
+type ShipSeen struct {
+	Stamp
+	TypeCode  string      // Ship: the game's code of the ship's type, in lower case
+	ShipID    ShipID      // ShipID
+	ShipName  Opt[string] // ShipName: the name the player gave the ship
+	ShipIdent Opt[string] // ShipIdent: the ident the player gave the ship
+}
+
+// ShipSwitched is a ShipyardSwap or a ShipyardNew line: the player took
+// another ship out of a shipyard, or bought a new one, and now flies it.
+type ShipSwitched struct {
+	Stamp
+	TypeCode string      // ShipType: the game's code of the ship's type
+	TypeName Opt[string] // ShipType_Localised: the type's display name, left out when it equals the code
+	ShipID   ShipID      // ShipID of a swap, NewShipID of a new ship
+}
+
+// ShipRenamed is a SetUserShipName line: the player named a ship, or gave
+// it an ident.
+type ShipRenamed struct {
+	Stamp
+	ShipID    ShipID      // ShipID
+	ShipName  Opt[string] // UserShipName
+	ShipIdent Opt[string] // UserShipId
+}

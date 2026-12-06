@@ -45,6 +45,10 @@ var decoders = map[string]decoder{
 	"Resurrect":        timeOnly(func(s commander.Stamp) commander.Event { return commander.Resurrected{Stamp: s} }),
 	"Shutdown":         timeOnly(func(s commander.Stamp) commander.Event { return commander.GameClosed{Stamp: s} }),
 	"Missions":         timeOnly(func(s commander.Stamp) commander.Event { return commander.LoginListsArrived{Stamp: s} }),
+	"Loadout":          decodeLoadout,
+	"ShipyardSwap":     decodeShipyardSwap,
+	"ShipyardNew":      decodeShipyardNew,
+	"SetUserShipName":  decodeSetUserShipName,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

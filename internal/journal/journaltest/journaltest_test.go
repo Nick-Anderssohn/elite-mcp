@@ -139,6 +139,10 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 			"CarrierJump": CarrierJump{Docked: true, StationName: "Made Up", MarketID: 12}.Line(),
 			"Embark":      Embark{OnStation: true, SRV: true, StationName: "Made Up"}.Line(),
 			"Status":      Status{Balance: 5, LegalState: "Wanted"}.Line(),
+			"Loadout":     Loadout{Ship: "asp", ShipID: 9, ShipName: "Made Up Two", ShipIdent: "TP-02"}.Line(),
+			"Swap":        ShipyardSwap{ShipType: "asp", ShipTypeLocalised: "Asp Explorer", ShipID: 9}.Line(),
+			"New":         ShipyardNew{ShipType: "asp", ShipTypeLocalised: "Asp Explorer", NewShipID: 9}.Line(),
+			"Rename":      SetUserShipName{Ship: "asp", ShipID: 9, UserShipName: "Made Up Two", UserShipID: "TP-02"}.Line(),
 		} {
 			for _, want := range map[string][]string{
 				"LoadGame":    {`"Credits":5`, `"Loan":7`, `"ShipID":9`, `"StartLanded":true`},
@@ -146,6 +150,10 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 				"CarrierJump": {`"Docked":true`, `"StationName":"Made Up"`, `"MarketID":12`, `"StationType":"FleetCarrier"`},
 				"Embark":      {`"OnStation":true`, `"SRV":true`, `"StationName":"Made Up"`},
 				"Status":      {`"Balance":5`, `"LegalState":"Wanted"`},
+				"Loadout":     {`"Ship":"asp"`, `"ShipID":9`, `"ShipName":"Made Up Two"`, `"ShipIdent":"TP-02"`},
+				"Swap":        {`"ShipType":"asp"`, `"ShipType_Localised":"Asp Explorer"`, `"ShipID":9`},
+				"New":         {`"ShipType":"asp"`, `"ShipType_Localised":"Asp Explorer"`, `"NewShipID":9`},
+				"Rename":      {`"Ship":"asp"`, `"ShipID":9`, `"UserShipName":"Made Up Two"`, `"UserShipId":"TP-02"`},
 			}[name] {
 				if !strings.Contains(line, want) {
 					t.Errorf("the %s line lacks %s: %s", name, want, line)

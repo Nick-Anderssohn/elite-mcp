@@ -1,0 +1,122 @@
+package journaltest
+
+import "time"
+
+// The builders of the lines that name the player's ship. Each follows the
+// rules of the builders in lines.go: the game's key names in the game's
+// order, a zero value means the made-up default, Omit leaves keys out, and
+// the Unread keys come last. Each also writes a few keys of the game's own
+// that the reader does not read.
+
+// Made-up defaults of the lines that name a ship.
+const (
+	// DefaultShipCode is the code of DefaultShip as a Loadout line and the
+	// shipyard lines write it: in lower case, where LoadGame writes it as
+	// the game spells it.
+	DefaultShipCode = "sidewinder"
+	// DefaultOtherShip, DefaultOtherShipLocalised and DefaultOtherShipID are
+	// the ship a shipyard line switches to by default: another ship than the
+	// one LoadGame names.
+	DefaultOtherShip          = "eagle"
+	DefaultOtherShipLocalised = "Eagle"
+	DefaultOtherShipID        = 2
+)
+
+// Loadout is the line the game writes with the ship the player is in: at
+// login, on boarding and after a change in the outfitting. The game never
+// writes the type's display name on it. It is written here with one module,
+// whose keys the reader does not read in this cycle.
+type Loadout struct {
+	At        time.Time
+	Ship      string // "" means DefaultShipCode
+	ShipID    uint64 // 0 means DefaultShipID
+	ShipName  string // "" means DefaultShipName
+	ShipIdent string // "" means DefaultShipIdent
+	Omit      []string
+}
+
+// Line returns the line.
+func (l Loadout) Line() string {
+	return build(l.At, "Loadout", l.Omit,
+		KeyValue{"Ship", or(l.Ship, DefaultShipCode)},
+		KeyValue{"ShipID", or(l.ShipID, DefaultShipID)},
+		KeyValue{"ShipName", or(l.ShipName, DefaultShipName)},
+		KeyValue{"ShipIdent", or(l.ShipIdent, DefaultShipIdent)},
+		KeyValue{"ModulesValue", 0},
+		KeyValue{"HullValue", 0},
+		KeyValue{"HullHealth", 1.0},
+		KeyValue{"UnladenMass", 26.5},
+		KeyValue{"CargoCapacity", 4},
+		KeyValue{"MaxJumpRange", 9.25},
+		KeyValue{"FuelCapacity", map[string]any{"Main": 2.0, "Reserve": 0.25}},
+		KeyValue{"Rebuy", 0},
+		KeyValue{"Modules", []any{map[string]any{
+			"Slot": "PowerPlant", "Item": "int_powerplant_size2_class1",
+			"On": true, "Priority": 1, "Health": 1.0,
+		}}},
+	)
+}
+
+// ShipyardSwap is the line the game writes when the player takes another
+// ship out of a shipyard. The game leaves ShipType_Localised out when the
+// display name equals the code: Omit it for that case.
+type ShipyardSwap struct {
+	At                time.Time
+	ShipType          string // "" means DefaultOtherShip
+	ShipTypeLocalised string // "" means DefaultOtherShipLocalised
+	ShipID            uint64 // 0 means DefaultOtherShipID
+	Omit              []string
+}
+
+// Line returns the line.
+func (s ShipyardSwap) Line() string {
+	return build(s.At, "ShipyardSwap", s.Omit,
+		KeyValue{"ShipType", or(s.ShipType, DefaultOtherShip)},
+		KeyValue{"ShipType_Localised", or(s.ShipTypeLocalised, DefaultOtherShipLocalised)},
+		KeyValue{"ShipID", or(s.ShipID, DefaultOtherShipID)},
+		KeyValue{"StoreOldShip", DefaultShip},
+		KeyValue{"StoreShipID", DefaultShipID},
+		KeyValue{"MarketID", DefaultMarketID},
+	)
+}
+
+// ShipyardNew is the line the game writes when the player buys a ship, which
+// becomes the ship flown. The game leaves ShipType_Localised out when the
+// display name equals the code: Omit it for that case.
+type ShipyardNew struct {
+	At                time.Time
+	ShipType          string // "" means DefaultOtherShip
+	ShipTypeLocalised string // "" means DefaultOtherShipLocalised
+	NewShipID         uint64 // 0 means DefaultOtherShipID
+	Omit              []string
+}
+
+// Line returns the line.
+func (n ShipyardNew) Line() string {
+	return build(n.At, "ShipyardNew", n.Omit,
+		KeyValue{"ShipType", or(n.ShipType, DefaultOtherShip)},
+		KeyValue{"ShipType_Localised", or(n.ShipTypeLocalised, DefaultOtherShipLocalised)},
+		KeyValue{"NewShipID", or(n.NewShipID, DefaultOtherShipID)},
+	)
+}
+
+// SetUserShipName is the line the game writes when the player names a ship
+// or gives it an ident.
+type SetUserShipName struct {
+	At           time.Time
+	Ship         string // "" means DefaultShipCode
+	ShipID       uint64 // 0 means DefaultShipID
+	UserShipName string // "" means DefaultShipName
+	UserShipID   string // "" means DefaultShipIdent
+	Omit         []string
+}
+
+// Line returns the line.
+func (s SetUserShipName) Line() string {
+	return build(s.At, "SetUserShipName", s.Omit,
+		KeyValue{"Ship", or(s.Ship, DefaultShipCode)},
+		KeyValue{"ShipID", or(s.ShipID, DefaultShipID)},
+		KeyValue{"UserShipName", or(s.UserShipName, DefaultShipName)},
+		KeyValue{"UserShipId", or(s.UserShipID, DefaultShipIdent)},
+	)
+}

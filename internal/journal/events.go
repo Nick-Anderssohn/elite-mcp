@@ -336,6 +336,87 @@ func decodeDisembark(line []byte) ([]commander.Event, bool) {
 	}}, true
 }
 
+// decodeLoadout decodes a Loadout line into a ShipSeen. Only the ship's
+// identity is read: its modules and figures are left for a later cycle.
+func decodeLoadout(line []byte) ([]commander.Event, bool) {
+	var raw struct {
+		stamped
+		Ship      field[string]           `json:"Ship"`
+		ShipID    field[commander.ShipID] `json:"ShipID"`
+		ShipName  field[string]           `json:"ShipName"`
+		ShipIdent field[string]           `json:"ShipIdent"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.Ship, raw.ShipID) {
+		return nil, false
+	}
+	return []commander.Event{commander.ShipSeen{
+		Stamp:     raw.stamp(),
+		TypeCode:  raw.Ship.Value,
+		ShipID:    raw.ShipID.Value,
+		ShipName:  raw.ShipName.opt(),
+		ShipIdent: raw.ShipIdent.opt(),
+	}}, true
+}
+
+// decodeShipyardSwap decodes a ShipyardSwap line into a ShipSwitched. The
+// ship put into storage is not read.
+func decodeShipyardSwap(line []byte) ([]commander.Event, bool) {
+	var raw struct {
+		stamped
+		ShipType          field[string]           `json:"ShipType"`
+		ShipTypeLocalised field[string]           `json:"ShipType_Localised"`
+		ShipID            field[commander.ShipID] `json:"ShipID"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.ShipType, raw.ShipID) {
+		return nil, false
+	}
+	return []commander.Event{commander.ShipSwitched{
+		Stamp:    raw.stamp(),
+		TypeCode: raw.ShipType.Value,
+		TypeName: raw.ShipTypeLocalised.opt(),
+		ShipID:   raw.ShipID.Value,
+	}}, true
+}
+
+// decodeShipyardNew decodes a ShipyardNew line into a ShipSwitched: a ship
+// just bought is the ship flown.
+func decodeShipyardNew(line []byte) ([]commander.Event, bool) {
+	var raw struct {
+		stamped
+		ShipType          field[string]           `json:"ShipType"`
+		ShipTypeLocalised field[string]           `json:"ShipType_Localised"`
+		NewShipID         field[commander.ShipID] `json:"NewShipID"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.ShipType, raw.NewShipID) {
+		return nil, false
+	}
+	return []commander.Event{commander.ShipSwitched{
+		Stamp:    raw.stamp(),
+		TypeCode: raw.ShipType.Value,
+		TypeName: raw.ShipTypeLocalised.opt(),
+		ShipID:   raw.NewShipID.Value,
+	}}, true
+}
+
+// decodeSetUserShipName decodes a SetUserShipName line into a ShipRenamed.
+func decodeSetUserShipName(line []byte) ([]commander.Event, bool) {
+	var raw struct {
+		stamped
+		ShipID       field[commander.ShipID] `json:"ShipID"`
+		UserShipName field[string]           `json:"UserShipName"`
+		UserShipID   field[string]           `json:"UserShipId"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.ShipID) {
+		return nil, false
+	}
+	return []commander.Event{commander.ShipRenamed{
+		Stamp:     raw.stamp(),
+		ShipID:    raw.ShipID.Value,
+		ShipName:  raw.UserShipName.opt(),
+		ShipIdent: raw.UserShipID.opt(),
+	}}, true
+}
+
 // timeOnly returns the decoder of a line whose event keeps only its time.
 // It reads the timestamp alone: nothing else of the line, KillerName of a
 // Died line among it, is decoded.

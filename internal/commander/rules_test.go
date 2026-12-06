@@ -2,6 +2,7 @@ package commander
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -222,6 +223,95 @@ func TestLegacyFileIsSkipped(t *testing.T) {
 	if isLegacy(Header{GameVersion: "3.8"}) {
 		t.Error("a header not read yet is Legacy")
 	}
+}
+
+// unreadableCount returns the count of the warning about files that could
+// not be read, and whether the warning was given.
+func unreadableCount(ws []Warning) (int, bool) {
+	for _, w := range ws {
+		if w.Kind == WarnFilesUnreadable {
+			return w.Count, true
+		}
+	}
+	return 0, false
+}
+
+func TestUnreadableFileIsWarned(t *testing.T) {
+	// files are, oldest first: a session aboard a ship in Sol; a file that
+	// cannot be read; a login on foot in Achenar, which names no ship;
+	// another file that cannot be read; a login not placed yet. Without
+	// the two unreadable files they are the same journals.
+	files := func(withUnreadable bool) []*fakeFile {
+		unreadable := func(days int) *fakeFile {
+			f := file(days, session(1440*days, other, otherFID, "Alioth", 9000)...)
+			f.unreadable = true
+			return f
+		}
+		fs := []*fakeFile{file(0, session(0, pilot, pilotFID, "Sol", 1000)...)}
+		if withUnreadable {
+			fs = append(fs, unreadable(1))
+		}
+		fs = append(fs, file(2, onFootLogin(2880, "Achenar")...))
+		if withUnreadable {
+			fs = append(fs, unreadable(3))
+		}
+		return append(fs, file(4, onFootLogin(5760, "Sol")[:2]...))
+	}
+
+	t.Run("counted_once_each_across_a_replay", func(t *testing.T) {
+		tr := track(source(files(true)...))
+		// The place is found in the file before the newer unreadable one.
+		if n, ok := unreadableCount(place(t, tr).Warnings); !ok || n != 1 {
+			t.Errorf("after the place: unreadable warning %v with count %d, want count 1", ok, n)
+		}
+		// The ship is found only past the older one: the walk goes deeper
+		// and the state is replayed.
+		v := status(t, tr)
+		if v.Counts.FilesWalked != 2 {
+			t.Errorf("the deeper walk read %d files, want the 2 older ones", v.Counts.FilesWalked)
+		}
+		if n, ok := unreadableCount(v.Warnings); !ok || n != 2 {
+			t.Errorf("after the replay: unreadable warning %v with count %d, want count 2", ok, n)
+		}
+		if n, _ := unreadableCount(status(t, tr).Warnings); n != 2 {
+			t.Errorf("asked again: unreadable count %d, want 2", n)
+		}
+	})
+	t.Run("changes_nothing_else", func(t *testing.T) {
+		with, without := status(t, track(source(files(true)...))), status(t, track(source(files(false)...)))
+		for _, v := range []*StatusView{&with, &without} {
+			v.Warnings = slices.DeleteFunc(v.Warnings, func(w Warning) bool { return w.Kind == WarnFilesUnreadable })
+			v.Counts = ReadCounts{}
+		}
+		if !reflect.DeepEqual(with, without) {
+			t.Errorf("an unreadable file changed the state:\nwith    %+v\nwithout %+v", with, without)
+		}
+		if with.Ship.ID != Some(ShipID(1)) || with.Commander != pilot {
+			t.Errorf("ship %+v, commander %q: want the first session's ship", with.Ship, with.Commander)
+		}
+	})
+	t.Run("cleared_when_the_file_reads", func(t *testing.T) {
+		f := FileRef{NameTime: t0, Part: 1}
+		g := FileRef{NameTime: at(60), Part: 1}
+		h := Header{Known: true, GameVersion: "4.4.2.1", Part: 1}
+		s := NewState()
+		s.ApplyBatch(Batch{File: f, Header: h, Unreadable: true})
+		if n, ok := unreadableCount(s.Warnings()); !ok || n != 1 {
+			t.Errorf("one unreadable file: warning %v with count %d, want count 1", ok, n)
+		}
+		s.ApplyBatch(Batch{File: g, Header: h, Unreadable: true})
+		if n, _ := unreadableCount(s.Warnings()); n != 2 {
+			t.Errorf("two unreadable files: count %d, want 2", n)
+		}
+		s.ApplyBatch(Batch{File: f, Header: h, Events: []Event{login(1, pilot, pilotFID)}})
+		if n, _ := unreadableCount(s.Warnings()); n != 1 {
+			t.Errorf("one of two read later: count %d, want 1", n)
+		}
+		s.ApplyBatch(Batch{File: g, Header: h})
+		if _, ok := unreadableCount(s.Warnings()); ok {
+			t.Errorf("warnings %+v: both files read later, want no unreadable warning", s.Warnings())
+		}
+	})
 }
 
 func TestGameState(t *testing.T) {

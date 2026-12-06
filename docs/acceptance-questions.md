@@ -76,3 +76,18 @@ System names are well-known public systems, used as examples. Every search and d
 | CS1 | Where am I right now, and am I docked? | Place, from journal events |
 | CS2 | How many credits do I have? | Credits, and how fresh they are |
 | CS3 | What ship am I flying? | The ship's identity, carried across an on-foot login |
+
+## `ship_loadout`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SL1 | What engineering does my frame shift drive have, and how far through its grade is it? | A module in full; a roll applied after the game's last loadout |
+| SL2 | Which of my modules are not engineered yet? | The engineering filter |
+| SL3 | How much power do my modules draw, against what my power plant gives? | Power draw and capacity |
+| SL4 | What is my ship's jump range? | The game's own figure, and how old it is |
+
+## `plotted_route`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| PR1 | How many jumps are left on my plotted route, and which stars on it can I scoop fuel from? | Jumps left from the current system; star classes |

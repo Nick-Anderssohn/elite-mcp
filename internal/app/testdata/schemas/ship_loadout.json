@@ -1,0 +1,391 @@
+{
+  "name": "ship_loadout",
+  "description": "Reports what is fitted to the ship the player flies in Elite Dangerous: each module by its English name, class and rating, with the game's code beside it, and its engineering: the engineer, the blueprint by the journal's own name, the grade and how far through it the module is, and the experimental effect; the ship's jump range, masses and capacities; and the power its modules draw against what its power plant gives. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ship's name and ident, which the player chose, so they leave the PC with the answer. The game writes no loadout after an engineering roll, and none while the outfitting screen stays open, so the server keeps the loadout itself: the game's last loadout, with every roll, purchase, sale, swap, store and retrieval since applied. What such a change does not say is listed in not_known, never guessed. max_jump_range_ly is the game's own MAX figure: the range with no cargo and fuel for one jump only. No laden range is worked out. When modules_changed_at is present, a module changed after the game last wrote the loadout, so the jump range, masses and capacities are the game's figures from before that change. power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which gives one for each module the right-hand modules panel lists and does not say which modules are switched on; power.draw_retracted_mw is the same sum without the weapon hardpoints. The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date; opening the panel makes the game write a new one if a figure changed. power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. Every module is listed by default, without its modified values. Name up to 10 modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, to list only those, with their modified values. engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"modules\": [\"frame shift drive\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "engineering": {
+        "default": "any",
+        "description": "Which modules to list: any; engineered, only those with a blueprint; or not_engineered, only those known to have none.",
+        "enum": [
+          "any",
+          "engineered",
+          "not_engineered"
+        ],
+        "type": "string"
+      },
+      "modules": {
+        "description": "Modules to list in full, with their modified values, each by its slot (FrameShiftDrive), its name (Frame Shift Drive) or its kind (pulse laser), matched loosely. A kind finds every module of it. Left out, every module is listed without modified values.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 10,
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "cargo_capacity_t": {
+        "description": "The ship's cargo capacity, in tonnes, as the game wrote it with the loadout.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "cosmetic_slots_left_out": {
+        "description": "How many cosmetic slots, such as paint jobs, decals and bobbleheads, the loadout holds and the answer does not list.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "fuel_capacity_t": {
+        "description": "The capacity of the ship's main fuel tank, in tonnes, as the game wrote it with the loadout.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "fuel_reserve_t": {
+        "description": "The capacity of the ship's reserve fuel tank, in tonnes, as the game wrote it with the loadout.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "loadout_as_of": {
+        "description": "When the game last wrote this ship's loadout, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "max_jump_range_ly": {
+        "description": "The game's MAX jump range, in light years: with no cargo and fuel for one jump only. As the game wrote it with the loadout.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "modules": {
+        "description": "The modules listed, one row each, in the order of the game's loadout. Empty when none passes the filter. Absent when the loadout is not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "blueprint": {
+              "description": "The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering.",
+              "type": "string"
+            },
+            "class": {
+              "description": "The module's class: the number of its size, such as 5 for a size 5 frame shift drive; 1 to 4 for a small to huge weapon, and 0 for a utility. Absent when its code does not tell it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "code": {
+              "description": "The game's code of the module, in lower case.",
+              "type": "string"
+            },
+            "engineer": {
+              "description": "The engineer who last worked on the module. Absent when it has no engineering.",
+              "type": "string"
+            },
+            "experimental_effect": {
+              "description": "The experimental effect on the module, by the name the journal gives it.",
+              "type": "string"
+            },
+            "experimental_effect_code": {
+              "description": "The game's code of the experimental effect.",
+              "type": "string"
+            },
+            "grade": {
+              "description": "The blueprint's grade, 1 to 5.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "grade_progress_percent": {
+              "description": "How far through its grade the module is, 0 to 100.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "modified_values": {
+              "description": "The values the engineering changes, for a module named in modules; empty for one with no engineering. Absent for every other module.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "description": "What is changed, as the game names it, such as Mass or FSDOptimalMass.",
+                    "type": "string"
+                  },
+                  "less_is_good": {
+                    "description": "True when a lower value is better.",
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "original_value": {
+                    "description": "The module's value without engineering.",
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  },
+                  "value": {
+                    "description": "The value with the engineering.",
+                    "type": [
+                      "null",
+                      "number"
+                    ]
+                  },
+                  "value_text": {
+                    "description": "The value as text, where the game gives it as text and not as a number.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "mount": {
+              "description": "How a weapon is mounted: fixed, gimballed or turreted. Absent for a module that has no mount.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The module's English name. Absent when the server's tables do not know its code, which is then the only name it has.",
+              "type": "string"
+            },
+            "on": {
+              "description": "Whether the module is switched on, as the game wrote it with the loadout.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "power_mw": {
+              "description": "What the module draws, in megawatts, from the game's ModulesInfo.json when it lists this module in this slot.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "priority": {
+              "description": "The module's power priority, as the journal gives it, counted from 0.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "rating": {
+              "description": "The module's rating letter. Absent when its code does not tell it, as for most weapons.",
+              "type": "string"
+            },
+            "slot": {
+              "description": "The slot, as the game names it, such as FrameShiftDrive or Slot03_Size4.",
+              "type": "string"
+            },
+            "slot_kind": {
+              "description": "The kind of slot: hardpoint, utility, core_internal, optional_internal, or other for a slot the server does not know.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "slot",
+            "slot_kind",
+            "code"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "modules_changed_at": {
+        "description": "When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed.",
+        "type": "string"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "power": {
+        "additionalProperties": false,
+        "description": "What the ship's modules draw and what its power plant gives. Absent when neither is known.",
+        "properties": {
+          "capacity_mw": {
+            "description": "What the power plant gives, in megawatts.",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "capacity_source": {
+            "description": "Where capacity_mw comes from: engineering, the power plant's own engineered figure; or table, the stock figure for its code.",
+            "type": "string"
+          },
+          "draw_as_of": {
+            "description": "When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed.",
+            "type": "string"
+          },
+          "draw_is_stale": {
+            "description": "True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. Opening the right-hand modules panel makes the game write it again if a figure changed.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "draw_mw": {
+            "description": "The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on.",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "draw_retracted_mw": {
+            "description": "draw_mw without the weapon hardpoints, in megawatts.",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "ship": {
+        "additionalProperties": false,
+        "description": "The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.",
+        "properties": {
+          "id": {
+            "description": "The game's id of the ship among the player's ships. Absent when not known.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "ident": {
+            "description": "The ident the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The name the player gave the ship; empty when it has none. Absent when not known.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "description": "The ship's type, by the name the journal gives it, or by its code when the journal gives none.",
+            "type": "string"
+          },
+          "type_code": {
+            "description": "The game's code of the ship's type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "type_code"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "unladen_mass_t": {
+        "description": "The ship's mass with no cargo and no fuel, in tonnes, as the game wrote it with the loadout.",
+        "type": [
+          "null",
+          "number"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

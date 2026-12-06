@@ -8,6 +8,7 @@
 // flag a test reports as skipped:
 //
 //	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplayLoadout$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 //
@@ -15,12 +16,17 @@
 // folder. TestLiveSymbols checks that every module code, stock power plant
 // and star class the real journals write is in gamedata's table for it; its
 // check is a function over a journal folder, with a Logic test of its own.
-// TestLiveVessels and TestLivePlace are live comparisons: each is a function
-// over a journal folder, which the flagged test hands the real
-// folder, and which a test named for it with Logic at the end hands folders
-// built by hand, one matching and one with each thing it looks at planted
-// wrong, without a flag. A comparison that looks at nothing cannot pass its
-// Logic test.
+// TestReplayLoadout is the loadout replay: it replays every journal file
+// through commander.State, one event at a time, and compares each loadout
+// line the game wrote with the loadout the State held for that ship just
+// before it, slot by slot, leaving out only what the State holds as not
+// known since a change, the cosmetic slots, and each ship's first line.
+// TestLiveVessels and TestLivePlace are live comparisons too. Each of the
+// three is a function over a journal folder, which the flagged test hands
+// the real folder, and which a test named for it with Logic at the end hands
+// folders built by hand, one matching and one with each thing it looks at
+// planted wrong, without a flag. A comparison that looks at nothing cannot
+// pass its Logic test.
 //
 // The journals are private. A test here prints counts and nothing else: no
 // name, no line and no value from a journal, in a log line or in a failure.

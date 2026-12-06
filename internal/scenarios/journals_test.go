@@ -36,6 +36,8 @@ var journalBuilders = map[string]func() storedFolder{
 	commanderFolder: buildCommanderFolder,
 	loadoutFolder:   buildLoadoutFolder,
 	routeFolder:     buildRouteFolder,
+	materialsFolder: buildMaterialsFolder,
+	cargoFolder:     buildCargoFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -252,6 +254,95 @@ func buildRouteFolder() storedFolder {
 			journaltest.NavRouteFile: stored(journaltest.NavRoute{At: at.Add(time.Minute), Route: route}.Content()),
 		},
 		askedAt: at.Add(6 * time.Minute),
+	}
+}
+
+// buildMaterialsFolder writes the folder of MA1 to MA3. The commander logs
+// in, and the login's list holds, among thirteen others, 100 Arsenic, 299
+// Iron, 7 Adaptive Encryptors Capture and 2 Datamined Wake Exceptions, the
+// list's only grade 5 encoded materials, and 4 Military Grade Alloys, a grade
+// 5 manufactured material. Then the player collects 3 Arsenic and 3 Iron: the
+// game logs the Iron in full, though only 1 more fits under its cap of 300.
+// No other material is at its cap.
+func buildMaterialsFolder() storedFolder {
+	at := time.Date(2026, 12, 5, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	list := journaltest.Materials{
+		At: at.Add(5 * time.Second),
+		Raw: []journaltest.Material{
+			m("iron", 299), m("arsenic", materialsArsenic-3), m("carbon", 50), m("nickel", 30),
+			m("chromium", 20), m("zinc", 12), m("vanadium", 8), m("tin", 4),
+		},
+		Manufactured: []journaltest.Material{
+			m("militarygradealloys", 4), m("chemicalprocessors", 12), m("heatconductionwiring", 25),
+			m("conductivecomponents", 6), m("focuscrystals", 3),
+		},
+		Encoded: []journaltest.Material{
+			m(materialsGrade5Encoded[0].(string), 7), m(materialsGrade5Encoded[1].(string), 2),
+			m("shieldsoakanalysis", 30), m("scrambledemissiondata", 15), m("encryptedfiles", 9), m("securityfirmware", 5),
+		},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		list.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.MaterialCollected{At: at.Add(5 * time.Minute), Category: "Raw", Name: "arsenic", Count: 3}.Line(),
+		journaltest.MaterialCollected{At: at.Add(6 * time.Minute), Category: "Raw", Name: "iron", Count: 3}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(10 * time.Minute),
+	}
+}
+
+// buildCargoFolder writes the folder of CG1 and CG2. The commander logs in
+// aboard a Type-6 Transporter of a made-up name and ident, docked, and the
+// login's cargo line lists 8 Gold. The ship's loadout gives a hold of
+// cargoCapacity tons. Later the player takes on 2 stolen Painite: the game
+// writes a cargo line without a list, and Cargo.json with both goods, at the
+// same time. Status.json, written after that, says Clean.
+func buildCargoFolder() storedFolder {
+	at := time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC)
+	loaded := at.Add(10 * time.Minute)
+	const (
+		shipID    = 12
+		shipName  = "Example Hauler"
+		shipIdent = "EX-04"
+	)
+	gold := journaltest.CargoItem{Name: "gold", Count: 8}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Cargo{At: at.Add(12 * time.Second), Inventory: []journaltest.CargoItem{gold}}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "type6", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			CargoCapacity: cargoCapacity,
+		}.Line(),
+		journaltest.Cargo{At: loaded, Count: 10, Omit: []string{"Inventory"}}.Line(),
+	)
+	hold := journaltest.Cargo{At: loaded, Inventory: []journaltest.CargoItem{
+		gold,
+		{Name: "painite", NameLocalised: "Painite", Count: 2, Stolen: 2},
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): file,
+			journaltest.CargoFile:   stored(hold.Content()),
+			journaltest.StatusFile:  lines(journaltest.Status{At: loaded.Add(time.Minute), LegalState: "Clean"}.Line()),
+		},
+		askedAt: loaded.Add(2 * time.Minute),
 	}
 }
 

@@ -54,6 +54,26 @@ func liveRouteAnswer() map[string]any {
 	return a
 }
 
+// liveMaterialsAnswer is an answer of materials as a real folder could give
+// it: one row, the encoded grade 5 material at its cap.
+func liveMaterialsAnswer() map[string]any {
+	a := liveAnswer()
+	a["materials"] = []any{map[string]any{
+		"symbol": "dataminedwake", "category": "encoded", "grade": 5.0, "count": 100.0, "cap": 100.0, "room": 0.0, "at_cap": true,
+	}}
+	a["list_as_of"], a["changes_since_list"], a["total_kinds"] = "2026-12-02T09:00:05Z", 2.0, 1.0
+	return a
+}
+
+// liveCargoAnswer is an answer of ship_cargo as a real folder could give
+// it, with every part known.
+func liveCargoAnswer() map[string]any {
+	a := liveAnswer()
+	a["cargo_source"], a["used_t"], a["capacity_t"], a["room_t"], a["stolen_total"] = "journal", 10.0, 64.0, 54.0, 2.0
+	a["items"] = []any{map[string]any{"name": "gold", "code": "gold", "count": 10.0, "stolen_count": 2.0, "for_a_mission": false}}
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -75,6 +95,9 @@ func TestLiveChecks(t *testing.T) {
 		return out
 	}
 	fsd := map[string]any{"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "grade": 5.0, "grade_progress_percent": 20.0}
+	material := func(change map[string]any) map[string]any {
+		return row(liveMaterialsAnswer()["materials"].([]any)[0].(map[string]any), change)
+	}
 	cases := []struct {
 		id     string
 		name   string
@@ -128,6 +151,43 @@ func TestLiveChecks(t *testing.T) {
 		{"PR1", "stop_without_a_class", map[string]any{"stops": []any{map[string]any{"system": "Red Example", "star_class": ""}}}, "stops[].star_class"},
 		{"PR1", "stops_not_a_list", map[string]any{"stops": "Red Example"}, "stops"},
 
+		{"MA1", "right", nil, ""},
+		{"MA1", "materials_not_known", map[string]any{"materials": []any{}, "not_known": notKnown("materials")}, ""},
+		{"MA1", "materials_not_a_list", map[string]any{"materials": "arsenic"}, "materials"},
+		{"MA1", "no_row", map[string]any{"materials": []any{}}, "materials"},
+		{"MA1", "two_rows", map[string]any{"materials": []any{material(nil), material(nil)}}, "materials"},
+		{"MA1", "count_below_zero", map[string]any{"materials": []any{material(map[string]any{"count": -1.0, "room": 101.0})}}, "materials[].count"},
+		{"MA1", "count_above_cap", map[string]any{"materials": []any{material(map[string]any{"count": 101.0, "room": -1.0})}}, "materials[].count"},
+		{"MA1", "room_not_cap_less_count", map[string]any{"materials": []any{material(map[string]any{"count": 90.0})}}, "materials[].room"},
+		{"MA1", "no_cap", map[string]any{"materials": []any{material(map[string]any{"cap": nil, "room": nil, "at_cap": nil})}}, ""},
+		{"MA1", "room_without_cap", map[string]any{"materials": []any{material(map[string]any{"cap": nil})}}, "materials[].room"},
+
+		{"MA2", "right", nil, ""},
+		{"MA2", "none_at_cap", map[string]any{"materials": []any{}}, ""},
+		{"MA2", "not_at_cap", map[string]any{"materials": []any{material(map[string]any{"at_cap": false})}}, "materials[].at_cap"},
+		{"MA2", "room_left", map[string]any{"materials": []any{material(map[string]any{"count": 90.0, "room": 10.0})}}, "materials[].room"},
+
+		{"MA3", "right", nil, ""},
+		{"MA3", "raw_row", map[string]any{"materials": []any{material(map[string]any{"category": "raw"})}}, "materials[].category"},
+		{"MA3", "grade_4_row", map[string]any{"materials": []any{material(map[string]any{"grade": 4.0})}}, "materials[].grade"},
+		{"MA3", "materials_not_listed", map[string]any{"materials": nil}, "materials"},
+
+		{"CG1", "right", nil, ""},
+		{"CG1", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "cargo_source": nil, "not_known": notKnown("cargo")}, ""},
+		{"CG1", "capacity_not_known", map[string]any{"capacity_t": nil, "room_t": nil, "not_known": notKnown("capacity_t")}, ""},
+		{"CG1", "cargo_not_listed", map[string]any{"items": nil}, "items"},
+		{"CG1", "used_below_zero", map[string]any{"used_t": -1.0, "room_t": nil}, "used_t"},
+		{"CG1", "room_not_capacity_less_used", map[string]any{"room_t": 50.0}, "room_t"},
+		{"CG1", "room_without_capacity", map[string]any{"capacity_t": nil}, "room_t"},
+		{"CG1", "other_source", map[string]any{"cargo_source": "srv"}, "cargo_source"},
+
+		{"CG2", "right", nil, ""},
+		{"CG2", "legal_state_not_known", map[string]any{"legal_state": nil, "not_known": notKnown("legal_state")}, ""},
+		{"CG2", "legal_state_not_listed", map[string]any{"legal_state": nil}, "legal_state"},
+		{"CG2", "stolen_below_zero", map[string]any{"stolen_total": -1.0}, "stolen_total"},
+		{"CG2", "stolen_above_used", map[string]any{"stolen_total": 11.0}, "stolen_total"},
+		{"CG2", "stolen_left_out", map[string]any{"stolen_total": nil}, "stolen_total"},
+
 		{"CS1", "right", nil, ""},
 		{"CS1", "starting", map[string]any{"game_state": "starting"}, ""},
 		{"CS1", "no_line_read", map[string]any{"as_of": nil, "age_seconds": nil}, ""},
@@ -164,6 +224,10 @@ func TestLiveChecks(t *testing.T) {
 				base = liveLoadoutAnswer()
 			case "PR1":
 				base = liveRouteAnswer()
+			case "MA1", "MA2", "MA3":
+				base = liveMaterialsAnswer()
+			case "CG1", "CG2":
+				base = liveCargoAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

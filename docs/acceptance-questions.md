@@ -91,3 +91,18 @@ System names are well-known public systems, used as examples. Every search and d
 | Id | Question | What it exercises |
 |---|---|---|
 | PR1 | How many jumps are left on my plotted route, and which stars on it can I scoop fuel from? | Jumps left from the current system; star classes |
+
+## `materials`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MA1 | How much Arsenic do I have, and how much more can I hold? | A named material; count, cap and room |
+| MA2 | Which of my materials are at their cap? | The clamp; the cap filter |
+| MA3 | Which grade 5 encoded materials do I have? | Category and grade together |
+
+## `ship_cargo`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
+| CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |

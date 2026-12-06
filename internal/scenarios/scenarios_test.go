@@ -239,12 +239,71 @@ func TestChecks(t *testing.T) {
 		"stops": []any{stop("Red Example", true), stop("Neutron Example", false), stop("Dwarf Example", false)},
 	}
 
+	// The answers from the stored journal folder materials, as MA1 to MA3 ask
+	// it, and from the folder cargo, as CG1 and CG2 do.
+	material := func(symbol string, category string, grade, count, limit float64) map[string]any {
+		return map[string]any{
+			"symbol": symbol, "category": category, "grade": grade, "count": count,
+			"cap": limit, "room": limit - count, "at_cap": count == limit, "tradeable": true,
+		}
+	}
+	materials := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"materials": result(rows...)["stations"], "total_kinds": float64(len(rows))}
+	}
+	arsenic := material("arsenic", "raw", 2, 103, 250)
+	iron := material("iron", "raw", 1, 300, 300)
+	encryptors := material("adaptiveencryptors", "encoded", 5, 7, 100)
+	wake := material("dataminedwake", "encoded", 5, 2, 100)
+	item := func(code string, count, stolen float64) map[string]any {
+		return map[string]any{"name": code, "code": code, "count": count, "stolen_count": stolen, "for_a_mission": false}
+	}
+	gold, painite := item("gold", 8, 0), item("painite", 2, 2)
+	cargo := map[string]any{
+		"cargo_source": "cargo_file", "used_t": 10.0, "capacity_t": 64.0, "room_t": 54.0,
+		"items": []any{gold, painite}, "stolen_total": 2.0, "legal_state": "Clean",
+	}
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"MA1", "right", materials(arsenic), true},
+		{"MA1", "collection_lost", materials(row(arsenic, map[string]any{"count": 100.0, "room": 150.0})), false},
+		{"MA1", "cap_of_grade_1", materials(row(arsenic, map[string]any{"cap": 300.0, "room": 197.0})), false},
+		{"MA1", "no_cap", materials(row(arsenic, map[string]any{"cap": nil, "room": nil, "at_cap": nil})), false},
+		{"MA1", "at_cap", materials(row(arsenic, map[string]any{"at_cap": true})), false},
+		{"MA1", "other_material", materials(row(arsenic, map[string]any{"symbol": "iron"})), false},
+		{"MA1", "two_rows", materials(arsenic, iron), false},
+		{"MA1", "no_rows", materials(), false},
+
+		{"MA2", "right", materials(iron), true},
+		{"MA2", "not_clamped", materials(row(iron, map[string]any{"count": 302.0, "room": -2.0})), false},
+		{"MA2", "room_left", materials(row(iron, map[string]any{"room": 1.0})), false},
+		{"MA2", "another_row", materials(iron, arsenic), false},
+		{"MA2", "no_rows", materials(), false},
+
+		{"MA3", "right", materials(encryptors, wake), true},
+		{"MA3", "other_order", materials(wake, encryptors), false},
+		{"MA3", "manufactured_too", materials(material("militarygradealloys", "manufactured", 5, 4, 100), encryptors, wake), false},
+		{"MA3", "other_count", materials(encryptors, row(wake, map[string]any{"count": 3.0})), false},
+		{"MA3", "one_missing", materials(encryptors), false},
+
+		{"CG1", "right", cargo, true},
+		{"CG1", "from_the_line", row(cargo, map[string]any{"cargo_source": "journal"}), false},
+		{"CG1", "other_capacity", row(cargo, map[string]any{"capacity_t": 8.0, "room_t": nil}), false},
+		{"CG1", "other_room", row(cargo, map[string]any{"room_t": 56.0}), false},
+		{"CG1", "gold_only", row(cargo, map[string]any{"items": []any{gold}, "used_t": 8.0}), false},
+		{"CG1", "smallest_first", row(cargo, map[string]any{"items": []any{painite, gold}}), false},
+		{"CG1", "no_items", row(cargo, map[string]any{"items": nil}), false},
+
+		{"CG2", "right", cargo, true},
+		{"CG2", "nothing_stolen", row(cargo, map[string]any{"stolen_total": 0.0}), false},
+		{"CG2", "gold_stolen", row(cargo, map[string]any{"items": []any{item("gold", 8, 8), painite}}), false},
+		{"CG2", "wanted", row(cargo, map[string]any{"legal_state": "Wanted"}), false},
+		{"CG2", "no_legal_state", row(cargo, map[string]any{"legal_state": nil}), false},
+
 		{"SL1", "right", sl1, true},
 		{"SL1", "grade_4", map[string]any{"modules": []any{row(drive, map[string]any{"grade": 4.0})}}, false},
 		{"SL1", "progress_as_a_fraction", map[string]any{"modules": []any{row(drive, map[string]any{"grade_progress_percent": 0.2})}}, false},

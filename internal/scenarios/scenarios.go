@@ -23,12 +23,14 @@ import (
 
 // The properties of an answer that hold its rows.
 const (
-	stationRows = "stations"
-	bodyRows    = "bodies"
-	systemRows  = "systems"
-	starRows    = "stars"
-	moduleRows  = "modules"
-	stopRows    = "stops"
+	stationRows  = "stations"
+	bodyRows     = "bodies"
+	systemRows   = "systems"
+	starRows     = "stars"
+	moduleRows   = "modules"
+	stopRows     = "stops"
+	materialRows = "materials"
+	cargoRows    = "items"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -42,6 +44,8 @@ var rowsKeys = map[string]string{
 	"find_stars":             starRows,
 	"ship_loadout":           moduleRows,
 	"plotted_route":          stopRows,
+	"materials":              materialRows,
+	"ship_cargo":             cargoRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -682,6 +686,120 @@ func All() []Scenario {
 				routeIsSound,
 			),
 		},
+		{
+			ID:       "MA1",
+			Question: "How much Arsenic do I have, and how much more can I hold?",
+			Tool:     "materials",
+			Args:     map[string]any{"names": []string{"Arsenic"}},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The login's list holds 100 and a collection adds 3; Arsenic is
+			// of grade 2, whose cap is 250.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", "arsenic"),
+				eachRowOf(materialRows, anyOrder,
+					fieldIs("count", float64(materialsArsenic)),
+					fieldIs("cap", 250.0),
+					fieldIs("room", 250.0-materialsArsenic),
+					fieldIs("at_cap", false),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(materialRows, "materials", isList),
+				rowCountUnlessListed(materialRows, "materials", 1),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "MA2",
+			Question: "Which of my materials are at their cap?",
+			Tool:     "materials",
+			Args:     map[string]any{"at_cap_only": true},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The clamp: 299 Iron and 3 collected is 300, the cap of a grade 1
+			// material, not 302.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", "iron"),
+				eachRowOf(materialRows, anyOrder,
+					fieldIs("count", 300.0),
+					fieldIs("room", 0.0),
+					fieldIs("at_cap", true),
+				),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(materialRows, "materials", isList),
+				rowsFieldIs(materialRows, "at_cap", true),
+				rowsFieldIs(materialRows, "room", 0.0),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "MA3",
+			Question: "Which grade 5 encoded materials do I have?",
+			Tool:     "materials",
+			Args:     map[string]any{"category": "encoded", "grade": 5},
+			Journals: materialsFolder,
+			WantRows: true,
+			// The two grade 5 encoded materials of the list, by name; the
+			// grade 5 manufactured one is left out.
+			Check: all(
+				rowFieldsAre(materialRows, "symbol", materialsGrade5Encoded...),
+				rowFieldsAre(materialRows, "count", 7.0, 2.0),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(materialRows, "materials", isList),
+				rowsFieldIs(materialRows, "category", "encoded"),
+				rowsFieldIs(materialRows, "grade", 5.0),
+				materialRowsAreSound,
+			),
+		},
+		{
+			ID:       "CG1",
+			Question: "What is in my cargo hold, and how much room is left?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: cargoFolder,
+			WantRows: true,
+			// Cargo.json is newer than the login's cargo line, so it is the
+			// cargo; the capacity is the loadout's.
+			Check: all(
+				resultIs("cargo_source", "cargo_file"),
+				resultIs("used_t", 10.0),
+				resultIs("capacity_t", float64(cargoCapacity)),
+				resultIs("room_t", float64(cargoCapacity)-10),
+				rowFieldsAre(cargoRows, "code", "gold", "painite"),
+				rowFieldsAre(cargoRows, "count", 8.0, 2.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(cargoRows, "cargo", isList),
+				cargoIsSound,
+			),
+		},
+		{
+			ID:       "CG2",
+			Question: "Is any of my cargo stolen, and am I wanted?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: cargoFolder,
+			WantRows: true,
+			// The painite is stolen; Status.json, written after the login,
+			// says Clean.
+			Check: all(
+				resultIs("stolen_total", 2.0),
+				rowFieldsAre(cargoRows, "stolen_count", 0.0, 2.0),
+				resultIs("legal_state", "Clean"),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(cargoRows, "cargo", isList),
+				stolenIsSound,
+				knownOrListed("legal_state", "legal_state", nonEmptyText),
+			),
+		},
 	}
 }
 
@@ -722,6 +840,23 @@ var loadoutPlainSlots = []any{"PowerPlant", "LifeSupport", "FuelTank"}
 const routeFolder = "route"
 
 var routeStopsAhead = []any{"Red Example", "Neutron Example", "Dwarf Example"}
+
+// The stored journal folder of MA1 to MA3, and the made-up count its checks
+// assert: the Arsenic the player holds after the collection.
+const (
+	materialsFolder  = "materials"
+	materialsArsenic = 103
+)
+
+// materialsGrade5Encoded are the symbols of the folder's two grade 5 encoded
+// materials, in the order of their names.
+var materialsGrade5Encoded = []any{"adaptiveencryptors", "dataminedwake"}
+
+// The stored journal folder of CG1 and CG2, and the size of its ship's hold.
+const (
+	cargoFolder   = "cargo"
+	cargoCapacity = 64
+)
 
 // recorded holds one replay set per scenario that has one, testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,

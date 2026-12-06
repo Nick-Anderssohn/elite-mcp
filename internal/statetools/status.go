@@ -77,10 +77,7 @@ var (
 		how:      "The game writes it at each login aboard a ship, and when the player boards or changes ship.",
 		arriving: "The game writes it as the login loads; ask again in a moment.",
 	}
-	shipNamePart  = part{name: "ship.name", how: shipLoadoutHow}
-	shipIdentPart = part{name: "ship.ident", how: shipLoadoutHow}
-	shipIDPart    = part{name: "ship.id", how: shipLoadoutHow}
-	creditsPart   = part{
+	creditsPart = part{
 		name:     "credits",
 		how:      "The game writes them at each login.",
 		arriving: "The game writes them as the login loads; ask again in a moment.",
@@ -180,9 +177,18 @@ func commanderReason(v commander.StatusView) commander.Known {
 	return commander.NotInJournals
 }
 
-// shipOut maps a known ship to its part of the answer, and lists the parts
-// of it the journal has not given.
+// shipOut maps a known ship to its part of the answer, the property ship,
+// and lists the parts of it the journal has not given.
 func shipOut(sh commander.ShipIdentity) (shipOutput, []notKnown) {
+	return shipOutAs("ship", sh)
+}
+
+// shipOutAs maps a known ship to the property prop of the answer, and lists
+// the parts of it the journal has not given, each named under prop.
+func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) {
+	gap := func(field string) notKnown {
+		return part{name: prop + "." + field, how: shipLoadoutHow}.missing(commander.NotWrittenYet)
+	}
 	out := shipOutput{Type: sh.TypeName, TypeCode: sh.TypeCode}
 	if out.Type == "" {
 		out.Type = sh.TypeCode
@@ -192,19 +198,19 @@ func shipOut(sh commander.ShipIdentity) (shipOutput, []notKnown) {
 		name := sh.Name.Value
 		out.Name = &name
 	} else {
-		gaps = append(gaps, shipNamePart.missing(commander.NotWrittenYet))
+		gaps = append(gaps, gap("name"))
 	}
 	if sh.Ident.Given {
 		ident := sh.Ident.Value
 		out.Ident = &ident
 	} else {
-		gaps = append(gaps, shipIdentPart.missing(commander.NotWrittenYet))
+		gaps = append(gaps, gap("ident"))
 	}
 	if sh.ID.Given {
 		id := uint64(sh.ID.Value)
 		out.ID = &id
 	} else {
-		gaps = append(gaps, shipIDPart.missing(commander.NotWrittenYet))
+		gaps = append(gaps, gap("id"))
 	}
 	return out, gaps
 }

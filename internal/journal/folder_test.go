@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -140,6 +141,9 @@ func TestNeverWritesToTheFolder(t *testing.T) {
 		t.Fatalf("read %d files, want 3", len(bs))
 	}
 	newer(t, r)
+	if s, err := r.Status(t.Context()); err != nil || s.State != commander.SidePresent {
+		t.Fatalf("Status = %+v, %v; want present", s, err)
+	}
 
 	after := snapshot(t, f.Dir())
 	if len(after) != len(before) {
@@ -215,5 +219,15 @@ func TestNoHandleOutlivesARead(t *testing.T) {
 		if err := os.Remove(f.Path(name)); err != nil {
 			t.Errorf("removing a file after Older: %v", err)
 		}
+	}
+
+	// A side file, read whole and after a retry.
+	f.EmptySide(journaltest.StatusFile)
+	w := &waits{on: func(int) { f.WriteSide(journaltest.StatusFile, journaltest.StatusClosed(time.Time{})) }}
+	if s, err := sideReader(f, w).Status(t.Context()); err != nil || s.State != commander.SidePresent {
+		t.Fatalf("Status = %+v, %v; want present", s, err)
+	}
+	if err := os.Remove(f.Path(journaltest.StatusFile)); err != nil {
+		t.Errorf("removing the side file after Status: %v", err)
 	}
 }

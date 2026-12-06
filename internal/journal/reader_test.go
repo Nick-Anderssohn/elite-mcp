@@ -39,6 +39,26 @@ func TestReadsWhileTheFileIsHeldOpen(t *testing.T) {
 			t.Errorf("second batch of the file does not carry its header")
 		}
 	})
+
+	t.Run("side_file", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.StatusFile, journaltest.Status{At: clock(2026, 12, 1, 18, 0), Balance: 1234}.Line())
+		release := f.HoldOpen(journaltest.StatusFile)
+		r := open(f)
+
+		s, err := r.Status(t.Context())
+		if err != nil || s.State != commander.SidePresent || s.Value.Balance != 1234 {
+			t.Fatalf("Status of a held file = %+v, %v; want present with balance 1234", s, err)
+		}
+
+		// Rewritten in place while the writer still holds it.
+		f.WriteSide(journaltest.StatusFile, journaltest.StatusClosed(clock(2026, 12, 1, 18, 5)))
+		s, err = r.Status(t.Context())
+		if err != nil || s.State != commander.SidePresent || s.At != clock(2026, 12, 1, 18, 5) || s.Value.HasBalance {
+			t.Errorf("Status of the rewritten held file = %+v, %v; want the closed file", s, err)
+		}
+		release()
+	})
 }
 
 // TestSplitLineIsHandedOverOnce checks that a line that reaches the file in

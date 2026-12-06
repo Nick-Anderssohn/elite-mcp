@@ -24,6 +24,11 @@
 //     first, and every other line is skipped without being parsed. A line
 //     that does not parse, and a file that does not open, are counted and
 //     skipped; the line's content is never kept, logged or put in an error.
+//   - Every side file is read by one routine: open, read whole, close at
+//     once. An absent file is normal; an empty or unparsable one is read
+//     again after a short wait, a few times, and is then "not ready", which
+//     is not an error. Every wait goes through Options.Wait and ends when
+//     the context ends.
 package journal
 
 import (
@@ -67,6 +72,9 @@ type fileState struct {
 	header    commander.Header // the file's first line, once read
 	firstRead bool             // the file's first line has been looked at
 }
+
+// A Reader is what commander reads the game's files through.
+var _ commander.Source = (*Reader)(nil)
 
 // New returns a Reader of the folder opts names. It touches no file.
 func New(opts Options) *Reader {

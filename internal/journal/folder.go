@@ -23,23 +23,35 @@ func noDefaultDir() (string, error) {
 	return "", &commander.FolderError{Problem: commander.FolderNotGiven}
 }
 
-// folder returns the journal folder and its journal files, oldest first, or
-// the folder's problem as a *commander.FolderError.
-func (r *Reader) folder() (dir string, files []listed, err error) {
-	dir = r.dir
+// where returns the journal folder once it has checked that it is one: the
+// folder Options named, or the default folder. Its error is a
+// *commander.FolderError. It does not list the folder: a side file needs
+// only the folder, and folder lists it for the journal files.
+func (r *Reader) where() (string, error) {
+	dir := r.dir
 	if dir == "" {
+		var err error
 		if dir, err = r.defaultDir(); err != nil {
-			return "", nil, err
+			return "", err
 		}
 	}
 	info, err := os.Stat(dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "", nil, &commander.FolderError{Problem: commander.FolderMissing, Path: dir, Cause: err}
+		return "", &commander.FolderError{Problem: commander.FolderMissing, Path: dir, Cause: err}
 	case err != nil:
-		return "", nil, &commander.FolderError{Problem: commander.FolderUnreadable, Path: dir, Cause: err}
+		return "", &commander.FolderError{Problem: commander.FolderUnreadable, Path: dir, Cause: err}
 	case !info.IsDir():
-		return "", nil, &commander.FolderError{Problem: commander.FolderNotAFolder, Path: dir}
+		return "", &commander.FolderError{Problem: commander.FolderNotAFolder, Path: dir}
+	}
+	return dir, nil
+}
+
+// folder returns the journal folder and its journal files, oldest first, or
+// the folder's problem as a *commander.FolderError.
+func (r *Reader) folder() (dir string, files []listed, err error) {
+	if dir, err = r.where(); err != nil {
+		return "", nil, err
 	}
 	entries, err := r.list(dir)
 	if err != nil {

@@ -3,6 +3,7 @@ package statetools
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -180,6 +181,115 @@ func TestEngineeringPlanErrorWording(t *testing.T) {
 		other := errors.New("something else")
 		if err := planErrorText(other, nil); err != other {
 			t.Errorf("planErrorText(%v) = %v, want it unchanged, for toolkit to log", other, err)
+		}
+	})
+}
+
+// TestPlanWarningsWordEachRowInDoubt checks the warning of each kind of row
+// in doubt a plan can use: each names the row, says which table marks it and
+// gives the table's reason; and a row whose key cannot be read back, or of a
+// kind not worded, gets the plain sentence. The rows of a blueprint, an
+// effect, an engineer and an engineer's offer come from engineering.Plan, so
+// a change to how engineering keys them is caught here; no engineer works on
+// the only module whose recipes use a material in doubt, so that row is built
+// as engineering builds it.
+func TestPlanWarningsWordEachRowInDoubt(t *testing.T) {
+	type found struct {
+		doubt engineering.Doubt
+		entry engineering.Entry
+	}
+	rows := map[engineering.DoubtKind]found{}
+	planned := []engineering.DoubtKind{engineering.DoubtBlueprint, engineering.DoubtEffect, engineering.DoubtEngineer, engineering.DoubtOffer}
+	all := func() bool {
+		for _, k := range planned {
+			if _, ok := rows[k]; !ok {
+				return false
+			}
+		}
+		return true
+	}
+	for _, en := range gamedata.AllEngineers() {
+		if en.OnFoot || all() {
+			continue
+		}
+		standings := map[gamedata.EngineerID]engineering.Standing{en.ID: {Unlocked: true, Rank: engineering.MaxRank}}
+		for _, o := range gamedata.OffersOf(en.ID) {
+			effects := []*gamedata.Effect{nil}
+			for _, x := range gamedata.EffectsFor(o.Group) {
+				effects = append(effects, &x)
+			}
+			for _, b := range gamedata.BlueprintsFor(o.Group) {
+				for _, x := range effects {
+					e := engineering.Entry{Group: o.Group, Blueprint: b, TargetGrade: 1, Effect: x, Engineer: &en}
+					r, err := engineering.Plan([]engineering.Entry{e}, standings, nil)
+					if err != nil {
+						continue
+					}
+					for _, d := range r.Doubts {
+						if _, ok := rows[d.Kind]; !ok {
+							rows[d.Kind] = found{d, e}
+						}
+					}
+				}
+			}
+		}
+	}
+	if !all() {
+		t.Fatalf("the plans found rows in doubt of the kinds %v, want %v: the test needs a row in doubt of each", rows, planned)
+	}
+	for _, m := range gamedata.AllMaterials() {
+		if m.Unsure != "" {
+			rows[engineering.DoubtMaterial] = found{doubt: engineering.Doubt{Kind: engineering.DoubtMaterial, Key: m.Symbol, Name: m.Name, Reason: m.Unsure}}
+			break
+		}
+	}
+	if _, ok := rows[engineering.DoubtMaterial]; !ok {
+		t.Fatal("no material is in doubt; the test needs one that is")
+	}
+
+	var entries []engineering.Entry
+	var doubts []engineering.Doubt
+	for _, f := range rows {
+		if f.doubt.Kind != engineering.DoubtMaterial {
+			entries = append(entries, f.entry)
+		}
+		doubts = append(doubts, f.doubt)
+	}
+	warnings := planWarnings(engineering.Result{Doubts: doubts}, entries, make([]string, len(entries)))
+	if len(warnings) != len(doubts) {
+		t.Fatalf("warnings = %q, want one for each of %d rows", warnings, len(doubts))
+	}
+	offer := rows[engineering.DoubtOffer]
+	material, _ := gamedata.MaterialBySymbol(rows[engineering.DoubtMaterial].doubt.Key)
+	for kind, wants := range map[engineering.DoubtKind][]string{
+		engineering.DoubtBlueprint: {"blueprints table marks " + rows[engineering.DoubtBlueprint].doubt.Name + " as in doubt."},
+		engineering.DoubtEffect:    {"experimental effects table marks " + rows[engineering.DoubtEffect].doubt.Name + " as in doubt."},
+		engineering.DoubtEngineer:  {"engineers table marks " + rows[engineering.DoubtEngineer].doubt.Name + " as in doubt."},
+		engineering.DoubtOffer: {"table of who works on what marks the highest grade " + offer.doubt.Name +
+			" offers on the " + moduleGroupName(offer.entry.Group) + " as in doubt."},
+		engineering.DoubtMaterial: {"materials table marks " + material.Name + " (" + material.Symbol + ") as in doubt, so no cap is given"},
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			d := rows[kind].doubt
+			got := doubtText(d, entries)
+			says(t, got, append(wants, d.Reason)...)
+			if !slices.Contains(warnings, got) {
+				t.Errorf("planWarnings does not give %q: %q", got, warnings)
+			}
+		})
+	}
+
+	t.Run("key_not_read_back", func(t *testing.T) {
+		plain := "The server's tables mark a row this plan uses, Made-up Row, as in doubt. A made-up reason."
+		for _, d := range []engineering.Doubt{
+			{Kind: engineering.DoubtEngineer, Key: "not a number"},
+			{Kind: engineering.DoubtOffer, Key: gamedata.OfferKey(gamedata.EngineerID(1), "no_such_group")},
+			{Kind: engineering.DoubtKind("made_up_kind"), Key: "made up"},
+		} {
+			d.Name, d.Reason = "Made-up Row", "A made-up reason."
+			if got := doubtText(d, entries); got != plain {
+				t.Errorf("doubtText(%+v) = %q, want %q", d, got, plain)
+			}
 		}
 	})
 }

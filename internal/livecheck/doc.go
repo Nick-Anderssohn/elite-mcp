@@ -7,8 +7,8 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions)$' -v -args -journal
-//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 //
@@ -30,6 +30,10 @@
 // have been held, setting aside each commander's first list and each listed
 // mission whose acceptance is in no journal file, and reporting without
 // asserting the missions held and not listed.
+// TestLiveStoredShips checks the stored-ship rules the same way: each list of
+// stored ships the game wrote against the ships the State held for that
+// commander just before it, judged at the list's time, by ship id and by
+// market or in transit, setting aside each commander's first list.
 // TestReplayLoadout is the loadout replay: it replays every journal file
 // through commander.State, one event at a time, and compares each loadout
 // line the game wrote with the loadout the State held for that ship just
@@ -45,7 +49,7 @@
 // engineering.ProgressTolerance, setting aside only an effect roll, a roll on
 // a full grade, on a slot whose engineering was not known, or with an
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
-// live comparisons too, and so are TestLiveRanks, TestLiveMissions, TestReplayMaterials and the recipe and
+// live comparisons too, and so are TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestReplayMaterials and the recipe and
 // roll replays. Each of these is a function over a journal folder,
 // which the flagged test hands the real folder, and which a test named for
 // it with Logic at the end hands folders built by hand, one matching and one

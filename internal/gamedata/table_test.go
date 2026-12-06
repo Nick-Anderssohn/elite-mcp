@@ -14,13 +14,15 @@ var buildsAtStart map[string]int
 
 func TestMain(m *testing.M) {
 	buildsAtStart = map[string]int{
-		"modules":         modules.builds,
-		"power_plants":    powerPlants.builds,
-		"star_classes":    starClasses.builds,
-		"materials":       materials.builds,
-		"engineers":       engineers.builds,
-		"engineer_offers": engineerOffers.builds,
-		"manifest":        theManifest.builds,
+		"modules":              modules.builds,
+		"power_plants":         powerPlants.builds,
+		"star_classes":         starClasses.builds,
+		"materials":            materials.builds,
+		"engineers":            engineers.builds,
+		"engineer_offers":      engineerOffers.builds,
+		"blueprints":           blueprints.builds,
+		"experimental_effects": experimentalEffects.builds,
+		"manifest":             theManifest.builds,
 	}
 	os.Exit(m.Run())
 }
@@ -65,16 +67,26 @@ func TestTablesLoadOnce(t *testing.T) {
 		AllEngineers()
 		OffersOf(300100)
 		OffersFor("frame_shift_drive")
+		BlueprintByJournal(fsdLongRangeGrade5, "")
+		FindBlueprint("frame_shift_drive", "Increased Range")
+		BlueprintsFor("frame_shift_drive")
+		AllBlueprints()
+		EffectBySymbol("special_fsd_heavy")
+		FindEffect("frame_shift_drive", "Mass Manager")
+		EffectsFor("frame_shift_drive")
+		AllEffects()
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
-		"modules":         modules.builds,
-		"power_plants":    powerPlants.builds,
-		"star_classes":    starClasses.builds,
-		"materials":       materials.builds,
-		"engineers":       engineers.builds,
-		"engineer_offers": engineerOffers.builds,
-		"manifest":        theManifest.builds,
+		"modules":              modules.builds,
+		"power_plants":         powerPlants.builds,
+		"star_classes":         starClasses.builds,
+		"materials":            materials.builds,
+		"engineers":            engineers.builds,
+		"engineer_offers":      engineerOffers.builds,
+		"blueprints":           blueprints.builds,
+		"experimental_effects": experimentalEffects.builds,
+		"manifest":             theManifest.builds,
 	} {
 		if builds != 1 {
 			t.Errorf("table %s was built %d times, want 1", name, builds)
@@ -118,12 +130,14 @@ func TestTableIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	checks := map[string]func(t *testing.T, rows []row){
-		"modules":         checkModuleRows,
-		"power_plants":    checkPowerPlantRows,
-		"star_classes":    checkStarClassRows,
-		"materials":       checkMaterialRows,
-		"engineers":       checkEngineerRows,
-		"engineer_offers": checkEngineerOfferRows,
+		"modules":              checkModuleRows,
+		"power_plants":         checkPowerPlantRows,
+		"star_classes":         checkStarClassRows,
+		"materials":            checkMaterialRows,
+		"engineers":            checkEngineerRows,
+		"engineer_offers":      checkEngineerOfferRows,
+		"blueprints":           checkBlueprintRows,
+		"experimental_effects": checkEffectRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -360,14 +374,28 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		return id + "\tA Name\tA System\tA Body\tA Base\t" + onFoot + "\tFound.\tInvited.\tUnlocked.\t\n"
 	}
 	offHead := "engineer_id\tmodule_group\tmax_grade\tunsure\n"
+	bpHead := "family\tmodule_group\tname\tjournal_names\tids\ttop_grade\tgrade_1\tgrade_2\tgrade_3\tgrade_4\tgrade_5\tmerc_coin\tunsure\n"
+	// bpFamily is a family's own row with a top grade, a recipe of grade 1
+	// and a Merc Coin cost.
+	bpFamily := func(key, top, grade1, merc string) string {
+		return key + "\t\tA Name\t\t\t" + top + "\t" + grade1 + "\t\t\t\t\t" + merc + "\t\n"
+	}
+	// bpGroup is a family's row for a module group with ids and journal
+	// names.
+	bpGroup := func(key, group, ids, names string) string {
+		return key + "\t" + group + "\tA Name\t" + names + "\t" + ids + "\t\t\t\t\t\t\t\t\n"
+	}
+	fxHead := "symbol\tname\tmodule_groups\tingredients\tunsure\n"
 	load := map[string]func(fstest.MapFS) error{
-		"modules":         func(f fstest.MapFS) error { _, err := loadModules(f); return err },
-		"power_plants":    func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
-		"star_classes":    func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
-		"materials":       func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
-		"engineers":       func(f fstest.MapFS) error { _, err := loadEngineers(f); return err },
-		"engineer_offers": func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
-		"manifest":        func(f fstest.MapFS) error { _, err := readManifest(f); return err },
+		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
+		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
+		"star_classes":         func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
+		"materials":            func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
+		"engineers":            func(f fstest.MapFS) error { _, err := loadEngineers(f); return err },
+		"engineer_offers":      func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
+		"blueprints":           func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
+		"experimental_effects": func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
+		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
 		name, table string
@@ -408,6 +436,34 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"offer_grade_not_a_number", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\tfive\t\n"), "max_grade"},
 		{"twice_offer", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\t5\t\n300100\tframe_shift_drive\t3\t\n"), "twice"},
 		{"missing_offer_file", "engineer_offers", fstest.MapFS{}, "engineer_offers"},
+		{"blueprint_top_grade_not_a_number", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "five", "", "")), "top_grade"},
+		{"blueprint_top_grade_too_high", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "6", "", "")), "top_grade"},
+		{"blueprint_bad_recipe", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "iron", "")), "recipe"},
+		{"blueprint_count_zero", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "iron:0", "")), "recipe"},
+		{"blueprint_material_twice", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "iron:1 iron:2", "")), "twice"},
+		{"blueprint_recipe_above_top", "blueprints", file("blueprints.tsv", bpHead+"x\t\tX\t\t\t1\tiron:1\tiron:1\t\t\t\t\t\n"), "top grade"},
+		{"blueprint_merc_coin_without_recipe", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "1:10")), "Merc Coin"},
+		{"blueprint_bad_merc_coin", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "iron:1", "one:10")), "merc_coin"},
+		{"blueprint_family_twice", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpFamily("x", "5", "", "")), "twice"},
+		{"blueprint_family_not_journal_form", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x_y", "5", "", "")), "journal name"},
+		{"blueprint_group_before_family", "blueprints", file("blueprints.tsv", bpHead+bpGroup("x", "armour", "", "")), "before"},
+		{"blueprint_bad_group", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "jump_drive", "", "")), "module_group"},
+		{"blueprint_group_twice", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "armour", "", "")+bpGroup("x", "armour", "", "")), "twice"},
+		{"blueprint_group_row_fills_a_family_column", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+"x\tarmour\tX\t\t\t5\t\t\t\t\t\t\t\n"), "top_grade"},
+		{"blueprint_family_row_fills_a_group_column", "blueprints", file("blueprints.tsv", bpHead+"x\t\tX\txarmour\t\t5\t\t\t\t\t\t\t\n"), "journal_names"},
+		{"blueprint_bad_id", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "armour", "1:many", "")), "ids"},
+		{"blueprint_id_grade_too_high", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "armour", "6:1", "")), "ids"},
+		{"blueprint_id_above_top", "blueprints", file("blueprints.tsv", bpHead+"x\t\tX\t\t\t1\t\t\t\t\t\t\t\n"+bpGroup("x", "armour", "2:1", "")), "top grade"},
+		{"blueprint_id_twice", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "armour", "1:7 2:7", "")), "twice"},
+		{"blueprint_journal_name_of_two", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpFamily("y", "5", "", "")+bpGroup("y", "armour", "", "x")), "two families"},
+		{"blueprint_journal_name_not_journal_form", "blueprints", file("blueprints.tsv", bpHead+bpFamily("x", "5", "", "")+bpGroup("x", "armour", "", "x_y")), "journal name"},
+		{"missing_blueprint_file", "blueprints", fstest.MapFS{}, "blueprints"},
+		{"effect_bad_group", "experimental_effects", file("experimental_effects.tsv", fxHead+"special_x\tX\tjump_drive\t\t\n"), "module_groups"},
+		{"effect_group_twice", "experimental_effects", file("experimental_effects.tsv", fxHead+"special_x\tX\tarmour armour\t\t\n"), "twice"},
+		{"effect_bad_recipe", "experimental_effects", file("experimental_effects.tsv", fxHead+"special_x\tX\tarmour\tiron:x\t\n"), "recipe"},
+		{"effect_symbol_not_normal", "experimental_effects", file("experimental_effects.tsv", fxHead+"Special_X\tX\tarmour\t\t\n"), "normal form"},
+		{"effect_twice", "experimental_effects", file("experimental_effects.tsv", fxHead+"special_x\tX\tarmour\t\t\nspecial_x\tX\tarmour\t\t\n"), "twice"},
+		{"missing_effect_file", "experimental_effects", fstest.MapFS{}, "experimental_effects"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

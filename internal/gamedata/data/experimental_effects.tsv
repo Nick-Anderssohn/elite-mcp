@@ -1,0 +1,96 @@
+# The experimental effects table: one row for each effect, keyed by its symbol
+# as the journal writes it, in normal form. An effect's symbol is its own for
+# each kind of module: the kinetic effect of a shield generator and that of a
+# shield booster are two rows. module_groups are the groups that take it, with
+# a space between two. ingredients is its recipe, each a material's symbol and
+# a count, as "symbol:count" with a space between two; empty when no recipe is
+# agreed, which is never guessed. unsure is empty, or why the row is in doubt.
+# See data/manifest.json for the sources of every column.
+symbol	name	module_groups	ingredients	unsure
+special_armour_chunky	Deep Plating	armour	compactcomposites:5 mechanicalequipment:3 molybdenum:2	
+special_armour_explosive	Layered Plating	armour	heatconductionwiring:5 highdensitycomposites:3 niobium:1	
+special_armour_kinetic	Angled Plating	armour	compactcomposites:5 highdensitycomposites:3 zirconium:3	
+special_armour_thermic	Reflective Plating	armour	compactcomposites:5 heatdispersionplate:3 thermicalloys:2	
+special_auto_loader	Auto Loader	cannon multi_cannon ax_multi_cannon	mechanicalequipment:4 mechanicalcomponents:3 highdensitycomposites:3	
+special_blinding_shell	Dazzle Shell	fragment_cannon plasma_accelerator	mechanicalscrap:5 manganese:4 hybridcapacitors:5	The sources disagree on the recipe: EDEngineer gives a fourth ingredient, 5 Mechanical Components, for plasma accelerators; its entry for fragment cannons, coriolis-data and EDSY give three.
+special_choke_canister	Ion Disruption	mine_launcher		No two sources give a recipe under this symbol: coriolis-data gives none, and the recipe EDSY gives it, coriolis-data gives special_ion_disruptor and EDEngineer gives an effect named Ion Disruptor.
+special_concordant_sequence	Concordant Sequence	pulse_laser burst_laser beam_laser	focuscrystals:5 embeddedfirmware:3 zirconium:1	
+special_corrosive_shell	Corrosive Shell	fragment_cannon multi_cannon ax_multi_cannon	chemicalstorageunits:5 precipitatedalloys:4 arsenic:3	
+special_deep_cut_payload	Penetrator Payload	torpedo_pylon	mechanicalcomponents:3 tungsten:3 bulkscandata:5 selenium:3	
+special_dispersal_field	Dispersal Field	cannon plasma_accelerator	conductivecomponents:5 hybridcapacitors:5 archivedemissiondata:5 wornshieldemitters:5	
+special_distortion_field	Inertial Impact	burst_laser	uncutfocuscrystals:5 shieldcyclerecordings:5 disruptedwakeechoes:5	
+special_drag_munitions	Drag Munition	fragment_cannon missile_rack	carbon:5 gridresistors:5 molybdenum:2	The sources disagree on the recipe: EDEngineer and EDSY give 2 Molybdenum, coriolis-data gives 5.
+special_emissive_munitions	Emissive Munitions	pulse_laser multi_cannon missile_rack mine_launcher ax_missile_rack ax_multi_cannon	mechanicalequipment:4 emissiondata:3 heatexchangers:3 manganese:3	
+special_engine_cooled	Thermal Spread	thrusters	iron:5 hybridcapacitors:3 heatvanes:1	
+special_engine_haulage	Drive Distributors	thrusters	iron:5 hybridcapacitors:3 securityfirmware:1	
+special_engine_lightweight	Stripped Down	thrusters	iron:5 hybridcapacitors:3 protolightalloys:1	
+special_engine_overloaded	Drag Drives	thrusters	iron:5 hybridcapacitors:3 securityfirmware:1	
+special_engine_toughened	Double Braced	thrusters	iron:5 hybridcapacitors:3 fedproprietarycomposites:1	
+special_feedback_cascade	Feedback Cascade (Legacy)	rail_gun		No two sources give a recipe for this older form of Feedback Cascade: coriolis-data gives none and EDSY leaves it out; EDEngineer gives one recipe for the name, which does not tell this form from special_feedback_cascade_cooled.
+special_feedback_cascade_cooled	Feedback Cascade	rail_gun	symmetrickeys:5 shieldemitters:5 filamentcomposites:5	
+special_force_shell	Force Shell	cannon	mechanicalscrap:5 zinc:5 phasealloys:3 heatconductionwiring:3	
+special_fsd_cooled	Thermal Spread	frame_shift_drive	disruptedwakeechoes:5 galvanisingalloys:3 heatvanes:1 gridresistors:3	
+special_fsd_fuelcapacity	Deep Charge	frame_shift_drive	disruptedwakeechoes:5 galvanisingalloys:3 hyperspacetrajectories:1	
+special_fsd_heavy	Mass Manager	frame_shift_drive	disruptedwakeechoes:5 galvanisingalloys:3 hyperspacetrajectories:1	
+special_fsd_interrupt	FSD Interrupt	missile_rack ax_missile_rack	wakesolutions:3 fsdtelemetry:5 mechanicalequipment:5 configurablecomponents:3	
+special_fsd_lightweight	Stripped Down	frame_shift_drive	disruptedwakeechoes:5 galvanisingalloys:3 protolightalloys:1	
+special_fsd_toughened	Double Braced	frame_shift_drive	disruptedwakeechoes:5 galvanisingalloys:3 configurablecomponents:1	
+special_high_yield_shell	High Yield Shell	cannon	mechanicalscrap:5 protolightalloys:3 chemicalmanipulators:3 nickel:5	
+special_hullreinforcement_chunky	Deep Plating	hull_reinforcement_package	compactcomposites:5 molybdenum:3 ruthenium:2	
+special_hullreinforcement_explosive	Layered Plating	hull_reinforcement_package	heatconductionwiring:5 shieldingsensors:3 tungsten:3	
+special_hullreinforcement_kinetic	Angled Plating	hull_reinforcement_package	temperedalloys:5 zirconium:3 carbon:5 highdensitycomposites:3	
+special_hullreinforcement_thermic	Reflective Plating	hull_reinforcement_package	heatconductionwiring:5 heatdispersionplate:3 protolightalloys:1 zinc:4	
+special_incendiary_rounds	Incendiary Rounds	fragment_cannon multi_cannon ax_multi_cannon	heatconductionwiring:5 phosphorus:5 sulphur:5 phasealloys:3	
+special_lock_breaker	Target Lock Breaker	plasma_accelerator	selenium:5 securityfirmware:3 adaptiveencryptors:1	
+special_mass_lock	Mass Lock Munition	torpedo_pylon	mechanicalequipment:5 highdensitycomposites:3 shieldpatternanalysis:3	
+special_overload_munitions	Overload Munitions	missile_rack mine_launcher ax_missile_rack	filamentcomposites:5 encryptioncodes:4 shieldpatternanalysis:2 germanium:3	
+special_penetrator_munitions	Penetrator Munitions	missile_rack ax_missile_rack	galvanisingalloys:5 electrochemicalarrays:3 zirconium:3	
+special_phasing_sequence	Phasing Sequence	pulse_laser burst_laser plasma_accelerator	focuscrystals:5 shieldpatternanalysis:3 niobium:3 configurablecomponents:3	
+special_plasma_slug	Plasma Slug	plasma_accelerator		No two sources give a recipe under this symbol: coriolis-data gives none and puts the recipe under special_plasma_slug_pa; EDEngineer gives one recipe for the name Plasma Slug, which does not tell the symbols apart.
+special_plasma_slug_cooled	Plasma Slug	rail_gun	heatexchangers:3 embeddedfirmware:2 refinedfocuscrystals:2 mercury:4	
+special_powerdistributor_capacity	Cluster Capacitor	power_distributor	phosphorus:5 heatresistantceramics:3 cadmium:1	
+special_powerdistributor_efficient	Flow Control	power_distributor	phosphorus:5 heatresistantceramics:3 conductivepolymers:1	
+special_powerdistributor_fast	Super Conduits	power_distributor	phosphorus:5 heatresistantceramics:3 securityfirmware:1	
+special_powerdistributor_lightweight	Stripped Down	power_distributor	phosphorus:5 heatresistantceramics:3 protolightalloys:1	
+special_powerdistributor_toughened	Double Braced	power_distributor	phosphorus:5 heatresistantceramics:3 fedproprietarycomposites:1	
+special_powerplant_cooled	Thermal Spread	power_plant	gridresistors:5 vanadium:3 heatvanes:1	
+special_powerplant_highcharge	Monstered	power_plant	gridresistors:5 vanadium:3 polymercapacitors:1	
+special_powerplant_lightweight	Stripped Down	power_plant	gridresistors:5 vanadium:3 protolightalloys:1	
+special_powerplant_toughened	Double Braced	power_plant	gridresistors:5 vanadium:3 fedproprietarycomposites:1	
+special_radiant_canister	Radiant Canister	mine_launcher	polonium:1 phasealloys:3 heatdispersionplate:4	
+special_regeneration_sequence	Regeneration Sequence	beam_laser	refinedfocuscrystals:3 shieldingsensors:4 shieldfrequencydata:1	
+special_reverberating_cascade	Reverberating Cascade	mine_launcher torpedo_pylon	configurablecomponents:2 scandatabanks:3 filamentcomposites:4 chromium:4	
+special_scramble_spectrum	Scramble Spectrum	pulse_laser burst_laser	crystalshards:5 shielddensityreports:3 scrambledemissiondata:5	
+special_screening_shell	Screening Shell	fragment_cannon	mechanicalscrap:5 shieldcyclerecordings:5 consumerfirmware:5 niobium:3	
+special_shield_efficient	Lo-draw	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 conductivepolymers:1	
+special_shield_health	Hi-cap	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 conductivepolymers:1	
+special_shield_kinetic	Force Block	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 decodedemissiondata:1	
+special_shield_lightweight	Stripped Down	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 protolightalloys:1	
+special_shield_regenerative	Fast Charge	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 compoundshielding:1	
+special_shield_resistive	Multi-weave	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 shieldpatternanalysis:1	
+special_shield_thermic	Thermo Block	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 heatvanes:1	
+special_shield_toughened	Double Braced	shield_generator	wornshieldemitters:5 uncutfocuscrystals:3 configurablecomponents:1	
+special_shieldbooster_chunky	Super Capacitor	shield_booster	shielddensityreports:3 compactcomposites:5 cadmium:2	
+special_shieldbooster_efficient	Flow Control	shield_booster	shieldsoakanalysis:5 securityfirmware:3 focuscrystals:3 niobium:3	
+special_shieldbooster_explosive	Blast Block	shield_booster	shieldsoakanalysis:5 heatresistantceramics:3 heatdispersionplate:3 selenium:2	
+special_shieldbooster_kinetic	Force Block	shield_booster	scanarchives:5 shieldingsensors:3 shieldpatternanalysis:2	
+special_shieldbooster_thermic	Thermo Block	shield_booster	bulkscandata:5 conductiveceramics:3 heatvanes:3	
+special_shieldbooster_toughened	Double Braced	shield_booster	shieldcyclerecordings:5 galvanisingalloys:3 shieldemitters:3	
+special_shieldcell_efficient	Flow Control	shield_cell_bank	chemicalstorageunits:5 chromium:3 conductivepolymers:1	
+special_shieldcell_gradual	Recycling Cells	shield_cell_bank	chemicalstorageunits:5 chromium:3 configurablecomponents:1	
+special_shieldcell_lightweight	Stripped Down	shield_cell_bank	chemicalstorageunits:5 chromium:3 protolightalloys:1	
+special_shieldcell_oversized	Boss Cells	shield_cell_bank	chemicalstorageunits:5 chromium:3 polymercapacitors:1	
+special_shieldcell_toughened	Double Braced	shield_cell_bank	chemicalstorageunits:5 chromium:3 yttrium:1	
+special_shiftlock_canister	Shift-Lock Canister	mine_launcher	temperedalloys:5 wakesolutions:3 salvagedalloys:5	
+special_smart_rounds	Smart Rounds	cannon multi_cannon ax_multi_cannon	mechanicalscrap:5 securityfirmware:3 decodedemissiondata:3 scandatabanks:3	
+special_super_penetrator	Super Penetrator (Legacy)	rail_gun		No two sources give a recipe for this older form of Super Penetrator: coriolis-data gives none, EDSY marks its own recipe as to be verified, and EDEngineer gives one recipe for the name, which does not tell this form from special_super_penetrator_cooled.
+special_super_penetrator_cooled	Super Penetrator	rail_gun	protolightalloys:3 refinedfocuscrystals:3 zirconium:3 shielddensityreports:5	
+special_thermal_cascade	Thermal Cascade	cannon missile_rack ax_missile_rack	heatconductionwiring:5 hybridcapacitors:4 highdensitycomposites:3 phosphorus:5	
+special_thermal_conduit	Thermal Conduit	beam_laser plasma_accelerator	heatdispersionplate:5 sulphur:5 temperedalloys:5	
+special_thermal_vent	Thermal Vent	beam_laser	uncutfocuscrystals:5 conductivepolymers:3 precipitatedalloys:3	
+special_thermalshock	Thermal Shock	pulse_laser burst_laser beam_laser multi_cannon ax_multi_cannon	uncutfocuscrystals:5 heatresistantceramics:3 conductivecomponents:3 tungsten:3	
+special_weapon_damage	Oversized	pulse_laser burst_laser beam_laser cannon fragment_cannon multi_cannon plasma_accelerator rail_gun missile_rack mine_launcher torpedo_pylon ax_missile_rack ax_multi_cannon	mechanicalscrap:5 mechanicalcomponents:3 ruthenium:1	
+special_weapon_efficient	Flow Control	pulse_laser burst_laser beam_laser cannon fragment_cannon multi_cannon plasma_accelerator rail_gun missile_rack mine_launcher torpedo_pylon ax_missile_rack ax_multi_cannon	mechanicalscrap:5 hybridcapacitors:3 embeddedfirmware:1	
+special_weapon_lightweight	Stripped Down	pulse_laser burst_laser beam_laser cannon fragment_cannon multi_cannon plasma_accelerator rail_gun missile_rack mine_launcher torpedo_pylon ax_missile_rack ax_multi_cannon	salvagedalloys:5 carbon:5 tin:1	
+special_weapon_rateoffire	Multi-Servos	pulse_laser burst_laser cannon fragment_cannon multi_cannon plasma_accelerator rail_gun missile_rack ax_missile_rack ax_multi_cannon	mechanicalscrap:5 focuscrystals:4 conductivepolymers:2 configurablecomponents:2	
+special_weapon_toughened	Double Braced	pulse_laser burst_laser beam_laser cannon fragment_cannon multi_cannon plasma_accelerator rail_gun missile_rack mine_launcher torpedo_pylon ax_missile_rack ax_multi_cannon	mechanicalscrap:5 compactcomposites:5 vanadium:3	

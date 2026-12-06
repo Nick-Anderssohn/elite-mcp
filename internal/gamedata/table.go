@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
@@ -78,7 +80,7 @@ func (d tableDef) columnNames() []string {
 
 // tableDefs is every table, in a fixed order. TestTableIntegrity has one
 // subtest for each.
-var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef}
+var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef}
 
 // row is one row of a table file: its line number, for errors, and its
 // fields by column name.
@@ -178,4 +180,129 @@ func findLoose[T any](given string, entries []T, name func(T) string) (found T, 
 		return found, false, suggestions
 	}
 	return entries[slices.Index(names, m)], true, nil
+}
+
+// findInGroup finds what a typed name means among the entries of one module
+// group: a blueprint or an experimental effect. FindBlueprint and FindEffect
+// both use it. It tries two steps.
+//
+// First, loosely, through match: against each entry's English name and
+// against its journal names (codes) together. Then by words: the typed name
+// fits an entry's English name when, reduced to its letters and digits, it is
+// what some of the name's words give when they are kept in their order and
+// run together (fitsWords). The second step finds an entry only when the
+// typed name fits exactly one name of the group.
+//
+// When neither step finds one entry, it returns every entry's name, in the
+// entries' order, as suggestions: a group has few.
+func findInGroup[T any](given string, entries []T, name func(T) string, codes func(T) []string) (found T, ok bool, suggestions []string) {
+	var candidates []string
+	var owner []int
+	for i, e := range entries {
+		for _, c := range append([]string{name(e)}, codes(e)...) {
+			candidates = append(candidates, c)
+			owner = append(owner, i)
+		}
+	}
+	if m, ok, _ := match.Match(given, candidates); ok {
+		return entries[owner[slices.Index(candidates, m)]], true, nil
+	}
+	fit := -1
+	for i, e := range entries {
+		if !fitsWords(given, name(e)) {
+			continue
+		}
+		if fit >= 0 {
+			fit = -1
+			break
+		}
+		fit = i
+	}
+	if fit >= 0 {
+		return entries[fit], true, nil
+	}
+	for _, e := range entries {
+		suggestions = append(suggestions, name(e))
+	}
+	return found, false, suggestions
+}
+
+// wordsOf returns a name's words: its runs of letters and digits, in lower
+// case. "Enhanced, Low Power Shields" gives enhanced, low, power and shields.
+func wordsOf(name string) []string {
+	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
+}
+
+// fitsWords reports whether typed fits name by its words: whether typed,
+// reduced to its letters and digits in lower case, is what some of name's
+// words give when they are kept in their order and run together. So
+// "Increased Range" fits "Increased FSD Range" and "Lightweight" fits "Light
+// Weight Chaff Launcher". A typed name with no letters or digits fits
+// nothing.
+func fitsWords(typed, name string) bool {
+	key := strings.Join(wordsOf(typed), "")
+	if key == "" {
+		return false
+	}
+	// reach[i] is whether the first i letters of key are some of the words
+	// seen so far, in order, run together.
+	reach := make([]bool, len(key)+1)
+	reach[0] = true
+	for _, w := range wordsOf(name) {
+		// From the end, so that one word is used at most once.
+		for i := len(key) - len(w); i >= 0; i-- {
+			if reach[i] && key[i:i+len(w)] == w {
+				reach[i+len(w)] = true
+			}
+		}
+	}
+	return reach[len(key)]
+}
+
+// Ingredient is one material of a recipe, and how many of it one roll
+// spends.
+type Ingredient struct {
+	// Material is the material's symbol, in normal form, as the materials
+	// table keys it.
+	Material string
+	Count    int
+}
+
+// parseIngredients reads a recipe as a table writes it: "symbol:count" pairs
+// with a space between two, such as "iron:1 conductivecomponents:1". An
+// empty field is no recipe. Each symbol must be in normal form, given once,
+// with a count of 1 or more.
+func parseIngredients(s string) ([]Ingredient, error) {
+	var out []Ingredient
+	for _, pair := range strings.Fields(s) {
+		sym, n, ok := strings.Cut(pair, ":")
+		count, err := strconv.Atoi(n)
+		if !ok || err != nil || count < 1 || sym == "" || sym != Normalize(sym) {
+			return nil, fmt.Errorf("recipe %q: want symbol:count pairs, each count 1 or more", s)
+		}
+		if slices.ContainsFunc(out, func(i Ingredient) bool { return i.Material == sym }) {
+			return nil, fmt.Errorf("recipe %q: %s is given twice", s, sym)
+		}
+		out = append(out, Ingredient{Material: sym, Count: count})
+	}
+	return out, nil
+}
+
+// parseModuleGroups reads module groups as a table writes them, with a space
+// between two. Each must be one of the groups, given once.
+func parseModuleGroups(s string) ([]ModuleGroup, error) {
+	var out []ModuleGroup
+	for _, f := range strings.Fields(s) {
+		g := ModuleGroup(f)
+		if !g.Valid() {
+			return nil, fmt.Errorf("%q is not a module group", f)
+		}
+		if slices.Contains(out, g) {
+			return nil, fmt.Errorf("module group %s is given twice", g)
+		}
+		out = append(out, g)
+	}
+	return out, nil
 }

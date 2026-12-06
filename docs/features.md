@@ -36,7 +36,8 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Engineer progress, with rank progress in percent | 2 | Planned |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
-| Stored ships, stored modules, fleet carrier | 2 | Planned |
+| Stored ships, stored modules | 2 | Planned |
+| Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
 | Licence, install guide, one-click install package | After 2 | Planned |
 
@@ -174,7 +175,7 @@ This milestone reads the game's journal files, so that the player no longer has 
 3. **Engineering progress.** Which engineers are known, invited or unlocked, at what rank, and how far through the rank in percent.
 4. **The engineering planner.** See the next section.
 5. **Missions and ranks.** Active missions; pilot ranks and their progress; unclaimed bounties and combat bonds since the last redemption.
-6. **Fleet.** Stored ships and where they are; stored modules; the player's fleet carrier.
+6. **Fleet.** Stored ships and where they are; stored modules. The fleet carrier is left out (owner, 2026-12-05).
 7. **Searches default to the current system.** Every search in Part 1 can then leave the reference system out and start from where the player is.
 
 The outline also has the server read the files for the Odyssey ship locker and backpack. No step above names a tool for on-foot inventory yet.
@@ -184,7 +185,7 @@ The outline also has the server read the files for the Odyssey ship locker and b
 Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Which sources those tables come from is being researched and is the owner's choice.
 
 - **What is missing for a blueprint,** with its experimental effect, at a target grade.
-- **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate; the exact rule is still to be confirmed.
+- **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate: 5 − rank + grade rolls finish a grade, which every past roll on the build PC fits. The answer shows one total, every grade finished, with a note that the game may let the player move up one roll early.
 - **Material trader sums.** Each material's category and grade, and "what is the cheapest way to get this many of that material from what I hold?"
 - **An engineer reference.** Where each engineer is, how to unlock them, and which blueprints they offer to which grade.
 
@@ -200,9 +201,8 @@ The server stores nothing: a plan is passed in with each question.
 
 - **Stored ships and stored modules** are written by the game only when the player opens a shipyard or outfitting screen. The answer is as old as the last visit.
 - **Mission details** (destination, cargo, reward) are written only when a mission is accepted, so they need older journal files.
-- **The fleet carrier's details** are written only when the owner opens carrier management. Carrier cargo and market stock have no snapshot at all. Carrier events have never been observed on the build PC.
 - **After the game starts,** the full state takes up to about a minute to arrive in the files.
-- **Material caps** for grades 1 to 4 are community figures, not official ones.
+- **Material caps** are 300, 250, 200, 150 and 100 for grades 1 to 5, read off the game's own screen on 2026-12-05.
 - **Power used** is as fresh as the last time the player opened the right-hand panel in the ship.
 - **Pinned blueprints** are not in the game's files: the journal has no event for pinning, so the server cannot say what is pinned at an engineer.
 - **Whether a stored ship was bought pre-built** is not a field of the stored-ship list. Two journal events that the game writes but does not document may let the server mark a ship as redeemed from a store bundle; that is in no plan yet.
@@ -234,6 +234,7 @@ No new gameplay features. A licence, an install guide, and a package that instal
 
 These are in no milestone.
 
+- **The fleet carrier.** Its details are written only when the owner opens carrier management, its cargo and market stock have no snapshot at all, and no carrier line has ever been seen on the build PC. It is added when there is a real line to build against.
 - **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
 - **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
 - **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.

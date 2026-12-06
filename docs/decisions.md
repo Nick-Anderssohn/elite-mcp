@@ -664,6 +664,59 @@ Decision 6 defined the least path as one roll on each lower grade. The game does
 
 If the exact mark is ever measured, the note can become a number. Until then the answer claims only what was measured.
 
+## 2026-12-05 — Milestone 2: two decisions before the plan
+
+Both were named as open in `docs/plan.md` §9.5 and `docs/research/ed-mcp-journal-handling.md` (items 13 and 16). Each was put to the owner with a recommendation. The first follows it; the second does not.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How are older journals read, for state the current session's journal does not hold? | **A walk back when asked.** On the first state question after the server starts, the files are read from newest to oldest until each item is found, up to a cap. The result is held in memory only. No background index, no cache file. | Yes |
+| 2 | Which player-chosen names may a state tool return to the model? | **The ship's name and ident, and the commander's name.** Claude recommended the ship's name and ident only. | No |
+
+### What decision 1 rests on
+
+Measured on the build PC on 2026-12-05, read-only, with a throwaway program kept outside the repo. It printed counts and times only.
+
+- The whole journal history there is 25 files and 6.0 MB. Reading every file, naming each line's event and decoding the lines the state needs took 15 ms. Naming each line's event without decoding ran at about 2,300 MB a second, and with decoding at about 410 MB a second, both from the file cache.
+- Every item that needs older files was close to the newest file: the last `StoredShips` and `StoredModules` 1 file back, the last redemption of bounties 8 files back and of combat bonds 4, the last death 12.
+- `StoredShips` was written 17 times and `StoredModules` 63 times; no two writes of either were more than 3 files apart.
+- Every mission ended in the file it was accepted in, or in the next one (12 missions).
+- No `CarrierStats` line exists on this account.
+
+### What decision 1 binds the plan to
+
+- **No goroutine and no cache on disk.** The no-goroutine rule keeps its record of no exceptions. Several server processes share nothing; each does its own walk.
+- **A cap, and an honest answer past it.** The walk stops at a cap that the plan sets. An item not found inside the cap is reported as not found in the files read, never as empty. Where the game rewrites the item when a screen is opened (the shipyard for stored ships, outfitting for stored modules), the answer says so, because opening that screen once heals the gap.
+- **The files of the walk are read behind the journal adapter.** A background index can replace that reading later without a change to any tool. That was the reason given to the owner for not building the index now. How far the walk goes is a rule of the player's state, so the plan puts it in the domain, and has the walk go only as far as the questions asked so far need; the plan lists that among the details its approval covers.
+- The other choice, a background index kept on disk, was not taken. It would be complete however old the data, at the price of the project's first goroutine on a PC with no race detector, a cache file format, safe sharing of that file between several server processes, and a second copy of journal-derived data on disk.
+
+### What decision 2 binds the plan to
+
+- **A state tool may return the commander's name, each ship's name and each ship's ident.** They are returned as fields from the explicit list a tool owns, like every other field; the rule that no raw journal line reaches the model is unchanged.
+- **The account id (the `FID`) is never returned** and never written to the log. The server uses it only to keep two commanders apart. This was stated in the question and is not affected by the choice.
+- **The repo rule is unchanged.** No commander name, ship name or ident from a real journal enters code, fixtures, docs or commit messages. Fixtures use made-up names.
+- Each tool that returns one of these names says so in its description, so a user can see what leaves the PC.
+
+## 2026-12-05 — Milestone 2: the plan's decisions
+
+The draft plan for milestone 2 is `docs/plan-milestone-2.md`. It asked three decisions, and its review raised a fourth. Each was put to the owner on its own, with a recommendation. The first does not follow it.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How is the build split? | **One run,** all cycles unattended, with the owner's check at the end, as for milestone 1. Claude recommended two runs with a check between them, and moving "searches start from the current system" into the first. | No |
+| 2 | Is the fleet carrier built in milestone 2? | **No.** The fleet step builds stored ships and stored modules only. The carrier is added when there is a real journal line to build and test against: the account has none. | Yes |
+| 3 | May the unattended build test against the real journal folder on the build PC? | **Yes, with the guard.** | Yes |
+| 4 | Is a table of module names bundled? | **Yes, names only.** | Yes |
+
+What each binds the plan to:
+
+- **1.** Ten cycles in one run, in the approved order: journal reading, the commander core, ship and route, materials and cargo, engineers, the engineering plan, the material trader, missions with ranks and vouchers, the fleet, and last the searches from the current system. Every plan is written before any of the code exists. In return every cycle's Validation follows the plan's full list, as the owner asked of milestone 1. No copy of the server may run on the PC during the run. The blind test, the owner's check and the tuning cycle come after the run, once, and are also milestone 1's wrap-up, which is still owed.
+- **2.** `docs/features.md` lists the carrier as not built. Nothing in the plan reads a carrier line.
+- **3.** Build agents run read-only tests over the real journals in each cycle's Validation. The tests print counts only, never a value from a journal; the live test of a state tool is built so that it cannot print an answer, and a test proves that. A guard test reads the commander's name, the account id and every ship name and ident out of the real journals and fails the cycle if any appears in any file of the working tree or in a commit message of the branch; it reports the file and line, never the value, and a hit stops the cycle for the owner. After the run Claude makes the same search over the pull requests the run wrote. The risk the owner accepted: an agent that debugs a failing live test sees real lines in its own session. The repo rule is unchanged and is in the run's notes.
+- **4.** The plan's review found that no approved table turns the journal's code for a module (such as `int_hyperdrive_size5_class5`) into a name, and that three tools and the planner need one. The table holds one row for each kind of module, about 150 to 200: its code, English name and group, seeded from EDDI under Apache-2.0 like the other tables. Class, rating, mount and size are read out of the code by rule. It holds no figures, so decision 2 of "More features, from a play session" stands: no module figures are bundled but stock power. The other choice, no table, would have left answers in the game's own codes.
+
+The plan itself is not yet approved. What its approval would also cover is listed in its section 2.3.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

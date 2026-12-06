@@ -301,6 +301,8 @@ Notes on the order:
 
 ## 9. Milestone 2 outline: player state
 
+**Replaced on 2026-12-05 by `docs/plan-milestone-2.md`,** the plan for milestone 2, which is a draft until the owner approves it. This section is kept as the outline that plan was written from; where the two differ, the new plan holds.
+
 This section fixes boundaries and ownership so that milestone 1 does not block milestone 2. It is not yet cut into cycles. Its two inputs are both in, as of 2026-12-05: how the reference project handles the journal (`docs/research/ed-mcp-journal-handling.md`), and a test with the game running (`docs/research/live-game-test.md`), which observed how the game writes its files while it is open. The per-cycle plans are written from this section and those two reports.
 
 ### 9.1 Packages

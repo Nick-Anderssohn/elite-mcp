@@ -14,11 +14,13 @@ var buildsAtStart map[string]int
 
 func TestMain(m *testing.M) {
 	buildsAtStart = map[string]int{
-		"modules":      modules.builds,
-		"power_plants": powerPlants.builds,
-		"star_classes": starClasses.builds,
-		"materials":    materials.builds,
-		"manifest":     theManifest.builds,
+		"modules":         modules.builds,
+		"power_plants":    powerPlants.builds,
+		"star_classes":    starClasses.builds,
+		"materials":       materials.builds,
+		"engineers":       engineers.builds,
+		"engineer_offers": engineerOffers.builds,
+		"manifest":        theManifest.builds,
 	}
 	os.Exit(m.Run())
 }
@@ -58,14 +60,21 @@ func TestTablesLoadOnce(t *testing.T) {
 		MaterialBySymbol("arsenic")
 		FindMaterial("arsenic")
 		AllMaterials()
+		EngineerByID(300100)
+		FindEngineer("The Dweller")
+		AllEngineers()
+		OffersOf(300100)
+		OffersFor("frame_shift_drive")
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
-		"modules":      modules.builds,
-		"power_plants": powerPlants.builds,
-		"star_classes": starClasses.builds,
-		"materials":    materials.builds,
-		"manifest":     theManifest.builds,
+		"modules":         modules.builds,
+		"power_plants":    powerPlants.builds,
+		"star_classes":    starClasses.builds,
+		"materials":       materials.builds,
+		"engineers":       engineers.builds,
+		"engineer_offers": engineerOffers.builds,
+		"manifest":        theManifest.builds,
 	} {
 		if builds != 1 {
 			t.Errorf("table %s was built %d times, want 1", name, builds)
@@ -109,10 +118,12 @@ func TestTableIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	checks := map[string]func(t *testing.T, rows []row){
-		"modules":      checkModuleRows,
-		"power_plants": checkPowerPlantRows,
-		"star_classes": checkStarClassRows,
-		"materials":    checkMaterialRows,
+		"modules":         checkModuleRows,
+		"power_plants":    checkPowerPlantRows,
+		"star_classes":    checkStarClassRows,
+		"materials":       checkMaterialRows,
+		"engineers":       checkEngineerRows,
+		"engineer_offers": checkEngineerOfferRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -126,8 +137,13 @@ func TestTableIntegrity(t *testing.T) {
 			if len(rows) == 0 {
 				t.Fatal("the table has no rows")
 			}
-			if !slices.Contains(d.columnNames(), d.key) {
-				t.Fatalf("the key column %q is not a column", d.key)
+			if len(d.key) == 0 {
+				t.Fatal("the table names no key column")
+			}
+			for _, k := range d.key {
+				if !slices.Contains(d.columnNames(), k) {
+					t.Fatalf("the key column %q is not a column", k)
+				}
 			}
 			seen := map[string]int{}
 			for _, r := range rows {
@@ -136,7 +152,7 @@ func TestTableIntegrity(t *testing.T) {
 						t.Errorf("line %d: required column %s is empty", r.line, c.name)
 					}
 				}
-				key := r.fields[d.key]
+				key := d.keyOf(r)
 				if key != Normalize(key) || key != strings.TrimSpace(key) {
 					t.Errorf("line %d: key %q is not in normal form", r.line, key)
 				}
@@ -339,12 +355,19 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	ppHead := "code\tcapacity_mw\talias\n"
 	starHead := "code\tstar\tkind\tscoopable\n"
 	matHead := "symbol\tname\tcategory\tgrade\ttrader_group\tunsure\n"
+	engHead := "id\tname\tsystem\tbody\tbase\ton_foot\thow_found\thow_invited\thow_unlocked\tunsure\n"
+	eng := func(id, onFoot string) string {
+		return id + "\tA Name\tA System\tA Body\tA Base\t" + onFoot + "\tFound.\tInvited.\tUnlocked.\t\n"
+	}
+	offHead := "engineer_id\tmodule_group\tmax_grade\tunsure\n"
 	load := map[string]func(fstest.MapFS) error{
-		"modules":      func(f fstest.MapFS) error { _, err := loadModules(f); return err },
-		"power_plants": func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
-		"star_classes": func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
-		"materials":    func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
-		"manifest":     func(f fstest.MapFS) error { _, err := readManifest(f); return err },
+		"modules":         func(f fstest.MapFS) error { _, err := loadModules(f); return err },
+		"power_plants":    func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
+		"star_classes":    func(f fstest.MapFS) error { _, err := loadStarClasses(f); return err },
+		"materials":       func(f fstest.MapFS) error { _, err := loadMaterials(f); return err },
+		"engineers":       func(f fstest.MapFS) error { _, err := loadEngineers(f); return err },
+		"engineer_offers": func(f fstest.MapFS) error { _, err := loadEngineerOffers(f); return err },
+		"manifest":        func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
 		name, table string
@@ -372,6 +395,19 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"grade_too_low", "materials", file("materials.tsv", matHead+"iron\tIron\traw\t0\t4\t\n"), "grade"},
 		{"twice_material", "materials", file("materials.tsv", matHead+"iron\tIron\traw\t1\t4\t\niron\tIron\traw\t1\t4\t\n"), "twice"},
 		{"missing_material_file", "materials", fstest.MapFS{}, "materials"},
+		{"engineer_id_not_a_number", "engineers", file("engineers.tsv", engHead+eng("three", "no")), "id"},
+		{"engineer_id_negative", "engineers", file("engineers.tsv", engHead+eng("-300000", "no")), "id"},
+		{"bad_on_foot", "engineers", file("engineers.tsv", engHead+eng("300000", "maybe")), "yes or no"},
+		{"engineer_without_text", "engineers", file("engineers.tsv", engHead+"300000\tA\tB\tC\tD\tno\tFound.\t\tUnlocked.\t\n"), "empty"},
+		{"twice_engineer", "engineers", file("engineers.tsv", engHead+eng("300000", "no")+eng("300000", "no")), "twice"},
+		{"missing_engineer_file", "engineers", fstest.MapFS{}, "engineers"},
+		{"offer_id_not_a_number", "engineer_offers", file("engineer_offers.tsv", offHead+"felicity\tframe_shift_drive\t5\t\n"), "engineer_id"},
+		{"offer_bad_group", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tjump_drive\t5\t\n"), "module_group"},
+		{"offer_grade_too_high", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\t6\t\n"), "max_grade"},
+		{"offer_grade_too_low", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\t0\t\n"), "max_grade"},
+		{"offer_grade_not_a_number", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\tfive\t\n"), "max_grade"},
+		{"twice_offer", "engineer_offers", file("engineer_offers.tsv", offHead+"300100\tframe_shift_drive\t5\t\n300100\tframe_shift_drive\t3\t\n"), "twice"},
+		{"missing_offer_file", "engineer_offers", fstest.MapFS{}, "engineer_offers"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

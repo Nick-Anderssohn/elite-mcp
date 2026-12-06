@@ -44,6 +44,29 @@
       "name": "EDEngineer",
       "licence": "MIT",
       "repository": "https://github.com/msarilar/EDEngineer",
+      "commit": "2cadd66d19509221ea2e5c2c132b8f04dc8167c8",
+      "use": "copy",
+      "url": "https://raw.githubusercontent.com/msarilar/EDEngineer/2cadd66d19509221ea2e5c2c132b8f04dc8167c8/EDEngineer/Resources/Data/blueprints.json"
+    },
+    "elitedangerouscore": {
+      "name": "EliteDangerousCore (EDDiscovery), Engineers.cs, read through its conversion to JSON in pilotso11/ed-mcp",
+      "licence": "Apache-2.0",
+      "repository": "https://github.com/EDDiscovery/EliteDangerousCore",
+      "commit": "0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1",
+      "use": "copy",
+      "url": "https://raw.githubusercontent.com/pilotso11/ed-mcp/0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1/src/catalog/data/engineers.json"
+    },
+    "spansh": {
+      "name": "Spansh, engineer blueprints",
+      "licence": "none published",
+      "repository": "https://spansh.co.uk",
+      "use": "check",
+      "url": "https://spansh.co.uk/api/engineer/blueprints"
+    },
+    "frontier-update-18-08": {
+      "name": "Frontier's notes for update 18.08, 7 August 2024",
+      "licence": "Frontier's",
+      "repository": "published by Frontier Developments",
       "use": "check"
     }
   },
@@ -188,6 +211,174 @@
       "hand_written_rows": [],
       "unsure_rows": [],
       "accepted_differences": []
+    },
+    "engineers": {
+      "file": "engineers.tsv",
+      "columns": {
+        "id": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The id of each of the 38 engineers there, as the journal writes it in EngineerID: 25 who work on ships (300000 to 300300) and 13 who work on suits and hand weapons (400001 to 400013). FDevIDs' engineers.csv gives the same 38 ids."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The name, as EDDI and FDevIDs write it. One name holds a nickname in quotes; the loose lookup also finds it without."
+        },
+        "system": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The system's name (systemname)."
+        },
+        "body": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The body's name (bodyname)."
+        },
+        "base": {
+          "source": "eddi",
+          "path": "DataDefinitions/Engineer.cs",
+          "note": "The workshop's name (stationname)."
+        },
+        "on_foot": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "elitedangerouscore", "wiki"],
+          "note": "yes for the 13 engineers who work on suits and hand weapons: the ids of the 400000 range, which EDDI gives no ship specialty and EliteDangerousCore marks as Odyssey engineers; no for the 25 who work on ships."
+        },
+        "how_found": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki"],
+          "note": "How the player learns of the engineer, in the project's own words, from the facts EliteDangerousCore holds; no sentence is copied. One fact is disputed: EliteDangerousCore says every pilot knows of Bill Turner, the wiki that Selene Jean refers the player to him. The row follows the wiki and is marked unsure."
+        },
+        "how_invited": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki", "frontier-update-18-08"],
+          "note": "What earns the invitation, in the project's own words, from the facts EliteDangerousCore holds, corrected by Frontier's notes of August 2024: Yarden Bond now asks for 5 Smear Campaign Plans (EliteDangerousCore has 8), Wellington Beck for 15 entertainment items (25) and Kit Fowler for 5 Opinion Polls (10). The wiki gives the corrected figures. A system that needs a permit says so."
+        },
+        "how_unlocked": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki", "frontier-update-18-08"],
+          "note": "What unlocks the engineer once invited, in the project's own words, from the facts EliteDangerousCore holds. An on-foot engineer is open once invited; what EliteDangerousCore gives as their unlock is the referral task that makes the next engineer known, as the wiki says, and the row says so. Corrected by Frontier's notes of August 2024: Hero Ferrari's referral task now asks for 5 Settlement Defence Plans (EliteDangerousCore has 15). Where EliteDangerousCore gives two amounts of bonds, the row holds the one the wiki gives."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["elitedangerouscore", "wiki"],
+          "note": "Why a row is in doubt, or empty. One row: Bill Turner, whose referral the sources dispute. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "engineer_offers": {
+      "file": "engineer_offers.tsv",
+      "columns": {
+        "engineer_id": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "fdevids"],
+          "note": "The id the engineers table gives the engineer EDEngineer names. EDEngineer writes Tod 'The Blaster' McQuinn without his nickname."
+        },
+        "module_group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["edengineer", "coriolis-data", "wiki"],
+          "note": "EDEngineer names a kind of module in English (its Type); each is mapped to one module group of groups.go: Surface Scanner is detailed_surface_scanner, Wake Scanner frame_shift_wake_scanner, and every other Type the group of the same name. Types that are not ship modules (synthesis, munitions, limpets, suits and hand weapons) and engineers whose name starts with @ are left out."
+        },
+        "max_grade": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The highest Grade among EDEngineer's entries that name the engineer and the Type; entries with no Grade (experimental effects, unlocks) are not read. That gives 137 pairs for 25 engineers. Where EDEngineer and coriolis-data disagree, the row holds what most of EDEngineer, coriolis-data, Spansh and the wiki's engineer pages give, and is marked unsure: one grade is changed (Lori Jameson's life support, 5 in EDEngineer, is 4) and eight pairs EDEngineer lacks are added (hand_written_rows)."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["edengineer", "coriolis-data", "spansh", "wiki"],
+          "note": "Why a pair is in doubt, or empty: the twelve pairs where EDEngineer and coriolis-data disagree and the table holds a pair, each with the sources on either side. Pairs where only coriolis-data gives an offer are left out of the table and listed as accepted differences. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [
+        "300050/ax_multi_cannon",
+        "300080/ax_missile_rack",
+        "300150/ax_multi_cannon",
+        "300250/ax_missile_rack",
+        "300250/frame_shift_wake_scanner",
+        "300250/kill_warrant_scanner",
+        "300250/manifest_scanner",
+        "300260/ax_multi_cannon"
+      ],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "coriolis-data",
+          "code": "300010/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "EDEngineer, Spansh and Bill Turner's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300230/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "EDEngineer, Spansh and Lori Jameson's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300250/manifest_scanner",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "5",
+          "reason": "Spansh and Juri Ishmaak's page on the community wiki give grade 3; EDEngineer lists no such offer."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300110/hatch_breaker_limpet_controller",
+          "field": "max_grade",
+          "ours": "3",
+          "theirs": "4",
+          "reason": "EDEngineer, Spansh and Ram Tah's page on the community wiki give grade 3."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300100/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "3",
+          "reason": "Only coriolis-data has Felicity Farseer work on manifest scanners; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300090/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "3",
+          "reason": "Only coriolis-data has Hera Tani work on manifest scanners; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300120/manifest_scanner",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "Only coriolis-data has Lei Cheung work on manifest scanners; EDEngineer, Spansh and Lei Cheung's page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300130/caustic_sink_launcher",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "Only coriolis-data has Petra Olmanova work on caustic sink launchers; EDEngineer, Spansh and her page on the community wiki do not."
+        },
+        {
+          "source": "coriolis-data",
+          "code": "300110/caustic_sink_launcher",
+          "field": "max_grade",
+          "ours": "",
+          "theirs": "5",
+          "reason": "coriolis-data gives grade 5 with the heat sink blueprints. EDEngineer and Ram Tah's page on the community wiki list no such offer, and Spansh lists only a grade 1 blueprint of 2026 for it, which is outside this table."
+        }
+      ]
     }
   }
 }

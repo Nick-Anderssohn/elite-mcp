@@ -58,7 +58,7 @@ type Material struct {
 var materialsDef = tableDef{
 	name: "materials",
 	file: "materials.tsv",
-	key:  "symbol",
+	key:  []string{"symbol"},
 	columns: []column{
 		{"symbol", true},
 		{"name", true},

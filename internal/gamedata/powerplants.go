@@ -14,7 +14,7 @@ import (
 var powerPlantsDef = tableDef{
 	name: "power_plants",
 	file: "power_plants.tsv",
-	key:  "code",
+	key:  []string{"code"},
 	columns: []column{
 		{"code", true},
 		{"capacity_mw", true},

@@ -57,6 +57,22 @@ var (
 	needLoadout = Need{Name: "the loadout of the current ship", Found: func(s *State, _ []Batch) bool {
 		return s.currentHeld() != nil
 	}}
+
+	// needMissionList is met when a login's mission list is held for the
+	// current commander.
+	needMissionList = Need{Name: "the mission list", Found: func(s *State, _ []Batch) bool {
+		return s.missionsListed()
+	}}
+
+	// needAcceptances is met when every mission the current commander's last
+	// list named as active or complete, and that is still held, has its
+	// acceptance held: a mission's details are written only when it is
+	// accepted, which can be in an older file. A mission the list named as
+	// failed is not looked for. When the walk ends with this need unmet, each
+	// mission still lacking its acceptance is a stub.
+	needAcceptances = Need{Name: "the acceptance of each listed mission", Found: func(s *State, _ []Batch) bool {
+		return s.acceptancesHeld()
+	}}
 )
 
 // The needs of each question.
@@ -74,6 +90,9 @@ var (
 	// ranksNeeds is a login alone: the game writes the ranks and their
 	// progress at every login.
 	ranksNeeds = []Need{needLogin}
+	// missionsNeeds are the login's mission list and the acceptance of each
+	// mission it names as open.
+	missionsNeeds = []Need{needLogin, needMissionList, needAcceptances}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

@@ -222,9 +222,16 @@ type Resurrected struct{ Stamp }
 // GameClosed is a Shutdown line: the game closed. Only its time is kept.
 type GameClosed struct{ Stamp }
 
-// LoginListsArrived is a Missions line, written at login. Only its time is
-// kept; the lists are read by a later cycle.
-type LoginListsArrived struct{ Stamp }
+// LoginListsArrived is a Missions line, written at login: the last line of a
+// login block, and the game's list of the player's missions. The line ends
+// the login whatever its lists hold.
+type LoginListsArrived struct {
+	Stamp
+	// Missions is the line's three lists. It is not given when the line
+	// lacks one of them, or one of its missions has no id: the line then
+	// still ends the login, and changes no mission.
+	Missions Opt[MissionLists]
+}
 
 // ShipSeen is a Loadout line: the ship the player is in, as the game
 // describes it at login, on boarding and after a change in the outfitting,

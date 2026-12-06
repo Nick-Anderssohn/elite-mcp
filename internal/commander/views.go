@@ -159,6 +159,11 @@ const (
 	// number the rank names table does not hold: each is shown by its number
 	// alone. Warning.Count says how many.
 	WarnRankNotInTable
+	// WarnMissionWithoutDetails is missions shown without their details: the
+	// login's list named them, and the line the game wrote when each was
+	// accepted is not in the journal files read. Each is shown with its name,
+	// status and expiry alone. Warning.Count says how many.
+	WarnMissionWithoutDetails
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -200,6 +205,8 @@ func (k WarningKind) String() string {
 		return "blueprint not in table"
 	case WarnRankNotInTable:
 		return "rank not in table"
+	case WarnMissionWithoutDetails:
+		return "mission without details"
 	}
 	return "unknown warning kind"
 }
@@ -226,8 +233,8 @@ type Warning struct {
 	Kind WarningKind
 	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
-	// WarnEngineerStageUnknown, WarnBlueprintNotInTable and
-	// WarnRankNotInTable.
+	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable
+	// and WarnMissionWithoutDetails.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -398,6 +405,14 @@ type EngineeringInputsView struct {
 type RanksView struct {
 	Meta
 	Ranks Ranks
+}
+
+// MissionsView answers which missions the player has, where they send the
+// player and when each expires. Its Meta carries a WarnMissionWithoutDetails
+// when a mission shown has no details.
+type MissionsView struct {
+	Meta
+	Missions Missions
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

@@ -173,6 +173,7 @@ var warningKinds = []namedKind{
 	{"offer_unsure", commander.WarnOfferUnsure},
 	{"blueprint_not_in_table", commander.WarnBlueprintNotInTable},
 	{"rank_not_in_table", commander.WarnRankNotInTable},
+	{"mission_without_details", commander.WarnMissionWithoutDetails},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -282,6 +283,12 @@ func TestWarningWording(t *testing.T) {
 				"1 rank's number is not in the server's rank names table, so it is shown by its number alone, with no name."},
 			{commander.Warning{Kind: commander.WarnRankNotInTable, Count: 2},
 				"2 ranks' numbers are not in the server's rank names table, so they are shown by their number alone, with no name."},
+		},
+		"mission_without_details": {
+			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 1},
+				"1 mission has no details: the line the game wrote when it was accepted is not in the journals read, so only name, status and expiry are shown."},
+			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 2},
+				"2 missions have no details: the line the game wrote when each was accepted is not in the journals read, so only name, status and expiry are shown."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

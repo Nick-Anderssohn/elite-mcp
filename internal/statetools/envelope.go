@@ -136,6 +136,9 @@ func warningText(w commander.Warning) string {
 	case commander.WarnRankNotInTable:
 		return fmt.Sprintf("%s not in the server's rank names table, so %s shown by %s number alone, with no name.",
 			plural(w.Count, "rank's number is", "ranks' numbers are"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+	case commander.WarnMissionWithoutDetails:
+		return fmt.Sprintf("%s no details: the line the game wrote when %s accepted is not in the journals read, so only name, status and expiry are shown.",
+			plural(w.Count, "mission has", "missions have"), isAre(w.Count, "it was", "each was"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

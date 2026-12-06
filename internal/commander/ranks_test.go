@@ -286,6 +286,29 @@ func TestTrackerRanks(t *testing.T) {
 // three parts is kept by commander, by the rule of cycle 12: the lines of
 // one commander are not another's.
 func TestMissionsRanksAndVouchersAreKeptByCommander(t *testing.T) {
+	t.Run("missions", func(t *testing.T) {
+		s := applied(
+			login(0, pilot, pilotFID), locatedDocked(0, "Sol", "Abraham Lincoln", "Orbis"), activeList(1),
+			acceptance(2, 1, 6000),
+			login(3, other, otherFID), locatedDocked(3, "Alpha Centauri", "Hutton Orbital", "Outpost"),
+			activeList(4, listEntry(9, 600)), acceptance(5, 2, 6000),
+			MissionRedirected{Stamp: st(6), ID: 1, NewSystem: Some("Alpha Centauri"), NewStation: Some("Hutton Orbital")},
+			MissionEnded{Stamp: st(7), ID: 1, How: MissionWasCompleted},
+			MissionCargoMoved{Stamp: st(8), ID: 1, Collected: Some(5)},
+			login(9, pilot, pilotFID),
+		)
+		m := s.Missions(at(10))
+		if m.Known != KnownYes || !m.ListedAt.Equal(at(1)) || !slices.Equal(idsOf(m), []MissionID{1}) {
+			t.Fatalf("the first commander's missions = %+v, want mission 1 alone, from their own list", m)
+		}
+		if r := m.Rows[0]; r.Status != MissionIsActive || r.DestinationSystem != Some("Barnard's Star") || r.Collected.Given || r.OriginSystem != Some("Sol") {
+			t.Errorf("the first commander's mission = %+v: the other's lines are not theirs", r)
+		}
+		s.Apply(login(11, other, otherFID))
+		if m := s.Missions(at(12)); !m.ListedAt.Equal(at(4)) || !slices.Equal(idsOf(m), []MissionID{9, 2}) {
+			t.Errorf("the other commander's missions = %v as of %v, want the stub 9 and 2, from their list", idsOf(m), m.ListedAt)
+		}
+	})
 	t.Run("ranks", func(t *testing.T) {
 		s := applied(
 			login(0, pilot, pilotFID), theRanks(1), theProgress(1),

@@ -53,6 +53,10 @@ import (
 //     single line since merged into it; the rules are those of engineers.go.
 //   - The pilot ranks are the game's last lists, with every promotion since
 //     applied; the rules are those of ranks.go.
+//   - The missions are the game's last list, with every acceptance, end,
+//     redirect and cargo depot line since applied; a mission's details and
+//     its origin come from its acceptance. The rules are those of
+//     missions.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -165,6 +169,10 @@ type commanderState struct {
 	// their progress, with every promotion since; the rules are those of
 	// ranks.go.
 	ranks heldRanks
+
+	// missions are the game's last list of the commander's missions, with
+	// every line since; the rules are those of missions.go.
+	missions heldMissions
 }
 
 // shipState is the ship flown.
@@ -262,6 +270,9 @@ func (s *State) Apply(e Event) {
 		c.gameLoaded(s, e)
 	case LoginListsArrived:
 		c.arriving = false
+		if e.Missions.Given {
+			c.missions.list(e.At, e.Missions.Value)
+		}
 	case GameClosed:
 		c.arriving = false
 	case Located:
@@ -338,6 +349,15 @@ func (s *State) Apply(e Event) {
 		c.ranks.progress(e)
 	case Promoted:
 		c.ranks.promote(e)
+	case MissionAccepted:
+		system, station := c.here()
+		c.missions.accept(e, system, station)
+	case MissionEnded:
+		c.missions.end(e)
+	case MissionRedirected:
+		c.missions.redirect(e)
+	case MissionCargoMoved:
+		c.missions.cargo(e)
 	default:
 		c.moduleEvent(e)
 	}

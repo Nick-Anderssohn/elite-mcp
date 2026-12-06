@@ -164,6 +164,25 @@ func (t *Tracker) Ranks(ctx context.Context) (RanksView, error) {
 	})
 }
 
+// Missions answers which missions the player has: the game's last list, with
+// every line since applied, each with the details of its acceptance. It
+// needs a login, the login's mission list and the acceptance of each mission
+// the list names as open, which the walk back looks for in older files, and
+// reads no side file. A mission's status is judged by the Tracker's clock:
+// one past its expiry is expired. Its Meta warns of missions shown without
+// their details.
+func (t *Tracker) Missions(ctx context.Context) (MissionsView, error) {
+	return ask(ctx, t, question[MissionsView]{
+		needs: missionsNeeds,
+		take: func(r reading) MissionsView {
+			m := r.state.Missions(r.meta.TakenAt)
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, missionWarnings(m)...)
+			return MissionsView{Meta: meta, Missions: m}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

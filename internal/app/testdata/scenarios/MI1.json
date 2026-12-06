@@ -76,6 +76,6 @@
   "not_known": [],
   "total": 5,
   "warnings": [
-    "1 mission has no details: the line the game wrote when it was accepted is not in the journals read, so only name, status and expiry are shown."
+    "1 mission is shown with name, status and expiry alone: its acceptance is in no journal read."
   ]
 }

@@ -280,15 +280,15 @@ func TestWarningWording(t *testing.T) {
 		},
 		"rank_not_in_table": {
 			{commander.Warning{Kind: commander.WarnRankNotInTable, Count: 1},
-				"1 rank's number is not in the server's rank names table, so it is shown by its number alone, with no name."},
+				"1 rank number is not in the rank names table, so it has no name."},
 			{commander.Warning{Kind: commander.WarnRankNotInTable, Count: 2},
-				"2 ranks' numbers are not in the server's rank names table, so they are shown by their number alone, with no name."},
+				"2 rank numbers are not in the rank names table, so they have no name."},
 		},
 		"mission_without_details": {
 			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 1},
-				"1 mission has no details: the line the game wrote when it was accepted is not in the journals read, so only name, status and expiry are shown."},
+				"1 mission is shown with name, status and expiry alone: its acceptance is in no journal read."},
 			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 2},
-				"2 missions have no details: the line the game wrote when each was accepted is not in the journals read, so only name, status and expiry are shown."},
+				"2 missions are shown with name, status and expiry alone: their acceptance is in no journal read."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

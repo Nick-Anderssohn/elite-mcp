@@ -129,7 +129,7 @@ func TestMissionsBuildsOutput(t *testing.T) {
 			if why, _ := row["details_missing_because"].(string); why == "" {
 				t.Errorf("%v: stub = %v, want why its details are missing", k, row)
 			}
-			if ws := warningsOf(t, got); len(ws) != 1 || !strings.Contains(ws[0], "no details") {
+			if ws := warningsOf(t, got); len(ws) != 1 || !strings.Contains(ws[0], "expiry alone") {
 				t.Errorf("%v: warnings = %q, want the one for a mission without details", k, ws)
 			}
 		}

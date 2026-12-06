@@ -134,11 +134,11 @@ func warningText(w commander.Warning) string {
 		return fmt.Sprintf("%s a blueprint the server's blueprints table does not know, so %s shown by the journal's name alone, with no blueprint_name.",
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"))
 	case commander.WarnRankNotInTable:
-		return fmt.Sprintf("%s not in the server's rank names table, so %s shown by %s number alone, with no name.",
-			plural(w.Count, "rank's number is", "ranks' numbers are"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
+		return fmt.Sprintf("%s not in the rank names table, so %s no name.",
+			plural(w.Count, "rank number is", "rank numbers are"), isAre(w.Count, "it has", "they have"))
 	case commander.WarnMissionWithoutDetails:
-		return fmt.Sprintf("%s no details: the line the game wrote when %s accepted is not in the journals read, so only name, status and expiry are shown.",
-			plural(w.Count, "mission has", "missions have"), isAre(w.Count, "it was", "each was"))
+		return fmt.Sprintf("%s shown with name, status and expiry alone: %s acceptance is in no journal read.",
+			plural(w.Count, "mission is", "missions are"), isAre(w.Count, "its", "their"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

@@ -127,3 +127,9 @@ System names are well-known public systems, used as examples. Every search and d
 | Id | Question | What it exercises |
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
+
+## `commander_ranks`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| RK1 | What are my ranks, and how far am I to the next combat rank? | The login's lists; a promotion since |

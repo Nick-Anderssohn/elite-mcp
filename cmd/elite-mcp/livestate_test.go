@@ -328,7 +328,24 @@ func markedAnswer() map[string]any {
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
 		}},
+		// commander_ranks': the eight ladders.
+		"ranks": markedRanks(), "ranks_as_of": m("ranks_as_of"),
 	}
+}
+
+// markedRanks returns the eight rows of commander_ranks' answer, every text
+// a marker.
+func markedRanks() []any {
+	rows := make([]any, 8)
+	for i := range rows {
+		f := fmt.Sprintf("ranks.%d.", i)
+		rows[i] = map[string]any{
+			"ladder": printedMarker + "-" + f + "ladder", "rank": 3, "name": printedMarker + "-" + f + "name",
+			"next_name": printedMarker + "-" + f + "next_name", "at_top": false,
+			"progress_percent": 41, "progress_as_of": printedMarker + "-" + f + "progress_as_of",
+		}
+	}
+	return rows
 }
 
 // brokenAnswers returns markedAnswer broken one field at a time: the field

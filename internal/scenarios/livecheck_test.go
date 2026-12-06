@@ -114,6 +114,19 @@ func liveTradeAnswer() map[string]any {
 	return a
 }
 
+// liveRanksAnswer is an answer of commander_ranks as a real folder could
+// give it: the eight ladders, every part known.
+func liveRanksAnswer() map[string]any {
+	a := liveAnswer()
+	var rows []any
+	for _, l := range []string{"combat", "trade", "exploration", "mercenary", "exobiologist", "cqc", "federation", "empire"} {
+		rows = append(rows, map[string]any{"ladder": l, "rank": 3.0, "name": "Competent", "next_name": "Expert", "at_top": false,
+			"progress_percent": 41.0, "progress_as_of": "2026-12-02T09:00:06Z"})
+	}
+	a["ranks"], a["ranks_as_of"] = rows, "2026-12-02T09:00:06Z"
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -144,6 +157,11 @@ func TestLiveChecks(t *testing.T) {
 	tradeOption := func(change map[string]any) []any {
 		return []any{row(liveTradeAnswer()["options"].([]any)[0].(map[string]any), change)}
 	}
+	rankRow := func(change map[string]any) []any {
+		rows := append([]any(nil), liveRanksAnswer()["ranks"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return rows
+	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
 		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
@@ -154,6 +172,20 @@ func TestLiveChecks(t *testing.T) {
 		change map[string]any // nil removes a key
 		field  string         // the field a finding must name; "" for none
 	}{
+		{"RK1", "right", nil, ""},
+		{"RK1", "ranks_not_known", map[string]any{"ranks": []any{}, "ranks_as_of": nil, "not_known": notKnown("ranks")}, ""},
+		{"RK1", "progress_not_known", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": nil, "progress_as_of": nil}), "not_known": notKnown("ranks.progress_percent")}, ""},
+		{"RK1", "at_the_top", map[string]any{"ranks": rankRow(map[string]any{"rank": 13.0, "name": "Elite V", "next_name": nil, "at_top": true})}, ""},
+		{"RK1", "rank_left_out", map[string]any{"ranks": rankRow(map[string]any{"rank": nil, "name": nil, "next_name": nil, "at_top": nil}), "not_known": notKnown("ranks.rank")}, ""},
+		{"RK1", "no_rows", map[string]any{"ranks": []any{}}, "ranks"},
+		{"RK1", "seven_rows", map[string]any{"ranks": liveRanksAnswer()["ranks"].([]any)[1:]}, "ranks"},
+		{"RK1", "ranks_left_out", map[string]any{"ranks": nil}, "ranks"},
+		{"RK1", "ranks_not_a_list", map[string]any{"ranks": "combat"}, "ranks"},
+		{"RK1", "rank_below_zero", map[string]any{"ranks": rankRow(map[string]any{"rank": -1.0})}, "ranks[].rank"},
+		{"RK1", "rank_as_text", map[string]any{"ranks": rankRow(map[string]any{"rank": "3"})}, "ranks[].rank"},
+		{"RK1", "progress_above_100", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": 100.5})}, "ranks[].progress_percent"},
+		{"RK1", "progress_below_zero", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": -1.0})}, "ranks[].progress_percent"},
+
 		{"SL1", "right", nil, ""},
 		{"SL1", "loadout_not_known", map[string]any{"modules": nil, "not_known": notKnown("loadout")}, ""},
 		{"SL1", "no_rows", map[string]any{"modules": []any{}}, ""},
@@ -342,6 +374,8 @@ func TestLiveChecks(t *testing.T) {
 				base = livePlanAnswer()
 			case "TR1":
 				base = liveTradeAnswer()
+			case "RK1":
+				base = liveRanksAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

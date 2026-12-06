@@ -329,12 +329,42 @@ func TestChecks(t *testing.T) {
 	}
 	tr1 := trade(gradeUp, otherGroup)
 
+	// The answer from the stored journal folder ranks, as RK1 asks it: eight
+	// rows, combat 3 at 41 percent and trade 6, promoted, at 0.
+	rank := func(ladder string, rank float64, name, next string, percent float64) map[string]any {
+		return map[string]any{"ladder": ladder, "rank": rank, "name": name, "next_name": next, "at_top": false,
+			"progress_percent": percent, "progress_as_of": "2026-12-06T20:00:06Z"}
+	}
+	combat := rank("combat", 3, "Competent", "Expert", 41)
+	tradeRank := row(rank("trade", 6, "Entrepreneur", "Tycoon", 0), map[string]any{"progress_as_of": "2026-12-06T20:20:00Z"})
+	otherRanks := []map[string]any{
+		rank("exploration", 4, "Trailblazer", "Pathfinder", 10), rank("mercenary", 0, "Defenceless", "Mostly Defenceless", 0),
+		rank("exobiologist", 0, "Directionless", "Mostly Directionless", 0), rank("cqc", 0, "Helpless", "Mostly Helpless", 0),
+		rank("federation", 0, "None", "Recruit", 0), rank("empire", 0, "None", "Outsider", 0),
+	}
+	ranks := func(first, second map[string]any, rest ...map[string]any) map[string]any {
+		return map[string]any{"ranks": result(append([]map[string]any{first, second}, rest...)...)["stations"], "ranks_as_of": "2026-12-06T20:00:06Z"}
+	}
+	rk1 := ranks(combat, tradeRank, otherRanks...)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"RK1", "right", rk1, true},
+		{"RK1", "combat_other_rank", ranks(row(combat, map[string]any{"rank": 4.0, "name": "Expert", "next_name": "Master"}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_lost", ranks(row(combat, map[string]any{"progress_percent": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_as_a_fraction", ranks(row(combat, map[string]any{"progress_percent": 0.41}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_no_next_name", ranks(row(combat, map[string]any{"next_name": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_name_is_the_number", ranks(row(combat, map[string]any{"name": "3"}), tradeRank, otherRanks...), false},
+		{"RK1", "promotion_not_applied", ranks(combat, rank("trade", 5, "Broker", "Entrepreneur", 88), otherRanks...), false},
+		{"RK1", "progress_kept_after_the_promotion", ranks(combat, row(tradeRank, map[string]any{"progress_percent": 88.0}), otherRanks...), false},
+		{"RK1", "seven_rows", ranks(combat, tradeRank, otherRanks[1:]...), false},
+		{"RK1", "other_order", ranks(tradeRank, combat, otherRanks...), false},
+		{"RK1", "no_ranks", map[string]any{"ranks": []any{}}, false},
+		{"RK1", "ranks_left_out", map[string]any{}, false},
 		{"TR1", "right", tr1, true},
 		{"TR1", "some_held", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"held": 5.0, "room": 95.0})}), false},
 		{"TR1", "other_target", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"symbol": "hyperspacetrajectories"})}), false},

@@ -17,6 +17,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"math"
 	"strings"
 	"time"
 )
@@ -34,6 +35,7 @@ const (
 	engineerRows = "engineers"
 	planRows     = "entries"
 	tradeRows    = "options"
+	rankRows     = "ranks"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -52,6 +54,7 @@ var rowsKeys = map[string]string{
 	"engineers":              engineerRows,
 	"engineering_plan":       planRows,
 	"material_trade":         tradeRows,
+	"commander_ranks":        rankRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -982,6 +985,35 @@ func All() []Scenario {
 				tradeOptionsAreSound,
 			),
 		},
+		{
+			ID:       "RK1",
+			Question: "What are my ranks, and how far am I to the next combat rank?",
+			Tool:     "commander_ranks",
+			Args:     map[string]any{},
+			Journals: ranksFolder,
+			WantRows: true,
+			// The login's lists give combat 3 at 41 percent; the promotion
+			// since raises trade from 5 to 6, at 0 percent, which the lists
+			// alone would not show.
+			Check: all(
+				rowFieldsAre(rankRows, "ladder", rankLadders...),
+				someRowOf(rankRows,
+					fieldIs("ladder", "combat"), fieldIs("rank", 3.0), fieldIs("name", "Competent"),
+					fieldIs("next_name", "Expert"), fieldIs("progress_percent", 41.0),
+				),
+				someRowOf(rankRows,
+					fieldIs("ladder", "trade"), fieldIs("rank", 6.0), fieldIs("name", "Entrepreneur"),
+					fieldIs("progress_percent", 0.0),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				rowCountUnlessListed(rankRows, "ranks", len(rankLadders)),
+				rowNumberWithin(rankRows, "rank", 0, math.MaxInt32),
+				rowNumberWithin(rankRows, "progress_percent", 0, 100),
+			),
+		},
 	}
 }
 
@@ -1059,6 +1091,13 @@ const (
 	tradeGradeUp    = "hyperspacetrajectories"
 	tradeOtherGroup = "adaptiveencryptors"
 )
+
+// The stored journal folder of RK1.
+const ranksFolder = "ranks"
+
+// rankLadders are the ladders of an answer of commander_ranks, in its
+// order.
+var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiologist", "cqc", "federation", "empire"}
 
 // tradeLeftOut are the symbols of the folder's two materials no option may
 // pay with: the grade 1 of the target's group, too few to pay for one unit,

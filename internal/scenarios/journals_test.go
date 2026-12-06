@@ -41,6 +41,7 @@ var journalBuilders = map[string]func() storedFolder{
 	engineersFolder: buildEngineersFolder,
 	planFolder:      buildPlanFolder,
 	tradeFolder:     buildTradeFolder,
+	ranksFolder:     buildRanksFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -476,6 +477,30 @@ func buildTradeFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildRanksFolder writes the folder of RK1. The commander logs in, and the
+// login's rank list gives combat 3, trade 5, exploration 4 and the other five
+// ladders 0, and its progress list combat 41, trade 88 and exploration 10
+// percent, the others 0. After the login the game writes a promotion to trade
+// 6. Every rank and percentage is made up.
+func buildRanksFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Rank{At: at.Add(6 * time.Second), Ranks: journaltest.Ladders{Combat: 3, Trade: 5, Explore: 4}}.Line(),
+		journaltest.Progress{At: at.Add(6 * time.Second), Percent: journaltest.Ladders{Combat: 41, Trade: 88, Explore: 10}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Promotion{At: at.Add(20 * time.Minute), Ladder: "Trade", Rank: 6}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
 	}
 }
 

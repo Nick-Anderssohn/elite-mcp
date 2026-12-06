@@ -33,8 +33,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
 	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch, and it lists factions only when faction_states are given. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 30, "faction_states": ["Boom"]}` + "\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 40, "controlling_power": ["Jerome Archer"], "power_state": ["fortified", "stronghold"]}`

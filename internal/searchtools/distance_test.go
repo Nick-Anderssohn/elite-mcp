@@ -420,7 +420,7 @@ func testDistanceDescriptionRules(t *testing.T) {
 	for _, want := range []string{
 		"when jump_range_ly is given, min_jumps", // what the range adds
 		"not a route planner",                    // what the tool is not
-		"both systems must be named", "does not know where the player is", "ask for it",
+		"both systems must be named", "commander_status", "ask for it",
 		"for a station, name the system it is in",
 		"spansh",
 	} {

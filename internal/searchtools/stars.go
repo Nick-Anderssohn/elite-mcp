@@ -35,8 +35,7 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. " +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "kinds": ["neutron_star"], "main_star_only": true}` + "\n" +
 	`Example: {"reference_system": "Barnard's Star", "max_distance_ly": 15, "kinds": ` + jsonList(strs(search.ScoopableStarKinds())) + `, "main_star_only": true}`

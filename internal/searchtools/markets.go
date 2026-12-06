@@ -29,8 +29,7 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; " +
 	"carrier prices and stock change quickly, and carriers move. " +
 	referenceSystemOnlySentence +
-	"A reference system must be named, because the server does not know where the player is; " +
-	"if the user has not named one, ask for it. " +
+	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "commodity": "Tritium", "intent": "buy", "min_quantity": 1000, "max_distance_ly": 50}`
 

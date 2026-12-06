@@ -206,6 +206,9 @@ type part struct {
 	// notWritten is why, when the game has not written it yet; "" means
 	// the reason every part shares.
 	notWritten string
+	// notLookedFor is why, when older journal files were not searched for
+	// it; "" means the reason every part shares.
+	notLookedFor string
 }
 
 // missing words a part that is not known, for the reason k.
@@ -228,6 +231,11 @@ func (p part) missing(k commander.Known) notKnown {
 		n.Why = "A module changed after the game last wrote this ship's loadout, and the line of that change does not say it."
 	case commander.NotInTable:
 		n.Why = "The game does not state it, and the server's tables have no figure for this module's code."
+	case commander.NotLookedFor:
+		n.Why = "It is not in the journal files read, and older files were not searched for it."
+		if p.notLookedFor != "" {
+			n.Why = p.notLookedFor
+		}
 	default:
 		n.Why = "It was not found in the journal files."
 	}

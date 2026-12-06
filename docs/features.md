@@ -366,6 +366,7 @@ It reads the player's missions from the game's journal files on this PC. It chan
 - **How it keeps the missions:** the game lists the player's open missions at every login, by id, with the seconds left to each. A mission's details are written once, when it is accepted, which can be in an older file than the login's; the server reads back through older files for them, up to the look-back of 180 days. Between logins, a mission taken is added, with where the player was as its origin; one handed in, failed or abandoned is removed; a redirect sets its destination, and back to its origin it is ready to hand in; and a cargo depot line sets the delivery progress. Each list the game writes at a later login is checked against the missions the server held, over the owner's real journals.
 - **Limits:**
   - A mission accepted longer ago than the journals reach is listed with its name, status and expiry alone, with why its details are missing, and a warning.
+  - The server does not read back through older files for a mission the game listed as failed. Its details are shown when its acceptance is in a file already read; otherwise it is listed the same way, with why.
   - Passengers are not described.
   - What a mission pays in materials or commodities beyond its credits is not shown.
 

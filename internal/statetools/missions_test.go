@@ -138,6 +138,15 @@ func TestMissionsBuildsOutput(t *testing.T) {
 		if why := rowsOf(t, got, "missions")[0]["details_missing_because"].(string); !strings.Contains(why, "older files are not read") {
 			t.Errorf("details_missing_because = %q, want the look-back's reason", why)
 		}
+		// A failed stub whose acceptance was not looked for says so, and not
+		// that its acceptance is in no file.
+		failed := commander.Mission{ID: 104, Status: commander.MissionIsFailed, Details: commander.NotLookedFor}
+		_, got = answerTo(t, &fakeTracker{missions: missionsView(failed)}, missions, map[string]any{})
+		row := rowsOf(t, got, "missions")[0]
+		why, _ := row["details_missing_because"].(string)
+		if row["details_known"] != false || !strings.Contains(why, "listed the mission as failed") || !strings.Contains(why, "not searched") {
+			t.Errorf("failed stub = %v, want details_known false and that its acceptance was not searched for", row)
+		}
 	})
 
 	t.Run("delivery_progress", func(t *testing.T) {

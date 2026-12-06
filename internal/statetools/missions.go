@@ -23,7 +23,8 @@ var missionsDescription = "Lists the missions the player has taken in Elite Dang
 	"It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. " +
 	"The list is the game's own list of missions from the last login, with every mission line since applied: missions taken, handed in, failed, abandoned and redirected. " +
 	"A mission's details come from the line the game wrote when it was accepted, " +
-	"so a mission accepted longer ago than the journal files reach is listed with its name, status and expiry alone, with details_known false and details_missing_because saying why. " +
+	"so a mission accepted longer ago than the journal files reach is listed with its name, status and expiry alone, with details_known false and details_missing_because saying why; " +
+	"so may a mission the game listed as failed, whose acceptance is not searched for in older files. " +
 	"status is one of: active, still to be done; " +
 	"ready_to_hand_in, done, because the mission now sends the player back to where it was taken, or the game listed it as complete; " +
 	"failed, as the game listed it at login; " +
@@ -82,7 +83,10 @@ var missionsPart = part{
 
 // missionDetailsPart words why a mission's details are not known. Only its
 // why reaches the model, in the row's details_missing_because.
-var missionDetailsPart = part{name: "missions[].details"}
+var missionDetailsPart = part{
+	name:         "missions[].details",
+	notLookedFor: "The game listed the mission as failed, and older journal files are not searched for a failed mission's acceptance.",
+}
 
 // missionsDef returns the tool's Def. It takes no argument. The tool reads
 // files on this PC only, so it is not open-world.

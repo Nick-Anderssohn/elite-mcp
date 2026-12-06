@@ -29,6 +29,10 @@ import (
 //     names as active keeps the status held. A mission it names that is not
 //     held is added as a stub: its id, its name and its expiry, with no
 //     details. A mission that is held keeps its details.
+//   - The walk back looks for the acceptance of a stub the list named as
+//     active or complete, and not of one it named as failed: while older
+//     files are left, a failed stub's details are not looked for, and
+//     otherwise not found for the reason the walk ended.
 //   - A stub's expiry is the time of the list plus its seconds left. Seconds
 //     left of 0 mean no expiry is known.
 //   - A mission past its expiry is shown as expired, whatever its status
@@ -288,7 +292,8 @@ type Mission struct {
 	Title  Opt[string]
 	Status MissionStatus
 	// Details says whether the mission's acceptance is held, and when it is
-	// not, why: the walk back did not find it.
+	// not, why: the walk back did not find it, or, for a mission the login's
+	// list named as failed, did not look for it.
 	Details    Known
 	AcceptedAt Opt[time.Time]
 	Expires    Opt[time.Time]
@@ -336,8 +341,10 @@ type Missions struct {
 // the clock a mission's expiry is judged by. When no mission list is held
 // for them, they are not written yet during a login still arriving, and
 // otherwise not found, for the reason the walk back ended. A stub's details
-// are not found for the reason the walk back ended. A replay reads it one
-// event at a time: just before a line, it is the missions the player had
+// are not found for the reason the walk back ended; but the acceptance of a
+// stub the list named as failed is not one the walk looks for, so while
+// older files are left, its details are not looked for. A replay reads it
+// one event at a time: just before a line, it is the missions the player had
 // then.
 func (s *State) Missions(now time.Time) Missions {
 	c := s.current
@@ -346,7 +353,7 @@ func (s *State) Missions(now time.Time) Missions {
 	}
 	rows := make([]Mission, 0, len(c.missions.byID))
 	for id, m := range c.missions.byID {
-		rows = append(rows, m.view(id, now, s.missing))
+		rows = append(rows, m.view(id, now, s.stubReason(m)))
 	}
 	slices.SortFunc(rows, compareMissions)
 	out := Missions{Known: KnownYes, ListedAt: c.missions.listAt, Total: len(rows)}
@@ -356,6 +363,16 @@ func (s *State) Missions(now time.Time) Missions {
 	}
 	out.Rows = rows
 	return out
+}
+
+// stubReason says why a mission's details would not be found: the reason
+// the walk back ended; or, for a stub whose acceptance the walk does not look
+// for while older files are left, that it was not looked for.
+func (s *State) stubReason(m *heldMission) Known {
+	if s.walkGoesOn && !m.accepted.Given && !m.needsAcceptance() {
+		return NotLookedFor
+	}
+	return s.missing
 }
 
 // view returns a held mission as a view shows it, at now. A stub's details

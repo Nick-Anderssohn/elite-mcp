@@ -87,6 +87,11 @@ type State struct {
 	// missing is the reason given for a part that was not found, outside
 	// a login that is still arriving.
 	missing Known
+	// walkGoesOn says that older files are left to read: the walk back
+	// stopped because the needs of the questions asked were met. A part no
+	// need looks for is then not looked for, rather than missing. False for
+	// a State built alone, which has every file it is given.
+	walkGoesOn bool
 }
 
 // account identifies a commander: by the account id when the line gives

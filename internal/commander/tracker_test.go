@@ -316,6 +316,7 @@ func TestWalkBack(t *testing.T) {
 	t.Run("acceptance_in_an_older_file", walkAcceptanceInAnOlderFile)
 	t.Run("acceptance_beyond_the_look_back_leaves_a_stub", walkAcceptanceBeyondTheLookBack)
 	t.Run("acceptance_in_no_file_leaves_a_stub", walkAcceptanceInNoFile)
+	t.Run("acceptance_of_a_failed_mission_is_not_looked_for", walkFailedStubNotLookedFor)
 	t.Run("vouchers_stop_at_a_death", walkVouchersStopAtADeath)
 	t.Run("vouchers_go_to_the_look_back", walkVouchersGoToTheLookBack)
 	t.Run("ends_with_the_context", func(t *testing.T) {

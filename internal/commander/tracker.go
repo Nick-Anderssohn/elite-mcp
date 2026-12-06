@@ -395,6 +395,7 @@ func (t *Tracker) apply() {
 	if t.ended != 0 {
 		t.state.missing = t.ended
 	}
+	t.state.walkGoesOn = t.ended == 0
 }
 
 // acquire takes the lock, or gives up when ctx ends first. A call whose

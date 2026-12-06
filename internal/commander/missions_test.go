@@ -647,3 +647,39 @@ func walkAcceptanceInNoFile(t *testing.T) {
 		t.Errorf("asked again: %d Older calls, want still 2", src.olderCalls)
 	}
 }
+
+// walkFailedStubNotLookedFor checks that a stub the login's list named as
+// failed, whose acceptance no need looks for, says so while older files are
+// left, rather than that its acceptance is in no file; and that once a walk
+// has read the file that holds it, its details are known.
+func walkFailedStubNotLookedFor(t *testing.T) {
+	newest := func() *fakeFile {
+		return file(1, login(1440, pilot, pilotFID), locatedDocked(1441, origin, originDock, "Orbis"),
+			missionList(1441, nil, []ListedMission{listEntry(7, 0)}, nil))
+	}
+	src := source(file(0, login(0, pilot, pilotFID), locatedDocked(0, origin, originDock, "Orbis"), activeList(0), acceptance(5, 7, 3000)), newest())
+	tr := track(src)
+	v := missionsOf(t, tr)
+	if src.olderCalls != 0 {
+		t.Errorf("%d Older calls, want none: a failed mission's acceptance is not looked for", src.olderCalls)
+	}
+	if r := missionOf(t, v.Missions, 7); r.Details != NotLookedFor || r.Status != MissionIsFailed {
+		t.Errorf("failed stub = %+v, want failed, its details not looked for", r)
+	}
+	// The vouchers question walks to the oldest file, which holds the
+	// acceptance: then its details are known.
+	if _, err := tr.Vouchers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if r := missionOf(t, missionsOf(t, tr).Missions, 7); r.Details != KnownYes || r.Status != MissionIsFailed {
+		t.Errorf("failed mission after the walk = %+v, want failed, with its details", r)
+	}
+	// With every file read and no acceptance in any, it is in no journal.
+	tr = track(source(file(0, login(0, pilot, pilotFID), activeList(0)), newest()))
+	if _, err := tr.Vouchers(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if r := missionOf(t, missionsOf(t, tr).Missions, 7); r.Details != NotInJournals {
+		t.Errorf("failed stub after every file = %+v, want its details in no journal", r)
+	}
+}

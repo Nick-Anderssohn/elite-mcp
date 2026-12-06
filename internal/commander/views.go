@@ -13,7 +13,7 @@ import (
 // value is none of them, so a part that was never filled in claims nothing.
 type Known int
 
-// Whether a part was found, and the three reasons it may not have been.
+// Whether a part was found, and the reasons it may not have been.
 const (
 	// KnownYes is a part that was found.
 	KnownYes Known = iota + 1
@@ -37,6 +37,10 @@ const (
 	// gamedata holds for the code at hand, such as the capacity of a stock
 	// power plant whose code the table lacks.
 	NotInTable
+	// NotLookedFor is a part no need of the question looks for, and that is
+	// not in the journal files read so far, while older files are left: the
+	// details of a mission the login's list named as failed.
+	NotLookedFor
 )
 
 // String returns the value's name, for logs and test failures.
@@ -54,6 +58,8 @@ func (k Known) String() string {
 		return "not known since a change"
 	case NotInTable:
 		return "not in a table"
+	case NotLookedFor:
+		return "not looked for"
 	}
 	return "unknown Known"
 }

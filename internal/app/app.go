@@ -24,7 +24,8 @@ import (
 
 // instructions is the server-level text a client shows the model. Key words
 // come first. It names each kind of search the tools make, the distance, and
-// the kind of question each state tool answers.
+// the kind of question each state tool answers, the engineering plan among
+// them.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
@@ -40,7 +41,9 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"materials, how many of each raw, manufactured and encoded material the player holds, with its cap and the room left; " +
 	"ship_cargo, what is in the ship's cargo hold, how much room is left, which goods are stolen and the player's legal state; " +
 	"engineers, which engineers the player has met, been invited by or unlocked, at what rank and how far through it, " +
-	"where each engineer is, how to unlock them, and which kinds of module each works on, to which grade. " +
+	"where each engineer is, how to unlock them, and which kinds of module each works on, to which grade; " +
+	"engineering_plan, what an engineering plan for the ship takes: the rolls and materials of each blueprint grade and experimental effect, " +
+	"and for the whole plan each material's need, what the player holds and the shortfall. " +
 	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
 	"Every search needs a reference system: a search does not start from the player's position by itself. " +
 	"When the user has not named one, call commander_status for the system the player is in, or ask for it rather than guessing. " +

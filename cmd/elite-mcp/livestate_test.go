@@ -292,10 +292,11 @@ func markedAnswer() map[string]any {
 		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
 		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
 		// materials': one row, of the category and grade MA3 asks for, at its
-		// cap, so that MA2 passes too.
+		// cap, so that MA2 passes too; with the need and shortfall of
+		// engineering_plan's rows, which share the name.
 		"materials": []any{map[string]any{
 			"symbol": m("materials.symbol"), "name": m("materials.name"), "category": "encoded", "grade": 5,
-			"count": 100, "cap": 100, "room": 0, "at_cap": true,
+			"count": 100, "cap": 100, "room": 0, "at_cap": true, "need": 5, "held": 100, "shortfall": 0,
 		}},
 		"list_as_of": m("list_as_of"), "changes_since_list": 2, "total_kinds": 1,
 		// ship_cargo's.
@@ -311,6 +312,12 @@ func markedAnswer() map[string]any {
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
 		}},
 		"progress_as_of": m("progress_as_of"), "total": 1,
+		// engineering_plan's: two entries, so that EP2 passes too.
+		"entries": []any{
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16},
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
+		},
+		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
 	}
 }
 

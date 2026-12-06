@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/engineering"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/statetools"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
@@ -282,6 +283,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("materials", onlyListedMaterials)
 	t.Run("ship_cargo", onlyListedShipCargo)
 	t.Run("engineers", onlyListedEngineers)
+	t.Run("engineering_plan", onlyListedEngineeringPlan)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -461,6 +463,16 @@ func TestDescriptionRules(t *testing.T) {
 			"says how old it is",
 		)
 	})
+	t.Run("engineering_plan", func(t *testing.T) {
+		descriptionRules(t, &fakeTracker{inputs: planInputsView()}, engineeringPlan,
+			"Works out what an engineering plan for the player's ship in Elite Dangerous takes",
+			"rolls and materials of each grade", "the shortfall", // what it works out
+			fmt.Sprintf("up to %d entries", engineering.MaxPlanEntries), "nothing is stored", // the limit, from engineering
+			"journal files on this pc", "a table bundled with the server", "changes nothing", "calls no outside service", // where each part comes from
+			"5 - rank + grade", "full path", "is assumed", "lowest rank that allows it", "merc coin", "ship modules only",
+			"says how old it is",
+		)
+	})
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -567,6 +579,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("ship_cargo", largestShipCargo)
 	t.Run("engineers", largestEngineers)
 	t.Run("engineers_named", largestEngineersNamed)
+	t.Run("engineering_plan", largestEngineeringPlan)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

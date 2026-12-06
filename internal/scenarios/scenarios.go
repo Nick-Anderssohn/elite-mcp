@@ -32,6 +32,7 @@ const (
 	materialRows = "materials"
 	cargoRows    = "items"
 	engineerRows = "engineers"
+	planRows     = "entries"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -48,6 +49,7 @@ var rowsKeys = map[string]string{
 	"materials":              materialRows,
 	"ship_cargo":             cargoRows,
 	"engineers":              engineerRows,
+	"engineering_plan":       planRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -877,6 +879,72 @@ func All() []Scenario {
 				rowsHaveText(engineerRows, "system", "how_to_unlock"),
 			),
 		},
+		{
+			ID:       "EP1",
+			Question: "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager",
+			}}},
+			Journals: planFolder,
+			WantRows: true,
+			// One of grade 3's three rolls is done, so two are left, then
+			// four and five at rank 5, then one for the effect. Felicity
+			// Farseer is the one unlocked engineer who offers the drive to
+			// grade 5.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_assumed", true),
+					objectFieldsAre("starts_at", map[string]any{"grade": 3.0, "from": "loadout"}),
+					listFieldsAre("grades", "rolls", 2.0, 4.0, 5.0),
+					objectFieldsAre("experimental_effect", map[string]any{"rolls": 1.0}),
+				),
+				resultIs("rolls_total", 12.0),
+				someRowOf(materialRows, above("shortfall", 0)),
+				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(planRows, "loadout", isList),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+			),
+		},
+		{
+			ID:       "EP2",
+			Question: "I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{
+				map[string]any{"blueprint": "Dirty Drive Tuning", "target_grade": 5, "fitted_module": "thrusters", "experimental_effect": "Drag Drives"},
+				map[string]any{"blueprint": "Overcharged", "target_grade": 5, "fitted_module": "power plant"},
+			}},
+			Journals: planFolder,
+			WantRows: true,
+			// Neither module is engineered, so each takes 1 to 5 rolls at
+			// rank 5, 15 each, and one more for the effect: 31. Professor
+			// Palin is the one unlocked engineer who offers thrusters to grade
+			// 5, and Hera Tani the one who offers power plants.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Professor Palin", "Hera Tani"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_assumed", true),
+					listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0),
+				),
+				resultIs("rolls_total", 31.0),
+				resultPasses(above("kinds_short", 0)),
+				resultGives("early_move_note"),
+				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				rowCountUnlessListed(planRows, "loadout", 2),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+			),
+		},
 	}
 }
 
@@ -940,6 +1008,9 @@ const (
 
 // The stored journal folder of EN1 to EN3.
 const engineersFolder = "engineers"
+
+// The stored journal folder of EP1 and EP2.
+const planFolder = "plan"
 
 // recorded holds one replay set per scenario that has one, testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,

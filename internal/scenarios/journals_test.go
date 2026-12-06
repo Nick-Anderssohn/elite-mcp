@@ -39,6 +39,7 @@ var journalBuilders = map[string]func() storedFolder{
 	materialsFolder: buildMaterialsFolder,
 	cargoFolder:     buildCargoFolder,
 	engineersFolder: buildEngineersFolder,
+	planFolder:      buildPlanFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -373,6 +374,73 @@ func buildEngineersFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// buildPlanFolder writes the folder of EP1 and EP2. The commander logs in
+// aboard an Asp Explorer of a made-up name and ident. The login's engineer
+// list holds Felicity Farseer, Professor Palin and Hera Tani, each unlocked
+// at rank 5, and its materials list three kinds only: 2 Arsenic, 30 Chemical
+// Processors and 3 Atypical Disrupted Wake Echoes. The ship's loadout has a
+// frame shift drive with FSD_LongRange at grade 3, a third done, with no
+// experimental effect; thrusters and a power plant with no engineering; and
+// five other modules. Module codes, the blueprint and its id, and the
+// engineers' names and ids are the game's own; every count, grade and rank
+// is made up.
+func buildPlanFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)
+	const (
+		shipID    = 13
+		shipName  = "Example Tinkerer"
+		shipIdent = "EX-05"
+		// fsdLongRangeGrade3 is the game's id of FSD_LongRange at grade 3.
+		fsdLongRangeGrade3 = 128673692
+	)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	drive := journaltest.Engineering{
+		BlueprintID: fsdLongRangeGrade3, BlueprintName: "FSD_LongRange", Level: 3, Quality: 0.333333,
+		Modifiers: []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1200.5, OriginalValue: 1050}},
+	}
+	modules := []journaltest.Module{
+		{Slot: "Armour", Item: "asp_armour_grade1"},
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5"},
+		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &drive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5"},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           at.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m("arsenic", 2)},
+			Manufactured: []journaltest.Material{m("chemicalprocessors", 30)},
+			Encoded:      []journaltest.Material{m("disruptedwakeechoes", 3)},
+		}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Asp", ShipLocalised: "Asp Explorer",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.EngineerProgress{At: at.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: "Felicity Farseer", EngineerID: 300100, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "Professor Palin", EngineerID: 300220, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+			{Engineer: "Hera Tani", EngineerID: 300090, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+		}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			Modules: modules,
+		}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(5 * time.Minute),
 	}
 }
 

@@ -114,3 +114,10 @@ System names are well-known public systems, used as examples. Every search and d
 | EN1 | Which engineers have I unlocked, and at what rank? | The login list; a single line merged into it |
 | EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
 | EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |
+
+## `engineering_plan`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
+| EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |

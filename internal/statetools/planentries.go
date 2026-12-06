@@ -17,26 +17,27 @@ import (
 // engineering's.
 
 // planEntryInput is one entry of a plan as the model typed it. Exactly one of
-// FittedModule and ModuleKind is given. The tool that takes a plan describes
-// each property in its schema.
+// FittedModule and ModuleKind is given. Its schema's descriptions are what
+// the model reads of each property; the limits of target_grade and label are
+// the tool's.
 type planEntryInput struct {
 	// Blueprint is the blueprint to apply: its English name, matched
 	// loosely; words of that name that fit no other blueprint of the module;
 	// or the journal's name.
-	Blueprint string `json:"blueprint"`
+	Blueprint string `json:"blueprint" jsonschema:"The blueprint to apply, by its English name, matched loosely, such as Increased FSD Range; by words of that name that fit no other blueprint of the module, such as Increased Range; or by the journal's name, such as FSD_LongRange."`
 	// TargetGrade is the grade to reach, finished.
-	TargetGrade int `json:"target_grade"`
+	TargetGrade int `json:"target_grade" jsonschema:"The grade to reach, finished."`
 	// FittedModule is a module fitted to the current ship, by its slot, its
 	// name or its kind.
-	FittedModule string `json:"fitted_module,omitempty"`
+	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its name or its kind (frame shift drive), matched loosely. The plan then starts from the engineering it has. Give this or module_kind, not both."`
 	// ModuleKind is a kind of module, for one that is not fitted.
-	ModuleKind string `json:"module_kind,omitempty"`
+	ModuleKind string `json:"module_kind,omitempty" jsonschema:"A kind of module, such as thrusters or shield booster, for one that is not fitted. The plan then starts from nothing. Give this or fitted_module, not both."`
 	// ExperimentalEffect is the effect to apply, by name; empty for none.
-	ExperimentalEffect string `json:"experimental_effect,omitempty"`
+	ExperimentalEffect string `json:"experimental_effect,omitempty" jsonschema:"The experimental effect to apply, by its name, matched loosely, such as Mass Manager. Left out, none is planned."`
 	// Engineer is the engineer to use, by name; empty to assume one.
-	Engineer string `json:"engineer,omitempty"`
+	Engineer string `json:"engineer,omitempty" jsonschema:"The engineer to use, by name, matched loosely. Left out, the highest-ranked unlocked engineer who offers the kind of module to target_grade is assumed."`
 	// Label is a name for the entry in the answer; empty for none.
-	Label string `json:"label,omitempty"`
+	Label string `json:"label,omitempty" jsonschema:"A name for the entry in the answer, at most 40 characters. Left out, the entry is named by its place and its module."`
 }
 
 // planField names a property of a typed entry, as the tool's schema names it.

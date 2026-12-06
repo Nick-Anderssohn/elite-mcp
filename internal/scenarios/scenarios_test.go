@@ -284,12 +284,63 @@ func TestChecks(t *testing.T) {
 		"how_to_find": "Known from the start.", "how_to_get_invited": "Sell at black markets.", "how_to_unlock": "Pay at the workshop.",
 	}
 
+	// A plan's answer: entries, and materials whose shortfall is the need
+	// less what is held.
+	grades := func(rolls ...float64) []any {
+		out := make([]any, len(rolls))
+		for i, r := range rolls {
+			out[i] = map[string]any{"grade": float64(i + 1), "rolls": r}
+		}
+		return out
+	}
+	need := func(symbol string, need, held, short float64) map[string]any {
+		return map[string]any{"symbol": symbol, "need": need, "held": held, "shortfall": short}
+	}
+	plan := func(entries []any, materials ...map[string]any) map[string]any {
+		return map[string]any{"entries": entries, "materials": result(materials...)["stations"]}
+	}
+	fsdEntry := map[string]any{
+		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"starts_at":           map[string]any{"grade": 3.0, "progress_percent": 33.33, "from": "loadout"},
+		"grades":              grades(2, 4, 5),
+		"experimental_effect": map[string]any{"name": "Mass Manager", "rolls": 1.0},
+	}
+	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0})
+	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
+	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
+	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"EP1", "right", ep1, true},
+		{"EP1", "other_engineer", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
+		{"EP1", "engineer_named", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer_assumed": false})}}), false},
+		{"EP1", "from_nothing", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"starts_at": map[string]any{"grade": 1.0, "from": "nothing"}})}}), false},
+		{"EP1", "plain_ceiling", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"grades": grades(3, 4, 5)})}}), false},
+		{"EP1", "grade_3_left_out", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"grades": grades(4, 5)})}}), false},
+		{"EP1", "no_effect", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"experimental_effect": nil})}}), false},
+		{"EP1", "effect_applied", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"experimental_effect": map[string]any{"rolls": 0.0}})}}), false},
+		{"EP1", "other_total", row(ep1, map[string]any{"rolls_total": 11.0}), false},
+		{"EP1", "two_entries", row(ep1, map[string]any{"entries": []any{fsdEntry, fsdEntry}}), false},
+		{"EP1", "nothing_short", plan([]any{fsdEntry}, need("arsenic", 5, 5, 0)), false},
+		{"EP1", "shortfall_below_zero", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, -28)}}), false},
+		{"EP1", "shortfall_not_need_less_held", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 5)}}), false},
+		{"EP1", "no_held", row(ep1, map[string]any{"materials": []any{row(need("arsenic", 5, 2, 3), map[string]any{"held": nil})}}), false},
+		{"EP1", "no_plan", map[string]any{}, false},
+
+		{"EP2", "right", ep2, true},
+		{"EP2", "engineers_swapped", row(ep2, map[string]any{"entries": []any{row(thrusters, map[string]any{"engineer": "Hera Tani"}), row(plant, map[string]any{"engineer": "Professor Palin"})}}), false},
+		{"EP2", "one_entry", row(ep2, map[string]any{"entries": []any{thrusters}}), false},
+		{"EP2", "rolls_at_rank_3", row(ep2, map[string]any{"entries": []any{thrusters, row(plant, map[string]any{"grades": grades(3, 4, 5, 5, 5)})}}), false},
+		{"EP2", "effect_not_counted", row(ep2, map[string]any{"rolls_total": 30.0}), false},
+		{"EP2", "nothing_short", row(ep2, map[string]any{"kinds_short": 0.0}), false},
+		{"EP2", "no_note", row(ep2, map[string]any{"early_move_note": nil}), false},
+		{"EP2", "shortfall_wrong", row(ep2, map[string]any{"materials": []any{need("arsenic", 9, 2, 9)}}), false},
+
 		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
 		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
 		{"EN1", "marco_at_rank_0", engineerRows(elvira, felicity, row(marco, map[string]any{"rank": 0.0})), false},

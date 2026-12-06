@@ -90,22 +90,43 @@ type Scenario struct {
 	// that depends on the clock: its golden output, taken on a fixed clock,
 	// holds those.
 	Check func(result map[string]any) error
+	// SetOf names the scenario whose recorded set this one is asked
+	// against, when the two send Spansh the same requests; "" for the
+	// scenario's own set, or none. S6 is asked against S1's set: it is S1's
+	// call from the player's system, which is S1's system. No recording is
+	// copied for it.
+	SetOf string
 	// Journals names the stored journal folder the question is asked
 	// against, testdata/journals/<name>/, read through Journals; "" for
-	// none. Several scenarios may share one folder.
+	// none. Several scenarios may share one folder. A scenario with both a
+	// recorded set and a journal folder is asked at the time its set was
+	// recorded: a test writes the folder moved in time, so that the time
+	// its questions are asked at becomes that time.
 	Journals string
 	// LiveCheck reports what is wrong with a successful result given from
 	// any real journal folder, or nil when it could be right. Each finding
 	// names a check and a field, never a value, so that a live test can
 	// print it: the player's journal is private. A scenario with a journal
-	// folder has one.
+	// folder and no recorded set has one. A scenario with a recorded set
+	// has none: it is never asked against the real journal folder, whose
+	// player's system would then be sent to Spansh.
 	LiveCheck func(result map[string]any) []Finding
 }
 
-// HasSet reports whether the scenario has a recorded Spansh set, which Set
-// returns. A scenario has a recorded set, a journal folder, or both.
+// SetID returns the id under which the scenario's recorded set is kept, for
+// Set: the scenario named by SetOf, or else the scenario's own.
+func (s Scenario) SetID() string {
+	if s.SetOf != "" {
+		return s.SetOf
+	}
+	return s.ID
+}
+
+// HasSet reports whether the scenario has a recorded Spansh set, which
+// Set(s.SetID()) returns. A scenario has a recorded set, a journal folder,
+// or both.
 func (s Scenario) HasSet() bool {
-	_, err := Set(s.ID)
+	_, err := Set(s.SetID())
 	return err == nil
 }
 
@@ -141,11 +162,7 @@ func All() []Scenario {
 				"large_pad_only":   true,
 			},
 			WantRows: true,
-			Check: eachRow(byDistance,
-				fieldIs("material_trader", "raw"),
-				fieldIs("largest_pad", "large"),
-				fieldIs("kind", "station"),
-			),
+			Check:    nearestRawTraderWithLargePad,
 		},
 		{
 			ID:       "S2",
@@ -209,6 +226,25 @@ func All() []Scenario {
 			Check: eachRow(anyOrder,
 				fieldIs("name", "Jameson Memorial"),
 				fieldIs("system", "Shinrarta Dezhra"),
+			),
+		},
+		{
+			ID:       "S6",
+			Question: "Where is the nearest raw material trader with a large landing pad?",
+			Tool:     "find_stations",
+			// S1's call with no reference system: the player is in Sol, S1's
+			// system, so the server sends Spansh S1's requests, body for
+			// body, and S1's set answers them.
+			Args: map[string]any{
+				"material_trader": []string{"raw"},
+				"large_pad_only":  true,
+			},
+			WantRows: true,
+			SetOf:    "S1",
+			Journals: currentSystemFolder,
+			Check: all(
+				nearestRawTraderWithLargePad,
+				startedFromThePlayersSystem("find_stations"),
 			),
 		},
 		{
@@ -521,7 +557,7 @@ func All() []Scenario {
 			Check: all(
 				resultIs("from_system", "Sol"),
 				resultIs("to_system", "Colonia"),
-				resultNear("distance_ly", 22000.47, 0.01),
+				resultNear("distance_ly", solToColoniaLy, 0.01),
 				resultIs("min_jumps", 367.0),
 			),
 		},
@@ -541,6 +577,28 @@ func All() []Scenario {
 				resultIs("to_system", "Achenar"),
 				resultNear("distance_ly", 139.45, 0.01),
 				resultLacks("min_jumps"),
+			),
+		},
+		{
+			ID:       "D3",
+			Question: "How far is Colonia from where I am?",
+			Tool:     "system_distance",
+			// D1's call with no first system and no jump range: the player is
+			// in Sol, so the server makes D1's two system lookups, and D1's
+			// set answers them.
+			Args: map[string]any{
+				"to_system": "Colonia",
+			},
+			WantRows: false,
+			SetOf:    "D1",
+			Journals: currentSystemFolder,
+			// No jump range was given, so the answer has no jump count.
+			Check: all(
+				resultIs("from_system", "Sol"),
+				resultIs("to_system", "Colonia"),
+				resultNear("distance_ly", solToColoniaLy, 0.01),
+				resultLacks("min_jumps"),
+				startedFromThePlayersSystem("system_distance"),
 			),
 		},
 		{
@@ -1161,6 +1219,128 @@ func All() []Scenario {
 	}
 }
 
+// nearestRawTraderWithLargePad is what any correct answer to S1 and to S6
+// must be: raw material traders at stations with a large pad, nearest
+// first.
+var nearestRawTraderWithLargePad = eachRow(byDistance,
+	fieldIs("material_trader", "raw"),
+	fieldIs("largest_pad", "large"),
+	fieldIs("kind", "station"),
+)
+
+// solToColoniaLy is the distance from Sol to Colonia that D1 and D3 assert:
+// Spansh gives Sol as 0, 0, 0 and Colonia as -9530.5, -910.28125,
+// 19808.125, which are 22000.474 ly apart.
+const solToColoniaLy = 22000.47
+
+// The stored journal folder of S6 and D3, and where its player is: the
+// commander logs in docked at a well-known public station in Sol, and the
+// login has finished. Its builder, in this package's tests, writes the same
+// values.
+const (
+	currentSystemFolder  = "current_system"
+	currentSystem        = "Sol"
+	currentSystemStation = "Abraham Lincoln"
+)
+
+// startingSystem is how a tool's call names the system it starts from, and
+// how its answer says that system is where the player is.
+type startingSystem struct {
+	arg  string // the argument that names it
+	flag string // the property of the answer that is true when it was not named
+}
+
+// startingSystems holds the starting system of each tool whose call starts
+// from one: the six searches and the distance between two systems.
+var startingSystems = map[string]startingSystem{
+	"find_stations":          {"reference_system", "reference_is_player_location"},
+	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
+	"find_ships_and_modules": {"reference_system", "reference_is_player_location"},
+	"find_bodies":            {"reference_system", "reference_is_player_location"},
+	"find_systems":           {"reference_system", "reference_is_player_location"},
+	"find_stars":             {"reference_system", "reference_is_player_location"},
+	"system_distance":        {"from_system", "from_is_player_location"},
+}
+
+// startedFromThePlayersSystem returns a Check that requires an answer of
+// tool to have started from the player's system in the folder
+// current_system: the answer names Sol as its starting system, says that
+// it was the player's, and says when the journal placed the player there
+// and how long ago, an age never below zero.
+func startedFromThePlayersSystem(tool string) func(map[string]any) error {
+	start, ok := startingSystems[tool]
+	if !ok {
+		return func(map[string]any) error {
+			return fmt.Errorf("%s starts from no system", tool)
+		}
+	}
+	return all(
+		resultIs(start.arg, currentSystem),
+		resultIs(start.flag, true),
+		resultPasses(fieldHasText("player_location_seen_at")),
+		resultPasses(atLeast("player_location_age_seconds", 0)),
+	)
+}
+
+// AskedFromThePlayersSystem returns s as a player in s's starting system
+// asks it without naming that system: the same call with its starting
+// system left out, asked against the folder current_system, whose player is
+// in Sol, and s's recorded set. Its ID is s's with "_from_the_players_system"
+// after it. The server must send Spansh exactly what it sends for s, which
+// is why s's set answers it; its Check is s's, and also requires that the
+// answer started from the player's system.
+//
+// It returns an error when s's tool starts from no system, when s's call
+// does not start from Sol, or when s has a journal folder or no recorded
+// set.
+func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
+	start, ok := startingSystems[s.Tool]
+	if !ok {
+		return Scenario{}, fmt.Errorf("scenarios: %s calls %s, which starts from no system", s.ID, s.Tool)
+	}
+	if name, _ := s.Args[start.arg].(string); name != currentSystem {
+		return Scenario{}, fmt.Errorf("scenarios: %s's %s is %v; the player of %s is in %s", s.ID, start.arg, s.Args[start.arg], currentSystemFolder, currentSystem)
+	}
+	if s.Journals != "" || !s.HasSet() {
+		return Scenario{}, fmt.Errorf("scenarios: %s is not a search asked against a recorded set alone", s.ID)
+	}
+	args := make(map[string]any, len(s.Args))
+	for k, v := range s.Args {
+		if k != start.arg {
+			args[k] = v
+		}
+	}
+	asked := s
+	asked.ID = s.ID + "_from_the_players_system"
+	asked.Args = args
+	asked.SetOf = s.SetID()
+	asked.Journals = currentSystemFolder
+	asked.Check = all(s.Check, startedFromThePlayersSystem(s.Tool))
+	return asked, nil
+}
+
+// FromThePlayersSystem returns, for each tool whose call starts from a
+// system, in the order of All, the first scenario of All with that tool
+// whose call starts from Sol, asked from the player's system as
+// AskedFromThePlayersSystem gives it: one for each of the six searches and
+// one for the distance between two systems.
+func FromThePlayersSystem() []Scenario {
+	var out []Scenario
+	done := map[string]bool{}
+	for _, s := range All() {
+		if done[s.Tool] {
+			continue
+		}
+		asked, err := s.AskedFromThePlayersSystem()
+		if err != nil {
+			continue
+		}
+		done[s.Tool] = true
+		out = append(out, asked)
+	}
+	return out
+}
+
 // The stored journal folder of CS1 to CS3, and the made-up values it holds
 // that their checks assert. Its builder, in this package's tests, writes the
 // same values.
@@ -1297,7 +1477,8 @@ var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiolo
 // and a raw material.
 var tradeLeftOut = []any{"disruptedwakeechoes", "iron"}
 
-// recorded holds one replay set per scenario that has one, testdata/<id>/,
+// recorded holds one replay set per scenario that has its own,
+// testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,
 // testdata/journals/<name>/.
 //
@@ -1373,9 +1554,10 @@ func (g gameFiles) ReadDir(name string) ([]fs.DirEntry, error) {
 	return out, nil
 }
 
-// Set returns the recorded Spansh answers for the scenario id, as a replay
-// set for spanshtest: the manifest at its root, the golden request bodies
-// and the recorded responses. Every scenario in All has one.
+// Set returns the recorded Spansh answers kept under the scenario id, as a
+// replay set for spanshtest: the manifest at its root, the golden request
+// bodies and the recorded responses. A scenario's set is the one under its
+// SetID.
 func Set(id string) (fs.FS, error) {
 	sub, err := fs.Sub(recorded, "testdata/"+id)
 	if err != nil {

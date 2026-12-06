@@ -11,7 +11,6 @@ import (
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
-	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -47,8 +46,10 @@ func TestInstructionsAreSent(t *testing.T) {
 
 // TestInstructionsRules checks the server instructions against the rules
 // they are written to: key words first, under the length limit, and each
-// thing a model must know before it calls a tool. They no longer say the
-// server does not know where the player is: commander_status tells it.
+// thing a model must know before it calls a tool. They say where a search
+// starts: from the system the user names, or else from the system the
+// player is in. They no longer tell the model to find or ask for a system
+// first, or say the server does not know where the player is.
 func TestInstructionsRules(t *testing.T) {
 	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
 		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
@@ -63,15 +64,20 @@ func TestInstructionsRules(t *testing.T) {
 		"hours or days old",        // how old it can be
 		"journal files on this PC", // where the player's state comes from
 		"every answer says how old it is",
-		"Every search needs a reference system", // what every search needs
-		"does not start from the player's position by itself",
-		"call " + searchtools.PlayerSystemTool + " for the system the player is in", // where to get it
+		"A search starts from the system the user names",                 // where a search starts
+		"when none is named, it starts from the system the player is in", // and when none is named
+		"the answer says so",
 	} {
 		if !strings.Contains(instructions, want) {
 			t.Errorf("the instructions lack %q: %q", want, instructions)
 		}
 	}
 	for _, unwanted := range []string{
+		"Every search needs a reference system",
+		"does not start from the player's position by itself",
+		"for the system the player is in, or ask for it",
+		"ask for it rather than guessing",
+		"must be named",
 		"does not know where the player is",
 		"does not yet know where the player is",
 		"does not know where you are",
@@ -120,39 +126,6 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		if _, ok := words[name]; !ok {
 			t.Errorf("the server offers %s, which this test does not know the words for", name)
 		}
-	}
-}
-
-// TestSearchDescriptionsNameARealStateTool checks that the tool the search
-// descriptions send the model to for the system the player is in is one the
-// server offers, and a state tool: searchtools names it without importing
-// the state tools, so only a test that sees both can check it.
-func TestSearchDescriptionsNameARealStateTool(t *testing.T) {
-	tools := listTools(t, mcptest.Connect(t, newServer(t), mcptest.Newest))
-	var named *mcp.Tool
-	for _, tool := range tools {
-		if tool.Name == searchtools.PlayerSystemTool {
-			named = tool
-		}
-	}
-	if named == nil {
-		t.Fatalf("the search descriptions name %s, which the server does not offer: %v", searchtools.PlayerSystemTool, toolNames(tools))
-	}
-	if !stateTools[named.Name] {
-		t.Errorf("%s is not a state tool", named.Name)
-	}
-	searches := 0
-	for _, tool := range tools {
-		if stateTools[tool.Name] {
-			continue
-		}
-		searches++
-		if !strings.Contains(tool.Description, searchtools.PlayerSystemTool) {
-			t.Errorf("the description of %s does not name %s", tool.Name, searchtools.PlayerSystemTool)
-		}
-	}
-	if searches == 0 {
-		t.Error("the server offers no search tool")
 	}
 }
 

@@ -650,8 +650,10 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	schema := viewOf(t, listedToolNamed(t, cs, findBodies).InputSchema)
 	props := schema.Properties
 
-	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
-		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	// reference_system is optional: left out, the search starts from the
+	// player's system.
+	if len(schema.Required) != 0 {
+		t.Errorf("required = %v, want none", schema.Required)
 	}
 
 	// The defaults the schema shows are the ones Normalize applies.
@@ -786,7 +788,7 @@ func testBodiesDescriptionRules(t *testing.T) {
 		"only the materials asked for",
 		"ignoring case, spaces and punctuation",
 		"reported by players", "updated_at", "age_days",
-		"reference system must be named",
+		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)

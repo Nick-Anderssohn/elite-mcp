@@ -79,9 +79,17 @@ func snapshot(t *testing.T, dir string) map[string]string {
 // block. It is for a folder of the test's own: it prints what came back.
 func stateErrorText(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession) string {
 	t.Helper()
-	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: stateTool, Arguments: map[string]any{}})
+	return toolErrorText(t, proc, cs, stateTool, map[string]any{})
+}
+
+// toolErrorText calls tool with args and returns the text of its result,
+// failing the test unless the result is an error result with one text
+// block. It is for a folder of the test's own: it prints what came back.
+func toolErrorText(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, tool string, args map[string]any) string {
+	t.Helper()
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
-		t.Fatalf("calling %s: %v\nstderr:\n%s", stateTool, err, proc.Stderr())
+		t.Fatalf("calling %s: %v\nstderr:\n%s", tool, err, proc.Stderr())
 	}
 	if len(res.Content) != 1 {
 		t.Fatalf("the result has %d content blocks, want 1: %+v", len(res.Content), res.Content)

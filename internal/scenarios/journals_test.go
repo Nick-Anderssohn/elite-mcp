@@ -45,6 +45,37 @@ var journalBuilders = map[string]func() storedFolder{
 	ranksFolder:     buildRanksFolder,
 	vouchersFolder:  buildVouchersFolder,
 	fleetFolder:     buildFleetFolder,
+
+	currentSystemFolder: buildCurrentSystemFolder,
+}
+
+// buildCurrentSystemFolder writes the folder of S6 and D3: the commander
+// logs in docked at currentSystemStation in currentSystem, and the login has
+// finished, its lists arrived. A test asks it at the time its recorded set
+// was recorded, moved in time so that askedAt becomes that time: the
+// player was then placed in the system 50 seconds before.
+func buildCurrentSystemFolder() storedFolder {
+	at := time.Date(2026, 12, 4, 21, 0, 0, 0, time.UTC)
+	placed := at.Add(10 * time.Second)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): lines(
+				journaltest.Fileheader{At: at}.Line(),
+				journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.Location{
+					At:          placed,
+					StarSystem:  currentSystem,
+					Body:        currentSystemStation,
+					BodyType:    "Station",
+					Docked:      true,
+					StationName: currentSystemStation,
+				}.Line(),
+				journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+			),
+		},
+		askedAt: placed.Add(50 * time.Second),
+	}
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file

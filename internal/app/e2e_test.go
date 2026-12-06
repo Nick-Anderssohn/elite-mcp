@@ -3,7 +3,9 @@ package app
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,13 +41,17 @@ func scenarioGolden(id string) string {
 
 // TestScenarios runs each of the owner's questions through the real server
 // against the data it is asked against: the Spansh answers recorded for it,
-// its journal folder written as stored, or both. Each answer must pass the
-// scenario's Check and match its golden output.
+// its journal folder written as stored, or both, the folder then moved to
+// the time the set was recorded. Each answer must pass the scenario's Check
+// and match its golden output. A scenario asked against another's recorded
+// set must send the replay server exactly what that other scenario sends:
+// the replay server fails the test on a body that differs from the golden
+// one, and the requests are counted here, path by path.
 func TestScenarios(t *testing.T) {
 	for _, sc := range scenarios.All() {
 		t.Run(sc.ID, func(t *testing.T) {
 			mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
-				cs, _ := connectToScenario(t, sc, p)
+				cs, _, srv := askScenario(t, sc, p)
 				_, got := mcptest.Answer(t, callTool(t, cs, sc.Tool, sc.Args))
 				if err := sc.Check(got); err != nil {
 					t.Errorf("the answer fails the scenario's check: %v", err)
@@ -54,8 +60,74 @@ func TestScenarios(t *testing.T) {
 					t.Error("the answer has no rows, and the recorded data has some")
 				}
 				matchGolden(t, scenarioGolden(sc.ID), p, got)
+				if sc.SetOf != "" {
+					sameRequests(t, srv, scenarioByID(t, sc.SetOf), p)
+				}
 			})
 		})
+	}
+}
+
+// scenarioByID returns the scenario id of scenarios.All.
+func scenarioByID(t *testing.T, id string) scenarios.Scenario {
+	t.Helper()
+	for _, sc := range scenarios.All() {
+		if sc.ID == id {
+			return sc
+		}
+	}
+	t.Fatalf("no scenario %s", id)
+	return scenarios.Scenario{}
+}
+
+// setPaths returns the request paths the routes of sc's recorded set
+// answer, as its manifest lists them.
+func setPaths(t *testing.T, sc scenarios.Scenario) []string {
+	t.Helper()
+	set, err := scenarios.Set(sc.SetID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := fs.ReadFile(set, "replay.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Routes []struct {
+			Path string `json:"path"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("the manifest of %s's set: %v", sc.SetID(), err)
+	}
+	var paths []string
+	for _, r := range manifest.Routes {
+		if !slices.Contains(paths, r.Path) {
+			paths = append(paths, r.Path)
+		}
+	}
+	if len(paths) == 0 {
+		t.Fatalf("the set of %s has no route", sc.SetID())
+	}
+	return paths
+}
+
+// sameRequests asks the scenario named of its own recorded set, on path p,
+// and checks that srv, the replay server of another call against the same
+// set, was sent the same number of requests, in all and to each path the
+// set answers. The replay server has already checked each body against the
+// set's golden one.
+func sameRequests(t *testing.T, srv *spanshtest.Server, named scenarios.Scenario, p mcptest.Path) {
+	t.Helper()
+	cs, _, want := askScenario(t, named, p)
+	mcptest.Answer(t, callTool(t, cs, named.Tool, named.Args))
+	if got, wantN := srv.Requests(), want.Requests(); got != wantN {
+		t.Errorf("%d requests reached the replay server; %s sends %d", got, named.ID, wantN)
+	}
+	for _, path := range setPaths(t, named) {
+		if got, wantN := srv.RequestsTo(path), want.RequestsTo(path); got != wantN {
+			t.Errorf("%d requests to %s; %s sends %d", got, path, named.ID, wantN)
+		}
 	}
 }
 
@@ -421,7 +493,11 @@ func TestOutageEndToEnd(t *testing.T) {
 
 // TestBadArgumentsSendNoRequest checks that arguments outside the tool's
 // schema are rejected, by the SDK and in its own words, before any request
-// reaches Spansh.
+// reaches Spansh. The cases that name no starting system, or an empty one,
+// are not bad arguments: such a search starts from the player's system. On
+// this server, whose journal folder is the test's own missing folder, each
+// gets the error that names the journal folder flag, and still sends no
+// request.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
 	market := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
@@ -565,10 +641,18 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
-		// The empty name is refused by the domain, before any lookup; the
-		// range below the least by the schema.
+		// The empty name means the player's system, which this server
+		// cannot read; the range below the least is refused by the schema.
 		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},
 		{"system_distance_range_below_minimum", distanceTool, map[string]any{"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 0.5}},
+	}
+	// The cases with no starting system: searches from the player's system.
+	noSystem := map[string]bool{
+		"no_reference_system":         true,
+		"bodies_no_reference_system":  true,
+		"systems_no_reference_system": true,
+		"stars_no_reference_system":   true,
+		"system_distance_empty_from":  true,
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())
@@ -582,6 +666,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: c.args})
 				if err == nil && !res.IsError {
 					t.Errorf("the call was accepted: %s", describe(res))
+				}
+				if noSystem[c.name] {
+					if err != nil {
+						t.Fatalf("a search with no system named is a protocol error: %v", err)
+					}
+					if text := describe(res); !strings.Contains(text, flagName) || !strings.Contains(text, "No ") {
+						t.Errorf("a search with no system named, on a missing journal folder, does not name %s: %s", flagName, text)
+					}
 				}
 				if n := srv.Requests(); n != 0 {
 					t.Fatalf("%d requests reached Spansh, want none", n)

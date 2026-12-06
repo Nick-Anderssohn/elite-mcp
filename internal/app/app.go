@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -26,7 +27,9 @@ import (
 // come first. It names each kind of search the tools make, the distance, and
 // the kind of question each state tool answers, the engineering plan, the
 // material trade, the missions, the pilot ranks, the unclaimed vouchers and
-// the ships and modules in storage among them.
+// the ships and modules in storage among them. It says where a search
+// starts: from the system the user names, or else from the system the
+// player is in.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
@@ -53,8 +56,8 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"stored_ships, the player's ships in storage and where each is; " +
 	"stored_modules, the modules in storage and where, by name, class and rating. " +
 	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
-	"Every search needs a reference system: a search does not start from the player's position by itself. " +
-	"When the user has not named one, call commander_status for the system the player is in, or ask for it rather than guessing. " +
+	"A search starts from the system the user names; when none is named, it starts from the system the player is in, " +
+	"read from those journal files, and the answer says so. " +
 	"The server only reads data, and changes nothing in the game or on any website."
 
 // Options is what New needs.
@@ -78,9 +81,10 @@ type Options struct {
 // read of the journal folder inside the first state call.
 //
 // It builds, in order, the HTTP caller, the Spansh adapter on
-// Config.SpanshURL, the search service and the search tools; then the
-// journal reader on Config.JournalDir, the Tracker on that reader, and the
-// state tools. The server
+// Config.SpanshURL and the search service; the journal reader on
+// Config.JournalDir and the Tracker on that reader; then the search tools,
+// which get the player's system from the Tracker for a search that names
+// none, and the state tools. The server
 // reports the name and version from buildinfo, sends the server
 // instructions, and advertises a tools capability with a static list (no
 // list-changed notifications). Every request goes through toolkit.Protect.
@@ -109,9 +113,6 @@ func New(opts Options) (*mcp.Server, error) {
 		},
 	)
 	toolkit.Protect(s, toolkit.Options{Logger: logger})
-	if err := searchtools.Register(s, service, opts.Now); err != nil {
-		return nil, fmt.Errorf("app: %w", err)
-	}
 
 	now := opts.Now
 	if now == nil {
@@ -123,8 +124,39 @@ func New(opts Options) (*mcp.Server, error) {
 	}
 	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
 	tracker := commander.NewTracker(reader, now)
+	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), config.JournalDirFlag); err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
 	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	return s, nil
+}
+
+// playerSystem returns the function that gives the search tools the system
+// the player is in, from the Tracker's place. The search side and the state
+// side meet only here: searchtools gets a plain function and knows nothing
+// of the Tracker. Place returns a copy, so the Tracker's lock is released
+// before the search goes to Spansh.
+//
+// A folder problem is NoJournalFolder; a place that is not known, for any
+// reason, is NoLocation; any other error, the end of the call's time among
+// them, is CouldNotBeRead. The view's read counts go to the call's log line,
+// as a state call's do, and no journal value does.
+func playerSystem(t *commander.Tracker) searchtools.PlayerSystem {
+	return func(ctx context.Context) (searchtools.CurrentSystem, error) {
+		v, err := t.Place(ctx)
+		if err != nil {
+			var fe *commander.FolderError
+			if errors.As(err, &fe) {
+				return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoJournalFolder, Cause: err}
+			}
+			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.CouldNotBeRead, Cause: err}
+		}
+		statetools.CountReads(ctx, v.Counts)
+		if v.Place.Known != commander.KnownYes {
+			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoLocation}
+		}
+		return searchtools.CurrentSystem{Name: v.Place.System, SeenAt: v.Place.SeenAt}, nil
+	}
 }

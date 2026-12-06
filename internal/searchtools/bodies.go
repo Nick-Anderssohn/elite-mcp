@@ -88,8 +88,9 @@ var bodyKind = searchKind{
 
 // findBodiesOutput is the tool's answer.
 type findBodiesOutput struct {
-	ReferenceSystem string    `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Bodies          []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Bodies []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
 	bodyPageInfo
 }
 
@@ -201,13 +202,24 @@ func findBodiesDef() toolkit.Def {
 	}
 }
 
-func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findBodiesOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Bodies(ctx, bodyQuery(in))
 		if err != nil {
-			return findBodiesOutput{}, toolError(err, bodyQueryFields)
+			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
 		}
-		return bodiesOutput(in, p, now())
+		at := now()
+		out, err := bodiesOutput(in, p, at)
+		if err != nil {
+			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

@@ -55,8 +55,9 @@ var systemKind = searchKind{one: "system", many: "systems"}
 
 // findSystemsOutput is the tool's answer.
 type findSystemsOutput struct {
-	ReferenceSystem string      `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Systems         []systemRow `json:"systems" jsonschema:"The systems found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Systems []systemRow `json:"systems" jsonschema:"The systems found, nearest first. Empty when nothing matched."`
 	systemPageInfo
 }
 
@@ -134,13 +135,24 @@ func findSystemsDef() toolkit.Def {
 	}
 }
 
-func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findSystemsDef(), func(ctx context.Context, in findSystemsInput) (findSystemsOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findSystemsOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Systems(ctx, systemQuery(in))
 		if err != nil {
-			return findSystemsOutput{}, toolError(err, systemQueryFields)
+			return findSystemsOutput{}, from.toolError(err, systemQueryFields)
 		}
-		return systemsOutput(in, p, now())
+		at := now()
+		out, err := systemsOutput(in, p, at)
+		if err != nil {
+			return findSystemsOutput{}, from.toolError(err, systemQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

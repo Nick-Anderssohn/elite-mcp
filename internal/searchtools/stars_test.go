@@ -331,10 +331,10 @@ func TestFindStarsZeroResults(t *testing.T) {
 	}
 }
 
-// TestStarsErrorWording checks the wording of the domain's errors that
-// find_stars' calls can reach: the schema lets a blank system name through,
-// only the source knows which systems exist, and a source can break its
-// contract.
+// TestStarsErrorWording checks the wording of the errors that find_stars'
+// calls can reach: a blank system name means the player's system, which a
+// server may not be able to supply, only the source knows which systems
+// exist, and a source can break its contract.
 func TestStarsErrorWording(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -344,9 +344,13 @@ func TestStarsErrorWording(t *testing.T) {
 		wantLevel string
 	}{
 		{
-			name:      "blank_reference_system",
-			args:      map[string]any{"reference_system": "  ", "kinds": []string{"neutron_star"}},
-			want:      `The argument reference_system has the value "  ", which is empty, and a value is required. Give it a value and call again.`,
+			// A blank reference_system means the player's system, which
+			// this server, given no way to read it, cannot supply.
+			name: "blank_reference_system",
+			args: map[string]any{"reference_system": "  ", "kinds": []string{"neutron_star"}},
+			want: `No reference_system was named, and the server cannot supply the system the player is in: ` +
+				`this server was started with no way to read the player's position. ` +
+				`Ask the user which system to start from, and call again with it as reference_system.`,
 			wantLevel: "INFO",
 		},
 		{
@@ -413,8 +417,10 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 	schema := viewOf(t, listedToolNamed(t, cs, findStars).InputSchema)
 	props := schema.Properties
 
-	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
-		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	// reference_system is optional: left out, the search starts from the
+	// player's system.
+	if len(schema.Required) != 0 {
+		t.Errorf("required = %v, want none", schema.Required)
 	}
 	if k := props["kinds"]; k.Items == nil || !reflect.DeepEqual(k.Items.Enum, anyStrings(search.AllStarKinds())) {
 		t.Errorf("kinds items = %+v, want enum %v", k.Items, search.AllStarKinds())
@@ -487,7 +493,7 @@ func testStarsDescriptionRules(t *testing.T) {
 		"only stars that players have scanned", "no one has scanned",
 		"several kinds mean a star of any of them",
 		"reported by players", "updated_at", "age_days",
-		"reference system must be named",
+		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)

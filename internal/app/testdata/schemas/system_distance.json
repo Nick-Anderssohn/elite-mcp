@@ -1,11 +1,11 @@
 {
   "name": "system_distance",
-  "description": "Measures the straight-line distance between two named Elite Dangerous star systems, in light years, and, when jump_range_ly is given, min_jumps: the least number of jumps that distance takes. min_jumps counts jumps in a straight line, none longer than jump_range_ly. A real route goes from star to star, so it can need more jumps; the game's galaxy map plots the real route. A boost from a neutron star or a white dwarf makes a jump longer than the range, so a boosted route can need fewer. This is not a route planner: it does not choose stars to jump between, and it knows nothing of fuel. Both systems must be named: a distance does not start from the player's position by itself. When the user has not named one, call commander_status for the system the player is in, or ask for it. It measures between systems: for a station, name the system it is in. The systems' coordinates come from Spansh.\nExample: {\"from_system\": \"Sol\", \"to_system\": \"Colonia\", \"jump_range_ly\": 60}",
+  "description": "Measures the straight-line distance in light years between two Elite Dangerous star systems, the first of which may be left out for the system the player is in, and, when jump_range_ly is given, min_jumps: the least number of jumps that distance takes. min_jumps counts jumps in a straight line, none longer than jump_range_ly. A real route goes from star to star, so it can need more jumps; the game's galaxy map plots the real route. A boost from a neutron star or a white dwarf makes a jump longer than the range, so a boosted route can need fewer. This is not a route planner: it does not choose stars to jump between, and it knows nothing of fuel. from_system may be left out: the distance is then measured from the system the player is in, read from the game's journal files on this PC, and the answer says so in from_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. It measures between systems: for a station, name the system it is in. The systems' coordinates come from Spansh.\nExample: {\"from_system\": \"Sol\", \"to_system\": \"Colonia\", \"jump_range_ly\": 60}\nExample: {\"to_system\": \"Colonia\"}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
       "from_system": {
-        "description": "A star system, by its exact name, for example Sol.",
+        "description": "A star system, by its exact name, for example Sol. Left out, the distance is measured from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
         "type": "string"
       },
       "jump_range_ly": {
@@ -19,7 +19,6 @@
       }
     },
     "required": [
-      "from_system",
       "to_system"
     ],
     "type": "object"
@@ -35,6 +34,10 @@
         "description": "The straight-line distance between the two systems, in light years.",
         "type": "number"
       },
+      "from_is_player_location": {
+        "description": "True when from_system was not named in the call: it is the system the game's journal last placed the player in. Absent when it was named.",
+        "type": "boolean"
+      },
       "from_system": {
         "description": "The canonical name of the system the distance is measured from.",
         "type": "string"
@@ -45,6 +48,17 @@
           "null",
           "integer"
         ]
+      },
+      "player_location_age_seconds": {
+        "description": "Whole seconds since player_location_seen_at. Present only when the system was not named.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "player_location_seen_at": {
+        "description": "When the game's journal last placed the player in that system, in UTC (RFC 3339). Present only when the system was not named.",
+        "type": "string"
       },
       "to_system": {
         "description": "The canonical name of the system the distance is measured to.",

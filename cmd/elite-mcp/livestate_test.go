@@ -74,6 +74,45 @@ func liveStateScenarios() []scenarios.Scenario {
 	return out
 }
 
+// TestLiveStateNeverRunsASearch checks, without a flag, that TestLiveState,
+// which runs the program on the real journal folder and the real Spansh,
+// asks no scenario that could send the real player's system to Spansh:
+// none that has a recorded set, as S6 and D3 do, and none whose tool is a
+// search's, the tool of a scenario that has one. Each scenario it asks has a
+// journal folder; and scenarios with both a recorded set and a journal
+// folder exist, so the check looks at something.
+func TestLiveStateNeverRunsASearch(t *testing.T) {
+	searchTools := map[string]bool{}
+	both := 0
+	for _, sc := range scenarios.All() {
+		if !sc.HasSet() {
+			continue
+		}
+		searchTools[sc.Tool] = true
+		if sc.Journals != "" {
+			both++
+		}
+	}
+	if both == 0 {
+		t.Error("no scenario has both a recorded set and a journal folder, so this check looks at nothing")
+	}
+	scs := liveStateScenarios()
+	if len(scs) == 0 {
+		t.Fatal("no scenario has a LiveCheck")
+	}
+	for _, sc := range scs {
+		if sc.HasSet() {
+			t.Errorf("%s has a recorded set and is asked by the state live test, which would send the real player's system to Spansh", sc.ID)
+		}
+		if searchTools[sc.Tool] {
+			t.Errorf("%s calls %s, a search tool, and is asked by the state live test", sc.ID, sc.Tool)
+		}
+		if sc.Journals == "" {
+			t.Errorf("%s has no journal folder and is asked by the state live test", sc.ID)
+		}
+	}
+}
+
 // askLiveState makes sc's call and reports it as judgeLive words it. It
 // sets stop when the journal folder could not be used, after which no other
 // scenario is asked.

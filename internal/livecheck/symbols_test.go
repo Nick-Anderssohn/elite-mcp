@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -40,6 +41,14 @@ import (
 //     login's list of engineer progress, each line of progress with one
 //     engineer, each roll, and each engineered module of a Loadout line,
 //     read through journal's decoders. Its code is the id in base 10.
+//   - blueprints: the blueprint of every roll and of every engineered module
+//     of a Loadout line, read through journal's decoders, judged by
+//     gamedata.BlueprintByJournal as the server judges it: by its id, and by
+//     its name when the id is unknown. Its code is the id in base 10, a
+//     slash and the name, or the name alone when the line gives no id.
+//   - experimental_effects: the symbol of every effect a roll applied or
+//     names, and of every engineered module of a Loadout line, read through
+//     journal's decoders.
 //
 // It is the one check allowed to print a value: a game code its table
 // lacks, one on a line, and nothing else of the line it stood on (approved
@@ -52,10 +61,12 @@ const (
 	tablePowerPlants = "power_plants"
 	tableStarClasses = "star_classes"
 	tableEngineers   = "engineers"
+	tableBlueprints  = "blueprints"
+	tableEffects     = "experimental_effects"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -124,6 +135,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	blueprints, effects := codeSet{}, codeSet{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
@@ -131,6 +143,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			moduleCodes(e, modules, plants)
 			materialSymbols(e, materials)
 			engineerIDs(e, engineers)
+			engineeringCodes(e, blueprints, effects)
 		}
 	}
 	for _, data := range files {
@@ -163,6 +176,11 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 				return false
 			}
 			_, ok := gamedata.EngineerByID(commander.EngineerID(id))
+			return ok
+		}),
+		tableBlueprints: blueprints.count(tableBlueprints, knownBlueprint),
+		tableEffects: effects.count(tableEffects, func(code string) bool {
+			_, ok := gamedata.EffectBySymbol(code)
 			return ok
 		}),
 	}
@@ -248,6 +266,57 @@ func engineerIDs(e commander.Event, engineers codeSet) {
 	}
 }
 
+// blueprintCode is the code of a blueprint a line names: the id in base 10,
+// a slash and the name, or the name alone when the line gives no id.
+func blueprintCode(e commander.Engineering) string {
+	if !e.BlueprintID.Given {
+		return e.BlueprintName.Value
+	}
+	return strconv.FormatUint(uint64(e.BlueprintID.Value), 10) + blueprintCodeSeparator + e.BlueprintName.Value
+}
+
+// blueprintCodeSeparator parts the id and the name in a blueprint's code.
+const blueprintCodeSeparator = "/"
+
+// knownBlueprint reports whether gamedata.BlueprintByJournal finds the
+// blueprint a code of blueprintCode names.
+func knownBlueprint(code string) bool {
+	var id uint64
+	name := code
+	if before, after, ok := strings.Cut(code, blueprintCodeSeparator); ok {
+		n, err := strconv.ParseUint(before, 10, 64)
+		if err != nil {
+			return false
+		}
+		id, name = n, after
+	}
+	_, ok := gamedata.BlueprintByJournal(gamedata.BlueprintID(id), name)
+	return ok
+}
+
+// engineeringCodes adds the blueprint and the experimental effect of every
+// roll and of every engineered module of a loadout to blueprints and
+// effects.
+func engineeringCodes(e commander.Event, blueprints, effects codeSet) {
+	add := func(en commander.Engineering) {
+		if en.BlueprintID.Given || en.BlueprintName.Value != "" {
+			blueprints.add(blueprintCode(en))
+		}
+		effects.add(en.ExperimentalEffect.Value)
+	}
+	switch e := e.(type) {
+	case commander.ModuleEngineered:
+		add(e.Engineering)
+		effects.add(e.ApplyExperimentalEffect.Value)
+	case commander.ShipSeen:
+		for _, m := range e.Modules.Value {
+			if m.Engineering.Given {
+				add(m.Engineering.Value)
+			}
+		}
+	}
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -276,8 +345,9 @@ func starClassesOf(data []byte, stars codeSet) {
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
-// on a line, and nothing else. The materials, modules and engineers subtests
-// also need one of their kind to have been seen. The check needs every
+// on a line, and nothing else. The materials, modules, engineers, blueprints
+// and experimental_effects subtests also need one of their kind to have been
+// seen. The check needs every
 // journal file to be read and every line to be decoded, or it could miss a
 // code.
 func TestLiveSymbols(t *testing.T) {
@@ -302,7 +372,7 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if (table == tableModules || table == tableMaterials || table == tableEngineers) && c.Seen == 0 {
+			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects}, table) && c.Seen == 0 {
 				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})

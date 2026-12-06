@@ -77,7 +77,7 @@ type planEntryOutput struct {
 	EngineerAssumed     bool              `json:"engineer_assumed" jsonschema:"True when no engineer was named and engineer is the highest-ranked unlocked one who offers the kind of module to the target grade."`
 	EngineerUnlocked    bool              `json:"engineer_unlocked" jsonschema:"Whether the player has unlocked engineer. False also when the player's progress with the engineers is not known; not_known then names engineer_progress."`
 	EngineerRank        *int              `json:"engineer_rank,omitempty" jsonschema:"The player's rank with engineer, 1 to 5. Absent when engineer is not unlocked."`
-	EngineersWhoOfferIt []string          `json:"engineers_who_offer_it,omitempty" jsonschema:"When none was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first."`
+	EngineersWhoOfferIt []string          `json:"engineers_who_offer_it,omitempty" jsonschema:"Only when no engineer was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first. Absent when an engineer was named."`
 	StartsAt            planStartOutput   `json:"starts_at" jsonschema:"Where the entry starts."`
 	Grades              []planGradeOutput `json:"grades" jsonschema:"One row for each grade still to do, lowest first. Empty when the module is already at the target grade, finished."`
 	ExperimentalEffect  *planEffectOutput `json:"experimental_effect,omitempty" jsonschema:"The experimental effect asked for. Absent when none was."`

@@ -116,7 +116,7 @@
               "type": "boolean"
             },
             "engineers_who_offer_it": {
-              "description": "When none was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first.",
+              "description": "Only when no engineer was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first. Absent when an engineer was named.",
               "items": {
                 "type": "string"
               },

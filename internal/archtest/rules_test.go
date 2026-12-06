@@ -35,7 +35,10 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/archtest": {},
-		"internal/search":   {},
+		"internal/match":    {},
+		"internal/search": {
+			Project: []string{"internal/match"},
+		},
 		"internal/upstream": {NetHTTP: true},
 		"internal/spansh": {
 			Project: []string{"internal/search", "internal/upstream"},

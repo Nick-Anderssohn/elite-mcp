@@ -1,4 +1,7 @@
-package search
+// Package match finds a name a person typed among the names a list holds,
+// ignoring case, spaces and punctuation, and suggests the closest names when
+// none matches. It imports nothing of the project.
+package match
 
 import (
 	"cmp"
@@ -6,6 +9,9 @@ import (
 	"strings"
 	"unicode"
 )
+
+// MaxSuggestions is the most names Match offers when nothing matches.
+const MaxSuggestions = 5
 
 // Match finds given among candidates, ignoring case, spaces and punctuation.
 // It returns the candidate's own spelling. When two candidates both match,

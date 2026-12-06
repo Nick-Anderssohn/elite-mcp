@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 )
 
@@ -504,10 +505,10 @@ func TestResolveShipNames(t *testing.T) {
 	}
 	t.Run("Python never matches Python MkII", func(t *testing.T) {
 		for _, list := range [][]string{shipNames, {"Python MkII"}, {"Python"}} {
-			if m, ok, _ := search.Match("Python", list); ok && m != "Python" {
+			if m, ok, _ := match.Match("Python", list); ok && m != "Python" {
 				t.Errorf("Match(Python, %q) = %q", list, m)
 			}
-			if m, ok, _ := search.Match("Python Mk II", list); ok && m != "Python MkII" {
+			if m, ok, _ := match.Match("Python Mk II", list); ok && m != "Python MkII" {
 				t.Errorf("Match(Python Mk II, %q) = %q", list, m)
 			}
 		}

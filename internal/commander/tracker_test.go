@@ -548,6 +548,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	} else {
 		t.Fatal(err)
 	}
+	if e, err := tr.EngineeringInputs(t.Context()); err == nil {
+		views = append(views, e)
+	} else {
+		t.Fatal(err)
+	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {
 			if strings.Contains(s, marker) {

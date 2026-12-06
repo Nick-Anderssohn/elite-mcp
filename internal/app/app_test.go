@@ -100,6 +100,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
 		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
+		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -184,6 +185,7 @@ var stateTools = map[string]bool{
 	"materials":        true,
 	"ship_cargo":       true,
 	"engineers":        true,
+	"engineering_plan": true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

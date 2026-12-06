@@ -18,7 +18,9 @@ type (
 	// type.
 	EngineerID = gamedata.EngineerID
 	// BlueprintID is the game's id of an engineering blueprint at one grade.
-	BlueprintID uint64
+	// It is gamedata's type, so that the id the journal gives and the
+	// blueprints table's id are one type.
+	BlueprintID = gamedata.BlueprintID
 )
 
 // EmptyItem is the item a ModuleSwap line names for an empty slot.
@@ -64,8 +66,7 @@ type Modifier struct {
 }
 
 // ModuleEngineered is an EngineerCraft line: an engineering roll on a
-// module of the current ship. It names no ship. Its ingredients are not read
-// here.
+// module of the current ship. It names no ship.
 type ModuleEngineered struct {
 	Stamp
 	Slot        string      // Slot
@@ -74,6 +75,13 @@ type ModuleEngineered struct {
 	// ApplyExperimentalEffect is the code of the experimental effect this
 	// roll applied, when it applied one.
 	ApplyExperimentalEffect Opt[string]
+	// Ingredients are what the roll spent, as the line's Ingredients list
+	// gives them, each with its count as written (above zero); none when it
+	// lists none. They say which roll a spend belongs to, so that a replay
+	// can compare a roll with its recipe. No rule of state reads them: the
+	// line's MaterialsChanged, decoded from the same list, is what spends
+	// the materials held.
+	Ingredients []MaterialAmount
 }
 
 // ModuleBought is a ModuleBuy line: a module bought into a slot. The module

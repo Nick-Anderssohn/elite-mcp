@@ -1,6 +1,7 @@
 package commander
 
 import (
+	"slices"
 	"time"
 )
 
@@ -73,7 +74,24 @@ var (
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
+	// engineeringInputsNeeds are the needs of the three questions it joins,
+	// each once, and no other.
+	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)
 )
+
+// joinNeeds returns every need of the lists, each once by its name, in the
+// order first given.
+func joinNeeds(lists ...[]Need) []Need {
+	var out []Need
+	for _, l := range lists {
+		for _, n := range l {
+			if !slices.ContainsFunc(out, func(m Need) bool { return m.Name == n.Name }) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
 
 // allFound says whether every need is met by s, the State built from the
 // batches held.

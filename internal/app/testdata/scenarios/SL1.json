@@ -13,6 +13,7 @@
   "modules": [
     {
       "blueprint": "FSD_LongRange",
+      "blueprint_name": "Increased FSD Range",
       "class": 5,
       "code": "int_hyperdrive_size5_class5",
       "engineer": "Felicity Farseer",

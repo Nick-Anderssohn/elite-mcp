@@ -17,6 +17,12 @@ const (
 	// madeUpEngineer is an engineer id no table holds; the check names an
 	// id in base 10.
 	madeUpEngineer = 900001
+	// madeUpBlueprint and madeUpBlueprintID are a blueprint name and id no
+	// table holds; the check names a blueprint by its id, a slash and its
+	// name, or by the name alone.
+	madeUpBlueprint   = "Made_Up_Blueprint"
+	madeUpBlueprintID = 999001
+	madeUpEffect      = "special_made_up"
 )
 
 // startJump returns a StartJump line, which names the star class the jump
@@ -64,7 +70,9 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			// The list's four materials, iron among them in two spellings.
 			// The list's three engineers, one of them also on the plant's
 			// engineering and on the single line.
-			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3},
+			// The engineered plant's blueprint, by its name; no effect.
+			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3,
+				tableBlueprints: 1, tableEffects: 0},
 		},
 		{
 			name: "material_of_each_material_line",
@@ -107,6 +115,39 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			},
 			unknown: map[string][]string{tableEngineers: {"900001", "900002", "900003", "900004"}},
 			seen:    map[string]int{tableEngineers: 5},
+		},
+		{
+			name: "blueprint_of_a_roll_and_a_loadout",
+			lines: []string{
+				header,
+				// Known by its id.
+				journaltest.EngineerCraft{At: at, Engineering: journaltest.Engineering{BlueprintID: journaltest.FSDLongRangeGrade5}}.Line(),
+				// Known by its name, as the id is not in the table.
+				journaltest.EngineerCraft{At: at, Engineering: journaltest.Engineering{BlueprintID: madeUpBlueprintID}}.Line(),
+				// Neither known: by its name alone, and by its id and name.
+				journaltest.EngineerCraft{At: at, Engineering: journaltest.Engineering{BlueprintName: madeUpBlueprint}}.Line(),
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{
+					{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{BlueprintID: madeUpBlueprintID + 1, BlueprintName: madeUpBlueprint}},
+					{Slot: "PowerPlant", Item: "int_powerplant_size2_class1"},
+				}}.Line(),
+			},
+			unknown: map[string][]string{tableBlueprints: {"999002/made_up_blueprint", "made_up_blueprint"}},
+			seen:    map[string]int{tableBlueprints: 4},
+		},
+		{
+			name: "experimental_effect_of_a_roll_and_a_loadout",
+			lines: []string{
+				header,
+				journaltest.EngineerCraft{At: at, ApplyExperimentalEffect: madeUpEffect + "_a",
+					Engineering: journaltest.Engineering{ExperimentalEffect: madeUpEffect + "_b"}}.Line(),
+				journaltest.EngineerCraft{At: at, ApplyExperimentalEffect: "special_fsd_heavy",
+					Engineering: journaltest.Engineering{ExperimentalEffect: "Special_FSD_Heavy"}}.Line(),
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{
+					{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{ExperimentalEffect: madeUpEffect + "_c"}},
+				}}.Line(),
+			},
+			unknown: map[string][]string{tableEffects: {madeUpEffect + "_a", madeUpEffect + "_b", madeUpEffect + "_c"}},
+			seen:    map[string]int{tableEffects: 4, tableBlueprints: 1},
 		},
 		{
 			name: "module_in_a_loadout",
@@ -191,6 +232,12 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		})
 	}
 
+	t.Run("every_table_is_checked", func(t *testing.T) {
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects}
+		if !slices.Equal(symbolTables, want) {
+			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
+		}
+	})
 	t.Run("line", func(t *testing.T) {
 		c := symbolCount{Table: tableModules, Seen: 212, Unknown: []string{madeUpModule}}
 		if got, want := c.String(), "live symbols modules: seen=212 unknown=1"; got != want {

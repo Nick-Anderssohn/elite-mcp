@@ -68,9 +68,9 @@ var projectRules = rules{
 		"internal/journal/journaltest": {},
 		// The edge between the player's state and the model: the state
 		// tools. It reaches the journal files only through commander's
-		// Tracker, never through journal.
+		// Tracker, never through journal, and hands engineering plain values.
 		"internal/statetools": {
-			Project:    []string{"internal/commander", "internal/gamedata", "internal/toolkit"},
+			Project:    []string{"internal/commander", "internal/engineering", "internal/gamedata", "internal/toolkit"},
 			ThirdParty: []string{sdk},
 		},
 		// The game facts the journal does not state outright, and the normal
@@ -79,12 +79,19 @@ var projectRules = rules{
 		"internal/gamedata": {
 			Project: []string{"internal/match"},
 		},
+		// The engineering planner's arithmetic: pure functions over
+		// gamedata's rows and plain values. It knows nothing of the journal,
+		// the Tracker or MCP, and it and commander do not import each other.
+		"internal/engineering": {
+			Project: []string{"internal/gamedata"},
+		},
 		// Test files only, and nothing imports it. Its tests read the real
 		// journal folder through journal, replay it through commander, check
-		// gamedata's vessel rule against it, and from later cycles download
-		// public reference tables.
+		// gamedata's vessel rule against it, check every past roll against
+		// engineering's roll rule, and from later cycles download public
+		// reference tables.
 		"internal/livecheck": {
-			Project: []string{"internal/journal", "internal/commander", "internal/gamedata"},
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata", "internal/engineering"},
 			NetHTTP: true,
 		},
 	},

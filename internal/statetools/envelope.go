@@ -130,6 +130,9 @@ func warningText(w commander.Warning) string {
 	case commander.WarnOfferUnsure:
 		return fmt.Sprintf("The server's table of who works on what marks the highest grade %s offers on the %s as in doubt. %s",
 			engineerName(w.Engineer), moduleGroupName(w.Group), w.Reason)
+	case commander.WarnBlueprintNotInTable:
+		return fmt.Sprintf("%s a blueprint the server's blueprints table does not know, so %s shown by the journal's name alone, with no blueprint_name.",
+			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

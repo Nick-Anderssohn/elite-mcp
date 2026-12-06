@@ -186,15 +186,27 @@ func decodeEngineerContribution(line []byte) ([]commander.Event, bool) {
 	return changed(raw.stamp(), []commander.MaterialAmount{{Name: raw.Material.Value, Count: spends * raw.Quantity.Value}}), true
 }
 
-// craftIngredients returns the MaterialsChanged of an EngineerCraft line's
-// ingredients, which the roll spent: none when it lists none. ok is false
-// when an ingredient lacks its symbol or its count.
-func craftIngredients(line []byte, s commander.Stamp) ([]commander.Event, bool) {
+// craftIngredients returns an EngineerCraft line's ingredients, which the
+// roll spent: as the line lists them, for the roll to carry, and as the
+// MaterialsChanged that spends them. Both are none when it lists none. ok is
+// false when an ingredient lacks its symbol or its count.
+func craftIngredients(line []byte, s commander.Stamp) (listed []commander.MaterialAmount, spent []commander.Event, ok bool) {
 	var raw struct {
 		Ingredients field[[]rawAmount] `json:"Ingredients"`
 	}
 	if json.Unmarshal(line, &raw) != nil {
-		return nil, false
+		return nil, nil, false
 	}
-	return changedBy(s, raw.Ingredients, spends)
+	listed, ok = amounts(raw.Ingredients, adds)
+	if !ok {
+		return nil, nil, false
+	}
+	if len(listed) == 0 {
+		return nil, nil, true
+	}
+	changes := make([]commander.MaterialAmount, len(listed))
+	for i, m := range listed {
+		changes[i] = commander.MaterialAmount{Name: m.Name, Count: spends * m.Count}
+	}
+	return listed, changed(s, changes), true
 }

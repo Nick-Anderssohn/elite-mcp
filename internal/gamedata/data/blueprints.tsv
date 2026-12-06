@@ -1,0 +1,273 @@
+# The blueprints table. Two kinds of row, keyed by family and module_group.
+#
+# A family's own row has an empty module_group. It holds the recipe family's
+# English name, the ids whose name says no single kind of module, the
+# blueprint's top grade, the recipe of each grade that has an agreed one
+# (grade_1 to grade_5, each ingredient a material's symbol and a count, as
+# "symbol:count" with a space between two), the Merc Coin cost of a grade
+# ("grade:count", for the blueprints of 2026 only), and why the row is in
+# doubt, or nothing. An empty grade has no agreed recipe: it is never guessed.
+#
+# A family's row for a module group it fits holds the blueprint's English
+# name on that group, the journal's per-module names for it there (in normal
+# form, without underscores; the family's own name is not repeated), and the
+# ids of that group, each as "grade:id".
+#
+# See data/manifest.json for the sources of every column.
+family	module_group	name	journal_names	ids	top_grade	grade_1	grade_2	grade_3	grade_4	grade_5	merc_coin	unsure
+armouradvanced		Lightweight Armour			5	iron:1	iron:1 conductivecomponents:1	iron:1 conductivecomponents:1 highdensitycomposites:1	germanium:1 conductiveceramics:1 fedproprietarycomposites:1	tin:1 conductiveceramics:1 militarygradealloys:1		
+armouradvanced	armour	Lightweight Armour		1:128673630 2:128673631 3:128673632 4:128673633 5:128673634								
+armourexplosive		Blast Resistant Armour			5	nickel:1	carbon:1 zinc:1	vanadium:1 zirconium:1 salvagedalloys:1	tungsten:1 mercury:1 galvanisingalloys:1	molybdenum:1 ruthenium:1 phasealloys:1		
+armourexplosive	armour	Blast Resistant Armour		1:128673635 2:128673636 3:128673637 4:128673638 5:128673639								
+armourheavyduty		Heavy Duty Armour			5	carbon:1	carbon:1 shieldemitters:1	carbon:1 shieldemitters:1 highdensitycomposites:1	vanadium:1 shieldingsensors:1 fedproprietarycomposites:1	tungsten:1 compoundshielding:1 fedcorecomposites:1		
+armourheavyduty	armour	Heavy Duty Armour		1:128673640 2:128673641 3:128673642 4:128673643 5:128673644								
+armourkinetic		Kinetic Resistant Armour			5	nickel:1	nickel:1 vanadium:1	vanadium:1 salvagedalloys:1 highdensitycomposites:1	tungsten:1 galvanisingalloys:1 fedproprietarycomposites:1	molybdenum:1 phasealloys:1 fedcorecomposites:1		
+armourkinetic	armour	Kinetic Resistant Armour		1:128673645 2:128673646 3:128673647 4:128673648 5:128673649								
+armourthermic		Thermal Resistant Armour			5	heatconductionwiring:1	nickel:1 heatdispersionplate:1	vanadium:1 salvagedalloys:1 heatexchangers:1	tungsten:1 galvanisingalloys:1 heatvanes:1	molybdenum:1 phasealloys:1 protoheatradiators:1		
+armourthermic	armour	Thermal Resistant Armour		1:128673650 2:128673651 3:128673652 4:128673653 5:128673654								
+cargorackextended		Extended Cargo Rack			5							A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+cargorackextended	cargo_rack	Extended Cargo Rack	cargoracks5c1extended cargoracks6c1extended	1:129045521 1:129045526 2:129045522 2:129045527 3:129045523 3:129045528 4:129045524 4:129045529 5:129045525 5:129045530								
+cargorackincreasedcapacity		Expanded Cargo Rack			5							A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+cargorackincreasedcapacity	cargo_rack	Expanded Cargo Rack		5:129036395								
+decorativegreen		Decorative Green			5							
+decorativegreen	remote_release_flak_launcher	Decorative Green		5:129008721								
+decorativered		Decorative Red			5							
+decorativered	remote_release_flak_launcher	Decorative Red		5:129008722								
+decorativeyellow		Decorative Yellow			5							
+decorativeyellow	remote_release_flak_launcher	Decorative Yellow		5:129008723								
+enginedirty		Dirty Drive Tuning			5	legacyfirmware:1	legacyfirmware:1 mechanicalequipment:1	legacyfirmware:1 chromium:1 mechanicalcomponents:1	consumerfirmware:1 selenium:1 configurablecomponents:1	industrialfirmware:1 cadmium:1 pharmaceuticalisolators:1		
+enginedirty	thrusters	Dirty Drive Tuning		1:128673655 2:128673656 3:128673657 4:128673658 5:128673659								
+enginereinforced		Drive Strengthening			5	carbon:1	heatconductionwiring:1 vanadium:1	heatconductionwiring:1 vanadium:1 shieldingsensors:1	heatdispersionplate:1 highdensitycomposites:1 compoundshielding:1	heatexchangers:1 fedproprietarycomposites:1 imperialshielding:1		
+enginereinforced	thrusters	Drive Strengthening		1:128673660 2:128673661 3:128673662 4:128673663 5:128673664								
+enginetuned		Clean Drive Tuning			5	sulphur:1	legacyfirmware:1 conductivecomponents:1	legacyfirmware:1 conductivecomponents:1 emissiondata:1	consumerfirmware:1 conductiveceramics:1 decodedemissiondata:1	conductiveceramics:1 tin:1 compactemissionsdata:1		
+enginetuned	thrusters	Clean Drive Tuning		1:128673665 2:128673666 3:128673667 4:128673668 5:128673669								
+fragmentcannondoublescreaming		Double Screaming Fragment Cannon			5		carbon:1 mechanicalscrap:1 mechanicalequipment:1	carbon:1 mechanicalequipment:1 tin:1	vanadium:1 industrialfirmware:1 mechanicalcomponents:1 securityfirmware:1	highdensitycomposites:1 mechanicalcomponents:1 configurablecomponents:1 embeddedfirmware:1	2:10 3:15 4:25 5:50	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+fragmentcannondoublescreaming	fragment_cannon	Double Screaming Fragment Cannon	fragmentcannonlargedoublescreaming fragmentcannonsmalldoublescreaming	5:129045460 5:129045465								
+fsdfastboot		Faster FSD Boot Sequence			5	gridresistors:1	gridresistors:1 chromium:1	gridresistors:1 heatdispersionplate:1 selenium:1	hybridcapacitors:1 heatexchangers:1 cadmium:1	electrochemicalarrays:1 heatvanes:1 tellurium:1		
+fsdfastboot	frame_shift_drive	Faster FSD Boot Sequence		1:128673685 2:128673686 3:128673687 4:128673688 5:128673689								
+fsdinterdictorexpanded		Expanded FSD Interdictor Capture Arc			5	mechanicalscrap:1	encryptedfiles:1 mechanicalequipment:1	gridresistors:1 encryptioncodes:1 mechanicalcomponents:1	mechanicalequipment:1 wakesolutions:1 encodedscandata:1	mechanicalcomponents:1 hyperspacetrajectories:1 classifiedscandata:1		
+fsdinterdictorexpanded	frame_shift_drive_interdictor	Expanded FSD Interdictor Capture Arc		1:128673675 2:128673676 3:128673677 4:128673678 5:128673679								
+fsdinterdictorlongrange		Longer Range FSD Interdictor			5	encryptedfiles:1	disruptedwakeechoes:1 encryptioncodes:1	bulkscandata:1 fsdtelemetry:1 symmetrickeys:1	scanarchives:1 wakesolutions:1 encryptionarchives:1	scandatabanks:1 hyperspacetrajectories:1 adaptiveencryptors:1		
+fsdinterdictorlongrange	frame_shift_drive_interdictor	Longer Range FSD Interdictor		1:128673680 2:128673681 3:128673682 4:128673683 5:128673684								
+fsdlongrange		Increased FSD Range			5	disruptedwakeechoes:1	disruptedwakeechoes:1 chemicalprocessors:1	phosphorus:1 chemicalprocessors:1 wakesolutions:1	manganese:1 chemicaldistillery:1 hyperspacetrajectories:1	arsenic:1 chemicalmanipulators:1 dataminedwake:1		
+fsdlongrange	frame_shift_drive	Increased FSD Range		1:128673690 2:128673691 3:128673692 4:128673693 5:128673694 5:128998592								
+fsdshielded		Shielded FSD			5	nickel:1	carbon:1 shieldemitters:1	carbon:1 zinc:1 shieldingsensors:1	vanadium:1 highdensitycomposites:1 compoundshielding:1	tungsten:1 fedproprietarycomposites:1 imperialshielding:1		
+fsdshielded	frame_shift_drive	Shielded FSD		1:128673700 2:128673701 3:128673702 4:128673703 5:128673704								
+fuelscoopefficiency		Scoop Rate Enhanced			5	phosphorus:1 gridresistors:1	chromium:1 gridresistors:1 chemicalprocessors:1	chromium:1 chemicalprocessors:1 conductiveceramics:1	chemicalprocessors:2 chemicaldistillery:1 protolightalloys:1		1:10 2:15 3:20 4:25	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+fuelscoopefficiency	fuel_scoop	Scoop Rate Enhanced		1:129041433 2:129041434 3:129041435 4:129041436 5:129041437								
+guardianweaponsturdy		Anti-Guardian Zone Resistance		1:129030458	1	tg_abrasion03:2 tg_causticcrystal:1 unknowncorechip:1						
+guardianweaponsturdy	guardian_gauss_cannon	Anti-Guardian Zone Resistance										
+guardianweaponsturdy	guardian_plasma_charger	Anti-Guardian Zone Resistance										
+guardianweaponsturdy	guardian_shard_cannon	Anti-Guardian Zone Resistance										
+hullreinforcementadvanced		Lightweight Hull Reinforcement			5	iron:1	iron:1 conductivecomponents:1	iron:1 conductivecomponents:1 highdensitycomposites:1	germanium:1 conductiveceramics:1 fedproprietarycomposites:1	conductiveceramics:1 tin:1 militarygradealloys:1		
+hullreinforcementadvanced	hull_reinforcement_package	Lightweight Hull Reinforcement		1:128673705 2:128673706 3:128673707 4:128673708 5:128673709								
+hullreinforcementexplosive		Blast Resistant Hull Reinforcement			5	nickel:1	carbon:1 zinc:1	salvagedalloys:1 vanadium:1 zirconium:1	galvanisingalloys:1 tungsten:1 mercury:1	phasealloys:1 molybdenum:1 ruthenium:1		
+hullreinforcementexplosive	hull_reinforcement_package	Blast Resistant Hull Reinforcement		1:128673710 2:128673711 3:128673712 4:128673713 5:128673714								
+hullreinforcementheavyduty		Heavy Duty Hull Reinforcement			5	carbon:1	carbon:1 shieldemitters:1	carbon:1 shieldemitters:1 highdensitycomposites:1	vanadium:1 shieldingsensors:1 fedproprietarycomposites:1	tungsten:1 compoundshielding:1 fedcorecomposites:1		
+hullreinforcementheavyduty	hull_reinforcement_package	Heavy Duty Hull Reinforcement		1:128673715 2:128673716 3:128673717 4:128673718 5:128673719								
+hullreinforcementkinetic		Kinetic Resistant Hull Reinforcement			5	nickel:1	nickel:1 vanadium:1	salvagedalloys:1 vanadium:1 highdensitycomposites:1	galvanisingalloys:1 tungsten:1 fedproprietarycomposites:1	phasealloys:1 molybdenum:1 fedcorecomposites:1		
+hullreinforcementkinetic	hull_reinforcement_package	Kinetic Resistant Hull Reinforcement		1:128673720 2:128673721 3:128673722 4:128673723 5:128673724								
+hullreinforcementthermic		Thermal Resistant Hull Reinforcement			5	heatconductionwiring:1	nickel:1 heatdispersionplate:1	salvagedalloys:1 vanadium:1 heatexchangers:1	galvanisingalloys:1 tungsten:1 heatvanes:1	phasealloys:1 molybdenum:1 protoheatradiators:1		
+hullreinforcementthermic	hull_reinforcement_package	Thermal Resistant Hull Reinforcement		1:128673725 2:128673726 3:128673727 4:128673728 5:128673729								
+laserthermalplasmaconversion		Plasma Conversion			5	phosphorus:1 heatconductionwiring:1			heatdispersionplate:1 phasealloys:1 refinedfocuscrystals:1 configurablecomponents:1	technetium:1 thermicalloys:1 militarysupercapacitors:1 embeddedfirmware:1	1:10 4:25 5:30	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+laserthermalplasmaconversion	pulse_laser	Plasma Conversion	pulselaserthermalplasmaconversion	5:129045412								
+laserthermalplasmaconversion	beam_laser	Plasma Conversion	beamlaserthermalplasmaconversion	1:129044378 5:129044637								
+miscchaffcapacity		Ammo Capacity			1	mechanicalscrap:1						
+miscchaffcapacity	chaff_launcher	Chaff Ammo Capacity	chafflauncherchaffcapacity	1:128731667								
+mischeatsinkcapacity		Ammo Capacity			1	mechanicalscrap:1 vanadium:1 niobium:1						
+mischeatsinkcapacity	heat_sink_launcher	Heatsink Ammo Capacity	heatsinklauncherheatsinkcapacity	1:128731666 1:129012673								
+misclightweight		Miscellaneous Light Weight			5	phosphorus:1	salvagedalloys:1 manganese:1	salvagedalloys:1 manganese:1 conductiveceramics:1	conductivecomponents:1 phasealloys:1 protolightalloys:1	conductiveceramics:1 protolightalloys:1 protoradiolicalloys:1		
+misclightweight	life_support	Light Weight Life Support	lifesupportlightweight	1:128731491 2:128731492 3:128731493 4:128731494 5:128731495								
+misclightweight	collector_limpet_controller	Light Weight Collector Limpet	collectionlimpetlightweight	1:128731526 2:128731527 3:128731528 4:128731529 5:128731530								
+misclightweight	fuel_transfer_limpet_controller	Light Weight Fuel Transfer Limpet	fueltransferlimpetlightweight	1:128731521 2:128731522 3:128731523 4:128731524 5:128731525								
+misclightweight	hatch_breaker_limpet_controller	Light Weight Hatch Breaker Limpet	hatchbreakerlimpetlightweight	1:128731511 2:128731512 3:128731513 4:128731514 5:128731515								
+misclightweight	prospector_limpet_controller	Light Weight Prospecting Limpet	prospectinglimpetlightweight	1:128731516 2:128731517 3:128731518 4:128731519 5:128731520								
+misclightweight	chaff_launcher	Light Weight Chaff Launcher	chafflauncherlightweight	1:128731476 2:128731477 3:128731478 4:128731479 5:128731480								
+misclightweight	electronic_countermeasure	Light Weight Electronic Counter Measures	ecmlightweight	1:128731486 2:128731487 3:128731488 4:128731489 5:128731490								
+misclightweight	heat_sink_launcher	Light Weight Heatsink Launcher	heatsinklauncherlightweight	1:128731471 2:128731472 3:128731473 4:128731474 5:128731475								
+misclightweight	point_defence	Light Weight Point Defence	pointdefencelightweight	1:128731481 2:128731482 3:128731483 4:128731484 5:128731485								
+misclightweight	manifest_scanner	Light Weight Cargo Scanner	cargoscannerlightweight	1:128731501 2:128731502 3:128731503 4:128731504 5:128731505								
+misclightweight	frame_shift_wake_scanner	Light Weight Wake Scanner	wakescannerlightweight	1:128731496 2:128731497 3:128731498 4:128731499 5:128731500								
+misclightweight	kill_warrant_scanner	Light Weight Kill Warrant Scanner	killwarrantscannerlightweight	1:128731506 2:128731507 3:128731508 4:128731509 5:128731510								
+miscpointdefensecapacity		Ammo Capacity			1	mechanicalscrap:1 vanadium:1 niobium:1						
+miscpointdefensecapacity	point_defence	Point Defence Ammo Capacity	pointdefencecapacity	1:128731668								
+miscreinforced		Reinforced			5	nickel:1	nickel:1 shieldemitters:1	nickel:1 shieldemitters:1 tungsten:1	zinc:1 tungsten:1 molybdenum:1	highdensitycomposites:1 molybdenum:1 technetium:1		
+miscreinforced	life_support	Reinforced Life Support	lifesupportreinforced	1:128731551 2:128731552 3:128731553 4:128731554 5:128731555								
+miscreinforced	collector_limpet_controller	Reinforced Collector Limpet	collectionlimpetreinforced	1:128731586 2:128731587 3:128731588 4:128731589 5:128731590								
+miscreinforced	fuel_transfer_limpet_controller	Reinforced Fuel Transfer Limpet	fueltransferlimpetreinforced	1:128731581 2:128731582 3:128731583 4:128731584 5:128731585								
+miscreinforced	hatch_breaker_limpet_controller	Reinforced Hatch Breaker Limpet	hatchbreakerlimpetreinforced	1:128731571 2:128731572 3:128731573 4:128731574 5:128731575								
+miscreinforced	prospector_limpet_controller	Reinforced Prospecting Limpet	prospectinglimpetreinforced	1:128731576 2:128731577 3:128731578 4:128731579 5:128731580								
+miscreinforced	chaff_launcher	Reinforced Chaff Launcher	chafflauncherreinforced	1:128731536 2:128731537 3:128731538 4:128731539 5:128731540								
+miscreinforced	electronic_countermeasure	Reinforced Electronic Counter Measures	ecmreinforced	1:128731546 2:128731547 3:128731548 4:128731549 5:128731550								
+miscreinforced	heat_sink_launcher	Reinforced Heatsink Launcher	heatsinklauncherreinforced	1:128731531 2:128731532 3:128731533 4:128731534 5:128731535								
+miscreinforced	point_defence	Reinforced Point Defence	pointdefencereinforced	1:128731541 2:128731542 3:128731543 4:128731544 5:128731545								
+miscreinforced	manifest_scanner	Reinforced Cargo Scanner	cargoscannerreinforced	1:128731561 2:128731562 3:128731563 4:128731564 5:128731565								
+miscreinforced	frame_shift_wake_scanner	Reinforced Wake Scanner	wakescannerreinforced	1:128731556 2:128731557 3:128731558 4:128731559 5:128731560								
+miscreinforced	kill_warrant_scanner	Reinforced Kill Warrant Scanner	killwarrantscannerreinforced	1:128731566 2:128731567 3:128731568 4:128731569 5:128731570								
+miscshielded		Shielded			5	wornshieldemitters:1	carbon:1 shieldemitters:1	carbon:1 shieldemitters:1 highdensitycomposites:1	vanadium:1 shieldingsensors:1 fedproprietarycomposites:1	tungsten:1 compoundshielding:1 fedcorecomposites:1		
+miscshielded	life_support	Shielded Life Support	lifesupportshielded	1:128731611 2:128731612 3:128731613 4:128731614 5:128731615								
+miscshielded	fuel_scoop	Shielded Fuel Scoop	fuelscoopshielded	1:128731651 2:128731652 3:128731653 4:128731654 5:128731655								
+miscshielded	refinery	Shielded Refinery	refineriesshielded	1:128731661 2:128731662 3:128731663 4:128731664 5:128731665								
+miscshielded	auto_field_maintenance_unit	Shielded Maintenance Unit	afmshielded	1:128731656 2:128731657 3:128731658 4:128731659 5:128731660								
+miscshielded	collector_limpet_controller	Shielded Collector Limpet	collectionlimpetshielded	1:128731646 2:128731647 3:128731648 4:128731649 5:128731650								
+miscshielded	fuel_transfer_limpet_controller	Shielded Fuel Transfer Limpet	fueltransferlimpetshielded	1:128731641 2:128731642 3:128731643 4:128731644 5:128731645								
+miscshielded	hatch_breaker_limpet_controller	Shielded Hatch Breaker Limpet	hatchbreakerlimpetshielded	1:128731631 2:128731632 3:128731633 4:128731634 5:128731635								
+miscshielded	prospector_limpet_controller	Shielded Prospecting Limpet	prospectinglimpetshielded	1:128731636 2:128731637 3:128731638 4:128731639 5:128731640								
+miscshielded	chaff_launcher	Shielded Chaff Launcher	chafflaunchershielded	1:128731596 2:128731597 3:128731598 4:128731599 5:128731600								
+miscshielded	electronic_countermeasure	Shielded Electronic Counter Measures	ecmshielded	1:128731606 2:128731607 3:128731608 4:128731609 5:128731610								
+miscshielded	heat_sink_launcher	Shielded Heatsink Launcher	heatsinklaunchershielded	1:128731591 2:128731592 3:128731593 4:128731594 5:128731595								
+miscshielded	point_defence	Shielded Point Defence	pointdefenceshielded	1:128731601 2:128731602 3:128731603 4:128731604 5:128731605								
+miscshielded	manifest_scanner	Shielded Cargo Scanner	cargoscannershielded	1:128731621 2:128731622 3:128731623 4:128731624 5:128731625								
+miscshielded	frame_shift_wake_scanner	Shielded Wake Scanner	wakescannershielded	1:128731616 2:128731617 3:128731618 4:128731619 5:128731620								
+miscshielded	kill_warrant_scanner	Shielded Kill Warrant Scanner	killwarrantscannershielded	1:128731626 2:128731627 3:128731628 4:128731629 5:128731630								
+modulereinforcementheavyduty		Heavy Duty Module Reinforcement Package			5		carbon:1 iron:1 shieldemitters:1	iron:1 shieldemitters:1 highdensitycomposites:1	shieldemitters:1 highdensitycomposites:1 fedproprietarycomposites:1 tungsten:1		2:5 3:5 4:10	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+modulereinforcementheavyduty	module_reinforcement_package	Heavy Duty Module Reinforcement Package		5:129043767								
+multicannonrapid		Rapid Phase Multicannon			5		mechanicalscrap:1 heatdispersionplate:1 conductivecomponents:1	legacyfirmware:1 mechanicalequipment:1 precipitatedalloys:1	consumerfirmware:1 mechanicalcomponents:1 conductiveceramics:1 thermicalloys:1	precipitatedalloys:1 configurablecomponents:1 conductiveceramics:1 technetium:1	2:10 3:15 4:20 5:45	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+multicannonrapid	multi_cannon	Rapid Phase Multicannon		5:129045475								
+powerdistributorbalanced		Balanced Power Distributor			5		sulphur:1 legacyfirmware:1 chemicalprocessors:1	legacyfirmware:1 chemicalprocessors:1 highdensitycomposites:1	chemicalprocessors:1 highdensitycomposites:1 selenium:1 chemicalmanipulators:1	fedproprietarycomposites:1 chemicalmanipulators:1 militarysupercapacitors:1 exquisitefocuscrystals:1	2:5 3:10 4:15 5:25	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+powerdistributorbalanced	power_distributor	Balanced Power Distributor		1:129043758								
+powerdistributorhighcapacity		High Charge Capacity Power Distributor			5	sulphur:1	legacyfirmware:1 chromium:1	legacyfirmware:1 chromium:1 highdensitycomposites:1	consumerfirmware:1 selenium:1 fedproprietarycomposites:1	industrialfirmware:1 fedproprietarycomposites:1 militarysupercapacitors:1		
+powerdistributorhighcapacity	power_distributor	High Charge Capacity Power Distributor		1:128673730 2:128673731 3:128673732 4:128673733 5:128673734								
+powerdistributorhighfrequency		Charge Enhanced Power Distributor			5	legacyfirmware:1	legacyfirmware:1 chemicalprocessors:1	gridresistors:1 consumerfirmware:1 chemicaldistillery:1	hybridcapacitors:1 industrialfirmware:1 chemicalmanipulators:1	industrialfirmware:1 chemicalmanipulators:1 exquisitefocuscrystals:1		
+powerdistributorhighfrequency	power_distributor	Charge Enhanced Power Distributor		1:128673735 2:128673736 3:128673737 4:128673738 5:128673739								
+powerdistributorpriorityengines		Engine Focused Power Distributor			5	sulphur:1	sulphur:1 conductivecomponents:1	bulkscandata:1 chromium:1 electrochemicalarrays:1	scanarchives:1 selenium:1 polymercapacitors:1	scandatabanks:1 cadmium:1 militarysupercapacitors:1		
+powerdistributorpriorityengines	power_distributor	Engine Focused Power Distributor		1:128673740 2:128673741 3:128673742 4:128673743 5:128673744								
+powerdistributorprioritysystems		System Focused Power Distributor			5	sulphur:1	sulphur:1 conductivecomponents:1	bulkscandata:1 chromium:1 electrochemicalarrays:1	scanarchives:1 selenium:1 polymercapacitors:1	scandatabanks:1 cadmium:1 militarysupercapacitors:1		
+powerdistributorprioritysystems	power_distributor	System Focused Power Distributor		1:128673745 2:128673746 3:128673747 4:128673748 5:128673749 5:129035483								
+powerdistributorpriorityweapons		Weapon Focused Power Distributor			5	sulphur:1	sulphur:1 conductivecomponents:1	bulkscandata:1 hybridcapacitors:1 selenium:1	scanarchives:1 electrochemicalarrays:1 cadmium:1	scandatabanks:1 polymercapacitors:1 tellurium:1		
+powerdistributorpriorityweapons	power_distributor	Weapon Focused Power Distributor		1:128673750 2:128673751 3:128673752 4:128673753 5:128673754								
+powerdistributorshielded		Shielded Power Distributor			5	wornshieldemitters:1	carbon:1 shieldemitters:1	carbon:1 shieldemitters:1 highdensitycomposites:1	vanadium:1 shieldingsensors:1 fedproprietarycomposites:1	tungsten:1 compoundshielding:1 fedcorecomposites:1		
+powerdistributorshielded	power_distributor	Shielded Power Distributor		1:128673755 2:128673756 3:128673757 4:128673758 5:128673759								
+powerdistributorsupportfocused		Support Focused Power Distributor			5		sulphur:1 legacyfirmware:1 conductivecomponents:1	bulkscandata:1 chromium:1 electrochemicalarrays:1	scanarchives:1 consumerfirmware:1 selenium:1 polymercapacitors:1	scandatabanks:1 cadmium:1 fedproprietarycomposites:1 militarysupercapacitors:1	2:5 3:5 4:10 5:15	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+powerdistributorsupportfocused	power_distributor	Support Focused Power Distributor	powerdistributors6c5supportfocused	5:129045520								
+powerplantarmoured		Armoured Power Plant			5	wornshieldemitters:1	carbon:1 shieldemitters:1	carbon:1 shieldemitters:1 highdensitycomposites:1	vanadium:1 shieldingsensors:1 fedproprietarycomposites:1	tungsten:1 compoundshielding:1 fedcorecomposites:1		
+powerplantarmoured	power_plant	Armoured Power Plant		1:128673760 2:128673761 3:128673762 4:128673763 5:128673764								
+powerplantboosted		Overcharged Power Plant			5	sulphur:1	heatconductionwiring:1 conductivecomponents:1	heatconductionwiring:1 conductivecomponents:1 selenium:1	heatdispersionplate:1 conductiveceramics:1 cadmium:1	conductiveceramics:1 chemicalmanipulators:1 tellurium:1		
+powerplantboosted	power_plant	Overcharged Power Plant		1:128673765 2:128673766 3:128673767 4:128673768 5:128673769 5:129012366 5:129012367 5:129012368								
+powerplantstealth		Low Emissions Power Plant			5	iron:1	iron:1 archivedemissiondata:1	iron:1 archivedemissiondata:1 heatexchangers:1	germanium:1 emissiondata:1 heatvanes:1	niobium:1 decodedemissiondata:1 protoheatradiators:1		
+powerplantstealth	power_plant	Low Emissions Power Plant		1:128673770 2:128673771 3:128673772 4:128673773 5:128673774								
+railgunlongshot		Enduring Feedback Railgun			5		mechanicalscrap:1 sulphur:1 consumerfirmware:1	sulphur:1 consumerfirmware:1 niobium:1	consumerfirmware:1 niobium:1 conductivepolymers:1 tin:1	mechanicalcomponents:1 thermicalloys:1 militarysupercapacitors:1 biotechconductors:1	2:10 3:15 4:25 5:50	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+railgunlongshot	rail_gun	Enduring Feedback Railgun		1:129043753								
+seekermissilerackdrag		Drag Seeker Missile Rack			5		mechanicalscrap:1 vanadium:1 heatdispersionplate:1	mechanicalscrap:1 mechanicalequipment:1 precipitatedalloys:1	consumerfirmware:1 mechanicalcomponents:1 highdensitycomposites:1 thermicalloys:1	mechanicalcomponents:1 fedproprietarycomposites:1 technetium:1 militarysupercapacitors:1	2:10 3:10 4:20 5:40	A blueprint of 2026: EDDI gives its ids and its name and no recipe, and the name the journal writes for it is not known; a grade has a recipe only where coriolis-data's develop branch and EDSY give the same materials and Merc Coin.
+seekermissilerackdrag	missile_rack	Drag Seeker Missile Rack		1:129045476 2:129045477 3:129045478 4:129045479 5:129045480								
+sensorexpanded		Expanded Probe Scanning Radius			5	mechanicalscrap:1	mechanicalscrap:1 germanium:1	mechanicalscrap:1 germanium:1 phasealloys:1	mechanicalequipment:1 niobium:1 protolightalloys:1	mechanicalcomponents:1 tin:1 protoradiolicalloys:1		
+sensorexpanded	detailed_surface_scanner	Expanded Probe Scanning Radius	surfacescannerexpanded	1:128740142 1:128740147 2:128740143 2:128740148 3:128740144 3:128740149 4:128740145 4:128740150 5:128740146 5:128740151								
+sensorfastscan		Fast Scan		1:129034962 2:129034963 3:129034964 4:129034965 5:129034966	5	phosphorus:1	phosphorus:1 uncutfocuscrystals:1	phosphorus:1 uncutfocuscrystals:1 symmetrickeys:1	manganese:1 focuscrystals:1 encryptionarchives:1	arsenic:1 refinedfocuscrystals:1 adaptiveencryptors:1		
+sensorfastscan	detailed_surface_scanner	Fast Surface Scanner	sensorsurfacescannerfastscan	1:128740152 2:128740153 3:128740154 4:128740155 5:128740156								
+sensorfastscan	manifest_scanner	Fast Cargo Scanner	cargoscannerfastscan	1:128740117 2:128740118 3:128740119 4:128740120 5:128740121								
+sensorfastscan	frame_shift_wake_scanner	Fast Wake Scanner	wakescannerfastscan	1:128740122 2:128740123 3:128740124 4:128740125 5:128740126								
+sensorfastscan	kill_warrant_scanner	Fast Kill Warrant Scanner	killwarrantscannerfastscan	1:128740127 2:128740128 3:128740129 4:128740130 5:128740131								
+sensorlightweight		Light Weight Sensor			5	phosphorus:1	salvagedalloys:1 manganese:1	salvagedalloys:1 manganese:1 conductiveceramics:1	conductivecomponents:1 phasealloys:1 protolightalloys:1	conductiveceramics:1 protolightalloys:1 protoradiolicalloys:1		
+sensorlightweight	sensors	Light Weight Sensor		1:128740669 2:128740670 3:128740671 4:128740672 5:128740673								
+sensorlongrange		Long-Range Sensor			5	iron:1	iron:1 hybridcapacitors:1	iron:1 hybridcapacitors:1 emissiondata:1	germanium:1 electrochemicalarrays:1 decodedemissiondata:1	niobium:1 polymercapacitors:1 compactemissionsdata:1		
+sensorlongrange	sensors	Long-Range Sensor		1:128740132 2:128740133 3:128740134 4:128740135 5:128740136								
+sensorlongrange	manifest_scanner	Long-Range Scanner	cargoscannerlongrange	1:128740087 2:128740088 3:128740089 4:128740090 5:128740091								
+sensorlongrange	frame_shift_wake_scanner	Long-Range Scanner	wakescannerlongrange	1:128740092 2:128740093 3:128740094 4:128740095 5:128740096								
+sensorlongrange	kill_warrant_scanner	Long-Range Scanner	killwarrantscannerlongrange	1:128740097 2:128740098 3:128740099 4:128740100 5:128740101								
+sensorwideangle		Wide Angle Scanner			5	mechanicalscrap:1	mechanicalscrap:1 germanium:1	mechanicalscrap:1 germanium:1 scandatabanks:1	mechanicalequipment:1 niobium:1 encodedscandata:1	mechanicalcomponents:1 tin:1 classifiedscandata:1		
+sensorwideangle	sensors	Wide Angle Scanner		1:128740137 2:128740138 3:128740139 4:128740140 5:128740141								
+sensorwideangle	manifest_scanner	Wide Angle Scanner	cargoscannerwideangle	1:128740102 2:128740103 3:128740104 4:128740105 5:128740106								
+sensorwideangle	frame_shift_wake_scanner	Wide Angle Scanner	wakescannerwideangle	1:128740107 2:128740108 3:128740109 4:128740110 5:128740111								
+sensorwideangle	kill_warrant_scanner	Wide Angle Scanner	killwarrantscannerwideangle	1:128740112 2:128740113 3:128740114 4:128740115 5:128740116								
+shieldboosterexplosive		Blast Resistant Shield Booster			5	iron:1	iron:1 conductivecomponents:1	iron:1 conductivecomponents:1 focuscrystals:1	germanium:1 shielddensityreports:1 refinedfocuscrystals:1	niobium:1 shieldpatternanalysis:1 exquisitefocuscrystals:1		
+shieldboosterexplosive	shield_booster	Blast Resistant Shield Booster		1:128673775 2:128673776 3:128673777 4:128673778 5:128673779								
+shieldboosterheavyduty		Heavy Duty Shield Booster			5	gridresistors:1	shieldcyclerecordings:1 hybridcapacitors:1	shieldcyclerecordings:1 hybridcapacitors:1 niobium:1	shieldsoakanalysis:1 electrochemicalarrays:1 tin:1	shielddensityreports:1 polymercapacitors:1 antimony:1		
+shieldboosterheavyduty	shield_booster	Heavy Duty Shield Booster		1:128673780 2:128673781 3:128673782 4:128673783 5:128673784								
+shieldboosterkinetic		Kinetic Resistant Shield Booster			5	iron:1	gridresistors:1 germanium:1	salvagedalloys:1 hybridcapacitors:1 focuscrystals:1	galvanisingalloys:1 shielddensityreports:1 refinedfocuscrystals:1	phasealloys:1 shieldpatternanalysis:1 exquisitefocuscrystals:1		
+shieldboosterkinetic	shield_booster	Kinetic Resistant Shield Booster		1:128673785 2:128673786 3:128673787 4:128673788 5:128673789								
+shieldboosterresistive		Resistance Augmented Shield Booster			5	phosphorus:1	phosphorus:1 conductivecomponents:1	phosphorus:1 conductivecomponents:1 focuscrystals:1	manganese:1 conductiveceramics:1 refinedfocuscrystals:1	conductiveceramics:1 refinedfocuscrystals:1 imperialshielding:1		
+shieldboosterresistive	shield_booster	Resistance Augmented Shield Booster		1:128673790 2:128673791 3:128673792 4:128673793 5:128673794								
+shieldboosterthermic		Thermal Resistant Shield Booster			5	iron:1	heatconductionwiring:1 germanium:1	heatconductionwiring:1 heatdispersionplate:1 focuscrystals:1	heatdispersionplate:1 shielddensityreports:1 refinedfocuscrystals:1	heatexchangers:1 shieldpatternanalysis:1 exquisitefocuscrystals:1		
+shieldboosterthermic	shield_booster	Thermal Resistant Shield Booster		1:128673795 2:128673796 3:128673797 4:128673798 5:128673799								
+shieldcellbankrapid		Rapid Charge Shield Cell Bank			4	sulphur:1	gridresistors:1 chromium:1	sulphur:1 hybridcapacitors:1 precipitatedalloys:1	chromium:1 electrochemicalarrays:1 thermicalloys:1			
+shieldcellbankrapid	shield_cell_bank	Rapid Charge Shield Cell Bank		1:128673805 2:128673806 3:128673807 4:128673808								
+shieldcellbankspecialised		Specialised Shield Cell Bank			4	legacyfirmware:1	legacyfirmware:1 conductivecomponents:1	scrambledemissiondata:1 conductivecomponents:1 industrialfirmware:1	conductivecomponents:1 industrialfirmware:1 yttrium:1			
+shieldcellbankspecialised	shield_cell_bank	Specialised Shield Cell Bank		1:128673810 2:128673811 3:128673812 4:128673813								
+shieldgeneratorkinetic		Kinetic Resistant Shields			5	shieldcyclerecordings:1	shieldcyclerecordings:1 consumerfirmware:1	shieldcyclerecordings:1 consumerfirmware:1 selenium:1	shieldsoakanalysis:1 focuscrystals:1 mercury:1	shielddensityreports:1 refinedfocuscrystals:1 ruthenium:1		
+shieldgeneratorkinetic	shield_generator	Kinetic Resistant Shields		1:128673820 2:128673821 3:128673822 4:128673823 5:128673824								
+shieldgeneratoroptimised		Enhanced, Low Power Shields			5	shieldcyclerecordings:1	shieldcyclerecordings:1 germanium:1	shieldcyclerecordings:1 germanium:1 precipitatedalloys:1	shieldsoakanalysis:1 niobium:1 thermicalloys:1	shielddensityreports:1 tin:1 militarygradealloys:1		
+shieldgeneratoroptimised	shield_generator	Enhanced, Low Power Shields		1:128673825 2:128673826 3:128673827 4:128673828 5:128673829								
+shieldgeneratorreinforced		Reinforced Shields			5	phosphorus:1	phosphorus:1 conductivecomponents:1	phosphorus:1 conductivecomponents:1 mechanicalcomponents:1	manganese:1 conductiveceramics:1 configurablecomponents:1	arsenic:1 conductivepolymers:1 improvisedcomponents:1		
+shieldgeneratorreinforced	shield_generator	Reinforced Shields		1:128673835 2:128673836 3:128673837 4:128673838 5:128673839								
+shieldgeneratorthermic		Thermal Resistant Shields			5	shieldcyclerecordings:1	shieldcyclerecordings:1 germanium:1	shieldcyclerecordings:1 germanium:1 selenium:1	shieldsoakanalysis:1 focuscrystals:1 mercury:1	shielddensityreports:1 refinedfocuscrystals:1 ruthenium:1		
+shieldgeneratorthermic	shield_generator	Thermal Resistant Shields		1:128673840 2:128673841 3:128673842 4:128673843 5:128673844								
+weapondoubleshot		Double Shot			5	carbon:1	carbon:1 mechanicalequipment:1	carbon:1 mechanicalequipment:1 industrialfirmware:1	vanadium:1 mechanicalcomponents:1 securityfirmware:1	highdensitycomposites:1 configurablecomponents:1 embeddedfirmware:1		
+weapondoubleshot	fragment_cannon	Double Shot Frag Cannon	fragcannondoubleshot	1:128673435 2:128673436 3:128673437 4:128673438 5:128673439								
+weaponefficient		Efficient Weapon			5	sulphur:1	sulphur:1 heatdispersionplate:1	chromium:1 scrambledemissiondata:1 heatexchangers:1	selenium:1 archivedemissiondata:1 heatvanes:1	cadmium:1 emissiondata:1 protoheatradiators:1		
+weaponefficient	pulse_laser	Efficient Pulse Laser	pulselaserefficient	1:128673560 2:128673561 3:128673562 4:128673563 5:128673564								
+weaponefficient	burst_laser	Efficient Burst Laser	burstlaserefficient	1:128673355 2:128673356 3:128673357 4:128673358 5:128673359								
+weaponefficient	beam_laser	Efficient Beam Laser	beamlaserefficient	1:128739087 2:128739088 3:128739089 4:128739090 5:128739091								
+weaponefficient	cannon	Efficient Cannon	cannonefficient	1:128673395 2:128673396 3:128673397 4:128673398 5:128673399								
+weaponefficient	fragment_cannon	Efficient Frag Cannon	fragcannonefficient	1:128673440 2:128673441 3:128673442 4:128673443 5:128673444								
+weaponefficient	multi_cannon	Efficient Multi-Cannon	multicannonefficient	1:128673480 2:128673481 3:128673482 4:128673483 5:128673484								
+weaponefficient	plasma_accelerator	Efficient Plasma Accelerator	plasmaacceleratorefficient	1:128673520 2:128673521 3:128673522 4:128673523 5:128673524								
+weaponfocused		Focused Weapon			5	iron:1	iron:1 conductivecomponents:1	iron:1 chromium:1 conductiveceramics:1	germanium:1 focuscrystals:1 polymercapacitors:1	niobium:1 refinedfocuscrystals:1 militarysupercapacitors:1		
+weaponfocused	pulse_laser	Focused Pulse Laser	pulselaserfocused	1:128673565 2:128673566 3:128673567 4:128673568 5:128673569								
+weaponfocused	burst_laser	Focused Burst Laser	burstlaserfocused	1:128673360 2:128673361 3:128673362 4:128673363 5:128673364								
+weaponfocused	plasma_accelerator	Focused Plasma Accelerator	plasmaacceleratorfocused	1:128673525 2:128673526 3:128673527 4:128673528 5:128673529								
+weaponhighcapacity		High Capacity Magazine		1:128988385	5	mechanicalscrap:1	mechanicalscrap:1 vanadium:1	mechanicalscrap:1 vanadium:1 niobium:1	mechanicalequipment:1 highdensitycomposites:1 tin:1	mechanicalcomponents:1 fedproprietarycomposites:1 militarysupercapacitors:1		
+weaponhighcapacity	cannon	High Capacity Cannon	cannonhighcapacity	1:128673400 2:128673401 3:128673402 4:128673403 5:128673404								
+weaponhighcapacity	fragment_cannon	High Capacity Frag Cannon	fragcannonhighcapacity	1:128673445 2:128673446 3:128673447 4:128673448 5:128673449								
+weaponhighcapacity	multi_cannon	High Capacity Multi-Cannon	multicannonhighcapacity	1:128673485 2:128673486 3:128673487 4:128673488 5:128673489								
+weaponhighcapacity	rail_gun	High Capacity Rail Gun	railgunhighcapacity	1:128673600 2:128673601 3:128673602 4:128673603 5:128673604 5:129041439								
+weaponhighcapacity	missile_rack	High Capacity Missile	missilehighcapacity	1:128673475 2:128673476 3:128673477 4:128673478 5:128673479								
+weaponhighcapacity	mine_launcher	High Capacity Mine	minehighcapacity	1:128673470 2:128673471 3:128673472 4:128673473 5:128673474								
+weaponhighcapacity	ax_missile_rack	High Capacity Magazine		5:129015432								
+weaponlightweight		Light Weight Mount			5	phosphorus:1	manganese:1 salvagedalloys:1	manganese:1 salvagedalloys:1 conductiveceramics:1	phasealloys:1 conductivecomponents:1 protolightalloys:1	conductiveceramics:1 protolightalloys:1 protoradiolicalloys:1		
+weaponlightweight	pulse_laser	Light Weight Pulse Laser	pulselaserlightweight	1:128673570 2:128673571 3:128673572 4:128673573 5:128673574								
+weaponlightweight	burst_laser	Light Weight Burst Laser	burstlaserlightweight	1:128673365 2:128673366 3:128673367 4:128673368 5:128673369								
+weaponlightweight	beam_laser	Light Weight Beam Laser	beamlaserlightweight	1:128673330 2:128673331 3:128673332 4:128673333 5:128673334								
+weaponlightweight	cannon	Light Weight Cannon	cannonlightweight	1:128673405 2:128673406 3:128673407 4:128673408 5:128673409								
+weaponlightweight	fragment_cannon	Light Weight Frag Cannon	fragcannonlightweight	1:128673450 2:128673451 3:128673452 4:128673453 5:128673454								
+weaponlightweight	multi_cannon	Light Weight Multi-Cannon	multicannonlightweight	1:128673490 2:128673491 3:128673492 4:128673493 5:128673494								
+weaponlightweight	plasma_accelerator	Light Weight Plasma Accelerator	plasmaacceleratorlightweight	1:128673530 2:128673531 3:128673532 4:128673533 5:128673534								
+weaponlightweight	rail_gun	Light Weight Rail Gun	railgunlightweight	1:128673605 2:128673606 3:128673607 4:128673608 5:128673609								
+weaponlightweight	missile_rack	Light Weight Missile	missilelightweight	1:128682066 2:128682067 3:128682068 4:128682069 5:128682070								
+weaponlightweight	mine_launcher	Light Weight Mine	minelightweight	1:128682076 2:128682077 3:128682078 4:128682079 5:128682080								
+weaponlightweight	torpedo_pylon	Light Weight Torpedo	torpedolightweight	1:128682071 2:128682072 3:128682073 4:128682074 5:128682075								
+weaponlongrange		Long-Range Weapon		1:128988382 5:128984342	5	sulphur:1	sulphur:1 consumerfirmware:1	sulphur:1 consumerfirmware:1 focuscrystals:1	focuscrystals:1 consumerfirmware:1 conductivepolymers:1	thermicalloys:1 industrialfirmware:1 biotechconductors:1		
+weaponlongrange	pulse_laser	Long Range Pulse Laser	pulselaserlongrange	1:128673575 2:128673576 3:128673577 4:128673578 5:128673579								
+weaponlongrange	burst_laser	Long Range Burst Laser	burstlaserlongrange	1:128673370 2:128673371 3:128673372 4:128673373 5:128673374								
+weaponlongrange	beam_laser	Long Range Beam Laser	beamlaserlongrange	1:128673335 2:128673336 3:128673337 4:128673338 5:128673339								
+weaponlongrange	cannon	Long Range Cannon	cannonlongrange	1:128673410 2:128673411 3:128673412 4:128673413 5:128673414								
+weaponlongrange	multi_cannon	Long Range Multi-Cannon	multicannonlongrange	1:128673495 2:128673496 3:128673497 4:128673498 5:128673499								
+weaponlongrange	plasma_accelerator	Long Range Plasma Accelerator	plasmaacceleratorlongrange	1:128673535 2:128673536 3:128673537 4:128673538 5:128673539								
+weaponlongrange	rail_gun	Long Range Rail Gun	railgunlongrange	1:128673610 2:128673611 3:128673612 4:128673613 5:128673614								
+weaponovercharged		Overcharged Weapon		1:128990143	5	nickel:1	nickel:1 conductivecomponents:1	nickel:1 conductivecomponents:1 electrochemicalarrays:1	zinc:1 conductiveceramics:1 polymercapacitors:1	zirconium:1 conductivepolymers:1 embeddedfirmware:1		
+weaponovercharged	pulse_laser	Overcharged Pulse Laser	pulselaserovercharged	1:128673580 2:128673581 3:128673582 4:128673583 5:128673584								
+weaponovercharged	burst_laser	Overcharged Burst Laser	burstlaserovercharged	1:128673375 2:128673376 3:128673377 4:128673378 5:128673379								
+weaponovercharged	beam_laser	Overcharged Beam Laser	beamlaserovercharged	1:128739082 2:128739083 3:128739084 4:128739085 5:128739086								
+weaponovercharged	cannon	Overcharged Cannon	cannonovercharged	1:128673415 2:128673416 3:128673417 4:128673418 5:128673419								
+weaponovercharged	fragment_cannon	Overcharged Frag Cannon	fragcannonovercharged	1:128673455 2:128673456 3:128673457 4:128673458 5:128673459								
+weaponovercharged	multi_cannon	Overcharged Multi-Cannon	multicannonovercharged	1:128673500 2:128673501 3:128673502 4:128673503 5:128673504								
+weaponovercharged	plasma_accelerator	Overcharged Plasma Accelerator	plasmaacceleratorovercharged	1:128673540 2:128673541 3:128673542 4:128673543 5:128673544								
+weaponovercharged	ax_multi_cannon	Overcharged Weapon		5:129028578								
+weaponrapidfire		Rapid Fire Modification		1:128988383 1:128988384	5	mechanicalscrap:1	mechanicalscrap:1 heatdispersionplate:1	legacyfirmware:1 mechanicalequipment:1 precipitatedalloys:1	consumerfirmware:1 mechanicalcomponents:1 thermicalloys:1	precipitatedalloys:1 configurablecomponents:1 technetium:1		
+weaponrapidfire	pulse_laser	Rapid Fire Pulse Laser	pulselaserrapidfire	1:128673585 2:128673586 3:128673587 4:128673588 5:128673589								
+weaponrapidfire	burst_laser	Rapid Fire Burst Laser	burstlaserrapidfire	1:128673380 2:128673381 3:128673382 4:128673383 5:128673384								
+weaponrapidfire	cannon	Rapid Fire Cannon	cannonrapidfire	1:128673420 2:128673421 3:128673422 4:128673423 5:128673424								
+weaponrapidfire	fragment_cannon	Rapid Fire Frag Cannon	fragcannonrapidfire	1:128673460 2:128673461 3:128673462 4:128673463 5:128673464								
+weaponrapidfire	multi_cannon	Rapid Fire Multi-Cannon	multicannonrapidfire	1:128673505 2:128673506 3:128673507 4:128673508 5:128673509								
+weaponrapidfire	plasma_accelerator	Rapid Fire Plasma Accelerator	plasmaacceleratorrapidfire	1:128673545 2:128673546 3:128673547 4:128673548 5:128673549								
+weaponrapidfire	missile_rack	Rapid Fire Missile	missilerapidfire	1:128682056 2:128682057 3:128682058 4:128682059 5:128682060								
+weaponrapidfire	mine_launcher	Rapid Fire Mine	minerapidfire	1:128682061 2:128682062 3:128682063 4:128682064 5:128682065								
+weaponshortrange		Short-Range Blaster			5	nickel:1	nickel:1 consumerfirmware:1	nickel:1 consumerfirmware:1 electrochemicalarrays:1	electrochemicalarrays:1 consumerfirmware:1 conductivepolymers:1	industrialfirmware:1 configurablecomponents:1 biotechconductors:1		
+weaponshortrange	pulse_laser	Short Range Pulse Laser	pulselasershortrange	1:128673590 2:128673591 3:128673592 4:128673593 5:128673594								
+weaponshortrange	burst_laser	Short Range Burst Laser	burstlasershortrange	1:128673385 2:128673386 3:128673387 4:128673388 5:128673389								
+weaponshortrange	beam_laser	Short Range Beam Laser	beamlasershortrange	1:128673345 2:128673346 3:128673347 4:128673348 5:128673349								
+weaponshortrange	cannon	Short Range Cannon	cannonshortrange	1:128673425 2:128673426 3:128673427 4:128673428 5:128673429								
+weaponshortrange	multi_cannon	Short Range Multi-Cannon	multicannonshortrange	1:128673510 2:128673511 3:128673512 4:128673513 5:128673514								
+weaponshortrange	plasma_accelerator	Short Range Plasma Accelerator	plasmaacceleratorshortrange	1:128673550 2:128673551 3:128673552 4:128673553 5:128673554								
+weaponshortrange	rail_gun	Short Range Rail Gun	railgunshortrange	1:128673620 2:128673621 3:128673622 4:128673623 5:128673624								
+weaponsturdy		Sturdy Mount			5	nickel:1	nickel:1 shieldemitters:1	nickel:1 shieldemitters:1 tungsten:1	zinc:1 molybdenum:1 tungsten:1	molybdenum:1 technetium:1 highdensitycomposites:1		
+weaponsturdy	pulse_laser	Sturdy Pulse Laser	pulselasersturdy	1:128673595 2:128673596 3:128673597 4:128673598 5:128673599								
+weaponsturdy	burst_laser	Sturdy Burst Laser	burstlasersturdy	1:128673390 2:128673391 3:128673392 4:128673393 5:128673394								
+weaponsturdy	beam_laser	Sturdy Beam Laser	beamlasersturdy	1:128673350 2:128673351 3:128673352 4:128673353 5:128673354								
+weaponsturdy	cannon	Sturdy Cannon	cannonsturdy	1:128673430 2:128673431 3:128673432 4:128673433 5:128673434								
+weaponsturdy	fragment_cannon	Sturdy Frag Cannon	fragcannonsturdy	1:128673465 2:128673466 3:128673467 4:128673468 5:128673469								
+weaponsturdy	multi_cannon	Sturdy Multi-Cannon	multicannonsturdy	1:128673515 2:128673516 3:128673517 4:128673518 5:128673519								
+weaponsturdy	plasma_accelerator	Sturdy Plasma Accelerator	plasmaacceleratorsturdy	1:128673555 2:128673556 3:128673557 4:128673558 5:128673559								
+weaponsturdy	rail_gun	Sturdy Rail Gun	railgunsturdy	1:128673625 2:128673626 3:128673627 4:128673628 5:128673629								
+weaponsturdy	missile_rack	Sturdy Missile	missilesturdy	1:128682081 2:128682082 3:128682083 4:128682084 5:128682085								
+weaponsturdy	mine_launcher	Sturdy Mine	minesturdy	1:128682091 2:128682092 3:128682093 4:128682094 5:128682095								
+weaponsturdy	torpedo_pylon	Sturdy Torpedo	torpedosturdy	1:128682086 2:128682087 3:128682088 4:128682089 5:128682090								

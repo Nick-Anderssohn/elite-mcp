@@ -60,6 +60,7 @@ const (
 	checkNotAboveUsed     = "is_not_above_used_t"
 	checkGivenWithItems   = "is_given_with_items"
 	checkIsAList          = "is_a_list_of_rows"
+	checkNotAboveNeed     = "is_not_below_zero_nor_above_need"
 )
 
 // gameStates are the values game_state can have.
@@ -481,6 +482,35 @@ func stolenIsSound(result map[string]any) *Finding {
 	}
 	if used, ok := result["used_t"].(float64); !ok || stolen > used {
 		return &Finding{Check: checkNotAboveUsed, Field: "stolen_total"}
+	}
+	return nil
+}
+
+// planMaterialsAreSound requires, of every row of a plan's materials, its
+// need to be a number not below zero, and its shortfall, where given, to be
+// a number not below zero and not above the need. A shortfall is left out
+// only when the holdings are listed in not_known.
+func planMaterialsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, materialRows)
+	for _, row := range rows {
+		need, ok := row["need"].(float64)
+		if !ok || need < 0 {
+			return &Finding{Check: checkNotBelowZero, Field: materialRows + "[].need"}
+		}
+		raw, given := row["shortfall"]
+		if !given {
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed["holdings"] {
+				return &Finding{Check: checkKnownOrListed, Field: materialRows + "[].shortfall"}
+			}
+			continue
+		}
+		if short, ok := raw.(float64); !ok || short < 0 || short > need {
+			return &Finding{Check: checkNotAboveNeed, Field: materialRows + "[].shortfall"}
+		}
 	}
 	return nil
 }

@@ -8,14 +8,14 @@
 // flag a test reports as skipped:
 //
 //	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers)$' -v -args -journal
-//	go test ./internal/livecheck -run '^TestReplay(Materials|Loadout)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 //
 // TestLiveTracker asks the Tracker for the player's status over the real
 // folder. TestLiveSymbols checks that every material, module code, stock
-// power plant, star class and engineer id the real journals write is in
-// gamedata's table for it; its check is a function over a journal folder,
+// power plant, star class, engineer id, blueprint and experimental effect the
+// real journals write is in gamedata's table for it; its check is a function over a journal folder,
 // with a Logic test of its own. TestLiveEngineers checks the merge rule of
 // engineer progress: it replays every journal file through commander.State,
 // one event at a time, and compares each login's engineer list with the
@@ -26,8 +26,18 @@
 // line the game wrote with the loadout the State held for that ship just
 // before it, slot by slot, leaving out only what the State holds as not
 // known since a change, the cosmetic slots, and each ship's first line.
-// TestLiveVessels and TestLivePlace are live comparisons too, and so is
-// TestReplayMaterials. Each of these is a function over a journal folder,
+// TestReplayRecipes is the recipe replay: it compares what every engineering
+// roll spent, the whole list, with the recipe gamedata's tables give its
+// blueprint and grade or its experimental effect, setting aside only a roll
+// with no agreed recipe. TestReplayRolls is the roll replay: it replays every
+// journal file through commander.State and checks that each roll of a
+// blueprint raised the module's progress by engineering.RollStep for the rank
+// the State held with the roll's engineer, within
+// engineering.ProgressTolerance, setting aside only an effect roll, a roll on
+// a full grade, on a slot whose engineering was not known, or with an
+// engineer whose rank was not held. TestLiveVessels and TestLivePlace are
+// live comparisons too, and so are TestReplayMaterials and the recipe and
+// roll replays. Each of these is a function over a journal folder,
 // which the flagged test hands the real folder, and which a test named for
 // it with Logic at the end hands folders built by hand, one matching and one
 // with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot

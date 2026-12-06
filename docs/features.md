@@ -34,7 +34,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Built: where the player is, which ship they fly, and credits (`commander_status`); the ship's modules, engineering, jump range and power (`ship_loadout`); the route plotted in the galaxy map (`plotted_route`) |
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
-| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
+| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the engineer reference is `engineers`. Planned: material trader sums |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo` and `engineers`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers` and `engineering_plan`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -216,13 +216,13 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - When the game last wrote the ship's loadout and, when a module changed after that, when.
   - The game's own figures from that loadout: the MAX jump range (no cargo, and fuel for one jump only), the unladen mass, the cargo capacity and the two fuel tanks.
   - Power: what the power plant gives, from its engineering or from the stock figure for its code; what the modules draw, from the game's `ModulesInfo.json`, with and without the weapon hardpoints; when the game wrote that, and whether a module or the ship changed since. When the journals read do not reach back that far, the modules the file lists are compared with those fitted instead, so the same ship with the same modules is not called out of date. That comparison cannot see engineering, or a module fitted in a slot the file does not list, from before the journals read, and the tool's description says so.
-  - Each module that is not cosmetic: its slot and kind of slot, its English name, class, rating and mount, the game's code, whether it is on and its priority, its power draw, and its engineering: the engineer, the blueprint by the journal's own name, the grade, the progress through the grade in percent, and the experimental effect. The modified values for the modules asked for.
+  - Each module that is not cosmetic: its slot and kind of slot, its English name, class, rating and mount, the game's code, whether it is on and its priority, its power draw, and its engineering: the engineer, the blueprint by the journal's own name and by its English name on that kind of module, the grade, the progress through the grade in percent, and the experimental effect. The modified values for the modules asked for.
   - How many cosmetic slots are left out, and what every state answer carries.
 - **How it keeps the loadout:** the game writes no loadout after an engineering roll, and none while the outfitting screen stays open. So the server takes the game's last loadout and applies every roll, purchase, sale, swap, store and retrieval since. What such a line does not say is listed as not known, never guessed: the engineering of a module bought, the experimental effect and modified values of a module retrieved, and whether a module that entered a slot is on, with its priority. Each loadout the game writes later is checked against the one the server held, over the owner's real journals.
 - **Limits:**
   - No laden jump range is worked out, nor any other figure of the build the game does not state itself.
   - The power draw is as fresh as the last time the player opened the right-hand modules panel, and the file does not say which modules are switched on.
-  - A blueprint is shown by the journal's own name, such as `FSD_LongRange`, until the blueprint table is built.
+  - A blueprint the server's blueprint table does not know is shown by the journal's own name alone, such as `FSD_LongRange`, with a warning.
   - A module whose code the server's tables do not know is shown by its code, with a warning.
 
 ### `plotted_route` (built)
@@ -303,9 +303,35 @@ It reads the player's progress from the game's journal files on this PC, and the
   - An engineer whose id the table does not know is shown by the name the journal gives, with a warning.
   - No blueprint is named: which engineer offers which blueprint to which grade is the engineering planner's.
 
+### `engineering_plan` (built)
+
+**Answers:** "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?" "I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls?"
+
+It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's journal files on this PC, and the recipes from two tables bundled with the server: blueprints, from EDDI, and experimental effects, from EDEngineer. It changes nothing, calls no outside service and stores nothing: the plan is passed with each call.
+
+- **Inputs:** a plan of 1 to 11 entries. Each entry gives:
+  - The blueprint, by its English name, matched loosely; by words of that name that fit no other blueprint of the module, so "Increased Range" finds "Increased FSD Range"; or by the journal's name.
+  - The grade to reach, 1 to 5, finished.
+  - Either a module fitted to the ship, by its slot, its name or its kind, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing.
+  - Optionally an experimental effect, an engineer, and a label of up to 40 characters.
+  - A name that matches nothing, or a blueprint or effect of another kind of module, gets the names to choose from back. An engineer who does not offer the kind of module to the grade gets the engineers who do. A grade above the blueprint's own top grade is refused with the top grade.
+- **Each answer gives:**
+  - For each entry: its label, the module and its slot, the blueprint's English name and the target grade; the engineer, whether assumed, whether unlocked and the player's rank; where it starts, from the loadout or from nothing; for each grade still to do, its rolls, whether the rank must rise first, its materials and any Merc Coin; the experimental effect, with its roll and materials or that it is already applied; the rolls in all; and notes, such as that a blueprint in place is replaced.
+  - For the whole plan: each material's need, what the player holds, the shortfall, the cap and whether the need is above it, and which entries use it, the largest shortfall first; the rolls in all; the Merc Coin in all; how many materials are short; and the note on moving up early when it applies.
+  - A warning for each row of a table in doubt that the plan uses, and for each grade or effect with no agreed recipe, which the totals leave out; and what every state answer carries.
+- **How it counts:** a grade takes 5 − rank + grade rolls with the engineer, and each roll spends the grade's recipe once; the grade a fitted module stands at takes only the rolls it has left. An experimental effect is one roll with its own recipe. With no engineer named, the highest-ranked unlocked engineer who offers the kind of module to the grade is assumed; with none unlocked, the entry is still planned and lists who offers it. A grade above the player's rank is counted at the lowest rank that allows it. The total is the full path, every grade finished before the next; the game may let the player move up one roll early on a grade of four or five rolls, and the answer says so. Every recipe the game spent in the owner's real journals is checked against the tables, and every roll's rise in progress against this rule.
+- **Limits:**
+  - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked, and each entry's note says so.
+  - The blueprints of 2026 have a recipe only where two sources agree, and are marked in doubt; a grade with no agreed recipe is never guessed.
+  - Merc Coin is shown and not compared with what the player holds, which the server cannot read.
+  - How many rolls raise a rank is not known, and no trade at a material trader is proposed.
+  - Ship modules only: not suits or hand weapons.
+
 ### The engineering planner
 
-Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Which sources those tables come from is being researched and is the owner's choice.
+Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
+
+Built as `engineering_plan`, above: what is missing for a blueprint, and the shopping list for a whole plan. The material trader sums are planned.
 
 - **What is missing for a blueprint,** with its experimental effect, at a target grade.
 - **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate: 5 − rank + grade rolls finish a grade, which every past roll on the build PC fits. The answer shows one total, every grade finished, with a note that the game may let the player move up one roll early.

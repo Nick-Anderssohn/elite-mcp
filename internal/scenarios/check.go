@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 )
 
 // rowRule reports what is wrong with one row, or nil.
@@ -188,6 +189,21 @@ func fieldIs(field string, want any) rowRule {
 		}
 		if got != want {
 			return fmt.Errorf("%s is %v, want %v", field, got, want)
+		}
+		return nil
+	}
+}
+
+// fieldIsText requires the row's field to be a text equal to want, without
+// regard to capitals.
+func fieldIsText(field, want string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want %q", field, want)
+		}
+		if s, ok := raw.(string); !ok || !strings.EqualFold(s, want) {
+			return fmt.Errorf("%s is %v, want %q in any capitals", field, raw, want)
 		}
 		return nil
 	}
@@ -472,4 +488,105 @@ func listNotEmpty(field string) rowRule {
 		}
 		return nil
 	}
+}
+
+// above requires the row's numeric field to be more than limit.
+func above(field string, limit float64) rowRule {
+	return func(row map[string]any) error {
+		v, err := number(row, field)
+		if err != nil {
+			return err
+		}
+		if !(v > limit) {
+			return fmt.Errorf("%s is %v, not above %v", field, v, limit)
+		}
+		return nil
+	}
+}
+
+// someRowOf returns a Check that requires at least one row of the result's
+// list of rows under key to pass every rule.
+func someRowOf(key string, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		var why []error
+		for _, row := range rows {
+			err := passes(row, asEntryTests(rules))
+			if err == nil {
+				return nil
+			}
+			why = append(why, err)
+		}
+		return fmt.Errorf("no row of the result's %s passes: %w", key, errors.Join(why...))
+	}
+}
+
+// asEntryTests turns row rules into entry tests, which have the same form.
+func asEntryTests(rules []rowRule) []entryTest {
+	out := make([]entryTest, len(rules))
+	for i, r := range rules {
+		out[i] = entryTest(r)
+	}
+	return out
+}
+
+// objectFieldsAre requires the row's field to be an object that has every
+// field of want, each with the same value, as an entry's starts_at.
+func objectFieldsAre(field string, want map[string]any) rowRule {
+	return func(row map[string]any) error {
+		obj, ok := row[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want an object", field, row[field])
+		}
+		if err := fieldsAre(want)(obj); err != nil {
+			return fmt.Errorf("%s: %w", field, err)
+		}
+		return nil
+	}
+}
+
+// listFieldsAre requires the row's list field to hold exactly as many
+// objects as want, each with its field equal to the value of want at its
+// place, as the rolls of an entry's grades.
+func listFieldsAre(list, field string, want ...any) rowRule {
+	return func(row map[string]any) error {
+		rows, err := rowsUnder(row, list)
+		if err != nil {
+			return err
+		}
+		got := make([]any, len(rows))
+		same := len(rows) == len(want)
+		for i, r := range rows {
+			got[i] = r[field]
+			same = same && reflect.DeepEqual(got[i], want[i])
+		}
+		if !same {
+			return fmt.Errorf("the %s of %s are %v, want %v", field, list, got, want)
+		}
+		return nil
+	}
+}
+
+// shortfallIsNeedLessHeld requires a row of a plan's materials to have a
+// shortfall of its need less what is held, or 0 when that is below 0.
+func shortfallIsNeedLessHeld(row map[string]any) error {
+	need, err := number(row, "need")
+	if err != nil {
+		return err
+	}
+	held, err := number(row, "held")
+	if err != nil {
+		return err
+	}
+	short, err := number(row, "shortfall")
+	if err != nil {
+		return err
+	}
+	if want := math.Max(need-held, 0); short != want {
+		return fmt.Errorf("shortfall is %v, want %v less %v: %v", short, need, held, want)
+	}
+	return nil
 }

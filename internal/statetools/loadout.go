@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,13 +24,15 @@ const shipLoadoutName = "ship_loadout"
 // one example call.
 var shipLoadoutDescription = "Reports what is fitted to the ship the player flies in Elite Dangerous: " +
 	"each module by its English name, class and rating, with the game's code beside it, and its engineering: " +
-	"the engineer, the blueprint by the journal's own name, the grade and how far through it the module is, and the experimental effect; " +
+	"the engineer, the blueprint, the grade and how far through it the module is, and the experimental effect; " +
 	"the ship's jump range, masses and capacities; and the power its modules draw against what its power plant gives. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
 	"The answer holds the ship's name and ident, which the player chose, so they leave the PC with the answer. " +
 	"The game writes no loadout after an engineering roll, and none while the outfitting screen stays open, " +
 	"so the server keeps the loadout itself: the game's last loadout, with every roll, purchase, sale, swap, store and retrieval since applied. " +
 	"What such a change does not say is listed in not_known, never guessed. " +
+	"blueprint is the journal's own name for a blueprint, such as FSD_LongRange; blueprint_name is its English name on that kind of module, " +
+	"such as Increased FSD Range, from a table bundled with the server, and is absent, with a warning, for a blueprint the table does not know. " +
 	"max_jump_range_ly is the game's own MAX figure: the range with no cargo and fuel for one jump only. No laden range is worked out. " +
 	"When modules_changed_at is present, a module changed after the game last wrote the loadout, " +
 	"so the jump range, masses and capacities are the game's figures from before that change. " +
@@ -107,6 +110,7 @@ type moduleOutput struct {
 	PowerMW                *float64         `json:"power_mw,omitempty" jsonschema:"What the module draws, in megawatts, from the game's ModulesInfo.json when it lists this module in this slot."`
 	Engineer               string           `json:"engineer,omitempty" jsonschema:"The engineer who last worked on the module. Absent when it has no engineering."`
 	Blueprint              string           `json:"blueprint,omitempty" jsonschema:"The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering."`
+	BlueprintName          string           `json:"blueprint_name,omitempty" jsonschema:"The blueprint's English name on this kind of module, such as Increased FSD Range, from the server's blueprints table. Absent when it has no engineering, and when the table does not know the blueprint; a warning then says so."`
 	Grade                  *int             `json:"grade,omitempty" jsonschema:"The blueprint's grade, 1 to 5."`
 	GradeProgressPercent   *float64         `json:"grade_progress_percent,omitempty" jsonschema:"How far through its grade the module is, 0 to 100."`
 	ExperimentalEffect     string           `json:"experimental_effect,omitempty" jsonschema:"The experimental effect on the module, by the name the journal gives it."`
@@ -172,6 +176,7 @@ func addShipLoadout(s *mcp.Server, t Tracker, e errorTexts) error {
 func loadoutOutput(v commander.LoadoutView, in shipLoadoutInput) (shipLoadoutOutput, error) {
 	var out shipLoadoutOutput
 	var missing []notKnown
+	unknownBlueprints := 0
 
 	if sh := v.Ship; sh.Known == commander.KnownYes {
 		ship, gaps := shipOut(sh)
@@ -182,11 +187,12 @@ func loadoutOutput(v commander.LoadoutView, in shipLoadoutInput) (shipLoadoutOut
 	}
 
 	if l := v.Loadout; l.Known == commander.KnownYes {
-		gaps, err := loadoutOut(&out, l, in)
+		gaps, unknown, err := loadoutOut(&out, l, in)
 		if err != nil {
 			return shipLoadoutOutput{}, err
 		}
 		missing = append(missing, gaps...)
+		unknownBlueprints = unknown
 	} else {
 		missing = append(missing, loadoutPart.missing(l.Known))
 	}
@@ -195,15 +201,20 @@ func loadoutOutput(v commander.LoadoutView, in shipLoadoutInput) (shipLoadoutOut
 	out.Power = power
 	missing = append(missing, gaps...)
 
-	out.envelope = newEnvelope(v.Meta, missing)
+	meta := v.Meta
+	if unknownBlueprints > 0 {
+		meta.Warnings = append(slices.Clone(meta.Warnings), commander.Warning{Kind: commander.WarnBlueprintNotInTable, Count: unknownBlueprints})
+	}
+	out.envelope = newEnvelope(meta, missing)
 	return out, nil
 }
 
 // loadoutOut fills the parts of the answer a known loadout gives: its time,
 // its figures and the modules the arguments ask for. It returns the parts it
-// found not known, or the error the model reads when the modules named
+// found not known and how many of the modules listed have a blueprint the
+// table does not know, or the error the model reads when the modules named
 // cannot be listed.
-func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput) ([]notKnown, error) {
+func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput) ([]notKnown, int, error) {
 	var missing []notKnown
 	out.LoadoutAsOf = timestamp(l.AsOf)
 	if !l.ModulesChangedAt.IsZero() {
@@ -251,27 +262,32 @@ func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput
 	if detailed {
 		found, err := findAllFitted(fitted, in.Modules)
 		if err != nil {
-			return nil, findError(err)
+			return nil, 0, findError(err)
 		}
 		if len(found) > commander.MaxDetailedModules {
-			return nil, tooManyModulesError(fitted, found)
+			return nil, 0, tooManyModulesError(fitted, found)
 		}
 		listed = found
 	}
 
 	rows := make([]moduleOutput, 0, len(listed))
 	var gaps moduleGaps
+	unknownBlueprints := 0
 	for _, i := range listed {
 		f := fitted[i]
 		if !passes(f.Engineering, in.Engineering) {
 			gaps.filteredOut(f)
 			continue
 		}
-		rows = append(rows, moduleOut(f, detailed))
+		row := moduleOut(f, detailed)
+		if row.Blueprint != "" && row.BlueprintName == "" {
+			unknownBlueprints++
+		}
+		rows = append(rows, row)
 		gaps.note(f, detailed)
 	}
 	out.Modules = &rows
-	return append(missing, gaps.missing()...), nil
+	return append(missing, gaps.missing()...), unknownBlueprints, nil
 }
 
 // notGiven words a figure the game's loadout line for the ship did not
@@ -321,6 +337,7 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 	}
 	if e.Engineered() {
 		row.Blueprint = e.Blueprint.Value
+		row.BlueprintName, _ = blueprintName(f)
 		if e.Engineer.Given {
 			row.Engineer = e.Engineer.Value
 		}
@@ -358,6 +375,32 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 		row.ModifiedValues = &values
 	}
 	return row
+}
+
+// blueprintName is the English name of an engineered module's blueprint,
+// from the blueprints table, which finds it by the journal's id and, when
+// the id is not in the table, by the journal's name. The name is the one on
+// the module's own group when the table knows the module and the blueprint
+// fits its group, as a blueprint found by name alone otherwise has its
+// family's name. ok is false when the table finds the blueprint by neither.
+func blueprintName(f commander.Fitted) (name string, ok bool) {
+	e := f.Engineering
+	var id gamedata.BlueprintID
+	if e.BlueprintID.Given {
+		id = e.BlueprintID.Value
+	}
+	b, ok := gamedata.BlueprintByJournal(id, e.Blueprint.Value)
+	if !ok {
+		return "", false
+	}
+	if f.InTable && slices.Contains(b.Groups, f.Module.Group) {
+		for _, onGroup := range gamedata.BlueprintsFor(f.Module.Group) {
+			if onGroup.Key == b.Key {
+				return onGroup.Name, true
+			}
+		}
+	}
+	return b.Name, true
 }
 
 // moduleGaps collects, for the modules listed, the slots of each part a

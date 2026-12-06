@@ -86,6 +86,20 @@ func liveEngineersAnswer() map[string]any {
 	return a
 }
 
+// livePlanAnswer is an answer of engineering_plan as a real folder could
+// give it: two entries, and the materials they need with what is held.
+func livePlanAnswer() map[string]any {
+	a := liveAnswer()
+	entry := map[string]any{"label": "Entry 1: Thrusters", "module": "Thrusters", "blueprint": "Dirty Drive Tuning", "target_grade": 5.0, "rolls": 16.0}
+	a["entries"] = []any{entry, row(entry, map[string]any{"label": "Entry 2: Power Plant"})}
+	a["materials"] = []any{
+		map[string]any{"symbol": "arsenic", "need": 5.0, "held": 2.0, "shortfall": 3.0},
+		map[string]any{"symbol": "chemicalprocessors", "need": 2.0, "held": 30.0, "shortfall": 0.0},
+	}
+	a["rolls_total"], a["kinds_short"] = 31.0, 1.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -217,6 +231,24 @@ func TestLiveChecks(t *testing.T) {
 		{"EN3", "no_system", map[string]any{"engineers": engineer(map[string]any{"system": nil})}, "engineers[].system"},
 		{"EN3", "empty_unlock", map[string]any{"engineers": engineer(map[string]any{"how_to_unlock": ""})}, "engineers[].how_to_unlock"},
 
+		{"EP1", "right", nil, ""},
+		{"EP1", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "not_known": notKnown("loadout")}, ""},
+		{"EP1", "holdings_not_known", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0}}, "not_known": notKnown("holdings")}, ""},
+		{"EP1", "entries_left_out", map[string]any{"entries": nil}, "entries"},
+		{"EP1", "entries_not_a_list", map[string]any{"entries": "Thrusters"}, "entries"},
+		{"EP1", "rolls_below_zero", map[string]any{"rolls_total": -1.0}, "rolls_total"},
+		{"EP1", "rolls_left_out", map[string]any{"rolls_total": nil}, "rolls_total"},
+		{"EP1", "shortfall_below_zero", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0, "held": 9.0, "shortfall": -4.0}}}, "materials[].shortfall"},
+		{"EP1", "shortfall_above_need", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0, "held": 0.0, "shortfall": 6.0}}}, "materials[].shortfall"},
+		{"EP1", "shortfall_left_out", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0}}}, "materials[].shortfall"},
+		{"EP1", "need_as_text", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": "5", "shortfall": 0.0}}}, "materials[].need"},
+
+		{"EP2", "right", nil, ""},
+		{"EP2", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "not_known": notKnown("loadout")}, ""},
+		{"EP2", "one_entry", map[string]any{"entries": []any{map[string]any{"label": "Entry 1: Thrusters"}}}, "entries"},
+		{"EP2", "rolls_as_text", map[string]any{"rolls_total": "31"}, "rolls_total"},
+		{"EP2", "shortfall_above_need", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0, "held": 0.0, "shortfall": 6.0}}}, "materials[].shortfall"},
+
 		{"CG1", "right", nil, ""},
 		{"CG1", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "cargo_source": nil, "not_known": notKnown("cargo")}, ""},
 		{"CG1", "capacity_not_known", map[string]any{"capacity_t": nil, "room_t": nil, "not_known": notKnown("capacity_t")}, ""},
@@ -275,6 +307,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveCargoAnswer()
 			case "EN1", "EN2", "EN3":
 				base = liveEngineersAnswer()
+			case "EP1", "EP2":
+				base = livePlanAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

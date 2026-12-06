@@ -452,6 +452,8 @@ func TestCrossCheckLogic(t *testing.T) {
 			t.Errorf("stale %q, want the unused accepted difference of this source", c.Stale)
 		}
 	})
+	t.Run("blueprints", crossCheckBlueprintsLogic)
+	t.Run("experimental_effects", crossCheckEffectsLogic)
 	t.Run("offers_bad_source", func(t *testing.T) {
 		for _, src := range []string{"", "not json", "{}", `{"fsd": {"blueprints": {"X": {"grades": {"six": {"engineers": ["Felicity Farseer"]}}}}}}`,
 			`{"fsd": {"blueprints": {"X": {"grades": {"9": {"engineers": ["Felicity Farseer"]}}}}}}`} {

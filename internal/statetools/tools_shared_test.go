@@ -101,6 +101,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("materials", schemaOfMaterials)
 	t.Run("ship_cargo", schemaOfShipCargo)
 	t.Run("engineers", schemaOfEngineers)
+	t.Run("engineering_plan", schemaOfEngineeringPlan)
 }
 
 // longText is a text of n characters, longer than any name in the game.
@@ -153,8 +154,24 @@ func largestModule(slot string, values int) commander.Fitted {
 	}
 }
 
+// longestBlueprint is the blueprint whose English name on a module group it
+// fits is the longest in the table, named for that group, and the group.
+func longestBlueprint() (gamedata.ModuleGroup, gamedata.Blueprint) {
+	var group gamedata.ModuleGroup
+	var longest gamedata.Blueprint
+	for _, g := range gamedata.ModuleGroups() {
+		for _, b := range gamedata.BlueprintsFor(g) {
+			if len(b.Name) > len(longest.Name) {
+				group, longest = g, b
+			}
+		}
+	}
+	return group, longest
+}
+
 // largestLoadoutView is a view of slots modules, each as largestModule
-// makes it, every part known and every warning given.
+// makes it but with the blueprint whose English name is the longest, every
+// part known and every warning given.
 func largestLoadoutView(slots, values int) commander.LoadoutView {
 	v := loadoutView()
 	long := longText(60)
@@ -164,10 +181,12 @@ func largestLoadoutView(slots, values int) commander.LoadoutView {
 	}
 	v.Loadout.ModulesChangedAt = changedAt
 	v.Loadout.Modules = nil
+	group, blueprint := longestBlueprint()
 	for i := range slots {
 		m := largestModule(fmt.Sprintf("%s%03d", longText(57), i), values)
 		m.Module.Name, m.Module.Rating, m.Module.Mount = long, "A", gamedata.MountGimballed
-		m.Module.Class, m.Module.HasClass = 8, true
+		m.Module.Class, m.Module.HasClass, m.Module.Group = 8, true, group
+		m.Engineering.Blueprint = commander.Some(blueprint.Key)
 		v.Loadout.Modules = append(v.Loadout.Modules, m)
 	}
 	v.LoginArriving = true
@@ -193,8 +212,12 @@ const largestShipSlots = 45
 // without modified values.
 func largestShipLoadout(t *testing.T) {
 	text, got := answerTo(t, &fakeTracker{loadout: largestLoadoutView(largestShipSlots, 12)}, shipLoadout, map[string]any{})
-	if n := len(rowsOf(t, got, "modules")); n != largestShipSlots {
+	rows := rowsOf(t, got, "modules")
+	if n := len(rows); n != largestShipSlots {
 		t.Fatalf("the answer lists %d modules, want %d", n, largestShipSlots)
+	}
+	if _, longest := longestBlueprint(); rows[0]["blueprint_name"] != longest.Name {
+		t.Fatalf("a module's blueprint_name = %v, want the longest in the table, %q", rows[0]["blueprint_name"], longest.Name)
 	}
 	fitsBudget(t, text)
 }
@@ -253,7 +276,7 @@ var shipLoadoutFields = append([]string{
 	"loadout_as_of", "modules_changed_at", "max_jump_range_ly", "unladen_mass_t", "cargo_capacity_t", "fuel_capacity_t", "fuel_reserve_t",
 	"power", "power.capacity_mw", "power.capacity_source", "power.draw_mw", "power.draw_retracted_mw", "power.draw_as_of", "power.draw_is_stale",
 	"modules", "modules[]", "modules[].slot", "modules[].slot_kind", "modules[].name", "modules[].class", "modules[].rating", "modules[].mount",
-	"modules[].code", "modules[].on", "modules[].priority", "modules[].power_mw", "modules[].engineer", "modules[].blueprint", "modules[].grade",
+	"modules[].code", "modules[].on", "modules[].priority", "modules[].power_mw", "modules[].engineer", "modules[].blueprint", "modules[].blueprint_name", "modules[].grade",
 	"modules[].grade_progress_percent", "modules[].experimental_effect", "modules[].experimental_effect_code",
 	"modules[].modified_values", "modules[].modified_values[]", "modules[].modified_values[].label", "modules[].modified_values[].value",
 	"modules[].modified_values[].original_value", "modules[].modified_values[].less_is_good", "modules[].modified_values[].value_text",

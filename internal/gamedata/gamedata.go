@@ -7,8 +7,10 @@
 // cap from its grade.
 //
 // Its tables: module names with their groups, stock power plant capacities,
-// star classes, and materials with their category, grade and trader group.
-// Each table is a file under data/, embedded in the binary
+// star classes, materials with their category, grade and trader group, the
+// engineers and who works on what, the engineering blueprints with their
+// recipes by grade, and the experimental effects with theirs. Each table is a
+// file under data/, embedded in the binary
 // and read once at its first use, with an entry in data/manifest.json that
 // says where its values came from. table.go describes the pattern; a new
 // table follows it: a data file, a tableDef added to tableDefs, a manifest

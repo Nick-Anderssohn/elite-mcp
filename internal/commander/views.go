@@ -150,6 +150,11 @@ const (
 	// in the table of who works on what is in doubt. Warning.Engineer and
 	// Warning.Group name it and Warning.Reason says why.
 	WarnOfferUnsure
+	// WarnBlueprintNotInTable is modules shown whose blueprint the
+	// blueprints table finds neither by its id nor by its name: each is shown
+	// by the journal's name alone. Warning.Count says how many. commander
+	// never gives it: statetools, which looks a shown blueprint up, does.
+	WarnBlueprintNotInTable
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -187,6 +192,8 @@ func (k WarningKind) String() string {
 		return "engineer unsure"
 	case WarnOfferUnsure:
 		return "offer unsure"
+	case WarnBlueprintNotInTable:
+		return "blueprint not in table"
 	}
 	return "unknown warning kind"
 }
@@ -356,6 +363,25 @@ type MaterialsView struct {
 // what it shows.
 type EngineersView struct {
 	Meta
+	Engineers Engineers
+}
+
+// EngineeringInputsView is what an engineering plan starts from: the ship the
+// player flies and its loadout, the materials held and the progress with the
+// engineers, taken from one snapshot, so that the three parts are of one
+// moment. Each part says whether it is known, as in its own view: Loadout as
+// in LoadoutView, Materials as in MaterialsView, Engineers as in
+// EngineersView. The loadout carries no module's power draw: the view reads
+// no side file.
+//
+// Its Meta carries no warning about the loadout, a material or an engineer:
+// an answer adds the warnings of what it shows, through MaterialWarnings and
+// EngineerWarnings.
+type EngineeringInputsView struct {
+	Meta
+	Ship      ShipIdentity
+	Loadout   Loadout
+	Materials Materials
 	Engineers Engineers
 }
 

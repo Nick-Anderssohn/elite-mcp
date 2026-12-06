@@ -148,6 +148,27 @@ func (t *Tracker) Engineers(ctx context.Context) (EngineersView, error) {
 	})
 }
 
+// EngineeringInputs answers what an engineering plan starts from: the loadout
+// of the ship the player flies, the materials held and the progress with the
+// engineers. The three come from one snapshot, through the one path every
+// question runs, so they cannot be from different moments. Its needs are
+// those of Loadout, Materials and Engineers together, and it reads no side
+// file.
+func (t *Tracker) EngineeringInputs(ctx context.Context) (EngineeringInputsView, error) {
+	return ask(ctx, t, question[EngineeringInputsView]{
+		needs: engineeringInputsNeeds,
+		take: func(r reading) EngineeringInputsView {
+			return EngineeringInputsView{
+				Meta:      r.meta,
+				Ship:      r.state.Ship(),
+				Loadout:   r.state.CurrentLoadout(),
+				Materials: r.state.Materials(),
+				Engineers: r.state.Engineers(),
+			}
+		},
+	})
+}
+
 // Cargo answers what the ship's hold holds, how much room is left in it,
 // how much of it is stolen, and the player's legal state. It needs a login,
 // the ship and the loadout of the current ship, because the hold's size is

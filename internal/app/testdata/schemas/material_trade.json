@@ -118,7 +118,7 @@
         "type": "boolean"
       },
       "no_trade_reason": {
-        "description": "Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch. Present only when options is absent and the reason is known.",
+        "description": "Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch that fits under the cap, either because too little of it is free to spend or because each batch it could pay for would take the material over its cap. Present only when options is absent and the reason is known.",
         "type": "string"
       },
       "not_known": {

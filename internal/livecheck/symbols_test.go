@@ -21,6 +21,9 @@ import (
 //
 // What it reads, for each table:
 //
+//   - materials: the symbol of every material a line lists, adds or spends:
+//     the game's full lists and the nine kinds of line that change them,
+//     read through journal's decoders.
 //   - modules: the code of every module in a slot that is not cosmetic, on
 //     every Loadout line and every module line: the code a roll names, and
 //     each code a purchase, sale, swap, store or retrieval names, the empty
@@ -39,13 +42,14 @@ import (
 
 // The tables the check covers, in the order it reports them.
 const (
+	tableMaterials   = "materials"
 	tableModules     = "modules"
 	tablePowerPlants = "power_plants"
 	tableStarClasses = "star_classes"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableModules, tablePowerPlants, tableStarClasses}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -113,12 +117,13 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 		return symbolReading{}, err
 	}
 
-	modules, plants, stars := codeSet{}, codeSet{}, codeSet{}
+	materials, modules, plants, stars := codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
 		for _, e := range b.Events {
 			moduleCodes(e, modules, plants)
+			materialSymbols(e, materials)
 		}
 	}
 	for _, data := range files {
@@ -129,6 +134,10 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 
 	r.Tables = map[string]symbolCount{
+		tableMaterials: materials.count(tableMaterials, func(code string) bool {
+			_, ok := gamedata.MaterialBySymbol(code)
+			return ok
+		}),
 		tableModules: modules.count(tableModules, func(code string) bool {
 			_, ok := gamedata.ModuleByCode(code)
 			return ok
@@ -184,6 +193,21 @@ func moduleCodes(e commander.Event, modules, plants codeSet) {
 	}
 }
 
+// materialSymbols adds the symbol of every material an event lists, adds or
+// spends to materials.
+func materialSymbols(e commander.Event, materials codeSet) {
+	var amounts []commander.MaterialAmount
+	switch e := e.(type) {
+	case commander.MaterialsListed:
+		amounts = e.Materials
+	case commander.MaterialsChanged:
+		amounts = e.Changes
+	}
+	for _, m := range amounts {
+		materials.add(m.Name)
+	}
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -212,8 +236,8 @@ func starClassesOf(data []byte, stars codeSet) {
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
-// on a line, and nothing else. The modules subtest also needs a module to
-// have been seen. The check needs every journal file to be read and every
+// on a line, and nothing else. The materials and modules subtests also need
+// one of their kind to have been seen. The check needs every journal file to be read and every
 // line to be decoded, or it could miss a code.
 func TestLiveSymbols(t *testing.T) {
 	dir := journalFolder(t)
@@ -237,8 +261,8 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if table == tableModules && c.Seen == 0 {
-				t.Error("no module was seen, so the table was not tested")
+			if (table == tableModules || table == tableMaterials) && c.Seen == 0 {
+				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})
 	}

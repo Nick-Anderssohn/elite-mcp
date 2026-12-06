@@ -648,8 +648,8 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 	// own, so their schemas are the same. The settlements switch is not
 	// among them.
 	stations := viewOf(t, listedToolNamed(t, cs, findStations).InputSchema).Properties
-	shared := []string{"reference_system", "max_distance_ly", "large_pad_only", "max_arrival_ls", "location",
-		"include_fleet_carriers", "limit", "page"}
+	shared := []string{"reference_system", "max_distance_ly", "reference_system_only", "large_pad_only", "max_arrival_ls",
+		"location", "include_fleet_carriers", "limit", "page"}
 	for _, name := range shared {
 		if !reflect.DeepEqual(props[name], stations[name]) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])

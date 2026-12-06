@@ -32,7 +32,8 @@ func (f distanceFilter) MarshalJSON() ([]byte, error) {
 	}{0, f.max})
 }
 
-// groupFilter matches any of a list of strings: {"value": [...]}.
+// groupFilter matches any of a list of strings: {"value": [...]}. Each value
+// is matched exactly, capitals included: ["sol"] finds nothing in Sol.
 type groupFilter struct{ values []string }
 
 // anyOf builds a group filter matching any of values.
@@ -326,6 +327,8 @@ type stationFilters struct {
 	ShipyardUpdatedAt   *rangeFilter[rangeTime] `json:"shipyard_updated_at,omitempty"`
 	Modules             []moduleEntry           `json:"modules,omitempty"`
 	OutfittingUpdatedAt *rangeFilter[rangeTime] `json:"outfitting_updated_at,omitempty"`
+	Name                *groupFilter            `json:"name,omitempty"`        // the station's exact name
+	SystemName          *groupFilter            `json:"system_name,omitempty"` // the reference system's exact name
 	Type                *groupFilter            `json:"type"`
 }
 
@@ -351,6 +354,9 @@ type bodyFilters struct {
 	Rings             []ringEntry           `json:"rings,omitempty"`
 	Gravity           *rangeFilter[float64] `json:"gravity,omitempty"`
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	VolcanismType     *groupFilter          `json:"volcanism_type,omitempty"`
+	Atmosphere        *groupFilter          `json:"atmosphere,omitempty"`
+	SystemName        *groupFilter          `json:"system_name,omitempty"` // the reference system's exact name
 }
 
 // bodySearch is the body of a body search request. Its envelope is the
@@ -373,6 +379,7 @@ type starFilters struct {
 	Subtype           *groupFilter          `json:"subtype,omitempty"`
 	IsMainStar        *boolFilter           `json:"is_main_star,omitempty"`
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	SystemName        *groupFilter          `json:"system_name,omitempty"` // the reference system's exact name
 }
 
 // starSearch is the body of a star search request. Its envelope is the
@@ -396,6 +403,8 @@ type systemFilters struct {
 	ControllingPower      *groupFilter          `json:"controlling_power,omitempty"`
 	PowerState            *groupFilter          `json:"power_state,omitempty"`
 	Population            *rangeFilter[float64] `json:"population,omitempty"`
+	// Name is the system's own name: a system row has no system_name.
+	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }
 
 // systemSearch is the body of a system search request. Its envelope is the

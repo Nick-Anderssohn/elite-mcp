@@ -1,0 +1,255 @@
+# elite-mcp: every feature, built and planned
+
+**Written:** 2026-12-05, and updated the same day after the owner approved more features (`docs/feature-requests.md`). **Purpose:** a list of everything this server does and will do once all its milestones are finished, so that the features can be checked against what a player actually asks while playing.
+
+## What the server is
+
+`elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
+
+- **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. This part is not built yet.
+
+Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
+
+## Status of each feature
+
+| State | Meaning |
+|---|---|
+| **Built** | Merged and tested, including against the real Spansh. |
+| **Being built** | Approved, and its build is running now. |
+| **Planned** | In the approved outline. Not yet designed in detail, so the tool names and exact inputs are not fixed. |
+| **Not planned** | In no milestone. Listed so that a gap is visible. |
+
+| Feature | Milestone | State |
+|---|---|---|
+| Find stations by service, material trader, technology broker | 1 | Built |
+| Find where to buy or sell a commodity | 1 | Built |
+| Find where a ship or a module is sold | 1 | Built |
+| Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
+| Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
+| Find stars by kind, scoopable stars, main stars | 1 | Built |
+| Volcanism and atmosphere filters for bodies | 1, additions | Built |
+| Look up a station by name; keep a search inside one system | 1, additions | Built |
+| Distance between two systems, and the least jumps at a range | 1, additions | Built |
+| Where the player is, their current ship, its engineering, jump range, power and credits | 2 | Planned |
+| Materials and cargo the player holds, with caps and stolen flags | 2 | Planned |
+| Engineer progress, with rank progress in percent | 2 | Planned |
+| Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | After the milestone 2 steps it reads | Planned |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
+| Stored ships, stored modules, fleet carrier | 2 | Planned |
+| Searches start from the player's current system by default | 2 | Planned |
+| Licence, install guide, one-click install package | After 2 | Planned |
+
+The tool names below are provisional. They may change after the owner's hands-on check of milestone 1.
+
+## Part 1: Searches (milestone 1)
+
+### Rules every search follows
+
+- **A search is always "things near a system".** The call names a reference system, and results are measured from it. Until the last step of milestone 2, the server does not know where the player is, so the system must be named.
+- **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
+- **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
+- **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
+- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state, Power, volcanism and atmosphere names are matched ignoring case, spaces and punctuation. A station name is matched ignoring case. An unknown name gets the closest known names back.
+- **One system only:** any search can be kept inside its reference system. It then returns the stations, bodies or stars of that one system, and the system search returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
+- **An empty result is a normal answer.** It comes with a hint that says which limit to relax.
+- **Data age:** every result gives when its data was last reported.
+
+### `find_stations` (built)
+
+**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Interstellar Factors that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
+
+- **Filters:**
+  - The station's name. Capitals do not matter. A misspelt name gets the closest names back. A fleet carrier or a settlement is found by name only when the search also asks for carriers or settlements.
+  - Services the station must offer, all of them: Apex Interstellar, bartender, black market, Frontline Solutions, Interstellar Factors, market, material trader, outfitting, Pioneer Supplies, redemption office, refuel, repair, restock, search and rescue, shipyard, technology broker, Universal Cartographics, Vista Genomics.
+  - Material trader kind: raw, manufactured or encoded.
+  - Technology broker kind: Guardian or human.
+  - Large landing pad only.
+  - In space, on a planet's surface, or either.
+  - Greatest distance from the arrival star, in light seconds.
+  - Fleet carriers and Odyssey settlements are left out unless asked for.
+- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, and the data's age.
+- **Limit:** there is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
+
+### `find_commodity_markets` (built)
+
+**Answers:** "Where can I buy Tritium cheapest within 50 ly, with at least 1,000 in stock?" "Where is the best place to sell Platinum with a large pad and demand for at least 500?"
+
+- **Filters:**
+  - One commodity, and whether the player wants to buy it or sell it.
+  - Least stock (when buying) or least demand (when selling).
+  - Greatest age of the market data: 3 days by default, up to 365.
+  - Sort by price or by distance.
+  - Large pad only; in space or on a surface; distance from the arrival star.
+  - Fleet carriers and Odyssey settlements are left out unless asked for.
+- **Each result gives:** station, system, distance, distance from the arrival star, price per unit, stock or demand, largest pad, station type and kind, and the market data's age.
+- **Limits:** one commodity per call. There is no price limit as a filter; results are sorted by price instead.
+
+### `find_ships_and_modules` (built)
+
+**Answers:** "Which is the nearest station that sells a Python Mk II?" "Where is the nearest 5A frame shift drive?" "Where can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad?"
+
+- **Filters:**
+  - Up to 3 ships and up to 3 modules. A result is one station that sells every one of them.
+  - For each module, an optional class (0 to 8) and rating (A to I).
+  - Greatest age of the shipyard or outfitting data: 30 days by default.
+  - Large pad only; in space or on a surface; distance from the arrival star.
+  - Fleet carriers are left out unless asked for. Odyssey settlements are not searched.
+- **Each result gives:** station, system, distance, distance from the arrival star, largest pad, the price of each ship asked for, the matching module offers with class, rating and price (and the mount for a weapon, the ship for armour), and the data's age.
+- **Limits:** no price filter. Engineered or pre-engineered modules cannot be searched for.
+
+### `find_bodies` (built)
+
+**Answers:** "Which landable bodies within 50 ly have at least 1% Polonium?" "Which bodies have three or more biological signals?" "Where are the nearest Painite hotspots?"
+
+- **Filters:**
+  - Up to 3 raw materials, each with a least share of the surface in percent.
+  - Surface signals by kind and least count: biological, geological, human, Guardian, Thargoid, other.
+  - Up to 2 ring hotspot minerals, each with a least number of hotspots in one ring.
+  - Ring type: icy, metal rich, metallic, rocky.
+  - Kind of body by name, such as Earth-like world or High metal content world.
+  - Landable or not landable.
+  - Greatest surface gravity.
+  - Kinds of volcanism, any of, such as Minor Water Geysers, Water Geysers or Major Water Geysers. A kind of volcanism comes in three strengths with names of their own, and each one wanted is named.
+  - Kinds of atmosphere, any of, such as No atmosphere or Thin Ammonia. A body that can be landed on has no atmosphere or a thin one.
+  - Greatest distance from the arrival star.
+- **Each result gives:** body name, system, distance, distance from the arrival star, type (planet or star), kind, whether it is landable, gravity, its volcanism and atmosphere, the share of each material asked for, its surface signals, the rings that match with their hotspots, and the data's age.
+- **Limits:**
+  - Only bodies that players have scanned are in the data.
+  - About half of all bodies have no volcanism recorded, and a volcanism search does not find those.
+  - There is no filter for temperature, terraformable bodies or undiscovered bodies.
+  - It does not say which species the biological signals are.
+
+### `find_systems` (built)
+
+**Answers:** "Which systems within 30 ly have a faction in Boom?" "Which high-security Empire systems are within 50 ly of Achenar?" "Which nearby systems does a given Power control?"
+
+- **Filters:**
+  - State of a minor faction in the system, such as Boom, Civil War or Outbreak.
+  - Allegiance: Alliance, Empire, Federation, independent, Pilots' Federation, Thargoid, Guardian.
+  - Security: anarchy, low, medium, high.
+  - The Power that controls the system.
+  - Powerplay state: exploited, fortified, stronghold, unoccupied.
+  - Least population.
+- **Each result gives:** system name, distance, allegiance, government, primary economy, security, population, controlling faction, the factions in a state asked for with their influence, the controlling Power, the other Powers present, the Powerplay state with its control, reinforcement and undermining figures, and the data's age.
+- **Limits:**
+  - The faction-state filter matches a faction's main state, not its other active states. Spansh has no filter for the others, so they cannot be searched; a result shows them. The state `None` is a valid state to ask for: it finds systems with a faction in no state.
+  - There is no filter by a named minor faction, by government, by economy, or by a Power that is present without being in control. Results show these, but a search cannot ask for them.
+
+### `find_stars` (built)
+
+**Answers:** "Where is the nearest neutron star that is the main star of its system?" "Which white dwarfs are within 100 ly of Achenar?" "Which systems within 15 ly have a main star I can scoop fuel from?"
+
+- **Filters:**
+  - Kind of star, any of: O, B, A, F, G, K, M, brown dwarf, T Tauri, Herbig Ae/Be, carbon (with MS-type and S-type), Wolf-Rayet, white dwarf, neutron star, black hole.
+  - Main star only: the star a ship arrives at when it jumps in.
+  - Greatest distance from the arrival star.
+- **Each result gives:** star name, system, distance, kind, Spansh's exact subtype, spectral class, luminosity class, whether it is the main star, whether fuel can be scooped from it, distance from the arrival star, and the data's age.
+- **Limits:**
+  - No filter for one exact subtype or spectral class. Results show both.
+  - Star mass, radius, temperature and age are not shown.
+  - Stars with rings or hotspots are searched through `find_bodies`.
+
+### `system_distance` (built)
+
+**Answers:** "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?" "How far is Achenar from Sol?"
+
+It is not a search: it measures between two named systems, so the rules above about distance limits, order, pages and data age do not apply to it. A system's coordinates do not change.
+
+- **Inputs:**
+  - The two systems, each by its exact name. Both must be named, because the server does not know where the player is. A misspelt name gets the closest names back, with the input it came from.
+  - The ship's jump range in light years, optional and at least 1 ly.
+- **Each answer gives:** the two systems' names as Spansh spells them, the straight-line distance in light years, and, when a jump range is given, the least number of jumps of at most that range.
+- **Limits:**
+  - It is not a route. A real route goes from star to star, so it can take more jumps; a neutron star or white dwarf boost makes a jump longer than the range, so a boosted route can take fewer. The game's galaxy map plots the real route.
+  - It knows nothing of fuel or refuelling stops.
+  - It measures between systems only. For a station or a body, name its system.
+
+## Part 2: Player state (milestone 2, planned)
+
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. It has an approved outline but no detailed plan yet. The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them.
+
+1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
+2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
+3. **Engineering progress.** Which engineers are known, invited or unlocked, at what rank, and how far through the rank in percent.
+4. **The engineering planner.** See the next section.
+5. **Missions and ranks.** Active missions; pilot ranks and their progress; unclaimed bounties and combat bonds since the last redemption.
+6. **Fleet.** Stored ships and where they are; stored modules; the player's fleet carrier.
+7. **Searches default to the current system.** Every search in Part 1 can then leave the reference system out and start from where the player is.
+
+The outline also has the server read the files for the Odyssey ship locker and backpack. No step above names a tool for on-foot inventory yet.
+
+### The engineering planner
+
+Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Which sources those tables come from is being researched and is the owner's choice.
+
+- **What is missing for a blueprint,** with its experimental effect, at a target grade.
+- **A shopping list for a whole plan.** Given a list of modules, each with a blueprint, a target grade and an optional experimental effect: the total need for each material, what the player holds, each shortfall, and which entries compete for the same material. It includes the rolls each grade takes. Since August 2024 the game fixes that number by the grade and the player's rank with the engineer, so it is a count and not an estimate; the exact rule is still to be confirmed.
+- **Material trader sums.** Each material's category and grade, and "what is the cheapest way to get this many of that material from what I hold?"
+- **An engineer reference.** Where each engineer is, how to unlock them, and which blueprints they offer to which grade.
+
+The server stores nothing: a plan is passed in with each question.
+
+### How it will behave
+
+- **State is refreshed when a tool is called.** Nothing watches the files in the background.
+- **Only listed fields reach Claude, never raw journal lines.** Chat, friends and wing events are dropped.
+- **Only the live galaxy and the current commander are read.** The Legacy galaxy and other commanders on the PC are kept out.
+
+### Limits already known from the research
+
+- **Stored ships and stored modules** are written by the game only when the player opens a shipyard or outfitting screen. The answer is as old as the last visit.
+- **Mission details** (destination, cargo, reward) are written only when a mission is accepted, so they need older journal files.
+- **The fleet carrier's details** are written only when the owner opens carrier management. Carrier cargo and market stock have no snapshot at all. Carrier events have never been observed on the build PC.
+- **After the game starts,** the full state takes up to about a minute to arrive in the files.
+- **Material caps** for grades 1 to 4 are community figures, not official ones.
+- **Power used** is as fresh as the last time the player opened the right-hand panel in the ship.
+- **Pinned blueprints** are not in the game's files: the journal has no event for pinning, so the server cannot say what is pinned at an engineer.
+- **Whether a stored ship was bought pre-built** is not a field of the stored-ship list. Two journal events that the game writes but does not document may let the server mark a ship as redeemed from a store bundle; that is in no plan yet.
+
+### In the game's files, but in no plan yet
+
+The research found that these can be read from the journal or its companion files. None is in the outline. Each is a candidate if it turns out to be needed.
+
+| Data | Note |
+|---|---|
+| Reputation with the superpowers | Written at every game start. |
+| Reputation with minor factions | Only for factions in the current system. |
+| Powerplay pledge, rank and merits | Written at game start if the player has pledged. |
+| Powerplay and faction state of the current system | Written at every jump. |
+| Market, outfitting and shipyard of the station the player is docked at | Exact and current, unlike Spansh's copy. |
+| Bodies the player has scanned, with materials and signals | Includes species found with the surface scanner. |
+| Unsold exploration and exobiology data | Has to be worked out from many events; can span many files. |
+| On-foot inventory: goods, components, data, consumables | The files are in the outline; no tool is named. |
+| Suit and weapon loadouts | Only the current loadout is easy to read. |
+| Passengers aboard | Written at game start. |
+| Squadron name and rank | Written at game start. |
+| Game statistics | Lifetime totals, written at game start. |
+
+## Part 3: Open-source release (after milestone 2, planned)
+
+No new gameplay features. A licence, an install guide, and a package that installs the server into Claude Desktop in one step. Until then the owner registers the program by hand.
+
+## Not planned
+
+These are in no milestone.
+
+- **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
+- **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
+- **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.
+- **Synthesis and technology broker recipes.** Blueprint and experimental recipes are planned; these two are not.
+- **Ship builds.** No build planner, no damage figures, no import from or export to Coriolis or EDSY. The server reports the current ship's jump range and power as the game states them; it does not work out what a different build would give.
+- **Odyssey on-foot shopping.** No search for suits, hand weapons or their upgrades for sale, and no search for on-foot materials.
+- **Live events.** No community goals, no GalNet news, no Thargoid war state.
+- **Price history.** Results are never stored, so there are no trends.
+- **Other data sources.** Spansh is the only search source. The design allows a second one, such as EDSM or Ardent, to be added later.
+- **Inara.** Out of scope: nothing is read from it or sent to it.
+- **Anything that writes.** The server never changes anything in the game or on any site.
+
+## Using this for a coverage check
+
+Compare this list with the questions that come up during play. Three kinds of gap are worth reporting:
+
+- a question that no tool in Part 1 or Part 2 would answer;
+- a question a tool nearly answers but lacks one filter or one field for (the "Limits" lines name the known ones);
+- an item under "In the game's files, but in no plan yet" or "Not planned" that is needed often.

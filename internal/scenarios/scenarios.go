@@ -35,6 +35,13 @@ var rowsKeys = map[string]string{
 	"find_stars":             starRows,
 }
 
+// rowlessTools are the tools whose answer has no rows on purpose: it is one
+// figure, not a list. Rows returns nil for each of them. A tool is in this
+// set or in rowsKeys, never in both.
+var rowlessTools = map[string]bool{
+	"system_distance": true,
+}
+
 // Scenario is one of the owner's questions as a tool call.
 type Scenario struct {
 	ID       string         // as in docs/acceptance-questions.md
@@ -44,15 +51,28 @@ type Scenario struct {
 	WantRows bool           // true when a correct answer today has at least one row
 	// Check reports what is wrong with a successful result, decoded from its
 	// JSON text, or nil when it could be a correct answer. It asserts only
-	// what is true of any correct answer, never a count, a name or a price:
-	// those change daily.
+	// what is true of any correct answer. A search's check never asserts a
+	// count, a name or a price: those change daily. A distance's check
+	// asserts the exact figures, because a system's coordinates, and so the
+	// distance between two systems, do not change.
 	Check func(result map[string]any) error
+}
+
+// HasRows reports whether s.Tool's answers hold a list of rows. A tool whose
+// answer is one figure, such as a distance, has none.
+func (s Scenario) HasRows() bool {
+	_, ok := rowsKeys[s.Tool]
+	return ok
 }
 
 // Rows returns the rows of result, an answer to s's call decoded from its
 // JSON text: the list under the property that s.Tool's answers hold their
-// rows in. It returns nil when result has no such list.
+// rows in. It returns nil when result has no such list, and always for a
+// tool whose answer has no rows.
 func (s Scenario) Rows(result map[string]any) []any {
+	if !s.HasRows() {
+		return nil
+	}
 	rows, _ := result[rowsKeys[s.Tool]].([]any)
 	return rows
 }
@@ -107,6 +127,37 @@ func All() []Scenario {
 			Check: eachRow(byDistance,
 				listHas("services", "interstellar_factors"),
 				fieldIsNot("kind", "fleet_carrier"),
+			),
+		},
+		{
+			ID:       "S4",
+			Question: "Which stations in Sol have a shipyard?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"services":              []string{"shipyard"},
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				fieldIs("system", "Sol"),
+				atMost("distance_ly", 0),
+				listHas("services", "shipyard"),
+			),
+		},
+		{
+			ID:       "S5",
+			Question: "What services does Jameson Memorial in Shinrarta Dezhra offer?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":      "Shinrarta Dezhra",
+				"station_name":          "Jameson Memorial",
+				"reference_system_only": true,
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				fieldIs("name", "Jameson Memorial"),
+				fieldIs("system", "Shinrarta Dezhra"),
 			),
 		},
 		{
@@ -267,6 +318,26 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "B4",
+			Question: "Which landable bodies within 100 ly of Sol have water geysers and no atmosphere?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  100,
+				"landable":         true,
+				// Each strength of a kind of volcanism is a name of its own.
+				"volcanism":   []string{"Major Water Geysers", "Water Geysers", "Minor Water Geysers"},
+				"atmospheres": []string{"No atmosphere"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				fieldIs("landable", true),
+				atMost("distance_ly", 100),
+				fieldIs("atmosphere", "No atmosphere"),
+				fieldIsOneOf("volcanism", "Major Water Geysers", "Water Geysers", "Minor Water Geysers"),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",
@@ -319,6 +390,20 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "Y4",
+			Question: "What is the security level of Achenar, and which Power controls it?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":      "Achenar",
+				"reference_system_only": true,
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIs("name", "Achenar"),
+				atMost("distance_ly", 0),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",
@@ -367,6 +452,44 @@ func All() []Scenario {
 				fieldIs("scoopable", true),
 				fieldIs("main_star", true),
 				atMost("distance_ly", 15),
+			),
+		},
+		{
+			ID:       "D1",
+			Question: "How far is Colonia from Sol, and how many jumps is that at 60 ly a jump?",
+			Tool:     "system_distance",
+			Args: map[string]any{
+				"from_system":   "Sol",
+				"to_system":     "Colonia",
+				"jump_range_ly": 60,
+			},
+			WantRows: false,
+			// Spansh gives Sol as 0, 0, 0 and Colonia as -9530.5, -910.28125,
+			// 19808.125: 22000.474 ly, which at 60 ly a jump is 366.67 jumps,
+			// so 367.
+			Check: all(
+				resultIs("from_system", "Sol"),
+				resultIs("to_system", "Colonia"),
+				resultNear("distance_ly", 22000.47, 0.01),
+				resultIs("min_jumps", 367.0),
+			),
+		},
+		{
+			ID:       "D2",
+			Question: "How far is Achenar from Sol?",
+			Tool:     "system_distance",
+			Args: map[string]any{
+				"from_system": "Sol",
+				"to_system":   "Achenar",
+			},
+			WantRows: false,
+			// Spansh gives Achenar as 67.5, -119.46875, 24.84375: 139.4498 ly.
+			// No jump range was given, so the answer has no jump count.
+			Check: all(
+				resultIs("from_system", "Sol"),
+				resultIs("to_system", "Achenar"),
+				resultNear("distance_ly", 139.45, 0.01),
+				resultLacks("min_jumps"),
 			),
 		},
 	}

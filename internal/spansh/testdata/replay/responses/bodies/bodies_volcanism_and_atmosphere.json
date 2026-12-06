@@ -1,0 +1,292 @@
+{
+  "count": 5091,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 38,
+      "distance": 0.0,
+      "distance_to_arrival": 18614.177695,
+      "gravity": 0.00137840318140104,
+      "id": "1369094297198004587",
+      "id64": 1369094297198004587,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 16.444319
+        },
+        {
+          "name": "Chromium",
+          "share": 7.898664
+        },
+        {
+          "name": "Iron",
+          "share": 17.563
+        },
+        {
+          "name": "Manganese",
+          "share": 7.25334
+        },
+        {
+          "name": "Molybdenum",
+          "share": 1.146854
+        },
+        {
+          "name": "Nickel",
+          "share": 13.283918
+        },
+        {
+          "name": "Phosphorus",
+          "share": 10.527936
+        },
+        {
+          "name": "Sulphur",
+          "share": 19.555702
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.964385
+        },
+        {
+          "name": "Vanadium",
+          "share": 4.312862
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.049017
+        }
+      ],
+      "name": "Actaea",
+      "signal_count": 18,
+      "signals": [
+        {
+          "count": 9,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 3,
+          "name": "Geological"
+        },
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-04T20:45:26Z",
+      "subtype": "Rocky Ice world",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism_type": "Major Water Geysers"
+    },
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 46,
+      "distance": 0.0,
+      "distance_to_arrival": 484206.544518,
+      "gravity": 1.95253665748955,
+      "id": "1657324673349716331",
+      "id64": 1657324673349716331,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Cadmium",
+          "share": 1.303544
+        },
+        {
+          "name": "Carbon",
+          "share": 18.783642
+        },
+        {
+          "name": "Germanium",
+          "share": 3.542862
+        },
+        {
+          "name": "Iron",
+          "share": 16.786446
+        },
+        {
+          "name": "Manganese",
+          "share": 6.932631
+        },
+        {
+          "name": "Nickel",
+          "share": 12.696564
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.025611
+        },
+        {
+          "name": "Selenium",
+          "share": 3.49603
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.337641
+        },
+        {
+          "name": "Tin",
+          "share": 1.092402
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.002634
+        }
+      ],
+      "name": "Persephone",
+      "signal_count": 19,
+      "signals": [
+        {
+          "count": 16,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-04T16:16:22Z",
+      "subtype": "Icy body",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism_type": "Water Geysers"
+    },
+    {
+      "atmosphere": "No atmosphere",
+      "body_id": 15,
+      "distance": 0.0,
+      "distance_to_arrival": 4710.803423,
+      "gravity": 0.0115642908126848,
+      "id": "540431965761833323",
+      "id64": 540431965761833323,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 17.936211
+        },
+        {
+          "name": "Chromium",
+          "share": 7.208827
+        },
+        {
+          "name": "Iron",
+          "share": 16.029116
+        },
+        {
+          "name": "Manganese",
+          "share": 6.619862
+        },
+        {
+          "name": "Nickel",
+          "share": 12.123753
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.483069
+        },
+        {
+          "name": "Ruthenium",
+          "share": 0.9899
+        },
+        {
+          "name": "Sulphur",
+          "share": 21.329868
+        },
+        {
+          "name": "Tin",
+          "share": 1.043118
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.88016
+        },
+        {
+          "name": "Zinc",
+          "share": 4.356114
+        }
+      ],
+      "name": "Enceladus",
+      "signal_count": 24,
+      "signals": [
+        {
+          "count": 21,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Geological"
+        },
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2026-12-05T01:26:55Z",
+      "subtype": "Icy body",
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planet",
+      "updated_at": "2026-12-05T04:16:51Z",
+      "volcanism_type": "Major Water Geysers"
+    }
+  ],
+  "search": {
+    "filters": {
+      "atmosphere": {
+        "value": [
+          "No atmosphere"
+        ]
+      },
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "is_landable": {
+        "value": true
+      },
+      "volcanism_type": {
+        "value": [
+          "Major Water Geysers",
+          "Water Geysers",
+          "Minor Water Geysers"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "852682CA-F09B-11F1-9733-A38DCD730CB0",
+  "size": 3
+}

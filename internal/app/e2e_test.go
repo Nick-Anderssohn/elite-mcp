@@ -20,9 +20,10 @@ import (
 
 // The paths of the Spansh requests the tests count.
 const (
-	systemsPath    = "/api/search/systems"
-	searchPath     = "/api/stations/search"
-	marketListPath = "/api/stations/field_values/market"
+	systemsPath      = "/api/search/systems"
+	searchPath       = "/api/stations/search"
+	marketListPath   = "/api/stations/field_values/market"
+	stationNamesPath = "/api/stations/field_values/name"
 )
 
 // acceptanceQuestions is the owner's list of questions, relative to this
@@ -111,9 +112,9 @@ func TestEveryQuestionHasAScenario(t *testing.T) {
 	}
 }
 
-// TestServerOffersTheSixTools checks that the server offers exactly the
+// TestServerOffersTheSevenTools checks that the server offers exactly the
 // tools docs/acceptance-questions.md has a section for, on both paths.
-func TestServerOffersTheSixTools(t *testing.T) {
+func TestServerOffersTheSevenTools(t *testing.T) {
 	var want []string
 	for _, q := range readQuestions(t) {
 		if !slices.Contains(want, q.tool) {
@@ -121,8 +122,8 @@ func TestServerOffersTheSixTools(t *testing.T) {
 		}
 	}
 	slices.Sort(want)
-	if len(want) != 6 {
-		t.Fatalf("%s names %d tools, want 6: %v", acceptanceQuestions, len(want), want)
+	if len(want) != 7 {
+		t.Fatalf("%s names %d tools, want 7: %v", acceptanceQuestions, len(want), want)
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		got := toolNames(listTools(t, mcptest.Connect(t, newServer(t), p)))
@@ -218,6 +219,42 @@ func TestUnknownSystemEndToEnd(t *testing.T) {
 	})
 }
 
+// TestDistanceUnknownSystemEndToEnd checks that a system_distance call whose
+// to_system has no exact match is an error result that names to_system and
+// the system Spansh offered, after one lookup for each end and no other
+// request.
+func TestDistanceUnknownSystemEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "system_distance", map[string]any{
+			"from_system":   "Sol",
+			"to_system":     "Shinrata Dezhra",
+			"jump_range_ly": 60,
+		}))
+		for _, want := range []string{`"Shinrata Dezhra"`, `"Shinrarta Dezhra"`, "as to_system"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("the error lacks %s: %s", want, text)
+			}
+		}
+		for _, unwanted := range []string{"reference_system", "from_system"} {
+			if strings.Contains(text, unwanted) {
+				t.Errorf("the error names %s; the misspelt system is to_system: %s", unwanted, text)
+			}
+		}
+		if n := srv.RequestsTo(systemsPath); n != 2 {
+			t.Errorf("%d system lookups were sent, want 2: one for each end", n)
+		}
+		if n, lookups := srv.Requests(), srv.RequestsTo(systemsPath); n != lookups {
+			t.Errorf("%d requests reached Spansh, %d of them lookups; want nothing but the lookups", n, lookups)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
 // TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list
 // is an error result naming the closest names in Spansh's list, and that no
 // search is sent.
@@ -239,6 +276,43 @@ func TestUnknownCommodityEndToEnd(t *testing.T) {
 		}
 		if n := srv.RequestsTo(marketListPath); n != 1 {
 			t.Errorf("the commodity list was fetched %d times, want 1", n)
+		}
+		if n := srv.RequestsTo(searchPath); n != 0 {
+			t.Errorf("%d station searches were sent, want none", n)
+		}
+		calls := logs.ToolCalls(t)
+		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
+			t.Errorf("tool call log lines = %v, want one error at info level", calls)
+		}
+	})
+}
+
+// TestUnknownStationNameEndToEnd checks that a station name no station has
+// is an error result that says "station" and names the stations Spansh's
+// lookup offered, best first and at most search.MaxSuggestions of them,
+// after one lookup and with no search sent.
+func TestUnknownStationNameEndToEnd(t *testing.T) {
+	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+		srv := replay(t, appSet())
+		cs, logs := connectTo(t, srv, p)
+		text := errorText(t, callTool(t, cs, "find_stations", map[string]any{
+			"reference_system": "Sol",
+			"station_name":     "Jameson",
+		}))
+		// The lookup's first five names, in its order; its sixth is left out.
+		want := `No station is named "Jameson". The closest names Spansh lists are: ` +
+			`"Example Base", "Jameson Memorial", "Example Boot Camp", "Example Haven", "Example Dock". `
+		if !strings.HasPrefix(text, want) {
+			t.Errorf("the error does not start %q: %s", want, text)
+		}
+		if strings.Contains(text, "Example Port") {
+			t.Errorf("the error names more than %d stations: %s", search.MaxSuggestions, text)
+		}
+		if !strings.Contains(text, "call again with that name") {
+			t.Errorf("the error does not say to call again with a listed name: %s", text)
+		}
+		if n := srv.RequestsTo(stationNamesPath); n != 1 {
+			t.Errorf("the station name lookup was sent %d times, want 1", n)
 		}
 		if n := srv.RequestsTo(searchPath); n != 0 {
 			t.Errorf("%d station searches were sent, want none", n)
@@ -388,6 +462,7 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 	}
 	const systemsTool = "find_systems"
 	const starsTool = "find_stars"
+	const distanceTool = "system_distance"
 	stars := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol"}
 		for k, v := range extra {
@@ -465,6 +540,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_unknown_ring_type", bodiesTool, bodies(map[string]any{"ring_types": []string{"golden"}})},
 		{"bodies_zero_gravity", bodiesTool, bodies(map[string]any{"max_gravity_g": 0})},
 		{"bodies_large_pad_only", bodiesTool, bodies(map[string]any{"large_pad_only": true})},
+		{"bodies_volcanism_empty_name", bodiesTool, bodies(map[string]any{"volcanism": []string{""}})},
+		{"bodies_volcanism_blank_name", bodiesTool, bodies(map[string]any{"volcanism": []string{"Water Geysers", "  "}})},
+		{"bodies_volcanism_not_a_list", bodiesTool, bodies(map[string]any{"volcanism": "Water Geysers"})},
+		{"bodies_atmospheres_empty_name", bodiesTool, bodies(map[string]any{"atmospheres": []string{""}})},
+		{"bodies_atmospheres_blank_name", bodiesTool, bodies(map[string]any{"atmospheres": []string{"No atmosphere", " "}})},
+		{"bodies_atmospheres_not_strings", bodiesTool, bodies(map[string]any{"atmospheres": []any{1}})},
+		{"bodies_reference_system_only_not_a_boolean", bodiesTool, bodies(map[string]any{"reference_system_only": "yes"})},
+		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
 		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},
@@ -482,6 +565,10 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
+		// The empty name is refused by the domain, before any lookup; the
+		// range below the least by the schema.
+		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},
+		{"system_distance_range_below_minimum", distanceTool, map[string]any{"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 0.5}},
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())

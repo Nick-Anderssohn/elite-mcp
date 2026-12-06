@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the search tools must answer. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, and the distance between two systems. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
 
 - as a scripted scenario in its tool's tests, against recorded data and against the real Spansh;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. In milestone 1 every question names its reference system, because the server does not yet know where the player is.
+System names are well-known public systems, used as examples. In milestone 1 every question names its systems, a search its reference system and a distance both of its ends, because the server does not yet know where the player is.
 
 ## `find_stations`
 
@@ -17,6 +17,8 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | S1 | Where is the nearest raw material trader to Sol with a large landing pad? | Material trader kind, pad size, sort by distance |
 | S2 | Is there a Guardian technology broker within 100 ly of Shinrarta Dezhra that is not on a planet and is less than 2,000 ls from the star? | Technology broker kind, distance limit, planetary filter, arrival distance |
 | S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
+| S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
+| S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 
 ## `find_commodity_markets`
 
@@ -41,6 +43,7 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | B1 | Which landable bodies within 50 ly of Sol have at least 1% Polonium? | Material share on landable bodies |
 | B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
 | B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
+| B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
 
 ## `find_systems`
 
@@ -49,6 +52,7 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | Y1 | Which systems within 30 ly of Sol have a faction in Boom? | Faction state |
 | Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
+| Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
 
 ## `find_stars`
 
@@ -57,3 +61,10 @@ System names are well-known public systems, used as examples. In milestone 1 eve
 | T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
+
+## `system_distance`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| D1 | How far is Colonia from Sol, and how many jumps is that at 60 ly a jump? | Distance and the least number of jumps |
+| D2 | How far is Achenar from Sol? | Distance alone |

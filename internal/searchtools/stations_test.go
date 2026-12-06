@@ -603,8 +603,12 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// part. Every StationQuery field such a query uses has a property,
 		// but Sort, which has only one value it accepts; nothing else does.
 		// Market and MaxAgeDays belong to market queries.
-		wantProps := []string{"reference_system", "max_distance_ly", "services", "material_trader", "technology_broker",
-			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers", "include_settlements", "limit", "page"}
+		if n := props["station_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
+			t.Errorf("station_name = %+v, want a free string with no default", n)
+		}
+		wantProps := []string{"reference_system", "max_distance_ly", "reference_system_only", "station_name", "services",
+			"material_trader", "technology_broker", "large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
+			"include_settlements", "limit", "page"}
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -631,6 +635,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("find_bodies", testBodiesSchemaComesFromDomain)
 	t.Run("find_systems", testSystemsSchemaComesFromDomain)
 	t.Run("find_stars", testStarsSchemaComesFromDomain)
+	t.Run("system_distance", testDistanceSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -646,9 +651,9 @@ func TestDescriptionRules(t *testing.T) {
 			t.Errorf("description does not start with what the tool finds: %q", d)
 		}
 
-		body, example, ok := strings.Cut(d, "\nExample: ")
+		body, examples, ok := strings.Cut(d, "\nExample: ")
 		if !ok {
-			t.Fatalf("description does not end with an example call: %q", d)
+			t.Fatalf("description does not end with example calls: %q", d)
 		}
 		if n := strings.Count(body, ". ") + 1; n < 4 || !strings.HasSuffix(body, ".") {
 			t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
@@ -663,24 +668,29 @@ func TestDescriptionRules(t *testing.T) {
 			}
 		}
 
-		// The example is one call, on one line, that the tool accepts.
-		if strings.Contains(example, "\n") {
-			t.Errorf("example is more than one line: %q", example)
+		// Two examples, one call per line, each accepted by the tool; what
+		// the second asks for is TestFindStationsDescriptionNamesAStation's.
+		lines := strings.Split(examples, "\nExample: ")
+		if len(lines) != 2 {
+			t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
 		}
-		var args map[string]any
-		if err := json.Unmarshal([]byte(example), &args); err != nil {
-			t.Fatalf("example is not a JSON object: %v: %q", err, example)
+		for i, line := range lines {
+			var args map[string]any
+			if err := json.Unmarshal([]byte(line), &args); err != nil {
+				t.Fatalf("example %d is not a JSON object: %v: %q", i, err, line)
+			}
+			if _, ok := args["reference_system"]; !ok {
+				t.Errorf("example %d names no reference_system: %q", i, line)
+			}
+			mcptest.Answer(t, call(t, cs, args))
 		}
-		if _, ok := args["reference_system"]; !ok {
-			t.Errorf("example names no reference_system: %q", example)
-		}
-		mcptest.Answer(t, call(t, cs, args))
 	})
 	t.Run("find_commodity_markets", testMarketDescriptionRules)
 	t.Run("find_ships_and_modules", testShipsDescriptionRules)
 	t.Run("find_bodies", testBodiesDescriptionRules)
 	t.Run("find_systems", testSystemsDescriptionRules)
 	t.Run("find_stars", testStarsDescriptionRules)
+	t.Run("system_distance", testDistanceDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -715,6 +725,127 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_bodies", testBodiesLargestAnswerFitsBudget)
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)
 	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
+	t.Run("system_distance", testDistanceLargestAnswerFitsBudget)
+}
+
+// TestFindStationsByName checks station_name: it reaches the query as the
+// caller wrote it, an empty answer suggests leaving it out, and a name the
+// source's lookup does not offer gets error text that says "station" and
+// lists the lookup's names. Made-up stations here start with Example.
+func TestFindStationsByName(t *testing.T) {
+	t.Run("query", func(t *testing.T) {
+		for _, c := range []struct {
+			args map[string]any
+			want string
+		}{
+			// The tool passes the caller's text on; the service resolves it.
+			{map[string]any{"reference_system": "Shinrarta Dezhra", "station_name": "jameson memorial"}, "jameson memorial"},
+			{map[string]any{"reference_system": "Shinrarta Dezhra"}, ""},
+		} {
+			fake := &fakeSearcher{page: solPage()}
+			cs, _ := connect(t, fake, fixedNow)
+			mcptest.Answer(t, call(t, cs, c.args))
+			if got := fake.lastQuery(t).StationName; got != c.want {
+				t.Errorf("with %v StationName = %q, want %q", c.args, got, c.want)
+			}
+		}
+	})
+
+	t.Run("zero_results_hint", func(t *testing.T) {
+		empty := search.StationPage{Reference: search.System{Name: "Shinrarta Dezhra"}, Limit: search.DefaultLimit}
+		for _, c := range []struct {
+			name    string
+			station string
+			want    bool // whether the hint suggests leaving station_name out
+		}{
+			{"named", "Example Station", true},
+			// A blank name means any station, so there is nothing to leave out.
+			{"blank", "   ", false},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				cs, _ := connect(t, &fakeSearcher{page: empty}, fixedNow)
+				_, got := mcptest.Answer(t, call(t, cs, map[string]any{
+					"reference_system": "Shinrarta Dezhra", "station_name": c.station,
+				}))
+				hint, _ := got["hint"].(string)
+				if has := strings.Contains(hint, "leave station_name out"); has != c.want {
+					t.Errorf("hint %q suggests leaving station_name out: %t, want %t", hint, has, c.want)
+				}
+				// The hints that were there before stay.
+				if !strings.Contains(hint, "set include_fleet_carriers to true") || !strings.Contains(hint, "set include_settlements to true") {
+					t.Errorf("hint %q no longer tells of fleet carriers and settlements", hint)
+				}
+			})
+		}
+	})
+
+	t.Run("unknown_name_wording", func(t *testing.T) {
+		for _, c := range []struct {
+			name string
+			err  error
+			want string
+		}{
+			{
+				name: "suggestions",
+				err: &search.UnknownNameError{Vocabulary: search.VocabStation, Name: "Jameson Memorail",
+					Suggestions: []string{"Jameson Memorial", "Example Memorial", "Example Station"}},
+				want: `No station is named "Jameson Memorail". The closest names Spansh lists are: "Jameson Memorial", "Example Memorial", "Example Station". ` +
+					`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			},
+			{
+				name: "no_suggestions",
+				err:  &search.UnknownNameError{Vocabulary: search.VocabStation, Name: "Qwxzzy"},
+				want: `No station is named "Qwxzzy", and Spansh lists no similar names. Check the name with the user and call again.`,
+			},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				cs, logs := connect(t, &fakeSearcher{err: c.err}, fixedNow)
+				res := call(t, cs, map[string]any{"reference_system": "Shinrarta Dezhra", "station_name": c.err.(*search.UnknownNameError).Name})
+				if !res.IsError {
+					t.Fatalf("result is not an error: %s", mcptest.OnlyText(t, res))
+				}
+				if got := mcptest.OnlyText(t, res); got != c.want {
+					t.Errorf("text = %q\nwant   %q", got, c.want)
+				}
+				if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "INFO" {
+					t.Errorf("log lines = %v, want one at info level", recs)
+				}
+			})
+		}
+	})
+}
+
+// TestFindStationsDescriptionNamesAStation checks what the find_stations
+// description says of station_name, and that its second example finds a
+// station by name inside one system, as a call the tool accepts.
+func TestFindStationsDescriptionNamesAStation(t *testing.T) {
+	fake := &fakeSearcher{page: solPage()}
+	cs, _ := connect(t, fake, fixedNow)
+	d := listedTool(t, cs).Description
+
+	s := sentenceStarting(t, d, "station_name finds a station")
+	for _, want := range []string{"by its name", "to see its services",
+		"a fleet carrier is found by name only with include_fleet_carriers true", "a settlement only with include_settlements true"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("the sentence on station_name does not say %q: %q", want, s)
+		}
+	}
+
+	_, examples, _ := strings.Cut(d, "\nExample: ")
+	lines := strings.Split(examples, "\nExample: ")
+	if len(lines) != 2 {
+		t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
+	}
+	var args map[string]any
+	if err := json.Unmarshal([]byte(lines[1]), &args); err != nil {
+		t.Fatalf("the second example is not a JSON object: %v: %q", err, lines[1])
+	}
+	mcptest.Answer(t, call(t, cs, args))
+	q := fake.lastQuery(t)
+	if q.StationName != "Jameson Memorial" || q.ReferenceSystem != "Shinrarta Dezhra" || !q.ReferenceSystemOnly {
+		t.Errorf("the second example asks for station %q in %q with ReferenceSystemOnly %t; want Jameson Memorial in Shinrarta Dezhra, true",
+			q.StationName, q.ReferenceSystem, q.ReferenceSystemOnly)
+	}
 }
 
 func TestRegisterChecksItsArguments(t *testing.T) {

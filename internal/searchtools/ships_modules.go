@@ -31,6 +31,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	"The data comes from " + sourceName + " and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
+	referenceSystemOnlySentence +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +

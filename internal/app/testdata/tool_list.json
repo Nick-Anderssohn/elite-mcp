@@ -4,5 +4,6 @@
   "find_ships_and_modules",
   "find_stars",
   "find_stations",
-  "find_systems"
+  "find_systems",
+  "system_distance"
 ]

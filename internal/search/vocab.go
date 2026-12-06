@@ -355,7 +355,8 @@ func ScoopableStarKinds() []StarKind {
 // OpenVocabulary is a list of names that only the source knows, such as
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
-// it, so a search never runs with a name the source does not list.
+// it, so a search never runs with a name the source does not list. Station
+// names are the one exception: see VocabStation.
 type OpenVocabulary string
 
 // The open vocabularies. Each value says what kind of name the list holds,
@@ -372,4 +373,18 @@ const (
 	// VocabFactionState is a state a minor faction can be in, such as Boom
 	// or Civil War. It is not a system's PowerState.
 	VocabFactionState OpenVocabulary = "faction state"
+	// VocabVolcanism is a kind of volcanism a body has, such as Water
+	// Geysers. Each strength of one kind, such as Minor Water Geysers, is a
+	// name of its own.
+	VocabVolcanism OpenVocabulary = "kind of volcanism"
+	// VocabAtmosphere is a body's atmosphere, such as Thin Ammonia.
+	VocabAtmosphere OpenVocabulary = "kind of atmosphere"
+
+	// VocabStation is a station's name. It is the one open vocabulary with no
+	// whole list behind it: that list would hold every station, so
+	// Source.Names does not answer for it. Service resolves a station name
+	// through Source.FindStationNames instead, and an *UnknownNameError for
+	// a station name carries it so that the error can say what kind of name
+	// was not found.
+	VocabStation OpenVocabulary = "station"
 )

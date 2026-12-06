@@ -58,6 +58,7 @@ func (a stationArgs) query() search.StationQuery {
 	return search.StationQuery{
 		ReferenceSystem:      a.ReferenceSystem,
 		MaxDistanceLY:        a.MaxDistanceLY,
+		ReferenceSystemOnly:  a.ReferenceSystemOnly,
 		LargePadOnly:         a.LargePadOnly,
 		MaxArrivalLS:         a.MaxArrivalLS,
 		Location:             a.Location,

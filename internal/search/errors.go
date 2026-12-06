@@ -18,6 +18,7 @@ const (
 	ProblemNegative  Problem = "negative"   // a number is below 0
 	ProblemNotFinite Problem = "not_finite" // a number is NaN or infinite
 	ProblemAboveMax  Problem = "above_max"  // a number is above its limit
+	ProblemBelowMin  Problem = "below_min"  // a number is above 0 but below its least value
 	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set, or not one this query may use
 )
 
@@ -34,20 +35,33 @@ func (e *InvalidQueryError) Error() string {
 
 // UnknownSystemError reports that no system has exactly the name given.
 type UnknownSystemError struct {
+	// Field is the query field the name was given in, by its Go name, as
+	// InvalidQueryError names it: ReferenceSystem for a search, From or To
+	// for a distance. Service always sets it.
+	Field      string
 	Name       string   // the name given
 	Candidates []string // the names the source's lookup returned, best first
 }
 
 func (e *UnknownSystemError) Error() string {
-	return fmt.Sprintf("unknown system %q; the lookup returned [%s]", e.Name, strings.Join(e.Candidates, ", "))
+	field := ""
+	if e.Field != "" {
+		field = " in " + e.Field
+	}
+	return fmt.Sprintf("unknown system %q%s; the lookup returned [%s]", e.Name, field, strings.Join(e.Candidates, ", "))
 }
 
 // UnknownNameError reports that a name the caller gave is not in the source's
-// list for its open vocabulary, so no search was made.
+// list for its open vocabulary, so no search was made. For VocabStation,
+// which has no list, it reports that the source's station-name lookup did
+// not offer the name.
 type UnknownNameError struct {
-	Vocabulary  OpenVocabulary // the list the name was looked for in
-	Name        string         // the name given
-	Suggestions []string       // the closest names in the list, best first; at most MaxSuggestions
+	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation
+	Name       string         // the name given
+	// Suggestions are the closest names, best first, each once; at most
+	// MaxSuggestions. For VocabStation they are the lookup's own names, in
+	// its order.
+	Suggestions []string
 }
 
 func (e *UnknownNameError) Error() string {

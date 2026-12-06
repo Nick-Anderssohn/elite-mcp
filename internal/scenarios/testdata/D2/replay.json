@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-12-05T04:10:00Z",
+  "note": "The two system lookups the program sends for scenario D2, and nothing else: a distance makes no search. Both are copies of lookups recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev. responses/sol_lookup.json is the lookup of Sol recorded at 00:11 UTC on 2026-12-05 for scenario S1 (testdata/S1/responses/systems.json), cut there to three results. responses/achenar_lookup.json is the lookup of Achenar copied for scenario Y2 (testdata/Y2/responses/system_lookup.json), itself a copy of the one recorded at 04:10 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/system_lookup, cut to three results. System names are the game's own, and a system's coordinates do not change from day to day. recorded_at is when the lookup of Achenar was answered, to the minute.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/sol_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Achenar",
+      "answers": [{"file": "responses/achenar_lookup.json"}]
+    }
+  ]
+}

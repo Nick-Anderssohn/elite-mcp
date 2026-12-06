@@ -183,6 +183,8 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			search.VocabMaterial:    fieldMaterials,
 			search.VocabRingHotspot: fieldRingSignals,
 			search.VocabBodySubtype: fieldSubtype,
+			search.VocabVolcanism:   fieldVolcanism,
+			search.VocabAtmosphere:  fieldAtmosphere,
 			// Power names come from controlling_power, and faction states
 			// from the state key of minor_faction_presences.
 			search.VocabPower:        fieldControllingPower,
@@ -194,7 +196,12 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			}
 		}
 		if len(vocabFields) != len(want) {
-			t.Errorf("the table maps %d vocabularies; the domain has %d", len(vocabFields), len(want))
+			t.Errorf("the table maps %d vocabularies; the domain has %d with a list", len(vocabFields), len(want))
+		}
+		// Station names have no list: they are resolved through
+		// FindStationNames, so Names refuses them.
+		if field, ok := vocabFields[search.VocabStation]; ok {
+			t.Errorf("%s names come from %+v; there is no list of every station", search.VocabStation, field)
 		}
 	})
 	t.Run("Allegiance", func(t *testing.T) {

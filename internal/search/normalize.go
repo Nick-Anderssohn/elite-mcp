@@ -15,7 +15,8 @@ import (
 // SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
 // Services, MaterialTraders and TechBrokers are dropped, keeping the first.
 // Fleet carriers and settlements stay left out unless the query includes
-// them.
+// them. The station name's surrounding spaces are removed; a blank one means
+// any station and is not an error.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -43,6 +44,7 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	if n.ReferenceSystem == "" {
 		return StationQuery{}, invalid("ReferenceSystem", ProblemMissing, q.ReferenceSystem)
 	}
+	n.StationName = strings.TrimSpace(q.StationName)
 
 	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
 		return StationQuery{}, err
@@ -228,18 +230,18 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // so Service may write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// subtype, material and mineral name are removed; a Limit of 0 is
-// DefaultLimit; a signal or hotspot filter's MinCount of 0 is
+// subtype, material, mineral, volcanism and atmosphere name are removed; a
+// Limit of 0 is DefaultLimit; a signal or hotspot filter's MinCount of 0 is
 // DefaultMinCount. A value given twice is asked for once, at its first
-// place: a repeated subtype or ring type is dropped, and a repeated
-// material, signal kind or mineral keeps the larger minimum.
+// place: a repeated subtype, ring type, volcanism or atmosphere is dropped,
+// and a repeated material, signal kind or mineral keeps the larger minimum.
 //
-// Rejected: an empty reference system, subtype, material or mineral; a
-// negative, NaN or infinite distance, gravity or arrival limit; a share that
-// is not a number from 0 to MaxMaterialPercent; a negative count; a signal
-// kind or ring type outside its closed set; more than MaxMaterials material
-// filters or MaxHotspots hotspot filters; a negative page; a limit outside 0
-// to MaxLimit.
+// Rejected: an empty reference system, subtype, material, mineral,
+// volcanism or atmosphere; a negative, NaN or infinite distance, gravity or
+// arrival limit; a share that is not a number from 0 to MaxMaterialPercent;
+// a negative count; a signal kind or ring type outside its closed set; more
+// than MaxMaterials material filters or MaxHotspots hotspot filters; a
+// negative page; a limit outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q BodyQuery) Normalize() (BodyQuery, error) {
@@ -276,6 +278,12 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		return BodyQuery{}, err
 	}
 	if n.RingTypes, err = uniqueInSet("RingTypes", q.RingTypes, AllRingTypes()); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Volcanism, err = uniqueNames("Volcanism", q.Volcanism); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Atmospheres, err = uniqueNames("Atmospheres", q.Atmospheres); err != nil {
 		return BodyQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
@@ -370,6 +378,37 @@ func (q StarQuery) Normalize() (StarQuery, error) {
 	return n, nil
 }
 
+// Normalize applies defaults and rejects invalid input. It returns a copy and
+// never changes q.
+//
+// Defaults: both names' surrounding spaces are removed. A JumpRangeLY of 0
+// means no range was given and stays 0.
+//
+// Rejected: an empty From or To; a negative, NaN or infinite jump range; a
+// jump range above 0 and below MinJumpRangeLY.
+//
+// The first problem found is returned as an *InvalidQueryError naming From,
+// To or JumpRangeLY.
+func (q DistanceQuery) Normalize() (DistanceQuery, error) {
+	n := q
+
+	n.From = strings.TrimSpace(q.From)
+	if n.From == "" {
+		return DistanceQuery{}, invalid("From", ProblemMissing, q.From)
+	}
+	n.To = strings.TrimSpace(q.To)
+	if n.To == "" {
+		return DistanceQuery{}, invalid("To", ProblemMissing, q.To)
+	}
+	if err := checkRange("JumpRangeLY", q.JumpRangeLY); err != nil {
+		return DistanceQuery{}, err
+	}
+	if q.JumpRangeLY > 0 && q.JumpRangeLY < MinJumpRangeLY {
+		return DistanceQuery{}, invalid("JumpRangeLY", ProblemBelowMin, floatText(q.JumpRangeLY))
+	}
+	return n, nil
+}
+
 // normalizeMaterials returns a normalised copy of fs, nil for none. Its
 // errors name the fields Materials, Materials.Name and Materials.MinPercent.
 func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {
@@ -386,7 +425,7 @@ func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {
 			return nil, err
 		}
 		if f.MinPercent > MaxMaterialPercent {
-			return nil, invalid("Materials.MinPercent", ProblemAboveMax, strconv.FormatFloat(f.MinPercent, 'g', -1, 64))
+			return nil, invalid("Materials.MinPercent", ProblemAboveMax, floatText(f.MinPercent))
 		}
 		out = append(out, m)
 	}
@@ -484,11 +523,16 @@ func invalid(field string, p Problem, value string) *InvalidQueryError {
 func checkRange(field string, v float64) error {
 	switch {
 	case math.IsNaN(v) || math.IsInf(v, 0):
-		return invalid(field, ProblemNotFinite, strconv.FormatFloat(v, 'g', -1, 64))
+		return invalid(field, ProblemNotFinite, floatText(v))
 	case v < 0:
-		return invalid(field, ProblemNegative, strconv.FormatFloat(v, 'g', -1, 64))
+		return invalid(field, ProblemNegative, floatText(v))
 	}
 	return nil
+}
+
+// floatText is a number as an InvalidQueryError's Value holds it.
+func floatText(v float64) string {
+	return strconv.FormatFloat(v, 'g', -1, 64)
 }
 
 // uniqueInSet returns vs without repeats, in their first order, after

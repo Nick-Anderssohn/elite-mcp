@@ -30,14 +30,25 @@ func TestAllIsComplete(t *testing.T) {
 			t.Errorf("scenario id %s is used twice", s.ID)
 		}
 		seen[s.ID] = true
-		if _, ok := s.Args["reference_system"].(string); !ok {
-			t.Errorf("%s: the call names no reference_system", s.ID)
+		if !namesItsSystems(s.Args) {
+			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system", s.ID)
 		}
 		// The arguments go to a client as JSON.
 		if _, err := json.Marshal(s.Args); err != nil {
 			t.Errorf("%s: the arguments do not encode: %v", s.ID, err)
 		}
 	}
+}
+
+// namesItsSystems reports whether a call names the systems it needs: a
+// search its reference system, a distance both of its ends. Each is a
+// non-empty string.
+func namesItsSystems(args map[string]any) bool {
+	named := func(key string) bool {
+		v, ok := args[key].(string)
+		return ok && v != ""
+	}
+	return named("reference_system") || (named("from_system") && named("to_system"))
 }
 
 // TestEveryScenarioHasASet checks that each scenario's recorded set is a
@@ -154,6 +165,15 @@ func TestChecks(t *testing.T) {
 	t2 := map[string]any{"name": "A", "kind": "white_dwarf", "subtype": "White Dwarf (DA) Star", "main_star": true, "scoopable": false, "distance_ly": 100.0}
 	t3 := map[string]any{"name": "A", "kind": "m", "subtype": "M (Red dwarf) Star", "main_star": true, "scoopable": true, "distance_ly": 15.0}
 
+	s4 := map[string]any{"name": "A", "system": "Sol", "distance_ly": 0.0, "services": []any{"dock", "shipyard"}}
+	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
+	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
+	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
+
+	// A distance is one answer, not a list of rows.
+	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
+	d2 := map[string]any{"from_system": "Sol", "to_system": "Achenar", "distance_ly": 139.45, "data_source": "Spansh"}
+
 	cases := []struct {
 		id     string
 		name   string
@@ -186,6 +206,24 @@ func TestChecks(t *testing.T) {
 		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
 		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},
 		{"S3", "out_of_order", result(s3, row(s3, map[string]any{"distance_ly": 2.0})), false},
+
+		// Every row is in Sol, so any order is right.
+		{"S4", "right", result(s4, row(s4, map[string]any{"name": "B", "services": []any{"shipyard", "outfitting"}})), true},
+		{"S4", "empty", result(), true},
+		{"S4", "other_system", result(row(s4, map[string]any{"system": "Alpha Centauri"})), false},
+		{"S4", "no_system", result(row(s4, map[string]any{"system": nil})), false},
+		{"S4", "not_in_the_system", result(row(s4, map[string]any{"distance_ly": 0.01})), false},
+		{"S4", "no_distance", result(row(s4, map[string]any{"distance_ly": nil})), false},
+		{"S4", "no_shipyard", result(row(s4, map[string]any{"services": []any{"dock", "outfitting"}})), false},
+		{"S4", "no_services_list", result(row(s4, map[string]any{"services": nil})), false},
+
+		{"S5", "right", result(s5), true},
+		{"S5", "empty", result(), true},
+		{"S5", "other_name", result(row(s5, map[string]any{"name": "Example Base"})), false},
+		{"S5", "other_capitals", result(row(s5, map[string]any{"name": "jameson memorial"})), false},
+		{"S5", "no_name", result(row(s5, map[string]any{"name": nil})), false},
+		{"S5", "other_system", result(row(s5, map[string]any{"system": "Sol"})), false},
+		{"S5", "no_system", result(row(s5, map[string]any{"system": nil})), false},
 
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
@@ -270,6 +308,23 @@ func TestChecks(t *testing.T) {
 		{"B3", "no_painite_count", bodies(row(b3, map[string]any{"rings": []any{ring(hotspot("Painite", 0.0))}})), false},
 		{"B3", "out_of_order", bodies(row(b3, map[string]any{"distance_ly": 7.0}), b3), false},
 
+		// Each of the three strengths is right.
+		{"B4", "right", bodies(
+			row(b4, map[string]any{"distance_ly": 0.0}),
+			row(b4, map[string]any{"volcanism": "Water Geysers"}),
+			row(b4, map[string]any{"volcanism": "Minor Water Geysers", "distance_ly": 99.99}),
+		), true},
+		{"B4", "empty", bodies(), true},
+		{"B4", "not_landable", bodies(row(b4, map[string]any{"landable": false})), false},
+		{"B4", "too_far", bodies(row(b4, map[string]any{"distance_ly": 100.01})), false},
+		{"B4", "thin_atmosphere", bodies(row(b4, map[string]any{"atmosphere": "Thin Ammonia"})), false},
+		{"B4", "no_atmosphere_shown", bodies(row(b4, map[string]any{"atmosphere": nil})), false},
+		{"B4", "other_volcanism", bodies(row(b4, map[string]any{"volcanism": "Major Silicate Vapour Geysers"})), false},
+		{"B4", "no_volcanism_recorded", bodies(row(b4, map[string]any{"volcanism": nil})), false},
+		{"B4", "no_volcanism", bodies(row(b4, map[string]any{"volcanism": "No volcanism"})), false},
+		{"B4", "volcanism_not_a_string", bodies(row(b4, map[string]any{"volcanism": []any{"Water Geysers"}})), false},
+		{"B4", "out_of_order", bodies(row(b4, map[string]any{"distance_ly": 7.0}), b4), false},
+
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
 		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
@@ -303,6 +358,14 @@ func TestChecks(t *testing.T) {
 		{"Y3", "too_far", systems(row(y3, map[string]any{"distance_ly": 40.01})), false},
 		{"Y3", "no_distance", systems(row(y3, map[string]any{"distance_ly": nil})), false},
 
+		{"Y4", "right", systems(y4), true},
+		{"Y4", "empty", systems(), true},
+		{"Y4", "other_system", systems(y4, row(y4, map[string]any{"name": "Mintaka", "distance_ly": 0.0})), false},
+		{"Y4", "no_name", systems(row(y4, map[string]any{"name": nil})), false},
+		{"Y4", "not_the_system", systems(row(y4, map[string]any{"distance_ly": 0.01})), false},
+		{"Y4", "no_distance", systems(row(y4, map[string]any{"distance_ly": nil})), false},
+		{"Y4", "rows_under_stations", result(y4), false},
+
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},
 		{"T1", "no_stars_list", map[string]any{}, false},
@@ -328,6 +391,32 @@ func TestChecks(t *testing.T) {
 		{"T3", "no_scoopable", stars(row(t3, map[string]any{"kind": nil, "scoopable": nil})), false},
 		{"T3", "not_the_main_star", stars(row(t3, map[string]any{"main_star": false})), false},
 		{"T3", "too_far", stars(row(t3, map[string]any{"distance_ly": 15.01})), false},
+
+		{"D1", "right", d1, true},
+		// Shown unrounded, as the tool does where rounding would change the count.
+		{"D1", "unrounded", row(d1, map[string]any{"distance_ly": 22000.474}), true},
+		{"D1", "within_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.465}), true},
+		{"D1", "beyond_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.49}), false},
+		{"D1", "short_by_more_than_the_tolerance", row(d1, map[string]any{"distance_ly": 22000.45}), false},
+		{"D1", "no_distance", row(d1, map[string]any{"distance_ly": nil}), false},
+		{"D1", "distance_as_text", row(d1, map[string]any{"distance_ly": "22000.47"}), false},
+		{"D1", "one_jump_more", row(d1, map[string]any{"min_jumps": 368.0}), false},
+		{"D1", "one_jump_less", row(d1, map[string]any{"min_jumps": 366.0}), false},
+		{"D1", "no_min_jumps", row(d1, map[string]any{"min_jumps": nil}), false},
+		{"D1", "ends_swapped", row(d1, map[string]any{"from_system": "Colonia", "to_system": "Sol"}), false},
+		{"D1", "other_capitals", row(d1, map[string]any{"to_system": "colonia"}), false},
+		{"D1", "no_from_system", row(d1, map[string]any{"from_system": nil}), false},
+		{"D1", "no_to_system", row(d1, map[string]any{"to_system": nil}), false},
+
+		{"D2", "right", d2, true},
+		{"D2", "unrounded", row(d2, map[string]any{"distance_ly": 139.4498}), true},
+		{"D2", "too_far", row(d2, map[string]any{"distance_ly": 139.47}), false},
+		{"D2", "too_near", row(d2, map[string]any{"distance_ly": 139.43}), false},
+		{"D2", "no_distance", row(d2, map[string]any{"distance_ly": nil}), false},
+		{"D2", "has_min_jumps", row(d2, map[string]any{"min_jumps": 3.0}), false},
+		{"D2", "has_zero_min_jumps", row(d2, map[string]any{"min_jumps": 0.0}), false},
+		{"D2", "other_system", row(d2, map[string]any{"to_system": "Achuar"}), false},
+		{"D2", "no_from_system", row(d2, map[string]any{"from_system": nil}), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

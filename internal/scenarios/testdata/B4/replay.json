@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T11:22:29Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:22 UTC on 2026-12-05, by sending the body search the program builds for scenario B4, then trimmed by hand: the body search keeps all ten rows of its first page, of 5,091, and each row keeps only the fields the adapter reads plus a few it does not (id, body_id, system_id64, signal_count, signals_updated_at); the rest, including the stations and landmarks a row embeds, is removed. Body names are the game's own: moons of Sol and catalogue names; no body name in these rows was chosen by a player. requests/bodies.json is the body the program sends. A body search has no freshness window, so nothing reads its times against the clock. recorded_at is when the body search was answered. responses/volcanism_type.json and atmosphere.json are copies of the whole bodies value lists recorded at 11:02 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/body_field_values, the same as the lists fetched for this set; responses/system_lookup.json is a copy of scenario S1's system lookup for Sol. None of them changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/volcanism_type",
+      "answers": [{"file": "responses/volcanism_type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/atmosphere",
+      "answers": [{"file": "responses/atmosphere.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [{"file": "responses/bodies.json"}]
+    }
+  ]
+}

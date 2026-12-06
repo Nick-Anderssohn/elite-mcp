@@ -31,6 +31,20 @@ func tolerance(limit float64) float64 {
 	return max(absTolerance, relTolerance*math.Abs(limit))
 }
 
+// verifyInReference returns why a row breaks a query kept inside the
+// reference system, or "" when it does not. This is the one place that says
+// what "in the reference system" means for every kind of search: the system
+// the source names for the row is the query's reference system, whose
+// canonical name reference is, exactly. When only is false, any system will
+// do. systemName is a station's, body's or star's SystemName, or a system
+// row's own Name.
+func verifyInReference(only bool, reference, systemName string) string {
+	if only && systemName != reference {
+		return fmt.Sprintf("is in the system %q, and only the reference system %q was asked for", systemName, reference)
+	}
+	return ""
+}
+
 // verifyDistanceOrder reports whether rows are in order of distance, nearest
 // first.
 func verifyDistanceOrder[T any](rows []T, distance func(T) float64) error {
@@ -61,6 +75,9 @@ func VerifyBodies(q BodyQuery, p BodyPage) error {
 
 // verifyBody returns why b does not satisfy q, or "" when it does.
 func verifyBody(q BodyQuery, b Body) string {
+	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, b.SystemName); why != "" {
+		return why
+	}
 	if q.MaxDistanceLY > 0 && !atMost(b.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", b.DistanceLY, q.MaxDistanceLY)
 	}
@@ -113,6 +130,15 @@ func verifyBody(q BodyQuery, b Body) string {
 	if q.MaxArrivalLS > 0 && !atMost(b.ArrivalLS, q.MaxArrivalLS) {
 		return fmt.Sprintf("arrival distance %g ls is beyond the limit of %g ls", b.ArrivalLS, q.MaxArrivalLS)
 	}
+	if len(q.Volcanism) > 0 && !slices.Contains(q.Volcanism, b.Volcanism) {
+		if b.Volcanism == "" {
+			return fmt.Sprintf("has no volcanism recorded, and one of %q was asked for", q.Volcanism)
+		}
+		return fmt.Sprintf("volcanism %q is not one of %q", b.Volcanism, q.Volcanism)
+	}
+	if len(q.Atmospheres) > 0 && !slices.Contains(q.Atmospheres, b.Atmosphere) {
+		return fmt.Sprintf("atmosphere %q is not one of %q", b.Atmosphere, q.Atmospheres)
+	}
 	return ""
 }
 
@@ -136,6 +162,9 @@ func VerifySystems(q SystemQuery, p SystemPage) error {
 
 // verifySystem returns why s does not satisfy q, or "" when it does.
 func verifySystem(q SystemQuery, s SystemInfo) string {
+	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, s.Name); why != "" {
+		return why
+	}
 	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
 	}
@@ -181,6 +210,9 @@ func VerifyStars(q StarQuery, p StarPage) error {
 
 // verifyStar returns why s does not satisfy q, or "" when it does.
 func verifyStar(q StarQuery, s Star) string {
+	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, s.SystemName); why != "" {
+		return why
+	}
 	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
 	}
@@ -197,8 +229,9 @@ func verifyStar(q StarQuery, s Star) string {
 }
 
 // VerifyStations reports whether every row satisfies the query and the rows
-// are in the requested order. q must be normalised, and a query with a market
-// part, ships or modules must carry its freshness window. A breach is a
+// are in the requested order. q must be normalised, with its open names and
+// its station name in the source's spelling, and a query with a market part,
+// ships or modules must carry its freshness window. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
 // the source ignored part of the request.
 func VerifyStations(q StationQuery, p StationPage) error {
@@ -224,6 +257,12 @@ func breach(format string, args ...any) error {
 
 // verifyStation returns why s does not satisfy q, or "" when it does.
 func verifyStation(q StationQuery, s Station) string {
+	if q.StationName != "" && s.Name != q.StationName {
+		return fmt.Sprintf("is named %q, and the station %q was asked for", s.Name, q.StationName)
+	}
+	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, s.SystemName); why != "" {
+		return why
+	}
 	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
 	}

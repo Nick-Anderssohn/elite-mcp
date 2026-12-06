@@ -1,0 +1,33 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "is_landable": {
+      "value": true
+    },
+    "volcanism_type": {
+      "value": [
+        "Major Water Geysers",
+        "Water Geysers",
+        "Minor Water Geysers"
+      ]
+    },
+    "atmosphere": {
+      "value": [
+        "No atmosphere"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

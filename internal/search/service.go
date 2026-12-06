@@ -15,8 +15,13 @@ type Source interface {
 	// FindSystems returns systems whose names are like name, best first. The
 	// lookup may be fuzzy: an exact match is not promised.
 	FindSystems(ctx context.Context, name string) ([]System, error)
+	// FindStationNames returns the names of stations like name, best first.
+	// The lookup may be fuzzy and may give one name twice: an exact match is
+	// not promised. It returns no names, and no error, when it finds none.
+	FindStationNames(ctx context.Context, name string) ([]string, error)
 	// Stations runs a normalised query whose ReferenceSystem is the canonical
-	// name and whose open names are the source's own spellings. A query with
+	// name, whose open names are the source's own spellings, and whose
+	// StationName, when set, is a name FindStationNames returned. A query with
 	// a market part, ships or modules carries its freshness window. It
 	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
 	// Page, Limit and Market. A row holds only the offers that answer the
@@ -68,23 +73,26 @@ func NewService(src Source, now func() time.Time) *Service {
 
 // Stations runs a station search: it normalises q, resolves the reference
 // system to its canonical name, resolves every open name to the source's own
-// spelling, sets the freshness window from the clock when q has a market
-// part, ships or modules, runs the search through the source, verifies the
-// result, and trims each row's ship and module offers (see trimOffers). Rows
-// reach the caller only when they pass verification; on any error the page
-// is empty.
+// spelling, then the station name (see resolveStationName), sets the
+// freshness window from the clock when q has a market part, ships or
+// modules, runs the search through the source, verifies the result, and
+// trims each row's ship and module offers (see trimOffers). Rows reach the
+// caller only when they pass verification; on any error the page is empty.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
 		return StationPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return StationPage{}, err
 	}
 	n.ReferenceSystem = ref.Name
 
 	if err := s.resolveOpenNames(ctx, &n); err != nil {
+		return StationPage{}, err
+	}
+	if n.StationName, err = s.resolveStationName(ctx, n.StationName); err != nil {
 		return StationPage{}, err
 	}
 	// The window is the service's alone: one a query brought with it, from
@@ -123,7 +131,7 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	if err != nil {
 		return BodyPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return BodyPage{}, err
 	}
@@ -157,7 +165,7 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err != nil {
 		return SystemPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return SystemPage{}, err
 	}
@@ -190,7 +198,7 @@ func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
 	if err != nil {
 		return StarPage{}, err
 	}
-	ref, err := s.resolveSystem(ctx, n.ReferenceSystem)
+	ref, err := s.resolveSystem(ctx, "ReferenceSystem", n.ReferenceSystem)
 	if err != nil {
 		return StarPage{}, err
 	}
@@ -205,6 +213,34 @@ func (s *Service) Stars(ctx context.Context, q StarQuery) (StarPage, error) {
 		return StarPage{}, err
 	}
 	return p, nil
+}
+
+// Distance works out how far apart two systems are: it normalises q, resolves
+// From, then To, each as a search resolves its reference system, and returns
+// both systems, the straight-line distance between them and, when q gives a
+// jump range, the least number of jumps (see MinJumps). An invalid query makes
+// no lookup. The same system named twice is not an error: the distance and
+// the jump count are 0. An unknown name's *UnknownSystemError names the field
+// From or To.
+func (s *Service) Distance(ctx context.Context, q DistanceQuery) (SystemDistance, error) {
+	n, err := q.Normalize()
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	from, err := s.resolveSystem(ctx, "From", n.From)
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	to, err := s.resolveSystem(ctx, "To", n.To)
+	if err != nil {
+		return SystemDistance{}, err
+	}
+	ly := from.DistanceTo(to)
+	return SystemDistance{
+		From: from, To: to, LY: ly,
+		JumpRangeLY: n.JumpRangeLY,
+		MinJumps:    MinJumps(ly, n.JumpRangeLY),
+	}, nil
 }
 
 // resolveSystemNames replaces every open name in n, a normalised system
@@ -311,11 +347,11 @@ func preferring[T any](preferred func(T) bool) func(a, b T) int {
 }
 
 // resolveBodyNames replaces every open name in n, a normalised body query,
-// with the source's own spelling: each material, each hotspot mineral and
-// each subtype, in that order, fetching each list only when n uses it.
-// Normalize gave n its own slices, so writing into them changes nothing of
-// the caller's. Two names that resolve to one are then asked for once,
-// keeping the larger minimum.
+// with the source's own spelling: each material, each hotspot mineral, each
+// subtype, each volcanism and each atmosphere, in that order, fetching each
+// list only when n uses it. Normalize gave n its own slices, so writing into
+// them changes nothing of the caller's. Two names that resolve to one are
+// then asked for once, keeping the larger minimum.
 func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 	if len(n.Materials) > 0 {
 		given := make([]string, len(n.Materials))
@@ -346,7 +382,13 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		n.Hotspots = mergeHotspots(n.Hotspots)
 	}
 	var err error
-	n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes)
+	if n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes); err != nil {
+		return err
+	}
+	if n.Volcanism, err = s.resolveDistinct(ctx, VocabVolcanism, n.Volcanism); err != nil {
+		return err
+	}
+	n.Atmospheres, err = s.resolveDistinct(ctx, VocabAtmosphere, n.Atmospheres)
 	return err
 }
 
@@ -614,10 +656,45 @@ func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given [
 	return out, nil
 }
 
+// resolveStationName returns the source's own spelling of the station name
+// given, or "" when given is empty, which asks for no lookup. The source's
+// search matches a name exactly, capitals included, so a name the lookup does
+// not offer is never searched for as written. The lookup is fuzzy, so its
+// first name is never taken on trust: Match picks among its names, ignoring
+// case, spaces and punctuation, and prefers the name exactly as given, so a
+// name written exactly is searched for as written even when the lookup lists
+// a station of the same name in other capitals first. When none matches, the error is an
+// *UnknownNameError for VocabStation whose suggestions are the lookup's own
+// names, which it has already ranked, each once, at most MaxSuggestions.
+func (s *Service) resolveStationName(ctx context.Context, given string) (string, error) {
+	if given == "" {
+		return "", nil
+	}
+	found, err := s.src.FindStationNames(ctx, given)
+	if err != nil {
+		return "", err
+	}
+	if match, ok, _ := Match(given, found); ok {
+		return match, nil
+	}
+	var suggestions []string
+	for _, name := range found {
+		if len(suggestions) == MaxSuggestions {
+			break
+		}
+		if !slices.Contains(suggestions, name) {
+			suggestions = append(suggestions, name)
+		}
+	}
+	return "", &UnknownNameError{Vocabulary: VocabStation, Name: given, Suggestions: suggestions}
+}
+
 // resolveSystem returns the system named exactly name, ignoring case and
 // surrounding spaces. The source's lookup is fuzzy and returns a near match
-// for a misspelt name, so its first result is never taken on trust.
-func (s *Service) resolveSystem(ctx context.Context, name string) (System, error) {
+// for a misspelt name, so its first result is never taken on trust. field is
+// the query field name came from, by its Go name; an *UnknownSystemError
+// names it, so the caller can say which argument it is about.
+func (s *Service) resolveSystem(ctx context.Context, field, name string) (System, error) {
 	found, err := s.src.FindSystems(ctx, name)
 	if err != nil {
 		return System{}, err
@@ -632,5 +709,5 @@ func (s *Service) resolveSystem(ctx context.Context, name string) (System, error
 	for i, sys := range found {
 		names[i] = sys.Name
 	}
-	return System{}, &UnknownSystemError{Name: name, Candidates: names}
+	return System{}, &UnknownSystemError{Field: field, Name: name, Candidates: names}
 }

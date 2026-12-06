@@ -62,10 +62,15 @@ func TestLiveScenarios(t *testing.T) {
 	}
 }
 
-// askLive makes sc's call, logs how long it took, and checks the answer.
+// askLive makes sc's call, logs how long it took, and checks the answer. An
+// answer without rows, such as a distance, is logged whole: it is one figure.
 func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scenarios.Scenario) {
 	t.Helper()
 	got, took := callScenario(t, proc, cs, sc)
-	t.Logf("%s for %s answered in %v with %d rows of %v", sc.Tool, sc.ID, took, len(sc.Rows(got)), got["total"])
+	if sc.HasRows() {
+		t.Logf("%s for %s answered in %v with %d rows of %v", sc.Tool, sc.ID, took, len(sc.Rows(got)), got["total"])
+	} else {
+		t.Logf("%s for %s answered in %v: %v", sc.Tool, sc.ID, took, got)
+	}
 	checkAnswer(t, sc, got)
 }

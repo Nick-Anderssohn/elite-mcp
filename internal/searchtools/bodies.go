@@ -20,18 +20,25 @@ const findBodiesName = "find_bodies"
 // limits it states come from package search.
 var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near a reference system, nearest first: " +
 	"landable bodies with a raw material at a given share of the surface, bodies with biological, geological or other surface signals, " +
-	"bodies whose rings have hotspots of a mineral such as Painite, bodies with rings of a given type, and bodies of a given kind such as an Earth-like world. " +
+	"bodies whose rings have hotspots of a mineral such as Painite, bodies with rings of a given type, bodies of a given kind such as an Earth-like world, " +
+	"and bodies with a given volcanism or atmosphere. " +
 	"Only bodies that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching body yet. " +
 	"Only bodies that can be landed on have material shares, so a search by material finds only landable bodies. " +
 	"Stars are bodies too, and are in the results unless a filter leaves them out: giving landable, true or false, a gravity limit, any material or any surface signal leaves stars out. " +
+	"Asking for any volcanism, No volcanism included, leaves stars out as well, and so does asking for atmospheres, unless No atmosphere is among them, because that is every star's atmosphere. " +
 	"A row's type is Planet or Star, and a moon is a Planet. " +
 	"To find stars by kind, or a system's main star, use find_stars; ring and hotspot searches here include stars, such as brown dwarfs with rings. " +
 	fmt.Sprintf("Give at most %d materials, each with the least share in percent, and at most %d ring hotspot minerals; ", search.MaxMaterials, search.MaxHotspots) +
 	"with several materials, signals or minerals, each row is a body that has every one of them. " +
 	"Hotspots belong to a body's rings, and a hotspot's min_count must be met in one ring: hotspots in two rings are not added together. " +
-	"Material, mineral and subtype names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
-	"A row lists only the materials asked for, and its surface signals. " +
+	"A kind of volcanism can come in up to three strengths, each a name of its own, such as Minor Water Geysers, Water Geysers and Major Water Geysers, so name each strength wanted; No volcanism is a value too. " +
+	"About half of all bodies have no volcanism recorded, and a volcanism search never finds them. " +
+	"An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; " +
+	"a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. " +
+	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"A row lists only the materials asked for, and its surface signals, volcanism and atmosphere. " +
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
+	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
 	"A reference system must be named, because the server does not know where the player is; " +
 	"if the user has not named one, ask for it. " +
@@ -50,6 +57,8 @@ type findBodiesInput struct {
 	RingTypes    []search.RingType `json:"ring_types,omitempty" jsonschema:"Types of ring; the body must have a ring of one of them."`
 	MaxGravityG  float64           `json:"max_gravity_g,omitempty" jsonschema:"Greatest surface gravity, in g. No limit when absent."`
 	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the body from the arrival star, in light seconds. No limit when absent."`
+	Volcanism    []string          `json:"volcanism,omitempty" jsonschema:"Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Major Water Geysers or No volcanism."`
+	Atmospheres  []string          `json:"atmospheres,omitempty" jsonschema:"Kinds of atmosphere; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example No atmosphere or Thin Ammonia."`
 	pageArgs
 }
 
@@ -104,6 +113,8 @@ type bodyRow struct {
 	ArrivalLS    int64       `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
 	Landable     bool        `json:"landable" jsonschema:"True when the body can be landed on."`
 	GravityG     *float64    `json:"gravity_g,omitempty" jsonschema:"Surface gravity in g. Absent when Spansh gives none."`
+	Volcanism    string      `json:"volcanism,omitempty" jsonschema:"Spansh's name for the body's volcanism, for example Minor Water Geysers or No volcanism. Absent when Spansh has none recorded."`
+	Atmosphere   string      `json:"atmosphere,omitempty" jsonschema:"Spansh's name for the body's atmosphere, for example Thin Ammonia or No atmosphere. Absent when Spansh gives none."`
 	Materials    []shareOut  `json:"materials,omitempty" jsonschema:"The body's share of each material asked for, in alphabetical order. Absent when no material was asked for."`
 	Signals      []signalOut `json:"signals,omitempty" jsonschema:"The body's surface signals of each kind. Absent when it has none."`
 	Rings        []ringOut   `json:"rings,omitempty" jsonschema:"The body's rings that answer the search, each with only the hotspots of the minerals asked for. Absent when neither ring types nor hotspots were asked for."`
@@ -156,6 +167,8 @@ var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"RingTypes":            "ring_types",
 	"MaxGravityG":          "max_gravity_g",
 	"MaxArrivalLS":         "max_arrival_ls",
+	"Volcanism":            "volcanism",
+	"Atmospheres":          "atmospheres",
 })
 
 // The floors of find_bodies' own numeric properties, each a bound Normalize
@@ -203,14 +216,17 @@ func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time) error {
 // are passed on as the caller wrote them; the service resolves them.
 func bodyQuery(in findBodiesInput) search.BodyQuery {
 	q := search.BodyQuery{
-		ReferenceSystem: in.ReferenceSystem,
-		MaxDistanceLY:   in.MaxDistanceLY,
-		Subtypes:        slices.Clone(in.Subtypes),
-		RingTypes:       slices.Clone(in.RingTypes),
-		MaxGravityG:     in.MaxGravityG,
-		MaxArrivalLS:    in.MaxArrivalLS,
-		Limit:           in.Limit,
-		Page:            in.Page,
+		ReferenceSystem:     in.ReferenceSystem,
+		MaxDistanceLY:       in.MaxDistanceLY,
+		ReferenceSystemOnly: in.ReferenceSystemOnly,
+		Subtypes:            slices.Clone(in.Subtypes),
+		RingTypes:           slices.Clone(in.RingTypes),
+		MaxGravityG:         in.MaxGravityG,
+		MaxArrivalLS:        in.MaxArrivalLS,
+		Volcanism:           slices.Clone(in.Volcanism),
+		Atmospheres:         slices.Clone(in.Atmospheres),
+		Limit:               in.Limit,
+		Page:                in.Page,
 	}
 	if in.Landable != nil {
 		landable := *in.Landable
@@ -275,6 +291,8 @@ func bodyRowOf(b search.Body, materials, rings bool, minimums []float64, maxGrav
 		ArrivalLS:  int64(math.Round(b.ArrivalLS)),
 		Landable:   b.Landable,
 		GravityG:   gravityOut(b.GravityG, maxGravity),
+		Volcanism:  b.Volcanism,
+		Atmosphere: b.Atmosphere,
 		UpdatedAt:  timestamp(b.UpdatedAt),
 		AgeDays:    ageDays(b.UpdatedAt, now),
 	}
@@ -356,6 +374,12 @@ func widenBodies(in findBodiesInput) []string {
 	}
 	if narrows(in.RingTypes, search.AllRingTypes()) {
 		widen = append(widen, "allow more ring_types")
+	}
+	if len(in.Volcanism) > 0 {
+		widen = append(widen, "allow more kinds of volcanism or leave volcanism out, as many bodies have none recorded")
+	}
+	if len(in.Atmospheres) > 0 {
+		widen = append(widen, "allow more atmospheres")
 	}
 	if in.Landable != nil && len(in.Materials) == 0 {
 		// A body with material shares is landable, so with materials asked

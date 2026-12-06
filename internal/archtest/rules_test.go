@@ -6,6 +6,10 @@ const sdk = "github.com/modelcontextprotocol/go-sdk"
 // jsonschema is the module of the JSON-schema library the SDK uses.
 const jsonschema = "github.com/google/jsonschema-go"
 
+// xsys is the module of Go's system calls. journal asks Windows for the Saved
+// Games folder through it, in a file built for Windows only.
+const xsys = "golang.org/x/sys"
+
 // projectRules is the source of truth for what each package of this module
 // may import. Package keys and project imports are directories relative to
 // the module root. The standard library is always allowed, except net/http
@@ -47,6 +51,10 @@ var projectRules = rules{
 		"internal/searchtools": {
 			Project:    []string{"internal/search", "internal/toolkit"},
 			ThirdParty: []string{sdk},
+		},
+		"internal/journal": {
+			Project:    []string{"internal/commander"},
+			ThirdParty: []string{xsys},
 		},
 		"internal/scenarios":           {},
 		"internal/commander":           {},

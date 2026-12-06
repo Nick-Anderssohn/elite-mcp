@@ -71,6 +71,9 @@ var (
 	// engineersNeeds is a login alone: the game writes the list of the
 	// player's progress with the engineers at every login.
 	engineersNeeds = []Need{needLogin}
+	// ranksNeeds is a login alone: the game writes the ranks and their
+	// progress at every login.
+	ranksNeeds = []Need{needLogin}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

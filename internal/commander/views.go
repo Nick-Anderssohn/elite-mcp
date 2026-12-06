@@ -155,6 +155,10 @@ const (
 	// by the journal's name alone. Warning.Count says how many. commander
 	// never gives it: statetools, which looks a shown blueprint up, does.
 	WarnBlueprintNotInTable
+	// WarnRankNotInTable is ladders whose rank, as the journal gives it, is a
+	// number the rank names table does not hold: each is shown by its number
+	// alone. Warning.Count says how many.
+	WarnRankNotInTable
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -194,6 +198,8 @@ func (k WarningKind) String() string {
 		return "offer unsure"
 	case WarnBlueprintNotInTable:
 		return "blueprint not in table"
+	case WarnRankNotInTable:
+		return "rank not in table"
 	}
 	return "unknown warning kind"
 }
@@ -219,8 +225,9 @@ const (
 type Warning struct {
 	Kind WarningKind
 	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
-	// WarnMaterialNotInTable, WarnEngineerNotInTable and
-	// WarnEngineerStageUnknown.
+	// WarnMaterialNotInTable, WarnEngineerNotInTable,
+	// WarnEngineerStageUnknown, WarnBlueprintNotInTable and
+	// WarnRankNotInTable.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -383,6 +390,14 @@ type EngineeringInputsView struct {
 	Loadout   Loadout
 	Materials Materials
 	Engineers Engineers
+}
+
+// RanksView answers the player's pilot ranks, and how far they are toward
+// the next rank of each ladder. Its Meta carries a WarnRankNotInTable when a
+// rank shown is a number the rank names table does not hold.
+type RanksView struct {
+	Meta
+	Ranks Ranks
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

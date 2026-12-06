@@ -148,6 +148,22 @@ func (t *Tracker) Engineers(ctx context.Context) (EngineersView, error) {
 	})
 }
 
+// Ranks answers the player's pilot ranks: the game's last lists of the
+// ranks and of the progress toward the next, with every promotion since. It
+// needs a login, because the game writes both lists at every login, and
+// reads no side file. Its Meta warns of a rank the rank names table lacks.
+func (t *Tracker) Ranks(ctx context.Context) (RanksView, error) {
+	return ask(ctx, t, question[RanksView]{
+		needs: ranksNeeds,
+		take: func(r reading) RanksView {
+			ranks := r.state.Ranks()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, rankWarnings(ranks)...)
+			return RanksView{Meta: meta, Ranks: ranks}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

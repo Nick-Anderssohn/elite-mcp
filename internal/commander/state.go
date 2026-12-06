@@ -51,6 +51,8 @@ import (
 //     the ship's hold, never the SRV's; the rules are those of cargo.go.
 //   - The progress with the engineers is the game's last list, with every
 //     single line since merged into it; the rules are those of engineers.go.
+//   - The pilot ranks are the game's last lists, with every promotion since
+//     applied; the rules are those of ranks.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -158,6 +160,11 @@ type commanderState struct {
 	// engineers, with every single line merged since; the rules are those of
 	// engineers.go.
 	engineers heldEngineers
+
+	// ranks are the game's last lists of the commander's pilot ranks and
+	// their progress, with every promotion since; the rules are those of
+	// ranks.go.
+	ranks heldRanks
 }
 
 // shipState is the ship flown.
@@ -325,6 +332,12 @@ func (s *State) Apply(e Event) {
 		c.engineers.list(e)
 	case EngineerUpdated:
 		c.engineers.update(e)
+	case RanksListed:
+		c.ranks.list(e)
+	case RankProgressListed:
+		c.ranks.progress(e)
+	case Promoted:
+		c.ranks.promote(e)
 	default:
 		c.moduleEvent(e)
 	}

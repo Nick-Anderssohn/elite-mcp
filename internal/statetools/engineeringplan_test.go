@@ -535,6 +535,68 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		}
 	})
 
+	t.Run("another_blueprint_replaced", func(t *testing.T) {
+		v := planInputsView()
+		v.Loadout.Modules[1].Engineering = engineered("FSD_FastBoot", 4, 0.5)
+		_, got := planAnswer(t, v, ep1Entry())
+		e := rowsOf(t, got, "entries")[0]
+		if !noteWith(e, "blueprint in place, "+mustBlueprint(t, fsd, "FSD_FastBoot").Name+", is replaced", "starts from grade 1", "clears the experimental effect") {
+			t.Errorf("notes = %v, want one that names the blueprint replaced", e["notes"])
+		}
+		sameJSON(t, "starts_at", e["starts_at"], map[string]any{"grade": 1, "progress_percent": 0, "from": "nothing"})
+		if n := len(rowsOf(t, e, "grades")); n != 5 {
+			t.Errorf("%d grades, want 5", n)
+		}
+	})
+
+	t.Run("blueprint_of_another_kind_replaced", func(t *testing.T) {
+		v := planInputsView()
+		v.Loadout.Modules[1].Engineering = engineered("Engine_Dirty", 2, 0.5)
+		_, got := planAnswer(t, v, ep1Entry())
+		e := rowsOf(t, got, "entries")[0]
+		if !noteWith(e, "blueprint in place, "+mustBlueprint(t, mustGroup(t, "thrusters"), "Dirty Drive Tuning").Name+", is replaced", "starts from grade 1") {
+			t.Errorf("notes = %v, want one that names the blueprint replaced, by the table's name", e["notes"])
+		}
+	})
+
+	t.Run("blueprint_in_place_not_in_table", func(t *testing.T) {
+		v := planInputsView()
+		v.Loadout.Modules[1].Engineering = engineered("Made_Up_Blueprint", 3, 0.5)
+		_, got := planAnswer(t, v, ep1Entry())
+		e := rowsOf(t, got, "entries")[0]
+		if !noteWith(e, "blueprint in place, a blueprint the server's table does not know, is replaced", "starts from grade 1") {
+			t.Errorf("notes = %v, want one that says the table does not know the blueprint replaced", e["notes"])
+		}
+		if strings.Contains(fmt.Sprint(e["notes"]), "Made_Up_Blueprint") {
+			t.Errorf("notes = %v: the journal's name of the blueprint reaches the model", e["notes"])
+		}
+	})
+
+	t.Run("already_done", func(t *testing.T) {
+		v := planInputsView()
+		v.Loadout.Modules[1].Engineering = engineered("FSD_LongRange", 5, 1)
+		_, got := planAnswer(t, v, ep1Entry())
+		e := rowsOf(t, got, "entries")[0]
+		sameJSON(t, "grades", e["grades"], []any{})
+		if e["rolls"] != 1.0 {
+			t.Errorf("rolls = %v, want 1, the experimental effect's", e["rolls"])
+		}
+		if !noteWith(e, "already has this blueprint at grade 5", "takes no more rolls") {
+			t.Errorf("notes = %v, want one that says the blueprint is done", e["notes"])
+		}
+	})
+
+	t.Run("engineering_not_known", func(t *testing.T) {
+		v := planInputsView()
+		v.Loadout.Modules[1].Engineering.Known = commander.NotKnownSinceAChange
+		_, got := planAnswer(t, v, ep1Entry())
+		e := rowsOf(t, got, "entries")[0]
+		sameJSON(t, "starts_at", e["starts_at"], map[string]any{"grade": 1, "progress_percent": 0, "from": "nothing"})
+		if !noteWith(e, "has not yet written this module's engineering", "starts from nothing") {
+			t.Errorf("notes = %v, want one that says the engineering is not known", e["notes"])
+		}
+	})
+
 	t.Run("labels", func(t *testing.T) {
 		label := strings.Repeat("L", 40)
 		entries := ep2Entries()

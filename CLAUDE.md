@@ -81,6 +81,7 @@ What each package may import is decided by the table in `internal/archtest/rules
 - The Glob and Grep tools return paths with backslashes. Rewrite them with forward slashes before using them in a shell command.
 - To run a command in another folder, use `env -C <folder> <command>` or `git -C <folder> ...`. Do not rely on `cd` carrying over between commands.
 - A running `.exe` can block removal of its worktree. After starting the server in a test or a check, make sure the process has exited. `rm` and `go build -o` both succeed while the program is still running, so neither proves it has exited. This does: `tasklist //FI "IMAGENAME eq elite-mcp.exe"` prints `INFO: No tasks are running which match the specified criteria.`
+- The owner's own copy of the server is named `elite-mcp-stable.exe`. It is built from `main` into `%LOCALAPPDATA%\Programs\elite-mcp`, outside the repository and every worktree, and the Claude desktop app starts it. It may be running at any time, also during a run. Leave it alone: never stop it, and never build to its path unless the owner asks for a new copy. The checks for a leftover server look for `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, and it is neither.
 - Run `go build`, `go test` and fuzzing in the foreground with the Bash tool's timeout set to 600000 ms. They can take minutes here, and the default limit is two minutes. Never run them in the background.
 
 ## Engineering standards

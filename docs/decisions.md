@@ -737,6 +737,46 @@ The review of the ten cycle plans found that the live symbol checks could not be
 - **Who uses it.** The symbol checks and the table cross-checks, from cycle 13 on. A cross-check reads no journal: it prints the code of a row that is unknown or that differs from the outside source.
 - On the day of the decision every module code and star class in the build PC's journals was already in its table, so this is a precaution against a stop, not a known gap.
 
+## 2026-12-06 — The tuning cycle
+
+Milestone 2 was built in one run (`docs/status.md`). What follows was decided the same day, for the tuning cycle, cycle 21. Its plan is `plans/21-tuning.md`; the owner had it reviewed by an Opus agent at xhigh before reading it.
+
+**What a probe of the real journal folder found** (read-only; counts and game symbols only):
+
+- The game writes its power file, `ModulesInfo.json`, only when a modules panel is opened and a figure has changed, never at a login. At the start of 23 of 26 sessions the file was from an earlier session.
+- For such a file the merged code compared the file's modules with the loadout. Every real file lists four built-in slots that no loadout line lists, so the comparison called every real file stale. In about half of those sessions nothing had changed.
+- The answer also depended on what was asked before: after a question that reads further back, the same file was judged by time and was not stale.
+- The SRV has a modules panel too. 6 of 60 writes were made in the SRV, and after the player boarded the ship again the game rewrote the file in only 1 of 5 cases. The merged code takes such a file as the ship's.
+
+**The owner's decisions:**
+
+- **The power-draw check is an item of the tuning cycle, not a cycle of its own** ("Yes make it an item of the tuning cycle"). The server reads the journals back to the time the power file was written, so `draw_is_stale` is decided by what the journals show. The comparison of module lists goes.
+- **A power file written in another vessel is told by the ship's power plant,** without an in-game check of what such a file holds ("include the other fixes you mentioned"). A file that is not stale is used only when it lists the power plant the loadout holds. Otherwise the draw is not known, and the answer says how to get it. What an SRV's file really lists is to be looked at in the owner's check.
+- **Every state tool says how a value is refreshed, in one way** ("yes add it"). The owner asked whether tool descriptions and answers could tell the model, and so the player, what to do in the game to get fresh figures, as a pattern for all such cases. A warning that a part may be out of date ends with what the player can do, in the words `not_known` already uses for that part; one sentence says so in every state description and one in the server instructions.
+
+**Chosen by Claude in the plan, and confirmed by the owner with its approval:**
+
+- **The budget test changes for one tool.** `TestLargestAnswerFitsBudget` put every warning kind into every tool's largest answer, among them six that an `engineering_plan` answer can never carry, because that tool reads none of the game's side files. With the refresh pattern that answer came out 184 characters over the 45,000 allowed, and no shortening that keeps the facts brought it under; the plan's reviewer measured both. The largest `engineering_plan` answer now leaves those six out, as the test already leaves out the two kinds only the stored-ship and stored-module answers give, and a new test proves the view behind `engineering_plan` never carries them. The limit of 45,000 stays.
+- The refresh pattern adds no property to any answer. A new one did not fit: the largest `engineering_plan` answer is 44,983 of the 45,000 characters allowed, and it would have changed the stored answer of every state scenario.
+- A power file older than every journal the server can read is treated as stale, because a change cannot be ruled out.
+- A station name typed exactly as one spelling is still searched in every spelling that matches it. The decision of 2026-12-05 said "every spelling the lookup returns that matches the name typed"; the code before it searched an exact spelling alone.
+
+**The review.** One Opus agent at xhigh read the plan twice. The first round had seven findings, among them a hole in the new rule (a switch of ship at the first journal line that names the ship was not counted) and a live check that could fail while the owner plays. The second round, on the rewritten plan, had one blocker, the budget above, and five smaller points. Every finding was checked against the code and applied. The last edits were not read a third time.
+
+**The plan is approved (owner, 2026-12-06: "approved, but don't launch yet").** The approval covers the four choices above. The run is launched on the owner's word.
+
+The blind test of the tool descriptions and the owner's check have not been run. What they find is not in this cycle.
+
+## 2026-12-06 — The owner's own copy of the server
+
+The owner asked whether they could use the server while a development run works, and thought of separate ports. The server has none: it talks to the app that starts it over standard input and output, each app starts its own copy, and a copy keeps nothing on disk. What stood in the way was a rule of the plans: a Validation step fails on any process named `elite-mcp.exe`, whoever started it.
+
+- **The owner's copy has its own name and folder** ("go ahead and build it and add it to the claude desktop app"). It is `elite-mcp-stable.exe` in `%LOCALAPPDATA%\Programs\elite-mcp`, outside the repository and every worktree. The checks for a leftover server match `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, so they do not see it, and no plan changed.
+- **It is built from `main`.** Development happens on the feature branches. After a run the owner merges the standing pull request and the copy is built again from `main`; the owner restarts the app that uses it. Its version string is `main-` and the commit, in place of `dev`.
+- **A run leaves it alone.** `CLAUDE.md` says so, and so do the launch notes of a run.
+- The first copy was built on 2026-12-06 from `d397427`, the merge of pull request #18, which the owner had just merged. It passed the child-process tests and the live state check before it was added to the Claude desktop app's list of local servers.
+- Two copies each pace their own calls to Spansh. That was accepted.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

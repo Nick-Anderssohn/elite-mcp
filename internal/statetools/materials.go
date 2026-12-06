@@ -101,13 +101,11 @@ func materialsDef() toolkit.Def {
 
 func addMaterials(s *mcp.Server, t Tracker, e errorTexts) error {
 	return toolkit.Add(s, materialsDef(), func(ctx context.Context, in materialsInput) (materialsOutput, error) {
-		// The names are found in the table before the journals are read:
-		// a name that matches nothing needs no read.
-		named, err := namedMaterials(in.Names)
+		v, err := ask(ctx, e, t.Materials, func(v commander.MaterialsView) commander.Meta { return v.Meta })
 		if err != nil {
 			return materialsOutput{}, err
 		}
-		v, err := ask(ctx, e, t.Materials, func(v commander.MaterialsView) commander.Meta { return v.Meta })
+		named, err := namedSymbols(namedMaterials(in.Names), v.Materials)
 		if err != nil {
 			return materialsOutput{}, err
 		}
@@ -115,25 +113,60 @@ func addMaterials(s *mcp.Server, t Tracker, e errorTexts) error {
 	})
 }
 
-// namedMaterials returns the symbol of the material each name means, in the
-// order given, each once. A name that matches no material is the error the
-// model reads, with the closest names.
-func namedMaterials(names []string) ([]string, error) {
-	var symbols []string
+// namedMaterial is one name of names: the symbol of the material it means,
+// and whether the table knows that material. A name the table does not know
+// is kept as a symbol, in normal form, with the closest names the table
+// gives, until the player's materials show whether a row has that symbol.
+type namedMaterial struct {
+	name        string
+	symbol      string
+	inTable     bool
+	suggestions []string
+}
+
+// namedMaterials returns what each name means, in the order given, each
+// symbol once.
+func namedMaterials(names []string) []namedMaterial {
+	var out []namedMaterial
 	for _, name := range names {
-		m, ok, suggestions := gamedata.FindMaterial(name)
-		if !ok {
-			return nil, noSuchMaterialError(name, suggestions)
+		n := namedMaterial{name: name}
+		if m, ok, suggestions := gamedata.FindMaterial(name); ok {
+			n.symbol, n.inTable = m.Symbol, true
+		} else {
+			n.symbol, n.suggestions = gamedata.Normalize(name), suggestions
 		}
-		if !slices.Contains(symbols, m.Symbol) {
-			symbols = append(symbols, m.Symbol)
+		if !slices.ContainsFunc(out, func(o namedMaterial) bool { return o.symbol == n.symbol }) {
+			out = append(out, n)
 		}
+	}
+	return out
+}
+
+// namedSymbols returns the symbol of each named material, in order. A name
+// the table does not know is kept only when the player's materials have a row
+// of that symbol: a material the table does not know, which an answer shows by
+// its symbol alone. Any other is the error the model reads, with the closest
+// names.
+func namedSymbols(named []namedMaterial, m commander.Materials) ([]string, error) {
+	symbols := make([]string, 0, len(named))
+	for _, n := range named {
+		if !n.inTable && !hasRow(m, n.symbol) {
+			return nil, noSuchMaterialError(n.name, n.suggestions)
+		}
+		symbols = append(symbols, n.symbol)
 	}
 	return symbols, nil
 }
 
+// hasRow says whether the player's materials, when known, have a row of the
+// symbol sym, in normal form.
+func hasRow(m commander.Materials, sym string) bool {
+	return m.Known == commander.KnownYes &&
+		slices.ContainsFunc(m.Held, func(h commander.MaterialHolding) bool { return h.Symbol == sym })
+}
+
 // noSuchMaterialError is the text the model reads for a name that matches
-// no material.
+// no material of the table and no row of the player's materials.
 func noSuchMaterialError(name string, suggestions []string) error {
 	if len(suggestions) == 0 {
 		return toolkit.UserError(fmt.Sprintf("No material is named %q. "+

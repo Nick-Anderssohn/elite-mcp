@@ -226,8 +226,9 @@ func TestMaterialsBuildsOutput(t *testing.T) {
 	})
 }
 
-// TestMaterialsUnknownName checks that a name that matches no material gets
-// the closest names back, in an error result, before the journals are read.
+// TestMaterialsUnknownName checks that a name that matches no material of
+// the table and no row of the player's materials gets the closest names
+// back, in an error result.
 func TestMaterialsUnknownName(t *testing.T) {
 	fake := &fakeTracker{materials: materialsView()}
 	text := errorTextOf(t, fake, materials, map[string]any{"names": []string{"Arsenic", "Arsenik"}})
@@ -236,9 +237,6 @@ func TestMaterialsUnknownName(t *testing.T) {
 			t.Errorf("the error lacks %q: %s", want, text)
 		}
 	}
-	if fake.calls != 0 {
-		t.Errorf("the tracker was asked %d times, want none", fake.calls)
-	}
 
 	t.Run("nothing_close", func(t *testing.T) {
 		text := errorTextOf(t, &fakeTracker{materials: materialsView()}, materials, map[string]any{"names": []string{"qqqqqqqqqqqqqqqqqqqq"}})
@@ -246,6 +244,36 @@ func TestMaterialsUnknownName(t *testing.T) {
 			t.Errorf("the error = %q, want one that names it and says to call without names", text)
 		}
 	})
+
+	t.Run("materials_not_known", func(t *testing.T) {
+		// A symbol no table holds cannot be checked against rows that are
+		// not known.
+		v := materialsView()
+		v.Materials = commander.Materials{Known: commander.NotWrittenYet}
+		text := errorTextOf(t, &fakeTracker{materials: v}, materials, map[string]any{"names": []string{"madeupmaterial"}})
+		if !strings.Contains(text, `No material is named "madeupmaterial"`) {
+			t.Errorf("the error = %q, want one that names madeupmaterial", text)
+		}
+	})
+}
+
+// TestMaterialsNamesSymbolNotInTable checks that a material the table does
+// not know, which an answer shows by its symbol alone, can be named by that
+// symbol, in any of the journal's forms, beside a material the table knows.
+func TestMaterialsNamesSymbolNotInTable(t *testing.T) {
+	for _, name := range []string{"madeupmaterial", "MadeUpMaterial", "$madeupmaterial_name;"} {
+		t.Run(name, func(t *testing.T) {
+			_, got := answerTo(t, &fakeTracker{materials: materialsView()}, materials,
+				map[string]any{"names": []string{name, "Arsenic", "madeupmaterial"}})
+			rows := rowsOf(t, got, "materials")
+			if len(rows) != 2 || !reflect.DeepEqual(rows[0], map[string]any{"symbol": "madeupmaterial", "count": 9.0}) || rows[1]["symbol"] != "arsenic" {
+				t.Errorf("rows = %v, want madeupmaterial by its symbol and count alone, then arsenic", rows)
+			}
+			if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "1 material has a symbol") {
+				t.Errorf("warnings = %q, want the one of a material in no table", w)
+			}
+		})
+	}
 }
 
 // schemaOfMaterials checks the schema of materials: each limit, list and

@@ -160,6 +160,7 @@
       "code": "int_powerplant_size5_class2",
       "name": "Power Plant",
       "on": true,
+      "power_mw": 0,
       "priority": 1,
       "rating": "D",
       "slot": "PowerPlant",

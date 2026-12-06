@@ -71,8 +71,9 @@ type moduleArg struct {
 
 // findShipsAndModulesOutput is the tool's answer.
 type findShipsAndModulesOutput struct {
-	ReferenceSystem string            `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Stations        []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Stations []shipsModulesRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
 	pageInfo
 }
 
@@ -139,16 +140,29 @@ func findShipsAndModulesDef() toolkit.Def {
 	}
 }
 
-func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findShipsAndModulesDef(), func(ctx context.Context, in findShipsAndModulesInput) (findShipsAndModulesOutput, error) {
+		// Checked first: a call with nothing to search for reads nothing,
+		// not even the player's system.
 		if len(in.Ships) == 0 && len(in.Modules) == 0 {
 			return findShipsAndModulesOutput{}, toolkit.UserError(neitherShipsNorModules)
 		}
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findShipsAndModulesOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Stations(ctx, shipsModulesQuery(in))
 		if err != nil {
-			return findShipsAndModulesOutput{}, toolError(err, shipsModulesQueryFields)
+			return findShipsAndModulesOutput{}, from.toolError(err, shipsModulesQueryFields)
 		}
-		return shipsModulesOutput(in, p, now())
+		at := now()
+		out, err := shipsModulesOutput(in, p, at)
+		if err != nil {
+			return findShipsAndModulesOutput{}, from.toolError(err, shipsModulesQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

@@ -411,9 +411,10 @@ func TestErrorWording(t *testing.T) {
 	}{
 		{
 			name: "invalid_query",
-			// The SDK checks the schema first, so the one invalid query that
-			// reaches the domain is a blank system name.
-			args:      map[string]any{"reference_system": "   "},
+			// The SDK checks the schema first, and a blank system name now
+			// means the player's system, so no call of find_stations makes
+			// a query the domain refuses: the searcher reports one.
+			err:       &search.InvalidQueryError{Field: "ReferenceSystem", Problem: search.ProblemMissing, Value: "   "},
 			want:      `The argument reference_system has the value "   ", which is empty, and a value is required. Give it a value and call again.`,
 			wantLevel: "INFO",
 		},
@@ -549,8 +550,10 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		props := schema.Properties
 		zero := search.StationQuery{}
 
-		if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
-			t.Errorf("required = %v, want [reference_system]", schema.Required)
+		// reference_system is optional: left out, the search starts from
+		// the player's system.
+		if len(schema.Required) != 0 {
+			t.Errorf("required = %v, want none", schema.Required)
 		}
 		enums := map[string][]any{
 			"services":          anyStrings(search.AllStationServices()),
@@ -640,7 +643,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 
 func TestDescriptionRules(t *testing.T) {
 	t.Run("find_stations", func(t *testing.T) {
-		cs, _ := connect(t, &fakeSearcher{page: solPage()}, fixedNow)
+		cs, _ := connectWithPlayer(t, &fakeSearcher{page: solPage()}, fixedNow, atHome().system)
 		tool := listedTool(t, cs)
 		d := tool.Description
 
@@ -661,26 +664,28 @@ func TestDescriptionRules(t *testing.T) {
 		for _, want := range []string{
 			"fleet carriers", "settlements", "left out unless", // what is left out
 			"reported by players", "updated_at", "age_hours", // the data's age
-			"reference system must be named", // that a system must be named
+			"reference_system may be left out", "sent to spansh", // where a search starts
 		} {
 			if !strings.Contains(strings.ToLower(body), want) {
 				t.Errorf("description does not say %q", want)
 			}
 		}
 
-		// Two examples, one call per line, each accepted by the tool; what
+		// Three examples, one call per line, each accepted by the tool; what
 		// the second asks for is TestFindStationsDescriptionNamesAStation's.
+		// The first two name reference_system; the third names none, and
+		// starts from the player's system.
 		lines := strings.Split(examples, "\nExample: ")
-		if len(lines) != 2 {
-			t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
+		if len(lines) != 3 {
+			t.Fatalf("description has %d examples, want 3: %q", len(lines), examples)
 		}
 		for i, line := range lines {
 			var args map[string]any
 			if err := json.Unmarshal([]byte(line), &args); err != nil {
 				t.Fatalf("example %d is not a JSON object: %v: %q", i, err, line)
 			}
-			if _, ok := args["reference_system"]; !ok {
-				t.Errorf("example %d names no reference_system: %q", i, line)
+			if _, ok := args["reference_system"]; ok != (i < 2) {
+				t.Errorf("example %d names reference_system %t, want %t: %q", i, ok, i < 2, line)
 			}
 			mcptest.Answer(t, call(t, cs, args))
 		}
@@ -833,8 +838,8 @@ func TestFindStationsDescriptionNamesAStation(t *testing.T) {
 
 	_, examples, _ := strings.Cut(d, "\nExample: ")
 	lines := strings.Split(examples, "\nExample: ")
-	if len(lines) != 2 {
-		t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
+	if len(lines) != 3 {
+		t.Fatalf("description has %d examples, want 3: %q", len(lines), examples)
 	}
 	var args map[string]any
 	if err := json.Unmarshal([]byte(lines[1]), &args); err != nil {
@@ -850,10 +855,10 @@ func TestFindStationsDescriptionNamesAStation(t *testing.T) {
 
 func TestRegisterChecksItsArguments(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(nil, &fakeSearcher{}, nil); err == nil {
+	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil server")
 	}
-	if err := searchtools.Register(s, nil, nil); err == nil {
+	if err := searchtools.Register(s, nil, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil searcher")
 	}
 }
@@ -862,7 +867,7 @@ func TestNilClockIsTimeNow(t *testing.T) {
 	p := solPage()
 	p.Stations[0].UpdatedAt = time.Now().Add(-5*time.Hour - 30*time.Minute)
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil); err != nil {
+	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, journalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

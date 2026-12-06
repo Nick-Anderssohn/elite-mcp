@@ -587,8 +587,10 @@ func testShipsSchemaComesFromDomain(t *testing.T) {
 
 	// Neither list is required: the tool needs one of the two, which a
 	// schema cannot say.
-	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
-		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	// reference_system is optional: left out, the search starts from the
+	// player's system.
+	if len(schema.Required) != 0 {
+		t.Errorf("required = %v, want none", schema.Required)
 	}
 	ships := props["ships"]
 	if ships.MaxItems == nil || *ships.MaxItems != search.MaxShips {
@@ -698,7 +700,7 @@ func testShipsDescriptionRules(t *testing.T) {
 		"older than max_age_days is never shown",                             // the freshness rule
 		"fleet carriers are left out unless", "settlements are not searched", // what is left out
 		"reported by players", "shipyard_updated_at", "shipyard_age_days", "outfitting_updated_at", "outfitting_age_days",
-		"reference system must be named",
+		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)

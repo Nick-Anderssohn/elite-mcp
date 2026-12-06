@@ -258,9 +258,13 @@ func TestSystemDistanceErrorWording(t *testing.T) {
 		wantLevel string
 	}{
 		{
-			name:      "blank_from_system",
-			args:      map[string]any{"from_system": "  ", "to_system": "Achenar"},
-			want:      `The argument from_system has the value "  ", which is empty, and a value is required. Give it a value and call again.`,
+			// A blank from_system means the player's system, which this
+			// server, given no way to read it, cannot supply.
+			name: "blank_from_system",
+			args: map[string]any{"from_system": "  ", "to_system": "Achenar"},
+			want: `No from_system was named, and the server cannot supply the system the player is in: ` +
+				`this server was started with no way to read the player's position. ` +
+				`Ask the user which system to start from, and call again with it as from_system.`,
 			wantLevel: "INFO",
 		},
 		{
@@ -367,8 +371,10 @@ func testDistanceSchemaComesFromDomain(t *testing.T) {
 	schema := viewOf(t, listedToolNamed(t, cs, systemDistance).InputSchema)
 	props := schema.Properties
 
-	if !reflect.DeepEqual(schema.Required, []string{"from_system", "to_system"}) {
-		t.Errorf("required = %v, want [from_system to_system]", schema.Required)
+	// from_system is optional: left out, the distance is measured from the
+	// player's system.
+	if !reflect.DeepEqual(schema.Required, []string{"to_system"}) {
+		t.Errorf("required = %v, want [to_system]", schema.Required)
 	}
 	for _, name := range []string{"from_system", "to_system"} {
 		if p := props[name]; p.Type != "string" || p.Enum != nil || p.Default != nil {
@@ -401,13 +407,17 @@ func testDistanceSchemaComesFromDomain(t *testing.T) {
 // testDistanceDescriptionRules is TestDescriptionRules for system_distance.
 func testDistanceDescriptionRules(t *testing.T) {
 	fake := &fakeSearcher{distance: distanceOf(solSystem, coloniaSystem, 60)}
-	cs, _ := connect(t, fake, fixedNow)
+	player := atHome()
+	cs, _ := connectWithPlayer(t, fake, fixedNow, player.system)
 	d := listedToolNamed(t, cs, systemDistance).Description
 
 	if len(d) >= 4000 {
 		t.Errorf("description is %d characters, want under 4000", len(d))
 	}
-	if !strings.HasPrefix(d, "Measures the straight-line distance between two named Elite Dangerous star systems") {
+	// The first system may be left out, so the first sentence no longer
+	// says both are named.
+	if !strings.HasPrefix(d, "Measures the straight-line distance in light years between two Elite Dangerous star systems, "+
+		"the first of which may be left out for the system the player is in") {
 		t.Errorf("description does not start with what the tool does: %q", d)
 	}
 	body, examples, ok := strings.Cut(d, "\nExample: ")
@@ -418,9 +428,9 @@ func testDistanceDescriptionRules(t *testing.T) {
 		t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
 	}
 	for _, want := range []string{
-		"when jump_range_ly is given, min_jumps", // what the range adds
-		"not a route planner",                    // what the tool is not
-		"both systems must be named", "commander_status", "ask for it",
+		"when jump_range_ly is given, min_jumps",        // what the range adds
+		"not a route planner",                           // what the tool is not
+		"from_system may be left out", "sent to spansh", // where a distance starts
 		"for a station, name the system it is in",
 		"spansh",
 	} {
@@ -429,21 +439,36 @@ func testDistanceDescriptionRules(t *testing.T) {
 		}
 	}
 
-	// One example, a call the tool accepts, with a jump range.
-	if strings.Contains(examples, "\nExample: ") {
-		t.Fatalf("description has more than one example: %q", examples)
+	// Two examples, each a call the tool accepts: the first names both
+	// systems and gives a jump range; the second names only to_system, and
+	// measures from the player's system.
+	lines := strings.Split(examples, "\nExample: ")
+	if len(lines) != 2 {
+		t.Fatalf("description has %d examples, want 2: %q", len(lines), examples)
 	}
 	var args map[string]any
-	if err := json.Unmarshal([]byte(examples), &args); err != nil {
-		t.Fatalf("the example is not a JSON object: %v: %q", err, examples)
+	if err := json.Unmarshal([]byte(lines[0]), &args); err != nil {
+		t.Fatalf("the first example is not a JSON object: %v: %q", err, lines[0])
 	}
 	_, got := mcptest.Answer(t, callTool(t, cs, systemDistance, args))
 	q := fake.lastDistanceQuery(t)
 	if q.From == "" || q.To == "" || q.JumpRangeLY <= 0 {
-		t.Errorf("the example asks for %+v, want two systems and a jump range", q)
+		t.Errorf("the first example asks for %+v, want two systems and a jump range", q)
 	}
 	if _, ok := got["min_jumps"]; !ok {
-		t.Errorf("the example's answer has no min_jumps: %v", got)
+		t.Errorf("the first example's answer has no min_jumps: %v", got)
+	}
+
+	args = nil
+	if err := json.Unmarshal([]byte(lines[1]), &args); err != nil {
+		t.Fatalf("the second example is not a JSON object: %v: %q", err, lines[1])
+	}
+	if _, ok := args["from_system"]; ok {
+		t.Errorf("the second example names from_system: %q", lines[1])
+	}
+	_, got = mcptest.Answer(t, callTool(t, cs, systemDistance, args))
+	if got["from_is_player_location"] != true || player.callCount() != 1 {
+		t.Errorf("the second example does not measure from the player's system: %v", got)
 	}
 }
 

@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -78,9 +79,10 @@ type Options struct {
 // read of the journal folder inside the first state call.
 //
 // It builds, in order, the HTTP caller, the Spansh adapter on
-// Config.SpanshURL, the search service and the search tools; then the
-// journal reader on Config.JournalDir, the Tracker on that reader, and the
-// state tools. The server
+// Config.SpanshURL and the search service; the journal reader on
+// Config.JournalDir and the Tracker on that reader; then the search tools,
+// which get the player's system from the Tracker for a search that names
+// none, and the state tools. The server
 // reports the name and version from buildinfo, sends the server
 // instructions, and advertises a tools capability with a static list (no
 // list-changed notifications). Every request goes through toolkit.Protect.
@@ -109,9 +111,6 @@ func New(opts Options) (*mcp.Server, error) {
 		},
 	)
 	toolkit.Protect(s, toolkit.Options{Logger: logger})
-	if err := searchtools.Register(s, service, opts.Now); err != nil {
-		return nil, fmt.Errorf("app: %w", err)
-	}
 
 	now := opts.Now
 	if now == nil {
@@ -123,8 +122,50 @@ func New(opts Options) (*mcp.Server, error) {
 	}
 	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
 	tracker := commander.NewTracker(reader, now)
+	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), config.JournalDirFlag); err != nil {
+		return nil, fmt.Errorf("app: %w", err)
+	}
 	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	return s, nil
+}
+
+// The names of the read counts a search from the player's system adds to
+// its call's log line: the names a state call gives the same counts.
+const (
+	countLinesRead    = "lines_read"
+	countLinesDropped = "lines_dropped"
+	countFilesWalked  = "files_walked"
+)
+
+// playerSystem returns the function that gives the search tools the system
+// the player is in, from the Tracker's place. The search side and the state
+// side meet only here: searchtools gets a plain function and knows nothing
+// of the Tracker. Place returns a copy, so the Tracker's lock is released
+// before the search goes to Spansh.
+//
+// A folder problem is NoJournalFolder; a place that is not known, for any
+// reason, is NoLocation; any other error, the end of the call's time among
+// them, is CouldNotBeRead. The view's read counts go to the call's log line,
+// as a state call's do, and no journal value does.
+func playerSystem(t *commander.Tracker) searchtools.PlayerSystem {
+	return func(ctx context.Context) (searchtools.CurrentSystem, error) {
+		v, err := t.Place(ctx)
+		if err != nil {
+			var fe *commander.FolderError
+			if errors.As(err, &fe) {
+				return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoJournalFolder, Cause: err}
+			}
+			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.CouldNotBeRead, Cause: err}
+		}
+		c := v.Counts
+		toolkit.Count(ctx, countLinesRead, int64(c.Lines))
+		toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
+		toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+		if v.Place.Known != commander.KnownYes {
+			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoLocation}
+		}
+		return searchtools.CurrentSystem{Name: v.Place.System, SeenAt: v.Place.SeenAt}, nil
+	}
 }

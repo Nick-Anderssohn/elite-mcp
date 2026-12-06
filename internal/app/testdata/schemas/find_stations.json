@@ -1,6 +1,6 @@
 {
   "name": "find_stations",
-  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, or a station by its name. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. A reference system must be named: a search does not start from the player's position by itself. When the user has not named one, call commander_status for the system the player is in, or ask for it. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}",
+  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, or a station by its name. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}\nExample: {\"material_trader\": [\"raw\"], \"large_pad_only\": true}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -67,7 +67,7 @@
         "type": "integer"
       },
       "reference_system": {
-        "description": "The star system to measure distance from, by its exact name, for example Sol.",
+        "description": "The star system to measure distance from, by its exact name, for example Sol. Left out, the search starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
         "type": "string"
       },
       "reference_system_only": {
@@ -124,9 +124,6 @@
         ]
       }
     },
-    "required": [
-      "reference_system"
-    ],
     "type": "object"
   },
   "outputSchema": {
@@ -150,6 +147,21 @@
       "page": {
         "description": "This page, from 0.",
         "type": "integer"
+      },
+      "player_location_age_seconds": {
+        "description": "Whole seconds since player_location_seen_at. Present only when the system was not named.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "player_location_seen_at": {
+        "description": "When the game's journal last placed the player in that system, in UTC (RFC 3339). Present only when the system was not named.",
+        "type": "string"
+      },
+      "reference_is_player_location": {
+        "description": "True when reference_system was not named in the call: it is the system the game's journal last placed the player in. Absent when it was named.",
+        "type": "boolean"
       },
       "reference_system": {
         "description": "The canonical name of the system the search measured distance from.",

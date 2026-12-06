@@ -421,7 +421,11 @@ func TestOutageEndToEnd(t *testing.T) {
 
 // TestBadArgumentsSendNoRequest checks that arguments outside the tool's
 // schema are rejected, by the SDK and in its own words, before any request
-// reaches Spansh.
+// reaches Spansh. The cases that name no starting system, or an empty one,
+// are not bad arguments: such a search starts from the player's system. On
+// this server, whose journal folder is the test's own missing folder, each
+// gets the error that names the journal folder flag, and still sends no
+// request.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
 	market := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
@@ -565,10 +569,18 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
-		// The empty name is refused by the domain, before any lookup; the
-		// range below the least by the schema.
+		// The empty name means the player's system, which this server
+		// cannot read; the range below the least is refused by the schema.
 		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},
 		{"system_distance_range_below_minimum", distanceTool, map[string]any{"from_system": "Sol", "to_system": "Colonia", "jump_range_ly": 0.5}},
+	}
+	// The cases with no starting system: searches from the player's system.
+	noSystem := map[string]bool{
+		"no_reference_system":         true,
+		"bodies_no_reference_system":  true,
+		"systems_no_reference_system": true,
+		"stars_no_reference_system":   true,
+		"system_distance_empty_from":  true,
 	}
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())
@@ -582,6 +594,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 				res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: c.args})
 				if err == nil && !res.IsError {
 					t.Errorf("the call was accepted: %s", describe(res))
+				}
+				if noSystem[c.name] {
+					if err != nil {
+						t.Fatalf("a search with no system named is a protocol error: %v", err)
+					}
+					if text := describe(res); !strings.Contains(text, flagName) || !strings.Contains(text, "No ") {
+						t.Errorf("a search with no system named, on a missing journal folder, does not name %s: %s", flagName, text)
+					}
 				}
 				if n := srv.Requests(); n != 0 {
 					t.Fatalf("%d requests reached Spansh, want none", n)

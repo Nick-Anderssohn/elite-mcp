@@ -7,6 +7,10 @@
 // Tools reach a data source only through the search domain, which verifies
 // every result. No tool calls an adapter directly. Every enum list, limit and
 // default in a tool's schema comes from package search; none is typed here.
+//
+// A search that names no system starts from the system the player is in,
+// which a plain function handed to Register gives (start.go). This package
+// imports nothing of the state side.
 package searchtools
 
 import (
@@ -37,8 +41,16 @@ const sourceName = "Spansh"
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
 // Register adds the search tools and system_distance to s. now is the clock
-// that row ages are measured from; nil means time.Now.
-func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
+// that row ages, and the age of the player's position, are measured from;
+// nil means time.Now.
+//
+// player gives the system the player is in, for a search that names no
+// system; it is called for no other search. A nil player means the server
+// cannot give it, and such a search gets the error that asks for a system.
+// journalDirFlag is the name of the flag that sets the journal folder, as
+// config exports it, without its dashes; the text of a folder problem names
+// it.
+func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSystem, journalDirFlag string) error {
 	if s == nil {
 		return errors.New("searchtools: no server")
 	}
@@ -48,23 +60,24 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time) error {
 	if now == nil {
 		now = time.Now
 	}
-	if err := addFindStations(s, svc, now); err != nil {
+	st := starts{player: player, flag: "--" + journalDirFlag}
+	if err := addFindStations(s, svc, now, st); err != nil {
 		return err
 	}
-	if err := addFindCommodityMarkets(s, svc, now); err != nil {
+	if err := addFindCommodityMarkets(s, svc, now, st); err != nil {
 		return err
 	}
-	if err := addFindShipsAndModules(s, svc, now); err != nil {
+	if err := addFindShipsAndModules(s, svc, now, st); err != nil {
 		return err
 	}
-	if err := addFindBodies(s, svc, now); err != nil {
+	if err := addFindBodies(s, svc, now, st); err != nil {
 		return err
 	}
-	if err := addFindSystems(s, svc, now); err != nil {
+	if err := addFindSystems(s, svc, now, st); err != nil {
 		return err
 	}
-	if err := addFindStars(s, svc, now); err != nil {
+	if err := addFindStars(s, svc, now, st); err != nil {
 		return err
 	}
-	return addSystemDistance(s, svc)
+	return addSystemDistance(s, svc, now, st)
 }

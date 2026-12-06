@@ -58,8 +58,9 @@ var starKind = searchKind{
 
 // findStarsOutput is the tool's answer.
 type findStarsOutput struct {
-	ReferenceSystem string    `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Stars           []starRow `json:"stars" jsonschema:"The stars found, nearest first. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Stars []starRow `json:"stars" jsonschema:"The stars found, nearest first. Empty when nothing matched."`
 	starPageInfo
 }
 
@@ -109,13 +110,21 @@ func findStarsDef() toolkit.Def {
 	}
 }
 
-func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStarsDef(), func(ctx context.Context, in findStarsInput) (findStarsOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findStarsOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Stars(ctx, starQuery(in))
 		if err != nil {
-			return findStarsOutput{}, toolError(err, starQueryFields)
+			return findStarsOutput{}, from.toolError(err, starQueryFields)
 		}
-		return starsOutput(in, p, now()), nil
+		at := now()
+		out := starsOutput(in, p, at)
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

@@ -47,10 +47,11 @@ type findCommodityMarketsInput struct {
 
 // findCommodityMarketsOutput is the tool's answer.
 type findCommodityMarketsOutput struct {
-	ReferenceSystem string           `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
-	Commodity       string           `json:"commodity" jsonschema:"Spansh's exact name for the commodity the search matched."`
-	Intent          search.TradeSide `json:"intent" jsonschema:"buy or sell, as asked."`
-	Stations        []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched."`
+	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
+	playerLocation
+	Commodity string           `json:"commodity" jsonschema:"Spansh's exact name for the commodity the search matched."`
+	Intent    search.TradeSide `json:"intent" jsonschema:"buy or sell, as asked."`
+	Stations  []marketRow      `json:"stations" jsonschema:"The stations found, in the order asked for. Empty when nothing matched."`
 	pageInfo
 }
 
@@ -99,13 +100,24 @@ func findCommodityMarketsDef() toolkit.Def {
 	}
 }
 
-func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time) error {
+func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findCommodityMarketsDef(), func(ctx context.Context, in findCommodityMarketsInput) (findCommodityMarketsOutput, error) {
+		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		if err != nil {
+			return findCommodityMarketsOutput{}, err
+		}
+		in.ReferenceSystem = ref
 		p, err := svc.Stations(ctx, marketQuery(in))
 		if err != nil {
-			return findCommodityMarketsOutput{}, toolError(err, marketQueryFields)
+			return findCommodityMarketsOutput{}, from.toolError(err, marketQueryFields)
 		}
-		return marketsOutput(in, p, now())
+		at := now()
+		out, err := marketsOutput(in, p, at)
+		if err != nil {
+			return findCommodityMarketsOutput{}, from.toolError(err, marketQueryFields)
+		}
+		out.playerLocation = from.reference(at)
+		return out, nil
 	})
 }
 

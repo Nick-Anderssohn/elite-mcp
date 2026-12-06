@@ -19,7 +19,7 @@ import (
 // originArgs are the arguments that place a search: the system distances are
 // measured from, how far from it to look, and whether to look only inside it.
 type originArgs struct {
-	ReferenceSystem     string  `json:"reference_system" jsonschema:"The star system to measure distance from, by its exact name, for example Sol."`
+	ReferenceSystem     string  `json:"reference_system,omitempty" jsonschema:"The star system to measure distance from, by its exact name, for example Sol. Left out, the search starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh."`
 	MaxDistanceLY       float64 `json:"max_distance_ly,omitempty" jsonschema:"Greatest distance from the reference system, in light years. No limit when absent."`
 	ReferenceSystemOnly bool    `json:"reference_system_only,omitempty" jsonschema:"Only results inside the reference system itself. Every row then has distance_ly 0."`
 }
@@ -29,23 +29,25 @@ type originArgs struct {
 // it describes, so that the six descriptions cannot drift apart.
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
-// PlayerSystemTool is the tool the descriptions send the model to for the
-// system the player is in. That tool is a state tool, and this package does
-// not import the state tools, so its name is written here; app's tests check
-// that the server offers a tool of this name.
-const PlayerSystemTool = "commander_status"
+// playerSystemSentSentence says what leaving the starting system out sends
+// to the source. Every one of the seven descriptions holds it.
+const playerSystemSentSentence = "The name of the player's current system is then sent to " + sourceName + ", as a named system's is. "
 
 // referenceSystemSentence is what every search tool's description says about
-// where a search starts: a reference system must be named, and a search never
-// starts from the player's position by itself. It is written once, here, so
-// that the six descriptions cannot drift apart.
-const referenceSystemSentence = "A reference system must be named: a search does not start from the player's position by itself. " +
-	"When the user has not named one, call " + PlayerSystemTool + " for the system the player is in, or ask for it. "
+// where a search starts: reference_system may be left out, for the system the
+// player is in, and the answer then says so and how old that position is. It
+// is written once, here, so that the six descriptions cannot drift apart.
+const referenceSystemSentence = "reference_system may be left out: the search then starts from the system the player is in, " +
+	"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
+	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
+	playerSystemSentSentence
 
-// bothSystemsSentence is system_distance's counterpart of
-// referenceSystemSentence: both ends of a distance must be named.
-const bothSystemsSentence = "Both systems must be named: a distance does not start from the player's position by itself. " +
-	"When the user has not named one, call " + PlayerSystemTool + " for the system the player is in, or ask for it. "
+// fromSystemSentence is system_distance's counterpart of
+// referenceSystemSentence: from_system may be left out.
+const fromSystemSentence = "from_system may be left out: the distance is then measured from the system the player is in, " +
+	"read from the game's journal files on this PC, and the answer says so in from_is_player_location, " +
+	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
+	playerSystemSentSentence
 
 // originArgFields maps each query field originArgs sets, by its Go name, to
 // the property that sets it, for error wording.

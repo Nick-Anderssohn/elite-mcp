@@ -26,6 +26,19 @@ var problemText = map[search.Problem]struct{ what, try string }{
 // not one of the domain's is returned unchanged, so toolkit logs it and shows
 // its generic message.
 func toolError(err error, props map[string]string) error {
+	if out, ok := domainError(err, props); ok {
+		return out
+	}
+	return err
+}
+
+// contractText is what the model reads when the source broke its contract.
+const contractText = sourceName + " returned something that does not match the search, so nothing is shown. " +
+	"Its search format may have changed. The details are in the server's log; tell the user, so they can check it."
+
+// domainError is toolError for an error of the search domain, with ok
+// false for any other error.
+func domainError(err error, props map[string]string) (out error, ok bool) {
 	var (
 		invalid  *search.InvalidQueryError
 		unknown  *search.UnknownSystemError
@@ -35,25 +48,22 @@ func toolError(err error, props map[string]string) error {
 	)
 	switch {
 	case errors.As(err, &invalid):
-		return toolkit.UserError(invalidQueryText(invalid, props))
+		return toolkit.UserError(invalidQueryText(invalid, props)), true
 	case errors.As(err, &unknown):
-		return toolkit.UserError(unknownSystemText(unknown, props))
+		return toolkit.UserError(unknownSystemText(unknown, props)), true
 	case errors.As(err, &unnamed):
-		return toolkit.UserError(unknownNameText(unnamed))
+		return toolkit.UserError(unknownNameText(unnamed)), true
 	case errors.As(err, &unavail):
 		if unavail.RetryLater {
-			return toolkit.UserError(sourceName + " could not be reached, or is limiting requests, so the search did not run. Try again shortly.")
+			return toolkit.UserError(sourceName + " could not be reached, or is limiting requests, so the search did not run. Try again shortly."), true
 		}
 		// The one failure that a later call will not fix: an answer too
 		// large to read.
-		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again.")
+		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again."), true
 	case errors.As(err, &contract):
-		return toolkit.UserErrorWithCause(
-			sourceName+" returned something that does not match the search, so nothing is shown. "+
-				"Its search format may have changed. The details are in the server's log; tell the user, so they can check it.",
-			contractCause(contract))
+		return toolkit.UserErrorWithCause(contractText, contractCause(contract)), true
 	default:
-		return err
+		return nil, false
 	}
 }
 

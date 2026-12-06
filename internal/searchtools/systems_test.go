@@ -543,8 +543,10 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 	schema := viewOf(t, listedToolNamed(t, cs, findSystems).InputSchema)
 	props := schema.Properties
 
-	if !reflect.DeepEqual(schema.Required, []string{"reference_system"}) {
-		t.Errorf("required = %v, want [reference_system]", schema.Required)
+	// reference_system is optional: left out, the search starts from the
+	// player's system.
+	if len(schema.Required) != 0 {
+		t.Errorf("required = %v, want none", schema.Required)
 	}
 	for name, want := range map[string][]any{
 		"allegiance":  anyStrings(search.AllAllegiances()),
@@ -617,7 +619,7 @@ func testSystemsDescriptionRules(t *testing.T) {
 		"controlling_power names the Power that controls the system", "keeping the controlling Power when it is among them",
 		"ignoring case, spaces and punctuation",
 		"reported by players", "updated_at", "age_hours",
-		"reference system must be named",
+		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)

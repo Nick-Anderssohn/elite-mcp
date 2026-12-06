@@ -23,10 +23,13 @@ var projectRules = rules{
 			Project:    []string{"internal/app", "internal/config", "internal/buildinfo"},
 			ThirdParty: []string{sdk},
 		},
+		// The wiring: it builds every dependency, of the searches and of the
+		// player's state, and connects them.
 		"internal/app": {
 			Project: []string{
 				"internal/config", "internal/buildinfo", "internal/toolkit",
 				"internal/searchtools", "internal/search", "internal/spansh", "internal/upstream",
+				"internal/journal", "internal/commander", "internal/gamedata", "internal/statetools",
 			},
 			ThirdParty: []string{sdk},
 		},

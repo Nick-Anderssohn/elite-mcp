@@ -1,0 +1,308 @@
+package livecheck
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+)
+
+// The cross-check of gamedata's tables against sources the project may read
+// but not copy. Each subtest of TestCrossCheck fetches its sources into
+// memory, compares, and fails on any difference the manifest does not
+// accept. Nothing fetched is written anywhere. It reads no journal; it may
+// print the game code of a row that is unknown or that differs, and nothing
+// else of the source.
+//
+// The comparisons are functions over the fetched bytes, so
+// TestCrossCheckLogic can hand them sources built by hand, without the
+// network.
+
+// The sources, read-only.
+const (
+	fdevidsOutfittingURL = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/outfitting.csv"
+	coriolisPowerURL     = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
+	edsyURL              = "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
+)
+
+// maxSourceBytes is the most a fetched source may hold.
+const maxSourceBytes = 32 << 20
+
+// coriolisNotAModule is the entry of coriolis-data's power plant list that
+// stands for a plant Coriolis does not know. It is not a module, and is
+// passed over.
+const coriolisNotAModule = "int_missing_powerplant"
+
+// crossCount is what one cross-check found.
+type crossCount struct {
+	Table       string
+	Source      string
+	Rows        int // rows compared from: the source's for modules, the table's for power plants
+	Compared    int // rows compared
+	Unknown     int // rows of the source the table does not know
+	Differences int // values that differ
+	Accepted    int // of those, the ones the manifest accepts
+	// EDSYCompared is how many rows were compared with EDSY, for the power
+	// plants.
+	EDSYCompared int
+	// Problems are what fails the check, one on a line: a game code and
+	// what is wrong with it.
+	Problems []string
+	// Stale are differences the manifest accepts that the source no longer
+	// shows.
+	Stale []string
+}
+
+// String is the line the cross-check logs. It holds counts only.
+func (c crossCount) String() string {
+	s := fmt.Sprintf("cross-check %s: source=%s rows=%d compared=%d unknown=%d differences=%d accepted=%d",
+		c.Table, c.Source, c.Rows, c.Compared, c.Unknown, c.Differences, c.Accepted)
+	if c.Table == "power_plants" {
+		s += fmt.Sprintf(" edsy_compared=%d", c.EDSYCompared)
+	}
+	return s
+}
+
+// differ counts one difference, accepted when the manifest lists it.
+func (c *crossCount) differ(accepted []gamedata.AcceptedDifference, used map[int]bool, source, code, field, ours, theirs string) {
+	c.Differences++
+	for i, a := range accepted {
+		if a.Source == source && a.Code == code && a.Field == field && a.Ours == ours && a.Theirs == theirs {
+			c.Accepted++
+			used[i] = true
+			return
+		}
+	}
+	c.Problems = append(c.Problems, fmt.Sprintf("%s: %s is %q here and %q in %s", code, field, ours, theirs, source))
+}
+
+// stale notes the accepted differences of the given sources that no
+// comparison used.
+func (c *crossCount) stale(accepted []gamedata.AcceptedDifference, used map[int]bool, sources ...string) {
+	for i, a := range accepted {
+		for _, s := range sources {
+			if a.Source == s && !used[i] {
+				c.Stale = append(c.Stale, fmt.Sprintf("%s: %s, %s", a.Code, a.Field, a.Source))
+			}
+		}
+	}
+}
+
+// crossCheckModules compares the module table with FDevIDs' outfitting.csv.
+// For every symbol there, the table must know it, and its class, rating and
+// mount must agree wherever the rules give one. English names are not
+// compared.
+func crossCheckModules(outfitting []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "modules", Source: "fdevids"}
+	r := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(outfitting, []byte("\xef\xbb\xbf"))))
+	header, err := r.Read()
+	if err != nil {
+		return c, fmt.Errorf("outfitting.csv: %w", err)
+	}
+	col := map[string]int{}
+	for i, h := range header {
+		col[strings.TrimSpace(h)] = i
+	}
+	for _, need := range []string{"symbol", "class", "rating", "mount"} {
+		if _, ok := col[need]; !ok {
+			return c, fmt.Errorf("outfitting.csv: no column %q", need)
+		}
+	}
+	used := map[int]bool{}
+	for {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return c, fmt.Errorf("outfitting.csv: %w", err)
+		}
+		c.Rows++
+		symbol := rec[col["symbol"]]
+		code := gamedata.Normalize(symbol)
+		m, ok := gamedata.ModuleByCode(symbol)
+		if !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, code+": not in the table")
+			continue
+		}
+		c.Compared++
+		if m.HasClass {
+			if ours, theirs := strconv.Itoa(m.Class), strings.TrimSpace(rec[col["class"]]); ours != theirs {
+				c.differ(accepted, used, c.Source, code, "class", ours, theirs)
+			}
+		}
+		if m.Rating != "" {
+			if theirs := strings.TrimSpace(rec[col["rating"]]); m.Rating != theirs {
+				c.differ(accepted, used, c.Source, code, "rating", m.Rating, theirs)
+			}
+		}
+		if m.Mount != "" {
+			if theirs := strings.ToLower(strings.TrimSpace(rec[col["mount"]])); string(m.Mount) != theirs {
+				c.differ(accepted, used, c.Source, code, "mount", string(m.Mount), theirs)
+			}
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
+// edsyEntry finds a power capacity and a code in one line of eddb.js: an
+// entry with fdname:'…' and pwrcap: in it.
+var (
+	edsyFDName = regexp.MustCompile(`fdname:\s*'([^']+)'`)
+	edsyPwrCap = regexp.MustCompile(`pwrcap:\s*([0-9]+(?:\.[0-9]+)?)`)
+)
+
+// crossCheckPowerPlants compares the stock power plant table with
+// coriolis-data's power_plant.json and with EDSY's eddb.js. Every row of the
+// table must be compared with coriolis-data, and with EDSY where a capacity
+// can be read from it with a plain pattern; every plant coriolis-data lists
+// must be in the table, but for its entry that is not a module.
+func crossCheckPowerPlants(coriolis, edsy []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "power_plants", Source: "coriolis-data,edsy"}
+	var cor struct {
+		PP []struct {
+			Symbol string   `json:"symbol"`
+			PGen   *float64 `json:"pgen"`
+		} `json:"pp"`
+	}
+	if err := json.Unmarshal(coriolis, &cor); err != nil {
+		return c, fmt.Errorf("power_plant.json: %w", err)
+	}
+	corCap := map[string]float64{}
+	for _, p := range cor.PP {
+		code := gamedata.Normalize(p.Symbol)
+		if code == coriolisNotAModule {
+			continue
+		}
+		if p.PGen == nil {
+			return c, fmt.Errorf("power_plant.json: %s has no pgen", code)
+		}
+		corCap[code] = *p.PGen
+		if _, ok := gamedata.StockPowerCapacity(code); !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, code+": in coriolis-data, not in the table")
+		}
+	}
+	edsyCap := map[string]float64{}
+	sc := bufio.NewScanner(bytes.NewReader(edsy))
+	sc.Buffer(make([]byte, 0, 1<<16), 1<<22)
+	for sc.Scan() {
+		f, p := edsyFDName.FindSubmatch(sc.Bytes()), edsyPwrCap.FindSubmatch(sc.Bytes())
+		if f == nil || p == nil {
+			continue
+		}
+		mw, err := strconv.ParseFloat(string(p[1]), 64)
+		if err != nil {
+			continue
+		}
+		edsyCap[gamedata.Normalize(string(f[1]))] = mw
+	}
+	if err := sc.Err(); err != nil {
+		return c, fmt.Errorf("eddb.js: %w", err)
+	}
+
+	used := map[int]bool{}
+	format := func(mw float64) string { return strconv.FormatFloat(mw, 'f', -1, 64) }
+	for _, code := range gamedata.StockPowerPlantCodes() {
+		c.Rows++
+		ours, _ := gamedata.StockPowerCapacity(code)
+		theirs, ok := corCap[code]
+		if !ok {
+			c.Problems = append(c.Problems, code+": not in coriolis-data, so not compared")
+		} else {
+			c.Compared++
+			if math.Abs(ours-theirs) > 1e-9 {
+				c.differ(accepted, used, "coriolis-data", code, "capacity_mw", format(ours), format(theirs))
+			}
+		}
+		if e, ok := edsyCap[code]; ok {
+			c.EDSYCompared++
+			if math.Abs(ours-e) > 1e-9 {
+				c.differ(accepted, used, "edsy", code, "capacity_mw", format(ours), format(e))
+			}
+		}
+	}
+	c.stale(accepted, used, "coriolis-data", "edsy")
+	return c, nil
+}
+
+// fetch downloads url into memory, read-only. A source that cannot be
+// reached stops the test: its check could not run.
+func fetch(t *testing.T, url string) []byte {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("User-Agent", "elite-mcp-livecheck")
+	client := &http.Client{Timeout: 2 * time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("could not reach %s: %v", url, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s answered %s", url, resp.Status)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSourceBytes+1))
+	if err != nil {
+		t.Fatalf("reading %s: %v", url, err)
+	}
+	if len(body) > maxSourceBytes {
+		t.Fatalf("%s is larger than %d bytes", url, maxSourceBytes)
+	}
+	return body
+}
+
+// report logs the count line, notes stale accepted differences, and fails
+// the test on each problem, by game code.
+func report(t *testing.T, c crossCount) {
+	t.Helper()
+	t.Log(c)
+	for _, s := range c.Stale {
+		t.Logf("accepted difference no longer seen: %s", s)
+	}
+	for _, p := range c.Problems {
+		t.Error(p)
+	}
+}
+
+// TestCrossCheck compares each table that has an outside source with it.
+// It runs only with -network.
+func TestCrossCheck(t *testing.T) {
+	needNetwork(t)
+	t.Run("modules", func(t *testing.T) {
+		c, err := crossCheckModules(fetch(t, fdevidsOutfittingURL), gamedata.AcceptedDifferences("modules"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Rows == 0 || c.Compared == 0 {
+			t.Error("nothing was compared")
+		}
+	})
+	t.Run("power_plants", func(t *testing.T) {
+		c, err := crossCheckPowerPlants(fetch(t, coriolisPowerURL), fetch(t, edsyURL), gamedata.AcceptedDifferences("power_plants"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Compared != c.Rows || c.Rows == 0 {
+			t.Errorf("compared %d of %d rows with coriolis-data, want every row", c.Compared, c.Rows)
+		}
+	})
+}

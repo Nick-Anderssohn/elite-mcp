@@ -61,6 +61,17 @@ import (
 //     redemptions take what they name, a death clears; it counts from the
 //     last death or the oldest file applied. The rules are those of
 //     vouchers.go.
+//   - The stored modules are the game's last list, with every store,
+//     retrieval, purchase, sale and fetch since applied; the rules are those
+//     of stored_modules.go. A line that also patches the loadout changes
+//     storage first, so that a stored module takes the engineering its slot
+//     held.
+//   - The stored ships are the game's last list, with every swap, purchase,
+//     sale, transfer and redemption since applied; the rules are those of
+//     stored_ships.go. A swap changes storage before the ship flown changes,
+//     so that the ship flown before is the one stored.
+//   - The name of every station a line names with its market id is kept, by
+//     that id; the rules are those of storage.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -73,6 +84,9 @@ type State struct {
 	// type, by its code in normal form. It is a game fact, not a
 	// commander's.
 	typeNames map[string]string
+	// stations is the name the journal gave each station, by its market id.
+	// It is a game fact, not a commander's.
+	stations map[MarketID]string
 
 	file       fileFacts            // the file of the latest batch applied
 	skipping   bool                 // the latest batch is of a Legacy file
@@ -142,6 +156,7 @@ type commanderState struct {
 	place    Place // Known is not used here
 	station  string
 	stType   string
+	market   Opt[MarketID] // the market of station, when a line gave it
 
 	ship  shipState
 	names map[ShipID]shipNames // the latest name and ident the journal gave for each ship
@@ -190,6 +205,21 @@ type commanderState struct {
 	// vouchers is the ledger of the commander's unclaimed vouchers since
 	// their last death; the rules are those of vouchers.go.
 	vouchers heldVouchers
+
+	// storedModules are the game's last list of the commander's stored
+	// modules, with every line since; the rules are those of
+	// stored_modules.go.
+	storedModules heldStoredModules
+	// awaitingFirstLoadout holds the ships a ShipRedeemed line named whose
+	// first loadout line has not come yet.
+	awaitingFirstLoadout map[ShipID]bool
+	// cameWith holds, for each redeemed ship, the slots (in normal form)
+	// that still hold the module they had in its first loadout line.
+	cameWith map[ShipID]map[string]bool
+
+	// storedShips are the game's last list of the commander's stored ships,
+	// with every line since; the rules are those of stored_ships.go.
+	storedShips heldStoredShips
 }
 
 // shipState is the ship flown.
@@ -216,6 +246,7 @@ func NewState() *State {
 	return &State{
 		commanders: map[account]*commanderState{},
 		typeNames:  map[string]string{},
+		stations:   map[MarketID]string{},
 		unreadable: map[fileKey]struct{}{},
 		missing:    NotInJournals,
 	}
@@ -281,6 +312,7 @@ func (s *State) Apply(e Event) {
 		s.login(l)
 		return
 	}
+	s.nameStations(e)
 	c := s.current
 	if c == nil {
 		return
@@ -307,7 +339,7 @@ func (s *State) Apply(e Event) {
 	case Docked:
 		c.seen(e.System, e.At)
 		c.place.Docked, c.place.Landed = true, false
-		c.setStation(e.StationName, e.StationType)
+		c.setStation(e.StationName, e.StationType, e.MarketID)
 	case Undocked:
 		c.place.Docked = false
 		c.clearStation()
@@ -344,12 +376,12 @@ func (s *State) Apply(e Event) {
 		c.vouchers.die(e.At)
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
+		c.firstLoadout(e)
 		c.loadouts[e.ShipID] = loadoutOf(e)
 	case ShipSwitched:
 		code := gamedata.Normalize(e.TypeCode)
-		if e.TypeName.Given && e.TypeName.Value != "" {
-			s.typeNames[code] = e.TypeName.Value
-		}
+		s.nameType(code, e.TypeName)
+		c.switchedStorage(e)
 		c.fly(e.At, code, e.TypeCode, Some(e.ShipID), Opt[string]{}, Opt[string]{})
 		c.ship.switched = true
 	case ShipRenamed:
@@ -383,7 +415,15 @@ func (s *State) Apply(e Event) {
 		c.vouchers.award(e)
 	case VouchersRedeemed:
 		c.vouchers.redeem(e)
+	case StoredModulesListed, StoredModuleSold, StoredModuleFetched, ModuleBoughtIntoStorage:
+		c.storedModulesEvent(e)
+	case ShipRedeemed:
+		c.redeemed(e.ShipID)
+		c.storedShipsEvent(s, e)
+	case StoredShipsListed, ShipBought, ShipSold, ShipTransferStarted:
+		c.storedShipsEvent(s, e)
 	default:
+		c.storageEvent(e)
 		c.moduleEvent(e)
 	}
 }
@@ -419,9 +459,7 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 		return
 	}
 	code := gamedata.Normalize(e.Vessel.Value)
-	if e.VesselName.Given && e.VesselName.Value != "" {
-		s.typeNames[code] = e.VesselName.Value
-	}
+	s.nameType(code, e.VesselName)
 	c.fly(e.At, code, e.Vessel.Value, e.ShipID, e.ShipName, e.ShipIdent)
 }
 
@@ -503,9 +541,9 @@ func (c *commanderState) located(e Located) {
 	c.place.OnFoot = e.OnFoot.Given && e.OnFoot.Value
 	switch {
 	case c.place.Docked:
-		c.setStation(e.StationName.Value, e.StationType)
+		c.setStation(e.StationName.Value, e.StationType, e.MarketID)
 	case c.place.OnFoot && e.BodyType.Value == "Station" && e.Body.Value != "":
-		c.setStation(e.Body.Value, Opt[string]{})
+		c.setStation(e.Body.Value, Opt[string]{}, e.MarketID)
 	default:
 		c.clearStation()
 	}
@@ -518,7 +556,7 @@ func (c *commanderState) carrierJumped(e CarrierJumped) {
 	c.place.Body = e.Body.Value
 	if e.Docked.Given && e.Docked.Value {
 		c.place.Docked = true
-		c.setStation(e.StationName.Value, e.StationType)
+		c.setStation(e.StationName.Value, e.StationType, e.MarketID)
 	}
 }
 
@@ -529,23 +567,29 @@ func (c *commanderState) disembarked(e Disembarked) {
 	c.place.OnFoot = true
 	setIfGiven(&c.place.Body, e.Body)
 	if e.OnStation.Given && e.OnStation.Value && e.StationName.Given {
-		c.setStation(e.StationName.Value, e.StationType)
+		c.setStation(e.StationName.Value, e.StationType, e.MarketID)
 	}
 }
 
-// setStation names the station. A type not given is kept when the station
-// is the same one, and cleared otherwise.
-func (c *commanderState) setStation(name string, kind Opt[string]) {
+// setStation names the station, with its market. A type or a market not
+// given is kept when the station is the same one, and cleared otherwise.
+func (c *commanderState) setStation(name string, kind Opt[string], market Opt[MarketID]) {
 	switch {
 	case kind.Given:
 		c.stType = kind.Value
 	case name != c.station:
 		c.stType = ""
 	}
+	switch {
+	case market.Given:
+		c.market = market
+	case name != c.station:
+		c.market = Opt[MarketID]{}
+	}
 	c.station = name
 }
 
-func (c *commanderState) clearStation() { c.station, c.stType = "", "" }
+func (c *commanderState) clearStation() { c.station, c.stType, c.market = "", "", Opt[MarketID]{} }
 
 // atTheControls says whether a touchdown or a liftoff was the player's: a
 // line that does not say is.
@@ -616,14 +660,10 @@ func (s *State) Ship() ShipIdentity {
 		return ShipIdentity{Known: s.reason(c, true)}
 	}
 	sh := c.ship
-	name := s.typeNames[sh.code]
-	if name == "" {
-		name = sh.written
-	}
 	return ShipIdentity{
 		Known:    KnownYes,
 		TypeCode: sh.code,
-		TypeName: name,
+		TypeName: s.typeName(sh.code, sh.written),
 		ID:       sh.id,
 		Name:     sh.name,
 		Ident:    sh.ident,

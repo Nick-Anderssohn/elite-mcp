@@ -127,6 +127,47 @@ func TestOwnLettersAreFewAndNeeded(t *testing.T) {
 	}
 }
 
+// TestModuleClassesAndRatingsAreBounded checks that every class and rating
+// ModuleByCode can give is inside the bounds and the letters gamedata
+// exports, which a tool's schema takes as its enum and its bounds.
+func TestModuleClassesAndRatingsAreBounded(t *testing.T) {
+	want := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"}
+	got := AllModuleRatings()
+	if !slices.Equal(got, want) {
+		t.Fatalf("AllModuleRatings() = %v, want %v", got, want)
+	}
+	got[0] = "Z"
+	if AllModuleRatings()[0] != "A" {
+		t.Error("AllModuleRatings returned a slice its caller can change")
+	}
+	for n, l := range standardRating {
+		if !slices.Contains(want, l) {
+			t.Errorf("the standard rule gives class %d the letter %q, which is not a rating", n, l)
+		}
+	}
+	for stem, ls := range moduleLetters() {
+		for n, l := range ls {
+			if !slices.Contains(want, l) {
+				t.Errorf("row %s gives class %d the letter %q, which is not a rating", stem, n, l)
+			}
+		}
+	}
+	if _, err := parseLetters("1=J"); err == nil {
+		t.Error(`parseLetters("1=J") read a letter that is not a rating`)
+	}
+	for size, class := range hardpointClass {
+		if class < MinModuleClass || class > MaxModuleClass {
+			t.Errorf("a %s hardpoint has class %d, outside %d to %d", size, class, MinModuleClass, MaxModuleClass)
+		}
+	}
+	for _, code := range []string{"int_powerplant_size8_class5", "hpt_shieldbooster_size0_class5", "hpt_pulselaser_fixed_huge", "sidewinder_armour_grade1"} {
+		m, ok := ModuleByCode(code)
+		if !ok || !m.HasClass || m.Class < MinModuleClass || m.Class > MaxModuleClass || (m.Rating != "" && !slices.Contains(want, m.Rating)) {
+			t.Errorf("ModuleByCode(%q) = %+v, %v; want a class from %d to %d and a rating of AllModuleRatings", code, m, ok, MinModuleClass, MaxModuleClass)
+		}
+	}
+}
+
 // TestFindModule checks the loose lookup of a typed module name.
 func TestFindModule(t *testing.T) {
 	t.Run("exact", func(t *testing.T) {

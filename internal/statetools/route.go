@@ -121,18 +121,11 @@ func routeOutput(v commander.RouteView, in plottedRouteInput) plottedRouteOutput
 		}
 		out.ScoopableStopsLeft = ptr(r.ScoopableLeft)
 		out.StopsTotal = len(r.Ahead)
-		// A page past the last is empty; the comparison comes first, so a
-		// page number however large is never multiplied.
-		if in.Page >= 0 && in.Page <= (len(r.Ahead)-1)/limit {
-			start := in.Page * limit
-			end := min(start+limit, len(r.Ahead))
-			for _, st := range r.Ahead[start:end] {
-				out.Stops = append(out.Stops, stopOut(st))
-			}
-			if end < len(r.Ahead) {
-				out.NextPage = ptr(in.Page + 1)
-			}
+		shown, next := pageOf(r.Ahead, limit, in.Page)
+		for _, st := range shown {
+			out.Stops = append(out.Stops, stopOut(st))
 		}
+		out.NextPage = next
 	}
 
 	out.envelope = newEnvelope(v.Meta, missing)
@@ -152,4 +145,21 @@ func stopOut(st commander.PlottedStop) stopOutput {
 		out.JumpLY = ptr(round2(st.JumpLY.Value))
 	}
 	return out
+}
+
+// pageOf returns the page of rows the arguments ask for, limit rows at a
+// time from page 0, and the page to ask for next: nil when no row follows.
+// A page past the last, or below 0, is empty; the comparison comes first, so
+// a page number however large is never multiplied. Every paged state tool
+// pages through it.
+func pageOf[T any](rows []T, limit, page int) (shown []T, next *int) {
+	if limit <= 0 || page < 0 || len(rows) == 0 || page > (len(rows)-1)/limit {
+		return nil, nil
+	}
+	start := page * limit
+	end := min(start+limit, len(rows))
+	if end < len(rows) {
+		next = ptr(page + 1)
+	}
+	return rows[start:end], next
 }

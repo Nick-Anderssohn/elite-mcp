@@ -9,10 +9,10 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 )
 
-// This file finds the fitted modules a typed word means. ship_loadout uses
-// it for the modules it shows in full, and a later tool for the modules it
-// plans engineering for: one helper, so that a word means the same modules
-// in every tool.
+// This file finds the modules a typed word means. ship_loadout uses it for
+// the modules it shows in full, engineering_plan for the modules it plans
+// engineering for, and stored_modules for the stored modules it lists: one
+// helper, so that a word means the same modules in every tool.
 
 // fittedFinding is how one word was read: what it named, and the modules it
 // found.
@@ -59,11 +59,8 @@ func (e *notFittedError) Error() string {
 //
 //   - the slot of that name, compared in the normal form, which must be
 //     equal;
-//   - the modules whose name in the module table is the one gamedata's
-//     loose lookup finds for the word;
-//   - the modules of the module group gamedata's loose lookup finds for the
-//     word, so that "frame shift drive" finds the ship's drive whatever the
-//     table calls its model, and "pulse laser" every pulse laser fitted.
+//   - the modules the word names in the module table, by name and then by
+//     kind, as findModules reads it.
 //
 // A module whose code no table holds is found only by its slot. A word that
 // names nothing is a *noSuchModuleError with the closest names; a word that
@@ -73,21 +70,69 @@ func findFitted(fitted []commander.Fitted, word string) (fittedFinding, error) {
 	if found := indexesWhere(fitted, func(f commander.Fitted) bool { return gamedata.Normalize(f.Slot) == slot }); len(found) > 0 {
 		return fittedFinding{by: bySlot, found: found}, nil
 	}
+	f := findModules(word, len(fitted), func(i int) (gamedata.Module, bool) { return fitted[i].Module, fitted[i].InTable })
+	switch {
+	case len(f.found) > 0:
+		return fittedFinding{by: f.by, found: f.found}, nil
+	case f.named:
+		return fittedFinding{}, &notFittedError{word: word}
+	}
+	return fittedFinding{}, &noSuchModuleError{word: word, suggestions: f.suggestions}
+}
 
+// moduleFinding is how findModules read a word: what it named, and the
+// modules it found.
+type moduleFinding struct {
+	// by is byName or byKind when a module was found.
+	by fittedBy
+	// found are the indexes of the modules found, in their order.
+	found []int
+	// named is true when the word names a module or a kind of module in the
+	// tables, whether any of the modules has it or not.
+	named bool
+	// suggestions are the closest names of modules and of kinds, when the
+	// word names neither.
+	suggestions []string
+}
+
+// findModules finds, among n modules, those a word names in the module
+// table. module(i) is what the tables say of the module i, and false when no
+// table holds its code; such a module is never found. It tries, in this
+// order, and stops at the first that finds any:
+//
+//   - the modules whose name in the module table is the one gamedata's
+//     loose lookup finds for the word;
+//   - the modules of the module group gamedata's loose lookup finds for the
+//     word, so that "frame shift drive" finds a drive whatever the table
+//     calls its model, and "pulse laser" every pulse laser.
+//
+// It is the one reading of a word as a module: the fitted modules of
+// ship_loadout and engineering_plan, and the stored modules, are found by
+// it, so that a word means the same modules in every tool.
+func findModules(word string, n int, module func(i int) (gamedata.Module, bool)) moduleFinding {
+	where := func(keep func(gamedata.Module) bool) []int {
+		var out []int
+		for i := range n {
+			if m, ok := module(i); ok && keep(m) {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
 	name, nameOK, nameSuggestions := gamedata.FindModule(word)
 	if nameOK {
-		if found := indexesWhere(fitted, func(f commander.Fitted) bool { return f.InTable && f.Module.Name == name }); len(found) > 0 {
-			return fittedFinding{by: byName, found: found}, nil
+		if found := where(func(m gamedata.Module) bool { return m.Name == name }); len(found) > 0 {
+			return moduleFinding{by: byName, found: found, named: true}
 		}
 	}
 	group, groupOK, groupSuggestions := gamedata.FindModuleGroup(word)
 	if groupOK {
-		if found := indexesWhere(fitted, func(f commander.Fitted) bool { return f.InTable && f.Module.Group == group }); len(found) > 0 {
-			return fittedFinding{by: byKind, found: found}, nil
+		if found := where(func(m gamedata.Module) bool { return m.Group == group }); len(found) > 0 {
+			return moduleFinding{by: byKind, found: found, named: true}
 		}
 	}
 	if nameOK || groupOK {
-		return fittedFinding{}, &notFittedError{word: word}
+		return moduleFinding{named: true}
 	}
 	var suggestions []string
 	for _, s := range slices.Concat(nameSuggestions, groupSuggestions) {
@@ -95,7 +140,7 @@ func findFitted(fitted []commander.Fitted, word string) (fittedFinding, error) {
 			suggestions = append(suggestions, s)
 		}
 	}
-	return fittedFinding{}, &noSuchModuleError{word: word, suggestions: suggestions}
+	return moduleFinding{suggestions: suggestions}
 }
 
 // findAllFitted finds the modules of fitted that any of words means, each

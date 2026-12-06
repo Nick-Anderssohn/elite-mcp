@@ -37,6 +37,7 @@ const (
 	tradeRows    = "options"
 	missionRows  = "missions"
 	rankRows     = "ranks"
+	shipRows     = "ships"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -57,6 +58,8 @@ var rowsKeys = map[string]string{
 	"material_trade":         tradeRows,
 	"missions":               missionRows,
 	"commander_ranks":        rankRows,
+	"stored_ships":           shipRows,
+	"stored_modules":         moduleRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -1086,6 +1089,75 @@ func All() []Scenario {
 				voucherSumsAreSound,
 			),
 		},
+		{
+			ID:       "SS1",
+			Question: "Where are my ships stored?",
+			Tool:     "stored_ships",
+			Args:     map[string]any{},
+			Journals: fleetFolder,
+			WantRows: true,
+			// The list, in the older file, names the Asp Explorer here and
+			// the Type-6 at Hutton Orbital. The swap since stores the Cobra
+			// at Abraham Lincoln and flies the Asp Explorer, so only lines
+			// written after the list say where the Cobra is. The Type-6 is
+			// in Alpha Centauri, so it comes first, with the list's quote;
+			// the Cobra, stored since the list, has none.
+			Check: all(
+				resultHas("flying", fieldsAre(map[string]any{"name": fleetFlyingName})),
+				rowFieldsAre(shipRows, "type", fleetType6, fleetCobra),
+				someRowOf(shipRows,
+					fieldIs("type", fleetType6), fieldIs("system", fleetRemoteSystem), fieldIs("station", fleetRemoteStation),
+					fieldIs("transfer_cost_cr", float64(fleetTransferPrice)),
+				),
+				someRowOf(shipRows,
+					fieldIs("type", fleetCobra), fieldIs("system", fleetHomeSystem), fieldIs("station", fleetHomeStation),
+					fieldAbsent("transfer_cost_cr"),
+				),
+				resultHas("transfers_quoted_to", fieldsAre(map[string]any{"station": fleetHomeStation})),
+				resultPasses(above("changes_since_list", 0)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(shipRows, "ships", isList),
+				rowsHaveText(shipRows, "type"),
+				rowsPlacedOrInTransit(shipRows),
+				totalCoversRows(shipRows, "ships"),
+			),
+		},
+		{
+			ID:       "SM1",
+			Question: "Do I have a 5A frame shift drive in storage, and where?",
+			Tool:     "stored_modules",
+			Args:     map[string]any{"module": "frame shift drive", "class": 5, "rating": "A"},
+			Journals: fleetFolder,
+			WantRows: true,
+			// The list names two 5A drives, one engineered at Abraham
+			// Lincoln and one plain at Hutton Orbital, and a fuel scoop at a
+			// station no line names. The purchase since stores the Cobra's
+			// power distributor, which no list has named yet: four modules
+			// are stored, and the filters keep the two drives.
+			Check: all(
+				rowCount(moduleRows, 2),
+				someRowOf(moduleRows,
+					fieldIs("system", fleetHomeSystem), fieldIs("station", fleetHomeStation),
+					fieldIs("blueprint", fleetDriveBlueprint), fieldIs("grade", 5.0),
+				),
+				someRowOf(moduleRows,
+					fieldIs("system", fleetRemoteSystem), fieldIs("station", fleetRemoteStation), fieldAbsent("blueprint"),
+				),
+				resultIs("total", 2.0),
+				resultIs("stored_total", 4.0),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(moduleRows, "modules", isList),
+				rowsFieldIs(moduleRows, "class", 5.0),
+				rowsFieldIs(moduleRows, "rating", "A"),
+				totalNotAboveStoredTotal("modules"),
+			),
+		},
 	}
 }
 
@@ -1192,6 +1264,24 @@ const (
 	voucherGaia         = "Mother Gaia"
 	voucherWorkers      = "Sol Workers' Party"
 	voucherConstitution = "Sol Constitution Party"
+)
+
+// The stored journal folder of SS1 and SM1, and the made-up values and the
+// well-known public places it holds that their checks assert. Its builder,
+// in this package's tests, writes the same values.
+const (
+	fleetFolder        = "fleet"
+	fleetFlyingName    = "Made Up Two"
+	fleetType6         = "Type-6 Transporter"
+	fleetCobra         = "Cobra Mk III"
+	fleetHomeSystem    = "Sol"
+	fleetHomeStation   = "Abraham Lincoln"
+	fleetRemoteSystem  = "Alpha Centauri"
+	fleetRemoteStation = "Hutton Orbital"
+	fleetTransferPrice = 12345
+	// fleetDriveBlueprint is the blueprint of the engineered drive the
+	// list names.
+	fleetDriveBlueprint = "FSD_LongRange"
 )
 
 // countsFromReasons are the reasons an answer of unclaimed_vouchers can give

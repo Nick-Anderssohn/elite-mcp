@@ -82,6 +82,20 @@ var (
 	needVouchersSinceDeath = Need{Name: "the vouchers since the last death", Found: func(s *State, _ []Batch) bool {
 		return s.diedHeld()
 	}}
+
+	// needStoredModuleList is met when a list of stored modules is held for
+	// the current commander. The game writes one only when the player opens
+	// outfitting, never at a login.
+	needStoredModuleList = Need{Name: "the last list of stored modules", Found: func(s *State, _ []Batch) bool {
+		return s.storedModulesListed()
+	}}
+
+	// needStoredShipList is met when a list of stored ships is held for the
+	// current commander. The game writes one only when the player opens a
+	// shipyard, never at a login.
+	needStoredShipList = Need{Name: "the last list of stored ships", Found: func(s *State, _ []Batch) bool {
+		return s.storedShipsListed()
+	}}
 )
 
 // The needs of each question.
@@ -109,6 +123,14 @@ var (
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
+	// storedModulesNeeds are a login and the last list of stored modules,
+	// which the walk back looks for in older files.
+	storedModulesNeeds = []Need{needLogin, needStoredModuleList}
+	// storedShipsNeeds are a login, the last list of stored ships, which the
+	// walk back looks for in older files, and the ship flown, which the
+	// answer shows beside the list: after a login on foot it is in an older
+	// file.
+	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)

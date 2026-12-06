@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -103,14 +104,35 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("engineers", schemaOfEngineers)
 	t.Run("engineering_plan", schemaOfEngineeringPlan)
 	t.Run("material_trade", schemaOfMaterialTrade)
+	t.Run("stored_ships", schemaOfStoredShips)
+	t.Run("stored_modules", schemaOfStoredModules)
 }
 
 // longText is a text of n characters, longer than any name in the game.
 func longText(n int) string { return strings.Repeat("W", n) }
 
-// largestWarnings is every warning kind, with the largest count, and a
-// material's symbol and reason longer than any in the table, each marked.
+// storedAnswerKinds are the warning kinds only the answers about stored
+// ships and modules give, for the rows they show: commander never puts them
+// in a Meta, so no other answer can carry them.
+var storedAnswerKinds = []commander.WarningKind{commander.WarnStationNotNamed, commander.WarnStoredEngineeringNotKnown}
+
+// largestWarnings is every warning kind an answer that shows no stored ship
+// or module can carry, with the largest count, and a material's symbol and
+// reason longer than any in the table, each marked.
 func largestWarnings() []commander.Warning {
+	var out []commander.Warning
+	for _, w := range largestWarningsOfEveryKind() {
+		if !slices.Contains(storedAnswerKinds, w.Kind) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// largestWarningsOfEveryKind is every warning kind, with the largest count,
+// and a material's symbol and reason longer than any in the table, each
+// marked: the warnings of the largest answer about stored ships or modules.
+func largestWarningsOfEveryKind() []commander.Warning {
 	var out []commander.Warning
 	for _, k := range warningKinds {
 		out = append(out, markedWarning(commander.Warning{

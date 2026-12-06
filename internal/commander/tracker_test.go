@@ -152,6 +152,8 @@ func TestNeeds(t *testing.T) {
 	t.Run("mission_list", needMissionListTest)
 	t.Run("acceptance_of_each_listed_mission", needAcceptancesTest)
 	t.Run("vouchers_since_the_last_death", needVouchersTest)
+	t.Run("stored_module_list", needStoredModuleListTest)
+	t.Run("stored_ship_list", needStoredShipListTest)
 	t.Run("pure", func(t *testing.T) {
 		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
 		before := slices.Clone(h)
@@ -319,6 +321,9 @@ func TestWalkBack(t *testing.T) {
 	t.Run("acceptance_of_a_failed_mission_is_not_looked_for", walkFailedStubNotLookedFor)
 	t.Run("vouchers_stop_at_a_death", walkVouchersStopAtADeath)
 	t.Run("vouchers_go_to_the_look_back", walkVouchersGoToTheLookBack)
+	t.Run("stored_modules_in_an_older_file", walkStoredModulesInAnOlderFile)
+	t.Run("stored_ships_in_an_older_file", walkStoredShipsInAnOlderFile)
+	t.Run("no_list_inside_the_look_back", walkNoListInsideTheLookBack)
 	t.Run("ends_with_the_context", func(t *testing.T) {
 		newest := file(1, login(1440, pilot, pilotFID), loadedIn(1440, pilot, pilotFID, "FlightSuit", 2000))
 		src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), newest)

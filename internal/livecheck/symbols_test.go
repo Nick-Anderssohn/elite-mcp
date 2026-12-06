@@ -29,8 +29,10 @@ import (
 //   - modules: the code of every module in a slot that is not cosmetic, on
 //     every Loadout line and every module line: the code a roll names, and
 //     each code a purchase, sale, swap, store or retrieval names, the empty
-//     slot of a swap aside. It reads them through journal's decoders, so
-//     that it sees what the server sees.
+//     slot of a swap aside; and the code of every stored module: each module
+//     of a list of stored modules, and the module a remote sale, a fetch or
+//     a purchase into storage names. It reads them through journal's
+//     decoders, so that it sees what the server sees.
 //   - power_plants: the code of every power plant fitted on a Loadout line
 //     whose engineering states no PowerCapacity: the plants whose capacity
 //     the server takes from the table.
@@ -195,7 +197,8 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 }
 
 // moduleCodes adds the module codes an event names in slots that are not
-// cosmetic to modules, and the stock power plants a loadout fits to plants.
+// cosmetic, and in storage, to modules, and the stock power plants a loadout
+// fits to plants.
 func moduleCodes(e commander.Event, modules, plants codeSet) {
 	inSlot := func(slot string, codes ...string) {
 		if gamedata.SlotKindOf(slot) == gamedata.SlotCosmetic {
@@ -230,6 +233,16 @@ func moduleCodes(e commander.Event, modules, plants codeSet) {
 		}
 	case commander.ModuleRetrieved:
 		inSlot(e.Slot, e.RetrievedItem, e.SwapOutItem.Value)
+	case commander.StoredModulesListed:
+		for _, it := range e.Items {
+			modules.add(it.Name)
+		}
+	case commander.StoredModuleSold:
+		modules.add(e.SellItem)
+	case commander.StoredModuleFetched:
+		modules.add(e.StoredItem)
+	case commander.ModuleBoughtIntoStorage:
+		modules.add(e.BuyItem)
 	}
 }
 

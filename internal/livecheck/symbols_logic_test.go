@@ -192,6 +192,22 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			}},
 		},
 		{
+			name: "module_in_storage",
+			lines: []string{
+				header,
+				journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
+					{Name: madeUpModule + "_l", StorageSlot: 1},
+					{Name: madeUpModule + "_m", StorageSlot: 2, InTransit: true},
+				}}.Line(),
+				journaltest.ModuleSellRemote{At: at, StorageSlot: 3, SellItem: madeUpModule + "_n"}.Line(),
+				journaltest.FetchRemoteModule{At: at, StorageSlot: 4, StoredItem: madeUpModule + "_o"}.Line(),
+				journaltest.ModuleBuyAndStore{At: at, BuyItem: madeUpModule + "_p"}.Line(),
+			},
+			unknown: map[string][]string{tableModules: {
+				madeUpModule + "_l", madeUpModule + "_m", madeUpModule + "_n", madeUpModule + "_o", madeUpModule + "_p",
+			}},
+		},
+		{
 			name: "cosmetic_slot_is_not_looked_up",
 			lines: []string{header,
 				journaltest.ModuleBuy{At: at, Slot: "Decal1", BuyItem: madeUpModule}.Line(),

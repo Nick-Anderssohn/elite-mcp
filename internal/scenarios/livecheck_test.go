@@ -155,6 +155,27 @@ func liveRanksAnswer() map[string]any {
 	return a
 }
 
+// liveShipsAnswer is an answer of stored_ships as a real folder could give
+// it: one ship at a station, one in transit.
+func liveShipsAnswer() map[string]any {
+	a := liveAnswer()
+	a["ships"] = []any{
+		map[string]any{"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "in_transit": false},
+		map[string]any{"type": "Python", "type_code": "python", "id": 6.0, "in_transit": true},
+	}
+	a["total"], a["page"], a["list_as_of"] = 2.0, 0.0, "2026-12-02T09:00:15Z"
+	return a
+}
+
+// liveModulesAnswer is an answer of stored_modules as SM1 asks it, as a
+// real folder could give it: one 5A drive, of three modules stored.
+func liveModulesAnswer() map[string]any {
+	a := liveAnswer()
+	a["modules"] = []any{map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A", "code": "int_hyperdrive_size5_class5", "system": "Sol"}}
+	a["total"], a["stored_total"], a["page"] = 1.0, 3.0, 0.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -205,6 +226,25 @@ func TestLiveChecks(t *testing.T) {
 		change map[string]any // nil removes a key
 		field  string         // the field a finding must name; "" for none
 	}{
+		{"SS1", "right", nil, ""},
+		{"SS1", "no_ships", map[string]any{"ships": []any{}, "total": 0.0}, ""},
+		{"SS1", "ships_not_known", map[string]any{"ships": []any{}, "total": nil, "list_as_of": nil, "not_known": notKnown("ships")}, ""},
+		{"SS1", "ships_left_out", map[string]any{"ships": nil}, "ships"},
+		{"SS1", "ships_not_a_list", map[string]any{"ships": "Type-6 Transporter"}, "ships"},
+		{"SS1", "ship_without_type", map[string]any{"ships": []any{map[string]any{"system": "Sol", "in_transit": false}}}, "ships[].type"},
+		{"SS1", "ship_nowhere", map[string]any{"ships": []any{map[string]any{"type": "Python", "in_transit": false}}}, "ships[].system"},
+		{"SS1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
+		{"SS1", "total_left_out", map[string]any{"total": nil}, "total"},
+
+		{"SM1", "right", nil, ""},
+		{"SM1", "none_stored", map[string]any{"modules": []any{}, "total": 0.0, "stored_total": 0.0}, ""},
+		{"SM1", "modules_not_known", map[string]any{"modules": []any{}, "total": nil, "stored_total": nil, "not_known": notKnown("modules")}, ""},
+		{"SM1", "modules_left_out", map[string]any{"modules": nil}, "modules"},
+		{"SM1", "other_class", map[string]any{"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": 4.0, "rating": "A"}}}, "modules[].class"},
+		{"SM1", "other_rating", map[string]any{"modules": []any{map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "B"}}}, "modules[].rating"},
+		{"SM1", "total_above_stored_total", map[string]any{"total": 4.0}, "total"},
+		{"SM1", "stored_total_left_out", map[string]any{"stored_total": nil}, "total"},
+		{"SM1", "totals_left_out_unlisted", map[string]any{"total": nil, "stored_total": nil}, "total"},
 		{"MI1", "right", nil, ""},
 		{"MI1", "no_missions", map[string]any{"missions": []any{}, "total": 0.0}, ""},
 		{"MI1", "more_than_listed", map[string]any{"total": 31.0, "left_out": 29.0}, ""},
@@ -448,6 +488,10 @@ func TestLiveChecks(t *testing.T) {
 				base = liveTradeAnswer()
 			case "MI1":
 				base = liveMissionsAnswer()
+			case "SS1":
+				base = liveShipsAnswer()
+			case "SM1":
+				base = liveModulesAnswer()
 			case "RK1":
 				base = liveRanksAnswer()
 			case "UV1":

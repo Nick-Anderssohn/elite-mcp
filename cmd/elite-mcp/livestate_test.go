@@ -281,10 +281,11 @@ func markedAnswer() map[string]any {
 		"as_of":       m("as_of"), "age_seconds": 3, "game_state": "open", "login_in_progress": false,
 		"not_known": []any{map[string]any{"part": m("part"), "why": m("why"), "how_to_get_it": m("how")}},
 		"warnings":  []any{m("warning")}, "data_source": m("data_source"),
-		// ship_loadout's: a row with no blueprint, so that SL2 passes too.
+		// ship_loadout's: a row with no blueprint, so that SL2 passes too;
+		// of class 5 and rating A, so that stored_modules' SM1 passes too.
 		"modules": []any{map[string]any{
 			"slot": m("modules.slot"), "code": m("modules.code"), "name": m("modules.name"),
-			"grade": 5, "grade_progress_percent": 20,
+			"grade": 5, "grade_progress_percent": 20, "class": 5, "rating": "A",
 		}},
 		"power":             map[string]any{"capacity_mw": 15.3, "capacity_source": m("power.capacity_source"), "draw_mw": 9.75, "draw_retracted_mw": 9},
 		"max_jump_range_ly": 38.75, "loadout_as_of": m("loadout_as_of"),
@@ -347,6 +348,14 @@ func markedAnswer() map[string]any {
 		"combat_bonds":          []any{map[string]any{"faction": m("combat_bonds.faction"), "estimated_cr": 20000}},
 		"estimated_bounties_cr": 5000, "estimated_combat_bonds_cr": 20000, "estimated_total_cr": 25000,
 		"counts_from": m("counts_from"), "counts_from_reason": "look_back_limit", "redemptions_naming_no_faction": 2,
+		// stored_ships': one ship at a station; total, which engineers'
+		// rows share, counts it. stored_modules' stored_total is not below
+		// that total.
+		"ships": []any{map[string]any{
+			"type": m("ships.type"), "type_code": m("ships.type_code"), "id": 4,
+			"system": m("ships.system"), "station": m("ships.station"), "in_transit": false,
+		}},
+		"stored_total": 3,
 	}
 }
 

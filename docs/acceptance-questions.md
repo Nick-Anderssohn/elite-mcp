@@ -145,3 +145,15 @@ System names are well-known public systems, used as examples. Every search and d
 | Id | Question | What it exercises |
 |---|---|---|
 | UV1 | How much do I have in unclaimed bounties and combat bonds, and with which factions? | Awards by faction; a redemption for one faction |
+
+## `stored_ships`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SS1 | Where are my ships stored? | A list from an older file; a swap since; a remote ship |
+
+## `stored_modules`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SM1 | Do I have a 5A frame shift drive in storage, and where? | A list from an older file; the filters; a station the journal named and one it did not |

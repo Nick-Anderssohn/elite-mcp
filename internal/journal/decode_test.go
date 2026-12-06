@@ -68,6 +68,11 @@ func TestDecodeTable(t *testing.T) {
 		Blueprint: str("ShieldGenerator_Reinforced"), Level: commander.Some(3), Quality: commander.Some(0.25),
 	}
 
+	// The market and system of another station, where the fleet lines put a
+	// ship or a module stored away from the player.
+	const remoteMarket = journaltest.DefaultRemoteMarketID
+	const remoteSystem = journaltest.DefaultRemoteSystem
+
 	tested := map[string]bool{}
 	const engineerProgress = journaltest.EngineerProgressEvent
 	for _, tc := range []struct {
@@ -135,6 +140,20 @@ func TestDecodeTable(t *testing.T) {
 			StationType: str(journaltest.DefaultStationType),
 			MarketID:    commander.Some(market),
 			Taxi:        yes,
+			Multicrew:   no,
+		}},
+		// The fleet's rules name a station by the market id a docking gives.
+		{"Docked_keeps_the_market_id", "Docked", journaltest.Docked{
+			At: at, StationName: "Hutton Orbital", StationType: "Outpost",
+			StarSystem: remoteSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, MarketID: remoteMarket,
+		}.Line(), commander.Docked{
+			Stamp:       stamp,
+			System:      str(remoteSystem),
+			Address:     commander.Some(sol + 1),
+			StationName: "Hutton Orbital",
+			StationType: str("Outpost"),
+			MarketID:    commander.Some(commander.MarketID(remoteMarket)),
+			Taxi:        no,
 			Multicrew:   no,
 		}},
 		{"Undocked", "", journaltest.Undocked{At: at}.Line(), commander.Undocked{
@@ -263,10 +282,35 @@ func TestDecodeTable(t *testing.T) {
 			}),
 		}},
 		{"ShipyardSwap", "", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
-			Stamp:    stamp,
-			TypeCode: journaltest.DefaultOtherShip,
-			TypeName: str(journaltest.DefaultOtherShipLocalised),
-			ShipID:   journaltest.DefaultOtherShipID,
+			Stamp:        stamp,
+			TypeCode:     journaltest.DefaultOtherShip,
+			TypeName:     str(journaltest.DefaultOtherShipLocalised),
+			ShipID:       journaltest.DefaultOtherShipID,
+			StoreShipID:  commander.Some(commander.ShipID(journaltest.DefaultShipID)),
+			StoreOldShip: str(journaltest.DefaultShip),
+			MarketID:     commander.Some(market),
+		}},
+		// A swap stores the ship flown before, or sells it.
+		{"ShipyardSwap_stores_the_old_ship", "ShipyardSwap", journaltest.ShipyardSwap{
+			At: at, ShipType: "asp", ShipTypeLocalised: "Asp Explorer", ShipID: 9,
+			OldShip: "CobraMkIII", OldShipID: 5, MarketID: remoteMarket,
+		}.Line(), commander.ShipSwitched{
+			Stamp:        stamp,
+			TypeCode:     "asp",
+			TypeName:     str("Asp Explorer"),
+			ShipID:       9,
+			StoreShipID:  commander.Some(commander.ShipID(5)),
+			StoreOldShip: str("CobraMkIII"),
+			MarketID:     commander.Some(commander.MarketID(remoteMarket)),
+		}},
+		{"ShipyardSwap_sells_the_old_ship", "ShipyardSwap", journaltest.ShipyardSwap{
+			At: at, ShipType: "asp", ShipID: 9, OldShipID: 5, SellOld: true, Omit: []string{"ShipType_Localised"},
+		}.Line(), commander.ShipSwitched{
+			Stamp:      stamp,
+			TypeCode:   "asp",
+			ShipID:     9,
+			SellShipID: commander.Some(commander.ShipID(5)),
+			MarketID:   commander.Some(market),
 		}},
 		{"ShipyardNew", "", journaltest.ShipyardNew{At: at, NewShipID: 8}.Line(), commander.ShipSwitched{
 			Stamp:    stamp,
@@ -374,6 +418,126 @@ func TestDecodeTable(t *testing.T) {
 			Engineering:   stored,
 			Hot:           no,
 			ShipID:        ship,
+		}},
+		// The fleet lines: the two lists of what is stored, and the ship and
+		// module lines that change them.
+		{"StoredShips", "", journaltest.StoredShips{At: at,
+			ShipsHere: []journaltest.ListedShip{
+				{ShipID: 5, ShipType: "asp", ShipTypeLocalised: "Asp Explorer", Value: 6000000},
+				{ShipID: 6, ShipType: "cobramkiii", ShipTypeLocalised: "Cobra Mk III", Name: "Made Up", Value: 300000, Hot: true},
+			},
+			ShipsRemote: []journaltest.ListedShip{
+				{ShipID: 7, ShipType: "type6", ShipTypeLocalised: "Type-6 Transporter", Value: 1000000,
+					StarSystem: remoteSystem, ShipMarketID: remoteMarket, TransferPrice: 12345, TransferTime: 600},
+			},
+		}.Line(), commander.StoredShipsListed{
+			Stamp:       stamp,
+			StationName: str(journaltest.DefaultStation),
+			System:      str(journaltest.DefaultSystem),
+			MarketID:    commander.Some(market),
+			Here: []commander.ListedShip{
+				{ShipID: 5, TypeCode: "asp", TypeName: str("Asp Explorer"), Value: commander.Some[int64](6000000), Hot: no},
+				{ShipID: 6, TypeCode: "cobramkiii", TypeName: str("Cobra Mk III"), Name: str("Made Up"), Value: commander.Some[int64](300000), Hot: yes},
+			},
+			Remote: []commander.ListedShip{
+				{ShipID: 7, TypeCode: "type6", TypeName: str("Type-6 Transporter"), Value: commander.Some[int64](1000000), Hot: no,
+					System: str(remoteSystem), MarketID: commander.Some(commander.MarketID(remoteMarket)),
+					TransferPrice: commander.Some[int64](12345), TransferTime: commander.Some[int64](600)},
+			},
+		}},
+		// A ship in transit has no place; a list may be empty.
+		{"StoredShips_in_transit", "StoredShips", journaltest.StoredShips{At: at,
+			ShipsHere:   []journaltest.ListedShip{},
+			ShipsRemote: []journaltest.ListedShip{{ShipID: 4, ShipType: "eagle", Value: 40000, InTransit: true}},
+		}.Line(), commander.StoredShipsListed{
+			Stamp:       stamp,
+			StationName: str(journaltest.DefaultStation),
+			System:      str(journaltest.DefaultSystem),
+			MarketID:    commander.Some(market),
+			Here:        []commander.ListedShip{},
+			Remote: []commander.ListedShip{
+				{ShipID: 4, TypeCode: "eagle", Value: commander.Some[int64](40000), Hot: no, InTransit: yes},
+			},
+		}},
+		{"StoredModules", "", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
+			{Name: "int_hyperdrive_size5_class5", StorageSlot: 1},
+			{Name: "int_fuelscoop_size3_class5", StorageSlot: 2, StarSystem: "Barnard's Star", MarketID: 3000000003,
+				TransferCost: 2500, TransferTime: 900, Hot: true},
+		}}.Line(), commander.StoredModulesListed{
+			Stamp:       stamp,
+			StationName: str(journaltest.DefaultStation),
+			System:      str(journaltest.DefaultSystem),
+			MarketID:    commander.Some(market),
+			Items: []commander.ListedModule{
+				{Name: journaltest.Wrapped("int_hyperdrive_size5_class5"), StorageSlot: commander.Some(1),
+					System: str(journaltest.DefaultSystem), MarketID: commander.Some(market),
+					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0), Hot: no},
+				{Name: journaltest.Wrapped("int_fuelscoop_size3_class5"), StorageSlot: commander.Some(2),
+					System: str("Barnard's Star"), MarketID: commander.Some(commander.MarketID(3000000003)),
+					TransferCost: commander.Some[int64](2500), TransferTime: commander.Some[int64](900), Hot: yes},
+			},
+		}},
+		{"StoredModules_in_transit", "StoredModules", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
+			{Name: journaltest.DefaultWeapon, StorageSlot: 3, InTransit: true},
+		}}.Line(), commander.StoredModulesListed{
+			Stamp:       stamp,
+			StationName: str(journaltest.DefaultStation),
+			System:      str(journaltest.DefaultSystem),
+			MarketID:    commander.Some(market),
+			Items: []commander.ListedModule{
+				{Name: journaltest.Wrapped(journaltest.DefaultWeapon), StorageSlot: commander.Some(3), Hot: no, InTransit: yes},
+			},
+		}},
+		{"StoredModules_engineered", "StoredModules", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
+			{Name: "int_hyperdrive_size5_class5", StorageSlot: 1,
+				Engineering: journaltest.StoredEngineering{Blueprint: "FSD_LongRange", Level: 5, Quality: 0.75}},
+		}}.Line(), commander.StoredModulesListed{
+			Stamp:       stamp,
+			StationName: str(journaltest.DefaultStation),
+			System:      str(journaltest.DefaultSystem),
+			MarketID:    commander.Some(market),
+			Items: []commander.ListedModule{
+				{Name: journaltest.Wrapped("int_hyperdrive_size5_class5"), StorageSlot: commander.Some(1),
+					System: str(journaltest.DefaultSystem), MarketID: commander.Some(market),
+					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0), Hot: no,
+					Engineering: commander.StoredEngineering{Blueprint: str("FSD_LongRange"), Level: commander.Some(5), Quality: commander.Some(0.75)}},
+			},
+		}},
+		{"ShipyardBuy", "", journaltest.ShipyardBuy{At: at, ShipType: "asp", OldShipID: 5}.Line(), commander.ShipBought{
+			Stamp:        stamp,
+			TypeCode:     "asp",
+			StoreShipID:  commander.Some(commander.ShipID(5)),
+			StoreOldShip: str(journaltest.DefaultShip),
+			MarketID:     commander.Some(market),
+		}},
+		{"ShipyardBuy_sells_the_old_ship", "ShipyardBuy", journaltest.ShipyardBuy{At: at, ShipType: "asp", OldShipID: 5, SellOld: true}.Line(), commander.ShipBought{
+			Stamp:      stamp,
+			TypeCode:   "asp",
+			SellShipID: commander.Some(commander.ShipID(5)),
+			MarketID:   commander.Some(market),
+		}},
+		{"ShipyardSell", "", journaltest.ShipyardSell{At: at, SellShipID: 5, MarketID: remoteMarket}.Line(), commander.ShipSold{
+			Stamp: stamp, ShipID: 5, MarketID: commander.Some(commander.MarketID(remoteMarket)),
+		}},
+		{"SellShipOnRebuy", "", journaltest.SellShipOnRebuy{At: at, SellShipID: 5}.Line(), commander.ShipSold{Stamp: stamp, ShipID: 5}},
+		{"ShipyardTransfer", "", journaltest.ShipyardTransfer{At: at, ShipType: "type6", ShipID: 7, TransferTime: 900}.Line(), commander.ShipTransferStarted{
+			Stamp:        stamp,
+			ShipID:       7,
+			TypeCode:     str("type6"),
+			TransferTime: commander.Some[int64](900),
+			MarketID:     commander.Some(market),
+		}},
+		{"ShipRedeemed", "", journaltest.ShipRedeemed{At: at, ShipType: "python_nx", ShipTypeLocalised: "Python Mk II", NewShipID: 11}.Line(), commander.ShipRedeemed{
+			Stamp: stamp, TypeCode: "python_nx", TypeName: str("Python Mk II"), ShipID: 11,
+		}},
+		{"ModuleSellRemote", "", journaltest.ModuleSellRemote{At: at, StorageSlot: 7, SellItem: "int_fuelscoop_size3_class5"}.Line(), commander.StoredModuleSold{
+			Stamp: stamp, StorageSlot: 7, SellItem: journaltest.Wrapped("int_fuelscoop_size3_class5"),
+		}},
+		{"FetchRemoteModule", "", journaltest.FetchRemoteModule{At: at, StorageSlot: 2, StoredItem: "int_hyperdrive_size5_class5", TransferTime: 900}.Line(), commander.StoredModuleFetched{
+			Stamp: stamp, StorageSlot: 2, StoredItem: journaltest.Wrapped("int_hyperdrive_size5_class5"), TransferTime: commander.Some[int64](900),
+		}},
+		{"ModuleBuyAndStore", "", journaltest.ModuleBuyAndStore{At: at, BuyItem: "int_fuelscoop_size3_class5", MarketID: remoteMarket}.Line(), commander.ModuleBoughtIntoStorage{
+			Stamp: stamp, BuyItem: journaltest.Wrapped("int_fuelscoop_size3_class5"), MarketID: commander.Some(commander.MarketID(remoteMarket)),
 		}},
 		{"Cargo", "", journaltest.Cargo{At: at, Inventory: []journaltest.CargoItem{
 			{Name: "drones", NameLocalised: "Limpet", Count: 4},
@@ -718,6 +882,22 @@ var requiredKeys = map[string][]string{
 	"MassModuleStore": {"Items"},
 	"ModuleRetrieve":  {"Slot", "RetrievedItem"},
 
+	// A list of what is stored replaces everything held, so a line without
+	// its lists is dropped. A ship is known by its id, and a module stored or
+	// sent for by its place in storage and its code.
+	"StoredShips":                      {"ShipsHere", "ShipsRemote"},
+	"StoredModules":                    {"Items"},
+	journaltest.EveryShipyardSwapSells: {"ShipType", "ShipID"},
+	"ShipyardBuy":                      {"ShipType"},
+	journaltest.EveryShipyardBuySells:  {"ShipType"},
+	"ShipyardSell":                     {"SellShipID"},
+	"SellShipOnRebuy":                  {"SellShipId"},
+	"ShipyardTransfer":                 {"ShipID"},
+	"ShipRedeemed":                     {"ShipType", "NewShipID"},
+	"ModuleSellRemote":                 {"StorageSlot", "SellItem"},
+	"FetchRemoteModule":                {"StorageSlot", "StoredItem"},
+	"ModuleBuyAndStore":                {"BuyItem"},
+
 	"Materials":          {"Raw", "Manufactured", "Encoded"},
 	"MaterialCollected":  {"Name", "Count"},
 	"MaterialDiscarded":  {"Name", "Count"},
@@ -919,6 +1099,55 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			"mass store item without a slot": journaltest.MassModuleStore{Items: []journaltest.StoredModule{{Name: "int_cargorack_size2_class1", Omit: []string{"Slot"}}}}.Line(),
 			"mass store item without a code": journaltest.MassModuleStore{Items: []journaltest.StoredModule{{Slot: "Slot01_Size2", Omit: []string{"Name"}}}}.Line(),
 			"loadout modules null entry":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ null ] }`,
+		} {
+			if events, _, ok := decodeLine([]byte(line)); ok || events != nil {
+				t.Errorf("%s: kept, want the line dropped", name)
+			}
+		}
+	})
+
+	t.Run("listed_keys_may_be_absent", func(t *testing.T) {
+		ships := decodeOne(t, journaltest.StoredShips{
+			ShipsHere: []journaltest.ListedShip{{ShipID: 5, ShipType: "asp", Omit: []string{"Value", "Hot"}}},
+			ShipsRemote: []journaltest.ListedShip{{ShipID: 6, ShipType: "eagle",
+				Omit: []string{"StarSystem", "ShipMarketID", "TransferPrice", "TransferTime", "Value", "Hot"}}},
+			Omit: []string{"StationName", "MarketID", "StarSystem"},
+		}.Line()).(commander.StoredShipsListed)
+		if ships.StationName.Given || ships.System.Given || ships.MarketID.Given {
+			t.Errorf("a list of stored ships with no station gave one: %+v", ships)
+		}
+		want := []commander.ListedShip{{ShipID: 5, TypeCode: "asp"}}
+		if !reflect.DeepEqual(ships.Here, want) {
+			t.Errorf("a ship here with only its id and type = %+v, want %+v", ships.Here, want)
+		}
+		want = []commander.ListedShip{{ShipID: 6, TypeCode: "eagle"}}
+		if !reflect.DeepEqual(ships.Remote, want) {
+			t.Errorf("a remote ship with only its id and type = %+v, want %+v", ships.Remote, want)
+		}
+		modules := decodeOne(t, journaltest.StoredModules{Items: []journaltest.ListedModule{
+			{Name: "int_fuelscoop_size3_class5", Omit: []string{"StorageSlot", "StarSystem", "MarketID", "TransferCost", "TransferTime", "Hot"}},
+		}}.Line()).(commander.StoredModulesListed)
+		if want := []commander.ListedModule{{Name: journaltest.Wrapped("int_fuelscoop_size3_class5")}}; !reflect.DeepEqual(modules.Items, want) {
+			t.Errorf("a stored module with only its code = %+v, want %+v", modules.Items, want)
+		}
+		if got := decodeOne(t, journaltest.ShipyardSwap{Omit: []string{"StoreOldShip", "StoreShipID", "MarketID"}}.Line()).(commander.ShipSwitched); got.StoreShipID.Given ||
+			got.StoreOldShip.Given || got.SellShipID.Given || got.MarketID.Given || got.ShipID != journaltest.DefaultOtherShipID {
+			t.Errorf("a swap that names no ship flown before = %+v", got)
+		}
+		if got := decodeOne(t, journaltest.ShipyardNew{}.Line()).(commander.ShipSwitched); got.StoreShipID.Given || got.SellShipID.Given || got.MarketID.Given {
+			t.Errorf("a new ship gave what a swap says of the ship flown before: %+v", got)
+		}
+	})
+
+	t.Run("a_listed_ship_or_module_without_its_id_or_code_drops_the_line", func(t *testing.T) {
+		for name, line := range map[string]string{
+			"ship here without an id":      journaltest.StoredShips{ShipsHere: []journaltest.ListedShip{{Omit: []string{"ShipID"}}}}.Line(),
+			"ship here without a type":     journaltest.StoredShips{ShipsHere: []journaltest.ListedShip{{Omit: []string{"ShipType"}}}}.Line(),
+			"remote ship without an id":    journaltest.StoredShips{ShipsRemote: []journaltest.ListedShip{{Omit: []string{"ShipID"}}}}.Line(),
+			"remote ship without a type":   journaltest.StoredShips{ShipsRemote: []journaltest.ListedShip{{InTransit: true, Omit: []string{"ShipType"}}}}.Line(),
+			"stored module without a code": journaltest.StoredModules{Items: []journaltest.ListedModule{{StorageSlot: 1, Omit: []string{"Name"}}}}.Line(),
+			"null ship":                    `{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredShips", "ShipsHere":[ null ], "ShipsRemote":[] }`,
+			"null module":                  `{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredModules", "Items":[ null ] }`,
 		} {
 			if events, _, ok := decodeLine([]byte(line)); ok || events != nil {
 				t.Errorf("%s: kept, want the line dropped", name)
@@ -1253,6 +1482,41 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"bounty", "Amount":5, "Factions":[ null ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":3, "Amount":5, "BrokerPercentage":"25" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"CombatBond", "Amount":5, "Faction":{}, "Factions":"none" }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.StoredShips{ShipsHere: []journaltest.ListedShip{}, ShipsRemote: []journaltest.ListedShip{}}.Line(),
+		journaltest.StoredShips{
+			ShipsHere:   []journaltest.ListedShip{{ShipID: math.MaxUint64, Value: -1, Omit: []string{"Hot"}}},
+			ShipsRemote: []journaltest.ListedShip{{InTransit: true, TransferTime: -1}, {ShipMarketID: math.MaxUint64, TransferPrice: math.MaxInt64}},
+		}.Line(),
+		journaltest.StoredShips{ShipsRemote: []journaltest.ListedShip{{Omit: []string{"ShipType"}}}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredShips", "ShipsHere":[ null ], "ShipsRemote":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredShips", "ShipsHere":[ { "ShipID":1.5, "ShipType":7 } ], "ShipsRemote":[] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredShips", "ShipsHere":[], "ShipsRemote":[ { "ShipID":1, "ShipType":"asp", "InTransit":"yes", "TransferTime":2.5 } ] }`,
+		journaltest.StoredModules{Items: []journaltest.ListedModule{}}.Line(),
+		journaltest.StoredModules{Items: []journaltest.ListedModule{
+			{StorageSlot: -1, InTransit: true, Engineering: journaltest.StoredEngineering{Blueprint: "FSD_LongRange", Level: 9, Quality: -1}},
+			{MarketID: math.MaxUint64, TransferCost: math.MaxInt64, Omit: []string{"StorageSlot"}},
+		}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredModules", "Items":[ { "Name":"b", "StorageSlot":"3", "InTransit":"yes" } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"StoredModules", "Items":{ "Name":"b" }, "MarketID":-1 }`,
+		journaltest.ShipyardSwap{SellOld: true, OldShipID: math.MaxUint64}.Line(),
+		journaltest.ShipyardBuy{Omit: []string{"StoreOldShip", "StoreShipID", "MarketID"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ShipyardBuy", "ShipType":"asp", "StoreShipID":-1, "SellShipID":"2" }`,
+		journaltest.ShipyardSell{SellShipID: math.MaxUint64}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ShipyardSell", "SellShipID":"5" }`,
+		journaltest.SellShipOnRebuy{SellShipID: math.MaxUint64}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"SellShipOnRebuy", "SellShipID":5 }`,
+		journaltest.ShipyardTransfer{TransferTime: -1}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ShipyardTransfer", "ShipID":1, "TransferTime":1.5 }`,
+		journaltest.ShipRedeemed{NewShipID: math.MaxUint64, Omit: []string{"ShipType_Localised"}}.Line(),
+		journaltest.ModuleSellRemote{StorageSlot: -1}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleSellRemote", "StorageSlot":null, "SellItem":[] }`,
+		journaltest.FetchRemoteModule{StorageSlot: math.MaxInt32, TransferTime: math.MaxInt64}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FetchRemoteModule", "StorageSlot":2, "StoredItem":"b", "TransferTime":"soon" }`,
+		journaltest.ModuleBuyAndStore{MarketID: math.MaxUint64}.Line(),
 	} {
 		f.Add(seed)
 	}

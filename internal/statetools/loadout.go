@@ -313,13 +313,7 @@ func passes(e commander.FittedEngineering, filter string) bool {
 // detailed and known.
 func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 	row := moduleOutput{Slot: f.Slot, SlotKind: string(f.SlotKind), Code: f.Code}
-	if f.InTable {
-		m := f.Module
-		row.Name, row.Rating, row.Mount = m.Name, m.Rating, string(m.Mount)
-		if m.HasClass {
-			row.Class = ptr(m.Class)
-		}
-	}
+	row.Name, row.Class, row.Rating, row.Mount = moduleNames(f.Module, f.InTable)
 	if f.OnKnown == commander.KnownYes {
 		if f.On.Given {
 			row.On = ptr(f.On.Value)
@@ -336,16 +330,10 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 		return row
 	}
 	if e.Engineered() {
-		row.Blueprint = e.Blueprint.Value
-		row.BlueprintName, _ = blueprintName(f)
+		b := blueprintOut(e, f.Module, f.InTable)
+		row.Blueprint, row.BlueprintName, row.Grade, row.GradeProgressPercent = b.blueprint, b.name, b.grade, b.progressPercent
 		if e.Engineer.Given {
 			row.Engineer = e.Engineer.Value
-		}
-		if e.Grade.Given {
-			row.Grade = ptr(e.Grade.Value)
-		}
-		if e.Progress.Given {
-			row.GradeProgressPercent = ptr(round2(e.Progress.Value * 100))
 		}
 	}
 	if e.EffectKnown == commander.KnownYes && e.Effect.Given && e.Effect.Value != "" {
@@ -377,14 +365,51 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 	return row
 }
 
+// moduleNames is what the tables say a module is, as a row shows it: its
+// English name, class, rating and mount. Each is empty, and the class nil,
+// when no table holds the module's code (inTable false), or when its code
+// does not tell it.
+func moduleNames(m gamedata.Module, inTable bool) (name string, class *int, rating, mount string) {
+	if !inTable {
+		return "", nil, "", ""
+	}
+	if m.HasClass {
+		class = ptr(m.Class)
+	}
+	return m.Name, class, m.Rating, string(m.Mount)
+}
+
+// blueprintRow is the blueprint of an engineered module as a row shows it.
+type blueprintRow struct {
+	blueprint, name string
+	grade           *int
+	progressPercent *float64
+}
+
+// blueprintOut returns the blueprint of an engineered module, of what the
+// tables say of it (m, and inTable false when no table holds its code): the
+// journal's name, the blueprints table's English name, the grade and the
+// progress through it, each when known.
+func blueprintOut(e commander.FittedEngineering, m gamedata.Module, inTable bool) blueprintRow {
+	out := blueprintRow{blueprint: e.Blueprint.Value}
+	out.name, _ = blueprintName(e, m, inTable)
+	if e.Grade.Given {
+		out.grade = ptr(e.Grade.Value)
+	}
+	if e.Progress.Given {
+		out.progressPercent = ptr(round2(e.Progress.Value * 100))
+	}
+	return out
+}
+
 // blueprintName is the English name of an engineered module's blueprint,
 // from the blueprints table, which finds it by the journal's id and, when
 // the id is not in the table, by the journal's name. The name is the one on
-// the module's own group when the table knows the module and the blueprint
-// fits its group, as a blueprint found by name alone otherwise has its
-// family's name. ok is false when the table finds the blueprint by neither.
-func blueprintName(f commander.Fitted) (name string, ok bool) {
-	e := f.Engineering
+// the module's own group when the table knows the module (inTable) and the
+// blueprint fits its group, as a blueprint found by name alone otherwise has
+// its family's name. ok is false when the table finds the blueprint by
+// neither.
+func blueprintName(e commander.FittedEngineering, m gamedata.Module, inTable bool) (name string, ok bool) {
 	var id gamedata.BlueprintID
 	if e.BlueprintID.Given {
 		id = e.BlueprintID.Value
@@ -393,8 +418,8 @@ func blueprintName(f commander.Fitted) (name string, ok bool) {
 	if !ok {
 		return "", false
 	}
-	if f.InTable && slices.Contains(b.Groups, f.Module.Group) {
-		for _, onGroup := range gamedata.BlueprintsFor(f.Module.Group) {
+	if inTable && slices.Contains(b.Groups, m.Group) {
+		for _, onGroup := range gamedata.BlueprintsFor(m.Group) {
 			if onGroup.Key == b.Key {
 				return onGroup.Name, true
 			}

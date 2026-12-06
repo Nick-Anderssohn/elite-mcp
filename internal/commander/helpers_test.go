@@ -125,6 +125,7 @@ type fakeSource struct {
 	newerCalls, olderCalls, statusCalls      int
 	modulePowerCalls, routeCalls, cargoCalls int
 	onNewer                                  func() // called at the end of each Newer, once it has handed over
+	onOlder                                  func() // called at the end of each Older that hands over a file
 }
 
 // source returns a fake source over files, oldest first.
@@ -175,7 +176,11 @@ func (s *fakeSource) Older(ctx context.Context) (Batch, bool, error) {
 		return Batch{}, false, nil
 	}
 	s.first--
-	return s.batch(s.files[s.first]), true, nil
+	b := s.batch(s.files[s.first])
+	if s.onOlder != nil {
+		s.onOlder()
+	}
+	return b, true, nil
 }
 
 func (s *fakeSource) Status(ctx context.Context) (SideFile[Status], error) {

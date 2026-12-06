@@ -154,12 +154,54 @@ func TestNeeds(t *testing.T) {
 	t.Run("vouchers_since_the_last_death", needVouchersTest)
 	t.Run("stored_module_list", needStoredModuleListTest)
 	t.Run("stored_ship_list", needStoredShipListTest)
+	t.Run("the_ship_at_the_power_files_time", func(t *testing.T) {
+		need := needShipAtPowerFile(at(15))
+		for name, events := range map[string][]Event{
+			"the ship before the file":  {login(0, pilot, pilotFID), loadedShip(0, pilot, pilotFID, 1000)},
+			"the ship at the file":      {login(0, pilot, pilotFID), loadedIn(0, pilot, pilotFID, "FlightSuit", 1000), ShipSeen{Stamp: st(15), TypeCode: "sidewinder", ShipID: 1}},
+			"written while another one": {login(0, other, otherFID), loadedShip(0, other, otherFID, 1), login(20, pilot, pilotFID), loadedShip(20, pilot, pilotFID, 1000)},
+			"another one played after":  {login(0, pilot, pilotFID), login(16, other, otherFID), login(20, pilot, pilotFID), loadedShip(20, pilot, pilotFID, 1000)},
+		} {
+			if !found(need, held(file(0, events...))) {
+				t.Errorf("%s did not meet the need", name)
+			}
+		}
+		for name, events := range map[string][]Event{
+			"nothing":                  nil,
+			"no login":                 {loadedShip(0, pilot, pilotFID, 1000)},
+			"no ship":                  {login(0, pilot, pilotFID), locatedIn(1, "Sol")},
+			"the ship after the file":  {login(20, pilot, pilotFID), loadedShip(20, pilot, pilotFID, 1000)},
+			"a login in the SRV first": {login(0, pilot, pilotFID), loadedIn(0, pilot, pilotFID, "TestBuggy", 1000), ShipSeen{Stamp: st(16), TypeCode: "sidewinder", ShipID: 1}},
+			"another one's ship before": {login(0, other, otherFID), loadedShip(0, other, otherFID, 1), login(10, pilot, pilotFID),
+				loadedIn(10, pilot, pilotFID, "TestBuggy", 1000), ShipSeen{Stamp: st(20), TypeCode: "sidewinder", ShipID: 1}},
+		} {
+			if found(need, held(file(0, events...))) {
+				t.Errorf("%s met the need", name)
+			}
+		}
+		// Met once an older file shows the ship: the walk's case.
+		if !found(need, held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), file(1, login(1440, pilot, pilotFID), loadedShip(1440, pilot, pilotFID, 1000)))) {
+			t.Error("the ship in an older file did not meet the need")
+		}
+		if found(need, held(legacyFile(0, session(0, pilot, pilotFID, "Sol", 1000)...), file(1, login(1440, pilot, pilotFID), loadedShip(1440, pilot, pilotFID, 1000)))) {
+			t.Error("the ship in a Legacy file met the need")
+		}
+		// A file absent or not ready adds no need; a file present adds this one.
+		for name, f := range map[string]SideFile[ModulePower]{"absent": {}, "not_ready": {State: SideNotReady}} {
+			if n := powerFileNeeds(f); len(n) != 0 {
+				t.Errorf("a file %s adds the needs %v", name, n)
+			}
+		}
+		if n := powerFileNeeds(powerFile(15)); len(n) != 1 || n[0].Name != need.Name {
+			t.Errorf("a file present adds the needs %v, want the ship at its time", n)
+		}
+	})
 	t.Run("pure", func(t *testing.T) {
 		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
 		before := slices.Clone(h)
 		s := replay(h)
 		for range 2 {
-			if !needLogin.Found(s, h) || !needPlace.Found(s, h) || !needShip.Found(s, h) {
+			if !needLogin.Found(s, h) || !needPlace.Found(s, h) || !needShip.Found(s, h) || !needShipAtPowerFile(at(5)).Found(s, h) {
 				t.Fatal("a need was not met by a whole session")
 			}
 		}

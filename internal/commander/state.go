@@ -172,7 +172,8 @@ type commanderState struct {
 	outfitChangedAt time.Time
 	// firstShipAt is when the first ship the journals held show was flown.
 	// What changed before it is not in them, so a power draw written before
-	// it is judged by the modules it lists. Zero while no ship is known.
+	// it is stale: the walk reads the journals back until it is at or before
+	// the power file's time, while it can. Zero while no ship is known.
 	firstShipAt time.Time
 	// shipSince is when the ship flown became the one flown: the first ship
 	// the journals held show, or the latest switch to another. A cargo file

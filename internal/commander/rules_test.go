@@ -719,6 +719,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{NotKnownSinceAChange.String(), "not known since a change"},
 		{NotInTable.String(), "not in a table"},
 		{NotLookedFor.String(), "not looked for"},
+		{PowerPlantNotListed.String(), "power plant not listed"},
 		{Known(0).String(), "unknown Known"},
 		{GameIsClosed.String(), "closed"},
 		{GameIsStarting.String(), "starting"},

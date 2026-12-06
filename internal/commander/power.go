@@ -56,9 +56,11 @@ type Power struct {
 	DrawAsOf time.Time
 	// DrawIsStale is true when a module was bought, sold, swapped, stored,
 	// retrieved or engineered, or the ship was switched, after the file was
-	// written. It is also true when the file is older than the first ship
-	// the journals held show, since such a change cannot be ruled out then.
-	// A loadout line alone does not make it stale.
+	// written. A loadout line alone does not make it stale. When the file
+	// is older than the first ship the journals held show, a change before
+	// that ship is not in them, so the file's own modules are the evidence:
+	// it is stale when it lists a module the loadout held does not hold in
+	// that slot, or when no loadout is held to compare.
 	DrawIsStale bool
 }
 
@@ -101,11 +103,51 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 		}
 		j.bySlot[gamedata.Normalize(m.Slot)] = m
 	}
-	if s.current.outfitChangedAt.After(f.At) {
+	if s.drawIsStale(f) {
 		p.DrawIsStale = true
 		j.warnings = append(j.warnings, Warning{Kind: WarnPowerDrawStale})
 	}
 	return j
+}
+
+// drawIsStale says whether a power file used is older than a change to the
+// current commander's ship or its modules. A module line or a switch of
+// ship after the file's time is one. When the file is older than the first
+// ship the journals held show, a change before that ship is not in them, so
+// the file itself is compared with the loadout held: a module it lists that
+// the loadout does not hold in that slot shows that the ship or its modules
+// changed after it. With no loadout held, or a file that lists no module,
+// nothing rules a change out. A change the comparison cannot see, such as
+// engineering or a module bought into a slot the file does not list, is
+// not seen before the first ship.
+func (s *State) drawIsStale(f SideFile[ModulePower]) bool {
+	c := s.current
+	if c.outfitChangedAt.After(f.At) {
+		return true
+	}
+	if !c.firstShipAt.After(f.At) {
+		return false
+	}
+	h := s.currentHeld()
+	return h == nil || !listsOnlyHeld(f.Value, h.slots)
+}
+
+// listsOnlyHeld says whether a power file lists at least one module, and
+// only modules that slots hold, each in the slot the file gives it.
+func listsOnlyHeld(m ModulePower, slots []Fitted) bool {
+	if len(m.Modules) == 0 {
+		return false
+	}
+	held := make(map[string]string, len(slots))
+	for _, f := range slots {
+		held[gamedata.Normalize(f.Slot)] = f.Code
+	}
+	for _, d := range m.Modules {
+		if code, ok := held[gamedata.Normalize(d.Slot)]; !ok || code != gamedata.Normalize(d.Item) {
+			return false
+		}
+	}
+	return true
 }
 
 // ofAnotherCommander says whether a side file stamped at a time belongs to

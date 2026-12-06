@@ -81,16 +81,42 @@ func TestPowerDraw(t *testing.T) {
 			t.Errorf("power %+v after a login aboard another ship, want stale", v.Power)
 		}
 	})
-	t.Run("stale_when_older_than_the_journals_held", func(t *testing.T) {
+	t.Run("same_ship_and_fit_older_than_the_journals_held", func(t *testing.T) {
 		// The only file held is a login at minute 10, as after a fresh
-		// login: the file of minute 5 may be of another ship, or of a fit
-		// changed in a file not held, so its draw cannot be called fresh.
+		// start: the file of minute 5 lists only modules the ship holds,
+		// each in its slot, so nothing shows a change and it is fresh.
 		v := withPowerFile(t, powerFile(5), aboardFrom(10)...)
-		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || !slices.Contains(v.Warnings, stale) {
-			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
+		if v.Power.DrawIsStale || v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, fresh", v.Power, v.Warnings)
 		}
-		// The same, logged in aboard another ship than the file's.
-		v = withPowerFile(t, powerFile(5), login(10, pilot, pilotFID),
+		// A module line after the first ship still makes it stale.
+		v = withPowerFile(t, powerFile(5), aboardFrom(10, roll(12, Engineering{Quality: Some(0.9)}))...)
+		if !v.Power.DrawIsStale {
+			t.Errorf("power %+v after a roll, want stale", v.Power)
+		}
+	})
+	t.Run("other_ship_or_fit_older_than_the_journals_held", func(t *testing.T) {
+		// Each file of minute 5 is judged against a login at minute 10
+		// aboard ship 1 with the made-up modules.
+		other := func(change func(*ModulePower)) SideFile[ModulePower] {
+			f := powerFile(5)
+			f.Value.Modules = slices.Clone(f.Value.Modules)
+			change(&f.Value)
+			return f
+		}
+		for name, f := range map[string]SideFile[ModulePower]{
+			"another_module_in_a_slot": other(func(m *ModulePower) { m.Modules[2].Item = "int_shieldgenerator_size4_class3_fast" }),
+			"a_slot_the_ship_leaves_empty": other(func(m *ModulePower) {
+				m.Modules = append(m.Modules, ModuleDraw{Slot: "Slot02_Size2", Item: "int_cargorack_size2_class1"})
+			}),
+			"no_module": other(func(m *ModulePower) { m.Modules = nil }),
+		} {
+			if v := withPowerFile(t, f, aboardFrom(10)...); !v.Power.DrawIsStale || !slices.Contains(v.Warnings, stale) {
+				t.Errorf("%s: power %+v, warnings %+v; want stale", name, v.Power, v.Warnings)
+			}
+		}
+		// Logged in aboard ship 2, whose loadout is not held to compare.
+		v := withPowerFile(t, powerFile(5), login(10, pilot, pilotFID),
 			GameLoaded{Stamp: st(10), AccountID: Some(pilotFID), Name: pilot, Vessel: Some("Eagle"), ShipID: Some(ShipID(2))})
 		if !v.Power.DrawIsStale || !slices.Contains(v.Warnings, stale) {
 			t.Errorf("power %+v, warnings %+v; want stale under a login aboard ship 2", v.Power, v.Warnings)

@@ -104,7 +104,7 @@ func warningText(w commander.Warning) string {
 	case commander.WarnFiguresOlderThanModules:
 		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
 	case commander.WarnPowerDrawStale:
-		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read do not reach back to that time to rule this out, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."
+		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."
 	case commander.WarnModuleNotInTable:
 		return fmt.Sprintf("%s a code the server's tables do not know, so %s shown by %s code alone.",
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))

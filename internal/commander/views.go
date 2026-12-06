@@ -31,7 +31,10 @@ const (
 	// next loadout line states: the engineering of a module bought, the
 	// modified values and the experimental effect of a module retrieved,
 	// whether a module that entered a slot is on and its priority. It is
-	// never guessed.
+	// never guessed. A stored module's engineering is not known for the same
+	// reasons, carried from the slot it left, or because no loadout held
+	// shows it; and its experimental effect is not known when it came from a
+	// list of stored modules, which states none.
 	NotKnownSinceAChange
 	// NotInTable is a figure the game does not state and no table of
 	// gamedata holds for the code at hand, such as the capacity of a stock
@@ -125,9 +128,9 @@ const (
 	// before a module was bought, sold, swapped, stored, retrieved or
 	// engineered, or the ship was switched: the figure may be out of date.
 	WarnPowerDrawStale
-	// WarnModuleNotInTable is modules, not cosmetic, whose code no table
-	// holds: each is shown by its code alone, and its row says InTable is
-	// false. Warning.Count says how many.
+	// WarnModuleNotInTable is modules whose code no table holds, fitted ones
+	// that are not cosmetic and stored ones alike: each is shown by its code
+	// alone, and its row says InTable is false. Warning.Count says how many.
 	WarnModuleNotInTable
 	// WarnRoutePlottedElsewhere is a route the player is not on: it was
 	// plotted from another system, and no jumps left are given.
@@ -175,6 +178,17 @@ const (
 	// each took from no faction's estimate, so the estimate may still hold
 	// vouchers they paid. Warning.Count says how many.
 	WarnRedemptionsNamingNoFaction
+	// WarnStationNotNamed is stored ships or modules at a station whose name
+	// no journal line applied gives with its market id: each is shown by its
+	// system alone. Warning.Count says how many. commander never puts it in
+	// a Meta: an answer gives it for what it shows.
+	WarnStationNotNamed
+	// WarnStoredEngineeringNotKnown is stored modules whose engineering is
+	// not known: each was stored out of a slot whose engineering was not
+	// known, or that no loadout held shows. The game's next list of stored
+	// modules states it. Warning.Count says how many. commander never puts
+	// it in a Meta: an answer gives it for what it shows.
+	WarnStoredEngineeringNotKnown
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -220,6 +234,10 @@ func (k WarningKind) String() string {
 		return "mission without details"
 	case WarnRedemptionsNamingNoFaction:
 		return "redemptions naming no faction"
+	case WarnStationNotNamed:
+		return "station not named"
+	case WarnStoredEngineeringNotKnown:
+		return "stored engineering not known"
 	}
 	return "unknown warning kind"
 }
@@ -247,7 +265,8 @@ type Warning struct {
 	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
 	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
-	// WarnMissionWithoutDetails and WarnRedemptionsNamingNoFaction.
+	// WarnMissionWithoutDetails, WarnRedemptionsNamingNoFaction,
+	// WarnStationNotNamed and WarnStoredEngineeringNotKnown.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the

@@ -145,6 +145,12 @@ func warningText(w commander.Warning) string {
 		// budget.
 		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
 			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
+	case commander.WarnStationNotNamed:
+		return fmt.Sprintf("%s at a station no journal read names, so only %s system is given.",
+			plural(w.Count, "stored item is", "stored items are"), isAre(w.Count, "its", "their"))
+	case commander.WarnStoredEngineeringNotKnown:
+		return fmt.Sprintf("%s engineering that is not known; the game's next list of stored modules, written in outfitting, gives it.",
+			plural(w.Count, "stored module has", "stored modules have"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

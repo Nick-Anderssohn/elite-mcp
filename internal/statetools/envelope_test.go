@@ -175,6 +175,8 @@ var warningKinds = []namedKind{
 	{"rank_not_in_table", commander.WarnRankNotInTable},
 	{"mission_without_details", commander.WarnMissionWithoutDetails},
 	{"redemptions_naming_no_faction", commander.WarnRedemptionsNamingNoFaction},
+	{"station_not_named", commander.WarnStationNotNamed},
+	{"stored_engineering_not_known", commander.WarnStoredEngineeringNotKnown},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -296,6 +298,18 @@ func TestWarningWording(t *testing.T) {
 				"1 redemption part named no faction: the estimates may still hold vouchers it paid."},
 			{commander.Warning{Kind: commander.WarnRedemptionsNamingNoFaction, Count: 4},
 				"4 redemption parts named no faction: the estimates may still hold vouchers they paid."},
+		},
+		"station_not_named": {
+			{commander.Warning{Kind: commander.WarnStationNotNamed, Count: 1},
+				"1 stored item is at a station no journal read names, so only its system is given."},
+			{commander.Warning{Kind: commander.WarnStationNotNamed, Count: 3},
+				"3 stored items are at a station no journal read names, so only their system is given."},
+		},
+		"stored_engineering_not_known": {
+			{commander.Warning{Kind: commander.WarnStoredEngineeringNotKnown, Count: 1},
+				"1 stored module has engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."},
+			{commander.Warning{Kind: commander.WarnStoredEngineeringNotKnown, Count: 2},
+				"2 stored modules have engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

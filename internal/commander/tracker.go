@@ -247,6 +247,21 @@ func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
 	})
 }
 
+// StoredModules answers what modules the player has in storage, and where:
+// the game's last list, with every store, retrieval, purchase, sale and
+// fetch since applied. It needs a login and the last list of stored modules,
+// which the game writes only in outfitting, so the walk back looks for it in
+// older files, and reads no side file. A module's arrival is judged by the
+// Tracker's clock.
+func (t *Tracker) StoredModules(ctx context.Context) (StoredModulesView, error) {
+	return ask(ctx, t, question[StoredModulesView]{
+		needs: storedModulesNeeds,
+		take: func(r reading) StoredModulesView {
+			return StoredModulesView{Meta: r.meta, StoredModules: r.state.StoredModules(r.meta.TakenAt)}
+		},
+	})
+}
+
 // question is what one Tracker method asks: the needs its walk must meet,
 // the side files it reads, and how it copies its part out.
 type question[V any] struct {

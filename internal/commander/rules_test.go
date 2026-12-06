@@ -713,6 +713,8 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnEngineerUnsure.String(), "engineer unsure"},
 		{WarnOfferUnsure.String(), "offer unsure"},
 		{WarnBlueprintNotInTable.String(), "blueprint not in table"},
+		{WarnStationNotNamed.String(), "station not named"},
+		{WarnStoredEngineeringNotKnown.String(), "stored engineering not known"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

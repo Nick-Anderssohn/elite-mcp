@@ -614,9 +614,33 @@ The run of plans 09 and 10 finished with both merged (`docs/status.md` has the c
 - **When (owner: "Yes note it").** In the tuning cycle that milestone 1 still owes, not as a fix of its own. The owner had asked whether it meant sending every capitalisation; it does not.
 - **Also for the tuning cycle:** the two code nits left on PR #15 (a fallback in `unknownSystemText` that only test code reaches; no test for the NaN and negative guard in `MinJumps`).
 
+## 2026-12-05 — The reference tables: seven decisions
+
+The tables are the game facts the journal does not hold: materials, blueprints, experimental effects, engineers and stock power plant capacities. The questions come from `docs/research/reference-data-sources.md`, section 9. Each was put to the owner with a recommendation. Six answers follow it; the fourth does not.
+
+| # | Question | The owner's choice | As recommended? |
+|---|---|---|---|
+| 1 | How the server gets its tables | **Own tables**, in the project's own format, compiled into the binary, seeded only from sources whose compilers allow copying: EDDI and EliteDangerousCore (Apache-2.0) and EDEngineer (MIT). Not bundling unlicensed community files, and not downloading at run time. | Yes |
+| 2 | What fills the gaps those sources leave (the material trader grid, 108 cells; the 42 stock power plant capacities; about 180 module-to-effect pairs) | **Agreed facts.** The rows are written by hand, from plain facts that several independent sources agree on. No file is copied. FDevIDs, coriolis-data, EDSY and the community wiki are read and used to cross-check only. In-game checks only where sources disagree. | Yes |
+| 3 | The project's licence | **Apache-2.0** for the whole project. The cycle that first bundles a table adds the LICENSE and NOTICE files. | Yes |
+| 4 | The 2026 Operations blueprints (about 19, bought with Merc Coin or upgraded from pre-engineered modules) | **In the first version, marked unsure.** Claude recommended leaving them out until a real journal line confirms their names. | No |
+| 5 | The 10 newer Thargoid-war materials | **In, marked unsure** where sources disagree on grade or cap. | Yes |
+| 6 | How many rolls an engineering plan assumes | **Both totals in every answer:** the least path and the full path. | Yes |
+| 7 | How much checking in the game | **A short checklist**, done with the game-running test. Nothing blocks the plans. | Yes |
+
+What each choice binds the plans to:
+
+- **1 and 2 together.** Copied material comes only from the three licensed sources. Everything else is a fact written by hand that at least two independent sources give alike. A value the sources dispute is settled by what most of them and the current wiki say, and the answer marks it as in doubt.
+- **3, the NOTICE file.** It credits EDDI, EliteDangerousCore and EDEngineer and keeps their licence notices. It says that Elite Dangerous game data belongs to Frontier and is not covered by the project's licence, and that the project is not affiliated with or endorsed by Frontier. This closes the open item "choose a licence before the repo is made public". The earlier decision still holds that the install guide and the `.mcpb` package belong to an open-source milestone after milestone 2.
+- **4, how "marked unsure" is carried out.** A row is written only for a value that coriolis-data and EDSY both give and agree on. A grade where they differ, or where one has a gap, gets no recipe, and the answer says so. The blueprints are filed under the names EDDI and Spansh use, which the research infers are the journal's. Every answer about them carries a warning that the recipe and the name are unconfirmed. The first real journal line that shows one of these blueprints confirms or corrects the names. The risk the owner accepted: a wrong recipe, or a name that never matches the journal, until that line is seen.
+- **5.** All 10 come from EDDI. The journal itself gives each held material's type and count. For a material whose grade or cap is disputed, the server never clamps the count to a cap, so a wrong cap cannot change a count.
+- **6.** The least path is one roll on each lower grade, where the player's rank with the engineer allows, and then the target grade finished. The full path is every grade finished. Every answer says the per-roll figures are community-measured. Whether a grade must be partly finished before the next is offered is disputed between sources; one roll in the game settles it, and it is on the checklist.
+- **7.** The checklist holds the one-roll question and any disputed value the owner can see without extra travel. Whatever is checked later corrects the table.
+
+None of this settles Frontier's own rights in the game facts, and none of it is legal advice. The research found no Frontier document that permits redistributing game data; every established tool bundles it with a credit. Asking Frontier's community team for its position stays open to the owner and was not decided.
+
 ## Open items
 
-- Choose a licence before the repo is made public.
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").
 
 Current state and ordered next steps are in `docs/status.md`.

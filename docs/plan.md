@@ -342,7 +342,7 @@ The same dependency rule holds: `statetools` knows `commander` and `gamedata` bu
 
 ### 9.5 Open questions for the milestone 2 plan
 
-- **Where the reference tables come from, and under what terms.** The best-known material list has no licence; the best-known blueprint data sits in an MIT-licensed project, but the data itself is the game publisher's. The owner decides what is bundled and how it is credited.
+- ~~**Where the reference tables come from, and under what terms.**~~ **Decided on 2026-12-05:** the project's own tables, compiled in, seeded only from Apache-2.0 and MIT sources, with the gaps written by hand from facts independent sources agree on; the project takes Apache-2.0 and a NOTICE file. `docs/decisions.md`, "The reference tables: seven decisions".
 - **Material caps for grades 1 to 4** are community figures; only grade 5 was confirmed from real data.
 - **State not written at login** (stored ships, stored modules, mission details) needs an index over older journals. Whether that index is built in the background and kept on disk decides two things: whether several server processes must share a cache, and whether the no-goroutine rule gets its first exception.
 - **Fleet carrier and Powerplay events** have never been observed on this account.

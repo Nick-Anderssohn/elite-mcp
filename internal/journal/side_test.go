@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -313,6 +314,253 @@ func FuzzStatusFile(f *testing.F) {
 		}
 		if (!s.HasBalance && s.Balance != 0) || (!s.HasLegalState && s.LegalState != "") {
 			t.Fatalf("a value not given was kept: %+v", s)
+		}
+	})
+}
+
+// TestModulesInfoFile checks what is kept of ModulesInfo.json: each
+// module's slot, code, power and priority, in the file's order, with the
+// file's own time; a module's priority may be absent, and a file that lacks
+// what is required is not ready.
+func TestModulesInfoFile(t *testing.T) {
+	at := clock(2026, 12, 1, 18, 0)
+
+	t.Run("modules", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.ModulesInfoFile, journaltest.ModulesInfo{At: at, Modules: []journaltest.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88},
+			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: 0.6, Priority: 2},
+			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: 0, Omit: []string{"Priority"}},
+		}}.Content())
+		w := &waits{}
+		got, err := sideReader(f, w).ModulePower(t.Context())
+		if err != nil {
+			t.Fatalf("ModulePower: %v", err)
+		}
+		want := commander.ModulePower{Modules: []commander.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88, Priority: commander.Some(0)},
+			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: 0.6, Priority: commander.Some(2)},
+			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: 0},
+		}}
+		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
+			t.Errorf("ModulePower = %+v, want present at %v with %+v", got, at, want)
+		}
+		if len(w.asked) != 0 {
+			t.Errorf("a whole file was waited for: %v", w.asked)
+		}
+	})
+
+	t.Run("no_module", func(t *testing.T) {
+		_, got, ok := decodeModulesInfo([]byte(journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{}}.Content()))
+		if !ok || got.Modules == nil || len(got.Modules) != 0 {
+			t.Errorf("a file with an empty list = %+v, %v; want an empty list", got, ok)
+		}
+	})
+
+	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+		for name, content := range map[string]string{
+			"no timestamp":      journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content(),
+			"no list":           journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
+			"a module no slot":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Item: "int_engine_size3_class5", Power: 1, Omit: []string{"Slot"}}}}.Content(),
+			"a module no code":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Power: 1, Omit: []string{"Item"}}}}.Content(),
+			"a module no power": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Item: "int_engine_size3_class5", Omit: []string{"Power"}}}}.Content(),
+			"power as text":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
+		} {
+			f := journaltest.New(t)
+			f.WriteSide(journaltest.ModulesInfoFile, content)
+			s, err := sideReader(f, &waits{}).ModulePower(t.Context())
+			if err != nil || s.State != commander.SideNotReady {
+				t.Errorf("%s: ModulePower = %+v, %v; want not ready and no error", name, s, err)
+			}
+		}
+	})
+}
+
+// TestRouteFile checks what is kept of NavRoute.json: the file's event, and
+// each stop's system, address, coordinates and star class in the route's
+// order, with the file's own time; and a cleared route, which the game
+// writes with an empty list.
+func TestRouteFile(t *testing.T) {
+	at := clock(2026, 12, 1, 18, 0)
+
+	t.Run("route", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.NavRouteFile, journaltest.NavRoute{At: at}.Content())
+		w := &waits{}
+		got, err := sideReader(f, w).Route(t.Context())
+		if err != nil {
+			t.Fatalf("Route: %v", err)
+		}
+		want := commander.Route{Event: "NavRoute", Stops: []commander.RouteStop{
+			{System: "Sol", Address: journaltest.DefaultSystemAddress, Pos: [3]float64{0, 0, 0}, StarClass: "G"},
+			{System: "Alpha Centauri", Address: journaltest.DefaultSystemAddress + 1, Pos: [3]float64{3.03125, -0.09375, 3.15625}, StarClass: "G"},
+			{System: "Barnard's Star", Address: journaltest.DefaultSystemAddress + 2, Pos: [3]float64{-3.03125, 1.375, 4.9375}, StarClass: "M"},
+		}}
+		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
+			t.Errorf("Route = %+v, want present at %v with %+v", got, at, want)
+		}
+		if len(w.asked) != 0 {
+			t.Errorf("a whole file was waited for: %v", w.asked)
+		}
+	})
+
+	t.Run("cleared", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.NavRouteFile, journaltest.NavRouteClear(at))
+		got, err := sideReader(f, &waits{}).Route(t.Context())
+		if err != nil {
+			t.Fatalf("Route: %v", err)
+		}
+		if got.State != commander.SidePresent || got.At != at || got.Value.Event != commander.RouteClearEvent || len(got.Value.Stops) != 0 {
+			t.Errorf("Route of a cleared route = %+v, want present at %v, cleared, with no stop", got, at)
+		}
+		// A cleared route whose file leaves the list out is cleared too.
+		_, cleared, ok := decodeNavRoute([]byte(`{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRouteClear" }`))
+		if !ok || cleared.Event != commander.RouteClearEvent || len(cleared.Stops) != 0 {
+			t.Errorf("a cleared route with no list = %+v, %v; want cleared", cleared, ok)
+		}
+	})
+
+	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+		stop := func(omit ...string) []journaltest.RouteStop {
+			s := journaltest.DefaultRoute[0]
+			s.Omit = omit
+			return []journaltest.RouteStop{s}
+		}
+		for name, content := range map[string]string{
+			"no timestamp":       journaltest.NavRoute{Omit: []string{"timestamp"}}.Content(),
+			"no event":           journaltest.NavRoute{Omit: []string{"event"}}.Content(),
+			"an empty event":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"", "Route":[ ] }`,
+			"no list":            journaltest.NavRoute{Omit: []string{"Route"}}.Content(),
+			"a stop no system":   journaltest.NavRoute{Route: stop("StarSystem")}.Content(),
+			"a stop no address":  journaltest.NavRoute{Route: stop("SystemAddress")}.Content(),
+			"a stop no position": journaltest.NavRoute{Route: stop("StarPos")}.Content(),
+			"a stop no class":    journaltest.NavRoute{Route: stop("StarClass")}.Content(),
+			"two coordinates":    `{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":1, "StarPos":[0,0], "StarClass":"G" } ] }`,
+			"four coordinates":   `{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":1, "StarPos":[0,0,0,0], "StarClass":"G" } ] }`,
+		} {
+			f := journaltest.New(t)
+			f.WriteSide(journaltest.NavRouteFile, content)
+			s, err := sideReader(f, &waits{}).Route(t.Context())
+			if err != nil || s.State != commander.SideNotReady {
+				t.Errorf("%s: Route = %+v, %v; want not ready and no error", name, s, err)
+			}
+		}
+	})
+}
+
+// TestEverySideFileReadsThroughTheRoutine checks that ModulesInfo.json and
+// NavRoute.json are read as Status.json is: absent is normal, an empty file
+// is read again and becomes whole, and the folder's problem is the same
+// typed error.
+func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
+	type read func(r *Reader, ctx context.Context) (commander.SideState, error)
+	files := map[string]struct {
+		name    string
+		content string
+		read    read
+	}{
+		"ModulePower": {journaltest.ModulesInfoFile, journaltest.ModulesInfo{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
+			s, err := r.ModulePower(ctx)
+			return s.State, err
+		}},
+		"Route": {journaltest.NavRouteFile, journaltest.NavRoute{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
+			s, err := r.Route(ctx)
+			return s.State, err
+		}},
+	}
+	for method, file := range files {
+		t.Run(method, func(t *testing.T) {
+			f := journaltest.New(t)
+			w := &waits{}
+			if state, err := file.read(sideReader(f, w), t.Context()); err != nil || state != commander.SideAbsent || len(w.asked) != 0 {
+				t.Errorf("an absent file = %v, %v after %d waits; want absent, no error, no wait", state, err, len(w.asked))
+			}
+
+			f.EmptySide(file.name)
+			w = &waits{on: func(n int) {
+				if n == 1 {
+					f.WriteSide(file.name, file.content)
+				}
+			}}
+			if state, err := file.read(sideReader(f, w), t.Context()); err != nil || state != commander.SidePresent || !slices.Equal(w.asked, fifties(1)) {
+				t.Errorf("an empty file made whole = %v, %v after waits %v; want present after one of 50ms", state, err, w.asked)
+			}
+
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			if _, err := file.read(sideReader(f, &waits{}), ctx); !errors.Is(err, context.Canceled) {
+				t.Errorf("a read with an ended context = %v, want context.Canceled", err)
+			}
+
+			missing := New(Options{Dir: filepath.Join(t.TempDir(), "Elite Dangerous"), Wait: noWait})
+			var fe *commander.FolderError
+			if _, err := file.read(missing, t.Context()); !errors.As(err, &fe) || fe.Problem != commander.FolderMissing {
+				t.Errorf("a read of a missing folder = %v, want a *commander.FolderError for a missing folder", err)
+			}
+		})
+	}
+}
+
+// FuzzModulesInfoFile checks that no content of ModulesInfo.json, however
+// malformed, makes its decoding panic, and that content that does not
+// decode gives nothing.
+func FuzzModulesInfoFile(f *testing.F) {
+	whole := journaltest.ModulesInfo{}.Content()
+	for _, seed := range []string{
+		whole,
+		whole + journaltest.CRLF,
+		whole[:len(whole)/2],
+		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{}}.Content(),
+		journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
+		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Omit: []string{"Item", "Priority"}}}}.Content(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":{ "Slot":"MainEngines" } }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":1e400, "Priority":1.5 } ] }`,
+		journaltest.NotJSON,
+		`{}`, `[]`, `null`, ``,
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		at, v, ok := decodeModulesInfo(data)
+		if !ok && (!at.IsZero() || v.Modules != nil) {
+			t.Fatalf("content that did not decode gave %v and %+v", at, v)
+		}
+		if ok && v.Modules == nil {
+			t.Fatalf("content that decoded gave no list")
+		}
+	})
+}
+
+// FuzzRouteFile checks that no content of NavRoute.json, however malformed,
+// makes its decoding panic, and that content that does not decode gives
+// nothing.
+func FuzzRouteFile(f *testing.F) {
+	whole := journaltest.NavRoute{}.Content()
+	for _, seed := range []string{
+		whole,
+		whole + journaltest.CRLF,
+		whole[:len(whole)/2],
+		journaltest.NavRouteClear(time.Time{}),
+		journaltest.NavRoute{Route: []journaltest.RouteStop{}}.Content(),
+		journaltest.NavRoute{Omit: []string{"Route"}}.Content(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRouteClear" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":-1, "StarPos":[0,0], "StarClass":7 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":1, "StarPos":null, "StarClass":"G" } ] }`,
+		journaltest.NotJSON,
+		`{}`, `[]`, `null`, ``,
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		at, v, ok := decodeNavRoute(data)
+		if !ok && (!at.IsZero() || v.Event != "" || v.Stops != nil) {
+			t.Fatalf("content that did not decode gave %v and %+v", at, v)
+		}
+		if ok && (v.Event == "" || v.Stops == nil) {
+			t.Fatalf("content that decoded gave no event or no list: %+v", v)
 		}
 	})
 }

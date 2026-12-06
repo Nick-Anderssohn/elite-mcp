@@ -113,13 +113,16 @@ func part(days, n int, events ...Event) *fakeFile {
 // what was added since and any newer file; Older hands the file before the
 // oldest handed over, whole.
 type fakeSource struct {
-	files  []*fakeFile // oldest first
-	status SideFile[Status]
+	files       []*fakeFile // oldest first
+	status      SideFile[Status]
+	modulePower SideFile[ModulePower]
+	route       SideFile[Route]
 
 	cur   int // the newest file handed over; -1 before the first call
 	first int // the oldest file handed over
 
 	newerCalls, olderCalls, statusCalls int
+	modulePowerCalls, routeCalls        int
 	onNewer                             func() // called at the end of each Newer, once it has handed over
 }
 
@@ -180,6 +183,22 @@ func (s *fakeSource) Status(ctx context.Context) (SideFile[Status], error) {
 		return SideFile[Status]{}, err
 	}
 	return s.status, nil
+}
+
+func (s *fakeSource) ModulePower(ctx context.Context) (SideFile[ModulePower], error) {
+	s.modulePowerCalls++
+	if err := ctx.Err(); err != nil {
+		return SideFile[ModulePower]{}, err
+	}
+	return s.modulePower, nil
+}
+
+func (s *fakeSource) Route(ctx context.Context) (SideFile[Route], error) {
+	s.routeCalls++
+	if err := ctx.Err(); err != nil {
+		return SideFile[Route]{}, err
+	}
+	return s.route, nil
 }
 
 // batch hands over what of a file has not been handed over yet.

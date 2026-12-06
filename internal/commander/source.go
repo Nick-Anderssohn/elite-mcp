@@ -41,6 +41,10 @@ type Source interface {
 	Older(ctx context.Context) (b Batch, ok bool, err error)
 	// Status returns Status.json.
 	Status(ctx context.Context) (SideFile[Status], error)
+	// ModulePower returns ModulesInfo.json: the power each module draws.
+	ModulePower(ctx context.Context) (SideFile[ModulePower], error)
+	// Route returns NavRoute.json: the route plotted in the galaxy map.
+	Route(ctx context.Context) (SideFile[Route], error)
 }
 
 // Batch is the events of one journal file, or of the part of it just read.
@@ -125,4 +129,41 @@ type Status struct {
 	HasBalance    bool
 	LegalState    string // the game's word for it, for example Clean or Wanted
 	HasLegalState bool
+}
+
+// ModulePower is ModulesInfo.json: one entry for each module the cockpit's
+// right-hand modules panel lists, with the power it draws. The game rewrites
+// the file when that panel is opened and a figure has changed. It does not
+// say which modules are switched on.
+type ModulePower struct {
+	Modules []ModuleDraw // in the file's order
+}
+
+// ModuleDraw is one module of ModulesInfo.json.
+type ModuleDraw struct {
+	Slot     string   // the slot, as the file writes it
+	Item     string   // the module's code, as the file writes it; compare its normal form
+	Power    float64  // the power it draws, in megawatts
+	Priority Opt[int] // its power priority as the file gives it, counted from 0
+}
+
+// RouteClearEvent is the event NavRoute.json names when the player cleared
+// the route.
+const RouteClearEvent = "NavRouteClear"
+
+// Route is NavRoute.json: the route last plotted in the galaxy map, from
+// the system it was plotted in to its destination.
+type Route struct {
+	// Event is the event the file names: NavRoute for a plotted route, and
+	// RouteClearEvent for a cleared one, whose list is empty.
+	Event string
+	Stops []RouteStop // in the route's order, the first being where it was plotted from
+}
+
+// RouteStop is one system of NavRoute.json.
+type RouteStop struct {
+	System    string        // StarSystem
+	Address   SystemAddress // SystemAddress
+	Pos       [3]float64    // StarPos: the system's coordinates, in light years
+	StarClass string        // the class of the star a jump arrives at, as the game writes it
 }

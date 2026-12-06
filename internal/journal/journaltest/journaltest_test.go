@@ -108,7 +108,9 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 
 	t.Run("builders", func(t *testing.T) {
 		lines := map[string]func(omit ...string) string{
-			"Status": func(omit ...string) string { return Status{Omit: omit}.Line() },
+			"Status":     func(omit ...string) string { return Status{Omit: omit}.Line() },
+			"ModuleInfo": func(omit ...string) string { return ModulesInfo{Omit: omit}.Content() },
+			"NavRoute":   func(omit ...string) string { return NavRoute{Omit: omit}.Content() },
 		}
 		for name, build := range Every() {
 			lines[name] = build
@@ -252,6 +254,28 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 		contains("ModuleRetrieve", retrieve, `"RetrievedItem":"$int_shieldgenerator_size2_class3_fast_name;"`, `"Hot":false`)
 		lacks("ModuleRetrieve", retrieve, "SwapOutItem", "EngineerModifications")
 		contains("ModuleRetrieve", ModuleRetrieve{SwapOutItem: "int_d"}.Line(), `"SwapOutItem":"$int_d_name;"`)
+	})
+
+	t.Run("side_file_builders", func(t *testing.T) {
+		info := ModulesInfo{At: at}.Content()
+		if !strings.HasPrefix(info, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"ModuleInfo", "Modules":[ `+CRLF+`{ "Slot":"MainEngines", "Item":"int_engine_size2_class1", "Power":2, "Priority":0 },`+CRLF) {
+			t.Errorf("ModulesInfo.json is not written one module on a line: %q", info)
+		}
+		if got := strings.Count(info, CRLF); got != len(DefaultModuleDraws)+1 {
+			t.Errorf("ModulesInfo.json holds %d CR LF, want %d", got, len(DefaultModuleDraws)+1)
+		}
+		route := NavRoute{Route: []RouteStop{{StarSystem: "Sol", SystemAddress: 7, StarPos: [3]float64{1, -2.5, 3}, StarClass: "DA"}}}.Content()
+		if !strings.Contains(route, `"Route":[ `+CRLF+`{ "StarSystem":"Sol", "SystemAddress":7, "StarPos":[1,-2.5,3], "StarClass":"DA" }`+CRLF+` ]`) {
+			t.Errorf("NavRoute.json is not written one stop on a line: %q", route)
+		}
+		if got := NavRouteClear(at); !strings.HasPrefix(got, `{ "timestamp":"2026-12-01T23:36:54Z", "event":"NavRouteClear", "Route":[ `+CRLF+` ]`) {
+			t.Errorf("a cleared NavRoute.json = %q", got)
+		}
+		for name, content := range map[string]string{"ModulesInfo": info, "NavRoute": route, "NavRouteClear": NavRouteClear(at)} {
+			if !json.Valid([]byte(content)) {
+				t.Errorf("%s is not valid JSON: %q", name, content)
+			}
+		}
 	})
 }
 

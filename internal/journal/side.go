@@ -25,8 +25,16 @@ const (
 	sideWait = 50 * time.Millisecond
 )
 
-// statusFile is the side file the game writes its cockpit state to.
-const statusFile = "Status.json"
+// The side files read, by their names in the journal folder.
+const (
+	// statusFile is the side file the game writes its cockpit state to.
+	statusFile = "Status.json"
+	// modulesInfoFile is the side file of the cockpit's right-hand modules
+	// panel: the power each module draws.
+	modulesInfoFile = "ModulesInfo.json"
+	// navRouteFile is the side file of the route plotted in the galaxy map.
+	navRouteFile = "NavRoute.json"
+)
 
 // sideDecoder turns the whole content of a side file into its own timestamp
 // and its value. ok is false when the content does not parse or lacks what
@@ -74,14 +82,33 @@ func readSide[T any](ctx context.Context, wait func(context.Context, time.Durati
 // is not an error here. Its error is ctx's, the wait's, or a
 // *commander.FolderError.
 func (r *Reader) Status(ctx context.Context) (commander.SideFile[commander.Status], error) {
+	return readSideIn(ctx, r, statusFile, decodeStatus)
+}
+
+// ModulePower returns ModulesInfo.json, read through the side-file routine,
+// as Status returns Status.json.
+func (r *Reader) ModulePower(ctx context.Context) (commander.SideFile[commander.ModulePower], error) {
+	return readSideIn(ctx, r, modulesInfoFile, decodeModulesInfo)
+}
+
+// Route returns NavRoute.json, read through the side-file routine, as
+// Status returns Status.json.
+func (r *Reader) Route(ctx context.Context) (commander.SideFile[commander.Route], error) {
+	return readSideIn(ctx, r, navRouteFile, decodeNavRoute)
+}
+
+// readSideIn reads the side file name of r's folder through readSide. It
+// needs the folder only to exist. Its error is ctx's, the wait's, or a
+// *commander.FolderError.
+func readSideIn[T any](ctx context.Context, r *Reader, name string, decode sideDecoder[T]) (commander.SideFile[T], error) {
 	if err := ctx.Err(); err != nil {
-		return commander.SideFile[commander.Status]{}, err
+		return commander.SideFile[T]{}, err
 	}
 	dir, err := r.where()
 	if err != nil {
-		return commander.SideFile[commander.Status]{}, err
+		return commander.SideFile[T]{}, err
 	}
-	return readSide(ctx, r.wait, filepath.Join(dir, statusFile), decodeStatus)
+	return readSide(ctx, r.wait, filepath.Join(dir, name), decode)
 }
 
 // decodeStatus decodes Status.json. It requires the file's timestamp. The
@@ -103,4 +130,70 @@ func decodeStatus(data []byte) (time.Time, commander.Status, bool) {
 		LegalState:    raw.LegalState.Value,
 		HasLegalState: raw.LegalState.Given,
 	}, true
+}
+
+// decodeModulesInfo decodes ModulesInfo.json. It requires the file's
+// timestamp and its list of modules, and each module's slot, code and power;
+// a module's priority may be absent.
+func decodeModulesInfo(data []byte) (time.Time, commander.ModulePower, bool) {
+	var raw struct {
+		stamped
+		Modules field[[]struct {
+			Slot     field[string]  `json:"Slot"`
+			Item     field[string]  `json:"Item"`
+			Power    field[float64] `json:"Power"`
+			Priority field[int]     `json:"Priority"`
+		}] `json:"Modules"`
+	}
+	if json.Unmarshal(data, &raw) != nil || !required(raw.Timestamp, raw.Modules) {
+		return time.Time{}, commander.ModulePower{}, false
+	}
+	modules := make([]commander.ModuleDraw, 0, len(raw.Modules.Value))
+	for _, m := range raw.Modules.Value {
+		if !required(m.Slot, m.Item, m.Power) {
+			return time.Time{}, commander.ModulePower{}, false
+		}
+		modules = append(modules, commander.ModuleDraw{
+			Slot:     m.Slot.Value,
+			Item:     m.Item.Value,
+			Power:    m.Power.Value,
+			Priority: m.Priority.opt(),
+		})
+	}
+	return raw.stamp().At, commander.ModulePower{Modules: modules}, true
+}
+
+// decodeNavRoute decodes NavRoute.json. It requires the file's timestamp,
+// its event, which may not be empty, and each stop's system, address,
+// coordinates and star class.
+// The list of stops is required too, but for a cleared route, whose list is
+// empty when the game writes it at all.
+func decodeNavRoute(data []byte) (time.Time, commander.Route, bool) {
+	var raw struct {
+		stamped
+		Event field[string] `json:"event"`
+		Route field[[]struct {
+			StarSystem    field[string]                  `json:"StarSystem"`
+			SystemAddress field[commander.SystemAddress] `json:"SystemAddress"`
+			StarPos       field[[]float64]               `json:"StarPos"`
+			StarClass     field[string]                  `json:"StarClass"`
+		}] `json:"Route"`
+	}
+	if json.Unmarshal(data, &raw) != nil || !required(raw.Timestamp, raw.Event) || raw.Event.Value == "" ||
+		(!raw.Route.Given && raw.Event.Value != commander.RouteClearEvent) {
+		return time.Time{}, commander.Route{}, false
+	}
+	stops := make([]commander.RouteStop, 0, len(raw.Route.Value))
+	for _, s := range raw.Route.Value {
+		if !required(s.StarSystem, s.SystemAddress, s.StarPos, s.StarClass) || len(s.StarPos.Value) != 3 {
+			return time.Time{}, commander.Route{}, false
+		}
+		stops = append(stops, commander.RouteStop{
+			System:    s.StarSystem.Value,
+			Address:   s.SystemAddress.Value,
+			Pos:       [3]float64(s.StarPos.Value),
+			StarClass: s.StarClass.Value,
+		})
+	}
+	return raw.stamp().At, commander.Route{Event: raw.Event.Value, Stops: stops}, true
 }

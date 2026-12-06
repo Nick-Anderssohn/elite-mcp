@@ -77,10 +77,11 @@ var projectRules = rules{
 		// form of a game symbol. It imports nothing of the project.
 		"internal/gamedata": {},
 		// Test files only, and nothing imports it. Its tests read the real
-		// journal folder through journal, and from later cycles download
+		// journal folder through journal, replay it through commander, check
+		// gamedata's vessel rule against it, and from later cycles download
 		// public reference tables.
 		"internal/livecheck": {
-			Project: []string{"internal/journal", "internal/commander"},
+			Project: []string{"internal/journal", "internal/commander", "internal/gamedata"},
 			NetHTTP: true,
 		},
 	},

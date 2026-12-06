@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets Claude answer Elite Dangerous questions while you play.
 
-**Status: the searches of milestone 1, and the first player-state tools of milestone 2: `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions` and `commander_ranks`.** The server speaks MCP over stdio and offers seventeen tools:
+**Status: the searches of milestone 1, and the first player-state tools of milestone 2: `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks` and `unclaimed_vouchers`.** The server speaks MCP over stdio and offers eighteen tools:
 
 - `find_stations` searches Spansh for stations by services, material trader, technology broker, pad size and distance, or finds one station by its name with `station_name`.
 - `find_commodity_markets` searches Spansh station markets for where to buy or sell a commodity near a system, filtered by price, stock or demand, distance and the age of the market data.
@@ -21,6 +21,7 @@ A local [Model Context Protocol](https://modelcontextprotocol.io) server that le
 - `material_trade` works out the cheapest trade at a material trader for more units of one material, from the materials the player holds: each material that can pay, alone, how many units it pays and gets at the trader's rates (6 for 1 a grade up, 1 for 3 a grade down, 6 for 1 between groups of one kind, multiplied together), whether that is the whole count, and what is left after, never taking the material over its cap. Given an engineering plan in the form `engineering_plan` takes, it never spends a material below what the plan needs. It does not say where a trader is.
 - `missions` lists the missions the player has taken and not handed in, the earliest expiry first: each one's name, status (active, ready to hand in, failed or expired), the faction that gave it, where it was taken, where it sends the player, when it expires, its reward, and what it asks for, with delivery progress. The list is the game's own from the last login, with every mission taken, handed in, failed, abandoned or redirected since applied. A mission's details come from the line the game wrote when it was accepted, so a mission accepted longer ago than the journals reach is listed with its name, status and expiry alone. A mission past its expiry is shown as expired by the clock, before the game says it failed. Passengers are not described.
 - `commander_ranks` gives the player's pilot ranks on each of the eight ladders (combat, trade, exploration, mercenary, exobiologist, CQC, federation and empire): the rank's number and English name, the percentage toward the next rank and the next rank's name. They are the game's lists of the last login, with every promotion since applied: progress made since then, short of a promotion, is not known until the next login. The Empire's ranks are named in their male form.
+- `unclaimed_vouchers` estimates how much the player holds in unclaimed bounties and combat bonds, by faction, with their sums. Every figure is an estimate: it is the awards the journals recorded since the last death, or since the oldest journal file read, less what they show as redeemed. The game awards some vouchers without a line and redeems some without naming a faction, so the true figure can be higher or lower. A broker's cut is not taken off, and vouchers of other kinds are not counted.
 
 Every search can be kept inside its reference system with `reference_system_only`: the stations, bodies or stars of that one system, or, with `find_systems`, the system's own row.
 
@@ -31,7 +32,7 @@ The research and decisions so far are in [`docs/`](docs/).
 ## What it will do
 
 1. **Filtered searches** through public community APIs (Spansh first): station services nearby, bodies and planets, commodity markets, ships and modules for sale. Built.
-2. **Player state** read from the game's local journal files: materials and cargo, location and current ship, engineering progress, missions, ranks and fleet. Being built: where the player is, their ship, its loadout, engineering and power, the plotted route, their credits, their materials, the ship's cargo, their progress with the engineers, the engineering planner's plans, their missions and their pilot ranks are done.
+2. **Player state** read from the game's local journal files: materials and cargo, location and current ship, engineering progress, missions, ranks and fleet. Being built: where the player is, their ship, its loadout, engineering and power, the plotted route, their credits, their materials, the ship's cargo, their progress with the engineers, the engineering planner's plans, their missions, their pilot ranks and their unclaimed bounties and combat bonds are done.
 
 ## How it runs
 
@@ -46,7 +47,7 @@ A single Go program that Claude Desktop or Claude Code starts on the same PC as 
 
 ### The journal folder
 
-The state tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions` and `commander_ranks`, read the game's journal folder. On Windows the server finds it by itself: `Frontier Developments\Elite Dangerous` in your Saved Games folder. If the game writes its journals somewhere else, or on another system, start the server with `--journal-dir` set to the absolute path of the folder that holds the `Journal.*.log` files, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe --journal-dir=D:/Games/Journals`, or in Claude Desktop's config `"args": ["--journal-dir=D:/Games/Journals"]` beside `"command"`. The server only reads that folder; it never writes to it.
+The state tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks` and `unclaimed_vouchers`, read the game's journal folder. On Windows the server finds it by itself: `Frontier Developments\Elite Dangerous` in your Saved Games folder. If the game writes its journals somewhere else, or on another system, start the server with `--journal-dir` set to the absolute path of the folder that holds the `Journal.*.log` files, for example `claude mcp add elite -- C:/path/to/elite-mcp/bin/elite-mcp.exe --journal-dir=D:/Games/Journals`, or in Claude Desktop's config `"args": ["--journal-dir=D:/Games/Journals"]` beside `"command"`. The server only reads that folder; it never writes to it.
 
 ## Licence
 

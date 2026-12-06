@@ -261,11 +261,20 @@ type ShipSeen struct {
 
 // ShipSwitched is a ShipyardSwap or a ShipyardNew line: the player took
 // another ship out of a shipyard, or bought a new one, and now flies it.
+//
+// A swap also says what became of the ship flown before: stored
+// (StoreShipID) or sold (SellShipID), at the swap's market. A ShipyardNew
+// line gives none of the four: its ShipyardBuy line, a ShipBought, says it.
 type ShipSwitched struct {
 	Stamp
 	TypeCode string      // ShipType: the game's code of the ship's type
 	TypeName Opt[string] // ShipType_Localised: the type's display name, left out when it equals the code
 	ShipID   ShipID      // ShipID of a swap, NewShipID of a new ship
+
+	StoreShipID  Opt[ShipID]   // StoreShipID: the ship flown before, put into storage
+	StoreOldShip Opt[string]   // StoreOldShip: the code of its type
+	SellShipID   Opt[ShipID]   // SellShipID: the ship flown before, sold
+	MarketID     Opt[MarketID] // MarketID: the station of the shipyard
 }
 
 // ShipRenamed is a SetUserShipName line: the player named a ship, or gave

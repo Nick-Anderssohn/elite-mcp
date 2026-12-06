@@ -327,19 +327,9 @@ func TestStoredModuleLines(t *testing.T) {
 }
 
 func TestRetrievalAmongAlikeModules(t *testing.T) {
-	// Two drives of one code and one blueprint, at different progress, at
-	// the player's station; a third, at the progress retrieved, elsewhere.
-	list := moduleList(3,
-		engineered(listedAt(fsdCode, 1, "Sol", lincolnMarket), "FSD_LongRange", 5, 0.3),
-		engineered(listedAt(fsdCode, 2, "Sol", lincolnMarket), "FSD_LongRange", 5, 0.8),
-		engineered(listedAt(fsdCode, 3, "Alpha Centauri", huttonMarket), "FSD_LongRange", 5, 0.8),
-	)
-	for _, c := range []struct {
-		progress float64
-		left     []int
-	}{{0.8, []int{1, 3}}, {0.3, []int{2, 3}}} {
-		m := stored(t, dockedAboard(list, ModuleRetrieved{Stamp: st(5), MarketID: Some(lincolnMarket), Slot: "FrameShiftDrive", RetrievedItem: fsdCode,
-			Engineering: StoredEngineering{Blueprint: Some("FSD_LongRange"), Level: Some(5), Quality: Some(c.progress)}})...)
+	// leftSlots returns the storage slots of the listed modules left, in
+	// order.
+	leftSlots := func(m StoredModules) []int {
 		var left []int
 		for _, s := range m.Modules {
 			if s.StorageSlot.Given {
@@ -347,10 +337,75 @@ func TestRetrievalAmongAlikeModules(t *testing.T) {
 			}
 		}
 		slices.Sort(left)
-		if !slices.Equal(left, c.left) {
-			t.Errorf("retrieving the drive at progress %v left the slots %v, want %v", c.progress, left, c.left)
-		}
+		return left
 	}
+	t.Run("matching_progress", func(t *testing.T) {
+		// Two drives of one code and one blueprint, at different progress, at
+		// the player's station; a third, at the progress retrieved, elsewhere.
+		list := moduleList(3,
+			engineered(listedAt(fsdCode, 1, "Sol", lincolnMarket), "FSD_LongRange", 5, 0.3),
+			engineered(listedAt(fsdCode, 2, "Sol", lincolnMarket), "FSD_LongRange", 5, 0.8),
+			engineered(listedAt(fsdCode, 3, "Alpha Centauri", huttonMarket), "FSD_LongRange", 5, 0.8),
+		)
+		for _, c := range []struct {
+			progress float64
+			left     []int
+		}{{0.8, []int{1, 3}}, {0.3, []int{2, 3}}} {
+			m := stored(t, dockedAboard(list, ModuleRetrieved{Stamp: st(5), MarketID: Some(lincolnMarket), Slot: "FrameShiftDrive", RetrievedItem: fsdCode,
+				Engineering: StoredEngineering{Blueprint: Some("FSD_LongRange"), Level: Some(5), Quality: Some(c.progress)}})...)
+			if left := leftSlots(m); !slices.Equal(left, c.left) {
+				t.Errorf("retrieving the drive at progress %v left the slots %v, want %v", c.progress, left, c.left)
+			}
+		}
+	})
+	t.Run("not_one_in_transit", func(t *testing.T) {
+		// Two plain shield generators at the player's station; the first in
+		// the list is sent for there, arriving an hour after the fetch. A
+		// retrieval before it arrives takes the other one; a retrieval after
+		// it arrives takes the first in the list.
+		list := moduleList(3, listedAt(shieldCode, 1, "Sol", lincolnMarket), listedAt(shieldCode, 2, "Sol", lincolnMarket))
+		fetch := StoredModuleFetched{Stamp: st(5), StorageSlot: 1, StoredItem: shieldCode, TransferTime: Some(int64(3600))}
+		retrieve := func(minutes int) ModuleRetrieved {
+			return ModuleRetrieved{Stamp: st(minutes), MarketID: Some(lincolnMarket), Slot: "Slot01_Size4", RetrievedItem: shieldCode}
+		}
+		if left := leftSlots(stored(t, dockedAboard(list, fetch, retrieve(6))...)); !slices.Equal(left, []int{1}) {
+			t.Errorf("a retrieval while slot 1 is in transit left the slots %v, want [1]", left)
+		}
+		if left := leftSlots(stored(t, dockedAboard(list, fetch, retrieve(66))...)); !slices.Equal(left, []int{2}) {
+			t.Errorf("a retrieval after slot 1 arrived left the slots %v, want [2]", left)
+		}
+	})
+	t.Run("no_market_known", func(t *testing.T) {
+		// The player is not docked and the line names no market: a module of
+		// that code at any station is taken, and no other.
+		m := stored(t, aboard(
+			moduleList(3, listedAt(shieldCode, 1, "Alpha Centauri", huttonMarket), listedAt(shieldCode, 2, "Sol", lincolnMarket),
+				listedAt(weaponCode, 3, "Sol", lincolnMarket)),
+			ModuleRetrieved{Stamp: st(5), Slot: "Slot01_Size4", RetrievedItem: shieldCode},
+		)...)
+		var shields int
+		for _, s := range m.Modules {
+			if s.Code == shieldCode {
+				shields++
+			}
+		}
+		if len(m.Modules) != 2 || shields != 1 || m.ChangesSinceList != 1 {
+			t.Errorf("stored %v with %d changes, want one shield generator and the weapon after 1", codesOf(m.Modules), m.ChangesSinceList)
+		}
+	})
+	t.Run("no_engineering_matches", func(t *testing.T) {
+		// Two plain shield generators at the player's station, listed with
+		// the higher storage slot first, and a retrieval of one with a
+		// blueprint neither has: the first in the list is taken.
+		m := stored(t, dockedAboard(
+			moduleList(3, listedAt(shieldCode, 5, "Sol", lincolnMarket), listedAt(shieldCode, 4, "Sol", lincolnMarket)),
+			ModuleRetrieved{Stamp: st(5), MarketID: Some(lincolnMarket), Slot: "Slot01_Size4", RetrievedItem: shieldCode,
+				Engineering: StoredEngineering{Blueprint: Some("ShieldGenerator_Reinforced"), Level: Some(3), Quality: Some(0.5)}},
+		)...)
+		if left := leftSlots(m); !slices.Equal(left, []int{4}) {
+			t.Errorf("left the slots %v, want [4]: the first in the list is taken", left)
+		}
+	})
 }
 
 func TestModuleOfARedeemedShip(t *testing.T) {

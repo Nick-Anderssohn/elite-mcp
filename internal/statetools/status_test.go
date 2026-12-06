@@ -405,6 +405,7 @@ func TestDescriptionRules(t *testing.T) {
 		descriptionRules(t, &fakeTracker{loadout: loadoutView()}, shipLoadout,
 			"Reports what is fitted to the ship the player flies in Elite Dangerous",
 			"english name, class and rating", "the game's code", "engineering", "blueprint", "experimental effect", // the modules
+			"blueprint is the journal's own name", "blueprint_name is its english name", "a table bundled with the server", // which name is which
 			"jump range", "power its modules draw", // the figures
 			"journal files on this pc", "changes nothing", "calls no outside service",
 			"the server keeps the loadout itself", "listed in not_known, never guessed", // the loadout held

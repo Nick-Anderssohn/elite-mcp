@@ -150,6 +150,11 @@ const (
 	// in the table of who works on what is in doubt. Warning.Engineer and
 	// Warning.Group name it and Warning.Reason says why.
 	WarnOfferUnsure
+	// WarnBlueprintNotInTable is modules shown whose blueprint the
+	// blueprints table finds neither by its id nor by its name: each is shown
+	// by the journal's name alone. Warning.Count says how many. commander
+	// never gives it: statetools, which looks a shown blueprint up, does.
+	WarnBlueprintNotInTable
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -187,6 +192,8 @@ func (k WarningKind) String() string {
 		return "engineer unsure"
 	case WarnOfferUnsure:
 		return "offer unsure"
+	case WarnBlueprintNotInTable:
+		return "blueprint not in table"
 	}
 	return "unknown warning kind"
 }

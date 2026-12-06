@@ -13,6 +13,7 @@
   "modules": [
     {
       "blueprint": "FSD_LongRange",
+      "blueprint_name": "Increased FSD Range",
       "class": 5,
       "code": "int_hyperdrive_size5_class5",
       "engineer": "Felicity Farseer",
@@ -30,6 +31,7 @@
     },
     {
       "blueprint": "Engine_Dirty",
+      "blueprint_name": "Dirty Drive Tuning",
       "class": 5,
       "code": "int_engine_size5_class5",
       "engineer": "Felicity Farseer",
@@ -45,6 +47,7 @@
     },
     {
       "blueprint": "PowerDistributor_HighFrequency",
+      "blueprint_name": "Charge Enhanced Power Distributor",
       "class": 4,
       "code": "int_powerdistributor_size4_class5",
       "engineer": "Felicity Farseer",
@@ -60,6 +63,7 @@
     },
     {
       "blueprint": "Sensor_LongRange",
+      "blueprint_name": "Long-Range Sensor",
       "class": 4,
       "code": "int_sensors_size4_class5",
       "engineer": "Felicity Farseer",
@@ -75,6 +79,7 @@
     },
     {
       "blueprint": "Armour_HeavyDuty",
+      "blueprint_name": "Heavy Duty Armour",
       "class": 1,
       "code": "asp_armour_grade3",
       "engineer": "Felicity Farseer",
@@ -88,6 +93,7 @@
     },
     {
       "blueprint": "ShieldGenerator_Reinforced",
+      "blueprint_name": "Reinforced Shields",
       "class": 5,
       "code": "int_shieldgenerator_size5_class3",
       "engineer": "Felicity Farseer",
@@ -103,6 +109,7 @@
     },
     {
       "blueprint": "Weapon_Efficient",
+      "blueprint_name": "Efficient Pulse Laser",
       "class": 2,
       "code": "hpt_pulselaser_gimbal_medium",
       "engineer": "Felicity Farseer",
@@ -118,6 +125,7 @@
     },
     {
       "blueprint": "Weapon_Overcharged",
+      "blueprint_name": "Overcharged Multi-Cannon",
       "class": 2,
       "code": "hpt_multicannon_gimbal_medium",
       "engineer": "Felicity Farseer",
@@ -133,6 +141,7 @@
     },
     {
       "blueprint": "ShieldBooster_Resistive",
+      "blueprint_name": "Resistance Augmented Shield Booster",
       "class": 0,
       "code": "hpt_shieldbooster_size0_class5",
       "engineer": "Felicity Farseer",

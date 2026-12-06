@@ -171,6 +171,7 @@ var warningKinds = []namedKind{
 	{"engineer_stage_unknown", commander.WarnEngineerStageUnknown},
 	{"engineer_unsure", commander.WarnEngineerUnsure},
 	{"offer_unsure", commander.WarnOfferUnsure},
+	{"blueprint_not_in_table", commander.WarnBlueprintNotInTable},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -268,6 +269,12 @@ func TestWarningWording(t *testing.T) {
 				"The server's table of who works on what marks the highest grade Bill Turner offers on the Manifest Scanner as in doubt. Made up."},
 			{commander.Warning{Kind: commander.WarnOfferUnsure, Engineer: 999999, Group: "made_up_group", Reason: "Made up."},
 				"The server's table of who works on what marks the highest grade the engineer of id 999999 offers on the made_up_group as in doubt. Made up."},
+		},
+		"blueprint_not_in_table": {
+			{commander.Warning{Kind: commander.WarnBlueprintNotInTable, Count: 1},
+				"1 module has a blueprint the server's blueprints table does not know, so it is shown by the journal's name alone, with no blueprint_name."},
+			{commander.Warning{Kind: commander.WarnBlueprintNotInTable, Count: 2},
+				"2 modules have a blueprint the server's blueprints table does not know, so they are shown by the journal's name alone, with no blueprint_name."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

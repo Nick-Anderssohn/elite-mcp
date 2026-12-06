@@ -14,7 +14,9 @@ import (
 // answer it specifies: every module by its name, class and rating with its
 // code; the cosmetic slots counted and left out; the modified values only
 // of the modules asked for; the engineering filter; an unknown code shown
-// with a warning; and the figures and power with what makes them old.
+// with a warning; each blueprint's English name beside the journal's, and a
+// blueprint in no table shown with a warning; and the figures and power
+// with what makes them old.
 func TestShipLoadoutBuildsOutput(t *testing.T) {
 	t.Run("all_modules", func(t *testing.T) {
 		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{})
@@ -43,7 +45,8 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		want := map[string]any{
 			"slot": "FrameShiftDrive", "slot_kind": "core_internal", "name": "Frame Shift Drive", "class": 5.0, "rating": "A",
 			"code": "int_hyperdrive_size5_class5", "on": true, "priority": 0.0, "power_mw": 0.45,
-			"engineer": "Felicity Farseer", "blueprint": "FSD_LongRange", "grade": 5.0, "grade_progress_percent": 20.0,
+			"engineer": "Felicity Farseer", "blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range",
+			"grade": 5.0, "grade_progress_percent": 20.0,
 			"experimental_effect": "Mass Manager", "experimental_effect_code": "special_fsd_heavy",
 		}
 		if !reflect.DeepEqual(fsd, want) {
@@ -57,7 +60,7 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 			t.Errorf("the laser's row has a rating, which its code does not tell: %v", laser)
 		}
 		plant := rowWith(t, rows, "slot", "PowerPlant")
-		for _, field := range []string{"engineer", "blueprint", "grade", "grade_progress_percent", "experimental_effect", "experimental_effect_code", "power_mw"} {
+		for _, field := range []string{"engineer", "blueprint", "blueprint_name", "grade", "grade_progress_percent", "experimental_effect", "experimental_effect_code", "power_mw"} {
 			if _, ok := plant[field]; ok {
 				t.Errorf("the stock power plant's row has %s: %v", field, plant)
 			}
@@ -118,8 +121,10 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 			t.Errorf("slots = %v, want the three modules with no engineering", slots)
 		}
 		for _, r := range rows {
-			if _, ok := r["blueprint"]; ok {
-				t.Errorf("%v has a blueprint", r["slot"])
+			for _, field := range []string{"blueprint", "blueprint_name"} {
+				if _, ok := r[field]; ok {
+					t.Errorf("%v has a %s", r["slot"], field)
+				}
 			}
 		}
 	})
@@ -158,6 +163,77 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		}
 		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "1 module has a code the server's tables do not know") {
 			t.Errorf("warnings = %q, want the one about the unknown code", w)
+		}
+	})
+
+	t.Run("blueprint_has_its_english_name", func(t *testing.T) {
+		v := loadoutView()
+		// Found by its id: the id wins over a name the table also knows.
+		byID := engineered("Weapon_Efficient", 5, 1)
+		byID.BlueprintID = commander.Some(commander.BlueprintID(128673694))
+		// Found by a per-module name, in other capitals, on a module whose
+		// code no table holds: the family's own name.
+		perModule := engineered("PULSELASER_EFFICIENT", 2, 0.5)
+		v.Loadout.Modules = append(v.Loadout.Modules,
+			fitted("Slot02_Size5", "int_hyperdrive_size5_class2", byID),
+			fitted("Slot03_Size4", "int_madeup_size4_class1", perModule))
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		rows := rowsOf(t, got, "modules")
+		for slot, want := range map[string][2]string{
+			// Found by name alone, the blueprint is named for the module
+			// it is on, not with its family's name.
+			"FrameShiftDrive":  {"FSD_LongRange", "Increased FSD Range"},
+			"MediumHardpoint1": {"Weapon_Efficient", "Efficient Pulse Laser"},
+			"Slot02_Size5":     {"Weapon_Efficient", "Increased FSD Range"},
+			"Slot03_Size4":     {"PULSELASER_EFFICIENT", "Efficient Weapon"},
+		} {
+			r := rowWith(t, rows, "slot", slot)
+			if r["blueprint"] != want[0] || r["blueprint_name"] != want[1] {
+				t.Errorf("%s: blueprint, blueprint_name = %v, %v; want %q, %q", slot, r["blueprint"], r["blueprint_name"], want[0], want[1])
+			}
+		}
+		if w := warningsOf(t, got); len(w) != 0 {
+			t.Errorf("warnings = %q, want none: every blueprint is in the table", w)
+		}
+	})
+
+	t.Run("blueprint_in_no_table", func(t *testing.T) {
+		v := loadoutView()
+		unknown := engineered("Made_Up_Blueprint", 2, 0.5)
+		unknown.BlueprintID = commander.Some(commander.BlueprintID(999999999))
+		v.Loadout.Modules = append(v.Loadout.Modules,
+			fitted("Slot02_Size5", "int_shieldgenerator_size5_class5", unknown),
+			fitted("Slot03_Size4", "int_shieldcellbank_size4_class5", engineered("Also_Made_Up", 1, 1)))
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		rows := rowsOf(t, got, "modules")
+		r := rowWith(t, rows, "slot", "Slot02_Size5")
+		if r["blueprint"] != "Made_Up_Blueprint" || r["grade"] != 2.0 {
+			t.Errorf("the row = %v, want the journal's blueprint and grade, as they are", r)
+		}
+		if _, ok := r["blueprint_name"]; ok {
+			t.Errorf("the row has a blueprint_name, which no table gave: %v", r)
+		}
+		if w := warningsOf(t, got); len(w) != 1 || w[0] != "2 modules have a blueprint the server's blueprints table does not know, "+
+			"so they are shown by the journal's name alone, with no blueprint_name." {
+			t.Errorf("warnings = %q, want the one about the two blueprints", w)
+		}
+
+		// Only the modules listed count: one left out by a name or a
+		// filter is not in the warning.
+		_, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"Slot02_Size5", "frame shift drive"}})
+		if w := warningsOf(t, got); len(w) != 1 || !strings.HasPrefix(w[0], "1 module has a blueprint") {
+			t.Errorf("warnings = %q, want the one about the one blueprint listed", w)
+		}
+		_, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"engineering": "not_engineered"})
+		if w := warningsOf(t, got); len(w) != 0 {
+			t.Errorf("warnings = %q, want none: no module listed is engineered", w)
+		}
+
+		// The warning follows those commander gave.
+		v.Warnings = []commander.Warning{{Kind: commander.WarnModuleNotInTable, Count: 1}}
+		_, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if w := warningsOf(t, got); len(w) != 2 || !strings.HasPrefix(w[0], "1 module has a code") || !strings.HasPrefix(w[1], "2 modules have a blueprint") {
+			t.Errorf("warnings = %q, want commander's, then the one about the blueprints", w)
 		}
 	})
 

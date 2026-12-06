@@ -3,6 +3,7 @@ package livecheck
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -40,6 +41,18 @@ const (
 	edsyURL              = "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
 	fdevidsEngineersURL  = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/engineers.csv"
 	coriolisOffersURL    = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/modules.json"
+	// coriolisBlueprintsURL and coriolisBlueprintsDevelopURL are the
+	// recipes of the blueprints, on master and on the develop branch, which
+	// alone holds the blueprints of 2026.
+	coriolisBlueprintsURL        = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/blueprints.json"
+	coriolisBlueprintsDevelopURL = "https://raw.githubusercontent.com/EDCD/coriolis-data/develop/modifications/blueprints.json"
+	coriolisSpecialsURL          = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/specials.json"
+)
+
+// The sources the manifest names for the blueprints' differences.
+const (
+	sourceCoriolis        = "coriolis-data"
+	sourceCoriolisDevelop = "coriolis-data-develop"
 )
 
 // fdevidsNoGroup is what FDevIDs' material.csv writes in its category column
@@ -58,8 +71,8 @@ const coriolisNotAModule = "int_missing_powerplant"
 type crossCount struct {
 	Table       string
 	Source      string
-	Rows        int // rows compared from: the source's for modules, materials and engineers, the table's for power plants, the source's pairs for engineer offers
-	Compared    int // rows compared
+	Rows        int // rows compared from: the source's for modules, materials and engineers, the table's for power plants, the source's pairs for engineer offers, the source's blueprints for blueprints, the source's effects for experimental effects
+	Compared    int // rows compared; for blueprints, grades compared
 	Unknown     int // rows of the source the table does not know
 	Differences int // values that differ
 	Accepted    int // of those, the ones the manifest accepts
@@ -510,6 +523,281 @@ func crossCheckEngineerOffers(modules []byte, accepted []gamedata.AcceptedDiffer
 	return c, nil
 }
 
+// coriolisMercCoin is the name coriolis-data gives Merc Coin among a grade's
+// components. It is a cost of the grade, never a material.
+const coriolisMercCoin = "Merc Coin"
+
+// coriolisMaterialNames are the materials coriolis-data names its own way,
+// each with the name the materials table gives it: one misspelt, and one
+// with an s too many.
+var coriolisMaterialNames = map[string]string{
+	"Adaptive Encyptors Capture":      "Adaptive Encryptors Capture",
+	"Abnormal Compact Emissions Data": "Abnormal Compact Emission Data",
+}
+
+// coriolisBlueprintNames are the two blueprint names of coriolis-data that
+// EDDI holds under neither a family's name nor a per-module name, each with
+// the journal name of the family they are.
+var coriolisBlueprintNames = map[string]string{
+	"Scanner_LongRange": "Sensor_LongRange",
+	"Scanner_WideAngle": "Sensor_WideAngle",
+}
+
+// coriolis2026 says, by hand, which entry of the develop branch's
+// blueprints.json each blueprint of 2026 is: the two sources name them
+// differently.
+var coriolis2026 = map[string]string{
+	"cargorackextended":              "CargoRack_Extended",
+	"cargorackincreasedcapacity":     "CargoRack_IncreasedCapacity",
+	"fragmentcannondoublescreaming":  "Weapon_DoubleScreaming",
+	"fuelscoopefficiency":            "FuelScoop_ScoopRateEnhanced",
+	"laserthermalplasmaconversion":   "Weapon_PlasmaConversion",
+	"modulereinforcementheavyduty":   "MRP_HeavyDuty",
+	"multicannonrapid":               "Weapon_RapidPhase",
+	"powerdistributorbalanced":       "PowerDistributor_Balanced",
+	"powerdistributorsupportfocused": "PowerDistributor_SupportFocused",
+	"railgunlongshot":                "Weapon_EnduringFeedback",
+	"seekermissilerackdrag":          "Weapon_DragSeeker",
+}
+
+// coriolisRecipe is a recipe as coriolis-data writes it: materials by
+// English name, with a count, and Merc Coin among them.
+type coriolisRecipe map[string]int
+
+// text returns the recipe in the form recipeText gives, its materials read
+// through the materials table. It fails on a material the table cannot
+// name.
+func (r coriolisRecipe) text() (string, error) {
+	var in []gamedata.Ingredient
+	merc := 0
+	for name, n := range r {
+		name = strings.TrimSpace(name)
+		if name == coriolisMercCoin {
+			merc = n
+			continue
+		}
+		if fixed, ok := coriolisMaterialNames[name]; ok {
+			name = fixed
+		}
+		m, ok, _ := gamedata.FindMaterial(name)
+		if !ok {
+			return "", fmt.Errorf("material %q is not in the materials table", name)
+		}
+		in = append(in, gamedata.Ingredient{Material: m.Symbol, Count: n})
+	}
+	return recipeText(in, merc), nil
+}
+
+// recipeText is the form in which two recipes are compared and a difference
+// is named: each material's symbol and count, as "symbol:count", in the
+// order of the symbols, with a space between two, then the Merc Coin cost,
+// as ", 10 Merc Coin", when there is one. No recipe gives "".
+func recipeText(in []gamedata.Ingredient, mercCoin int) string {
+	parts := make([]string, len(in))
+	for i, x := range in {
+		parts[i] = x.Material + ":" + strconv.Itoa(x.Count)
+	}
+	slices.Sort(parts)
+	s := strings.Join(parts, " ")
+	if mercCoin > 0 {
+		s += ", " + strconv.Itoa(mercCoin) + " " + coriolisMercCoin
+	}
+	return s
+}
+
+// coriolisBlueprints is coriolis-data's modifications/blueprints.json: each
+// blueprint's name and, under grades, a grade's components.
+type coriolisBlueprints map[string]struct {
+	FDName string `json:"fdname"`
+	Grades map[string]struct {
+		Components coriolisRecipe `json:"components"`
+	} `json:"grades"`
+}
+
+// compareGrades compares one blueprint's grades as coriolis-data writes them
+// with the table's, naming a difference by the family's key and the grade's
+// column.
+func (c *crossCount) compareGrades(b gamedata.Blueprint, grades map[string]struct {
+	Components coriolisRecipe `json:"components"`
+}, accepted []gamedata.AcceptedDifference, used map[int]bool, source string) error {
+	for _, g := range slices.Sorted(maps.Keys(grades)) {
+		n, err := strconv.Atoi(g)
+		if err != nil || n < gamedata.MinBlueprintGrade || n > gamedata.MaxBlueprintGrade {
+			return fmt.Errorf("blueprints.json: %s has grade %q", b.Key, g)
+		}
+		theirs, err := grades[g].Components.text()
+		if err != nil {
+			c.Problems = append(c.Problems, fmt.Sprintf("%s: grade %d: %v", b.Key, n, err))
+			continue
+		}
+		c.Compared++
+		ours := ""
+		if r, ok := b.Recipe(n); ok {
+			ours = recipeText(r.Ingredients, r.MercCoin)
+		}
+		if ours != theirs {
+			c.differ(accepted, used, source, b.Key, "grade_"+g, ours, theirs)
+		}
+	}
+	return nil
+}
+
+// crossCheckBlueprints compares the blueprints table with coriolis-data's
+// modifications/blueprints.json: every blueprint of master, found by its
+// fdname as the journal's name, and the blueprints of 2026 against the
+// develop branch, found through coriolis2026. For every grade there, the
+// recipe and its Merc Coin cost must equal the table's, a grade with no
+// components equalling a grade with no agreed recipe. A name the table does
+// not find is unknown.
+func crossCheckBlueprints(master, develop []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "blueprints", Source: sourceCoriolis + "," + sourceCoriolisDevelop}
+	var m, d coriolisBlueprints
+	if err := json.Unmarshal(master, &m); err != nil {
+		return c, fmt.Errorf("blueprints.json: %w", err)
+	}
+	if err := json.Unmarshal(develop, &d); err != nil {
+		return c, fmt.Errorf("blueprints.json of develop: %w", err)
+	}
+	if len(m) == 0 || len(d) == 0 {
+		return c, errors.New("blueprints.json: no blueprint")
+	}
+	used := map[int]bool{}
+	for _, key := range slices.Sorted(maps.Keys(m)) {
+		c.Rows++
+		name := strings.TrimSpace(m[key].FDName)
+		if fixed, ok := coriolisBlueprintNames[name]; ok {
+			name = fixed
+		}
+		b, ok := gamedata.BlueprintByJournal(0, name)
+		if !ok {
+			c.Unknown++
+			c.Problems = append(c.Problems, gamedata.Normalize(name)+": not in the table")
+			continue
+		}
+		if err := c.compareGrades(b, m[key].Grades, accepted, used, sourceCoriolis); err != nil {
+			return c, err
+		}
+	}
+	for _, family := range slices.Sorted(maps.Keys(coriolis2026)) {
+		c.Rows++
+		b, ok := gamedata.BlueprintByJournal(0, family)
+		entry, there := d[coriolis2026[family]]
+		if !ok || !there {
+			c.Unknown++
+			c.Problems = append(c.Problems, family+": a blueprint of 2026 not in the table or not in the develop branch")
+			continue
+		}
+		if err := c.compareGrades(b, entry.Grades, accepted, used, sourceCoriolisDevelop); err != nil {
+			return c, err
+		}
+	}
+	c.stale(accepted, used, sourceCoriolis, sourceCoriolisDevelop)
+	return c, nil
+}
+
+// coriolisSpecials is coriolis-data's modifications/specials.json: each
+// effect's symbol and recipe.
+type coriolisSpecials map[string]struct {
+	EDName     string         `json:"edname"`
+	Components coriolisRecipe `json:"components"`
+}
+
+// effectPair names a pair of an effect and a module group that takes it, as
+// the manifest names a difference in which groups take an effect.
+func effectPair(symbol string, g gamedata.ModuleGroup) string {
+	return symbol + "/" + string(g)
+}
+
+// crossCheckEffects compares the experimental effects table with
+// coriolis-data's modifications/specials.json, for the recipes, and with the
+// specials lists of modifications/modules.json, for which module group takes
+// which effect. Every effect of specials.json must be a row of the table,
+// with the same recipe, none equalling none; and for every module group
+// coriolis-data gives a list for, the table's effects of the group must be
+// the list's. A symbol the table lacks is a difference of its row, and its
+// pairs are not compared again; a list of a kind of module the check does
+// not map to a module group is unknown.
+func crossCheckEffects(specials, modules []byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "experimental_effects", Source: sourceCoriolis}
+	var sp coriolisSpecials
+	if err := json.Unmarshal(specials, &sp); err != nil {
+		return c, fmt.Errorf("specials.json: %w", err)
+	}
+	var mods map[string]struct {
+		Specials []string `json:"specials"`
+	}
+	if err := json.Unmarshal(modules, &mods); err != nil {
+		return c, fmt.Errorf("modules.json: %w", err)
+	}
+	if len(sp) == 0 || len(mods) == 0 {
+		return c, errors.New("specials.json or modules.json: nothing to compare")
+	}
+	used := map[int]bool{}
+	absent := map[string]bool{}
+	for _, key := range slices.Sorted(maps.Keys(sp)) {
+		c.Rows++
+		symbol := gamedata.Normalize(cmp.Or(strings.TrimSpace(sp[key].EDName), key))
+		e, ok := gamedata.EffectBySymbol(symbol)
+		if !ok {
+			absent[symbol] = true
+			c.differ(accepted, used, c.Source, symbol, "row", "no", "yes")
+			continue
+		}
+		c.Compared++
+		theirs, err := sp[key].Components.text()
+		if err != nil {
+			c.Problems = append(c.Problems, fmt.Sprintf("%s: %v", symbol, err))
+			continue
+		}
+		if ours := recipeText(e.Ingredients, 0); ours != theirs {
+			c.differ(accepted, used, c.Source, symbol, "recipe", ours, theirs)
+		}
+	}
+	theirs := map[gamedata.ModuleGroup]map[string]bool{}
+	for _, key := range slices.Sorted(maps.Keys(mods)) {
+		list := mods[key].Specials
+		if len(list) == 0 {
+			continue
+		}
+		g, ok := coriolisOfferGroups[key]
+		if !ok {
+			c.Unknown += len(list)
+			c.Problems = append(c.Problems, key+": a kind of module the check does not map to a module group")
+			continue
+		}
+		if theirs[g] == nil {
+			theirs[g] = map[string]bool{}
+		}
+		for _, s := range list {
+			theirs[g][gamedata.Normalize(s)] = true
+		}
+	}
+	for _, g := range slices.Sorted(maps.Keys(theirs)) {
+		ours := map[string]bool{}
+		for _, e := range gamedata.EffectsFor(g) {
+			ours[e.Symbol] = true
+			if !theirs[g][e.Symbol] {
+				c.differ(accepted, used, c.Source, effectPair(e.Symbol, g), "takes", "yes", "no")
+			}
+		}
+		for _, s := range slices.Sorted(maps.Keys(theirs[g])) {
+			if ours[s] {
+				continue
+			}
+			if _, known := gamedata.EffectBySymbol(s); !known {
+				if !absent[s] {
+					c.differ(accepted, used, c.Source, s, "row", "no", "yes")
+					absent[s] = true
+				}
+				continue
+			}
+			c.differ(accepted, used, c.Source, effectPair(s, g), "takes", "no", "yes")
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
 // fetch downloads url into memory, read-only. A source that cannot be
 // reached stops the test: its check could not run.
 func fetch(t *testing.T, url string) []byte {
@@ -597,6 +885,26 @@ func TestCrossCheck(t *testing.T) {
 	})
 	t.Run("engineer_offers", func(t *testing.T) {
 		c, err := crossCheckEngineerOffers(fetch(t, coriolisOffersURL), gamedata.AcceptedDifferences("engineer_offers"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Rows == 0 || c.Compared == 0 {
+			t.Error("nothing was compared")
+		}
+	})
+	t.Run("blueprints", func(t *testing.T) {
+		c, err := crossCheckBlueprints(fetch(t, coriolisBlueprintsURL), fetch(t, coriolisBlueprintsDevelopURL), gamedata.AcceptedDifferences("blueprints"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Rows == 0 || c.Compared == 0 {
+			t.Error("nothing was compared")
+		}
+	})
+	t.Run("experimental_effects", func(t *testing.T) {
+		c, err := crossCheckEffects(fetch(t, coriolisSpecialsURL), fetch(t, coriolisOffersURL), gamedata.AcceptedDifferences("experimental_effects"))
 		if err != nil {
 			t.Fatal(err)
 		}

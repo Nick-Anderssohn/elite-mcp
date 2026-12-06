@@ -6,6 +6,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 )
 
 // rowRule reports what is wrong with one row, or nil.
@@ -188,6 +189,21 @@ func fieldIs(field string, want any) rowRule {
 		}
 		if got != want {
 			return fmt.Errorf("%s is %v, want %v", field, got, want)
+		}
+		return nil
+	}
+}
+
+// fieldIsText requires the row's field to be a text equal to want, without
+// regard to capitals.
+func fieldIsText(field, want string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want %q", field, want)
+		}
+		if s, ok := raw.(string); !ok || !strings.EqualFold(s, want) {
+			return fmt.Errorf("%s is %v, want %q in any capitals", field, raw, want)
 		}
 		return nil
 	}

@@ -592,11 +592,13 @@ func All() []Scenario {
 			WantRows: true,
 			// The game's loadout has the drive at grade 4; the roll after it,
 			// which no loadout line states, takes it to grade 5 at 20
-			// percent, and keeps its experimental effect.
+			// percent, and keeps its experimental effect. The blueprint's
+			// English name is the blueprints table's for FSD_LongRange.
 			Check: all(
 				rowFieldsAre(moduleRows, "slot", "FrameShiftDrive"),
 				eachRowOf(moduleRows, anyOrder,
 					fieldIs("blueprint", loadoutDriveBlueprint),
+					fieldIsText("blueprint_name", loadoutDriveBlueprintName),
 					fieldIs("grade", 5.0),
 					fieldIs("grade_progress_percent", 20.0),
 					fieldIs("experimental_effect", loadoutDriveEffect),
@@ -900,10 +902,13 @@ const (
 const (
 	loadoutFolder         = "loadout"
 	loadoutDriveBlueprint = "FSD_LongRange"
-	loadoutDriveEffect    = "Mass Manager"
-	loadoutMaxJumpRange   = 38.75
-	loadoutPlantCapacity  = 15.3
-	loadoutDraw           = 9.75
+	// loadoutDriveBlueprintName is the blueprints table's English name for
+	// loadoutDriveBlueprint on a frame shift drive, which is EDDI's.
+	loadoutDriveBlueprintName = "Increased FSD Range"
+	loadoutDriveEffect        = "Mass Manager"
+	loadoutMaxJumpRange       = 38.75
+	loadoutPlantCapacity      = 15.3
+	loadoutDraw               = 9.75
 )
 
 // loadoutPlainSlots are the slots of the folder's three modules with no

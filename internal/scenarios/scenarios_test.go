@@ -221,7 +221,7 @@ func TestChecks(t *testing.T) {
 	// The answers from the stored journal folder loadout, as SL1 to SL4
 	// ask it, and from the folder route, as PR1 does.
 	drive := map[string]any{
-		"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "blueprint": "FSD_LongRange", "grade": 5.0,
+		"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range", "grade": 5.0,
 		"grade_progress_percent": 20.0, "experimental_effect": "Mass Manager", "experimental_effect_code": "special_fsd_heavy",
 		"modified_values": []any{map[string]any{"label": "Mass", "value": 26.0}},
 	}
@@ -355,6 +355,11 @@ func TestChecks(t *testing.T) {
 		{"SL1", "grade_4", map[string]any{"modules": []any{row(drive, map[string]any{"grade": 4.0})}}, false},
 		{"SL1", "progress_as_a_fraction", map[string]any{"modules": []any{row(drive, map[string]any{"grade_progress_percent": 0.2})}}, false},
 		{"SL1", "other_blueprint", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint": "FSD_FastBoot"})}}, false},
+		{"SL1", "blueprint_name_in_other_capitals", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "INCREASED fsd range"})}}, true},
+		{"SL1", "no_blueprint_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": nil})}}, false},
+		{"SL1", "other_blueprint_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "Faster FSD Boot Sequence"})}}, false},
+		{"SL1", "blueprint_name_is_the_journal_name", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": "FSD_LongRange"})}}, false},
+		{"SL1", "blueprint_name_not_a_text", map[string]any{"modules": []any{row(drive, map[string]any{"blueprint_name": 5.0})}}, false},
 		{"SL1", "effect_lost", map[string]any{"modules": []any{row(drive, map[string]any{"experimental_effect": nil})}}, false},
 		{"SL1", "no_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": nil})}}, false},
 		{"SL1", "empty_modified_values", map[string]any{"modules": []any{row(drive, map[string]any{"modified_values": []any{}})}}, false},

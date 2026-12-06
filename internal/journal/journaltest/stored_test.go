@@ -174,6 +174,25 @@ func TestWriteStoredFolder(t *testing.T) {
 		}
 	})
 
+	t.Run("moved_in_time_moves_a_missions_expiry", func(t *testing.T) {
+		const d = -(3*24*time.Hour + 2*time.Hour + 9*time.Second)
+		expiry := newestAt.Add(48 * time.Hour)
+		list := []ListedMission{{Expires: 172800}}
+		stored := MissionAccepted{At: newestAt, Expiry: expiry}.Line() + "\n" + Missions{At: newestAt, Active: list}.Line() + "\n"
+		f := WriteStoredMoved(t, fstest.MapFS{Name(newestAt, 1): {Data: []byte(stored)}}, d)
+		lines := strings.Split(strings.TrimSuffix(string(read(t, f, Name(newestAt.Add(d), 1))), CRLF), CRLF)
+		if len(lines) != 2 {
+			t.Fatalf("the moved file holds %d lines, want 2", len(lines))
+		}
+		if want := (MissionAccepted{At: newestAt.Add(d), Expiry: expiry.Add(d)}).Line(); lines[0] != want {
+			t.Errorf("the acceptance moved to\n%s\nwant its expiry moved with its time:\n%s", lines[0], want)
+		}
+		// The login's list gives the seconds left, which do not move.
+		if want := (Missions{At: newestAt.Add(d), Active: list}).Line(); lines[1] != want {
+			t.Errorf("the list moved to\n%s\nwant its time alone moved:\n%s", lines[1], want)
+		}
+	})
+
 	t.Run("moved_in_time_keeps_every_gap", func(t *testing.T) {
 		files := storedFiles()
 		// The times of the folder in order: each file's name time, then the
@@ -247,6 +266,9 @@ func TestWriteStoredRefusesWhatItCannotMove(t *testing.T) {
 		"a_timestamp_that_is_no_time":  {Name(newestAt, 1): {Data: []byte(`{ "timestamp":"yesterday", "event":"Fileheader" }` + "\n")}},
 		"a_journal_name_with_a_bad_time": {
 			"Journal.2026-13-45T250000.01.log": {Data: []byte(Fileheader{}.Line() + "\n")},
+		},
+		"an_expiry_that_is_no_time": {
+			Name(newestAt, 1): {Data: []byte(`{ "timestamp":"2026-12-01T12:00:00Z", "event":"MissionAccepted", "Expiry":"tomorrow" }` + "\n")},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

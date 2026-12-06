@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 )
 
@@ -51,18 +52,27 @@ func TestVersionFlag(t *testing.T) {
 }
 
 func TestBadFlag(t *testing.T) {
-	cases := map[string][]string{
-		"unknown_flag":      {"--no-such-flag"},
-		"positional":        {"extra"},
-		"relative_url":      {"--spansh-url=spansh.co.uk"},
-		"non_http_url":      {"--spansh-url=ftp://spansh.co.uk"},
-		"unknown_log_level": {"--log-level=loud"},
-		"version_and_extra": {"--version", "extra"},
+	cases := map[string]struct {
+		args []string
+		want string // the line must contain it; empty for no check
+	}{
+		"unknown_flag":      {args: []string{"--no-such-flag"}},
+		"positional":        {args: []string{"extra"}},
+		"relative_url":      {args: []string{"--spansh-url=spansh.co.uk"}},
+		"non_http_url":      {args: []string{"--spansh-url=ftp://spansh.co.uk"}},
+		"unknown_log_level": {args: []string{"--log-level=loud"}},
+		"version_and_extra": {args: []string{"--version", "extra"}},
+		// A client may start the server in any folder, so a relative
+		// journal folder is refused, and the message names the flag.
+		"relative_journal_dir": {
+			args: []string{"--" + config.JournalDirFlag + "=relative/path"},
+			want: "--" + config.JournalDirFlag,
+		},
 	}
-	for name, args := range cases {
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := run(args, &stdout, &stderr); code != 2 {
+			if code := run(tc.args, &stdout, &stderr); code != 2 {
 				t.Errorf("exit code %d, want 2", code)
 			}
 			if stdout.Len() != 0 {
@@ -74,6 +84,9 @@ func TestBadFlag(t *testing.T) {
 			}
 			if !strings.HasPrefix(msg, buildinfo.Name+": ") {
 				t.Errorf("stderr = %q, want it to start with %q", msg, buildinfo.Name+": ")
+			}
+			if !strings.Contains(msg, tc.want) {
+				t.Errorf("stderr = %q, want it to contain %q", msg, tc.want)
 			}
 		})
 	}

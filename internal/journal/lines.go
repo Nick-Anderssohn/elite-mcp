@@ -1,0 +1,153 @@
+package journal
+
+import (
+	"bytes"
+	"encoding/json"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+)
+
+// bom is a UTF-8 byte-order mark, stripped from the start of a file.
+var bom = []byte{0xEF, 0xBB, 0xBF}
+
+// wholeLines returns the part of data up to and including its last line
+// end, which is all a read may hand over: what follows it is a line the
+// game is still writing, read again next time.
+func wholeLines(data []byte) []byte {
+	return data[:bytes.LastIndexByte(data, '\n')+1]
+}
+
+// eachLine calls fn with each line of data, without its line end. CR LF and
+// LF are both line ends. Blank lines are skipped. data must end in a line
+// end, as wholeLines leaves it.
+func eachLine(data []byte, fn func(line []byte)) {
+	for len(data) > 0 {
+		i := bytes.IndexByte(data, '\n')
+		line := bytes.TrimSuffix(data[:i], []byte{'\r'})
+		data = data[i+1:]
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		fn(line)
+	}
+}
+
+// eventName reads the value of a line's top-level "event" key without
+// parsing the rest of the line: it stops as soon as it has the name, which
+// the game writes second. ok is false when the line is not a JSON object or
+// has no event name before it stops being one.
+func eventName(line []byte) (name string, ok bool) {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.UseNumber()
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return "", false
+	}
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return "", false
+		}
+		key, isKey := tok.(string)
+		if !isKey {
+			return "", false // the object ended with no event key
+		}
+		if key == "event" {
+			tok, err := dec.Token()
+			name, isString := tok.(string)
+			return name, err == nil && isString && name != ""
+		}
+		if !skipValue(dec) {
+			return "", false
+		}
+	}
+}
+
+// skipValue reads past one value, of any depth.
+func skipValue(dec *json.Decoder) bool {
+	depth := 0
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		switch tok {
+		case json.Delim('{'), json.Delim('['):
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+		if depth == 0 {
+			return true
+		}
+	}
+}
+
+// field is one key of a raw line as a decoder reads it: its value, and
+// whether the line held it. A null value is not given.
+type field[T any] struct {
+	Value T
+	Given bool
+}
+
+// UnmarshalJSON decodes the value, which must be of the field's type: an id
+// into a 64-bit integer, never through a float.
+func (f *field[T]) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		*f = field[T]{}
+		return nil
+	}
+	if err := json.Unmarshal(data, &f.Value); err != nil {
+		return err
+	}
+	f.Given = true
+	return nil
+}
+
+// opt returns the field as a value the line may leave out.
+func (f field[T]) opt() commander.Opt[T] {
+	return commander.Opt[T]{Value: f.Value, Given: f.Given}
+}
+
+// given is how a decoder checks the fields it requires.
+func (f field[T]) given() bool { return f.Given }
+
+// required reports whether every field is given.
+func required(fields ...interface{ given() bool }) bool {
+	for _, f := range fields {
+		if !f.given() {
+			return false
+		}
+	}
+	return true
+}
+
+// stamped is the timestamp every line carries, which every event keeps. A
+// decoder's raw line embeds it.
+type stamped struct {
+	Timestamp field[time.Time] `json:"timestamp"`
+}
+
+// stamp returns the line's time, in UTC, as an event carries it.
+func (s stamped) stamp() commander.Stamp {
+	return commander.Stamp{At: s.Timestamp.Value.UTC()}
+}
+
+// decodeHeader decodes a Fileheader line, the first line of every journal
+// file. ok is false when the line has no timestamp.
+func decodeHeader(line []byte) (h commander.Header, ok bool) {
+	var raw struct {
+		stamped
+		Part        field[int]    `json:"part"`
+		GameVersion field[string] `json:"gameversion"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp) {
+		return commander.Header{}, false
+	}
+	return commander.Header{
+		Known:       true,
+		Started:     raw.stamp().At,
+		GameVersion: raw.GameVersion.Value,
+		Part:        raw.Part.Value,
+	}, true
+}

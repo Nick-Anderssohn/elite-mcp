@@ -6,6 +6,10 @@ const sdk = "github.com/modelcontextprotocol/go-sdk"
 // jsonschema is the module of the JSON-schema library the SDK uses.
 const jsonschema = "github.com/google/jsonschema-go"
 
+// xsys is the module of Go's system calls. journal asks Windows for the Saved
+// Games folder through it, in a file built for Windows only.
+const xsys = "golang.org/x/sys"
+
 // projectRules is the source of truth for what each package of this module
 // may import. Package keys and project imports are directories relative to
 // the module root. The standard library is always allowed, except net/http
@@ -35,7 +39,10 @@ var projectRules = rules{
 			ThirdParty: []string{sdk},
 		},
 		"internal/archtest": {},
-		"internal/search":   {},
+		"internal/match":    {},
+		"internal/search": {
+			Project: []string{"internal/match"},
+		},
 		"internal/upstream": {NetHTTP: true},
 		"internal/spansh": {
 			Project: []string{"internal/search", "internal/upstream"},
@@ -45,19 +52,40 @@ var projectRules = rules{
 			Project:    []string{"internal/search", "internal/toolkit"},
 			ThirdParty: []string{sdk},
 		},
-		"internal/scenarios": {},
+		"internal/journal": {
+			Project:    []string{"internal/commander"},
+			ThirdParty: []string{xsys},
+		},
+		"internal/scenarios":           {},
+		"internal/commander":           {},
+		"internal/journal/journaltest": {},
+		// Test files only, and nothing imports it. Its tests read the real
+		// journal folder through journal, and from later cycles download
+		// public reference tables.
+		"internal/livecheck": {
+			Project: []string{"internal/journal", "internal/commander"},
+			NetHTTP: true,
+		},
 	},
 
 	// Test support. Only test files may import these.
-	TestOnly: []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
+	TestOnly: []string{
+		"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios",
+		"internal/journal/journaltest",
+	},
 
 	// Every test file may import these on top of its package's row and its
 	// own package. The replay helper is here, not in any row, because it is
 	// how the tests of packages without net/http get their HTTP answers. The
 	// scenarios are here because the tests of app and cmd/elite-mcp run the
-	// same ones against the same recorded sets.
+	// same ones against the same recorded sets. The journal folder writer is
+	// here because it is the one way a test, at any level, gets a journal
+	// folder.
 	TestExtra: allowance{
-		Project:    []string{"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios"},
+		Project: []string{
+			"internal/mcptest", "internal/spansh/spanshtest", "internal/scenarios",
+			"internal/journal/journaltest",
+		},
 		ThirdParty: []string{sdk},
 	},
 }

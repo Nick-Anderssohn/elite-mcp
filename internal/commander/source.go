@@ -1,0 +1,113 @@
+// Package commander is the player's state and the rules that build it, in
+// the project's own vocabulary.
+//
+// It owns the events it consumes, the Source interface a reader of the
+// game's files implements, the batch and side-file types that cross that
+// interface, and the typed error for a journal folder that cannot be used.
+// It imports no file access, no MCP and no adapter, and never sees a raw
+// journal line: the journal package decodes the lines into the events
+// declared here.
+package commander
+
+import (
+	"context"
+	"time"
+)
+
+// Source is what commander needs from the game's files. journal implements
+// it.
+//
+// After the first cycle the interface gains one method for each further side
+// file, in the cycle that first reads it, and nothing else: Newer, Older and
+// Batch do not change.
+type Source interface {
+	// Newer returns what was written since the last call, as one batch for
+	// each file touched, oldest first. The first call returns the newest
+	// file from its start. When the game was restarted between two calls it
+	// returns several batches: the rest of the old file, then the new one.
+	Newer(ctx context.Context) ([]Batch, error)
+	// Older returns the batch of the file before the oldest one handed over
+	// so far. ok is false when there is none.
+	Older(ctx context.Context) (b Batch, ok bool, err error)
+	// Status returns Status.json.
+	Status(ctx context.Context) (SideFile[Status], error)
+}
+
+// Batch is the events of one journal file, or of the part of it just read.
+//
+// A Batch never holds a raw line or any part of one: only the events decoded
+// from the lines, and counts.
+type Batch struct {
+	File       FileRef // equal for two batches of one file
+	Header     Header  // the file's first line; Known is false until it has been read
+	Events     []Event // in file order
+	Lines      int     // lines read, decoded or not
+	Dropped    int     // lines that could not be decoded
+	Unreadable bool    // the file could not be opened or read; Events is empty
+}
+
+// FileRef names one journal file by what its name holds.
+type FileRef struct {
+	// NameTime is the time in the file's name. It is local time with no
+	// zone: compare it only with another NameTime, never with an event's
+	// time.
+	NameTime time.Time
+	// Part is the part number in the file's name, 1 for the first part of a
+	// session.
+	Part int
+}
+
+// Header is what a journal file's first line says about the file.
+type Header struct {
+	Known       bool      // false until the first line has been read
+	Started     time.Time // the first line's own timestamp, in UTC
+	GameVersion string    // the game's version, as the line gives it
+	Part        int       // the part number the line gives
+}
+
+// SideState says whether a side file could be read.
+type SideState int
+
+// The states of a side file. The zero value is SideAbsent, so a SideFile
+// that was never filled in claims nothing.
+const (
+	// SideAbsent is a side file that does not exist. It is normal: the game
+	// writes some of them only after the player does something.
+	SideAbsent SideState = iota
+	// SidePresent is a side file that was read whole and parsed.
+	SidePresent
+	// SideNotReady is a side file that stayed empty or unparsable through
+	// every try: the game was writing it. It is not an error.
+	SideNotReady
+)
+
+// String returns the state's name, for logs and test failures.
+func (s SideState) String() string {
+	switch s {
+	case SideAbsent:
+		return "absent"
+	case SidePresent:
+		return "present"
+	case SideNotReady:
+		return "not ready"
+	}
+	return "unknown side file state"
+}
+
+// SideFile is one side file as read: its state, its own timestamp, its value.
+// At and Value are set only when State is SidePresent.
+type SideFile[T any] struct {
+	State SideState
+	At    time.Time // the file's own timestamp
+	Value T
+}
+
+// Status is the part of Status.json the server uses. Each value is kept only
+// when the file holds it: the file the game writes when it closes holds
+// neither.
+type Status struct {
+	Balance       int64 // the credit balance
+	HasBalance    bool
+	LegalState    string // the game's word for it, for example Clean or Wanted
+	HasLegalState bool
+}

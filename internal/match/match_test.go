@@ -1,4 +1,4 @@
-package search_test
+package match_test
 
 import (
 	"slices"
@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
 // Spellings from Spansh's own lists (docs/research/verification/spansh-probes.md).
@@ -52,10 +52,10 @@ func TestMatch(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			match, ok, suggestions := search.Match(tc.given, tc.candidates)
-			if match != tc.match || ok != tc.ok || !slices.Equal(suggestions, tc.suggestions) {
+			got, ok, suggestions := match.Match(tc.given, tc.candidates)
+			if got != tc.match || ok != tc.ok || !slices.Equal(suggestions, tc.suggestions) {
 				t.Errorf("Match(%q) = %q, %t, %q; want %q, %t, %q",
-					tc.given, match, ok, suggestions, tc.match, tc.ok, tc.suggestions)
+					tc.given, got, ok, suggestions, tc.match, tc.ok, tc.suggestions)
 			}
 		})
 	}
@@ -84,24 +84,24 @@ func FuzzMatch(f *testing.F) {
 	f.Add("İstanbul", "istanbul", "ISTANBUL", "ı")
 	f.Fuzz(func(t *testing.T, given, c1, c2, c3 string) {
 		candidates := append([]string{c1, c2, c3}, matchCandidates...)
-		match, ok, suggestions := search.Match(given, candidates)
+		got, ok, suggestions := match.Match(given, candidates)
 		if ok {
-			if !slices.Contains(candidates, match) {
-				t.Fatalf("match %q is not a candidate", match)
+			if !slices.Contains(candidates, got) {
+				t.Fatalf("match %q is not a candidate", got)
 			}
-			if key(match) != key(given) || key(given) == "" {
-				t.Fatalf("match %q does not have the key of %q", match, given)
+			if key(got) != key(given) || key(given) == "" {
+				t.Fatalf("match %q does not have the key of %q", got, given)
 			}
 			if suggestions != nil {
 				t.Fatalf("suggestions %q given with a match", suggestions)
 			}
 			return
 		}
-		if match != "" {
-			t.Fatalf("no match, but match = %q", match)
+		if got != "" {
+			t.Fatalf("no match, but match = %q", got)
 		}
-		if len(suggestions) > search.MaxSuggestions {
-			t.Fatalf("%d suggestions, more than %d", len(suggestions), search.MaxSuggestions)
+		if len(suggestions) > match.MaxSuggestions {
+			t.Fatalf("%d suggestions, more than %d", len(suggestions), match.MaxSuggestions)
 		}
 		seen := map[string]bool{}
 		for _, s := range suggestions {

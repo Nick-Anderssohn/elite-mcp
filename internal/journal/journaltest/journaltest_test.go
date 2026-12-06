@@ -1,0 +1,314 @@
+package journaltest
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestWritesLinesAsTheGameDoes checks that the folder this package writes
+// is what the game writes: CR LF line ends, both name formats, a file held
+// open while it is read, a byte-order mark, a line in two writes, a line
+// that is not JSON, and builders that write the game's keys.
+func TestWritesLinesAsTheGameDoes(t *testing.T) {
+	at := time.Date(2026, 12, 1, 23, 36, 54, 0, time.UTC)
+
+	t.Run("cr_lf", func(t *testing.T) {
+		f := New(t)
+		f.Journal("Journal.2026-12-01T233654.01.log", Fileheader{}.Line(), Commander{}.Line())
+		data := read(t, f, "Journal.2026-12-01T233654.01.log")
+		if got := bytes.Count(data, []byte("\r\n")); got != 2 {
+			t.Errorf("the file holds %d CR LF, want 2", got)
+		}
+		if got := bytes.Count(data, []byte("\n")); got != 2 {
+			t.Errorf("the file holds %d LF, want 2, each after a CR", got)
+		}
+		if !bytes.HasSuffix(data, []byte("}\r\n")) {
+			t.Errorf("the file does not end in }\\r\\n")
+		}
+	})
+
+	t.Run("new_name_format", func(t *testing.T) {
+		if got, want := Name(at, 1), "Journal.2026-12-01T233654.01.log"; got != want {
+			t.Errorf("Name = %q, want %q", got, want)
+		}
+		if got, want := Name(at, 12), "Journal.2026-12-01T233654.12.log"; got != want {
+			t.Errorf("Name = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("old_name_format", func(t *testing.T) {
+		if got, want := OldName(at, 1), "Journal.261201233654.01.log"; got != want {
+			t.Errorf("OldName = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("held_open", func(t *testing.T) {
+		f := New(t)
+		file := f.Start(Name(at, 1))
+		if data := read(t, f, file.Name()); len(data) != 0 {
+			t.Fatalf("a started file holds %d bytes, want 0", len(data))
+		}
+		file.Line(Fileheader{}.Line())
+		if data := read(t, f, file.Name()); !bytes.HasSuffix(data, []byte("\r\n")) {
+			t.Errorf("a line written to a held file cannot be read back while it is held")
+		}
+		if file.w == nil {
+			t.Errorf("the file is not held open after a write")
+		}
+		file.Close()
+		if file.w != nil {
+			t.Errorf("the file is still held open after Close")
+		}
+		file.Close() // a second Close does nothing
+	})
+
+	t.Run("byte_order_mark", func(t *testing.T) {
+		f := New(t)
+		file := f.Start(Name(at, 1))
+		file.BOM()
+		file.Line(Fileheader{}.Line())
+		file.Close()
+		data := read(t, f, file.Name())
+		if !bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF, '{'}) {
+			t.Errorf("the file starts %q, want the mark and then the line", data[:min(len(data), 4)])
+		}
+	})
+
+	t.Run("split_line", func(t *testing.T) {
+		f := New(t)
+		file := f.Start(Name(at, 1))
+		line := Commander{}.Line()
+		finish := file.SplitLine(line, 10)
+		if got := string(read(t, f, file.Name())); got != line[:10] {
+			t.Errorf("after the first write the file holds %q, want %q", got, line[:10])
+		}
+		finish()
+		if got := string(read(t, f, file.Name())); got != line+"\r\n" {
+			t.Errorf("after the second write the file holds %q, want the line and CR LF", got)
+		}
+	})
+
+	t.Run("not_json", func(t *testing.T) {
+		f := New(t)
+		file := f.Start(Name(at, 1))
+		file.NotJSON()
+		file.Close()
+		data := read(t, f, file.Name())
+		if json.Valid(bytes.TrimSuffix(data, []byte("\r\n"))) {
+			t.Errorf("the line written as not JSON is valid JSON")
+		}
+	})
+
+	t.Run("builders", func(t *testing.T) {
+		lines := map[string]func(omit ...string) string{
+			"Status": func(omit ...string) string { return Status{Omit: omit}.Line() },
+		}
+		for name, build := range Every() {
+			lines[name] = build
+		}
+		for name, build := range lines {
+			line := build()
+			keys := keysOf(t, line)
+			if len(keys) < 2 || keys[0] != "timestamp" || keys[1] != "event" {
+				t.Errorf("%s: keys %v, want timestamp and event first", name, keys)
+			}
+			for _, kv := range Unread {
+				if !strings.Contains(line, `"`+kv.Key+`":`) {
+					t.Errorf("%s: the unread key %s is missing", name, kv.Key)
+				}
+			}
+			if !strings.Contains(line, `"event":"`+name+`"`) {
+				t.Errorf("%s: the line does not name its event: %s", name, line)
+			}
+			for _, key := range keys {
+				if without := build(key); slices.Contains(keysOf(t, without), key) || len(keysOf(t, without)) != len(keys)-1 {
+					t.Errorf("%s: Omit %s did not leave out exactly that key: %s", name, key, without)
+				}
+			}
+		}
+		for name, line := range map[string]string{
+			"LoadGame":    LoadGame{Credits: 5, Loan: 7, ShipID: 9, StartLanded: true}.Line(),
+			"Location":    Location{Docked: true, StarSystem: "Made Up", SystemAddress: 11, MarketID: 12, OnFoot: true}.Line(),
+			"CarrierJump": CarrierJump{Docked: true, StationName: "Made Up", MarketID: 12}.Line(),
+			"Embark":      Embark{OnStation: true, SRV: true, StationName: "Made Up"}.Line(),
+			"Status":      Status{Balance: 5, LegalState: "Wanted"}.Line(),
+		} {
+			for _, want := range map[string][]string{
+				"LoadGame":    {`"Credits":5`, `"Loan":7`, `"ShipID":9`, `"StartLanded":true`},
+				"Location":    {`"Docked":true`, `"StarSystem":"Made Up"`, `"SystemAddress":11`, `"MarketID":12`, `"OnFoot":true`, `"StationName":"Abraham Lincoln"`},
+				"CarrierJump": {`"Docked":true`, `"StationName":"Made Up"`, `"MarketID":12`, `"StationType":"FleetCarrier"`},
+				"Embark":      {`"OnStation":true`, `"SRV":true`, `"StationName":"Made Up"`},
+				"Status":      {`"Balance":5`, `"LegalState":"Wanted"`},
+			}[name] {
+				if !strings.Contains(line, want) {
+					t.Errorf("the %s line lacks %s: %s", name, want, line)
+				}
+			}
+		}
+		for name, line := range map[string]string{
+			"LoadGame":  LoadGame{}.Line(),
+			"Location":  Location{}.Line(),
+			"Embark":    Embark{}.Line(),
+			"Disembark": Disembark{}.Line(),
+		} {
+			for _, key := range []string{"StartLanded", "StationName", "MarketID"} {
+				if strings.Contains(line, `"`+key+`":`) {
+					t.Errorf("the default %s line writes %s, which the game writes only when it applies: %s", name, key, line)
+				}
+			}
+		}
+		line := Commander{}.Line()
+		for _, want := range []string{`"timestamp":"2026-12-01T12:00:00Z"`, `"FID":"F0000001"`, `"Name":"Test Pilot"`} {
+			if !strings.Contains(line, want) {
+				t.Errorf("the default Commander line lacks %s: %s", want, line)
+			}
+		}
+		line = Commander{At: at, Name: "Made Up", Omit: []string{"FID"}}.Line()
+		if strings.Contains(line, "FID") || !strings.Contains(line, `"Name":"Made Up"`) || !strings.Contains(line, `"2026-12-01T23:36:54Z"`) {
+			t.Errorf("the Commander line ignores its values: %s", line)
+		}
+		line = Fileheader{Part: 3, GameVersion: "4.0.0.1"}.Line()
+		if !strings.Contains(line, `"part":3`) || !strings.Contains(line, `"gameversion":"4.0.0.1"`) {
+			t.Errorf("the Fileheader line ignores its values: %s", line)
+		}
+	})
+}
+
+// TestSideFileStates checks each state this package can leave a side file
+// in, as the game leaves one while it rewrites it: whole, empty, half
+// written, absent, rewritten in place, and held open by a writer.
+func TestSideFileStates(t *testing.T) {
+	content := Status{Balance: 1234}.Line()
+
+	t.Run("whole", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		if got := string(read(t, f, StatusFile)); got != content+CRLF {
+			t.Errorf("the file holds %q, want the content and CR LF", got)
+		}
+		if !json.Valid([]byte(content)) {
+			t.Errorf("the Status content is not JSON: %s", content)
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		f.EmptySide(StatusFile)
+		if got := read(t, f, StatusFile); len(got) != 0 {
+			t.Errorf("an emptied file holds %d bytes", len(got))
+		}
+	})
+
+	t.Run("half_written", func(t *testing.T) {
+		f := New(t)
+		f.HalfSide(StatusFile, content)
+		got := read(t, f, StatusFile)
+		if string(got) != content[:len(content)/2] || json.Valid(got) {
+			t.Errorf("a half-written file holds %q, want the first half, which is not JSON", got)
+		}
+	})
+
+	t.Run("absent", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		f.RemoveSide(StatusFile)
+		if _, err := os.Stat(f.Path(StatusFile)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a removed file: stat gives %v, want that it does not exist", err)
+		}
+	})
+
+	t.Run("rewritten_in_place", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		before, err := os.Stat(f.Path(StatusFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.EmptySide(StatusFile)
+		f.HalfSide(StatusFile, content)
+		closed := StatusClosed(time.Time{})
+		f.WriteSide(StatusFile, closed)
+		after, err := os.Stat(f.Path(StatusFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(before, after) {
+			t.Errorf("the rewritten file is not the same file: the game rewrites in place")
+		}
+		if got := string(read(t, f, StatusFile)); got != closed+CRLF {
+			t.Errorf("the rewritten file holds %q, want only the new content", got)
+		}
+		if err := os.Remove(f.Path(StatusFile)); err != nil {
+			t.Errorf("the file cannot be removed after the rewrites, so a handle was left open: %v", err)
+		}
+	})
+
+	t.Run("held_open", func(t *testing.T) {
+		f := New(t)
+		f.WriteSide(StatusFile, content)
+		release := f.HoldOpen(StatusFile)
+		if got := string(read(t, f, StatusFile)); got != content+CRLF {
+			t.Errorf("a held file reads %q, want its content", got)
+		}
+		f.WriteSide(StatusFile, StatusClosed(time.Time{}))
+		if got := string(read(t, f, StatusFile)); got != StatusClosed(time.Time{})+CRLF {
+			t.Errorf("a held file rewritten reads %q, want the new content", got)
+		}
+		release()
+		release() // a second release does nothing
+		if err := os.Remove(f.Path(StatusFile)); err != nil {
+			t.Errorf("the file cannot be removed once released: %v", err)
+		}
+	})
+
+	t.Run("closed_status", func(t *testing.T) {
+		line := StatusClosed(DefaultTime)
+		if got := keysOf(t, line); !slices.Equal(got, []string{"timestamp", "event", "Flags"}) {
+			t.Errorf("the closed Status holds the keys %v, want timestamp, event and Flags only", got)
+		}
+		if line != StatusClosed(time.Time{}) || !strings.Contains(line, `"Flags":0`) {
+			t.Errorf("the closed Status is %s", line)
+		}
+	})
+}
+
+// read returns the whole of a file of the folder, while any writer holds it.
+func read(t *testing.T, f *Folder, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(f.Path(name))
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	return data
+}
+
+// keysOf returns the top-level keys of a line in their order, and fails the
+// test when the line is not one JSON object.
+func keysOf(t *testing.T, line string) []string {
+	t.Helper()
+	dec := json.NewDecoder(strings.NewReader(line))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		t.Fatalf("the line is not a JSON object: %s", line)
+	}
+	var keys []string
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			t.Fatalf("the line is not JSON: %v: %s", err, line)
+		}
+		keys = append(keys, tok.(string))
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			t.Fatalf("the line is not JSON: %v: %s", err, line)
+		}
+	}
+	return keys
+}

@@ -49,6 +49,13 @@ var decoders = map[string]decoder{
 	"ShipyardSwap":     decodeShipyardSwap,
 	"ShipyardNew":      decodeShipyardNew,
 	"SetUserShipName":  decodeSetUserShipName,
+	"EngineerCraft":    decodeEngineerCraft,
+	"ModuleBuy":        decodeModuleBuy,
+	"ModuleSell":       decodeModuleSell,
+	"ModuleSwap":       decodeModuleSwap,
+	"ModuleStore":      decodeModuleStore,
+	"MassModuleStore":  decodeMassModuleStore,
+	"ModuleRetrieve":   decodeModuleRetrieve,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

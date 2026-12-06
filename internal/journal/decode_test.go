@@ -31,16 +31,37 @@ func TestDecodeTable(t *testing.T) {
 	str := commander.Some[string]
 	yes, no := commander.Some(true), commander.Some(false)
 
+	// The ship's figures and the one module the default Loadout line
+	// writes.
+	figures := func(e commander.ShipSeen) commander.ShipSeen {
+		e.MaxJumpRange = commander.Some(journaltest.DefaultMaxJumpRange)
+		e.UnladenMass = commander.Some(journaltest.DefaultUnladenMass)
+		e.CargoCapacity = commander.Some(journaltest.DefaultCargoCapacity)
+		e.FuelMain = commander.Some(journaltest.DefaultFuelMain)
+		e.FuelReserve = commander.Some(journaltest.DefaultFuelReserve)
+		return e
+	}
+	stockPlant := commander.FittedModule{
+		Slot: "PowerPlant", Item: "int_powerplant_size2_class1",
+		On: yes, Priority: commander.Some(1),
+	}
+	wrapped := journaltest.Wrapped(journaltest.DefaultModuleItem)
+	ship := commander.Some(commander.ShipID(journaltest.DefaultShipID))
+	stored := commander.StoredEngineering{
+		Blueprint: str("ShieldGenerator_Reinforced"), Level: commander.Some(3), Quality: commander.Some(0.25),
+	}
+
 	tested := map[string]bool{}
 	for _, tc := range []struct {
-		name string
-		line string
-		want commander.Event
+		name  string
+		event string // the row of the table; "" means name
+		line  string
+		want  commander.Event
 	}{
-		{"Commander", journaltest.Commander{At: at}.Line(), commander.Login{
+		{"Commander", "", journaltest.Commander{At: at}.Line(), commander.Login{
 			Stamp: stamp, AccountID: str(journaltest.DefaultFID), Name: journaltest.DefaultCommander,
 		}},
-		{"LoadGame", journaltest.LoadGame{At: at, ShipID: 7, Credits: 5000, Loan: 100, StartLanded: true}.Line(), commander.GameLoaded{
+		{"LoadGame", "", journaltest.LoadGame{At: at, ShipID: 7, Credits: 5000, Loan: 100, StartLanded: true}.Line(), commander.GameLoaded{
 			Stamp:         stamp,
 			AccountID:     str(journaltest.DefaultFID),
 			Name:          journaltest.DefaultCommander,
@@ -53,7 +74,7 @@ func TestDecodeTable(t *testing.T) {
 			Loan:          100,
 			StartedLanded: yes,
 		}},
-		{"Location", journaltest.Location{At: at, Docked: true, Body: journaltest.DefaultStation, BodyType: "Station", OnFoot: true, Taxi: true}.Line(), commander.Located{
+		{"Location", "", journaltest.Location{At: at, Docked: true, Body: journaltest.DefaultStation, BodyType: "Station", OnFoot: true, Taxi: true}.Line(), commander.Located{
 			Stamp:       stamp,
 			System:      journaltest.DefaultSystem,
 			Address:     sol,
@@ -68,7 +89,7 @@ func TestDecodeTable(t *testing.T) {
 			Taxi:        yes,
 			Multicrew:   no,
 		}},
-		{"FSDJump", journaltest.FSDJump{At: at, Multicrew: true}.Line(), commander.Jumped{
+		{"FSDJump", "", journaltest.FSDJump{At: at, Multicrew: true}.Line(), commander.Jumped{
 			Stamp:     stamp,
 			System:    journaltest.DefaultSystem,
 			Address:   sol,
@@ -77,7 +98,7 @@ func TestDecodeTable(t *testing.T) {
 			Taxi:      no,
 			Multicrew: yes,
 		}},
-		{"CarrierJump", journaltest.CarrierJump{At: at, Docked: true}.Line(), commander.CarrierJumped{
+		{"CarrierJump", "", journaltest.CarrierJump{At: at, Docked: true}.Line(), commander.CarrierJumped{
 			Stamp:       stamp,
 			System:      journaltest.DefaultSystem,
 			Address:     sol,
@@ -88,7 +109,7 @@ func TestDecodeTable(t *testing.T) {
 			StationType: str(journaltest.DefaultCarrierType),
 			MarketID:    commander.Some(market),
 		}},
-		{"Docked", journaltest.Docked{At: at, Taxi: true}.Line(), commander.Docked{
+		{"Docked", "", journaltest.Docked{At: at, Taxi: true}.Line(), commander.Docked{
 			Stamp:       stamp,
 			System:      str(journaltest.DefaultSystem),
 			Address:     commander.Some(sol),
@@ -98,32 +119,32 @@ func TestDecodeTable(t *testing.T) {
 			Taxi:        yes,
 			Multicrew:   no,
 		}},
-		{"Undocked", journaltest.Undocked{At: at}.Line(), commander.Undocked{
+		{"Undocked", "", journaltest.Undocked{At: at}.Line(), commander.Undocked{
 			Stamp: stamp, StationName: str(journaltest.DefaultStation), MarketID: commander.Some(market),
 		}},
-		{"SupercruiseEntry", journaltest.SupercruiseEntry{At: at}.Line(), commander.SupercruiseEntered{
+		{"SupercruiseEntry", "", journaltest.SupercruiseEntry{At: at}.Line(), commander.SupercruiseEntered{
 			Stamp: stamp, System: str(journaltest.DefaultSystem), Address: commander.Some(sol),
 		}},
-		{"SupercruiseExit", journaltest.SupercruiseExit{At: at}.Line(), commander.SupercruiseLeft{
+		{"SupercruiseExit", "", journaltest.SupercruiseExit{At: at}.Line(), commander.SupercruiseLeft{
 			Stamp:    stamp,
 			System:   str(journaltest.DefaultSystem),
 			Address:  commander.Some(sol),
 			Body:     str(journaltest.DefaultBody),
 			BodyType: str(journaltest.DefaultBodyType),
 		}},
-		{"ApproachBody", journaltest.ApproachBody{At: at}.Line(), commander.BodyApproached{
+		{"ApproachBody", "", journaltest.ApproachBody{At: at}.Line(), commander.BodyApproached{
 			Stamp: stamp, System: str(journaltest.DefaultSystem), Address: commander.Some(sol), Body: journaltest.DefaultBody,
 		}},
-		{"LeaveBody", journaltest.LeaveBody{At: at}.Line(), commander.BodyLeft{
+		{"LeaveBody", "", journaltest.LeaveBody{At: at}.Line(), commander.BodyLeft{
 			Stamp: stamp, System: str(journaltest.DefaultSystem), Address: commander.Some(sol), Body: str(journaltest.DefaultBody),
 		}},
-		{"Touchdown", journaltest.Touchdown{At: at, PlayerControlled: true, OnPlanet: true}.Line(), commander.TouchedDown{
+		{"Touchdown", "", journaltest.Touchdown{At: at, PlayerControlled: true, OnPlanet: true}.Line(), commander.TouchedDown{
 			Stamp: stamp, Body: str(journaltest.DefaultBody), PlayerControlled: yes, OnStation: no, OnPlanet: yes,
 		}},
-		{"Liftoff", journaltest.Liftoff{At: at, OnStation: true}.Line(), commander.LiftedOff{
+		{"Liftoff", "", journaltest.Liftoff{At: at, OnStation: true}.Line(), commander.LiftedOff{
 			Stamp: stamp, Body: str(journaltest.DefaultBody), PlayerControlled: no, OnStation: yes, OnPlanet: no,
 		}},
-		{"Embark", journaltest.Embark{At: at, SRV: true, OnStation: true}.Line(), commander.Boarded{
+		{"Embark", "", journaltest.Embark{At: at, SRV: true, OnStation: true}.Line(), commander.Boarded{
 			Stamp:       stamp,
 			SRV:         yes,
 			Taxi:        no,
@@ -137,7 +158,7 @@ func TestDecodeTable(t *testing.T) {
 			StationType: str(journaltest.DefaultStationType),
 			MarketID:    commander.Some(market),
 		}},
-		{"Disembark", journaltest.Disembark{At: at, Taxi: true, OnPlanet: true}.Line(), commander.Disembarked{
+		{"Disembark", "", journaltest.Disembark{At: at, Taxi: true, OnPlanet: true}.Line(), commander.Disembarked{
 			Stamp:     stamp,
 			SRV:       no,
 			Taxi:      yes,
@@ -148,40 +169,184 @@ func TestDecodeTable(t *testing.T) {
 			Address:   commander.Some(sol),
 			Body:      str(journaltest.DefaultBody),
 		}},
-		{"Died", journaltest.Died{At: at}.Line(), commander.Died{Stamp: stamp}},
-		{"Resurrect", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
-		{"Shutdown", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
-		{"Missions", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp}},
-		{"Loadout", journaltest.Loadout{At: at, ShipID: 7}.Line(), commander.ShipSeen{
+		{"Died", "", journaltest.Died{At: at}.Line(), commander.Died{Stamp: stamp}},
+		{"Resurrect", "", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
+		{"Shutdown", "", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
+		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp}},
+		{"Loadout", "", journaltest.Loadout{At: at, ShipID: 7}.Line(), figures(commander.ShipSeen{
 			Stamp:     stamp,
 			TypeCode:  journaltest.DefaultShipCode,
 			ShipID:    7,
 			ShipName:  str(journaltest.DefaultShipName),
 			ShipIdent: str(journaltest.DefaultShipIdent),
+			Modules:   commander.Some([]commander.FittedModule{stockPlant}),
+		})},
+		{"Loadout_modules", "Loadout", journaltest.Loadout{
+			At: at, MaxJumpRange: 31.5, UnladenMass: 410.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63,
+			Modules: []journaltest.Module{
+				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{
+					BlueprintID: journaltest.FSDLongRangeGrade4, Level: 4, Quality: 0.5,
+					ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
+					Modifiers: []journaltest.Modifier{
+						{Label: "Mass", Value: 26, OriginalValue: 20, LessIsGood: true},
+						{Label: "WeaponMode", ValueStr: "$WeaponMode_PulseContinuous;"},
+					},
+				}},
+				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Off: true, Priority: 2},
+				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", Priority: 1},
+			},
+		}.Line(), commander.ShipSeen{
+			Stamp:         stamp,
+			TypeCode:      journaltest.DefaultShipCode,
+			ShipID:        journaltest.DefaultShipID,
+			MaxJumpRange:  commander.Some(31.5),
+			UnladenMass:   commander.Some(410.25),
+			CargoCapacity: commander.Some(64),
+			FuelMain:      commander.Some(32.0),
+			FuelReserve:   commander.Some(0.63),
+			ShipName:      str(journaltest.DefaultShipName),
+			ShipIdent:     str(journaltest.DefaultShipIdent),
+			Modules: commander.Some([]commander.FittedModule{
+				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", On: yes, Priority: commander.Some(0),
+					Engineering: commander.Some(commander.Engineering{
+						Engineer:               str(journaltest.DefaultEngineer),
+						EngineerID:             commander.Some(commander.EngineerID(journaltest.DefaultEngineerID)),
+						BlueprintID:            commander.Some(commander.BlueprintID(journaltest.FSDLongRangeGrade4)),
+						BlueprintName:          str(journaltest.DefaultBlueprint),
+						Level:                  commander.Some(4),
+						Quality:                commander.Some(0.5),
+						ExperimentalEffect:     str("special_fsd_heavy"),
+						ExperimentalEffectName: str("Mass Manager"),
+						Modifiers: commander.Some([]commander.Modifier{
+							{Label: "Mass", Value: commander.Some(26.0), OriginalValue: commander.Some(20.0), LessIsGood: yes},
+							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;")},
+						}),
+					})},
+				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", On: no, Priority: commander.Some(2)},
+				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", On: yes, Priority: commander.Some(1)},
+			}),
 		}},
-		{"ShipyardSwap", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
+		{"ShipyardSwap", "", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
 			Stamp:    stamp,
 			TypeCode: journaltest.DefaultOtherShip,
 			TypeName: str(journaltest.DefaultOtherShipLocalised),
 			ShipID:   journaltest.DefaultOtherShipID,
 		}},
-		{"ShipyardNew", journaltest.ShipyardNew{At: at, NewShipID: 8}.Line(), commander.ShipSwitched{
+		{"ShipyardNew", "", journaltest.ShipyardNew{At: at, NewShipID: 8}.Line(), commander.ShipSwitched{
 			Stamp:    stamp,
 			TypeCode: journaltest.DefaultOtherShip,
 			TypeName: str(journaltest.DefaultOtherShipLocalised),
 			ShipID:   8,
 		}},
-		{"SetUserShipName", journaltest.SetUserShipName{At: at, ShipID: 7, UserShipName: "Made Up Two", UserShipID: "TP-02"}.Line(), commander.ShipRenamed{
+		{"SetUserShipName", "", journaltest.SetUserShipName{At: at, ShipID: 7, UserShipName: "Made Up Two", UserShipID: "TP-02"}.Line(), commander.ShipRenamed{
 			Stamp:     stamp,
 			ShipID:    7,
 			ShipName:  str("Made Up Two"),
 			ShipIdent: str("TP-02"),
 		}},
+		{"EngineerCraft", "", journaltest.EngineerCraft{
+			At: at,
+			Engineering: journaltest.Engineering{
+				BlueprintID: journaltest.FSDLongRangeGrade5, Quality: 0.2,
+				ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
+			},
+			ApplyExperimentalEffect: "special_fsd_heavy",
+		}.Line(), commander.ModuleEngineered{
+			Stamp:  stamp,
+			Slot:   journaltest.DefaultCraftSlot,
+			Module: journaltest.DefaultCraftItem,
+			Engineering: commander.Engineering{
+				Engineer:               str(journaltest.DefaultEngineer),
+				EngineerID:             commander.Some(commander.EngineerID(journaltest.DefaultEngineerID)),
+				BlueprintID:            commander.Some(commander.BlueprintID(journaltest.FSDLongRangeGrade5)),
+				BlueprintName:          str(journaltest.DefaultBlueprint),
+				Level:                  commander.Some(journaltest.DefaultLevel),
+				Quality:                commander.Some(0.2),
+				ExperimentalEffect:     str("special_fsd_heavy"),
+				ExperimentalEffectName: str("Mass Manager"),
+				Modifiers: commander.Some([]commander.Modifier{
+					{Label: "Mass", Value: commander.Some(26.0), OriginalValue: commander.Some(20.0), LessIsGood: yes},
+					{Label: "FSDOptimalMass", Value: commander.Some(1500.5), OriginalValue: commander.Some(1050.0), LessIsGood: no},
+				}),
+			},
+			ApplyExperimentalEffect: str("special_fsd_heavy"),
+		}},
+		{"ModuleBuy", "", journaltest.ModuleBuy{At: at, SellItem: "int_shieldgenerator_size2_class1", ShipID: 7}.Line(), commander.ModuleBought{
+			Stamp:    stamp,
+			MarketID: commander.Some(market),
+			Slot:     journaltest.DefaultModuleSlot,
+			BuyItem:  wrapped,
+			SellItem: str("$int_shieldgenerator_size2_class1_name;"),
+			ShipID:   commander.Some(commander.ShipID(7)),
+		}},
+		{"ModuleBuy_that_stores", "ModuleBuy", journaltest.ModuleBuy{At: at, StoredItem: "int_shieldgenerator_size2_class1"}.Line(), commander.ModuleBought{
+			Stamp:      stamp,
+			MarketID:   commander.Some(market),
+			Slot:       journaltest.DefaultModuleSlot,
+			BuyItem:    wrapped,
+			StoredItem: str("$int_shieldgenerator_size2_class1_name;"),
+			ShipID:     ship,
+		}},
+		{"ModuleSell", "", journaltest.ModuleSell{At: at}.Line(), commander.ModuleSold{
+			Stamp:    stamp,
+			MarketID: commander.Some(market),
+			Slot:     journaltest.DefaultModuleSlot,
+			SellItem: str(wrapped),
+			ShipID:   ship,
+		}},
+		{"ModuleSwap", "", journaltest.ModuleSwap{At: at}.Line(), commander.ModulesSwapped{
+			Stamp:    stamp,
+			FromSlot: journaltest.DefaultFromSlot,
+			ToSlot:   journaltest.DefaultToSlot,
+			FromItem: str(journaltest.Wrapped(journaltest.DefaultWeapon)),
+			ToItem:   str(commander.EmptyItem),
+			ShipID:   ship,
+		}},
+		{"ModuleStore", "", journaltest.ModuleStore{
+			At: at, Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Reinforced", Level: 3, Quality: 0.25},
+			Hot: true, ReplacementItem: "int_shieldgenerator_size2_class1",
+		}.Line(), commander.ModuleStored{
+			Stamp:           stamp,
+			MarketID:        commander.Some(market),
+			Slot:            journaltest.DefaultModuleSlot,
+			StoredItem:      wrapped,
+			Engineering:     stored,
+			Hot:             yes,
+			ReplacementItem: str("$int_shieldgenerator_size2_class1_name;"),
+			ShipID:          ship,
+		}},
+		{"MassModuleStore", "", journaltest.MassModuleStore{At: at}.Line(), commander.ModulesStored{
+			Stamp:    stamp,
+			MarketID: commander.Some(market),
+			ShipID:   ship,
+			Items: []commander.MassStoredModule{
+				{Slot: journaltest.DefaultFromSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon), Hot: no,
+					Engineering: commander.StoredEngineering{Blueprint: str("Weapon_Overcharged"), Level: commander.Some(2), Quality: commander.Some(0.5)}},
+				{Slot: journaltest.DefaultToSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon), Hot: no},
+			},
+		}},
+		{"ModuleRetrieve", "", journaltest.ModuleRetrieve{
+			At: at, Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Reinforced", Level: 3, Quality: 0.25},
+			SwapOutItem: "int_shieldgenerator_size2_class1",
+		}.Line(), commander.ModuleRetrieved{
+			Stamp:         stamp,
+			MarketID:      commander.Some(market),
+			Slot:          journaltest.DefaultModuleSlot,
+			RetrievedItem: wrapped,
+			SwapOutItem:   str("$int_shieldgenerator_size2_class1_name;"),
+			Engineering:   stored,
+			Hot:           no,
+			ShipID:        ship,
+		}},
 	} {
-		tested[tc.name] = true
+		event := tc.event
+		if event == "" {
+			event = tc.name
+		}
+		tested[event] = true
 		t.Run(tc.name, func(t *testing.T) {
-			if _, ok := decoders[tc.name]; !ok {
-				t.Fatalf("the table has no row for %s", tc.name)
+			if _, ok := decoders[event]; !ok {
+				t.Fatalf("the table has no row for %s", event)
 			}
 			got := decodeOne(t, tc.line)
 			if !reflect.DeepEqual(got, tc.want) {
@@ -214,6 +379,13 @@ var requiredKeys = map[string][]string{
 	"ShipyardSwap":    {"ShipType", "ShipID"},
 	"ShipyardNew":     {"ShipType", "NewShipID"},
 	"SetUserShipName": {"ShipID"},
+	"EngineerCraft":   {"Slot", "Module"},
+	"ModuleBuy":       {"Slot", "BuyItem"},
+	"ModuleSell":      {"Slot"},
+	"ModuleSwap":      {"FromSlot", "ToSlot"},
+	"ModuleStore":     {"Slot", "StoredItem"},
+	"MassModuleStore": {"Items"},
+	"ModuleRetrieve":  {"Slot", "RetrievedItem"},
 }
 
 // isRequired reports whether a line of the event is dropped without key.
@@ -280,6 +452,131 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 		renamed := decodeOne(t, journaltest.SetUserShipName{Omit: []string{"UserShipName", "UserShipId"}}.Line()).(commander.ShipRenamed)
 		if renamed.ShipName.Given || renamed.ShipIdent.Given || renamed.ShipID != journaltest.DefaultShipID {
 			t.Errorf("a SetUserShipName with no name or ident = %+v", renamed)
+		}
+	})
+
+	t.Run("loadout_without_a_hull_value", func(t *testing.T) {
+		got := decodeOne(t, journaltest.Loadout{Omit: []string{"HullValue", "ModulesValue", "Rebuy", "HullHealth"}}.Line()).(commander.ShipSeen)
+		if got.ShipID != journaltest.DefaultShipID || got.MaxJumpRange != commander.Some(journaltest.DefaultMaxJumpRange) ||
+			!got.Modules.Given || len(got.Modules.Value) != 1 {
+			t.Errorf("a Loadout with no hull value lost what it holds: %+v", got)
+		}
+	})
+
+	t.Run("modified_value_as_text", func(t *testing.T) {
+		text := []journaltest.Modifier{
+			{Label: "WeaponMode", ValueStr: "$WeaponMode_PulseContinuous;"},
+			{Label: "DamageType", ValueStr: "$Thermic;", Omit: []string{"ValueStr_Localised"}},
+		}
+		want := commander.Some([]commander.Modifier{
+			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;")},
+			{Label: "DamageType", ValueStr: commander.Some("$Thermic;")},
+		})
+		roll := decodeOne(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line()).(commander.ModuleEngineered)
+		if !reflect.DeepEqual(roll.Engineering.Modifiers, want) {
+			t.Errorf("a roll's modified values given as text = %+v, want %+v", roll.Engineering.Modifiers, want)
+		}
+		seen := decodeOne(t, journaltest.Loadout{Modules: []journaltest.Module{
+			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Engineering: &journaltest.Engineering{Modifiers: text}},
+		}}.Line()).(commander.ShipSeen)
+		if got := seen.Modules.Value[0].Engineering.Value.Modifiers; !reflect.DeepEqual(got, want) {
+			t.Errorf("a loadout's modified values given as text = %+v, want %+v", got, want)
+		}
+		// A number with no original value, and both forms on one value.
+		both := decodeOne(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: []journaltest.Modifier{
+			{Label: "Mass", Value: 26, Omit: []string{"OriginalValue", "LessIsGood"}},
+		}}}.Line()).(commander.ModuleEngineered)
+		if m := both.Engineering.Modifiers.Value[0]; m.Value != commander.Some(26.0) || m.OriginalValue.Given || m.LessIsGood.Given || m.ValueStr.Given {
+			t.Errorf("a modified value with only a number = %+v", m)
+		}
+		line := `{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", ` +
+			`"Modifiers":[ { "Label":"CabinClass", "Value":1.0, "ValueStr":"Economy" } ] }`
+		if m := decodeOne(t, line).(commander.ModuleEngineered).Engineering.Modifiers.Value[0]; m.Value != commander.Some(1.0) || m.ValueStr != commander.Some("Economy") {
+			t.Errorf("a modified value with a number and text = %+v, want both kept", m)
+		}
+	})
+
+	t.Run("module_keys_may_be_absent", func(t *testing.T) {
+		seen := decodeOne(t, journaltest.Loadout{Modules: []journaltest.Module{
+			{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Omit: []string{"On", "Priority"},
+				Engineering: &journaltest.Engineering{Omit: []string{"Engineer", "EngineerID", "BlueprintName", "Level", "Quality", "Modifiers"}}},
+			{Slot: "Armour", Item: "sidewinder_armour_grade1"},
+		}, Omit: []string{"MaxJumpRange", "FuelCapacity", "UnladenMass", "CargoCapacity"}}.Line()).(commander.ShipSeen)
+		if seen.MaxJumpRange.Given || seen.FuelMain.Given || seen.FuelReserve.Given || seen.UnladenMass.Given || seen.CargoCapacity.Given {
+			t.Errorf("a Loadout with no figures gave one: %+v", seen)
+		}
+		drive := seen.Modules.Value[0]
+		if drive.On.Given || drive.Priority.Given || !drive.Engineering.Given || !reflect.DeepEqual(drive.Engineering.Value, commander.Engineering{}) {
+			t.Errorf("a module with only its slot, code and an empty engineering = %+v", drive)
+		}
+		if armour := seen.Modules.Value[1]; armour.Engineering.Given || !armour.On.Given {
+			t.Errorf("a module with no engineering = %+v, want none given", armour)
+		}
+		if got := decodeOne(t, journaltest.Loadout{Omit: []string{"Modules"}}.Line()).(commander.ShipSeen); got.Modules.Given {
+			t.Errorf("a Loadout with no modules gave some: %+v", got.Modules)
+		}
+		if got := decodeOne(t, journaltest.Loadout{Modules: []journaltest.Module{}}.Line()).(commander.ShipSeen); !got.Modules.Given || len(got.Modules.Value) != 0 {
+			t.Errorf("a Loadout with an empty list of modules = %+v, want given and empty", got.Modules)
+		}
+
+		buy := decodeOne(t, journaltest.ModuleBuy{}.Line()).(commander.ModuleBought)
+		if buy.SellItem.Given || buy.StoredItem.Given {
+			t.Errorf("a purchase into an empty slot = %+v, want no module sold or stored", buy)
+		}
+		store := decodeOne(t, journaltest.ModuleStore{}.Line()).(commander.ModuleStored)
+		if store.Engineering != (commander.StoredEngineering{}) || store.ReplacementItem.Given || store.Hot != commander.Some(false) {
+			t.Errorf("a store of a plain module with no replacement = %+v", store)
+		}
+		retrieve := decodeOne(t, journaltest.ModuleRetrieve{}.Line()).(commander.ModuleRetrieved)
+		if retrieve.Engineering.Blueprint.Given || retrieve.SwapOutItem.Given {
+			t.Errorf("a retrieval of a plain module into an empty slot = %+v", retrieve)
+		}
+		roll := decodeOne(t, journaltest.EngineerCraft{}.Line()).(commander.ModuleEngineered)
+		if roll.ApplyExperimentalEffect.Given || roll.Engineering.ExperimentalEffect.Given || roll.Engineering.BlueprintID.Given {
+			t.Errorf("a roll with no effect and no blueprint id = %+v", roll)
+		}
+		mass := decodeOne(t, journaltest.MassModuleStore{Items: []journaltest.StoredModule{
+			{Slot: "Slot01_Size2", Name: "int_cargorack_size2_class1", Omit: []string{"Hot"}},
+		}}.Line()).(commander.ModulesStored)
+		if it := mass.Items[0]; it.Hot.Given || it.Engineering != (commander.StoredEngineering{}) {
+			t.Errorf("a mass store item with only its slot and code = %+v", it)
+		}
+	})
+
+	t.Run("a_module_without_its_slot_or_code_drops_the_line", func(t *testing.T) {
+		for name, line := range map[string]string{
+			"loadout module without a slot": journaltest.Loadout{Modules: []journaltest.Module{{Item: "int_hyperdrive_size5_class5", Omit: []string{"Slot"}}}}.Line(),
+			"loadout module without a code": journaltest.Loadout{Modules: []journaltest.Module{{Slot: "FrameShiftDrive", Omit: []string{"Item"}}}}.Line(),
+			"loadout modifier without a label": journaltest.Loadout{Modules: []journaltest.Module{{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5",
+				Engineering: &journaltest.Engineering{Modifiers: []journaltest.Modifier{{Label: "Mass", Value: 1, Omit: []string{"Label"}}}}}}}.Line(),
+			"roll modifier without a label":  journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: []journaltest.Modifier{{Value: 1, Omit: []string{"Label"}}}}}.Line(),
+			"mass store item without a slot": journaltest.MassModuleStore{Items: []journaltest.StoredModule{{Name: "int_cargorack_size2_class1", Omit: []string{"Slot"}}}}.Line(),
+			"mass store item without a code": journaltest.MassModuleStore{Items: []journaltest.StoredModule{{Slot: "Slot01_Size2", Omit: []string{"Name"}}}}.Line(),
+			"loadout modules null entry":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ null ] }`,
+		} {
+			if events, _, ok := decodeLine([]byte(line)); ok || events != nil {
+				t.Errorf("%s: kept, want the line dropped", name)
+			}
+		}
+	})
+
+	t.Run("less_is_good_as_a_number_or_a_bool", func(t *testing.T) {
+		yes, no := commander.Some(true), commander.Some(false)
+		for value, want := range map[string]commander.Opt[bool]{
+			"1": yes, "0": no, "true": yes, "false": no, "null": {},
+		} {
+			line := `{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", ` +
+				`"Modifiers":[ { "Label":"Mass", "Value":1.5, "OriginalValue":1.0, "LessIsGood":` + value + ` } ] }`
+			if got := decodeOne(t, line).(commander.ModuleEngineered).Engineering.Modifiers.Value[0].LessIsGood; got != want {
+				t.Errorf("LessIsGood %s = %+v, want %+v", value, got, want)
+			}
+		}
+		for _, value := range []string{"2", "-1", "0.5", `"1"`, "[]"} {
+			line := `{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", ` +
+				`"Modifiers":[ { "Label":"Mass", "LessIsGood":` + value + ` } ] }`
+			if _, _, ok := decodeLine([]byte(line)); ok {
+				t.Errorf("LessIsGood %s was kept, want the line dropped as a value of the wrong type", value)
+			}
 		}
 	})
 
@@ -469,6 +766,21 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"SetUserShipName", "ShipID":1, "UserShipName":null, "UserShipId":7 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ReceiveText", "From":"Made Up" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Location", "SystemAddress":-1, "StarSystem":"Sol" }`,
+		journaltest.Loadout{Modules: []journaltest.Module{
+			{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{
+				BlueprintID: journaltest.FSDLongRangeGrade5, ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
+				Modifiers: []journaltest.Modifier{{Label: "Mass", Value: 1}, {Label: "WeaponMode", ValueStr: "$WeaponMode_PulseContinuous;"}},
+			}},
+			{Slot: "PowerPlant", Item: "int_powerplant_size2_class1", Off: true},
+		}}.Line(),
+		journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: []journaltest.Modifier{{Label: "CabinClass", ValueStr: "Economy"}}}}.Line(),
+		journaltest.MassModuleStore{Items: []journaltest.StoredModule{}}.Line(),
+		journaltest.ModuleSwap{ToItem: journaltest.DefaultWeapon, Omit: []string{"FromItem"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ null, {"Slot":1} ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "FuelCapacity":2.0, "Modules":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ { "Slot":"A", "Item":"b", "Engineering":{ "Modifiers":[ { "Label":"x", "LessIsGood":2 } ] } } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", "Modifiers":null, "Level":"5" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MassModuleStore", "Items":[ { "Slot":"A", "Name":"b", "Quality":"high" } ] }`,
 		`{ "event":"Docked", "StationName":{"a":[1,2]} }`,
 		`{}`, `[]`, `null`, ``,
 	} {

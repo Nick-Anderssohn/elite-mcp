@@ -89,14 +89,42 @@ func build(at time.Time, event string, omit []string, fields ...KeyValue) string
 	}
 	all = append(all, fields...)
 	all = append(all, Unread...)
-	parts := make([]string, 0, len(all))
-	for _, kv := range all {
+	return object(omit, all...)
+}
+
+// object writes the keys of one JSON object as the game does: { "key":value,
+// … }, in the order given, without the keys in omit. A verbatim value is
+// written as it is.
+func object(omit []string, fields ...KeyValue) string {
+	parts := make([]string, 0, len(fields))
+	for _, kv := range fields {
 		if slices.Contains(omit, kv.Key) {
 			continue
 		}
-		parts = append(parts, encode(kv.Key)+":"+encode(kv.Value))
+		parts = append(parts, encode(kv.Key)+":"+encodeValue(kv.Value))
 	}
 	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
+// verbatim is a value a builder has already written as JSON, in the game's
+// spacing, such as a list of objects: object writes it as it is.
+type verbatim string
+
+// list writes a JSON list of values already written, as the game writes a
+// list of objects on a journal line: [ a, b ].
+func list(items []string) verbatim {
+	if len(items) == 0 {
+		return "[ ]"
+	}
+	return verbatim("[ " + strings.Join(items, ", ") + " ]")
+}
+
+// encodeValue writes v as JSON, or as it is when it is verbatim.
+func encodeValue(v any) string {
+	if text, ok := v.(verbatim); ok {
+		return string(text)
+	}
+	return encode(v)
 }
 
 // encode writes v as JSON, with no HTML escaping, as the game writes it.

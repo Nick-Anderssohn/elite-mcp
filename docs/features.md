@@ -35,7 +35,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
-| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the pilot ranks and the progress toward each next rank (`commander_ranks`). Planned: missions, unclaimed bounties and combat bonds |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`). Planned: unclaimed bounties and combat bonds |
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade` and `commander_ranks`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions` and `commander_ranks`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -349,6 +349,25 @@ It reads the materials the player holds from the game's journal files on this PC
   - A trade that pays with two materials, or a chain of trades, is not worked out.
   - Where the nearest trader is, is `find_stations`'s.
   - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
+
+### `missions` (built)
+
+**Answers:** "Which missions do I have, where do they send me, and which expires first?"
+
+It reads the player's missions from the game's journal files on this PC. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the list of missions, at a login.
+  - One row for each mission, the earliest expiry first and those with no expiry last: its name, the title the game gives it in the game's language, or its code when there is none; its status; the faction that gave it; when it was taken and where, the system and the station; where it sends the player, the system, station or settlement; when it expires; its reward in credits; the commodity and count it asks for, with how many units are collected and delivered; the kills it asks for, with the kind and faction of the target; and whether it is a wing mission.
+  - How many missions there are, and how many rows are left out past the limit of 30.
+  - What every state answer carries.
+- **The statuses:** `active`, still to be done; `ready_to_hand_in`, done, because the game sent the mission back to where it was taken, or listed it as complete; `failed`, as the game listed it; `expired`, past its expiry by the server's reading of the clock. The game fails a mission at its expiry before its journal says so, so `expired` can come before the game's word.
+- **How it keeps the missions:** the game lists the player's open missions at every login, by id, with the seconds left to each. A mission's details are written once, when it is accepted, which can be in an older file than the login's; the server reads back through older files for them, up to the look-back of 180 days. Between logins, a mission taken is added, with where the player was as its origin; one handed in, failed or abandoned is removed; a redirect sets its destination, and back to its origin it is ready to hand in; and a cargo depot line sets the delivery progress. Each list the game writes at a later login is checked against the missions the server held, over the owner's real journals.
+- **Limits:**
+  - A mission accepted longer ago than the journals reach is listed with its name, status and expiry alone, with why its details are missing, and a warning.
+  - Passengers are not described.
+  - What a mission pays in materials or commodities beyond its credits is not shown.
 
 ### `commander_ranks` (built)
 

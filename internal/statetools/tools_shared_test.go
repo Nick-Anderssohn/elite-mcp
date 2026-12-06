@@ -127,6 +127,9 @@ func markedWarning(w commander.Warning) commander.Warning {
 	if w.Reason == "" {
 		w.Reason = "M-warningreason"
 	}
+	if w.Group == "" {
+		w.Group = "M-warninggroup"
+	}
 	return w
 }
 

@@ -136,6 +136,18 @@ func (t *Tracker) Materials(ctx context.Context) (MaterialsView, error) {
 	})
 }
 
+// Engineers answers the player's progress with the engineers: the game's
+// last list, with every single line merged since. It needs a login, because
+// the game writes the list at every login, and reads no side file.
+func (t *Tracker) Engineers(ctx context.Context) (EngineersView, error) {
+	return ask(ctx, t, question[EngineersView]{
+		needs: engineersNeeds,
+		take: func(r reading) EngineersView {
+			return EngineersView{Meta: r.meta, Engineers: r.state.Engineers()}
+		},
+	})
+}
+
 // Cargo answers what the ship's hold holds, how much room is left in it,
 // how much of it is stolen, and the player's legal state. It needs a login,
 // the ship and the loadout of the current ship, because the hold's size is

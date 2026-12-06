@@ -167,6 +167,10 @@ var warningKinds = []namedKind{
 	{"material_not_in_table", commander.WarnMaterialNotInTable},
 	{"material_unsure", commander.WarnMaterialUnsure},
 	{"cargo_file_of_the_srv", commander.WarnCargoFileOfTheSRV},
+	{"engineer_not_in_table", commander.WarnEngineerNotInTable},
+	{"engineer_stage_unknown", commander.WarnEngineerStageUnknown},
+	{"engineer_unsure", commander.WarnEngineerUnsure},
+	{"offer_unsure", commander.WarnOfferUnsure},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -240,6 +244,30 @@ func TestWarningWording(t *testing.T) {
 		"cargo_file_of_the_srv": {
 			{commander.Warning{Kind: commander.WarnCargoFileOfTheSRV},
 				"The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."},
+		},
+		"engineer_not_in_table": {
+			{commander.Warning{Kind: commander.WarnEngineerNotInTable, Count: 1},
+				"1 engineer has an id the server's engineers table does not know, so it is shown by the name the journal gives, with nothing from the table."},
+			{commander.Warning{Kind: commander.WarnEngineerNotInTable, Count: 2},
+				"2 engineers have an id the server's engineers table does not know, so they are shown by the name the journal gives, with nothing from the table."},
+		},
+		"engineer_stage_unknown": {
+			{commander.Warning{Kind: commander.WarnEngineerStageUnknown, Count: 1},
+				"1 engineer has a stage of progress the server does not know, so it is shown with the game's own word for it."},
+			{commander.Warning{Kind: commander.WarnEngineerStageUnknown, Count: 3},
+				"3 engineers have a stage of progress the server does not know, so they are shown with the game's own word for it."},
+		},
+		"engineer_unsure": {
+			{commander.Warning{Kind: commander.WarnEngineerUnsure, Engineer: 300010, Reason: "Made up."},
+				"The server's engineers table marks Bill Turner as in doubt. Made up."},
+			{commander.Warning{Kind: commander.WarnEngineerUnsure, Engineer: 999999, Reason: "Made up."},
+				"The server's engineers table marks the engineer of id 999999 as in doubt. Made up."},
+		},
+		"offer_unsure": {
+			{commander.Warning{Kind: commander.WarnOfferUnsure, Engineer: 300010, Group: "manifest_scanner", Reason: "Made up."},
+				"The server's table of who works on what marks the highest grade Bill Turner offers on the Manifest Scanner as in doubt. Made up."},
+			{commander.Warning{Kind: commander.WarnOfferUnsure, Engineer: 999999, Group: "made_up_group", Reason: "Made up."},
+				"The server's table of who works on what marks the highest grade the engineer of id 999999 offers on the made_up_group as in doubt. Made up."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

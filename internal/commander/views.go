@@ -1,6 +1,10 @@
 package commander
 
-import "time"
+import (
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+)
 
 // Known says whether a part of a view was found, and when it was not, why.
 //
@@ -132,6 +136,20 @@ const (
 	// the ship's: it was not used, and the ship's cargo is the last a journal
 	// line listed, older than the file.
 	WarnCargoFileOfTheSRV
+	// WarnEngineerNotInTable is engineers whose id no table holds: each is
+	// shown by the name the journal gives. Warning.Count says how many.
+	WarnEngineerNotInTable
+	// WarnEngineerStageUnknown is engineers whose stage, as the game wrote
+	// it, is not in the closed list of stages: each is shown with the game's
+	// word. Warning.Count says how many.
+	WarnEngineerStageUnknown
+	// WarnEngineerUnsure is an engineer whose row in the table is in doubt.
+	// Warning.Engineer names them and Warning.Reason says why.
+	WarnEngineerUnsure
+	// WarnOfferUnsure is a pair of an engineer and a module group whose row
+	// in the table of who works on what is in doubt. Warning.Engineer and
+	// Warning.Group name it and Warning.Reason says why.
+	WarnOfferUnsure
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -161,6 +179,14 @@ func (k WarningKind) String() string {
 		return "material unsure"
 	case WarnCargoFileOfTheSRV:
 		return "cargo file of the SRV"
+	case WarnEngineerNotInTable:
+		return "engineer not in table"
+	case WarnEngineerStageUnknown:
+		return "engineer stage unknown"
+	case WarnEngineerUnsure:
+		return "engineer unsure"
+	case WarnOfferUnsure:
+		return "offer unsure"
 	}
 	return "unknown warning kind"
 }
@@ -184,12 +210,21 @@ const (
 // Warning is one warning, as data: its kind and its figures. It never holds
 // a journal value: its words are the table's, never a line's.
 type Warning struct {
-	Kind  WarningKind
-	Count int          // for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable and WarnMaterialNotInTable
+	Kind WarningKind
+	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
+	// WarnMaterialNotInTable, WarnEngineerNotInTable and
+	// WarnEngineerStageUnknown.
+	Count int
 	File  SideFileKind // for the side-file kinds
-	// Symbol and Reason are for WarnMaterialUnsure: the material's symbol and
-	// why its row is in doubt, both from the materials table.
+	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
+	// materials table.
 	Symbol string
+	// Engineer is for WarnEngineerUnsure and WarnOfferUnsure: the engineer's
+	// id, from the engineers table. Group is for WarnOfferUnsure: the module
+	// group of the pair.
+	Engineer EngineerID
+	Group    gamedata.ModuleGroup
+	// Reason is for the kinds of a row in doubt: why, from the table.
 	Reason string
 }
 
@@ -314,6 +349,14 @@ type RouteView struct {
 type MaterialsView struct {
 	Meta
 	Materials Materials
+}
+
+// EngineersView answers the player's progress with the engineers. Its Meta
+// carries no warning about an engineer: an answer adds EngineerWarnings of
+// what it shows.
+type EngineersView struct {
+	Meta
+	Engineers Engineers
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

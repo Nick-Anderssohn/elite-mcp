@@ -24,8 +24,8 @@ type Module struct {
 	// HasClass is false when the code does not tell it.
 	Class    int
 	HasClass bool
-	// Rating is the rating letter, "A" to "I", or "" when the code does not
-	// tell it, as for most weapons.
+	// Rating is the rating letter, one of AllModuleRatings, or "" when the
+	// code does not tell it, as for most weapons.
 	Rating string
 	// Mount is how a weapon is mounted, or "" for a module that has none.
 	Mount Mount
@@ -33,6 +33,20 @@ type Module struct {
 	// for, or "" for a module that is not a hardpoint.
 	Size HardpointSize
 }
+
+// The lowest and highest class of a module: 0 is a utility mount, 8 the
+// largest size of core module.
+const (
+	MinModuleClass = 0
+	MaxModuleClass = 8
+)
+
+// moduleRatings are the rating letters, best first.
+var moduleRatings = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"}
+
+// AllModuleRatings returns every rating letter a module can have, from "A",
+// the best, to "I". Each call returns a new slice.
+func AllModuleRatings() []string { return slices.Clone(moduleRatings) }
 
 // Mount is how a weapon is mounted in its hardpoint.
 type Mount string
@@ -117,7 +131,7 @@ func parseLetters(s string) (map[int]string, error) {
 	for _, pair := range strings.Fields(s) {
 		n, l, ok := strings.Cut(pair, "=")
 		num, err := strconv.Atoi(n)
-		if !ok || err != nil || len(l) != 1 || l[0] < 'A' || l[0] > 'I' {
+		if !ok || err != nil || !slices.Contains(moduleRatings, l) {
 			return nil, fmt.Errorf("letters %q: want pairs like 1=H", s)
 		}
 		if _, dup := out[num]; dup {

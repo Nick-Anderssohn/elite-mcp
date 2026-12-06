@@ -68,9 +68,9 @@ var projectRules = rules{
 		"internal/journal/journaltest": {},
 		// The edge between the player's state and the model: the state
 		// tools. It reaches the journal files only through commander's
-		// Tracker, never through journal.
+		// Tracker, never through journal, and hands engineering plain values.
 		"internal/statetools": {
-			Project:    []string{"internal/commander", "internal/gamedata", "internal/toolkit"},
+			Project:    []string{"internal/commander", "internal/engineering", "internal/gamedata", "internal/toolkit"},
 			ThirdParty: []string{sdk},
 		},
 		// The game facts the journal does not state outright, and the normal

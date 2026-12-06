@@ -13,10 +13,53 @@ at commit 6e73a37d5308cf8e65bd715f4b2edb5e5c0d34ea, and are held in
 internal/gamedata/data/modules.tsv. The material names, symbols, categories
 and grades were read from EDDI's DataDefinitions/Material.cs and
 DataDefinitions/Properties/Materials.resx at the same commit, and are held in
-internal/gamedata/data/materials.tsv. internal/gamedata/data/manifest.json
-records where every column of every table came from.
+internal/gamedata/data/materials.tsv. The engineers' ids, names, systems,
+bodies and bases were read from EDDI's DataDefinitions/Engineer.cs at the
+same commit, and are held in internal/gamedata/data/engineers.tsv.
+internal/gamedata/data/manifest.json records where every column of every
+table came from.
+
+This product includes facts derived from EliteDangerousCore
+(https://github.com/EDDiscovery/EliteDangerousCore), Engineers.cs, Copyright
+2022-2024 EDDiscovery development team, licensed under the Apache License,
+Version 2.0. How each engineer is found, invited and unlocked was read from
+the conversion of that file to JSON in pilotso11/ed-mcp
+(src/catalog/data/engineers.json, at commit
+0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1), corrected by Frontier's notes for
+update 18.08 of August 2024, and is written in this project's own words in
+internal/gamedata/data/engineers.tsv.
+
+This product includes data derived from EDEngineer
+(https://github.com/msarilar/EDEngineer), licensed under the MIT License.
+Which engineer works on which kind of module, and to which highest grade, was
+read from EDEngineer/Resources/Data/blueprints.json at commit
+2cadd66d19509221ea2e5c2c132b8f04dc8167c8, and is held in
+internal/gamedata/data/engineer_offers.tsv. EDEngineer's licence follows, as
+its LICENSE file gives it:
+
+  MIT License
+
+  Copyright (c) 2016 Max
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 
 Elite Dangerous and its game data, including the names, codes and figures of
-its ships, modules, stars and materials, belong to Frontier Developments plc.
-They are not covered by this project's licence. This project is not
-affiliated with or endorsed by Frontier Developments.
+its ships, modules, stars, materials and engineers, belong to Frontier
+Developments plc. They are not covered by this project's licence. This
+project is not affiliated with or endorsed by Frontier Developments.

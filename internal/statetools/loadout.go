@@ -262,6 +262,7 @@ func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput
 	for _, i := range listed {
 		f := fitted[i]
 		if !passes(f.Engineering, in.Engineering) {
+			gaps.filteredOut(f)
 			continue
 		}
 		rows = append(rows, moduleOut(f, detailed))
@@ -379,6 +380,15 @@ func (g *moduleGaps) note(f commander.Fitted, detailed bool) {
 	}
 	if detailed && e.ValuesKnown != commander.KnownYes {
 		g.values = append(g.values, f.Slot)
+	}
+}
+
+// filteredOut adds a module the engineering filter leaves out. One whose
+// engineering is not known is left out by either filter, so not_known names
+// it: the list is not complete without it.
+func (g *moduleGaps) filteredOut(f commander.Fitted) {
+	if f.Engineering.Known != commander.KnownYes {
+		g.engineering = append(g.engineering, f.Slot)
 	}
 }
 

@@ -315,13 +315,17 @@ func TestShipLoadoutWhatAChangeLeavesNotKnown(t *testing.T) {
 		}
 	}
 
-	// A module whose engineering is not known passes neither filter.
-	for _, filter := range []string{"engineered", "not_engineered"} {
+	// A module whose engineering is not known passes neither filter, and
+	// not_known names it under each, so the list is not taken for complete.
+	for _, filter := range []string{"any", "engineered", "not_engineered"} {
 		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"engineering": filter})
-		for _, row := range rowsOf(t, got, "modules") {
-			if row["slot"] == "Slot02_Size5" {
-				t.Errorf("%s lists the module whose engineering is not known", filter)
-			}
+		listed := slices.Contains(fieldsOf(rowsOf(t, got, "modules"), "slot"), any("Slot02_Size5"))
+		if want := filter == "any"; listed != want {
+			t.Errorf("%s: the module whose engineering is not known listed %v, want %v", filter, listed, want)
+		}
+		e := notKnownEntry(t, got, "modules[].engineering")
+		if why := e["why"].(string); !strings.Contains(why, "the module in Slot02_Size5") || strings.Contains(why, "Slot03_Size4") {
+			t.Errorf("%s: modules[].engineering why = %q, want it to name Slot02_Size5 alone", filter, why)
 		}
 	}
 }

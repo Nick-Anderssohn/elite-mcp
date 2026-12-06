@@ -276,9 +276,10 @@ func readFrom(path string, offset int64) ([]byte, error) {
 // not been read. A file with no whole first line yet, or whose first line is
 // not a Fileheader, has no known header.
 //
-// The first line is read whole, however long, so that a file's header is the
-// same here as after read has handed the file over: were it not, the order
-// of the files could change between two calls, and Older skip a file.
+// The first line is the first that is not blank, as it is for read, and it
+// is read whole, however long, so that a file's header is the same here as
+// after read has handed the file over: were it not, the order of the files
+// could change between two calls, and Older skip a file.
 func (r *Reader) header(dir string, f listed) commander.Header {
 	st := r.state(f)
 	if st.firstRead {
@@ -308,17 +309,28 @@ func (r *Reader) header(dir string, f listed) commander.Header {
 }
 
 // readFirstLine opens a file, reads it from its start up to and including
-// its first line end, or to its end when it has none, and closes it before
-// it returns.
+// the line end of its first line that is not blank, or to its end when it
+// has none, and closes it before it returns. The blank lines before that
+// line are returned with it: eachLine skips them, here as in read.
 func readFirstLine(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := bufio.NewReader(f).ReadBytes('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
+	r := bufio.NewReader(f)
+	var data []byte
+	for {
+		line, err := r.ReadBytes('\n')
+		data = append(data, line...)
+		if errors.Is(err, io.EOF) {
+			return data, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if len(bytes.TrimSpace(bytes.TrimPrefix(data, bom))) > 0 {
+			return data, nil
+		}
 	}
-	return data, nil
 }

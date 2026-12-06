@@ -13,11 +13,12 @@ import (
 
 // fixtureFile is one journal file of an ordering test: its name's time and
 // part, the name format, and its first line: a Fileheader at started, the
-// line first, or none.
+// line first, or none. lead is written before the first line, as it is.
 type fixtureFile struct {
 	name    time.Time
 	part    int
 	old     bool
+	lead    string    // what the file holds before its first line
 	started time.Time // zero, with first empty: the file has no first line yet
 	first   string    // the first line, in place of a Fileheader at started
 }
@@ -102,6 +103,19 @@ func TestFileOrder(t *testing.T) {
 			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
 			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
 		}},
+		// Blank lines come before the Fileheader. The first line is the
+		// first that is not blank, as it is when the file is read: the file
+		// takes its place by its timestamp, before it is read and after.
+		{"a_blank_line_before_the_fileheader", []fixtureFile{
+			{name: clock(2026, 12, 1, 10, 20), part: 1, lead: journaltest.CRLF, started: clock(2026, 12, 1, 16, 0)},
+			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
+			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
+		}},
+		{"a_byte_order_mark_and_blank_lines_before_the_fileheader", []fixtureFile{
+			{name: clock(2026, 12, 1, 10, 20), part: 1, lead: journaltest.BOM + journaltest.CRLF + " " + journaltest.CRLF, started: clock(2026, 12, 1, 16, 0)},
+			{name: clock(2026, 12, 1, 10, 0), part: 1, started: clock(2026, 12, 1, 17, 0)},
+			{name: clock(2026, 12, 1, 10, 40), part: 1, started: clock(2026, 12, 1, 17, 40)},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := journaltest.New(t)
@@ -115,7 +129,12 @@ func TestFileOrder(t *testing.T) {
 				case !ff.started.IsZero():
 					lines = []string{journaltest.Fileheader{At: ff.started, Part: ff.part}.Line()}
 				}
-				f.Journal(ff.fileName(), lines...)
+				file := f.Start(ff.fileName())
+				if ff.lead != "" {
+					file.Raw(ff.lead)
+				}
+				file.Lines(lines...)
+				file.Close()
 			}
 			if got := refs(walk(t, open(f))); !slices.Equal(got, want) {
 				t.Errorf("files read in the order\n%v\nwant\n%v", got, want)

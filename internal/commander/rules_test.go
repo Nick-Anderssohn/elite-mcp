@@ -99,6 +99,34 @@ func TestLoginArrivesInParts(t *testing.T) {
 			})
 		}
 	})
+	t.Run("cut_off_then_restarted_in_legacy", func(t *testing.T) {
+		// As above, but the new game is in the Legacy galaxy. Its file is
+		// skipped whole, and is the start of a new game's file all the same:
+		// the login cut off ends there.
+		for _, live := range []bool{false, true} {
+			t.Run(map[bool]string{false: "walked_back", true: "seen_live"}[live], func(t *testing.T) {
+				src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), file(1, lines[0], lines[1]))
+				tr := track(src)
+				if live {
+					if v := status(t, tr); !v.LoginArriving {
+						t.Fatal("the login was not arriving before the restart")
+					}
+				}
+				src.files = append(src.files, legacyFile(2))
+				v := status(t, tr)
+				if v.LoginArriving {
+					t.Error("the login cut off is still arriving after a restart in Legacy")
+				}
+				if slices.ContainsFunc(v.Warnings, func(w Warning) bool { return w.Kind == WarnLoginArriving }) {
+					t.Errorf("warnings %+v: a login cut off is not arriving", v.Warnings)
+				}
+				if v.Credits.Amount != 2000 || v.Ship.ID != Some(ShipID(2)) || v.Place.System != "Sol" {
+					t.Errorf("credits %d, ship %d, in %q; want the cut-off login's 2000 and ship 2, still in Sol",
+						v.Credits.Amount, v.Ship.ID.Value, v.Place.System)
+				}
+			})
+		}
+	})
 	t.Run("one_line_at_a_time", func(t *testing.T) {
 		newest := file(1)
 		src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), newest)

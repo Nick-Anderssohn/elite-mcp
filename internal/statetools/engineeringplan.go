@@ -73,7 +73,7 @@ type planEntryOutput struct {
 	Slot                string            `json:"slot,omitempty" jsonschema:"The slot of the fitted module, as the game names it. Absent for a kind of module."`
 	Blueprint           string            `json:"blueprint" jsonschema:"The blueprint's English name on this kind of module."`
 	TargetGrade         int               `json:"target_grade" jsonschema:"The grade to reach, finished."`
-	Engineer            string            `json:"engineer,omitempty" jsonschema:"The engineer the entry is counted with: the one named, or the one assumed. Absent when none was named and none who offers the target grade is unlocked."`
+	Engineer            string            `json:"engineer,omitempty" jsonschema:"The engineer the entry is counted with: the one named, or the one assumed. Absent when none was named and either none who offers the target grade is unlocked or the player's progress with the engineers is not known."`
 	EngineerAssumed     bool              `json:"engineer_assumed" jsonschema:"True when no engineer was named and engineer is the highest-ranked unlocked one who offers the kind of module to the target grade."`
 	EngineerUnlocked    bool              `json:"engineer_unlocked" jsonschema:"Whether the player has unlocked engineer. False also when the player's progress with the engineers is not known; not_known then names engineer_progress."`
 	EngineerRank        *int              `json:"engineer_rank,omitempty" jsonschema:"The player's rank with engineer, 1 to 5. Absent when engineer is not unlocked."`

@@ -28,8 +28,8 @@ import (
 //     same.
 //   - A login arrives from its Login until the LoginListsArrived of the
 //     same block. A GameClosed ends it, and so does the start of a file
-//     that is not a continued part: a login block never spans two files,
-//     so one cut off by a crash never ends.
+//     that is not a continued part, a Legacy file included: a login block
+//     never spans two files, so one cut off by a crash ends there.
 //   - State is kept by account id, and an event belongs to the commander of
 //     the latest Login before it, across files. Only the current
 //     commander's state is read: the commander of the latest Login. The
@@ -253,7 +253,8 @@ func NewState() *State {
 }
 
 // ApplyBatch applies a batch: the facts of its file, then each of its
-// events in order. A batch of a Legacy file changes nothing.
+// events in order. A batch of a Legacy file changes nothing but one thing:
+// as the start of a new game's file, it ends a login still arriving.
 func (s *State) ApplyBatch(b Batch) {
 	if b.Unreadable {
 		s.unreadable[keyOf(b.File)] = struct{}{}
@@ -263,16 +264,19 @@ func (s *State) ApplyBatch(b Batch) {
 	if s.oldestStart.IsZero() && b.Header.Known {
 		s.oldestStart = b.Header.Started
 	}
+	k := keyOf(b.File)
+	another := !s.file.started || k != s.file.key
+	if another && b.File.Part <= 1 && s.current != nil {
+		// A login block never spans two files, so one still arriving when
+		// a new game's file starts was cut off, and ends there. This comes
+		// before the Legacy check: a Legacy file is a new game's too.
+		s.current.arriving = false
+	}
 	s.skipping = isLegacy(b.Header)
 	if s.skipping {
 		return
 	}
-	if k := keyOf(b.File); !s.file.started || k != s.file.key {
-		if b.File.Part <= 1 && s.current != nil {
-			// A login block never spans two files, so one still arriving
-			// when a new game's file starts was cut off and never ends.
-			s.current.arriving = false
-		}
+	if another {
 		s.file = fileFacts{started: true, key: k, part: b.File.Part}
 	}
 	s.dropped += b.Dropped

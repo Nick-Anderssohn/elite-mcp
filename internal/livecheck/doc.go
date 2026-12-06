@@ -34,6 +34,12 @@
 // stored ships the game wrote against the ships the State held for that
 // commander just before it, judged at the list's time, by ship id and by
 // market or in transit, setting aside each commander's first list.
+// TestReplayStoredModules is the stored-module replay: each list of stored
+// modules the game wrote is compared as a whole with the modules the State
+// held for that commander just before it, with transit judged at the list's
+// time, setting aside each commander's first list, the engineering of a
+// module held as not known, and the place of a module in transit whose fetch
+// was not held.
 // TestReplayLoadout is the loadout replay: it replays every journal file
 // through commander.State, one event at a time, and compares each loadout
 // line the game wrote with the loadout the State held for that ship just
@@ -49,8 +55,9 @@
 // engineering.ProgressTolerance, setting aside only an effect roll, a roll on
 // a full grade, on a slot whose engineering was not known, or with an
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
-// live comparisons too, and so are TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestReplayMaterials and the recipe and
-// roll replays. Each of these is a function over a journal folder,
+// live comparisons too, and so are TestLiveRanks, TestLiveMissions,
+// TestLiveStoredShips, TestReplayMaterials, TestReplayStoredModules and the
+// recipe and roll replays. Each of these is a function over a journal folder,
 // which the flagged test hands the real folder, and which a test named for
 // it with Logic at the end hands folders built by hand, one matching and one
 // with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot

@@ -35,7 +35,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
-| Missions, ranks, unclaimed bounties and combat bonds | 2 | Planned |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
 | Stored ships, stored modules | 2 | Planned |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Searches start from the player's current system by default | 2 | Planned |
@@ -168,7 +168,7 @@ It is not a search: it measures between two named systems, so the rules above ab
 
 ## Part 2: Player state (milestone 2, being built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan` and `material_trade`, are built; their sections follow the list.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expects to build them. The first tools, `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks` and `unclaimed_vouchers`, are built; their sections follow the list.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -349,6 +349,67 @@ It reads the materials the player holds from the game's journal files on this PC
   - A trade that pays with two materials, or a chain of trades, is not worked out.
   - Where the nearest trader is, is `find_stations`'s.
   - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
+
+### `missions` (built)
+
+**Answers:** "Which missions do I have, where do they send me, and which expires first?"
+
+It reads the player's missions from the game's journal files on this PC. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the list of missions, at a login.
+  - One row for each mission, the earliest expiry first and those with no expiry last: its name, the title the game gives it in the game's language, or its code when there is none; its status; the faction that gave it; when it was taken and where, the system and the station; where it sends the player, the system, station or settlement; when it expires; its reward in credits; the commodity and count it asks for, with how many units are collected and delivered; the kills it asks for, with the kind and faction of the target; and whether it is a wing mission.
+  - How many missions there are, and how many rows are left out past the limit of 30.
+  - What every state answer carries.
+- **The statuses:** `active`, still to be done; `ready_to_hand_in`, done, because the game sent the mission back to where it was taken, or listed it as complete; `failed`, as the game listed it; `expired`, past its expiry by the server's reading of the clock. The game fails a mission at its expiry before its journal says so, so `expired` can come before the game's word.
+- **How it keeps the missions:** the game lists the player's open missions at every login, by id, with the seconds left to each. A mission's details are written once, when it is accepted, which can be in an older file than the login's; the server reads back through older files for them, up to the look-back of 180 days. Between logins, a mission taken is added, with where the player was as its origin; one handed in, failed or abandoned is removed; a redirect sets its destination, and back to its origin it is ready to hand in; and a cargo depot line sets the delivery progress. Each list the game writes at a later login is checked against the missions the server held, over the owner's real journals.
+- **Limits:**
+  - A mission accepted longer ago than the journals reach is listed with its name, status and expiry alone, with why its details are missing, and a warning.
+  - The server does not read back through older files for a mission the game listed as failed. Its details are shown when its acceptance is in a file already read; otherwise it is listed the same way, with why.
+  - Passengers are not described.
+  - What a mission pays in materials or commodities beyond its credits is not shown.
+
+### `commander_ranks` (built)
+
+**Answers:** "What are my ranks, and how far am I to the next combat rank?"
+
+It reads the player's ranks from the game's journal files on this PC, and their names from a table bundled with the server, from EDDI. It changes nothing and calls no outside service.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - When the game last wrote the ranks, at a login.
+  - One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, CQC, federation, empire: the rank's number and English name; the percentage toward the next rank, with when it was set; the next rank's name; and whether the rank is the top of its ladder.
+  - What every state answer carries.
+- **How it keeps the ranks:** the game writes the rank of every ladder at every login, and the percentage toward each next rank just after. Between logins it writes a line only for a promotion, which raises that ladder's rank and sets its percentage to 0, with the promotion's time; the other ladders are untouched. Each list the game writes at a later login is checked against the ranks the server held, over the owner's real journals, and the names against FDevIDs.
+- **Limits:**
+  - Progress made since the last login, short of a promotion, is not known until the next login: the game writes no line for it.
+  - Mercenary and exobiologist are the on-foot ladders.
+  - The Empire's ranks are named in their male form; the game shows a female commander another name for some of them, such as Baroness for Baron, and the journal does not say which it shows.
+  - A rank whose number the table does not know is shown by its number, with a warning.
+  - Reputation with the superpowers and with factions, Powerplay and squadron ranks are not shown.
+
+### `unclaimed_vouchers` (built)
+
+**Answers:** "How much do I have in unclaimed bounties and combat bonds, and with which factions?"
+
+It estimates the player's unclaimed vouchers from the game's journal files on this PC. It changes nothing and calls no outside service. Every figure is an estimate: the game writes no list of unclaimed vouchers.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The time the estimate counts from, and why: the last death (`last_death`), or the start of the oldest journal file read, which is the oldest on the PC (`oldest_journal`) or the oldest of the look-back of 180 days (`look_back_limit`).
+  - One row for each faction with unclaimed bounties, and one for each with unclaimed combat bonds, the largest first: the faction and its estimate in credits.
+  - The estimate of each kind added up, and the two together.
+  - How many rows are left out past the limit of 50 factions of each kind, and their estimate added up.
+  - How many parts of redemptions since named no faction, with a warning.
+  - What every state answer carries.
+- **How it estimates:** the server keeps a ledger by kind and by faction. A bounty, a combat bond of a conflict zone and one of a capital ship each add their amount to their faction's entry. A redemption takes from each faction it names the amount it names, and never below zero; through a broker, the line names what was paid out after the broker's cut, so the server takes the amount before it. A death clears every entry. With no death in reach, the server reads every journal file of the look-back, so the answer is the same whatever was asked before.
+- **Limits:**
+  - It is an estimate. On the build PC, seven redemptions of ten paid more than every award the journals held for that kind: the game awards some vouchers with no line. And some redemptions name no faction for part of what they paid, which then takes from no faction's estimate. So the true figure can be higher or lower.
+  - A broker's cut is not taken off: a redemption through a broker pays less than the estimate.
+  - Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data, are not counted.
+  - Where to redeem a voucher is `find_stations`'s.
+  - The rule for a broker's redemption rests on its unit test: the one broker line on the build PC named no faction, so nothing was ever taken from an entry under it.
 
 ### The engineering planner
 

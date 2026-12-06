@@ -148,6 +148,59 @@ func (t *Tracker) Engineers(ctx context.Context) (EngineersView, error) {
 	})
 }
 
+// Ranks answers the player's pilot ranks: the game's last lists of the
+// ranks and of the progress toward the next, with every promotion since. It
+// needs a login, because the game writes both lists at every login, and
+// reads no side file. Its Meta warns of a rank the rank names table lacks.
+func (t *Tracker) Ranks(ctx context.Context) (RanksView, error) {
+	return ask(ctx, t, question[RanksView]{
+		needs: ranksNeeds,
+		take: func(r reading) RanksView {
+			ranks := r.state.Ranks()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, rankWarnings(ranks)...)
+			return RanksView{Meta: meta, Ranks: ranks}
+		},
+	})
+}
+
+// Missions answers which missions the player has: the game's last list, with
+// every line since applied, each with the details of its acceptance. It
+// needs a login, the login's mission list and the acceptance of each mission
+// the list names as open, which the walk back looks for in older files, and
+// reads no side file. A mission's status is judged by the Tracker's clock:
+// one past its expiry is expired. Its Meta warns of missions shown without
+// their details.
+func (t *Tracker) Missions(ctx context.Context) (MissionsView, error) {
+	return ask(ctx, t, question[MissionsView]{
+		needs: missionsNeeds,
+		take: func(r reading) MissionsView {
+			m := r.state.Missions(r.meta.TakenAt)
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, missionWarnings(m)...)
+			return MissionsView{Meta: meta, Missions: m}
+		},
+	})
+}
+
+// Vouchers answers how much the player holds in unclaimed bounties and
+// combat bonds, by faction: an estimate, from the awards and redemptions the
+// journals hold since the last death. It needs a login and the vouchers
+// since the last death, which with no death in reach walks back to the
+// look-back cap or the oldest file, and reads no side file. Its Meta warns of
+// redemptions that named no faction.
+func (t *Tracker) Vouchers(ctx context.Context) (VouchersView, error) {
+	return ask(ctx, t, question[VouchersView]{
+		needs: vouchersNeeds,
+		take: func(r reading) VouchersView {
+			v := r.state.Vouchers()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, voucherWarnings(v)...)
+			return VouchersView{Meta: meta, Vouchers: v}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every
@@ -342,6 +395,7 @@ func (t *Tracker) apply() {
 	if t.ended != 0 {
 		t.state.missing = t.ended
 	}
+	t.state.walkGoesOn = t.ended == 0
 }
 
 // acquire takes the lock, or gives up when ctx ends first. A call whose

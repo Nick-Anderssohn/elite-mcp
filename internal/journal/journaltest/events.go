@@ -430,18 +430,21 @@ func (s Shutdown) Line() string {
 }
 
 // Missions is the line the game writes at login with the player's mission
-// lists, written here empty.
+// lists: the last line of a login block. A list given none is written empty.
 type Missions struct {
-	At   time.Time
-	Omit []string
+	At       time.Time
+	Active   []ListedMission
+	Failed   []ListedMission
+	Complete []ListedMission
+	Omit     []string
 }
 
 // Line returns the line.
 func (m Missions) Line() string {
 	return build(m.At, "Missions", m.Omit,
-		KeyValue{"Active", []any{}},
-		KeyValue{"Failed", []any{}},
-		KeyValue{"Complete", []any{}},
+		KeyValue{"Active", listedMissions(m.Active)},
+		KeyValue{"Failed", listedMissions(m.Failed)},
+		KeyValue{"Complete", listedMissions(m.Complete)},
 	)
 }
 
@@ -472,7 +475,7 @@ func Every() map[string]func(omit ...string) string {
 		"Died":             func(omit ...string) string { return Died{Omit: omit}.Line() },
 		"Resurrect":        func(omit ...string) string { return Resurrect{Omit: omit}.Line() },
 		"Shutdown":         func(omit ...string) string { return Shutdown{Omit: omit}.Line() },
-		"Missions":         func(omit ...string) string { return Missions{Omit: omit}.Line() },
+		"Missions":         func(omit ...string) string { return everyMissions(omit).Line() },
 		"Loadout":          func(omit ...string) string { return Loadout{Omit: omit}.Line() },
 		"ShipyardSwap":     func(omit ...string) string { return ShipyardSwap{Omit: omit}.Line() },
 		"ShipyardNew":      func(omit ...string) string { return ShipyardNew{Omit: omit}.Line() },
@@ -502,8 +505,30 @@ func Every() map[string]func(omit ...string) string {
 		EveryEngineerUpdate: func(omit ...string) string {
 			return EngineerUpdate{Progress: "Unlocked", Rank: 4, RankProgress: 10, Omit: omit}.Line()
 		},
+		"Rank":      func(omit ...string) string { return Rank{Ranks: everyLadders, Omit: omit}.Line() },
+		"Progress":  func(omit ...string) string { return Progress{Percent: everyLadders, Omit: omit}.Line() },
+		"Promotion": func(omit ...string) string { return Promotion{Omit: omit}.Line() },
+
+		"MissionAccepted":   func(omit ...string) string { return everyAcceptance(omit).Line() },
+		"MissionFailed":     func(omit ...string) string { return MissionFailed{Omit: omit}.Line() },
+		"MissionAbandoned":  func(omit ...string) string { return MissionAbandoned{Omit: omit}.Line() },
+		"MissionRedirected": func(omit ...string) string { return MissionRedirected{Omit: omit}.Line() },
+		"CargoDepot":        func(omit ...string) string { return CargoDepot{Omit: omit}.Line() },
+
+		EveryBountyRewards: func(omit ...string) string { return Bounty{Rewards: everyBounty, Omit: omit}.Line() },
+		EveryBountyFaction: func(omit ...string) string { return FactionBounty{Omit: omit}.Line() },
+		"FactionKillBond":  func(omit ...string) string { return FactionKillBond{Omit: omit}.Line() },
+		"CapShipBond":      func(omit ...string) string { return CapShipBond{Omit: omit}.Line() },
+		EveryRedeemFactions: func(omit ...string) string {
+			return RedeemVoucher{Factions: everyRedemption, BrokerPercentage: 25, Omit: omit}.Line()
+		},
+		EveryRedeemOneFaction: func(omit ...string) string { return RedeemVoucher{Omit: omit}.Line() },
 	}
 }
+
+// everyLadders are the values the rank lines of Every write: one for each
+// ladder, each its own, so that a test that confuses two ladders fails.
+var everyLadders = Ladders{Combat: 1, Trade: 2, Explore: 3, Soldier: 4, Exobiologist: 5, Empire: 6, Federation: 7, CQC: 8}
 
 // formSeparator joins an event name and a form in a key of Every.
 const formSeparator = "/"

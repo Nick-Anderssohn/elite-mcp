@@ -47,7 +47,22 @@ const (
 	coriolisBlueprintsURL        = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/blueprints.json"
 	coriolisBlueprintsDevelopURL = "https://raw.githubusercontent.com/EDCD/coriolis-data/develop/modifications/blueprints.json"
 	coriolisSpecialsURL          = "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modifications/specials.json"
+	// fdevidsBaseURL is the folder of FDevIDs' files, the rank files among
+	// them.
+	fdevidsBaseURL = "https://raw.githubusercontent.com/EDCD/FDevIDs/master/"
 )
+
+// fdevidsRankFiles names, for each ladder FDevIDs has a file of rank names
+// for, the file. It has none for the mercenary and exobiologist ladders,
+// which are not compared.
+var fdevidsRankFiles = []struct{ ladder, file string }{
+	{"combat", "combatrank.csv"},
+	{"trade", "TradeRank.csv"},
+	{"exploration", "ExplorationRank.csv"},
+	{"cqc", "CQCRank.csv"},
+	{"federation", "FederationRank.csv"},
+	{"empire", "EmpireRank.csv"},
+}
 
 // The sources the manifest names for the blueprints' differences.
 const (
@@ -79,6 +94,8 @@ type crossCount struct {
 	// EDSYCompared is how many rows were compared with EDSY, for the power
 	// plants.
 	EDSYCompared int
+	// Ladders is how many ladders were compared, for the ranks.
+	Ladders int
 	// Problems are what fails the check, one on a line: a game code and
 	// what is wrong with it.
 	Problems []string
@@ -91,8 +108,11 @@ type crossCount struct {
 func (c crossCount) String() string {
 	s := fmt.Sprintf("cross-check %s: source=%s rows=%d compared=%d unknown=%d differences=%d accepted=%d",
 		c.Table, c.Source, c.Rows, c.Compared, c.Unknown, c.Differences, c.Accepted)
-	if c.Table == "power_plants" {
+	switch c.Table {
+	case "power_plants":
 		s += fmt.Sprintf(" edsy_compared=%d", c.EDSYCompared)
+	case "ranks":
+		s += fmt.Sprintf(" ladders=%d", c.Ladders)
 	}
 	return s
 }
@@ -798,6 +818,63 @@ func crossCheckEffects(specials, modules []byte, accepted []gamedata.AcceptedDif
 	return c, nil
 }
 
+// crossCheckRanks compares the rank names table with FDevIDs' rank files,
+// one for each ladder of fdevidsRankFiles, given by ladder. For every number
+// in a file, the table must hold it, and the names must agree when both are
+// compared without spaces, hyphens and capitals: FDevIDs writes
+// MostlyHarmless and Semi Professional. A difference is named by the rank's
+// key in the table, the ladder, a slash and the number. A ladder of
+// fdevidsRankFiles with no file given is a problem.
+func crossCheckRanks(files map[string][]byte, accepted []gamedata.AcceptedDifference) (crossCount, error) {
+	c := crossCount{Table: "ranks", Source: "fdevids"}
+	used := map[int]bool{}
+	for _, f := range fdevidsRankFiles {
+		src, ok := files[f.ladder]
+		if !ok {
+			c.Problems = append(c.Problems, f.ladder+": no file of FDevIDs given")
+			continue
+		}
+		r, col, err := readCSV(f.file, src, "number", "name")
+		if err != nil {
+			return c, err
+		}
+		c.Ladders++
+		for {
+			rec, err := r.Read()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return c, fmt.Errorf("%s: %w", f.file, err)
+			}
+			c.Rows++
+			n, err := strconv.Atoi(strings.TrimSpace(rec[col["number"]]))
+			if err != nil {
+				return c, fmt.Errorf("%s: number %q is not a whole number", f.file, rec[col["number"]])
+			}
+			code := fmt.Sprintf("%s/%d", f.ladder, n)
+			ours, ok := gamedata.RankName(f.ladder, n)
+			if !ok {
+				c.Unknown++
+				c.Problems = append(c.Problems, code+": not in the table")
+				continue
+			}
+			c.Compared++
+			if theirs := strings.TrimSpace(rec[col["name"]]); rankNameKey(ours) != rankNameKey(theirs) {
+				c.differ(accepted, used, c.Source, code, "name", ours, theirs)
+			}
+		}
+	}
+	c.stale(accepted, used, c.Source)
+	return c, nil
+}
+
+// rankNameKey is a rank's name as the cross-check compares it: in lower
+// case, without spaces and hyphens.
+func rankNameKey(name string) string {
+	return strings.NewReplacer(" ", "", "-", "").Replace(strings.ToLower(name))
+}
+
 // fetch downloads url into memory, read-only. A source that cannot be
 // reached stops the test: its check could not run.
 func fetch(t *testing.T, url string) []byte {
@@ -911,6 +988,20 @@ func TestCrossCheck(t *testing.T) {
 		report(t, c)
 		if c.Rows == 0 || c.Compared == 0 {
 			t.Error("nothing was compared")
+		}
+	})
+	t.Run("ranks", func(t *testing.T) {
+		files := map[string][]byte{}
+		for _, f := range fdevidsRankFiles {
+			files[f.ladder] = fetch(t, fdevidsBaseURL+f.file)
+		}
+		c, err := crossCheckRanks(files, gamedata.AcceptedDifferences("ranks"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		report(t, c)
+		if c.Ladders != len(fdevidsRankFiles) || c.Compared == 0 {
+			t.Errorf("compared %d ranks of %d ladders, want every ladder FDevIDs has", c.Compared, c.Ladders)
 		}
 	})
 }

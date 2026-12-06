@@ -172,6 +172,9 @@ var warningKinds = []namedKind{
 	{"engineer_unsure", commander.WarnEngineerUnsure},
 	{"offer_unsure", commander.WarnOfferUnsure},
 	{"blueprint_not_in_table", commander.WarnBlueprintNotInTable},
+	{"rank_not_in_table", commander.WarnRankNotInTable},
+	{"mission_without_details", commander.WarnMissionWithoutDetails},
+	{"redemptions_naming_no_faction", commander.WarnRedemptionsNamingNoFaction},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -275,6 +278,24 @@ func TestWarningWording(t *testing.T) {
 				"1 module has a blueprint the server's blueprints table does not know, so it is shown by the journal's name alone, with no blueprint_name."},
 			{commander.Warning{Kind: commander.WarnBlueprintNotInTable, Count: 2},
 				"2 modules have a blueprint the server's blueprints table does not know, so they are shown by the journal's name alone, with no blueprint_name."},
+		},
+		"rank_not_in_table": {
+			{commander.Warning{Kind: commander.WarnRankNotInTable, Count: 1},
+				"1 rank number is not in the rank names table, so it has no name."},
+			{commander.Warning{Kind: commander.WarnRankNotInTable, Count: 2},
+				"2 rank numbers are not in the rank names table, so they have no name."},
+		},
+		"mission_without_details": {
+			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 1},
+				"1 mission is shown with name, status and expiry alone: its acceptance is in no journal read."},
+			{commander.Warning{Kind: commander.WarnMissionWithoutDetails, Count: 2},
+				"2 missions are shown with name, status and expiry alone: their acceptance is in no journal read."},
+		},
+		"redemptions_naming_no_faction": {
+			{commander.Warning{Kind: commander.WarnRedemptionsNamingNoFaction, Count: 1},
+				"1 redemption part named no faction: the estimates may still hold vouchers it paid."},
+			{commander.Warning{Kind: commander.WarnRedemptionsNamingNoFaction, Count: 4},
+				"4 redemption parts named no faction: the estimates may still hold vouchers they paid."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

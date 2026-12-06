@@ -133,6 +133,18 @@ func warningText(w commander.Warning) string {
 	case commander.WarnBlueprintNotInTable:
 		return fmt.Sprintf("%s a blueprint the server's blueprints table does not know, so %s shown by the journal's name alone, with no blueprint_name.",
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"))
+	case commander.WarnRankNotInTable:
+		return fmt.Sprintf("%s not in the rank names table, so %s no name.",
+			plural(w.Count, "rank number is", "rank numbers are"), isAre(w.Count, "it has", "they have"))
+	case commander.WarnMissionWithoutDetails:
+		return fmt.Sprintf("%s shown with name, status and expiry alone: %s acceptance is in no journal read.",
+			plural(w.Count, "mission is", "missions are"), isAre(w.Count, "its", "their"))
+	case commander.WarnRedemptionsNamingNoFaction:
+		// The words of the three kinds of this cycle are short: the largest
+		// engineering_plan answer, which carries every kind, is near the
+		// budget.
+		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
+			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
@@ -194,6 +206,9 @@ type part struct {
 	// notWritten is why, when the game has not written it yet; "" means
 	// the reason every part shares.
 	notWritten string
+	// notLookedFor is why, when older journal files were not searched for
+	// it; "" means the reason every part shares.
+	notLookedFor string
 }
 
 // missing words a part that is not known, for the reason k.
@@ -216,6 +231,11 @@ func (p part) missing(k commander.Known) notKnown {
 		n.Why = "A module changed after the game last wrote this ship's loadout, and the line of that change does not say it."
 	case commander.NotInTable:
 		n.Why = "The game does not state it, and the server's tables have no figure for this module's code."
+	case commander.NotLookedFor:
+		n.Why = "It is not in the journal files read, and older files were not searched for it."
+		if p.notLookedFor != "" {
+			n.Why = p.notLookedFor
+		}
 	default:
 		n.Why = "It was not found in the journal files."
 	}

@@ -17,6 +17,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"math"
 	"strings"
 	"time"
 )
@@ -34,6 +35,8 @@ const (
 	engineerRows = "engineers"
 	planRows     = "entries"
 	tradeRows    = "options"
+	missionRows  = "missions"
+	rankRows     = "ranks"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -52,14 +55,19 @@ var rowsKeys = map[string]string{
 	"engineers":              engineerRows,
 	"engineering_plan":       planRows,
 	"material_trade":         tradeRows,
+	"missions":               missionRows,
+	"commander_ranks":        rankRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
-// figure, not a list. Rows returns nil for each of them. A tool is in this
-// set or in rowsKeys, never in both.
+// figure, or figures and lists of which none is the answer's rows, as
+// unclaimed_vouchers' two lists of bounties and combat bonds beside their
+// sums. Rows returns nil for each of them. A tool is in this set or in
+// rowsKeys, never in both.
 var rowlessTools = map[string]bool{
-	"system_distance":  true,
-	"commander_status": true,
+	"system_distance":    true,
+	"commander_status":   true,
+	"unclaimed_vouchers": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -982,6 +990,102 @@ func All() []Scenario {
 				tradeOptionsAreSound,
 			),
 		},
+		{
+			ID:       "MI1",
+			Question: "Which missions do I have, where do they send me, and which expires first?",
+			Tool:     "missions",
+			Args:     map[string]any{},
+			Journals: missionsFolder,
+			WantRows: true,
+			// E's time ran out an hour ago, though the game has not called it
+			// failed, so it is first. A's details are in the older file, which
+			// the walk back reads; Z's are in no file. C was redirected to
+			// where it was taken, so it is ready to hand in.
+			Check: all(
+				rowFieldsAre(missionRows, "name", missionE, missionB, missionZ, missionA, missionC),
+				someRowOf(missionRows, fieldIs("name", missionE), fieldIs("status", "expired")),
+				someRowOf(missionRows,
+					fieldIs("name", missionB), fieldIs("status", "active"), fieldIs("destination_system", missionBSystem),
+				),
+				someRowOf(missionRows, fieldIs("name", missionZ), fieldIs("details_known", false), fieldAbsent("destination_system")),
+				someRowOf(missionRows,
+					fieldIs("name", missionA), fieldIs("destination_system", "Barnard's Star"),
+					fieldIs("destination_station", "Miller Depot"), fieldIs("origin_station", "Abraham Lincoln"),
+				),
+				someRowOf(missionRows,
+					fieldIs("name", missionC), fieldIs("status", "ready_to_hand_in"), fieldIs("destination_station", "Abraham Lincoln"),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(missionRows, "missions", isList),
+				rowsFieldIsOneOf(missionRows, "status", missionStatuses...),
+				totalCoversRows(missionRows, "missions"),
+			),
+		},
+		{
+			ID:       "RK1",
+			Question: "What are my ranks, and how far am I to the next combat rank?",
+			Tool:     "commander_ranks",
+			Args:     map[string]any{},
+			Journals: ranksFolder,
+			WantRows: true,
+			// The login's lists give combat 3 at 41 percent; the promotion
+			// since raises trade from 5 to 6, at 0 percent, which the lists
+			// alone would not show.
+			Check: all(
+				rowFieldsAre(rankRows, "ladder", rankLadders...),
+				someRowOf(rankRows,
+					fieldIs("ladder", "combat"), fieldIs("rank", 3.0), fieldIs("name", "Competent"),
+					fieldIs("next_name", "Expert"), fieldIs("progress_percent", 41.0),
+				),
+				someRowOf(rankRows,
+					fieldIs("ladder", "trade"), fieldIs("rank", 6.0), fieldIs("name", "Entrepreneur"),
+					fieldIs("progress_percent", 0.0),
+				),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				rowCountUnlessListed(rankRows, "ranks", len(rankLadders)),
+				rowNumberWithin(rankRows, "rank", 0, math.MaxInt32),
+				rowNumberWithin(rankRows, "progress_percent", 0, 100),
+			),
+		},
+		{
+			ID:       "UV1",
+			Question: "How much do I have in unclaimed bounties and combat bonds, and with which factions?",
+			Tool:     "unclaimed_vouchers",
+			Args:     map[string]any{},
+			Journals: vouchersFolder,
+			// The bounty's 10,000 from Mother Gaia was redeemed, so only Sol
+			// Workers' Party's 5,000 is left of it; the combat bond was not.
+			// The folder holds no death, so the estimate counts from its one
+			// file, the oldest.
+			Check: all(
+				rowFieldsAre(bountyRows, "faction", voucherWorkers),
+				someRowOf(bountyRows, fieldIs("faction", voucherWorkers), fieldIs("estimated_cr", 5000.0)),
+				rowFieldsAre(bondRows, "faction", voucherConstitution),
+				someRowOf(bondRows, fieldIs("faction", voucherConstitution), fieldIs("estimated_cr", 20000.0)),
+				resultIs("estimated_bounties_cr", 5000.0),
+				resultIs("estimated_combat_bonds_cr", 20000.0),
+				resultIs("estimated_total_cr", 25000.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(bountyRows),
+				isAListOfRows(bondRows),
+				rowsAboveZero(bountyRows, "estimated_cr"),
+				rowsAboveZero(bondRows, "estimated_cr"),
+				knownOrListed("counts_from_reason", "vouchers", isOneOf(countsFromReasons...)),
+				knownOrListed("estimated_total_cr", "vouchers", numberNotBelowZero),
+				voucherSumsAreSound,
+			),
+		},
 	}
 }
 
@@ -1059,6 +1163,44 @@ const (
 	tradeGradeUp    = "hyperspacetrajectories"
 	tradeOtherGroup = "adaptiveencryptors"
 )
+
+// The stored journal folder of MI1, and its missions as an answer names
+// them: each by the title the game gave it, and Z, which the folder holds
+// no acceptance of, by the code its login's list gives.
+const (
+	missionsFolder = "missions"
+	missionA       = "Deliver 20 units of Gold"
+	missionB       = "Kill 12 pirates in Alpha Centauri"
+	missionC       = "Courier data to Wolf 359"
+	missionE       = "Courier data to Barnard's Star"
+	missionZ       = "Mission_Collect"
+	missionBSystem = "Alpha Centauri"
+)
+
+// missionStatuses are the statuses a row of an answer of missions can have.
+var missionStatuses = []any{"active", "ready_to_hand_in", "failed", "expired"}
+
+// The stored journal folder of RK1.
+const ranksFolder = "ranks"
+
+// The stored journal folder of UV1, its two lists of rows, and the factions
+// it awards vouchers of, well-known public ones.
+const (
+	vouchersFolder      = "vouchers"
+	bountyRows          = "bounties"
+	bondRows            = "combat_bonds"
+	voucherGaia         = "Mother Gaia"
+	voucherWorkers      = "Sol Workers' Party"
+	voucherConstitution = "Sol Constitution Party"
+)
+
+// countsFromReasons are the reasons an answer of unclaimed_vouchers can give
+// for the time its estimate counts from.
+var countsFromReasons = []any{"last_death", "oldest_journal", "look_back_limit"}
+
+// rankLadders are the ladders of an answer of commander_ranks, in its
+// order.
+var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiologist", "cqc", "federation", "empire"}
 
 // tradeLeftOut are the symbols of the folder's two materials no option may
 // pay with: the grade 1 of the target's group, too few to pay for one unit,

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -189,7 +190,25 @@ func TestDecodeTable(t *testing.T) {
 		{"Died", "", journaltest.Died{At: at}.Line(), commander.Died{Stamp: stamp}},
 		{"Resurrect", "", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
 		{"Shutdown", "", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
-		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp}},
+		// The Missions line ends a login and lists the player's missions.
+		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
+			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
+		})}},
+		{"Missions_lists", "Missions", journaltest.Missions{At: at,
+			Active: []journaltest.ListedMission{
+				{MissionID: 11, Name: "Mission_Delivery_name", Expires: 86400},
+				{MissionID: 12, Name: "Mission_Massacre", Expires: 3600, Omit: []string{"PassengerMission"}},
+			},
+			Failed:   []journaltest.ListedMission{{MissionID: 13, Omit: []string{"Name", "Expires"}}},
+			Complete: []journaltest.ListedMission{{MissionID: 14, Name: "Mission_Courier"}},
+		}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
+			Active: []commander.ListedMission{
+				{ID: 11, Name: str("Mission_Delivery_name"), SecondsLeft: commander.Some[int64](86400)},
+				{ID: 12, Name: str("Mission_Massacre"), SecondsLeft: commander.Some[int64](3600)},
+			},
+			Failed:   []commander.ListedMission{{ID: 13}},
+			Complete: []commander.ListedMission{{ID: 14, Name: str("Mission_Courier"), SecondsLeft: commander.Some[int64](0)}},
+		})}},
 		{"Loadout", "", journaltest.Loadout{At: at, ShipID: 7}.Line(), figures(commander.ShipSeen{
 			Stamp:     stamp,
 			TypeCode:  journaltest.DefaultShipCode,
@@ -396,6 +415,83 @@ func TestDecodeTable(t *testing.T) {
 		{"EngineerProgress_rank_with_percentage", engineerProgress, journaltest.EngineerUpdate{At: at, Rank: 4, RankProgress: 15}.Line(),
 			commander.EngineerUpdated{Stamp: stamp, EngineerReport: commander.EngineerReport{
 				ID: journaltest.DefaultEngineerID, Name: str(journaltest.DefaultEngineer), Rank: commander.Some(4), RankProgress: commander.Some(15)}}},
+		// The rank lines: a value for each of the eight ladders, each under
+		// its own key, and a promotion on one.
+		{"Rank", "", journaltest.Rank{At: at, Ranks: journaltest.Ladders{
+			Combat: 3, Trade: 5, Explore: 4, Soldier: 1, Exobiologist: 2, Empire: 7, Federation: 9, CQC: 0,
+		}}.Line(), commander.RanksListed{Stamp: stamp, Ranks: map[commander.Ladder]int{
+			commander.LadderCombat: 3, commander.LadderTrade: 5, commander.LadderExploration: 4, commander.LadderMercenary: 1,
+			commander.LadderExobiologist: 2, commander.LadderEmpire: 7, commander.LadderFederation: 9, commander.LadderCQC: 0,
+		}}},
+		{"Progress", "", journaltest.Progress{At: at, Percent: journaltest.Ladders{
+			Combat: 41, Trade: 88, Explore: 10, Soldier: 100, Exobiologist: 5, Empire: 6, Federation: 7, CQC: 0,
+		}}.Line(), commander.RankProgressListed{Stamp: stamp, Percent: map[commander.Ladder]int{
+			commander.LadderCombat: 41, commander.LadderTrade: 88, commander.LadderExploration: 10, commander.LadderMercenary: 100,
+			commander.LadderExobiologist: 5, commander.LadderEmpire: 6, commander.LadderFederation: 7, commander.LadderCQC: 0,
+		}}},
+		{"Promotion", "", journaltest.Promotion{At: at, Ladder: "Trade", Rank: 6}.Line(),
+			commander.Promoted{Stamp: stamp, Ranks: map[commander.Ladder]int{commander.LadderTrade: 6}}},
+		// The mission lines: an acceptance, with its details, and the lines
+		// that end, redirect or move the cargo of a mission, by its id.
+		{"MissionAccepted", "", journaltest.MissionAccepted{At: at, MissionID: 21, Expiry: at.Add(36 * time.Hour), Wing: true,
+			DestinationSettlement: "Made Up Settlement", TargetType: "$MissionUtil_FactionTag_Pirate;", TargetTypeLocalised: "Pirates",
+			TargetFaction: "Made Up Pirates", KillCount: 12, Reward: 75000,
+		}.Line(), commander.MissionAccepted{
+			Stamp:                 stamp,
+			ID:                    21,
+			Name:                  str(journaltest.DefaultMissionName),
+			Title:                 str(journaltest.DefaultMissionTitle),
+			Faction:               str(journaltest.DefaultMissionFaction),
+			DestinationSystem:     str(journaltest.DefaultMissionSystem),
+			DestinationStation:    str(journaltest.DefaultMissionStation),
+			DestinationSettlement: str("Made Up Settlement"),
+			Expiry:                commander.Some(at.Add(36 * time.Hour)),
+			Reward:                commander.Some[int64](75000),
+			Commodity:             str(journaltest.DefaultMissionCommodity),
+			CommodityName:         str(journaltest.DefaultMissionGoods),
+			Count:                 commander.Some(journaltest.DefaultMissionCount),
+			KillCount:             commander.Some(12),
+			TargetType:            str("$MissionUtil_FactionTag_Pirate;"),
+			TargetTypeName:        str("Pirates"),
+			TargetFaction:         str("Made Up Pirates"),
+			Wing:                  yes,
+		}},
+		{"MissionCompleted_ends_the_mission", "MissionCompleted", journaltest.MissionCompleted{At: at, MissionID: 22, Omit: []string{"MaterialsReward"}}.Line(),
+			commander.MissionEnded{Stamp: stamp, ID: 22, How: commander.MissionWasCompleted}},
+		{"MissionFailed", "", journaltest.MissionFailed{At: at, MissionID: 23}.Line(),
+			commander.MissionEnded{Stamp: stamp, ID: 23, How: commander.MissionWasFailed}},
+		{"MissionAbandoned", "", journaltest.MissionAbandoned{At: at, MissionID: 24}.Line(),
+			commander.MissionEnded{Stamp: stamp, ID: 24, How: commander.MissionWasAbandoned}},
+		{"MissionRedirected", "", journaltest.MissionRedirected{At: at, MissionID: 25}.Line(), commander.MissionRedirected{
+			Stamp: stamp, ID: 25, NewSystem: str(journaltest.DefaultSystem), NewStation: str(journaltest.DefaultStation),
+		}},
+		{"CargoDepot", "", journaltest.CargoDepot{At: at, MissionID: 26, ItemsCollected: 10, ItemsDelivered: 5, TotalItemsToDeliver: 20}.Line(),
+			commander.MissionCargoMoved{Stamp: stamp, ID: 26, Collected: commander.Some(10), Delivered: commander.Some(5), Total: commander.Some(20)}},
+		// The voucher lines: the bounty in its two shapes, the two combat
+		// bonds, and the redemption in its two shapes and through a broker.
+		{"Bounty_rewards_list", "Bounty", journaltest.Bounty{At: at, Rewards: []journaltest.BountyReward{
+			{Faction: "Mother Gaia", Reward: 10000}, {Faction: "Sol Workers' Party", Reward: 5000}, {Reward: 250},
+		}}.Line(), commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherBounty, Awards: []commander.FactionAmount{
+			{Faction: "Mother Gaia", Amount: 10000}, {Faction: "Sol Workers' Party", Amount: 5000}, {Amount: 250},
+		}}},
+		{"Bounty_single_faction", "Bounty", journaltest.FactionBounty{At: at, Faction: "Sol Workers' Party", Reward: 1500}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherBounty, Awards: []commander.FactionAmount{{Faction: "Sol Workers' Party", Amount: 1500}}}},
+		{"FactionKillBond", "", journaltest.FactionKillBond{At: at, AwardingFaction: "Sol Constitution Party", Reward: 20000}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherCombatBond, Awards: []commander.FactionAmount{{Faction: "Sol Constitution Party", Amount: 20000}}}},
+		{"CapShipBond", "", journaltest.CapShipBond{At: at, AwardingFaction: "Mother Gaia", Reward: 2000000}.Line(),
+			commander.VoucherAwarded{Stamp: stamp, Kind: commander.VoucherCombatBond, Awards: []commander.FactionAmount{{Faction: "Mother Gaia", Amount: 2000000}}}},
+		{"RedeemVoucher_factions_list", "RedeemVoucher", journaltest.RedeemVoucher{At: at, Factions: []journaltest.RedeemedFaction{
+			{Faction: "Mother Gaia", Amount: 10000}, {Faction: "", Amount: 400},
+		}}.Line(), commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherBounty, Amount: 10400, Parts: []commander.FactionAmount{
+			{Faction: "Mother Gaia", Amount: 10000}, {Amount: 400},
+		}}},
+		{"RedeemVoucher_single_faction", "RedeemVoucher", journaltest.RedeemVoucher{At: at, Faction: "Sol Constitution Party", Amount: 20000}.Line(),
+			commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherCombatBond, Amount: 20000,
+				Parts: []commander.FactionAmount{{Faction: "Sol Constitution Party", Amount: 20000}}}},
+		{"RedeemVoucher_through_a_broker", "RedeemVoucher", journaltest.RedeemVoucher{At: at, BrokerPercentage: 25, Factions: []journaltest.RedeemedFaction{
+			{Faction: "Mother Gaia", Amount: 7500},
+		}}.Line(), commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherBounty, Amount: 7500, BrokerPercent: commander.Some(25.0),
+			Parts: []commander.FactionAmount{{Faction: "Mother Gaia", Amount: 7500}}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -466,7 +562,8 @@ func TestDecodeTable(t *testing.T) {
 			[]commander.Event{changed(amt("nickel", -5))}},
 		{"MissionCompleted_materials", "MissionCompleted", journaltest.MissionCompleted{At: at,
 			MaterialsReward: []journaltest.Material{m("dataminedwake", 3), m("iron", 2)},
-		}.Line(), []commander.Event{changed(amt("dataminedwake", 3), amt("iron", 2))}},
+		}.Line(), []commander.Event{changed(amt("dataminedwake", 3), amt("iron", 2)),
+			commander.MissionEnded{Stamp: stamp, ID: journaltest.DefaultMissionID, How: commander.MissionWasCompleted}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -519,7 +616,7 @@ func TestCategoryOnALineIsNeverRead(t *testing.T) {
 				{journaltest.MissionCompleted{MaterialsReward: reward}.Line(), []commander.MaterialAmount{{Name: "scrambledemissiondata", Count: 3}}},
 				{journaltest.TechnologyBroker{Materials: broker}.Line(), []commander.MaterialAmount{{Name: "shieldsoakanalysis", Count: -2}}},
 			} {
-				got := decodeOne(t, tc.line).(commander.MaterialsChanged)
+				got := materialsOf(t, tc.line)
 				if !reflect.DeepEqual(got.Changes, tc.want) {
 					t.Errorf("%s: %+v, want %+v", tc.line, got.Changes, tc.want)
 				}
@@ -635,6 +732,25 @@ var requiredKeys = map[string][]string{
 	// for a single engineer, and has no id.
 	journaltest.EveryEngineerList:   {"Engineers"},
 	journaltest.EveryEngineerUpdate: {"EngineerID"},
+
+	// A mission line is about the mission of its id. A MissionCompleted
+	// without one still gives its materials, and the Missions line, which
+	// ends a login, requires nothing but its time.
+	"MissionAccepted":   {"MissionID"},
+	"MissionFailed":     {"MissionID"},
+	"MissionAbandoned":  {"MissionID"},
+	"MissionRedirected": {"MissionID"},
+	"CargoDepot":        {"MissionID"},
+
+	// A voucher line is about its amount. A bounty with its Rewards list is
+	// dropped without it, since the line then has no Reward of its other
+	// shape either; a redemption needs its kind and total.
+	journaltest.EveryBountyRewards:    {"Rewards"},
+	journaltest.EveryBountyFaction:    {"Reward"},
+	"FactionKillBond":                 {"Reward"},
+	"CapShipBond":                     {"Reward"},
+	journaltest.EveryRedeemFactions:   {"Type", "Amount"},
+	journaltest.EveryRedeemOneFaction: {"Type", "Amount"},
 }
 
 // isRequired reports whether a line of the kind event, a key of
@@ -977,9 +1093,10 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 			continue
 		}
 		// One event for each line, but a roll, which also spends its
-		// ingredients.
+		// ingredients, and a completed mission, which also rewards
+		// materials.
 		want := 1
-		if event == "EngineerCraft" {
+		if event == "EngineerCraft" || event == "MissionCompleted" {
 			want = 2
 		}
 		events, known, ok := decodeLine([]byte(line))
@@ -1081,6 +1198,61 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":{ "EngineerID":300100 } }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "Engineers":null, "EngineerID":300100, "Rank":2 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerProgress", "EngineerID":-300100, "Progress":7 }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Rank{Omit: []string{"Combat", "Trade", "Explore", "Soldier", "Exobiologist", "Empire", "Federation", "CQC"}}.Line(),
+		journaltest.Progress{Percent: journaltest.Ladders{Combat: 100, Trade: -1}}.Line(),
+		journaltest.Promotion{Ladder: "Soldier", Rank: 13}.Line(),
+		journaltest.Promotion{Ladder: "Powerplay", Rank: 2}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Rank", "Combat":"3", "Trade":5.5 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Progress", "Combat":41.5, "CQC":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Promotion", "Combat":[ 4 ], "Empire":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Promotion" }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Missions{Active: []journaltest.ListedMission{{MissionID: math.MaxUint64, Expires: -1}}}.Line(),
+		journaltest.Missions{Failed: []journaltest.ListedMission{{Omit: []string{"MissionID"}}}}.Line(),
+		journaltest.Missions{Omit: []string{"Complete"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Missions", "Active":[ null ], "Failed":{}, "Complete":"none" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Missions", "Active":[ { "MissionID":-1, "Expires":1.5 } ], "Failed":[], "Complete":[] }`,
+		journaltest.MissionAccepted{MissionID: math.MaxUint64, Target: "Made Up Target", KillCount: 5}.Line(),
+		journaltest.MissionAccepted{Omit: []string{"Expiry", "Reward", "Commodity", "Count"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MissionAccepted", "MissionID":1, "Expiry":"soon", "Reward":"lots" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MissionAccepted", "MissionID":1.5, "Wing":"yes" }`,
+		journaltest.MissionCompleted{Omit: []string{"MissionID", "MaterialsReward"}}.Line(),
+		journaltest.MissionCompleted{MissionID: math.MaxUint64, MaterialsReward: []journaltest.Material{}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MissionCompleted", "MissionID":"7" }`,
+		journaltest.MissionFailed{MissionID: math.MaxUint64}.Line(),
+		journaltest.MissionAbandoned{Omit: []string{"MissionID"}}.Line(),
+		journaltest.MissionRedirected{Omit: []string{"NewDestinationStation", "NewDestinationSystem"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MissionRedirected", "MissionID":1, "NewDestinationSystem":[] }`,
+		journaltest.CargoDepot{ItemsCollected: -1, ItemsDelivered: 1000}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CargoDepot", "MissionID":1, "ItemsCollected":2.5 }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Bounty{Rewards: []journaltest.BountyReward{}}.Line(),
+		journaltest.Bounty{Rewards: []journaltest.BountyReward{{Faction: "Made Up", Reward: -1}, {Omit: []string{"Reward"}}}}.Line(),
+		journaltest.Bounty{Omit: []string{"Rewards"}}.Line(),
+		journaltest.FactionBounty{Reward: math.MaxInt64, Omit: []string{"Faction"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Rewards":[ null, { "Faction":7, "Reward":"10" } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Rewards":{ "Faction":"Made Up" }, "Reward":5 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Bounty", "Faction":null, "Reward":1.5 }`,
+		journaltest.FactionKillBond{Reward: -20000, Omit: []string{"AwardingFaction"}}.Line(),
+		journaltest.CapShipBond{Omit: []string{"Reward"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CapShipBond", "Reward":"lots", "AwardingFaction":[] }`,
+		journaltest.RedeemVoucher{Factions: []journaltest.RedeemedFaction{}, BrokerPercentage: 100}.Line(),
+		journaltest.RedeemVoucher{Type: "codex", Amount: 1, Omit: []string{"Faction"}}.Line(),
+		journaltest.RedeemVoucher{Factions: []journaltest.RedeemedFaction{{Faction: "Made Up", Omit: []string{"Amount"}}}}.Line(),
+		journaltest.RedeemVoucher{BrokerPercentage: -25}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"bounty", "Amount":5, "Factions":[ null ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":3, "Amount":5, "BrokerPercentage":"25" }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"RedeemVoucher", "Type":"CombatBond", "Amount":5, "Faction":{}, "Factions":"none" }`,
 	} {
 		f.Add(seed)
 	}

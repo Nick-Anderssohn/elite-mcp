@@ -1,0 +1,141 @@
+{
+  "name": "commander_ranks",
+  "description": "Reports the player's pilot ranks in Elite Dangerous: for each of the eight ladders, combat, trade, exploration, mercenary, exobiologist, cqc, federation and empire, the rank's number and name, how far the player is toward the next rank in percent, and the next rank's name. It reads the game's own journal files on this PC, and the names from a table bundled with the server; it changes nothing and calls no outside service. The ranks and the progress toward the next are those of the last login, with every promotion since applied: a promotion sets its ladder's progress_percent to 0, with the promotion's time in progress_as_of. Progress made since the last login, short of a promotion, is not known until the next login, because the game writes no line for it. mercenary and exobiologist are the on-foot ladders; federation and empire are the navies of the superpowers. The Empire's ranks are named in their male form, where the game shows a female commander another name for some of them, such as Baroness for Baron. At the top of a ladder at_top is true and there is no next_name. Reputation with the superpowers and with factions, and Powerplay, are not shown. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "ranks": {
+        "description": "One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, cqc, federation, empire. Empty when the ranks are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at_top": {
+              "description": "True when the rank is the highest of its ladder. Absent when the rank is not known.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "ladder": {
+              "description": "The ladder: combat, trade, exploration, mercenary, exobiologist, cqc, federation or empire.",
+              "type": "string"
+            },
+            "name": {
+              "description": "The rank's English name, such as Competent. Absent when the server's table does not know the number.",
+              "type": "string"
+            },
+            "next_name": {
+              "description": "The English name of the next rank. Absent at the top of the ladder.",
+              "type": "string"
+            },
+            "progress_as_of": {
+              "description": "When progress_percent was set: the last login, or the promotion since, in UTC, RFC 3339.",
+              "type": "string"
+            },
+            "progress_percent": {
+              "description": "How far the player is toward the next rank, 0 to 100, as the game wrote it at the last login, or 0 after a promotion since.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "rank": {
+              "description": "The rank's number, as the game writes it, from 0.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "ladder"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "ranks_as_of": {
+        "description": "When the game last wrote the ranks, at a login, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "ranks",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

@@ -114,6 +114,47 @@ func liveTradeAnswer() map[string]any {
 	return a
 }
 
+// liveMissionsAnswer is an answer of missions as a real folder could give
+// it: two missions, one with its details and one without.
+func liveMissionsAnswer() map[string]any {
+	a := liveAnswer()
+	a["missions"] = []any{
+		map[string]any{"name": "Deliver 20 units of Gold", "status": "active", "faction": "Mother Gaia",
+			"expires_at": "2026-12-04T09:00:00Z", "destination_system": "Barnard's Star", "details_known": true},
+		map[string]any{"name": "Mission_Collect", "status": "expired", "expires_at": "2026-12-02T08:00:00Z",
+			"details_known": false, "details_missing_because": "It is in no journal file on this PC."},
+	}
+	a["total"], a["list_as_of"] = 2.0, "2026-12-02T09:00:15Z"
+	return a
+}
+
+// liveVouchersAnswer is an answer of unclaimed_vouchers as a real folder
+// could give it: a faction of each kind, and their sums.
+func liveVouchersAnswer() map[string]any {
+	a := liveAnswer()
+	a["bounties"] = []any{
+		map[string]any{"faction": "Mother Gaia", "estimated_cr": 12000.0},
+		map[string]any{"faction": "Sol Workers' Party", "estimated_cr": 5000.0},
+	}
+	a["combat_bonds"] = []any{map[string]any{"faction": "Sol Constitution Party", "estimated_cr": 20000.0}}
+	a["estimated_bounties_cr"], a["estimated_combat_bonds_cr"], a["estimated_total_cr"] = 17000.0, 20000.0, 37000.0
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	return a
+}
+
+// liveRanksAnswer is an answer of commander_ranks as a real folder could
+// give it: the eight ladders, every part known.
+func liveRanksAnswer() map[string]any {
+	a := liveAnswer()
+	var rows []any
+	for _, l := range []string{"combat", "trade", "exploration", "mercenary", "exobiologist", "cqc", "federation", "empire"} {
+		rows = append(rows, map[string]any{"ladder": l, "rank": 3.0, "name": "Competent", "next_name": "Expert", "at_top": false,
+			"progress_percent": 41.0, "progress_as_of": "2026-12-02T09:00:06Z"})
+	}
+	a["ranks"], a["ranks_as_of"] = rows, "2026-12-02T09:00:06Z"
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -144,6 +185,16 @@ func TestLiveChecks(t *testing.T) {
 	tradeOption := func(change map[string]any) []any {
 		return []any{row(liveTradeAnswer()["options"].([]any)[0].(map[string]any), change)}
 	}
+	missionRow := func(change map[string]any) []any {
+		rows := append([]any(nil), liveMissionsAnswer()["missions"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return rows
+	}
+	rankRow := func(change map[string]any) []any {
+		rows := append([]any(nil), liveRanksAnswer()["ranks"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return rows
+	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
 		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
@@ -154,6 +205,59 @@ func TestLiveChecks(t *testing.T) {
 		change map[string]any // nil removes a key
 		field  string         // the field a finding must name; "" for none
 	}{
+		{"MI1", "right", nil, ""},
+		{"MI1", "no_missions", map[string]any{"missions": []any{}, "total": 0.0}, ""},
+		{"MI1", "more_than_listed", map[string]any{"total": 31.0, "left_out": 29.0}, ""},
+		{"MI1", "missions_not_known", map[string]any{"missions": []any{}, "total": nil, "list_as_of": nil, "not_known": notKnown("missions")}, ""},
+		{"MI1", "every_status", map[string]any{"missions": []any{
+			map[string]any{"status": "active"}, map[string]any{"status": "ready_to_hand_in"},
+			map[string]any{"status": "failed"}, map[string]any{"status": "expired"},
+		}, "total": 4.0}, ""},
+		{"MI1", "missions_left_out", map[string]any{"missions": nil}, "missions"},
+		{"MI1", "missions_not_a_list", map[string]any{"missions": "Deliver 20 units of Gold"}, "missions"},
+		{"MI1", "status_not_in_the_list", map[string]any{"missions": missionRow(map[string]any{"status": "complete"})}, "missions[].status"},
+		{"MI1", "status_left_out", map[string]any{"missions": missionRow(map[string]any{"status": nil})}, "missions[].status"},
+		{"MI1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
+		{"MI1", "total_as_text", map[string]any{"total": "2"}, "total"},
+		{"MI1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"MI1", "total_left_out_with_rows_and_not_known", map[string]any{"total": nil, "not_known": notKnown("missions")}, "total"},
+
+		{"UV1", "right", nil, ""},
+		{"UV1", "nothing_unclaimed", map[string]any{"bounties": []any{}, "combat_bonds": []any{},
+			"estimated_bounties_cr": 0.0, "estimated_combat_bonds_cr": 0.0, "estimated_total_cr": 0.0}, ""},
+		{"UV1", "from_a_death", map[string]any{"counts_from_reason": "last_death"}, ""},
+		{"UV1", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"UV1", "with_rows_left_out", map[string]any{"rows_left_out": 2.0, "left_out_cr": 300.0, "estimated_total_cr": 37300.0,
+			"estimated_bounties_cr": 17300.0}, ""},
+		{"UV1", "vouchers_not_known", map[string]any{"bounties": []any{}, "combat_bonds": []any{}, "estimated_bounties_cr": nil,
+			"estimated_combat_bonds_cr": nil, "estimated_total_cr": nil, "counts_from": nil, "counts_from_reason": nil, "not_known": notKnown("vouchers")}, ""},
+		{"UV1", "total_not_the_sum", map[string]any{"estimated_total_cr": 37001.0}, "estimated_total_cr"},
+		{"UV1", "total_as_text", map[string]any{"estimated_total_cr": "37000"}, "estimated_total_cr"},
+		{"UV1", "a_sum_left_out", map[string]any{"estimated_combat_bonds_cr": nil}, "estimated_total_cr"},
+		{"UV1", "total_left_out", map[string]any{"estimated_total_cr": nil}, "estimated_total_cr"},
+		{"UV1", "a_bounty_at_zero", map[string]any{"bounties": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": 0.0}}}, "bounties[].estimated_cr"},
+		{"UV1", "a_bond_below_zero", map[string]any{"combat_bonds": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": -5.0}}}, "combat_bonds[].estimated_cr"},
+		{"UV1", "an_estimate_as_text", map[string]any{"bounties": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": "12000"}}}, "bounties[].estimated_cr"},
+		{"UV1", "an_estimate_left_out", map[string]any{"combat_bonds": []any{map[string]any{"faction": "Mother Gaia"}}}, "combat_bonds[].estimated_cr"},
+		{"UV1", "bounties_left_out", map[string]any{"bounties": nil}, "bounties"},
+		{"UV1", "bonds_not_a_list", map[string]any{"combat_bonds": "Mother Gaia"}, "combat_bonds"},
+		{"UV1", "reason_not_in_the_list", map[string]any{"counts_from_reason": "first_login"}, "counts_from_reason"},
+		{"UV1", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
+
+		{"RK1", "right", nil, ""},
+		{"RK1", "ranks_not_known", map[string]any{"ranks": []any{}, "ranks_as_of": nil, "not_known": notKnown("ranks")}, ""},
+		{"RK1", "progress_not_known", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": nil, "progress_as_of": nil}), "not_known": notKnown("ranks.progress_percent")}, ""},
+		{"RK1", "at_the_top", map[string]any{"ranks": rankRow(map[string]any{"rank": 13.0, "name": "Elite V", "next_name": nil, "at_top": true})}, ""},
+		{"RK1", "rank_left_out", map[string]any{"ranks": rankRow(map[string]any{"rank": nil, "name": nil, "next_name": nil, "at_top": nil}), "not_known": notKnown("ranks.rank")}, ""},
+		{"RK1", "no_rows", map[string]any{"ranks": []any{}}, "ranks"},
+		{"RK1", "seven_rows", map[string]any{"ranks": liveRanksAnswer()["ranks"].([]any)[1:]}, "ranks"},
+		{"RK1", "ranks_left_out", map[string]any{"ranks": nil}, "ranks"},
+		{"RK1", "ranks_not_a_list", map[string]any{"ranks": "combat"}, "ranks"},
+		{"RK1", "rank_below_zero", map[string]any{"ranks": rankRow(map[string]any{"rank": -1.0})}, "ranks[].rank"},
+		{"RK1", "rank_as_text", map[string]any{"ranks": rankRow(map[string]any{"rank": "3"})}, "ranks[].rank"},
+		{"RK1", "progress_above_100", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": 100.5})}, "ranks[].progress_percent"},
+		{"RK1", "progress_below_zero", map[string]any{"ranks": rankRow(map[string]any{"progress_percent": -1.0})}, "ranks[].progress_percent"},
+
 		{"SL1", "right", nil, ""},
 		{"SL1", "loadout_not_known", map[string]any{"modules": nil, "not_known": notKnown("loadout")}, ""},
 		{"SL1", "no_rows", map[string]any{"modules": []any{}}, ""},
@@ -342,6 +446,12 @@ func TestLiveChecks(t *testing.T) {
 				base = livePlanAnswer()
 			case "TR1":
 				base = liveTradeAnswer()
+			case "MI1":
+				base = liveMissionsAnswer()
+			case "RK1":
+				base = liveRanksAnswer()
+			case "UV1":
+				base = liveVouchersAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

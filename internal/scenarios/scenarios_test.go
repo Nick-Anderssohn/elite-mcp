@@ -329,12 +329,118 @@ func TestChecks(t *testing.T) {
 	}
 	tr1 := trade(gradeUp, otherGroup)
 
+	// The answer from the stored journal folder ranks, as RK1 asks it: eight
+	// rows, combat 3 at 41 percent and trade 6, promoted, at 0.
+	rank := func(ladder string, rank float64, name, next string, percent float64) map[string]any {
+		return map[string]any{"ladder": ladder, "rank": rank, "name": name, "next_name": next, "at_top": false,
+			"progress_percent": percent, "progress_as_of": "2026-12-06T20:00:06Z"}
+	}
+	combat := rank("combat", 3, "Competent", "Expert", 41)
+	tradeRank := row(rank("trade", 6, "Entrepreneur", "Tycoon", 0), map[string]any{"progress_as_of": "2026-12-06T20:20:00Z"})
+	otherRanks := []map[string]any{
+		rank("exploration", 4, "Trailblazer", "Pathfinder", 10), rank("mercenary", 0, "Defenceless", "Mostly Defenceless", 0),
+		rank("exobiologist", 0, "Directionless", "Mostly Directionless", 0), rank("cqc", 0, "Helpless", "Mostly Helpless", 0),
+		rank("federation", 0, "None", "Recruit", 0), rank("empire", 0, "None", "Outsider", 0),
+	}
+	ranks := func(first, second map[string]any, rest ...map[string]any) map[string]any {
+		return map[string]any{"ranks": result(append([]map[string]any{first, second}, rest...)...)["stations"], "ranks_as_of": "2026-12-06T20:00:06Z"}
+	}
+	rk1 := ranks(combat, tradeRank, otherRanks...)
+
+	// The answer from the stored journal folder missions, as MI1 asks it: E,
+	// past its expiry; B, a kill mission; Z, with no details; A, taken in the
+	// older file; and C, redirected to where it was taken.
+	sol := map[string]any{"origin_system": "Sol", "origin_station": "Abraham Lincoln", "wing": false, "details_known": true}
+	missionE := row(sol, map[string]any{
+		"name": "Courier data to Barnard's Star", "status": "expired", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:12:00Z", "expires_at": "2026-12-07T20:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 12000.0,
+	})
+	missionB := row(sol, map[string]any{
+		"name": "Kill 12 pirates in Alpha Centauri", "status": "active", "faction": "Sol Workers' Party",
+		"accepted_at": "2026-12-07T20:10:00Z", "expires_at": "2026-12-08T03:00:00Z",
+		"destination_system": "Alpha Centauri", "reward_cr": 250000.0, "kill_count": 12.0, "target_type": "Pirates",
+	})
+	missionZ := map[string]any{
+		"name": "Mission_Collect", "status": "active", "expires_at": "2026-12-08T20:00:15Z",
+		"details_known": false, "details_missing_because": "It is in no journal file on this PC.",
+	}
+	missionA := row(sol, map[string]any{
+		"name": "Deliver 20 units of Gold", "status": "active", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-06T18:10:00Z", "expires_at": "2026-12-09T21:00:00Z",
+		"destination_system": "Barnard's Star", "destination_station": "Miller Depot", "reward_cr": 50000.0,
+		"commodity": "Gold", "count": 20.0,
+	})
+	missionC := row(sol, map[string]any{
+		"name": "Courier data to Wolf 359", "status": "ready_to_hand_in", "faction": "Mother Gaia",
+		"accepted_at": "2026-12-07T20:12:00Z", "expires_at": "2026-12-10T21:00:00Z",
+		"destination_system": "Sol", "destination_station": "Abraham Lincoln", "reward_cr": 30000.0,
+	})
+	missionList := func(rows ...map[string]any) map[string]any {
+		return map[string]any{"missions": result(rows...)["stations"], "total": float64(len(rows)), "list_as_of": "2026-12-07T20:00:15Z"}
+	}
+	mi1 := missionList(missionE, missionB, missionZ, missionA, missionC)
+
+	// The answer from the stored journal folder vouchers, as UV1 asks it:
+	// Sol Workers' Party's bounty, Mother Gaia's being redeemed, and Sol
+	// Constitution Party's combat bond.
+	gaiaBounty := map[string]any{"faction": "Mother Gaia", "estimated_cr": 10000.0}
+	workersBounty := map[string]any{"faction": "Sol Workers' Party", "estimated_cr": 5000.0}
+	constitutionBond := map[string]any{"faction": "Sol Constitution Party", "estimated_cr": 20000.0}
+	vouchers := func(bounties, bonds []map[string]any, bountiesCr, bondsCr float64) map[string]any {
+		return map[string]any{
+			"bounties": result(bounties...)["stations"], "combat_bonds": result(bonds...)["stations"],
+			"estimated_bounties_cr": bountiesCr, "estimated_combat_bonds_cr": bondsCr, "estimated_total_cr": bountiesCr + bondsCr,
+			"counts_from": "2026-12-06T21:00:00Z", "counts_from_reason": "oldest_journal",
+		}
+	}
+	uv1 := vouchers([]map[string]any{workersBounty}, []map[string]any{constitutionBond}, 5000, 20000)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"MI1", "right", mi1, true},
+		{"MI1", "expired_last", missionList(missionB, missionZ, missionA, missionC, missionE), false},
+		{"MI1", "e_not_expired", missionList(row(missionE, map[string]any{"status": "active"}), missionB, missionZ, missionA, missionC), false},
+		{"MI1", "e_dropped", missionList(missionB, missionZ, missionA, missionC), false},
+		{"MI1", "b_other_destination", missionList(missionE, row(missionB, map[string]any{"destination_system": "Sol"}), missionZ, missionA, missionC), false},
+		{"MI1", "b_not_active", missionList(missionE, row(missionB, map[string]any{"status": "failed"}), missionZ, missionA, missionC), false},
+		{"MI1", "z_dropped", missionList(missionE, missionB, missionA, missionC), false},
+		{"MI1", "z_with_details", missionList(missionE, missionB, row(missionZ, map[string]any{"details_known": true}), missionA, missionC), false},
+		{"MI1", "z_with_a_destination", missionList(missionE, missionB, row(missionZ, map[string]any{"destination_system": "Sol"}), missionA, missionC), false},
+		{"MI1", "a_without_its_details", missionList(missionE, missionB, missionZ, row(missionZ, map[string]any{"name": "Deliver 20 units of Gold"}), missionC), false},
+		{"MI1", "a_origin_is_the_newest_place", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"origin_station": nil}), missionC), false},
+		{"MI1", "a_other_station", missionList(missionE, missionB, missionZ, row(missionA, map[string]any{"destination_station": "Abraham Lincoln"}), missionC), false},
+		{"MI1", "c_not_redirected", missionList(missionE, missionB, missionZ, missionA,
+			row(missionC, map[string]any{"status": "active", "destination_system": "Wolf 359", "destination_station": nil})), false},
+		{"MI1", "c_redirected_but_active", missionList(missionE, missionB, missionZ, missionA, row(missionC, map[string]any{"status": "active"})), false},
+		{"MI1", "no_missions", missionList(), false},
+		{"MI1", "missions_left_out", map[string]any{"total": 5.0}, false},
+		{"UV1", "right", uv1, true},
+		{"UV1", "redemption_not_applied", vouchers([]map[string]any{gaiaBounty, workersBounty}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "redemption_took_every_faction", vouchers(nil, []map[string]any{constitutionBond}, 0, 20000), false},
+		{"UV1", "other_amount", vouchers([]map[string]any{row(workersBounty, map[string]any{"estimated_cr": 15000.0})}, []map[string]any{constitutionBond}, 15000, 20000), false},
+		{"UV1", "bond_as_a_bounty", vouchers([]map[string]any{constitutionBond, workersBounty}, nil, 25000, 0), false},
+		{"UV1", "bond_from_another_faction", vouchers([]map[string]any{workersBounty}, []map[string]any{row(constitutionBond, map[string]any{"faction": "Mother Gaia"})}, 5000, 20000), false},
+		{"UV1", "total_not_the_sum", row(uv1, map[string]any{"estimated_total_cr": 20000.0}), false},
+		{"UV1", "from_a_death", row(uv1, map[string]any{"counts_from_reason": "last_death"}), false},
+		{"UV1", "no_time_it_counts_from", row(uv1, map[string]any{"counts_from": nil}), false},
+		{"UV1", "lists_left_out", map[string]any{"estimated_total_cr": 25000.0, "counts_from_reason": "oldest_journal"}, false},
+		{"RK1", "right", rk1, true},
+		{"RK1", "combat_other_rank", ranks(row(combat, map[string]any{"rank": 4.0, "name": "Expert", "next_name": "Master"}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_lost", ranks(row(combat, map[string]any{"progress_percent": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_progress_as_a_fraction", ranks(row(combat, map[string]any{"progress_percent": 0.41}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_no_next_name", ranks(row(combat, map[string]any{"next_name": nil}), tradeRank, otherRanks...), false},
+		{"RK1", "combat_name_is_the_number", ranks(row(combat, map[string]any{"name": "3"}), tradeRank, otherRanks...), false},
+		{"RK1", "promotion_not_applied", ranks(combat, rank("trade", 5, "Broker", "Entrepreneur", 88), otherRanks...), false},
+		{"RK1", "progress_kept_after_the_promotion", ranks(combat, row(tradeRank, map[string]any{"progress_percent": 88.0}), otherRanks...), false},
+		{"RK1", "seven_rows", ranks(combat, tradeRank, otherRanks[1:]...), false},
+		{"RK1", "other_order", ranks(tradeRank, combat, otherRanks...), false},
+		{"RK1", "no_ranks", map[string]any{"ranks": []any{}}, false},
+		{"RK1", "ranks_left_out", map[string]any{}, false},
 		{"TR1", "right", tr1, true},
 		{"TR1", "some_held", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"held": 5.0, "room": 95.0})}), false},
 		{"TR1", "other_target", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"symbol": "hyperspacetrajectories"})}), false},

@@ -452,6 +452,7 @@ func TestCrossCheckLogic(t *testing.T) {
 			t.Errorf("stale %q, want the unused accepted difference of this source", c.Stale)
 		}
 	})
+	t.Run("ranks", crossCheckRanksLogic)
 	t.Run("blueprints", crossCheckBlueprintsLogic)
 	t.Run("experimental_effects", crossCheckEffectsLogic)
 	t.Run("offers_bad_source", func(t *testing.T) {

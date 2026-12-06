@@ -51,6 +51,16 @@ import (
 //     the ship's hold, never the SRV's; the rules are those of cargo.go.
 //   - The progress with the engineers is the game's last list, with every
 //     single line since merged into it; the rules are those of engineers.go.
+//   - The pilot ranks are the game's last lists, with every promotion since
+//     applied; the rules are those of ranks.go.
+//   - The missions are the game's last list, with every acceptance, end,
+//     redirect and cargo depot line since applied; a mission's details and
+//     its origin come from its acceptance. The rules are those of
+//     missions.go.
+//   - The unclaimed vouchers are a ledger by kind and faction: awards add,
+//     redemptions take what they name, a death clears; it counts from the
+//     last death or the oldest file applied. The rules are those of
+//     vouchers.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -69,10 +79,19 @@ type State struct {
 	asOf       time.Time            // the newest line applied
 	dropped    int                  // lines of the files applied that could not be decoded
 	unreadable map[fileKey]struct{} // files whose latest batch could not be read
+	// oldestStart is the start of the oldest file applied: the time of the
+	// first line of the first batch applied whose header was read. The
+	// vouchers count from it when no death is held.
+	oldestStart time.Time
 
 	// missing is the reason given for a part that was not found, outside
 	// a login that is still arriving.
 	missing Known
+	// walkGoesOn says that older files are left to read: the walk back
+	// stopped because the needs of the questions asked were met. A part no
+	// need looks for is then not looked for, rather than missing. False for
+	// a State built alone, which has every file it is given.
+	walkGoesOn bool
 }
 
 // account identifies a commander: by the account id when the line gives
@@ -158,6 +177,19 @@ type commanderState struct {
 	// engineers, with every single line merged since; the rules are those of
 	// engineers.go.
 	engineers heldEngineers
+
+	// ranks are the game's last lists of the commander's pilot ranks and
+	// their progress, with every promotion since; the rules are those of
+	// ranks.go.
+	ranks heldRanks
+
+	// missions are the game's last list of the commander's missions, with
+	// every line since; the rules are those of missions.go.
+	missions heldMissions
+
+	// vouchers is the ledger of the commander's unclaimed vouchers since
+	// their last death; the rules are those of vouchers.go.
+	vouchers heldVouchers
 }
 
 // shipState is the ship flown.
@@ -196,6 +228,9 @@ func (s *State) ApplyBatch(b Batch) {
 		s.unreadable[keyOf(b.File)] = struct{}{}
 	} else {
 		delete(s.unreadable, keyOf(b.File))
+	}
+	if s.oldestStart.IsZero() && b.Header.Known {
+		s.oldestStart = b.Header.Started
 	}
 	s.skipping = isLegacy(b.Header)
 	if s.skipping {
@@ -255,6 +290,9 @@ func (s *State) Apply(e Event) {
 		c.gameLoaded(s, e)
 	case LoginListsArrived:
 		c.arriving = false
+		if e.Missions.Given {
+			c.missions.list(e.At, e.Missions.Value)
+		}
 	case GameClosed:
 		c.arriving = false
 	case Located:
@@ -303,6 +341,7 @@ func (s *State) Apply(e Event) {
 	case Died:
 		c.place.Docked, c.place.Landed, c.place.OnFoot = false, false, false
 		c.clearStation()
+		c.vouchers.die(e.At)
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
 		c.loadouts[e.ShipID] = loadoutOf(e)
@@ -325,6 +364,25 @@ func (s *State) Apply(e Event) {
 		c.engineers.list(e)
 	case EngineerUpdated:
 		c.engineers.update(e)
+	case RanksListed:
+		c.ranks.list(e)
+	case RankProgressListed:
+		c.ranks.progress(e)
+	case Promoted:
+		c.ranks.promote(e)
+	case MissionAccepted:
+		system, station := c.here()
+		c.missions.accept(e, system, station)
+	case MissionEnded:
+		c.missions.end(e)
+	case MissionRedirected:
+		c.missions.redirect(e)
+	case MissionCargoMoved:
+		c.missions.cargo(e)
+	case VoucherAwarded:
+		c.vouchers.award(e)
+	case VouchersRedeemed:
+		c.vouchers.redeem(e)
 	default:
 		c.moduleEvent(e)
 	}

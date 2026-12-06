@@ -41,6 +41,9 @@ var journalBuilders = map[string]func() storedFolder{
 	engineersFolder: buildEngineersFolder,
 	planFolder:      buildPlanFolder,
 	tradeFolder:     buildTradeFolder,
+	missionsFolder:  buildMissionsFolder,
+	ranksFolder:     buildRanksFolder,
+	vouchersFolder:  buildVouchersFolder,
 }
 
 // buildCommanderFolder writes the folder of CS1 to CS3. In the older file
@@ -476,6 +479,142 @@ func buildTradeFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildMissionsFolder writes the folder of MI1, asked at a time T. In the
+// older file the commander logs in docked at Abraham Lincoln in Sol, accepts
+// mission A, a delivery of 20 units of Gold to Miller Depot in Barnard's Star
+// that expires two days after T, and mission E, a courier mission that
+// expires an hour before T, and closes the game. The newest file is a login
+// an hour before T, docked at the same station, whose mission list names A
+// and E as active, and a third, Z, that no file holds an acceptance of, with
+// a day left. Then the commander accepts mission B, a kill mission in Alpha
+// Centauri that expires six hours after T, and mission C, sent to Wolf 359,
+// that expires three days after T, and the game redirects C to Abraham
+// Lincoln in Sol, where it was taken. No expiry lies within an hour of T but
+// E's, which is an hour before it, so a test on the real clock sees the same
+// statuses. Every mission, id, amount and expiry is made up; the systems,
+// the stations and the factions are well-known public ones.
+func buildMissionsFolder() storedFolder {
+	asked := time.Date(2026, 12, 7, 21, 0, 0, 0, time.UTC)
+	older := time.Date(2026, 12, 6, 18, 0, 0, 0, time.UTC)
+	newest := asked.Add(-time.Hour)
+	listed := newest.Add(15 * time.Second)
+	const (
+		idA, idB, idC, idE, idZ = 910000001, 910000002, 910000003, 910000005, 910000026
+		courier                 = "Mission_Courier"
+	)
+	expiresA, expiresE := asked.Add(48*time.Hour), asked.Add(-time.Hour)
+	noGoods := []string{"Commodity", "Commodity_Localised", "Count"}
+	secondsLeft := func(expiry time.Time) int64 { return max(0, int64(expiry.Sub(listed)/time.Second)) }
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: older.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: older.Add(16 * time.Second)}.Line(),
+		journaltest.MissionAccepted{
+			At: older.Add(10 * time.Minute), MissionID: idA, Name: "Mission_Delivery", LocalisedName: missionA,
+			Faction: "Mother Gaia", Expiry: expiresA,
+		}.Line(),
+		journaltest.MissionAccepted{
+			At: older.Add(12 * time.Minute), MissionID: idE, Name: courier, LocalisedName: missionE,
+			Faction: "Mother Gaia", Reward: 12000, Expiry: expiresE, Omit: noGoods,
+		}.Line(),
+		journaltest.Shutdown{At: older.Add(30 * time.Minute)}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: newest.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: listed, Active: []journaltest.ListedMission{
+			{MissionID: idA, Name: "Mission_Delivery", Expires: secondsLeft(expiresA)},
+			{MissionID: idE, Name: courier, Expires: secondsLeft(expiresE)},
+			{MissionID: idZ, Name: missionZ, Expires: 86400},
+		}}.Line(),
+		journaltest.Loadout{At: newest.Add(16 * time.Second)}.Line(),
+		journaltest.MissionAccepted{
+			At: newest.Add(10 * time.Minute), MissionID: idB, Name: "Mission_Massacre", LocalisedName: missionB,
+			Faction: "Sol Workers' Party", TargetType: "$MissionUtil_FactionTag_Pirate;", TargetTypeLocalised: "Pirates",
+			KillCount: 12, DestinationSystem: missionBSystem, Reward: 250000, Expiry: asked.Add(6 * time.Hour),
+			Omit: append([]string{"DestinationStation"}, noGoods...),
+		}.Line(),
+		journaltest.MissionAccepted{
+			At: newest.Add(12 * time.Minute), MissionID: idC, Name: courier, LocalisedName: missionC,
+			Faction: "Mother Gaia", DestinationSystem: "Wolf 359", Reward: 30000, Expiry: asked.Add(72 * time.Hour),
+			Omit: append([]string{"DestinationStation"}, noGoods...),
+		}.Line(),
+		journaltest.MissionRedirected{
+			At: newest.Add(30 * time.Minute), MissionID: idC, Name: courier, LocalisedName: missionC,
+			NewDestinationSystem: journaltest.DefaultSystem, NewDestinationStation: journaltest.DefaultStation,
+			OldDestinationSystem: "Wolf 359", Omit: []string{"OldDestinationStation"},
+		}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+		},
+		askedAt: asked,
+	}
+}
+
+// buildRanksFolder writes the folder of RK1. The commander logs in, and the
+// login's rank list gives combat 3, trade 5, exploration 4 and the other five
+// ladders 0, and its progress list combat 41, trade 88 and exploration 10
+// percent, the others 0. After the login the game writes a promotion to trade
+// 6. Every rank and percentage is made up.
+func buildRanksFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Rank{At: at.Add(6 * time.Second), Ranks: journaltest.Ladders{Combat: 3, Trade: 5, Explore: 4}}.Line(),
+		journaltest.Progress{At: at.Add(6 * time.Second), Percent: journaltest.Ladders{Combat: 41, Trade: 88, Explore: 10}}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Promotion{At: at.Add(20 * time.Minute), Ladder: "Trade", Rank: 6}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// buildVouchersFolder writes the folder of UV1: one file, with a login, a
+// bounty whose rewards are 10,000 from Mother Gaia and 5,000 from Sol
+// Workers' Party, a combat bond of 20,000 from Sol Constitution Party, and a
+// redemption of bounties that names Mother Gaia with 10,000. The folder
+// holds no death. Every amount is made up; the factions are well-known public
+// ones.
+func buildVouchersFolder() storedFolder {
+	at := time.Date(2026, 12, 6, 21, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Bounty{At: at.Add(20 * time.Minute), Rewards: []journaltest.BountyReward{
+			{Faction: voucherGaia, Reward: 10000}, {Faction: voucherWorkers, Reward: 5000},
+		}}.Line(),
+		journaltest.FactionKillBond{At: at.Add(25 * time.Minute), AwardingFaction: voucherConstitution, Reward: 20000}.Line(),
+		journaltest.RedeemVoucher{At: at.Add(40 * time.Minute), Factions: []journaltest.RedeemedFaction{
+			{Faction: voucherGaia, Amount: 10000},
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Hour),
 	}
 }
 

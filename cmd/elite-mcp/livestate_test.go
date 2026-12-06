@@ -328,7 +328,41 @@ func markedAnswer() map[string]any {
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
 		}},
+		// missions': one row, with its details, of a status of the closed
+		// list; total, which engineers' rows share, counts it.
+		"missions": []any{map[string]any{
+			"name": m("missions.name"), "status": "active", "faction": m("missions.faction"),
+			"accepted_at": m("missions.accepted_at"), "expires_at": m("missions.expires_at"),
+			"origin_system": m("missions.origin_system"), "origin_station": m("missions.origin_station"),
+			"destination_system": m("missions.destination_system"), "destination_station": m("missions.destination_station"),
+			"destination_settlement": m("missions.destination_settlement"), "reward_cr": 50000,
+			"commodity": m("missions.commodity"), "count": 20, "collected": 20, "delivered": 5, "kill_count": 12,
+			"target_type": m("missions.target_type"), "target_faction": m("missions.target_faction"),
+			"wing": false, "details_known": true,
+		}},
+		// commander_ranks': the eight ladders.
+		"ranks": markedRanks(), "ranks_as_of": m("ranks_as_of"),
+		// unclaimed_vouchers': a faction of each kind, and their sums.
+		"bounties":              []any{map[string]any{"faction": m("bounties.faction"), "estimated_cr": 5000}},
+		"combat_bonds":          []any{map[string]any{"faction": m("combat_bonds.faction"), "estimated_cr": 20000}},
+		"estimated_bounties_cr": 5000, "estimated_combat_bonds_cr": 20000, "estimated_total_cr": 25000,
+		"counts_from": m("counts_from"), "counts_from_reason": "look_back_limit", "redemptions_naming_no_faction": 2,
 	}
+}
+
+// markedRanks returns the eight rows of commander_ranks' answer, every text
+// a marker.
+func markedRanks() []any {
+	rows := make([]any, 8)
+	for i := range rows {
+		f := fmt.Sprintf("ranks.%d.", i)
+		rows[i] = map[string]any{
+			"ladder": printedMarker + "-" + f + "ladder", "rank": 3, "name": printedMarker + "-" + f + "name",
+			"next_name": printedMarker + "-" + f + "next_name", "at_top": false,
+			"progress_percent": 41, "progress_as_of": printedMarker + "-" + f + "progress_as_of",
+		}
+	}
+	return rows
 }
 
 // brokenAnswers returns markedAnswer broken one field at a time: the field

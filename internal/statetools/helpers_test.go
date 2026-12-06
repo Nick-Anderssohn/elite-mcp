@@ -25,6 +25,9 @@ type fakeTracker struct {
 	cargo     commander.CargoView
 	engineers commander.EngineersView
 	inputs    commander.EngineeringInputsView
+	ranks     commander.RanksView
+	missions  commander.MissionsView
+	vouchers  commander.VouchersView
 	err       error
 	calls     int
 	// asked names each question asked, in order.
@@ -57,6 +60,18 @@ func (f *fakeTracker) Engineers(context.Context) (commander.EngineersView, error
 
 func (f *fakeTracker) EngineeringInputs(context.Context) (commander.EngineeringInputsView, error) {
 	return answer(f, "engineering_inputs", f.inputs)
+}
+
+func (f *fakeTracker) Ranks(context.Context) (commander.RanksView, error) {
+	return answer(f, "ranks", f.ranks)
+}
+
+func (f *fakeTracker) Missions(context.Context) (commander.MissionsView, error) {
+	return answer(f, "missions", f.missions)
+}
+
+func (f *fakeTracker) Vouchers(context.Context) (commander.VouchersView, error) {
+	return answer(f, "vouchers", f.vouchers)
 }
 
 // answer counts the question named question to f and gives v, or f's

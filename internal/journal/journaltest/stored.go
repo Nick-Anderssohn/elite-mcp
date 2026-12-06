@@ -34,6 +34,11 @@ var journalName = regexp.MustCompile(`^Journal\.([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9
 // the line's first key.
 var lineTime = regexp.MustCompile(`^(\{\s*"timestamp"\s*:\s*")([^"]*)(")`)
 
+// lineExpiry is a mission's expiry, the one other time a line holds: an
+// acceptance writes it as a time, where the login's list writes the seconds
+// left.
+var lineExpiry = regexp.MustCompile(`("Expiry"\s*:\s*")([^"]*)(")`)
+
 // WriteStored writes the stored folder in stored to a new journal folder in
 // the test's temporary directory, as stored: every file under its own name,
 // every line as it is, ending in CR LF.
@@ -44,8 +49,8 @@ func WriteStored(tb testing.TB, stored fs.FS) *Folder {
 
 // WriteStoredMoved writes the stored folder in stored to a new journal folder
 // in the test's temporary directory, with every time in it moved by d: the
-// time in each journal file's name, each line's timestamp, and the timestamp
-// of each side file. Every line ends in CR LF.
+// time in each journal file's name, each line's timestamp, each mission's
+// expiry, and the timestamp of each side file. Every line ends in CR LF.
 //
 // d is cut to whole seconds, the precision of every time in the folder, so
 // that every time moves by exactly the same amount. To make a scenario's
@@ -106,10 +111,10 @@ func moveName(tb testing.TB, name string, d time.Duration) string {
 	return "Journal." + at.Add(d).Format(layout) + "." + m[2] + ".log"
 }
 
-// moveLines returns a file's content with each line's timestamp moved by d
-// and each line ending in CR LF. An empty file stays empty. A line that holds
-// a timestamp anywhere but as its first key fails the test, because that
-// time would not move.
+// moveLines returns a file's content with each line's timestamp and each
+// mission's expiry moved by d, and each line ending in CR LF. An empty file
+// stays empty. A line that holds a timestamp anywhere but as its first key
+// fails the test, because that time would not move.
 func moveLines(tb testing.TB, name, data string, d time.Duration) string {
 	tb.Helper()
 	if data == "" {
@@ -130,8 +135,28 @@ func moveLines(tb testing.TB, name, data string, d time.Duration) string {
 		} else if strings.Contains(line, `"timestamp"`) {
 			tb.Fatalf("journaltest: a line of %s holds a timestamp that is not its first key: %s", name, line)
 		}
+		line = moveExpiries(tb, name, line, d)
 		b.WriteString(line)
 		b.WriteString(CRLF)
 	}
+	return b.String()
+}
+
+// moveExpiries returns line with each mission's expiry it holds moved by d.
+// An expiry that is not a time fails the test, because it would not move.
+func moveExpiries(tb testing.TB, name, line string, d time.Duration) string {
+	tb.Helper()
+	var b strings.Builder
+	last := 0
+	for _, m := range lineExpiry.FindAllStringSubmatchIndex(line, -1) {
+		at, err := time.Parse(time.RFC3339, line[m[4]:m[5]])
+		if err != nil {
+			tb.Fatalf("journaltest: an expiry of %s is not a time: %q", name, line[m[4]:m[5]])
+		}
+		b.WriteString(line[last:m[4]])
+		b.WriteString(at.Add(d).UTC().Format(time.RFC3339))
+		last = m[5]
+	}
+	b.WriteString(line[last:])
 	return b.String()
 }

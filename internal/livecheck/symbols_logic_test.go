@@ -63,7 +63,9 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			name: "all_known",
 			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K"),
 				journaltest.Materials{At: at}.Line(), journaltest.MaterialCollected{At: at, Name: "Iron"}.Line(),
-				journaltest.EngineerProgress{At: at}.Line(), journaltest.EngineerUpdate{At: at, Rank: 4}.Line()},
+				journaltest.EngineerProgress{At: at}.Line(), journaltest.EngineerUpdate{At: at, Rank: 4}.Line(),
+				journaltest.Rank{At: at}.Line(), journaltest.Progress{At: at, Percent: journaltest.Ladders{Combat: 99}}.Line(),
+				journaltest.Promotion{At: at}.Line()},
 			route: journaltest.NavRoute{At: at}.Content(),
 			// The hatch, the drive, the stock plant and the weapon swapped;
 			// the engineered plant is a module too, which the rules know.
@@ -71,8 +73,10 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			// The list's three engineers, one of them also on the plant's
 			// engineering and on the single line.
 			// The engineered plant's blueprint, by its name; no effect.
+			// The rank list's eight ladders at 0, and the promotion to
+			// combat 1; the percentage is no rank.
 			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3,
-				tableBlueprints: 1, tableEffects: 0},
+				tableBlueprints: 1, tableEffects: 0, tableRanks: 9},
 		},
 		{
 			name: "material_of_each_material_line",
@@ -148,6 +152,20 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			},
 			unknown: map[string][]string{tableEffects: {madeUpEffect + "_a", madeUpEffect + "_b", madeUpEffect + "_c"}},
 			seen:    map[string]int{tableEffects: 4, tableBlueprints: 1},
+		},
+		{
+			name: "rank_of_a_list_and_a_promotion",
+			lines: []string{
+				header,
+				journaltest.Rank{At: at, Ranks: journaltest.Ladders{Combat: 14, Empire: 14}}.Line(),
+				journaltest.Progress{At: at, Percent: journaltest.Ladders{Trade: 200}}.Line(),
+				journaltest.Promotion{At: at, Ladder: "Empire", Rank: 15}.Line(),
+				journaltest.Promotion{At: at, Ladder: "Soldier", Rank: 3}.Line(),
+			},
+			// The list's eight, combat 14 above its top; empire 15 of the
+			// promotion; mercenary 3 is known. Progress is never looked up.
+			unknown: map[string][]string{tableRanks: {"combat/14", "empire/15"}},
+			seen:    map[string]int{tableRanks: 10},
 		},
 		{
 			name: "module_in_a_loadout",
@@ -233,7 +251,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 	}
 
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}

@@ -112,18 +112,28 @@ func decodeMaterialsSpent(line []byte) ([]commander.Event, bool) {
 	return changedBy(raw.stamp(), raw.Materials, spends)
 }
 
-// decodeMissionCompleted decodes a MissionCompleted line for the materials
-// it rewarded, each of its MaterialsReward list by Name with its Count. The
-// list may be absent; then the line changes no material.
+// decodeMissionCompleted decodes a MissionCompleted line into two events: the
+// materials it rewarded, each of its MaterialsReward list by Name with its
+// Count, and the end of the mission, by its MissionID. The list may be
+// absent; then the line changes no material. The id may be absent too; then
+// the line ends no mission, and still gives its materials.
 func decodeMissionCompleted(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
-		MaterialsReward field[[]rawAmount] `json:"MaterialsReward"`
+		MissionID       field[commander.MissionID] `json:"MissionID"`
+		MaterialsReward field[[]rawAmount]         `json:"MaterialsReward"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp) {
 		return nil, false
 	}
-	return changedBy(raw.stamp(), raw.MaterialsReward, adds)
+	events, ok := changedBy(raw.stamp(), raw.MaterialsReward, adds)
+	if !ok {
+		return nil, false
+	}
+	if raw.MissionID.Given {
+		events = append(events, commander.MissionEnded{Stamp: raw.stamp(), ID: raw.MissionID.Value, How: commander.MissionWasCompleted})
+	}
+	return events, true
 }
 
 // changedBy returns the events of a line that changes each material of a

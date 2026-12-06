@@ -1,0 +1,221 @@
+{
+  "name": "missions",
+  "description": "Lists the missions the player has taken in Elite Dangerous and not yet handed in: for each, its name, its status, the faction that gave it, where it was taken, where it sends the player, when it expires, its reward in credits, and what it asks for, such as the commodity and count to deliver and how many are delivered, or the kills and their target. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. The list is the game's own list of missions from the last login, with every mission line since applied: missions taken, handed in, failed, abandoned and redirected. A mission's details come from the line the game wrote when it was accepted, so a mission accepted longer ago than the journal files reach is listed with its name, status and expiry alone, with details_known false and details_missing_because saying why; so may a mission the game listed as failed, whose acceptance is not searched for in older files. status is one of: active, still to be done; ready_to_hand_in, done, because the mission now sends the player back to where it was taken, or the game listed it as complete; failed, as the game listed it at login; expired, past its expires_at by the server's reading of the clock, which the game may not have said yet, because it fails a mission at its expiry before its journal says so. name is the title the game gives the mission, in the game's language, or its code when there is none. Passengers are not described. At most 30 missions are listed, the earliest expiry first and those with no expiry last; total counts them all and left_out those not listed. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "left_out": {
+        "description": "How many missions are not listed, past the most one answer lists. Present only then.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "list_as_of": {
+        "description": "When the game last wrote the list of missions, at a login, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "missions": {
+        "description": "One row for each mission, the earliest expiry first and those with no expiry last. Empty when the player has none, or when the missions are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "accepted_at": {
+              "description": "When the player took the mission, in UTC, RFC 3339.",
+              "type": "string"
+            },
+            "collected": {
+              "description": "How many units of the mission's cargo have been collected, as the game last wrote it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "commodity": {
+              "description": "The commodity the mission asks for, by the name the game gave it, in the game's language, or its code.",
+              "type": "string"
+            },
+            "count": {
+              "description": "How many units of the commodity the mission asks for.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "delivered": {
+              "description": "How many units of the mission's cargo have been delivered, as the game last wrote it.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "destination_settlement": {
+              "description": "The settlement the mission sends the player to.",
+              "type": "string"
+            },
+            "destination_station": {
+              "description": "The station the mission sends the player to.",
+              "type": "string"
+            },
+            "destination_system": {
+              "description": "The system the mission sends the player to.",
+              "type": "string"
+            },
+            "details_known": {
+              "description": "Whether the line the game wrote when the mission was accepted was read. When false the row has name, status and expires_at alone.",
+              "type": "boolean"
+            },
+            "details_missing_because": {
+              "description": "Why the mission's details are not known. Present only then.",
+              "type": "string"
+            },
+            "expires_at": {
+              "description": "When the mission expires, in UTC, RFC 3339. Absent when the game gave no expiry.",
+              "type": "string"
+            },
+            "faction": {
+              "description": "The faction that gave the mission.",
+              "type": "string"
+            },
+            "kill_count": {
+              "description": "How many kills the mission asks for.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "name": {
+              "description": "The title the game gives the mission, in the game's language; the mission's code when there is none.",
+              "type": "string"
+            },
+            "origin_station": {
+              "description": "The station the player was at when they took the mission.",
+              "type": "string"
+            },
+            "origin_system": {
+              "description": "The system the player was in when they took the mission.",
+              "type": "string"
+            },
+            "reward_cr": {
+              "description": "The reward in credits, as the game gave it when the mission was taken.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "status": {
+              "description": "active, ready_to_hand_in, failed or expired.",
+              "type": "string"
+            },
+            "target_faction": {
+              "description": "The faction of the mission's targets.",
+              "type": "string"
+            },
+            "target_type": {
+              "description": "The kind of target the mission asks for, by the name the game gave it, in the game's language, or its code.",
+              "type": "string"
+            },
+            "wing": {
+              "description": "Whether it is a wing mission.",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "details_known"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "total": {
+        "description": "How many missions the player has, those left out included. Absent when the missions are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "missions",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

@@ -127,3 +127,21 @@ System names are well-known public systems, used as examples. Every search and d
 | Id | Question | What it exercises |
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
+
+## `missions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MI1 | Which missions do I have, where do they send me, and which expires first? | Details from an older file; a redirect; a mission with no details; expiry |
+
+## `commander_ranks`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| RK1 | What are my ranks, and how far am I to the next combat rank? | The login's lists; a promotion since |
+
+## `unclaimed_vouchers`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| UV1 | How much do I have in unclaimed bounties and combat bonds, and with which factions? | Awards by faction; a redemption for one faction |

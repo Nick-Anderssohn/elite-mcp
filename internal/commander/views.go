@@ -13,7 +13,7 @@ import (
 // value is none of them, so a part that was never filled in claims nothing.
 type Known int
 
-// Whether a part was found, and the three reasons it may not have been.
+// Whether a part was found, and the reasons it may not have been.
 const (
 	// KnownYes is a part that was found.
 	KnownYes Known = iota + 1
@@ -37,6 +37,10 @@ const (
 	// gamedata holds for the code at hand, such as the capacity of a stock
 	// power plant whose code the table lacks.
 	NotInTable
+	// NotLookedFor is a part no need of the question looks for, and that is
+	// not in the journal files read so far, while older files are left: the
+	// details of a mission the login's list named as failed.
+	NotLookedFor
 )
 
 // String returns the value's name, for logs and test failures.
@@ -54,6 +58,8 @@ func (k Known) String() string {
 		return "not known since a change"
 	case NotInTable:
 		return "not in a table"
+	case NotLookedFor:
+		return "not looked for"
 	}
 	return "unknown Known"
 }
@@ -155,6 +161,20 @@ const (
 	// by the journal's name alone. Warning.Count says how many. commander
 	// never gives it: statetools, which looks a shown blueprint up, does.
 	WarnBlueprintNotInTable
+	// WarnRankNotInTable is ladders whose rank, as the journal gives it, is a
+	// number the rank names table does not hold: each is shown by its number
+	// alone. Warning.Count says how many.
+	WarnRankNotInTable
+	// WarnMissionWithoutDetails is missions shown without their details: the
+	// login's list named them, and the line the game wrote when each was
+	// accepted is not in the journal files read. Each is shown with its name,
+	// status and expiry alone. Warning.Count says how many.
+	WarnMissionWithoutDetails
+	// WarnRedemptionsNamingNoFaction is parts of redemptions of bounties or
+	// combat bonds, since the vouchers count from, that named no faction:
+	// each took from no faction's estimate, so the estimate may still hold
+	// vouchers they paid. Warning.Count says how many.
+	WarnRedemptionsNamingNoFaction
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -194,6 +214,12 @@ func (k WarningKind) String() string {
 		return "offer unsure"
 	case WarnBlueprintNotInTable:
 		return "blueprint not in table"
+	case WarnRankNotInTable:
+		return "rank not in table"
+	case WarnMissionWithoutDetails:
+		return "mission without details"
+	case WarnRedemptionsNamingNoFaction:
+		return "redemptions naming no faction"
 	}
 	return "unknown warning kind"
 }
@@ -219,8 +245,9 @@ const (
 type Warning struct {
 	Kind WarningKind
 	// Count is for WarnLinesDropped, WarnFilesUnreadable, WarnModuleNotInTable,
-	// WarnMaterialNotInTable, WarnEngineerNotInTable and
-	// WarnEngineerStageUnknown.
+	// WarnMaterialNotInTable, WarnEngineerNotInTable,
+	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
+	// WarnMissionWithoutDetails and WarnRedemptionsNamingNoFaction.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -383,6 +410,31 @@ type EngineeringInputsView struct {
 	Loadout   Loadout
 	Materials Materials
 	Engineers Engineers
+}
+
+// RanksView answers the player's pilot ranks, and how far they are toward
+// the next rank of each ladder. Its Meta carries a WarnRankNotInTable when a
+// rank shown is a number the rank names table does not hold.
+type RanksView struct {
+	Meta
+	Ranks Ranks
+}
+
+// MissionsView answers which missions the player has, where they send the
+// player and when each expires. Its Meta carries a WarnMissionWithoutDetails
+// when a mission shown has no details.
+type MissionsView struct {
+	Meta
+	Missions Missions
+}
+
+// VouchersView answers how much the player holds in unclaimed bounties and
+// combat bonds, by faction: an estimate. Its Meta carries a
+// WarnRedemptionsNamingNoFaction when a redemption since the ledger counts
+// from named no faction for part of what it paid.
+type VouchersView struct {
+	Meta
+	Vouchers Vouchers
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

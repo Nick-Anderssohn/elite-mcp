@@ -1,0 +1,84 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T20:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "ranks": [
+    {
+      "at_top": false,
+      "ladder": "combat",
+      "name": "Competent",
+      "next_name": "Expert",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 41,
+      "rank": 3
+    },
+    {
+      "at_top": false,
+      "ladder": "trade",
+      "name": "Entrepreneur",
+      "next_name": "Tycoon",
+      "progress_as_of": "2026-12-06T20:20:00Z",
+      "progress_percent": 0,
+      "rank": 6
+    },
+    {
+      "at_top": false,
+      "ladder": "exploration",
+      "name": "Trailblazer",
+      "next_name": "Pathfinder",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 10,
+      "rank": 4
+    },
+    {
+      "at_top": false,
+      "ladder": "mercenary",
+      "name": "Defenceless",
+      "next_name": "Mostly Defenceless",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 0,
+      "rank": 0
+    },
+    {
+      "at_top": false,
+      "ladder": "exobiologist",
+      "name": "Directionless",
+      "next_name": "Mostly Directionless",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 0,
+      "rank": 0
+    },
+    {
+      "at_top": false,
+      "ladder": "cqc",
+      "name": "Helpless",
+      "next_name": "Mostly Helpless",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 0,
+      "rank": 0
+    },
+    {
+      "at_top": false,
+      "ladder": "federation",
+      "name": "None",
+      "next_name": "Recruit",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 0,
+      "rank": 0
+    },
+    {
+      "at_top": false,
+      "ladder": "empire",
+      "name": "None",
+      "next_name": "Outsider",
+      "progress_as_of": "2026-12-06T20:00:06Z",
+      "progress_percent": 0,
+      "rank": 0
+    }
+  ],
+  "ranks_as_of": "2026-12-06T20:00:06Z",
+  "warnings": []
+}

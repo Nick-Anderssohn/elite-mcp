@@ -149,6 +149,9 @@ func TestNeeds(t *testing.T) {
 			t.Error("the loadout of the ship switched back to did not meet the need")
 		}
 	})
+	t.Run("mission_list", needMissionListTest)
+	t.Run("acceptance_of_each_listed_mission", needAcceptancesTest)
+	t.Run("vouchers_since_the_last_death", needVouchersTest)
 	t.Run("pure", func(t *testing.T) {
 		h := held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...))
 		before := slices.Clone(h)
@@ -310,6 +313,12 @@ func TestWalkBack(t *testing.T) {
 			t.Errorf("Place after the replay: %q, want Achenar", p.System)
 		}
 	})
+	t.Run("acceptance_in_an_older_file", walkAcceptanceInAnOlderFile)
+	t.Run("acceptance_beyond_the_look_back_leaves_a_stub", walkAcceptanceBeyondTheLookBack)
+	t.Run("acceptance_in_no_file_leaves_a_stub", walkAcceptanceInNoFile)
+	t.Run("acceptance_of_a_failed_mission_is_not_looked_for", walkFailedStubNotLookedFor)
+	t.Run("vouchers_stop_at_a_death", walkVouchersStopAtADeath)
+	t.Run("vouchers_go_to_the_look_back", walkVouchersGoToTheLookBack)
 	t.Run("ends_with_the_context", func(t *testing.T) {
 		newest := file(1, login(1440, pilot, pilotFID), loadedIn(1440, pilot, pilotFID, "FlightSuit", 2000))
 		src := source(file(0, session(0, pilot, pilotFID, "Sol", 1000)...), newest)
@@ -522,7 +531,8 @@ func TestStateAndTrackerAgree(t *testing.T) {
 func TestNoViewHoldsTheAccountID(t *testing.T) {
 	const marker = "FMARKERACCOUNT"
 	f := file(0, append(session(0, pilot, marker, "Sol", 1000),
-		MaterialsListed{Stamp: st(2), Materials: []MaterialAmount{{Name: "iron", Count: 3}}})...)
+		MaterialsListed{Stamp: st(2), Materials: []MaterialAmount{{Name: "iron", Count: 3}}},
+		activeList(3, listEntry(7, 60)), acceptance(4, 1, 600))...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -552,6 +562,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, e)
 	} else {
 		t.Fatal(err)
+	}
+	if m, err := tr.Missions(t.Context()); err == nil && m.Missions.Total == 2 {
+		views = append(views, m)
+	} else {
+		t.Fatalf("Missions: %+v, %v; want two missions", m.Missions, err)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

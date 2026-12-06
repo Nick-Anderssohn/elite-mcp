@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"flag"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -28,14 +29,44 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// serverProgram is the program the process tests start: the built program
-// named by -exe, or else this test binary re-run as the server.
+// serverProgram is the program the process tests start, with args. It puts
+// a journal folder of the test's own before args: a path in the test's
+// temporary folder where no folder is. A program given no folder reads the
+// default one, which on this PC is the owner's, and no test without the
+// -journal flag may read it. A test that gives its own --journal-dir in args
+// wins, because the later value of a flag is the one kept.
 func serverProgram(t *testing.T, args ...string) mcptest.Program {
+	t.Helper()
+	own := "--" + config.JournalDirFlag + "=" + missingJournalDir(t)
+	return program(t, append([]string{own}, args...)...)
+}
+
+// defaultFolderProgram is the program with its default settings, which
+// reads the real journal folder of this PC. Only TestLiveState, behind the
+// -journal flag, may start it: TestNoTestProgramUsesTheDefaultFolder checks
+// that.
+func defaultFolderProgram(t *testing.T) mcptest.Program {
+	t.Helper()
+	return program(t)
+}
+
+// program is the built program named by -exe, or else this test binary
+// re-run as the server, with args. Every program a test of this package
+// starts is made here, and only serverProgram and defaultFolderProgram call
+// it.
+func program(t *testing.T, args ...string) mcptest.Program {
 	t.Helper()
 	if *exe != "" {
 		return mcptest.Built(t, *exe, args...)
 	}
 	return mcptest.ReRun(t, serveEnv, args...)
+}
+
+// missingJournalDir returns a path of the test's own for a journal folder
+// where no folder is.
+func missingJournalDir(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "no-journal-folder")
 }
 
 func TestVersionFlag(t *testing.T) {

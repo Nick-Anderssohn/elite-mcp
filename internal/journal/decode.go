@@ -9,7 +9,9 @@ import (
 // decoder turns one raw line into the events it reports, in commander's
 // vocabulary: none for a line that holds nothing a rule uses, such as an
 // EngineerContribution of credits, and two for an engineering roll, which
-// changes a module and spends materials. ok is false when the line lacks a field the decoder requires
+// changes a module and spends materials, and for a completed mission, which
+// rewards materials and ends the mission. ok is false when the line lacks a
+// field the decoder requires
 // or holds a value of the wrong type; the reader then counts the line as
 // dropped. A decoder returns no error, so that nothing of the line can
 // leave the package in one.
@@ -46,7 +48,7 @@ var decoders = map[string]decoder{
 	"Died":             timeOnly(func(s commander.Stamp) commander.Event { return commander.Died{Stamp: s} }),
 	"Resurrect":        timeOnly(func(s commander.Stamp) commander.Event { return commander.Resurrected{Stamp: s} }),
 	"Shutdown":         timeOnly(func(s commander.Stamp) commander.Event { return commander.GameClosed{Stamp: s} }),
-	"Missions":         timeOnly(func(s commander.Stamp) commander.Event { return commander.LoginListsArrived{Stamp: s} }),
+	"Missions":         decodeMissions,
 	"Loadout":          decodeLoadout,
 	"ShipyardSwap":     decodeShipyardSwap,
 	"ShipyardNew":      decodeShipyardNew,
@@ -76,6 +78,12 @@ var decoders = map[string]decoder{
 	"Rank":      decodeRank,
 	"Progress":  decodeProgress,
 	"Promotion": decodePromotion,
+
+	"MissionAccepted":   decodeMissionAccepted,
+	"MissionFailed":     missionEnd(commander.MissionWasFailed),
+	"MissionAbandoned":  missionEnd(commander.MissionWasAbandoned),
+	"MissionRedirected": decodeMissionRedirected,
+	"CargoDepot":        decodeCargoDepot,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

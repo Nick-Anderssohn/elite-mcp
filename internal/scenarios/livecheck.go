@@ -61,6 +61,7 @@ const (
 	checkGivenWithItems   = "is_given_with_items"
 	checkIsAList          = "is_a_list_of_rows"
 	checkNotAboveNeed     = "is_not_below_zero_nor_above_need"
+	checkGivenWithTarget  = "is_given_with_target"
 )
 
 // gameStates are the values game_state can have.
@@ -187,6 +188,12 @@ func objectWithText(field string) func(v any) bool {
 // isList reports whether v is a list, as JSON decodes one.
 func isList(v any) bool {
 	_, ok := v.([]any)
+	return ok
+}
+
+// isObject reports whether v is an object, as JSON decodes one.
+func isObject(v any) bool {
+	_, ok := v.(map[string]any)
 	return ok
 }
 
@@ -510,6 +517,44 @@ func planMaterialsAreSound(result map[string]any) *Finding {
 		}
 		if short, ok := raw.(float64); !ok || short < 0 || short > need {
 			return &Finding{Check: checkNotAboveNeed, Field: materialRows + "[].shortfall"}
+		}
+	}
+	return nil
+}
+
+// tradeHasOptionsOrReason requires a trade's answer that gives its target to
+// give options or no_trade_reason too: a trade worked out has one or the
+// other.
+func tradeHasOptionsOrReason(result map[string]any) *Finding {
+	if _, ok := result["target"]; !ok {
+		return nil
+	}
+	_, options := result[tradeRows]
+	if options || nonEmptyText(result["no_trade_reason"]) {
+		return nil
+	}
+	return &Finding{Check: checkGivenWithTarget, Field: tradeRows}
+}
+
+// tradeOptionsAreSound requires, of every option of a trade, pay_count and
+// receive_count to be numbers above zero and left_after a number not below
+// zero. A trade with no options passes.
+func tradeOptionsAreSound(result map[string]any) *Finding {
+	if _, present := result[tradeRows]; !present {
+		return nil
+	}
+	rows, ok := liveRows(result, tradeRows)
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: tradeRows}
+	}
+	for _, row := range rows {
+		for _, f := range []string{"pay_count", "receive_count"} {
+			if !numberAboveZero(row[f]) {
+				return &Finding{Check: checkAboveZero, Field: tradeRows + "[]." + f}
+			}
+		}
+		if !numberNotBelowZero(row["left_after"]) {
+			return &Finding{Check: checkNotBelowZero, Field: tradeRows + "[].left_after"}
 		}
 	}
 	return nil

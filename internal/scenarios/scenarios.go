@@ -33,6 +33,7 @@ const (
 	cargoRows    = "items"
 	engineerRows = "engineers"
 	planRows     = "entries"
+	tradeRows    = "options"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
@@ -50,6 +51,7 @@ var rowsKeys = map[string]string{
 	"ship_cargo":             cargoRows,
 	"engineers":              engineerRows,
 	"engineering_plan":       planRows,
+	"material_trade":         tradeRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -945,6 +947,41 @@ func All() []Scenario {
 				planMaterialsAreSound,
 			),
 		},
+		{
+			ID:       "TR1",
+			Question: "I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold?",
+			Tool:     "material_trade",
+			Args:     map[string]any{"material": "Datamined Wake Exceptions", "count": 10},
+			Journals: tradeFolder,
+			WantRows: true,
+			// Sixty of the grade 4 of the target's group pay for ten of its
+			// grade 5 at 6 for 1, the whole count; thirty of another encoded
+			// group's grade 5 pay for five at 6 for 1. Twelve of the group's
+			// grade 1 cannot pay for one unit, which costs 1,296, and iron is a
+			// raw material.
+			Check: all(
+				resultHas("target", fieldsAre(map[string]any{"symbol": tradeTarget, "held": 0.0})),
+				resultIs("trader_kind", "encoded"),
+				resultIs("count_planned", 10.0),
+				firstRowOf(tradeRows,
+					objectFieldsAre("pay", map[string]any{"symbol": tradeGradeUp}),
+					fieldIs("pay_count", 60.0), fieldIs("receive_count", 10.0),
+					fieldIs("gives_whole_count", true), fieldIs("left_after", 0.0),
+				),
+				someRowOf(tradeRows,
+					objectFieldsAre("pay", map[string]any{"symbol": tradeOtherGroup}),
+					fieldIs("pay_count", 30.0), fieldIs("receive_count", 5.0), fieldIs("gives_whole_count", false),
+				),
+				eachRowOf(tradeRows, anyOrder, objectFieldIsNoneOf("pay", "symbol", tradeLeftOut...)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("target", "holdings", isObject),
+				tradeHasOptionsOrReason,
+				tradeOptionsAreSound,
+			),
+		},
 	}
 }
 
@@ -1011,6 +1048,22 @@ const engineersFolder = "engineers"
 
 // The stored journal folder of EP1 and EP2.
 const planFolder = "plan"
+
+// The stored journal folder of TR1, and the symbols its check asserts: the
+// material wanted, the source of its own group a grade below it, and the
+// source of another encoded group at its grade. Its builder, in this
+// package's tests, writes them, with the counts the check asserts.
+const (
+	tradeFolder     = "trade"
+	tradeTarget     = "dataminedwake"
+	tradeGradeUp    = "hyperspacetrajectories"
+	tradeOtherGroup = "adaptiveencryptors"
+)
+
+// tradeLeftOut are the symbols of the folder's two materials no option may
+// pay with: the grade 1 of the target's group, too few to pay for one unit,
+// and a raw material.
+var tradeLeftOut = []any{"disruptedwakeechoes", "iron"}
 
 // recorded holds one replay set per scenario that has one, testdata/<id>/,
 // each with its own manifest at its root, and the stored journal folders,

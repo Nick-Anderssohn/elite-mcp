@@ -570,6 +570,41 @@ func listFieldsAre(list, field string, want ...any) rowRule {
 	}
 }
 
+// firstRowOf returns a Check that requires the result's list of rows under
+// key to have a first row, and that row to pass every rule: the best option
+// of a trade.
+func firstRowOf(key string, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return fmt.Errorf("the result's %s is empty", key)
+		}
+		if err := passes(rows[0], asEntryTests(rules)); err != nil {
+			return fmt.Errorf("the first row of the result's %s: %w", key, err)
+		}
+		return nil
+	}
+}
+
+// objectFieldIsNoneOf requires the row's field, when it is an object, to have
+// a key whose value is none of unwanted, as no option of a trade may pay with
+// a material that cannot pay.
+func objectFieldIsNoneOf(field, key string, unwanted ...any) rowRule {
+	return func(row map[string]any) error {
+		obj, ok := row[field].(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want an object", field, row[field])
+		}
+		if got, ok := obj[key]; !ok || slices.Contains(unwanted, got) {
+			return fmt.Errorf("%s.%s is %v, want one not of %v", field, key, got, unwanted)
+		}
+		return nil
+	}
+}
+
 // shortfallIsNeedLessHeld requires a row of a plan's materials to have a
 // shortfall of its need less what is held, or 0 when that is below 0.
 func shortfallIsNeedLessHeld(row map[string]any) error {

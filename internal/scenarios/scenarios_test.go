@@ -310,12 +310,49 @@ func TestChecks(t *testing.T) {
 	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
 	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
 
+	// A trade's answer: its target, and options that each pay with one
+	// material.
+	option := func(symbol string, grade, pay, receive float64, whole bool) map[string]any {
+		return map[string]any{
+			"pay":       map[string]any{"name": "A", "symbol": symbol, "grade": grade},
+			"pay_count": pay, "receive_count": receive, "gives_whole_count": whole,
+			"batch_pay": 6.0, "batch_receive": 1.0, "held": pay, "left_after": 0.0,
+		}
+	}
+	gradeUp, otherGroup := option("hyperspacetrajectories", 4, 60, 10, true), option("adaptiveencryptors", 5, 30, 5, false)
+	tradeTarget := map[string]any{"name": "Datamined Wake Exceptions", "symbol": "dataminedwake", "category": "encoded", "grade": 5.0, "held": 0.0, "cap": 100.0, "room": 100.0}
+	trade := func(options ...map[string]any) map[string]any {
+		return map[string]any{
+			"target": tradeTarget, "trader_kind": "encoded", "count_asked": 10.0, "count_planned": 10.0,
+			"options": result(options...)["stations"],
+		}
+	}
+	tr1 := trade(gradeUp, otherGroup)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"TR1", "right", tr1, true},
+		{"TR1", "some_held", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"held": 5.0, "room": 95.0})}), false},
+		{"TR1", "other_target", row(tr1, map[string]any{"target": row(tradeTarget, map[string]any{"symbol": "hyperspacetrajectories"})}), false},
+		{"TR1", "no_target", row(tr1, map[string]any{"target": nil}), false},
+		{"TR1", "raw_trader", row(tr1, map[string]any{"trader_kind": "raw"}), false},
+		{"TR1", "count_cut", row(tr1, map[string]any{"count_planned": 5.0}), false},
+		{"TR1", "other_group_first", trade(otherGroup, gradeUp), false},
+		{"TR1", "first_pays_more", trade(row(gradeUp, map[string]any{"pay_count": 66.0, "receive_count": 11.0}), otherGroup), false},
+		{"TR1", "first_not_whole", trade(row(gradeUp, map[string]any{"gives_whole_count": false}), otherGroup), false},
+		{"TR1", "first_leaves_some", trade(row(gradeUp, map[string]any{"left_after": 6.0}), otherGroup), false},
+		{"TR1", "other_group_whole", trade(gradeUp, row(otherGroup, map[string]any{"gives_whole_count": true})), false},
+		{"TR1", "other_group_pays_less", trade(gradeUp, row(otherGroup, map[string]any{"pay_count": 24.0, "receive_count": 4.0})), false},
+		{"TR1", "other_group_left_out", trade(gradeUp), false},
+		{"TR1", "grade_1_pays", trade(gradeUp, otherGroup, option("disruptedwakeechoes", 1, 12, 1, false)), false},
+		{"TR1", "iron_pays", trade(gradeUp, otherGroup, option("iron", 1, 100, 1, false)), false},
+		{"TR1", "no_options", row(tr1, map[string]any{"options": nil, "no_trade_reason": "nothing_to_pay_with"}), false},
+		{"TR1", "empty_options", trade(), false},
+
 		{"EP1", "right", ep1, true},
 		{"EP1", "other_engineer", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
 		{"EP1", "engineer_named", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer_assumed": false})}}), false},

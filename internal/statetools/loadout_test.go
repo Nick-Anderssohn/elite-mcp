@@ -1,0 +1,402 @@
+package statetools_test
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+)
+
+// TestShipLoadoutBuildsOutput checks that ship_loadout maps a view to the
+// answer it specifies: every module by its name, class and rating with its
+// code; the cosmetic slots counted and left out; the modified values only
+// of the modules asked for; the engineering filter; an unknown code shown
+// with a warning; and the figures and power with what makes them old.
+func TestShipLoadoutBuildsOutput(t *testing.T) {
+	t.Run("all_modules", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{})
+
+		ship, _ := got["ship"].(map[string]any)
+		if ship["type"] != "Asp Explorer" || ship["type_code"] != "asp" || ship["name"] != "Example Wanderer" || ship["ident"] != "EX-02" || ship["id"] != 3.0 {
+			t.Errorf("ship = %v, want the view's", got["ship"])
+		}
+		for field, want := range map[string]any{
+			"loadout_as_of": timestamp(loadoutAt), "max_jump_range_ly": 41.25, "unladen_mass_t": 350.5,
+			"cargo_capacity_t": 16.0, "fuel_capacity_t": 32.0, "fuel_reserve_t": 0.63, "cosmetic_slots_left_out": 2.0,
+		} {
+			if got[field] != want {
+				t.Errorf("%s = %v, want %v", field, got[field], want)
+			}
+		}
+		if _, ok := got["modules_changed_at"]; ok {
+			t.Errorf("modules_changed_at = %v; no module changed after the loadout", got["modules_changed_at"])
+		}
+
+		rows := rowsOf(t, got, "modules")
+		if slots := fieldsOf(rows, "slot"); !reflect.DeepEqual(slots, []any{"FrameShiftDrive", "PowerPlant", "MediumHardpoint1", "MediumHardpoint2", "Slot01_Size6"}) {
+			t.Errorf("slots = %v, want every module that is not cosmetic, in the loadout's order", slots)
+		}
+		fsd := rowWith(t, rows, "slot", "FrameShiftDrive")
+		want := map[string]any{
+			"slot": "FrameShiftDrive", "slot_kind": "core_internal", "name": "Frame Shift Drive", "class": 5.0, "rating": "A",
+			"code": "int_hyperdrive_size5_class5", "on": true, "priority": 0.0, "power_mw": 0.45,
+			"engineer": "Felicity Farseer", "blueprint": "FSD_LongRange", "grade": 5.0, "grade_progress_percent": 20.0,
+			"experimental_effect": "Mass Manager", "experimental_effect_code": "special_fsd_heavy",
+		}
+		if !reflect.DeepEqual(fsd, want) {
+			t.Errorf("the drive's row =\n%v\nwant\n%v", fsd, want)
+		}
+		laser := rowWith(t, rows, "slot", "MediumHardpoint1")
+		if laser["name"] != "Pulse Laser" || laser["mount"] != "gimballed" || laser["class"] != 2.0 || laser["slot_kind"] != "hardpoint" || laser["priority"] != 2.0 {
+			t.Errorf("the laser's row = %v, want a gimballed class 2 pulse laser in a hardpoint at priority 2", laser)
+		}
+		if _, ok := laser["rating"]; ok {
+			t.Errorf("the laser's row has a rating, which its code does not tell: %v", laser)
+		}
+		plant := rowWith(t, rows, "slot", "PowerPlant")
+		for _, field := range []string{"engineer", "blueprint", "grade", "grade_progress_percent", "experimental_effect", "experimental_effect_code", "power_mw"} {
+			if _, ok := plant[field]; ok {
+				t.Errorf("the stock power plant's row has %s: %v", field, plant)
+			}
+		}
+		for _, r := range rows {
+			if _, ok := r["modified_values"]; ok {
+				t.Errorf("%v has modified_values, and no module was asked for", r["slot"])
+			}
+		}
+
+		power, _ := got["power"].(map[string]any)
+		wantPower := map[string]any{
+			"capacity_mw": 15.3, "capacity_source": "table", "draw_mw": 9.7, "draw_retracted_mw": 0.3,
+			"draw_as_of": timestamp(drawAt), "draw_is_stale": false,
+		}
+		if !reflect.DeepEqual(power, wantPower) {
+			t.Errorf("power = %v, want %v: the sums rounded to two decimals", power, wantPower)
+		}
+		if parts := notKnownParts(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want none", parts)
+		}
+	})
+
+	t.Run("asked_modules_have_modified_values", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"modules": []string{"frame shift drive", "MediumHardpoint2"}})
+		rows := rowsOf(t, got, "modules")
+		if slots := fieldsOf(rows, "slot"); !reflect.DeepEqual(slots, []any{"FrameShiftDrive", "MediumHardpoint2"}) {
+			t.Fatalf("slots = %v, want only the two asked for", slots)
+		}
+		values, ok := rows[0]["modified_values"].([]any)
+		if !ok {
+			t.Fatalf("the drive's modified_values = %v, want a list", rows[0]["modified_values"])
+		}
+		want := []any{
+			map[string]any{"label": "Mass", "value": 26.0, "original_value": 20.0, "less_is_good": true},
+			map[string]any{"label": "FSDOptimalMass", "value": 1500.5, "original_value": 1050.0, "less_is_good": false},
+			map[string]any{"label": "WeaponMode", "value_text": "$WeaponMode_Made_Up;"},
+		}
+		if !reflect.DeepEqual(values, want) {
+			t.Errorf("modified_values =\n%v\nwant\n%v", values, want)
+		}
+		if plainValues, ok := rows[1]["modified_values"].([]any); !ok || len(plainValues) != 0 {
+			t.Errorf("the plain laser's modified_values = %v, want an empty list: it was asked for and has none", rows[1]["modified_values"])
+		}
+	})
+
+	t.Run("only_engineered", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"engineering": "engineered"})
+		if slots := fieldsOf(rowsOf(t, got, "modules"), "slot"); !reflect.DeepEqual(slots, []any{"FrameShiftDrive", "MediumHardpoint1"}) {
+			t.Errorf("slots = %v, want the two engineered modules", slots)
+		}
+	})
+
+	t.Run("only_not_engineered", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"engineering": "not_engineered"})
+		rows := rowsOf(t, got, "modules")
+		if slots := fieldsOf(rows, "slot"); !reflect.DeepEqual(slots, []any{"PowerPlant", "MediumHardpoint2", "Slot01_Size6"}) {
+			t.Errorf("slots = %v, want the three modules with no engineering", slots)
+		}
+		for _, r := range rows {
+			if _, ok := r["blueprint"]; ok {
+				t.Errorf("%v has a blueprint", r["slot"])
+			}
+		}
+	})
+
+	t.Run("cosmetic_slots_are_counted", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout.Modules = append(v.Loadout.Modules, fitted("Bobble01", "bobble_made_up", plain()), fitted("ShipName0", "nameplate_explorer01_white", plain()))
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if got["cosmetic_slots_left_out"] != 4.0 {
+			t.Errorf("cosmetic_slots_left_out = %v, want 4", got["cosmetic_slots_left_out"])
+		}
+		for _, r := range rowsOf(t, got, "modules") {
+			if r["slot_kind"] == "cosmetic" {
+				t.Errorf("the cosmetic slot %v is listed", r["slot"])
+			}
+		}
+		// A cosmetic slot is not found by name either.
+		text := errorTextOf(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"PaintJob"}})
+		if !strings.Contains(text, `"PaintJob"`) {
+			t.Errorf("asking for a cosmetic slot gives %q, want an error that names it", text)
+		}
+	})
+
+	t.Run("unknown_code_is_shown_with_a_warning", func(t *testing.T) {
+		v := loadoutView()
+		v.Warnings = []commander.Warning{{Kind: commander.WarnModuleNotInTable, Count: 1}}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		row := rowWith(t, rowsOf(t, got, "modules"), "slot", "Slot01_Size6")
+		if row["code"] != "int_madeup_size6_class5" {
+			t.Errorf("the unknown module's code = %v, want the code as it is", row["code"])
+		}
+		for _, field := range []string{"name", "class", "rating", "mount"} {
+			if _, ok := row[field]; ok {
+				t.Errorf("the unknown module's row has %s, which no table gave: %v", field, row)
+			}
+		}
+		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "1 module has a code the server's tables do not know") {
+			t.Errorf("warnings = %q, want the one about the unknown code", w)
+		}
+	})
+
+	t.Run("loadout_not_known", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout = commander.Loadout{Known: commander.NotWrittenYet}
+		v.Power = commander.Power{Capacity: commander.NotWrittenYet, Draw: commander.NotWrittenYet}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"frame shift drive"}})
+		for _, field := range []string{"modules", "loadout_as_of", "max_jump_range_ly", "cosmetic_slots_left_out", "power"} {
+			if _, ok := got[field]; ok {
+				t.Errorf("the answer has %s, and the loadout is not known: %v", field, got[field])
+			}
+		}
+		if got["ship"] == nil {
+			t.Error("the answer lacks the ship, which is known")
+		}
+		if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"loadout", "power.capacity_mw", "power.draw_mw"}) {
+			t.Errorf("not_known parts = %v, want the loadout and both power figures", parts)
+		}
+		e := notKnownEntry(t, got, "loadout")
+		if !strings.Contains(e["why"].(string), "switched to it") || !strings.Contains(e["how_to_get_it"].(string), "leaves outfitting") {
+			t.Errorf("the loadout's entry = %v, want why it is not written and what writes it", e)
+		}
+	})
+
+	t.Run("ship_not_known", func(t *testing.T) {
+		v := loadoutView()
+		v.Ship = commander.ShipIdentity{Known: commander.NotInJournals}
+		v.Loadout = commander.Loadout{Known: commander.NotInJournals}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if parts := notKnownParts(t, got); !slices.Equal(parts[:2], []string{"ship", "loadout"}) {
+			t.Errorf("not_known parts = %v, want the ship and the loadout first", parts)
+		}
+	})
+
+	t.Run("figures_older_than_modules", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout.ModulesChangedAt = changedAt
+		v.Warnings = []commander.Warning{{Kind: commander.WarnFiguresOlderThanModules}}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if got["modules_changed_at"] != timestamp(changedAt) {
+			t.Errorf("modules_changed_at = %v, want %s", got["modules_changed_at"], timestamp(changedAt))
+		}
+		if got["max_jump_range_ly"] != 41.25 {
+			t.Errorf("max_jump_range_ly = %v, want the loadout line's figure, unchanged", got["max_jump_range_ly"])
+		}
+		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "jump range, masses and capacities") {
+			t.Errorf("warnings = %q, want the one that the figures are older", w)
+		}
+	})
+
+	t.Run("stale_power", func(t *testing.T) {
+		v := loadoutView()
+		v.Power.DrawIsStale = true
+		v.Warnings = []commander.Warning{{Kind: commander.WarnPowerDrawStale}}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if power, _ := got["power"].(map[string]any); power["draw_is_stale"] != true {
+			t.Errorf("power = %v, want draw_is_stale true", got["power"])
+		}
+		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "right-hand modules panel") {
+			t.Errorf("warnings = %q, want the one that the draw is stale", w)
+		}
+	})
+}
+
+// TestShipLoadoutPowerParts checks the parts of power on their own: an
+// engineered capacity, a capacity not known and a draw not known each give
+// what is known and list the rest.
+func TestShipLoadoutPowerParts(t *testing.T) {
+	t.Run("engineered_capacity", func(t *testing.T) {
+		v := loadoutView()
+		v.Power.CapacityMW, v.Power.CapacitySource = 18.6, commander.CapacityFromEngineering
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if power, _ := got["power"].(map[string]any); power["capacity_mw"] != 18.6 || power["capacity_source"] != "engineering" {
+			t.Errorf("power = %v, want the engineered capacity", got["power"])
+		}
+	})
+
+	t.Run("capacity_not_in_table", func(t *testing.T) {
+		v := loadoutView()
+		v.Power.Capacity = commander.NotInTable
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		power, _ := got["power"].(map[string]any)
+		if _, ok := power["capacity_mw"]; ok || power["draw_mw"] != 9.7 {
+			t.Errorf("power = %v, want the draw and no capacity", power)
+		}
+		if e := notKnownEntry(t, got, "power.capacity_mw"); !strings.Contains(e["why"].(string), "tables have no figure") {
+			t.Errorf("the capacity's entry = %v, want why no table gives it", e)
+		}
+	})
+
+	t.Run("draw_not_known", func(t *testing.T) {
+		v := loadoutView()
+		v.Power.Draw = commander.NotWrittenYet
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		power, _ := got["power"].(map[string]any)
+		for _, field := range []string{"draw_mw", "draw_retracted_mw", "draw_as_of", "draw_is_stale"} {
+			if _, ok := power[field]; ok {
+				t.Errorf("power has %s, and the draw is not known: %v", field, power)
+			}
+		}
+		if e := notKnownEntry(t, got, "power.draw_mw"); !strings.Contains(e["how_to_get_it"].(string), "right-hand modules panel") {
+			t.Errorf("the draw's entry = %v, want what makes the game write it", e)
+		}
+	})
+}
+
+// TestShipLoadoutWhatAChangeLeavesNotKnown checks that what commander holds
+// as not known since a change is left out of the rows and listed, once for
+// each part with the slots it applies to, and that a module whose
+// engineering is not known passes neither engineering filter.
+func TestShipLoadoutWhatAChangeLeavesNotKnown(t *testing.T) {
+	v := loadoutView()
+	bought := fitted("Slot02_Size5", "int_shieldgenerator_size5_class5", commander.FittedEngineering{
+		Known: commander.NotKnownSinceAChange, EffectKnown: commander.NotKnownSinceAChange, ValuesKnown: commander.NotKnownSinceAChange,
+	})
+	bought.OnKnown, bought.On, bought.Priority = commander.NotKnownSinceAChange, commander.Opt[bool]{}, commander.Opt[int]{}
+	retrievedEngineering := engineered("ShieldGenerator_Reinforced", 3, 0.5)
+	retrievedEngineering.EffectKnown, retrievedEngineering.ValuesKnown, retrievedEngineering.Values = commander.NotKnownSinceAChange, commander.NotKnownSinceAChange, nil
+	retrieved := fitted("Slot03_Size4", "int_shieldcellbank_size4_class5", retrievedEngineering)
+	retrieved.OnKnown, retrieved.On, retrieved.Priority = commander.NotKnownSinceAChange, commander.Opt[bool]{}, commander.Opt[int]{}
+	v.Loadout.Modules = append(v.Loadout.Modules, bought, retrieved)
+	v.Loadout.ModulesChangedAt = changedAt
+
+	_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"Slot02_Size5", "Slot03_Size4"}})
+	rows := rowsOf(t, got, "modules")
+	b, r := rows[0], rows[1]
+	for _, field := range []string{"on", "priority", "engineer", "blueprint", "grade", "experimental_effect", "modified_values"} {
+		if _, ok := b[field]; ok {
+			t.Errorf("the module bought has %s: %v", field, b)
+		}
+	}
+	if r["blueprint"] != "ShieldGenerator_Reinforced" || r["grade"] != 3.0 || r["grade_progress_percent"] != 50.0 {
+		t.Errorf("the module retrieved = %v, want the blueprint, grade and progress its line gave", r)
+	}
+	for _, field := range []string{"on", "experimental_effect", "experimental_effect_code", "modified_values"} {
+		if _, ok := r[field]; ok {
+			t.Errorf("the module retrieved has %s: %v", field, r)
+		}
+	}
+	wantParts := []string{"modules[].on", "modules[].priority", "modules[].engineering", "modules[].experimental_effect", "modules[].modified_values"}
+	if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, wantParts) {
+		t.Errorf("not_known parts = %v, want %v", parts, wantParts)
+	}
+	for part, slots := range map[string][]string{
+		"modules[].on":                  {"the modules in Slot02_Size5 and Slot03_Size4"},
+		"modules[].engineering":         {"the module in Slot02_Size5", "bought"},
+		"modules[].experimental_effect": {"the module in Slot03_Size4", "storage"},
+	} {
+		e := notKnownEntry(t, got, part)
+		for _, s := range slots {
+			if !strings.Contains(e["why"].(string), s) {
+				t.Errorf("%s: why = %q, want it to say %q", part, e["why"], s)
+			}
+		}
+	}
+
+	// A module whose engineering is not known passes neither filter.
+	for _, filter := range []string{"engineered", "not_engineered"} {
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"engineering": filter})
+		for _, row := range rowsOf(t, got, "modules") {
+			if row["slot"] == "Slot02_Size5" {
+				t.Errorf("%s lists the module whose engineering is not known", filter)
+			}
+		}
+	}
+}
+
+// TestShipLoadoutUnknownModuleName checks that a name in modules that names
+// no slot, module or kind of module gets the closest names back, in an
+// error result.
+func TestShipLoadoutUnknownModuleName(t *testing.T) {
+	text := errorTextOf(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"modules": []string{"frame shfit drive"}})
+	for _, want := range []string{`"frame shfit drive"`, "closest names", `"Frame Shift Drive"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the error lacks %q: %s", want, text)
+		}
+	}
+
+	t.Run("named_but_not_fitted", func(t *testing.T) {
+		text := errorTextOf(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"modules": []string{"fuel scoop"}})
+		if !strings.Contains(text, `No module fitted to the ship is "fuel scoop"`) {
+			t.Errorf("the error = %q, want one that says no such module is fitted", text)
+		}
+	})
+}
+
+// TestShipLoadoutTooManyModulesFound checks that names that find more
+// modules than one call may list in full give an error result that names
+// the slots found, so the model can name fewer.
+func TestShipLoadoutTooManyModulesFound(t *testing.T) {
+	v := loadoutView()
+	var slots []string
+	for i := range commander.MaxDetailedModules {
+		slot := fmt.Sprintf("SmallHardpoint%d", i+1)
+		slots = append(slots, slot)
+		v.Loadout.Modules = append(v.Loadout.Modules, fitted(slot, "hpt_pulselaser_fixed_small", plain()))
+	}
+	text := errorTextOf(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"pulse laser"}})
+	if !strings.Contains(text, fmt.Sprintf("find %d modules", commander.MaxDetailedModules+2)) {
+		t.Errorf("the error does not count the modules found: %s", text)
+	}
+	for _, s := range append(slots, "MediumHardpoint1", "MediumHardpoint2") {
+		if !strings.Contains(text, s) {
+			t.Errorf("the error does not name %s: %s", s, text)
+		}
+	}
+
+	// As many as the limit is not too many.
+	v.Loadout.Modules = v.Loadout.Modules[:len(v.Loadout.Modules)-2]
+	_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"pulse laser"}})
+	if n := len(rowsOf(t, got, "modules")); n != commander.MaxDetailedModules {
+		t.Errorf("%d rows, want %d", n, commander.MaxDetailedModules)
+	}
+}
+
+// TestShipLoadoutDescriptionSaysWhatItsFiguresAre checks that the
+// description says exactly what the jump range and the two draw figures
+// are, and when the game writes the draw.
+func TestShipLoadoutDescriptionSaysWhatItsFiguresAre(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
+	d := strings.ToLower(listedTool(t, cs, shipLoadout).Description)
+	for name, wants := range map[string][]string{
+		"max_jump_range": {"max_jump_range_ly is the game's own max figure", "no cargo and fuel for one jump only", "no laden range is worked out"},
+		"draw_figures": {
+			"draw_mw is the sum of the figures in the game's modulesinfo.json", "one for each module the right-hand modules panel lists",
+			"does not say which modules are switched on", "draw_retracted_mw is the same sum without the weapon hardpoints",
+		},
+		"power_panel": {
+			"the figure the game last wrote", "when the right-hand modules panel is opened and a figure has changed",
+			"draw_is_stale means a module changed", "may be out of date", "opening the panel makes the game write a new one if a figure changed",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, want := range wants {
+				if !strings.Contains(d, want) {
+					t.Errorf("the description does not say %q", want)
+				}
+			}
+		})
+	}
+}

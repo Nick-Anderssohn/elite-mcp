@@ -3,6 +3,7 @@ package statetools
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -162,6 +163,10 @@ func (p part) missing(k commander.Known) notKnown {
 		if p.arriving != "" {
 			n.HowToGetIt = p.arriving
 		}
+	case commander.NotKnownSinceAChange:
+		n.Why = "A module changed after the game last wrote this ship's loadout, and the line of that change does not say it."
+	case commander.NotInTable:
+		n.Why = "The game does not state it, and the server's tables have no figure for this module's code."
 	default:
 		n.Why = "It was not found in the journal files."
 	}
@@ -195,3 +200,13 @@ const (
 func timestamp(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
+
+// round2 is how an answer shows a figure commander worked out as a sum or a
+// length: to two decimals, so that the noise of adding floats does not reach
+// the model. A figure the game wrote is shown as it wrote it.
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// ptr returns a pointer to a copy of v, for an optional field of an answer.
+func ptr[T any](v T) *T { return &v }

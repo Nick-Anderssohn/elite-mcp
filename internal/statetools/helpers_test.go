@@ -14,23 +14,39 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// fakeTracker answers every question with view, or err. It needs no source:
-// the tools see only views.
+// fakeTracker answers each question with its view (view for Status), or
+// err. It needs no source: the tools see only views.
 type fakeTracker struct {
-	mu    sync.Mutex
-	view  commander.StatusView
-	err   error
-	calls int
+	mu      sync.Mutex
+	view    commander.StatusView
+	loadout commander.LoadoutView
+	route   commander.RouteView
+	err     error
+	calls   int
 }
 
 func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
+	return answer(f, f.view)
+}
+
+func (f *fakeTracker) Loadout(context.Context) (commander.LoadoutView, error) {
+	return answer(f, f.loadout)
+}
+
+func (f *fakeTracker) Route(context.Context) (commander.RouteView, error) {
+	return answer(f, f.route)
+}
+
+// answer counts a question to f and gives v, or f's error.
+func answer[V any](f *fakeTracker, v V) (V, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
 	if f.err != nil {
-		return commander.StatusView{}, f.err
+		var zero V
+		return zero, f.err
 	}
-	return f.view, nil
+	return v, nil
 }
 
 // journalDirFlag is the flag name the tests register the tools with, as

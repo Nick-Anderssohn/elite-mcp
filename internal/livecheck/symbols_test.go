@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -35,6 +36,10 @@ import (
 //   - star_classes: every StarClass of a journal line, read from the raw
 //     lines by its key, as no decoder reads the lines that hold it, and every
 //     star class of NavRoute.json.
+//   - engineers: the id of every engineer a line names: each entry of a
+//     login's list of engineer progress, each line of progress with one
+//     engineer, each roll, and each engineered module of a Loadout line,
+//     read through journal's decoders. Its code is the id in base 10.
 //
 // It is the one check allowed to print a value: a game code its table
 // lacks, one on a line, and nothing else of the line it stood on (approved
@@ -46,10 +51,11 @@ const (
 	tableModules     = "modules"
 	tablePowerPlants = "power_plants"
 	tableStarClasses = "star_classes"
+	tableEngineers   = "engineers"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -117,13 +123,14 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 		return symbolReading{}, err
 	}
 
-	materials, modules, plants, stars := codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
 		for _, e := range b.Events {
 			moduleCodes(e, modules, plants)
 			materialSymbols(e, materials)
+			engineerIDs(e, engineers)
 		}
 	}
 	for _, data := range files {
@@ -148,6 +155,14 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 		}),
 		tableStarClasses: stars.count(tableStarClasses, func(code string) bool {
 			_, ok := gamedata.StarClassOf(code)
+			return ok
+		}),
+		tableEngineers: engineers.count(tableEngineers, func(code string) bool {
+			id, err := strconv.ParseUint(code, 10, 64)
+			if err != nil {
+				return false
+			}
+			_, ok := gamedata.EngineerByID(commander.EngineerID(id))
 			return ok
 		}),
 	}
@@ -208,6 +223,31 @@ func materialSymbols(e commander.Event, materials codeSet) {
 	}
 }
 
+// engineerIDs adds the id of every engineer an event names to engineers:
+// those of a list of progress, of a line of progress with one engineer, of a
+// roll, and of the engineered modules of a loadout.
+func engineerIDs(e commander.Event, engineers codeSet) {
+	add := func(id commander.EngineerID) { engineers.add(strconv.FormatUint(uint64(id), 10)) }
+	switch e := e.(type) {
+	case commander.EngineersListed:
+		for _, r := range e.Engineers {
+			add(r.ID)
+		}
+	case commander.EngineerUpdated:
+		add(e.ID)
+	case commander.ModuleEngineered:
+		if e.Engineering.EngineerID.Given {
+			add(e.Engineering.EngineerID.Value)
+		}
+	case commander.ShipSeen:
+		for _, m := range e.Modules.Value {
+			if id := m.Engineering.Value.EngineerID; m.Engineering.Given && id.Given {
+				add(id.Value)
+			}
+		}
+	}
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -236,9 +276,10 @@ func starClassesOf(data []byte, stars codeSet) {
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
-// on a line, and nothing else. The materials and modules subtests also need
-// one of their kind to have been seen. The check needs every journal file to be read and every
-// line to be decoded, or it could miss a code.
+// on a line, and nothing else. The materials, modules and engineers subtests
+// also need one of their kind to have been seen. The check needs every
+// journal file to be read and every line to be decoded, or it could miss a
+// code.
 func TestLiveSymbols(t *testing.T) {
 	dir := journalFolder(t)
 	r, err := checkSymbols(t.Context(), dir)
@@ -261,7 +302,7 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if (table == tableModules || table == tableMaterials) && c.Seen == 0 {
+			if (table == tableModules || table == tableMaterials || table == tableEngineers) && c.Seen == 0 {
 				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})

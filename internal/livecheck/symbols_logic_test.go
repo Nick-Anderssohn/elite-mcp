@@ -14,6 +14,9 @@ const (
 	madeUpPowerPlant = "int_powerplant_size9_class1"
 	madeUpStarClass  = "Q_MadeUp"
 	madeUpMaterial   = "madeupmaterial"
+	// madeUpEngineer is an engineer id no table holds; the check names an
+	// id in base 10.
+	madeUpEngineer = 900001
 )
 
 // startJump returns a StartJump line, which names the star class the jump
@@ -53,12 +56,15 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		{
 			name: "all_known",
 			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K"),
-				journaltest.Materials{At: at}.Line(), journaltest.MaterialCollected{At: at, Name: "Iron"}.Line()},
+				journaltest.Materials{At: at}.Line(), journaltest.MaterialCollected{At: at, Name: "Iron"}.Line(),
+				journaltest.EngineerProgress{At: at}.Line(), journaltest.EngineerUpdate{At: at, Rank: 4}.Line()},
 			route: journaltest.NavRoute{At: at}.Content(),
 			// The hatch, the drive, the stock plant and the weapon swapped;
 			// the engineered plant is a module too, which the rules know.
 			// The list's four materials, iron among them in two spellings.
-			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3},
+			// The list's three engineers, one of them also on the plant's
+			// engineering and on the single line.
+			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3},
 		},
 		{
 			name: "material_of_each_material_line",
@@ -83,6 +89,24 @@ func TestLiveSymbolsLogic(t *testing.T) {
 				madeUpMaterial + "_f", madeUpMaterial + "_g", madeUpMaterial + "_h", madeUpMaterial + "_i", madeUpMaterial + "_j",
 				madeUpMaterial + "_k", madeUpMaterial + "_l",
 			}},
+		},
+		{
+			name: "engineer_of_each_line",
+			lines: []string{
+				header,
+				journaltest.EngineerProgress{At: at, Engineers: []journaltest.EngineerEntry{
+					{Engineer: "Felicity Farseer", EngineerID: journaltest.DefaultEngineerID, Progress: "Known"},
+					{Engineer: "Made Up", EngineerID: madeUpEngineer, Progress: "Known"},
+				}}.Line(),
+				journaltest.EngineerUpdate{At: at, Engineer: "Made Up", EngineerID: madeUpEngineer + 1, Rank: 1}.Line(),
+				journaltest.EngineerCraft{At: at, Engineering: journaltest.Engineering{Engineer: "Made Up", EngineerID: madeUpEngineer + 2}}.Line(),
+				journaltest.Loadout{At: at, Modules: []journaltest.Module{
+					{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{Engineer: "Made Up", EngineerID: madeUpEngineer + 3}},
+					{Slot: "PowerPlant", Item: "int_powerplant_size2_class1"},
+				}}.Line(),
+			},
+			unknown: map[string][]string{tableEngineers: {"900001", "900002", "900003", "900004"}},
+			seen:    map[string]int{tableEngineers: 5},
 		},
 		{
 			name: "module_in_a_loadout",

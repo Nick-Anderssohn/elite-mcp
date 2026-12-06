@@ -1,0 +1,149 @@
+{
+  "sources": {
+    "eddi": {
+      "name": "EDDI",
+      "licence": "Apache-2.0",
+      "repository": "https://github.com/EDCD/EDDI",
+      "commit": "6e73a37d5308cf8e65bd715f4b2edb5e5c0d34ea",
+      "use": "copy"
+    },
+    "fdevids": {
+      "name": "FDevIDs",
+      "licence": "none",
+      "repository": "https://github.com/EDCD/FDevIDs",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/EDCD/FDevIDs/master/outfitting.csv"
+    },
+    "coriolis-data": {
+      "name": "coriolis-data",
+      "licence": "none for the data",
+      "repository": "https://github.com/EDCD/coriolis-data",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/EDCD/coriolis-data/master/modules/standard/power_plant.json"
+    },
+    "edsy": {
+      "name": "EDSY",
+      "licence": "CC BY-NC 4.0",
+      "repository": "https://github.com/taleden/EDSY",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/taleden/EDSY/master/eddb.js"
+    },
+    "journal-manual": {
+      "name": "Elite Dangerous Player Journal manual, version 38",
+      "licence": "Frontier's",
+      "repository": "published by Frontier Developments",
+      "use": "check"
+    },
+    "wiki": {
+      "name": "Elite Dangerous community wiki",
+      "licence": "CC BY-SA",
+      "repository": "https://elite-dangerous.fandom.com",
+      "use": "check"
+    }
+  },
+  "tables": {
+    "modules": {
+      "file": "modules.tsv",
+      "columns": {
+        "stem": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "Each module's code, reduced to its stem by the rules in modules.go; the 1,268 codes there give these rows. Where two kinds share a stem, the key keeps the part that tells them apart."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/Modules.resx",
+          "note": "The English name of each kind of module, keyed by the kind ModuleDefinitions.cs gives the code."
+        },
+        "group": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy", "wiki"],
+          "note": "The family a module belongs to for engineering, one of the closed list in groups.go."
+        },
+        "letters": {
+          "source": "eddi",
+          "path": "DataDefinitions/ModuleDefinitions.cs",
+          "note": "A row's rating letter for a class number where the standard rule (1 to 5 give E to A) is wrong for it: 48 of the 750 internal codes with a class number on 2026-12-05."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": [
+        {
+          "source": "fdevids",
+          "code": "int_mkii_passengercabin_size6_class1",
+          "field": "class",
+          "ours": "6",
+          "theirs": "5",
+          "reason": "The code says size 6, and EDDI and EDSY give class 6. FDevIDs alone gives 5."
+        },
+        {
+          "source": "fdevids",
+          "code": "int_mkii_passengercabin_size6_class2",
+          "field": "class",
+          "ours": "6",
+          "theirs": "5",
+          "reason": "The code says size 6, and EDDI and EDSY give class 6. FDevIDs alone gives 5."
+        },
+        {
+          "source": "fdevids",
+          "code": "hpt_railgun_fixed_medium",
+          "field": "mount",
+          "ours": "fixed",
+          "theirs": "",
+          "reason": "FDevIDs lists this code twice: as a hardpoint, fixed, and again as a pre-engineered mercgear module with no mount. The code says fixed."
+        }
+      ]
+    },
+    "power_plants": {
+      "file": "power_plants.tsv",
+      "columns": {
+        "code": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy", "fdevids"],
+          "note": "The 35 standard plants, class 2 to 8 rated E to A, and the 7 Guardian hybrid plants, class 2 to 8."
+        },
+        "capacity_mw": {
+          "written_by_hand": true,
+          "agreeing_sources": ["coriolis-data", "edsy"],
+          "note": "Written where coriolis-data and EDSY give the same value; on 2026-12-05 they agreed on all 42."
+        },
+        "alias": {
+          "written_by_hand": true,
+          "agreeing_sources": ["fdevids", "eddi"],
+          "note": "int_powerplant_size2_class1_free is the starter ship's 2E plant."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "star_classes": {
+      "file": "star_classes.tsv",
+      "columns": {
+        "code": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "The StarType codes the journal writes, in normal form."
+        },
+        "star": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"]
+        },
+        "kind": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "The search package's name for the star's kind. TestStarClassesAgreeWithSearch in app holds the two together."
+        },
+        "scoopable": {
+          "written_by_hand": true,
+          "agreeing_sources": ["journal-manual", "wiki"],
+          "note": "A ship can scoop fuel from the main-sequence classes O, B, A, F, G, K and M, their giants and supergiants included, and from no other star."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    }
+  }
+}

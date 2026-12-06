@@ -3,8 +3,10 @@ package scenarios_test
 import (
 	"encoding/json"
 	"maps"
+	"os"
 	"testing"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/scenarios"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/spansh/spanshtest"
 )
@@ -30,8 +32,16 @@ func TestAllIsComplete(t *testing.T) {
 			t.Errorf("scenario id %s is used twice", s.ID)
 		}
 		seen[s.ID] = true
-		if !namesItsSystems(s.Args) {
+		// A call to Spansh names its systems; a question about the player's
+		// own state is asked of the journal folder, and need name none.
+		if s.HasSet() && !namesItsSystems(s.Args) {
 			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system", s.ID)
+		}
+		if s.Journals != "" && s.LiveCheck == nil {
+			t.Errorf("%s: the scenario has a journal folder and no LiveCheck", s.ID)
+		}
+		if s.Args == nil {
+			t.Errorf("%s: the call has no arguments object; a call with none sends {}", s.ID)
 		}
 		// The arguments go to a client as JSON.
 		if _, err := json.Marshal(s.Args); err != nil {
@@ -51,18 +61,42 @@ func namesItsSystems(args map[string]any) bool {
 	return named("reference_system") || (named("from_system") && named("to_system"))
 }
 
-// TestEveryScenarioHasASet checks that each scenario's recorded set is a
-// set the replay server can serve.
-func TestEveryScenarioHasASet(t *testing.T) {
+// TestEveryScenarioHasItsData checks that each scenario has a recorded set,
+// a journal folder, or both, and that each is usable: a set the replay server
+// can serve, and a folder journaltest can write, with the time its question
+// is asked at.
+func TestEveryScenarioHasItsData(t *testing.T) {
 	for _, s := range scenarios.All() {
 		t.Run(s.ID, func(t *testing.T) {
-			set, err := scenarios.Set(s.ID)
-			if err != nil {
-				t.Fatalf("Set: %v", err)
+			if !s.HasSet() && s.Journals == "" {
+				t.Fatal("the scenario has neither a recorded set nor a journal folder")
 			}
-			srv := spanshtest.New(t, set, spanshtest.Options{})
-			if srv.RecordedAt().IsZero() {
-				t.Error("the set has no recording time")
+			if s.HasSet() {
+				set, err := scenarios.Set(s.ID)
+				if err != nil {
+					t.Fatalf("Set: %v", err)
+				}
+				srv := spanshtest.New(t, set, spanshtest.Options{})
+				if srv.RecordedAt().IsZero() {
+					t.Error("the set has no recording time")
+				}
+			}
+			if s.Journals != "" {
+				jf, err := scenarios.Journals(s.Journals)
+				if err != nil {
+					t.Fatalf("Journals: %v", err)
+				}
+				if jf.AskedAt.IsZero() {
+					t.Error("the journal folder has no time its questions are asked at")
+				}
+				f := journaltest.WriteStored(t, jf.Files)
+				entries, err := os.ReadDir(f.Dir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(entries) == 0 {
+					t.Error("the journal folder holds no file")
+				}
 			}
 		})
 	}
@@ -173,6 +207,16 @@ func TestChecks(t *testing.T) {
 	// A distance is one answer, not a list of rows.
 	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
 	d2 := map[string]any{"from_system": "Sol", "to_system": "Achenar", "distance_ly": 139.45, "data_source": "Spansh"}
+
+	// The answer from the stored journal folder commander, as CS1 to CS3
+	// share it.
+	ship := map[string]any{"type": "Cobra Mk III", "type_code": "cobramkiii", "name": "Example Voyager", "ident": "EX-01", "id": 7.0}
+	cs := map[string]any{
+		"commander": "Test Pilot", "system": "Sol", "body": "Abraham Lincoln", "station": "Abraham Lincoln", "station_type": "Station",
+		"docked": false, "landed": false, "on_foot": true, "ship": ship,
+		"credits": 1234567.0, "credits_source": "login", "game_state": "open", "login_in_progress": false,
+		"not_known": []any{}, "warnings": []any{},
+	}
 
 	cases := []struct {
 		id     string
@@ -417,6 +461,31 @@ func TestChecks(t *testing.T) {
 		{"D2", "has_zero_min_jumps", row(d2, map[string]any{"min_jumps": 0.0}), false},
 		{"D2", "other_system", row(d2, map[string]any{"to_system": "Achuar"}), false},
 		{"D2", "no_from_system", row(d2, map[string]any{"from_system": nil}), false},
+
+		// A state answer is one object, checked for the exact values of its
+		// stored journal folder.
+		{"CS1", "right", cs, true},
+		{"CS1", "other_system", row(cs, map[string]any{"system": "Alpha Centauri"}), false},
+		{"CS1", "no_system", row(cs, map[string]any{"system": nil}), false},
+		{"CS1", "no_station", row(cs, map[string]any{"station": nil}), false},
+		{"CS1", "other_station", row(cs, map[string]any{"station": "Example Port"}), false},
+		{"CS1", "docked", row(cs, map[string]any{"docked": true}), false},
+		{"CS1", "not_on_foot", row(cs, map[string]any{"on_foot": false}), false},
+		{"CS1", "game_closed", row(cs, map[string]any{"game_state": "closed"}), false},
+
+		{"CS2", "right", cs, true},
+		{"CS2", "other_amount", row(cs, map[string]any{"credits": 1000000.0}), false},
+		{"CS2", "no_credits", row(cs, map[string]any{"credits": nil}), false},
+		{"CS2", "credits_as_text", row(cs, map[string]any{"credits": "1234567"}), false},
+		{"CS2", "from_the_status_file", row(cs, map[string]any{"credits_source": "status_file"}), false},
+
+		{"CS3", "right", cs, true},
+		{"CS3", "the_suit", row(cs, map[string]any{"ship": row(ship, map[string]any{"type": "Flight Suit", "name": "", "ident": ""})}), false},
+		{"CS3", "other_name", row(cs, map[string]any{"ship": row(ship, map[string]any{"name": "Made Up"})}), false},
+		{"CS3", "no_ident", row(cs, map[string]any{"ship": row(ship, map[string]any{"ident": nil})}), false},
+		{"CS3", "type_as_code", row(cs, map[string]any{"ship": row(ship, map[string]any{"type": "cobramkiii"})}), false},
+		{"CS3", "no_ship", row(cs, map[string]any{"ship": nil}), false},
+		{"CS3", "ship_not_an_object", row(cs, map[string]any{"ship": "Cobra Mk III"}), false},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

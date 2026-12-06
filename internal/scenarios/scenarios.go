@@ -1,19 +1,24 @@
 // Package scenarios holds the owner's questions from
 // docs/acceptance-questions.md as executable scenarios: for each one, the
 // tool call a model would make, what must be true of any correct answer, and
-// the Spansh answers recorded for that call.
+// the data it is asked against: the Spansh answers recorded for that call, a
+// hand-built journal folder, or both.
 //
 // It is test support: only test files import it. The in-process tests in app
 // and the child-process tests in cmd/elite-mcp run the same scenarios
-// against the same recorded sets, so the two levels cannot drift apart, and
-// the live tests run the same calls against the real Spansh. It imports no
-// project package; the test that uses a set hands it to spanshtest.
+// against the same recorded sets and journal folders, so the two levels
+// cannot drift apart, and the live tests run the same calls against the real
+// Spansh or the real journal folder. It imports no project package; the test
+// that uses a set hands it to spanshtest, and the test that uses a journal
+// folder hands it to journaltest.
 package scenarios
 
 import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"strings"
+	"time"
 )
 
 // The properties of an answer that hold its rows.
@@ -39,7 +44,8 @@ var rowsKeys = map[string]string{
 // figure, not a list. Rows returns nil for each of them. A tool is in this
 // set or in rowsKeys, never in both.
 var rowlessTools = map[string]bool{
-	"system_distance": true,
+	"system_distance":  true,
+	"commander_status": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -54,8 +60,28 @@ type Scenario struct {
 	// what is true of any correct answer. A search's check never asserts a
 	// count, a name or a price: those change daily. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
-	// distance between two systems, do not change.
+	// distance between two systems, do not change. A state scenario's check
+	// asserts exact values, because its journal folder is ours, and nothing
+	// that depends on the clock: its golden output, taken on a fixed clock,
+	// holds those.
 	Check func(result map[string]any) error
+	// Journals names the stored journal folder the question is asked
+	// against, testdata/journals/<name>/, read through Journals; "" for
+	// none. Several scenarios may share one folder.
+	Journals string
+	// LiveCheck reports what is wrong with a successful result given from
+	// any real journal folder, or nil when it could be right. Each finding
+	// names a check and a field, never a value, so that a live test can
+	// print it: the player's journal is private. A scenario with a journal
+	// folder has one.
+	LiveCheck func(result map[string]any) []Finding
+}
+
+// HasSet reports whether the scenario has a recorded Spansh set, which Set
+// returns. A scenario has a recorded set, a journal folder, or both.
+func (s Scenario) HasSet() bool {
+	_, err := Set(s.ID)
+	return err == nil
 }
 
 // HasRows reports whether s.Tool's answers hold a list of rows. A tool whose
@@ -492,14 +518,153 @@ func All() []Scenario {
 				resultLacks("min_jumps"),
 			),
 		},
+		{
+			ID:       "CS1",
+			Question: "Where am I right now, and am I docked?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The player logged in on foot in the station: the login says not
+			// docked and names the station as the body.
+			Check: all(
+				resultIs("system", commanderSystem),
+				resultIs("station", commanderStation),
+				resultIs("docked", false),
+				resultIs("on_foot", true),
+				resultIs("game_state", "open"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("system", "place", nonEmptyText),
+			),
+		},
+		{
+			ID:       "CS2",
+			Question: "How many credits do I have?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// Status.json is the closed game's, older than the login, so the
+			// balance is the login's.
+			Check: all(
+				resultIs("credits", float64(commanderCredits)),
+				resultIs("credits_source", "login"),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed("credits", "credits", numberNotBelowZero),
+				creditsSourceIsASource,
+			),
+		},
+		{
+			ID:       "CS3",
+			Question: "What ship am I flying?",
+			Tool:     "commander_status",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The newest login is on foot, so the ship is the one the older
+			// file names, which the walk back finds.
+			Check: resultHas("ship", fieldsAre(map[string]any{
+				"name":  commanderShipName,
+				"ident": commanderShipIdent,
+				"type":  commanderShipType,
+			})),
+			LiveCheck: liveChecks(
+				knownOrListed("ship", "ship", objectWithText("type")),
+			),
+		},
 	}
 }
 
-// recorded holds one replay set per scenario, testdata/<id>/, each with its
-// own manifest at its root.
+// The stored journal folder of CS1 to CS3, and the made-up values it holds
+// that their checks assert. Its builder, in this package's tests, writes the
+// same values.
+const (
+	commanderFolder    = "commander"
+	commanderSystem    = "Sol"
+	commanderStation   = "Abraham Lincoln"
+	commanderCredits   = 1234567
+	commanderShipCode  = "CobraMkIII"
+	commanderShipType  = "Cobra Mk III"
+	commanderShipName  = "Example Voyager"
+	commanderShipIdent = "EX-01"
+)
+
+// recorded holds one replay set per scenario that has one, testdata/<id>/,
+// each with its own manifest at its root, and the stored journal folders,
+// testdata/journals/<name>/.
 //
 //go:embed testdata
 var recorded embed.FS
+
+// journalsDir is the folder of the stored journal folders, in recorded.
+const journalsDir = "testdata/journals"
+
+// askedAtFile is the file, inside a stored journal folder, that holds the
+// time the folder's questions are asked at, in RFC 3339. It is not one of the
+// game's files, so Journals leaves it out of the files it hands a test.
+const askedAtFile = "asked-at.txt"
+
+// JournalFolder is a stored journal folder, as a test needs it.
+type JournalFolder struct {
+	// Files are the game's files of the folder, each line ending in LF as
+	// the repository stores it, for journaltest.WriteStored or
+	// WriteStoredMoved, which add the CR LF.
+	Files fs.FS
+	// AskedAt is the time the folder's questions are asked at: the clock of
+	// a test that writes the folder as stored. A test on the real clock
+	// moves the folder by the time since it.
+	AskedAt time.Time
+}
+
+// Journals returns the stored journal folder name: its game files and the
+// time its questions are asked at. No file is shared between two folders.
+func Journals(name string) (JournalFolder, error) {
+	if name == "" || strings.ContainsAny(name, `/\.`) {
+		return JournalFolder{}, fmt.Errorf("scenarios: %q is not the name of a stored journal folder", name)
+	}
+	sub, err := fs.Sub(recorded, journalsDir+"/"+name)
+	if err != nil {
+		return JournalFolder{}, err
+	}
+	data, err := fs.ReadFile(sub, askedAtFile)
+	if err != nil {
+		return JournalFolder{}, fmt.Errorf("scenarios: no stored journal folder %q: %w", name, err)
+	}
+	at, err := time.Parse(time.RFC3339, strings.TrimSpace(string(data)))
+	if err != nil {
+		return JournalFolder{}, fmt.Errorf("scenarios: the time of the stored journal folder %q: %w", name, err)
+	}
+	return JournalFolder{Files: gameFiles{sub}, AskedAt: at}, nil
+}
+
+// gameFiles is a stored journal folder without its asked-at file: only the
+// game's own files.
+type gameFiles struct{ fsys fs.FS }
+
+// Open opens a file of the folder; the asked-at file is not there.
+func (g gameFiles) Open(name string) (fs.File, error) {
+	if name == askedAtFile {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return g.fsys.Open(name)
+}
+
+// ReadDir lists a folder of the folder, without the asked-at file.
+func (g gameFiles) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(g.fsys, name)
+	if err != nil {
+		return nil, err
+	}
+	out := entries[:0:0]
+	for _, e := range entries {
+		if name == "." && e.Name() == askedAtFile {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
 
 // Set returns the recorded Spansh answers for the scenario id, as a replay
 // set for spanshtest: the manifest at its root, the golden request bodies

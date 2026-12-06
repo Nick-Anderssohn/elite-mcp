@@ -257,14 +257,21 @@ func ask[V any](ctx context.Context, e errorTexts, question func(context.Context
 		var zero V
 		return zero, e.toolError(err)
 	}
-	c := meta(v).Counts
-	toolkit.Count(ctx, countLinesRead, int64(c.Lines))
-	toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
-	toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+	CountReads(ctx, meta(v).Counts)
 	return v, nil
 }
 
-// The names of the counts a state call adds to its log line.
+// CountReads adds what one call read to the call's log line, under the names
+// every call that reads the journal uses: a state call, and a search that
+// starts from the player's system. It is the one place those names are
+// written. It adds counts only, never a journal value.
+func CountReads(ctx context.Context, c commander.ReadCounts) {
+	toolkit.Count(ctx, countLinesRead, int64(c.Lines))
+	toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
+	toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+}
+
+// The names of the counts a call that reads the journal adds to its log line.
 const (
 	countLinesRead    = "lines_read"
 	countLinesDropped = "lines_dropped"

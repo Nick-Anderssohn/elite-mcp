@@ -133,14 +133,6 @@ func New(opts Options) (*mcp.Server, error) {
 	return s, nil
 }
 
-// The names of the read counts a search from the player's system adds to
-// its call's log line: the names a state call gives the same counts.
-const (
-	countLinesRead    = "lines_read"
-	countLinesDropped = "lines_dropped"
-	countFilesWalked  = "files_walked"
-)
-
 // playerSystem returns the function that gives the search tools the system
 // the player is in, from the Tracker's place. The search side and the state
 // side meet only here: searchtools gets a plain function and knows nothing
@@ -161,10 +153,7 @@ func playerSystem(t *commander.Tracker) searchtools.PlayerSystem {
 			}
 			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.CouldNotBeRead, Cause: err}
 		}
-		c := v.Counts
-		toolkit.Count(ctx, countLinesRead, int64(c.Lines))
-		toolkit.Count(ctx, countLinesDropped, int64(c.Dropped))
-		toolkit.Count(ctx, countFilesWalked, int64(c.FilesWalked))
+		statetools.CountReads(ctx, v.Counts)
 		if v.Place.Known != commander.KnownYes {
 			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoLocation}
 		}

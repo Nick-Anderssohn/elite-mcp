@@ -160,6 +160,10 @@ var warningKinds = []namedKind{
 	{"login_arriving", commander.WarnLoginArriving},
 	{"side_file_not_ready", commander.WarnSideFileNotReady},
 	{"side_file_of_another_commander", commander.WarnSideFileOfAnotherCommander},
+	{"figures_older_than_modules", commander.WarnFiguresOlderThanModules},
+	{"power_draw_stale", commander.WarnPowerDrawStale},
+	{"module_not_in_table", commander.WarnModuleNotInTable},
+	{"route_plotted_elsewhere", commander.WarnRoutePlottedElsewhere},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -199,6 +203,28 @@ func TestWarningWording(t *testing.T) {
 		"side_file_of_another_commander": {
 			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.StatusSideFile},
 				"The game's Status.json file was written while another commander was playing, so it was not used."},
+			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.ModulePowerSideFile},
+				"The game's ModulesInfo.json file was written while another commander was playing, so it was not used."},
+			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.RouteSideFile},
+				"The game's NavRoute.json file was written while another commander was playing, so it was not used."},
+		},
+		"figures_older_than_modules": {
+			{commander.Warning{Kind: commander.WarnFiguresOlderThanModules},
+				"A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."},
+		},
+		"power_draw_stale": {
+			{commander.Warning{Kind: commander.WarnPowerDrawStale},
+				"A module changed, or the ship was switched, after the game last wrote its power figures, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."},
+		},
+		"module_not_in_table": {
+			{commander.Warning{Kind: commander.WarnModuleNotInTable, Count: 1},
+				"1 module has a code the server's tables do not know, so it is shown by its code alone."},
+			{commander.Warning{Kind: commander.WarnModuleNotInTable, Count: 2},
+				"2 modules have a code the server's tables do not know, so they are shown by their code alone."},
+		},
+		"route_plotted_elsewhere": {
+			{commander.Warning{Kind: commander.WarnRoutePlottedElsewhere},
+				"The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."},
 		},
 	}
 	for _, k := range warningKinds {

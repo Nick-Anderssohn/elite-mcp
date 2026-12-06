@@ -162,6 +162,26 @@ func TestVoucherLedger(t *testing.T) {
 		rowsAre(t, "bounties after a new award", vouchersOf(t, s).Bounties, VoucherRow{gaia, 800})
 	})
 
+	t.Run("redemption_never_adds", func(t *testing.T) {
+		// A part of a negative amount, of a kind no award of which is held,
+		// changes nothing and does not panic.
+		v := vouchersOf(t, withVouchers(redeemed(1, VoucherCombatBond, gaia, -5)))
+		if len(v.CombatBonds.Rows) != 0 || v.Total != 0 || v.RedemptionsNamingNoFaction != 0 {
+			t.Errorf("after a negative redemption with nothing held: %+v, want nothing", v)
+		}
+		// Of a faction that is held, a part of 0 or less takes nothing and
+		// adds nothing; nor does one through a broker.
+		withBroker := redeemed(3, VoucherBounty, gaia, -5000)
+		withBroker.BrokerPercent = Some(25.0)
+		v = vouchersOf(t, withVouchers(awarded(1, VoucherBounty, gaia, 1000), redeemed(2, VoucherBounty, gaia, -500, gaia, 0), withBroker))
+		rowsAre(t, "bounties after parts of 0 or less", v.Bounties, VoucherRow{gaia, 1000})
+		// A part of a faction with no entry makes none, though another kind
+		// holds one of that faction.
+		v = vouchersOf(t, withVouchers(awarded(1, VoucherBounty, gaia, 1000), redeemed(2, VoucherCombatBond, gaia, 300), redeemed(3, VoucherBounty, workers, 200)))
+		rowsAre(t, "bounties", v.Bounties, VoucherRow{gaia, 1000})
+		rowsAre(t, "combat bonds", v.CombatBonds)
+	})
+
 	t.Run("redemption_through_a_broker", func(t *testing.T) {
 		// 7500 paid out after a 25 percent cut was 10000 before it.
 		broker := func(minutes int, percent float64, pairs ...any) VouchersRedeemed {

@@ -17,7 +17,9 @@ import (
 //     and combat bonds. An award adds its amount to its faction's entry.
 //   - A redemption takes from each faction it names the amount it names for
 //     it, and an entry never goes below zero. A redemption of another kind
-//     of voucher changes nothing.
+//     of voucher changes nothing. A part of 0 credits or less, or of a
+//     faction with no entry, takes nothing: a redemption never adds to the
+//     ledger.
 //   - A redemption through a broker names what was paid out, after the
 //     broker's cut: every amount on such a line is taken to be after the cut.
 //     The amount taken from a faction's entry is the amount before the cut:
@@ -156,7 +158,10 @@ func (h *heldVouchers) award(e VoucherAwarded) {
 
 // redeem applies a redemption: each part that names a faction takes its
 // amount before the broker's cut from that faction's entry, which never goes
-// below zero; a part that names none, or a line with no part, is counted.
+// below zero; a part that names none, or a line with no part, is counted. A
+// part of 0 credits or less takes nothing, as an award of that much adds
+// nothing, and a part of a faction with no entry has nothing to take from:
+// a redemption never adds to an entry, nor makes one.
 func (h *heldVouchers) redeem(e VouchersRedeemed) {
 	if !kept(e.Kind) {
 		return
@@ -171,7 +176,11 @@ func (h *heldVouchers) redeem(e VouchersRedeemed) {
 			h.unnamed++
 			continue
 		}
-		left := entries[p.Faction] - beforeTheCut(p.Amount, e.BrokerPercent)
+		held, ok := entries[p.Faction]
+		if !ok || p.Amount <= 0 {
+			continue
+		}
+		left := held - beforeTheCut(p.Amount, e.BrokerPercent)
 		if left > 0 {
 			entries[p.Faction] = left
 		} else {

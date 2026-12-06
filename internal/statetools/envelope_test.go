@@ -1,0 +1,290 @@
+package statetools_test
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
+)
+
+// TestEnvelope checks the envelope every state answer holds: each property,
+// and that not_known and warnings are lists even when they are empty.
+func TestEnvelope(t *testing.T) {
+	t.Run("all_known", func(t *testing.T) {
+		text, got := answerOf(t, knownView())
+		for _, k := range envelopeKeys {
+			if _, ok := got[k]; !ok {
+				t.Errorf("answer has no %s: %s", k, text)
+			}
+		}
+		if got["as_of"] != asOf.Format(time.RFC3339) {
+			t.Errorf("as_of = %v, want %s", got["as_of"], asOf.Format(time.RFC3339))
+		}
+		if got["age_seconds"] != 90.0 {
+			t.Errorf("age_seconds = %v, want 90", got["age_seconds"])
+		}
+		if got["game_state"] != "open" {
+			t.Errorf("game_state = %v, want open", got["game_state"])
+		}
+		if got["login_in_progress"] != false {
+			t.Errorf("login_in_progress = %v, want false", got["login_in_progress"])
+		}
+		ds, _ := got["data_source"].(string)
+		if !strings.Contains(ds, "journal files on this PC") || !strings.Contains(ds, "Nothing is sent") {
+			t.Errorf("data_source = %q, want the game's journal files on this PC, and that nothing is sent", ds)
+		}
+		// Empty, and still lists: [] in the text, never null or absent.
+		if parts := notKnownEntries(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want empty", parts)
+		}
+		if ws := warningsOf(t, got); len(ws) != 0 {
+			t.Errorf("warnings = %v, want empty", ws)
+		}
+		for _, want := range []string{`"not_known":[]`, `"warnings":[]`} {
+			if !strings.Contains(text, want) {
+				t.Errorf("answer text does not hold %s: %s", want, text)
+			}
+		}
+	})
+
+	t.Run("nothing_known", func(t *testing.T) {
+		text, got := answerOf(t, unknownView(commander.NotInJournals))
+		// No line was read: no as_of, and no age of it.
+		for _, k := range []string{"as_of", "age_seconds"} {
+			if _, ok := got[k]; ok {
+				t.Errorf("answer has %s with no line read: %s", k, text)
+			}
+		}
+		if got["game_state"] != "starting" {
+			t.Errorf("game_state = %v, want starting", got["game_state"])
+		}
+		want := []string{"commander", "place", "ship", "credits", "legal_state"}
+		if parts := notKnownParts(t, got); !slices.Equal(parts, want) {
+			t.Errorf("not_known parts = %v, want %v", parts, want)
+		}
+		for _, e := range notKnownEntries(t, got) {
+			if why, _ := e["why"].(string); why == "" {
+				t.Errorf("not_known entry %v says no why", e)
+			}
+		}
+		if ws := warningsOf(t, got); len(ws) != 0 {
+			t.Errorf("warnings = %v, want empty", ws)
+		}
+		// Only the envelope: every part of the tool's own is left out.
+		for k := range got {
+			if !slices.Contains(envelopeKeys, k) {
+				t.Errorf("answer has %s, which is not known: %s", k, text)
+			}
+		}
+	})
+
+	t.Run("login_arriving", func(t *testing.T) {
+		v := knownView()
+		v.LoginArriving = true
+		v.Warnings = []commander.Warning{{Kind: commander.WarnLoginArriving}}
+		// The place comes about a minute into a login.
+		v.Place = commander.Place{Known: commander.NotWrittenYet}
+		_, got := answerOf(t, v)
+		if got["login_in_progress"] != true {
+			t.Errorf("login_in_progress = %v, want true", got["login_in_progress"])
+		}
+		ws := warningsOf(t, got)
+		if len(ws) != 1 || !strings.HasPrefix(ws[0], "A login is still arriving") {
+			t.Errorf("warnings = %q, want the one that says a login is still arriving", ws)
+		}
+		place := notKnownEntry(t, got, "place")
+		if place["why"] != "The game has not written it yet." {
+			t.Errorf("place's why = %v, want that the game has not written it yet", place["why"])
+		}
+		if how, _ := place["how_to_get_it"].(string); !strings.Contains(how, "about a minute into a login") {
+			t.Errorf("place's how_to_get_it = %q, want to ask again a minute into the login", how)
+		}
+		// What arrived earlier is still served.
+		if got["commander"] != "Test Pilot" || got["credits"] != 1234567.0 {
+			t.Errorf("commander %v and credits %v, want the earlier values served", got["commander"], got["credits"])
+		}
+	})
+
+	t.Run("age_floor", func(t *testing.T) {
+		// A line's timestamp can be up to a second ahead of the PC's clock.
+		v := knownView()
+		v.AsOf = fixedNow.Add(time.Second)
+		_, got := answerOf(t, v)
+		if got["age_seconds"] != 0.0 {
+			t.Errorf("age_seconds = %v for a line a second ahead of the clock, want 0", got["age_seconds"])
+		}
+		if got["as_of"] != v.AsOf.Format(time.RFC3339) {
+			t.Errorf("as_of = %v, want %s", got["as_of"], v.AsOf.Format(time.RFC3339))
+		}
+	})
+
+	t.Run("game_states", func(t *testing.T) {
+		for g, want := range map[commander.GameState]string{
+			commander.GameIsClosed:   "closed",
+			commander.GameIsStarting: "starting",
+			commander.GameIsOpen:     "open",
+		} {
+			v := knownView()
+			v.Game = g
+			if _, got := answerOf(t, v); got["game_state"] != want {
+				t.Errorf("game_state for %v = %v, want %s", g, got["game_state"], want)
+			}
+		}
+	})
+
+	t.Run("as_of_in_utc", func(t *testing.T) {
+		v := knownView()
+		v.AsOf = asOf.In(time.FixedZone("UTC+2", 2*60*60))
+		if _, got := answerOf(t, v); got["as_of"] != asOf.Format(time.RFC3339) {
+			t.Errorf("as_of = %v, want %s in UTC", got["as_of"], asOf.Format(time.RFC3339))
+		}
+	})
+}
+
+// namedKind is a warning kind and the name of its subtest.
+type namedKind struct {
+	name string
+	kind commander.WarningKind
+}
+
+// warningKinds lists every warning kind with its subtest name. It is
+// complete: TestWarningWording fails on a kind commander defines that it
+// does not list.
+var warningKinds = []namedKind{
+	{"lines_dropped", commander.WarnLinesDropped},
+	{"files_unreadable", commander.WarnFilesUnreadable},
+	{"login_arriving", commander.WarnLoginArriving},
+	{"side_file_not_ready", commander.WarnSideFileNotReady},
+	{"side_file_of_another_commander", commander.WarnSideFileOfAnotherCommander},
+}
+
+// TestWarningWording checks the sentence of each kind of warning, as the
+// model reads it in an answer.
+func TestWarningWording(t *testing.T) {
+	// Every kind commander defines has a String other than its fallback.
+	for k := commander.WarningKind(1); !strings.HasPrefix(k.String(), "unknown"); k++ {
+		if !slices.ContainsFunc(warningKinds, func(w namedKind) bool { return w.kind == k }) {
+			t.Errorf("warning kind %v has no case here", k)
+		}
+	}
+
+	cases := map[string][]struct {
+		w    commander.Warning
+		want string
+	}{
+		"lines_dropped": {
+			{commander.Warning{Kind: commander.WarnLinesDropped, Count: 1},
+				"1 line of the journal files could not be read and was skipped, so the answer may miss what it said."},
+			{commander.Warning{Kind: commander.WarnLinesDropped, Count: 3},
+				"3 lines of the journal files could not be read and were skipped, so the answer may miss what they said."},
+		},
+		"files_unreadable": {
+			{commander.Warning{Kind: commander.WarnFilesUnreadable, Count: 1},
+				"1 journal file could not be opened and was skipped, so the answer may miss what it holds."},
+			{commander.Warning{Kind: commander.WarnFilesUnreadable, Count: 2},
+				"2 journal files could not be opened and were skipped, so the answer may miss what they hold."},
+		},
+		"login_arriving": {
+			{commander.Warning{Kind: commander.WarnLoginArriving},
+				"A login is still arriving: the game writes a login's lines over up to a minute, so parts of this answer may be from before it. Ask again in a minute."},
+		},
+		"side_file_not_ready": {
+			{commander.Warning{Kind: commander.WarnSideFileNotReady, File: commander.StatusSideFile},
+				"The game's Status.json file was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."},
+		},
+		"side_file_of_another_commander": {
+			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.StatusSideFile},
+				"The game's Status.json file was written while another commander was playing, so it was not used."},
+		},
+	}
+	for _, k := range warningKinds {
+		t.Run(k.name, func(t *testing.T) {
+			cs := cases[k.name]
+			if len(cs) == 0 {
+				t.Fatalf("no case for %s", k.name)
+			}
+			for _, c := range cs {
+				if c.w.Kind != k.kind {
+					t.Fatalf("case %v is not of kind %v", c.w, k.kind)
+				}
+				v := knownView()
+				v.Warnings = []commander.Warning{c.w}
+				_, got := answerOf(t, v)
+				if ws := warningsOf(t, got); len(ws) != 1 || ws[0] != c.want {
+					t.Errorf("warnings = %q\nwant      [%q]", ws, c.want)
+				}
+			}
+		})
+	}
+
+	t.Run("in_order", func(t *testing.T) {
+		v := knownView()
+		for _, k := range warningKinds {
+			v.Warnings = append(v.Warnings, commander.Warning{Kind: k.kind, Count: 2, File: commander.StatusSideFile})
+		}
+		_, got := answerOf(t, v)
+		if ws := warningsOf(t, got); len(ws) != len(warningKinds) {
+			t.Errorf("answer has %d warnings, want %d, one for each: %q", len(ws), len(warningKinds), ws)
+		}
+	})
+
+	t.Run("unworded", func(t *testing.T) {
+		// A kind or a side file with no words still gives a sentence, and
+		// names no figure it cannot explain.
+		v := knownView()
+		v.Warnings = []commander.Warning{
+			{Kind: commander.WarningKind(1000), Count: 42},
+			{Kind: commander.WarnSideFileNotReady, File: commander.SideFileKind(1000)},
+		}
+		_, got := answerOf(t, v)
+		ws := warningsOf(t, got)
+		if len(ws) != 2 {
+			t.Fatalf("warnings = %q, want 2", ws)
+		}
+		for _, w := range ws {
+			if w == "" || strings.Contains(w, "42") || strings.Contains(w, "1000") {
+				t.Errorf("warning %q is empty or carries a figure it cannot explain", w)
+			}
+		}
+		if !strings.HasPrefix(ws[1], "One of the game's side files") {
+			t.Errorf("warning for an unnamed side file = %q", ws[1])
+		}
+	})
+}
+
+// TestCountsReachTheLogLine checks that a state call's one log line holds
+// the view's read counts, as numbers, and nothing of the answer.
+func TestCountsReachTheLogLine(t *testing.T) {
+	v := knownView()
+	v.Counts = commander.ReadCounts{Lines: 2204, Dropped: 3, FilesWalked: 2}
+	cs, logs := connect(t, &fakeTracker{view: v})
+	mcptest.Answer(t, callStatus(t, cs))
+
+	recs := logs.ToolCalls(t)
+	if len(recs) != 1 {
+		t.Fatalf("got %d tool call log lines, want 1", len(recs))
+	}
+	counts, ok := recs[0]["counts"].(map[string]any)
+	if !ok {
+		t.Fatalf("log line has no counts group: %v", recs[0])
+	}
+	want := map[string]float64{"lines_read": 2204, "lines_dropped": 3, "files_walked": 2}
+	if len(counts) != len(want) {
+		t.Errorf("counts = %v, want %v", counts, want)
+	}
+	for k, n := range want {
+		if counts[k] != n {
+			t.Errorf("counts[%s] = %v, want %v", k, counts[k], n)
+		}
+	}
+	line := fmt.Sprint(recs[0])
+	for _, value := range []string{"Test Pilot", "Sol", "Example Wanderer", "EX-01", "1234567"} {
+		if strings.Contains(line, value) {
+			t.Errorf("the log line holds %q, a value of the answer: %s", value, line)
+		}
+	}
+}

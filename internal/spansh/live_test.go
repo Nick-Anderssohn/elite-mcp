@@ -219,8 +219,8 @@ func TestLiveMarketSearches(t *testing.T) {
 }
 
 // TestLiveShipAndModuleLists checks that Spansh's ship and module lists
-// hold the names the scenarios and the research rely on, spelt as the
-// research found them, and that the module lists hold every class the
+// hold the names the scenarios, the research and the tool descriptions rely
+// on, spelt as the research found them, and that the module lists hold every class the
 // domain allows and the ratings the searches use.
 func TestLiveShipAndModuleLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
@@ -238,7 +238,10 @@ func TestLiveShipAndModuleLists(t *testing.T) {
 		t.Logf("%s: %d values", field, len(list))
 	}
 	check(fieldShips, []string{"Python MkII", "Python", "Anaconda"})
-	check(fieldModules, []string{"Frame Shift Drive", "Fuel Scoop", "Life Support"})
+	// find_ships_and_modules' description names each model of frame shift
+	// drive by Spansh's name for it.
+	check(fieldModules, []string{"Frame Shift Drive", "Frame Shift Drive (SCO)",
+		"Mk II Supercharge Optimised Frame Shift Drive (SCO)", "Fuel Scoop", "Life Support"})
 	var classes []string
 	for class := search.MinModuleClass; class <= search.MaxModuleClass; class++ {
 		classes = append(classes, strconv.Itoa(class))

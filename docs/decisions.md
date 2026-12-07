@@ -840,6 +840,44 @@ A bug report from the owner's live use showed that the game writes no journal li
 - **One more thing a journal check may print:** the symbol of a material the table holds whose display name in the journal differs from the table's name. A symbol is a game code. The display name is never printed. This joins the two exceptions approved before: a game code a table lacks, and a legal state word the list lacks.
 - **The replay's rule covers every session of a pledged commander,** since each of their logins writes a Powerplay line. The replay still fails on a count held above the list's.
 
+## 2026-12-07 — The blind test's findings
+
+The blind test of the tool descriptions was run on 2026-12-06 (`docs/blind-test.md`). It found one fault in what is built and six gaps in the descriptions. The owner asked for the plan of a tuning cycle from them ("Yes, draft it"). Three choices were put to the owner first, one at a time, each with a recommendation. The plan is `plans/24-blind-test.md`.
+
+**The owner's decisions:**
+
+- **A kind's own name finds the whole kind** ("The whole kind"). A word that is a kind's own name, such as `frame shift drive`, finds every module of that kind, whatever its model and whatever else is fitted or stored. Until now the word was read first as one module's exact name, so with a plain drive and a drive with supercruise overcharge both in storage it found the plain one only, and with the overcharge drive alone it found that one. 23 of the 88 kinds have this shape.
+  - **What it costs, accepted.** The plain model alone can no longer be asked for by name. Each row shows its model's own name, so the reader can tell them apart. A longer name, such as `Bi-Weave Shield Generator`, still finds that model alone.
+  - Put to the owner beside two others: the exact name always wins, so that `frame shift drive` never finds an overcharge drive, even when it is the only one; and no change to the code, with a description that says honestly that the answer depends on what else is there.
+- **The search reads `FSD`, and its description names the overcharge drive** ("Read FSD, name the SCO"). In `find_ships_and_modules`, `FSD` is read as the words Frame Shift Drive wherever it stands in a typed name, after the name as typed found nothing, and is then matched as any name is. So `FSD` is Spansh's plain drive, and `FSD (SCO)` the overcharge drive. The description gives Spansh's name for the overcharge drive and says that a search for one drive never finds the other.
+  - **Corrected by the review of the plan.** Spansh lists three models of frame shift drive, not two: the third is "Mk II Supercharge Optimised Frame Shift Drive (SCO)". So the description names that one too, says that a search for one model never finds another, and does not speak of two drives.
+  - **The abbreviation stays one fact.** `gamedata` owns it, and `app` hands the search a function when the program starts. `search` gains no import.
+  - **This settles cycle 23's `FSD` rule,** which was added after that plan's approval and which the owner had not ruled on: it stays, and the search now reads the same table.
+  - Put to the owner beside two others: `FSD` alone finds a station that sells either drive, in one call, which needs a module filter of several names through the search domain, the Spansh request and the row check; and a change to the description alone, with `FSD` still refused.
+- **A final `s` is forgiven in every list of Spansh's** ("Every Spansh list"). The one place that resolves a typed name against a list of Spansh's tries the name again with a final `s` dropped from each word, when the name as typed found nothing: commodities, ships, modules, body materials, ring hotspot minerals, kinds of body, volcanism, atmospheres, faction states and Powers. When two names fit, none is taken and both are offered.
+  - **A station's name and a system's name are never read this way.** That part of cycle 23's rule stands.
+  - **It is the owner's change to a protected rule of cycle 23,** which said that no lookup but those of materials, modules and kinds of module drops an `s`. The lists of Spansh's now do too. An engineer's name, a blueprint's and an effect's still do not.
+  - **Found by the review of the plan, and left as decided.** Spansh lists two passenger cabins under two spellings each ("MkII …" and "Mk II …"). A typed plural of one fits both spellings, so it is refused with both offered.
+  - Put to the owner beside two others: the same rule for goods, ships, modules, materials and minerals only; and no change.
+
+**Chosen by Claude in the plan, for the owner's approval with it:**
+
+- An abbreviation is read one way on both sides: as the words it stands for, wherever it stands in a typed name. So the state tools also read `FSD interdictor`, which they refused.
+- The other four findings are changes of wording, and no answer gains a property: `ship_loadout` says that a `modules` filter leaves none of the ship's figures out (the review of the plan corrected a first wording, "in every answer", which is false when a figure is not known); `fitted_module` says that it must find one module; `find_systems` says that `controlling_power` alone finds a Power's systems in any Powerplay state; and three descriptions say what is not shown, as `commander_ranks` does: the value of the ship the player flies and a ship's rebuy cost, the amount of a bounty or a fine on the player, and the faction that owns a station.
+- The rebuy cost, the faction that owns a station and a bounty on the player are not built. The journal holds the first two, and they are recorded as possible requests.
+
+**The review of the plan (2026-12-07).** An Opus agent at xhigh read the plan against the code and built its riskiest parts in a throwaway worktree. It found no blocker: the tests that failed in its trial were the ones the plan names, and no other. It reported six findings. Each was checked in the code, and two of them against the real Spansh, and applied to the plan:
+
+- The sentence of `ship_loadout` and the three models of drive, as said above.
+- `app.go` does not import `gamedata` today, as the plan said it did. It gains the import, which `app`'s row of the import rules already allows.
+- The rule that no text gives a kind's own name as the name of one module is limited to the five texts of the state tools. `find_ships_and_modules` gives Spansh's names, among which "Frame Shift Drive" is one module's.
+- Spansh's ring hotspot mineral is "Void Opal", not "Void Opals". Nothing was built on it.
+- The two spellings of a cabin, as said above, and a note that each part of the work regenerates the schemas its own texts change.
+
+None of the findings was a choice for the owner.
+
+**Approved by the owner on 2026-12-07, on a condition that was met.** The three things chosen by Claude were listed to the owner with the draft. The owner then said to launch the run overnight "if the plan review comes back and it's in a good state and doesn't need any input from me". The run `blind-test` was launched on that word.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

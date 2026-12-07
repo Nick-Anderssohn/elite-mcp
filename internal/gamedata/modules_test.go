@@ -345,6 +345,16 @@ func TestFindModuleGroups(t *testing.T) {
 			"shield generator": {"shield_generator"},
 			"multi-cannon":     {"multi_cannon"},
 		}},
+		// A kind's common abbreviation names that kind, though a longer
+		// kind's name holds it as a word; that word with more of the longer
+		// name still fits the longer kind.
+		{"an_abbreviation", map[string][]ModuleGroup{
+			"FSD":                  {"frame_shift_drive"},
+			"fsd":                  {"frame_shift_drive"},
+			"FSDs":                 {"frame_shift_drive"},
+			"fsd booster":          {"guardian_fsd_booster"},
+			"Guardian FSD Booster": {"guardian_fsd_booster"},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for typed, want := range tc.typed {
@@ -355,6 +365,31 @@ func TestFindModuleGroups(t *testing.T) {
 			}
 		})
 	}
+	// Every abbreviation names a valid kind, is written as abbreviationKey
+	// gives it, is no kind's name, and is a word of another kind's name, the
+	// one reason it is listed.
+	t.Run("abbreviations_are_whole", func(t *testing.T) {
+		for _, a := range groupAbbreviations {
+			if !a.group.Valid() {
+				t.Errorf("abbreviation %q names %q, not a kind", a.abbreviation, a.group)
+			}
+			if abbreviationKey(a.abbreviation) != a.abbreviation {
+				t.Errorf("abbreviation %q is not written as abbreviationKey gives it", a.abbreviation)
+			}
+			held := false
+			for _, g := range ModuleGroups() {
+				if abbreviationKey(g.Name()) == a.abbreviation {
+					t.Errorf("abbreviation %q is the name of %q", a.abbreviation, g)
+				}
+				if g != a.group && slices.Contains(droppingS(wordsOf(g.Name())), a.abbreviation) {
+					held = true
+				}
+			}
+			if !held {
+				t.Errorf("abbreviation %q is a word of no other kind's name, so it need not be listed", a.abbreviation)
+			}
+		}
+	})
 	// A word that fits nothing names no kind, and gets the closest names.
 	t.Run("fits_nothing", func(t *testing.T) {
 		got, sugg := FindModuleGroups("limpet controler")

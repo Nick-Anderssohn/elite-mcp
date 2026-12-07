@@ -1,6 +1,7 @@
 package statetools_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,6 +107,61 @@ func TestAWordForSeveralKinds(t *testing.T) {
 		}
 		if strings.Contains(text, "closest") {
 			t.Errorf("the error offers the closest names, want the kinds the word names: %s", text)
+		}
+	})
+}
+
+// TestAnAbbreviationNamesItsKind checks, through the tools, that "FSD", a
+// word of Guardian FSD Booster's name alone, is read as Frame Shift Drive,
+// the kind it abbreviates, and never as the booster.
+func TestAnAbbreviationNamesItsKind(t *testing.T) {
+	booster := "int_guardianfsdbooster_size5"
+	if m, ok := gamedata.ModuleByCode(booster); !ok || m.Group != "guardian_fsd_booster" {
+		t.Fatalf("%s is %+v, %v in the module table, want a Guardian FSD Booster", booster, m, ok)
+	}
+
+	t.Run("engineers_offers", func(t *testing.T) {
+		_, want := answerTo(t, &fakeTracker{engineers: engineersView()}, engineers, map[string]any{"offers": "frame shift drive"})
+		_, got := answerTo(t, &fakeTracker{engineers: engineersView()}, engineers, map[string]any{"offers": "FSD"})
+		if names := namesOf(t, got); len(names) == 0 || !slices.Equal(names, namesOf(t, want)) {
+			t.Errorf("offers FSD lists %v, want those who work on frame shift drives, %v", names, namesOf(t, want))
+		}
+	})
+
+	t.Run("stored_modules", func(t *testing.T) {
+		v := storeroom()
+		v.StoredModules.Modules = append(v.StoredModules.Modules, storedModule(booster, atSol, storedPlain()))
+		// "fsd" is no module's name, so it keeps every module of the kind
+		// Frame Shift Drive, the drive with supercruise overcharge among them.
+		var want []any
+		for _, m := range v.StoredModules.Modules {
+			if m.Module.Group == "frame_shift_drive" {
+				want = append(want, string(m.Code))
+			}
+		}
+		_, got := answerTo(t, &fakeTracker{modules: v}, storedModules, map[string]any{"module": "fsd"})
+		codes := codesOf(t, got)
+		if len(want) == 0 || !slices.Equal(codes, want) {
+			t.Errorf("module fsd keeps %v, want the stored frame shift drives, %v", codes, want)
+		}
+		if slices.Contains(codes, any(booster)) {
+			t.Errorf("module fsd keeps the Guardian FSD Booster: %v", codes)
+		}
+	})
+
+	t.Run("ship_loadout", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout.Modules = append(v.Loadout.Modules, fitted("Slot04_Size5", booster, plain()))
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"FSD"}})
+		rows := rowsOf(t, got, "modules")
+		var full []any
+		for _, r := range rows {
+			if _, ok := r["modified_values"].([]any); ok {
+				full = append(full, r["slot"])
+			}
+		}
+		if !slices.Equal(full, []any{"FrameShiftDrive"}) {
+			t.Errorf("FSD lists %v in full, want the frame shift drive alone", full)
 		}
 	})
 }

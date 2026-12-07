@@ -22,7 +22,7 @@ const commanderStatusDescription = "Reports where the player is in Elite Dangero
 	"game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. " +
 	"Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. " +
 	"The legal state is known only while the game runs. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // commanderStatusInput is the tool's arguments: none.
@@ -33,7 +33,7 @@ type commanderStatusInput struct{}
 type commanderStatusOutput struct {
 	Commander     string      `json:"commander,omitempty" jsonschema:"The commander's name, as the player chose it."`
 	System        string      `json:"system,omitempty" jsonschema:"The star system the player is in."`
-	SystemSeenAt  string      `json:"system_seen_at,omitempty" jsonschema:"When the journal last said the player was in system, in UTC, RFC 3339."`
+	SystemSeenAt  string      `json:"system_seen_at,omitempty" jsonschema:"When the journal last said the player was in system, in UTC, RFC 3339. The game writes it at each login and at each jump."`
 	Body          string      `json:"body,omitempty" jsonschema:"The body the player is at or near. Absent when there is none."`
 	Station       string      `json:"station,omitempty" jsonschema:"The station the player is docked at or on foot in. Absent when there is none."`
 	StationType   string      `json:"station_type,omitempty" jsonschema:"The station's type, as the game names it."`
@@ -42,7 +42,7 @@ type commanderStatusOutput struct {
 	OnFoot        *bool       `json:"on_foot,omitempty" jsonschema:"Whether the player is on foot, from the journal's events. Absent when the place is not known."`
 	Ship          *shipOutput `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
 	Credits       *int64      `json:"credits,omitempty" jsonschema:"The credit balance."`
-	CreditsAsOf   string      `json:"credits_as_of,omitempty" jsonschema:"When the game wrote the balance, in UTC, RFC 3339."`
+	CreditsAsOf   string      `json:"credits_as_of,omitempty" jsonschema:"When the game wrote the balance, in UTC, RFC 3339. It writes it at each login, and while it runs, a newer one in its Status.json file."`
 	CreditsSource string      `json:"credits_source,omitempty" jsonschema:"Where the balance comes from: login, the balance the game wrote at the last login; or status_file, the newer one the running game wrote."`
 	LegalState    string      `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game names it, such as Clean or Wanted."`
 	envelope

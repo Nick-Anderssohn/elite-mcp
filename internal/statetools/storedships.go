@@ -29,7 +29,7 @@ const storedShipsDescription = "Lists the ships the player has in storage in Eli
 	"not to where the player is now; a ship stored since the list, or in transit, has neither. " +
 	"A station is named only when the journal has named it; otherwise only its system is given, with a warning. " +
 	"ships is one page of the stored ships, limit at a time; total, page and next_page page through them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // storedShipsInput is the tool's arguments.

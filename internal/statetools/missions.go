@@ -32,7 +32,7 @@ var missionsDescription = "Lists the missions the player has taken in Elite Dang
 	"name is the title the game gives the mission, in the game's language, or its code when there is none. " +
 	"Passengers are not described. " +
 	"At most " + strconv.Itoa(commander.MaxMissionRows) + " missions are listed, the earliest expiry first and those with no expiry last; total counts them all and left_out those not listed. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // missionsInput is the tool's arguments: none.

@@ -50,7 +50,7 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, " +
 	"to list only those, with their modified values. " +
 	"engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"modules": ["frame shift drive"]}`
 
 // The values of engineering.
@@ -74,7 +74,7 @@ type shipLoadoutInput struct {
 // out and listed in not_known.
 type shipLoadoutOutput struct {
 	Ship                 *shipOutput     `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
-	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339."`
+	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it."`
 	ModulesChangedAt     string          `json:"modules_changed_at,omitempty" jsonschema:"When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed."`
 	MaxJumpRangeLY       *float64        `json:"max_jump_range_ly,omitempty" jsonschema:"The game's MAX jump range, in light years: with no cargo and fuel for one jump only. As the game wrote it with the loadout."`
 	UnladenMassT         *float64        `json:"unladen_mass_t,omitempty" jsonschema:"The ship's mass with no cargo and no fuel, in tonnes, as the game wrote it with the loadout."`
@@ -143,8 +143,11 @@ var (
 	}
 )
 
-// loadoutHow is what makes the game write the ship's loadout again.
-const loadoutHow = "The game writes it with the ship's next loadout: when the player leaves outfitting, boards the ship or logs in aboard it."
+// loadoutHow is what makes the game write the ship's loadout again. It names
+// no one value, so that it reads right in not_known for any part the loadout
+// gives and at the end of the warning that the figures are older than the
+// modules.
+const loadoutHow = "The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
 
 // shipLoadoutDef returns the tool's Def. The most modules one call may name
 // comes from commander. The tool reads files on this PC only, so it is not

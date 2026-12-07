@@ -1,6 +1,6 @@
 {
   "name": "engineers",
-  "description": "Lists the engineers of Elite Dangerous with the player's progress with each: whether the player has met them, been invited or unlocked them, the player's rank with each and how far through that rank. Each row also says in which system the engineer's workshop is and whether they work on suits and hand weapons on foot rather than on ships; the row of an engineer named in names also gives the body and base, how the player learns of them, what earns the invitation, what unlocks them, and the highest grade they offer on each kind of module they work on. The player's progress is read from the game's own journal files on this PC, and the rest from a table bundled with the server; it changes nothing and calls no outside service. rank_progress_percent is the figure the game last wrote, normally at the last login, with its time in rank_progress_as_of; it is absent after the rank has risen, until the game writes it again. The journal may not show an invitation until the next login, so a status of known can be one step behind the game. The tool cannot know which blueprints the player has pinned at an engineer, because the game writes no line for pinning. On-foot engineers are listed with the player's progress and not with what they offer. With no argument, every engineer of the game is listed, in short rows, in name order. Name up to 5 engineers in names, matched loosely, to list only those, in full. status keeps only the engineers at that stage; not_met gives those the journal has never named. offers, a kind of module such as frame shift drive, keeps only the engineers who work on it, each with the highest grade they offer on it. The arguments narrow the list together. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {\"names\": [\"Felicity Farseer\"]}",
+  "description": "Lists the engineers of Elite Dangerous with the player's progress with each: whether the player has met them, been invited or unlocked them, the player's rank with each and how far through that rank. Each row also says in which system the engineer's workshop is and whether they work on suits and hand weapons on foot rather than on ships; the row of an engineer named in names also gives the body and base, how the player learns of them, what earns the invitation, what unlocks them, and the highest grade they offer on each kind of module they work on. The player's progress is read from the game's own journal files on this PC, and the rest from a table bundled with the server; it changes nothing and calls no outside service. rank_progress_percent is the figure the game last wrote, normally at the last login, with its time in rank_progress_as_of; it is absent after the rank has risen, until the game writes it again. The journal may not show an invitation until the next login, so a status of known can be one step behind the game. The tool cannot know which blueprints the player has pinned at an engineer, because the game writes no line for pinning. On-foot engineers are listed with the player's progress and not with what they offer. With no argument, every engineer of the game is listed, in short rows, in name order. Name up to 5 engineers in names, matched loosely, to list only those, in full. status keeps only the engineers at that stage; not_met gives those the journal has never named. offers, a kind of module such as frame shift drive, keeps only the engineers who work on it, each with the highest grade they offer on it. The arguments narrow the list together. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"names\": [\"Felicity Farseer\"]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -151,7 +151,7 @@
               "type": "string"
             },
             "status_as_of": {
-              "description": "When the journal last set status, in UTC, RFC 3339. Absent for not_met.",
+              "description": "When the journal last set status, in UTC, RFC 3339. The game writes it at each login, and when the player's progress with the engineer changes. Absent for not_met.",
               "type": "string"
             },
             "system": {
@@ -219,7 +219,7 @@
         "type": "integer"
       },
       "warnings": {
-        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
         "items": {
           "type": "string"
         },

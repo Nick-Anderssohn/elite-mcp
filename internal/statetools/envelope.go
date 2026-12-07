@@ -18,6 +18,13 @@ import (
 // dataSource is the data_source property of every state answer.
 const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
 
+// envelopeSentences is what every state tool's description says of the
+// envelope. It is written once, here: each of the thirteen descriptions ends
+// with it, before its example call.
+const envelopeSentences = "Every answer says how old it is, in as_of and age_seconds, " +
+	"and lists in not_known each part it could not find, with why, instead of guessing. " +
+	"A warning that a part may be out of date says what the player can do in the game to refresh it."
+
 // envelope is what every state tool's answer holds beside its own fields.
 // It is built in one place, newEnvelope.
 type envelope struct {
@@ -26,7 +33,7 @@ type envelope struct {
 	GameState       string     `json:"game_state" jsonschema:"The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line."`
 	LoginInProgress bool       `json:"login_in_progress" jsonschema:"True while a login is still arriving; parts of the answer are then from before it."`
 	NotKnown        []notKnown `json:"not_known" jsonschema:"Each part of the answer that is not known and is left out of it, with why. Empty when every part is known."`
-	Warnings        []string   `json:"warnings" jsonschema:"Things to know about this answer, one sentence each. Empty when there are none."`
+	Warnings        []string   `json:"warnings" jsonschema:"Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none."`
 	DataSource      string     `json:"data_source" jsonschema:"Where the data comes from."`
 }
 
@@ -88,8 +95,31 @@ func sideFileName(k commander.SideFileKind) string {
 	return "One of the game's side files"
 }
 
-// warningText is the sentence the model reads for a warning.
+// warningParts maps each kind of warning that a part may not match the game
+// to that part. Such a warning ends with the part's how, word for word, so
+// that what the player can do to refresh the part is worded once, in its
+// part, and reads the same here and in not_known. It is the one table of
+// them: no warning words an action of its own.
+var warningParts = map[commander.WarningKind]part{
+	commander.WarnPowerDrawStale:            drawPart,
+	commander.WarnFiguresOlderThanModules:   loadoutPart,
+	commander.WarnRoutePlottedElsewhere:     routePart,
+	commander.WarnCargoFileOfTheSRV:         cargoPart,
+	commander.WarnStoredEngineeringNotKnown: storedModulesPart,
+}
+
+// warningText is what the model reads for a warning: why, and for a kind
+// warningParts maps to a part, then that part's how.
 func warningText(w commander.Warning) string {
+	text := warningWhy(w)
+	if p, ok := warningParts[w.Kind]; ok {
+		text += " " + p.how
+	}
+	return text
+}
+
+// warningWhy is the sentence of a warning that says what is wrong.
+func warningWhy(w commander.Warning) string {
 	switch w.Kind {
 	case commander.WarnLinesDropped:
 		return fmt.Sprintf("%s of the journal files could not be read and %s skipped, so the answer may miss what %s.",
@@ -104,9 +134,9 @@ func warningText(w commander.Warning) string {
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
 	case commander.WarnFiguresOlderThanModules:
-		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
+		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again."
 	case commander.WarnPowerDrawStale:
-		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."
+		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date."
 	case commander.WarnModuleNotInTable:
 		return fmt.Sprintf("%s a code the server's tables do not know, so %s shown by %s code alone.",
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
@@ -141,15 +171,15 @@ func warningText(w commander.Warning) string {
 			plural(w.Count, "mission is", "missions are"), isAre(w.Count, "its", "their"))
 	case commander.WarnRedemptionsNamingNoFaction:
 		// The words of the three kinds of this cycle are short: the largest
-		// engineering_plan answer, which carries every kind, is near the
-		// budget.
+		// engineering_plan answer, which carries every kind its view can,
+		// is near the budget.
 		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
 			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
 	case commander.WarnStationNotNamed:
 		return fmt.Sprintf("%s at a station no journal read names, so only %s system is given.",
 			plural(w.Count, "stored item is", "stored items are"), isAre(w.Count, "its", "their"))
 	case commander.WarnStoredEngineeringNotKnown:
-		return fmt.Sprintf("%s engineering that is not known; the game's next list of stored modules, written in outfitting, gives it.",
+		return fmt.Sprintf("%s engineering that is not known; the game's next list of stored modules gives it.",
 			plural(w.Count, "stored module has", "stored modules have"))
 	}
 	return "The server noted something about this answer that this version has no words for."

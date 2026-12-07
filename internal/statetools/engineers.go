@@ -40,7 +40,7 @@ var engineersDescription = "Lists the engineers of Elite Dangerous with the play
 	"status keeps only the engineers at that stage; not_met gives those the journal has never named. " +
 	"offers, a kind of module such as frame shift drive, keeps only the engineers who work on it, each with the highest grade they offer on it. " +
 	"The arguments narrow the list together. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"names": ["Felicity Farseer"]}`
 
 // engineersInput is the tool's arguments.
@@ -64,7 +64,7 @@ type engineersOutput struct {
 type engineerOutput struct {
 	Name                string `json:"name" jsonschema:"The engineer's name. For an engineer the server's table does not know, the name the journal gives."`
 	Status              string `json:"status,omitempty" jsonschema:"The player's progress with the engineer: not_met, known, invited, acquainted, unlocked or barred, or the game's own word for a stage the server does not know. Absent when the player's progress is not known."`
-	StatusAsOf          string `json:"status_as_of,omitempty" jsonschema:"When the journal last set status, in UTC, RFC 3339. Absent for not_met."`
+	StatusAsOf          string `json:"status_as_of,omitempty" jsonschema:"When the journal last set status, in UTC, RFC 3339. The game writes it at each login, and when the player's progress with the engineer changes. Absent for not_met."`
 	Rank                *int   `json:"rank,omitempty" jsonschema:"The player's rank with the engineer, once the journal has given one."`
 	RankProgressPercent *int   `json:"rank_progress_percent,omitempty" jsonschema:"How far through the rank the player is, 0 to 100, as the game last wrote it. Absent after the rank has changed until the game writes it again."`
 	RankProgressAsOf    string `json:"rank_progress_as_of,omitempty" jsonschema:"When the game wrote rank_progress_percent, in UTC, RFC 3339; normally the last login."`

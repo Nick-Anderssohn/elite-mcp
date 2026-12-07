@@ -28,7 +28,7 @@ var shipCargoDescription = "Reports what is in the cargo hold of the ship the pl
 	"The name of goods is the display name the game wrote beside their code, in the game's language, or the code when the game wrote none. " +
 	"At most " + strconv.Itoa(commander.MaxCargoRows) + " kinds of goods are listed, the largest first; kinds_left_out and tons_left_out count the rest. " +
 	"The legal state is known only while the game runs. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // shipCargoInput is the tool's arguments: none.
@@ -37,11 +37,11 @@ type shipCargoInput struct{}
 // shipCargoOutput is the tool's answer. A part that is not known is left out
 // and listed in not_known.
 type shipCargoOutput struct {
-	CargoAsOf    string             `json:"cargo_as_of,omitempty" jsonschema:"When the game wrote the cargo listed, in UTC, RFC 3339."`
+	CargoAsOf    string             `json:"cargo_as_of,omitempty" jsonschema:"When the game wrote the cargo listed, in UTC, RFC 3339. It lists the hold in the journal at each login, and writes Cargo.json when the inventory panel is opened aboard the ship or the ship's cargo changes."`
 	CargoSource  string             `json:"cargo_source,omitempty" jsonschema:"Where the cargo comes from: cargo_file, the game's Cargo.json; or journal, the last journal line that listed the hold."`
 	UsedT        *int               `json:"used_t,omitempty" jsonschema:"The tons in the hold, of every kind of goods, those left out included."`
 	CapacityT    *int               `json:"capacity_t,omitempty" jsonschema:"The size of the hold, in tons, as the game wrote it with the ship's last loadout."`
-	CapacityAsOf string             `json:"capacity_as_of,omitempty" jsonschema:"When the game wrote that loadout, in UTC, RFC 3339."`
+	CapacityAsOf string             `json:"capacity_as_of,omitempty" jsonschema:"When the game wrote that loadout, in UTC, RFC 3339. It writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."`
 	RoomT        *int               `json:"room_t,omitempty" jsonschema:"The tons free in the hold: capacity_t minus used_t. Absent when either is not known."`
 	Items        *[]cargoItemOutput `json:"items,omitempty" jsonschema:"The goods in the hold, one row for each kind, the largest count first. Empty when the hold is empty. Absent when the cargo is not known."`
 	KindsLeftOut *int               `json:"kinds_left_out,omitempty" jsonschema:"How many kinds of goods the hold holds past the rows listed. Present only then."`
@@ -70,7 +70,7 @@ var cargoSources = map[commander.CargoSource]string{
 var (
 	cargoPart = part{
 		name:       "cargo",
-		how:        "Open the ship's inventory panel, or change the cargo: the game then writes Cargo.json.",
+		how:        "Open the inventory panel aboard the ship, or change the ship's cargo: the game then writes Cargo.json.",
 		notWritten: "The game has not listed the ship's hold since the player logged in or switched to it, or its Cargo.json could not be used; the warnings say why when there is a reason.",
 	}
 	capacityTPart = part{

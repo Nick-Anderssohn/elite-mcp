@@ -211,7 +211,7 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 				t.Errorf("a module whose engineering is not known has %s: %v", absent, row)
 			}
 		}
-		want := []string{"1 stored module has engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."}
+		want := []string{"1 stored module has engineering that is not known; the game's next list of stored modules gives it. The game writes its list of stored modules when the player opens outfitting at any station."}
 		if w := warningsOf(t, got); !reflect.DeepEqual(w, want) {
 			t.Errorf("warnings = %q, want %q", w, want)
 		}

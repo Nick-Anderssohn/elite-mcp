@@ -18,9 +18,18 @@ import (
 //
 // What it compares is fixed by docs/plan-milestone-2.md, section 11, and may
 // not change to get a pass: the count of every material, in the list or
-// held, exactly. A material one side does not name is at zero there. Nothing
-// is left out of the comparison. The first list of a commander is set
-// aside: nothing was held.
+// held, exactly. A material one side does not name is at zero there. The
+// first list of a commander is set aside: nothing was held.
+//
+// One thing is not compared, by the owner's decision of 2026-12-06: the game
+// writes no journal line for the materials of a Powerplay rank reward. So for
+// a commander the State says had a Powerplay line applied since the list
+// before, a count the list holds above the count held is an unlogged gain:
+// it is counted, and the list still matches. A count below the one held, or
+// a material held above zero that the list does not name, still disagrees.
+// The replay reads that fact from the State just before it applies the list,
+// and never works it out from the lines by itself. No other replay has the
+// rule, and it may not be widened.
 
 // materialsReplayCount is what the materials replay found, in counts.
 type materialsReplayCount struct {
@@ -33,12 +42,17 @@ type materialsReplayCount struct {
 	WrongCount       int // named on both sides, with other counts
 	HeldAndNotListed int // held above zero, and not named by the list
 	ListedAndNotHeld int // named by the list above zero, and held at zero or not at all
+
+	// The gains the game did not log, after a Powerplay line of the
+	// commander since the list before: counted, and not disagreeing.
+	UnloggedGainLists int // cases with at least one unlogged gain
+	UnloggedGains     int // materials counted as an unlogged gain, over every case
 }
 
 // String is the one line the replay logs. It holds counts only.
 func (c materialsReplayCount) String() string {
-	return fmt.Sprintf("replay materials: cases=%d matched=%d set_aside=%d counts_compared=%d",
-		c.Cases, c.Matched, c.SetAside, c.CountsCompared)
+	return fmt.Sprintf("replay materials: cases=%d matched=%d set_aside=%d counts_compared=%d unlogged_gain_lists=%d unlogged_gains=%d",
+		c.Cases, c.Matched, c.SetAside, c.CountsCompared, c.UnloggedGainLists, c.UnloggedGains)
 }
 
 // mismatches names what disagreed, with counts only.
@@ -59,7 +73,9 @@ func replayMaterialsFolder(ctx context.Context, dir string) (materialsReplayCoun
 // replayMaterials applies batches, oldest first, to a new State one event at
 // a time. A case is a list the State applied for a commander whose materials
 // it already held: the counts held just before the list are compared with
-// the list's, read from the State just after it. A list the State did not
+// the list's, read from the State just after it, with whether a Powerplay
+// line of the commander was applied since the list before, read from the
+// State just before it. A list the State did not
 // apply, such as one of a Legacy file or one before any login, is no case:
 // after it the State holds no list of the line's time.
 func replayMaterials(batches []commander.Batch) materialsReplayCount {
@@ -85,14 +101,16 @@ func replayMaterials(batches []commander.Batch) materialsReplayCount {
 				c.SetAside++
 				continue
 			}
-			c.judge(held.Counts, game.Counts)
+			c.judge(held.Counts, game.Counts, held.PowerplaySinceList)
 		}
 	}
 	return c
 }
 
-// judge counts one case: the counts held against the game's list.
-func (c *materialsReplayCount) judge(held, game map[string]int) {
+// judge counts one case: the counts held against the game's list. With
+// powerplay, a Powerplay line of the commander came since the list before,
+// and a count the list holds above the one held is an unlogged gain.
+func (c *materialsReplayCount) judge(held, game map[string]int, powerplay bool) {
 	symbols := slices.Collect(maps.Keys(held))
 	for sym := range game {
 		if _, ok := held[sym]; !ok {
@@ -100,13 +118,16 @@ func (c *materialsReplayCount) judge(held, game map[string]int) {
 		}
 	}
 	slices.Sort(symbols)
-	matched := true
+	matched, gains := true, 0
 	for _, sym := range symbols {
 		c.CountsCompared++
 		h := held[sym]
 		g, listed := game[sym]
 		switch {
 		case h == g:
+			continue
+		case powerplay && listed && g > h:
+			gains++
 			continue
 		case !listed:
 			c.HeldAndNotListed++
@@ -121,11 +142,16 @@ func (c *materialsReplayCount) judge(held, game map[string]int) {
 	if matched {
 		c.Matched++
 	}
+	if gains > 0 {
+		c.UnloggedGainLists++
+		c.UnloggedGains += gains
+	}
 }
 
 // TestReplayMaterials runs the materials replay over the real journal
 // folder. It passes when every case matches and there is at least one. It
-// logs one line of counts, and on a mismatch the counts of what disagreed.
+// logs one line of counts, the unlogged gains among them, and on a mismatch
+// the counts of what disagreed.
 func TestReplayMaterials(t *testing.T) {
 	dir := journalFolder(t)
 	c, err := replayMaterialsFolder(t.Context(), dir)

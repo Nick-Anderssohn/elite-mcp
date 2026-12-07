@@ -12,7 +12,9 @@ import (
 // changes materials, and a second login with its list. The second list
 // agrees with the changes in the matching folder; in each other folder one
 // material is planted wrong, in each way a count can disagree, and must be
-// reported; and only a commander's first list is set aside.
+// reported; and only a commander's first list is set aside. A gain the game
+// did not log is allowed after a Powerplay line of the commander since the
+// list before, and nowhere else.
 func TestReplayMaterialsLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	sec := func(n int) time.Time { return at.Add(time.Duration(n) * time.Second) }
@@ -76,6 +78,26 @@ func TestReplayMaterialsLogic(t *testing.T) {
 		change(&l)
 		return folder(l)
 	}
+	// afterPowerplay is with, and a Powerplay line of the commander after
+	// the changes, before the second login: the line given, or a rank line.
+	afterPowerplay := func(change func(l *journaltest.Materials), line ...string) []string {
+		if len(line) == 0 {
+			line = []string{journaltest.PowerplayRank{At: sec(20)}.Line()}
+		}
+		l := second()
+		change(&l)
+		lines := []string{journaltest.Fileheader{At: at}.Line()}
+		lines = append(lines, login(1, "", first)...)
+		lines = append(lines, changes...)
+		lines = append(lines, line...)
+		return append(lines, login(30, "", l)...)
+	}
+	// gained is a change to the second list: 5 arsenic and 5 zinc above
+	// the counts held, zinc not held at all.
+	gained := func(l *journaltest.Materials) {
+		l.Raw[1].Count += 5
+		l.Raw = append(l.Raw, m("zinc", 5))
+	}
 
 	// Nine materials are held or listed: every one of them is compared.
 	const compared = 9
@@ -112,6 +134,73 @@ func TestReplayMaterialsLogic(t *testing.T) {
 				login(1, "", first)...), login(10, "F0000002", second())...), login(20, "", first)...),
 			want: materialsReplayCount{Cases: 1, Matched: 1, SetAside: 2, CountsCompared: 7},
 		},
+		{
+			// After a Powerplay line, a count the list holds above the one
+			// held is a gain the game did not log: counted, and the list
+			// still matches. A PowerplaySeen does it as a rank line does.
+			name:  "unlogged_gain_after_a_powerplay_line",
+			lines: afterPowerplay(gained),
+			want: materialsReplayCount{Cases: 1, Matched: 1, SetAside: 1, CountsCompared: compared + 1,
+				UnloggedGainLists: 1, UnloggedGains: 2},
+		},
+		{
+			name:  "unlogged_gain_after_a_merits_line",
+			lines: afterPowerplay(gained, journaltest.PowerplayMerits{At: sec(20)}.Line()),
+			want: materialsReplayCount{Cases: 1, Matched: 1, SetAside: 1, CountsCompared: compared + 1,
+				UnloggedGainLists: 1, UnloggedGains: 2},
+		},
+		{
+			// After a Powerplay line, a count below the one held and a
+			// material held and not listed still disagree; a gain beside them
+			// is still counted.
+			name: "held_above_the_list_after_a_powerplay_line",
+			lines: afterPowerplay(func(l *journaltest.Materials) {
+				l.Raw[1].Count = 2          // arsenic, held at 6
+				l.Encoded = l.Encoded[:2]   // scrambled emission data, held at 3
+				l.Manufactured[0].Count = 9 // chemical processors, held at 5: a gain
+			}),
+			want: materialsReplayCount{Cases: 1, SetAside: 1, CountsCompared: compared,
+				WrongCount: 1, HeldAndNotListed: 1, UnloggedGainLists: 1, UnloggedGains: 1},
+		},
+		{
+			// With no Powerplay line, the same gains disagree.
+			name:  "gain_with_no_powerplay_line",
+			lines: with(gained),
+			want:  materialsReplayCount{Cases: 1, SetAside: 1, CountsCompared: compared + 1, WrongCount: 1, ListedAndNotHeld: 1},
+		},
+		{
+			// A Powerplay line before the earlier list belongs to the time
+			// that list closes: it allows nothing in the list after it.
+			name: "powerplay_line_before_the_earlier_list",
+			lines: func() []string {
+				l := second()
+				gained(&l)
+				lines := []string{journaltest.Fileheader{At: at}.Line()}
+				lines = append(lines, login(1, "", first)...)
+				lines = append(lines, journaltest.PowerplayRank{At: sec(5)}.Line(), journaltest.Powerplay{At: sec(6)}.Line())
+				lines = append(lines, login(8, "", first)...)
+				lines = append(lines, changes...)
+				return append(lines, login(30, "", l)...)
+			}(),
+			want: materialsReplayCount{Cases: 2, Matched: 1, SetAside: 1, CountsCompared: 7 + compared + 1,
+				WrongCount: 1, ListedAndNotHeld: 1},
+		},
+		{
+			// A Powerplay line of another commander allows nothing for this
+			// one: it comes after that commander's login, before this one's.
+			name: "another_commanders_powerplay_line",
+			lines: func() []string {
+				l := second()
+				gained(&l)
+				lines := []string{journaltest.Fileheader{At: at}.Line()}
+				lines = append(lines, login(1, "", first)...)
+				lines = append(lines, changes...)
+				lines = append(lines, login(20, "F0000002", first)...)
+				lines = append(lines, journaltest.Powerplay{At: sec(21)}.Line(), journaltest.PowerplayRank{At: sec(22)}.Line())
+				return append(lines, login(30, "", l)...)
+			}(),
+			want: materialsReplayCount{Cases: 1, SetAside: 2, CountsCompared: compared + 1, WrongCount: 1, ListedAndNotHeld: 1},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -145,8 +234,8 @@ func TestReplayMaterialsLogic(t *testing.T) {
 	})
 
 	t.Run("line", func(t *testing.T) {
-		c := materialsReplayCount{Cases: 31, Matched: 31, SetAside: 1, CountsCompared: 4512}
-		if got, want := c.String(), "replay materials: cases=31 matched=31 set_aside=1 counts_compared=4512"; got != want {
+		c := materialsReplayCount{Cases: 31, Matched: 31, SetAside: 1, CountsCompared: 4512, UnloggedGainLists: 2, UnloggedGains: 13}
+		if got, want := c.String(), "replay materials: cases=31 matched=31 set_aside=1 counts_compared=4512 unlogged_gain_lists=2 unlogged_gains=13"; got != want {
 			t.Errorf("String = %q, want %q", got, want)
 		}
 	})

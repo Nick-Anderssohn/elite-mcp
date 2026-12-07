@@ -149,8 +149,10 @@ func TestResolveVolcanismAndAtmosphere(t *testing.T) {
 		given string
 		first string // the first suggestion
 	}{
-		{"unknown_volcanism", search.BodyQuery{Volcanism: []string{"Water Geyser"}, Atmospheres: []string{"No atmosphere"}},
-			search.VocabVolcanism, "Water Geyser", "Water Geysers"},
+		// "Water Geyser" now finds "Water Geysers" by its final s, so the
+		// unknown name is a misspelling no step of the lookup finds.
+		{"unknown_volcanism", search.BodyQuery{Volcanism: []string{"Water Geyzers"}, Atmospheres: []string{"No atmosphere"}},
+			search.VocabVolcanism, "Water Geyzers", "Water Geysers"},
 		{"unknown_atmosphere", search.BodyQuery{Volcanism: []string{"Water Geysers"}, Atmospheres: []string{"Thin Amonia"}},
 			search.VocabAtmosphere, "Thin Amonia", "Thin Ammonia"},
 	} {

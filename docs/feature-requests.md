@@ -149,7 +149,7 @@ P7 came in a third message, the same day, and P8 after the next restart, with re
 
 ## Third round: a bug report from live use (2026-12-06)
 
-**Status:** recorded on 2026-12-06. The owner decided the rule for the materials replay and when an answer warns, the same day (`docs/decisions.md`, "The materials replay and a gain the game does not log"). All four findings are planned as cycle 23, `plans/23-live-use-2.md`. Nothing is fixed yet.
+**Status:** recorded on 2026-12-06. The owner decided the rule for the materials replay and when an answer warns, the same day (`docs/decisions.md`, "The materials replay and a gain the game does not log"). All four findings were planned as cycle 23, `plans/23-live-use-2.md`. **Cycle 23 merged into `feat/searches` on 2026-12-06** (PR #30, `52a2c1c`): the three tools that show material counts say what the game does not log and warn when the Powerplay rank changed since the list; every state description says what `as_of` is; a typed name of a material, a module or a kind of module may differ by a final `s`, and the one material has the game's name; and a word that several kinds of module share finds the modules of all of them. They reach `main`, and the owner's own copy of the server, once the owner merges the standing PR #31 and asks for a new copy.
 
 **Source:** the owner's chat session, the same evening, with the game running. It reported four things about tools that are built. They are restated here in general terms; nothing from that play session is recorded.
 

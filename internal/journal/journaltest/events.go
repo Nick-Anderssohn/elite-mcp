@@ -537,6 +537,11 @@ func Every() map[string]func(omit ...string) string {
 			return RedeemVoucher{Factions: everyRedemption, BrokerPercentage: 25, Omit: omit}.Line()
 		},
 		EveryRedeemOneFaction: func(omit ...string) string { return RedeemVoucher{Omit: omit}.Line() },
+
+		"Powerplay":       func(omit ...string) string { return Powerplay{Omit: omit}.Line() },
+		"PowerplayJoin":   func(omit ...string) string { return PowerplayJoin{Omit: omit}.Line() },
+		"PowerplayMerits": func(omit ...string) string { return PowerplayMerits{Omit: omit}.Line() },
+		"PowerplayRank":   func(omit ...string) string { return PowerplayRank{Omit: omit}.Line() },
 	}
 }
 

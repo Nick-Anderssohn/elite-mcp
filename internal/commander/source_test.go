@@ -31,6 +31,8 @@ func TestEveryEventCarriesItsTime(t *testing.T) {
 		commander.Died{Stamp: s},
 		commander.Resurrected{Stamp: s},
 		commander.GameClosed{Stamp: s},
+		commander.PowerplaySeen{Stamp: s},
+		commander.PowerplayRankChanged{Stamp: s},
 		commander.LoginListsArrived{Stamp: s},
 		commander.ShipSeen{Stamp: s},
 		commander.ShipSwitched{Stamp: s},

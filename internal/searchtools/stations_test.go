@@ -737,6 +737,23 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 // caller wrote it, an empty answer suggests leaving it out, and a name the
 // source's lookup does not offer gets error text that says "station" and
 // lists the lookup's names. Made-up stations here start with Example.
+// TestStationNameTextSaysEverySpelling checks that the description of
+// station_name says that every spelling of a name is searched, and still
+// promises a match that ignores case and the closest names for an unknown
+// one.
+func TestStationNameTextSaysEverySpelling(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
+	d, ok := propertyDescription(t, listedToolNamed(t, cs, findStations), "station_name")
+	if !ok {
+		t.Fatal("find_stations has no station_name")
+	}
+	for _, want := range []string{"ignoring case", "more than one spelling", "every spelling is searched", "closest names"} {
+		if !strings.Contains(d, want) {
+			t.Errorf("the description of station_name lacks %q: %q", want, d)
+		}
+	}
+}
+
 func TestFindStationsByName(t *testing.T) {
 	t.Run("query", func(t *testing.T) {
 		for _, c := range []struct {
@@ -752,6 +769,10 @@ func TestFindStationsByName(t *testing.T) {
 			mcptest.Answer(t, call(t, cs, c.args))
 			if got := fake.lastQuery(t).StationName; got != c.want {
 				t.Errorf("with %v StationName = %q, want %q", c.args, got, c.want)
+			}
+			// The spellings are the service's to find, never the tool's.
+			if got := fake.lastQuery(t).StationSpellings; got != nil {
+				t.Errorf("with %v StationSpellings = %q, want none", c.args, got)
 			}
 		}
 	})

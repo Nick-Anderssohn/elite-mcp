@@ -23,8 +23,9 @@ type Source interface {
 	FindStationNames(ctx context.Context, name string) ([]string, error)
 	// Stations runs a normalised query whose ReferenceSystem is the canonical
 	// name, whose open names are the source's own spellings, and whose
-	// StationName, when set, is a name FindStationNames returned. A query with
-	// a market part, ships or modules carries its freshness window. It
+	// station names, when set, are names FindStationNames returned, read
+	// through SearchedStationNames: a row named any of them answers. A query
+	// with a market part, ships or modules carries its freshness window. It
 	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
 	// Page, Limit and Market. A row holds only the offers that answer the
 	// query: the market offer for its commodity, an offer for each ship asked
@@ -75,11 +76,12 @@ func NewService(src Source, now func() time.Time) *Service {
 
 // Stations runs a station search: it normalises q, resolves the reference
 // system to its canonical name, resolves every open name to the source's own
-// spelling, then the station name (see resolveStationName), sets the
-// freshness window from the clock when q has a market part, ships or
-// modules, runs the search through the source, verifies the result, and
-// trims each row's ship and module offers (see trimOffers). Rows reach the
-// caller only when they pass verification; on any error the page is empty.
+// spelling, then the station name to every spelling of it (see
+// resolveStationName), sets the freshness window from the clock when q has a
+// market part, ships or modules, runs the search through the source,
+// verifies the result, and trims each row's ship and module offers (see
+// trimOffers). Rows reach the caller only when they pass verification; on any
+// error the page is empty.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -94,8 +96,14 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err := s.resolveOpenNames(ctx, &n); err != nil {
 		return StationPage{}, err
 	}
-	if n.StationName, err = s.resolveStationName(ctx, n.StationName); err != nil {
+	// The spellings are the service's alone: a list a query brought with it
+	// is never searched for.
+	if n.StationSpellings, err = s.resolveStationName(ctx, n.StationName); err != nil {
 		return StationPage{}, err
+	}
+	n.StationName = ""
+	if len(n.StationSpellings) > 0 {
+		n.StationName = n.StationSpellings[0]
 	}
 	// The window is the service's alone: one a query brought with it, from
 	// an earlier search, is never reused.
@@ -658,26 +666,29 @@ func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given [
 	return out, nil
 }
 
-// resolveStationName returns the source's own spelling of the station name
-// given, or "" when given is empty, which asks for no lookup. The source's
-// search matches a name exactly, capitals included, so a name the lookup does
-// not offer is never searched for as written. The lookup is fuzzy, so its
-// first name is never taken on trust: match.Match picks among its names, ignoring
-// case, spaces and punctuation, and prefers the name exactly as given, so a
-// name written exactly is searched for as written even when the lookup lists
-// a station of the same name in other capitals first. When none matches, the error is an
+// resolveStationName returns every spelling of the station name given that
+// the source's lookup returned, or nil when given is empty, which asks for no
+// lookup. The source's search matches a name exactly, capitals included, and
+// players may name their stations alike in other capitals or punctuation, so
+// a search for the name is for every such spelling, even when given is
+// written exactly as one of them: each row shows its own name. Only names the
+// lookup returned are searched for; a name the lookup does not offer is never
+// searched for as written. The lookup is fuzzy, so its names are never taken
+// on trust: match.AllMatches keeps those that match given, ignoring case,
+// spaces and punctuation, each once, the name exactly as given first and the
+// rest in the lookup's order. When none matches, the error is an
 // *UnknownNameError for VocabStation whose suggestions are the lookup's own
 // names, which it has already ranked, each once, at most MaxSuggestions.
-func (s *Service) resolveStationName(ctx context.Context, given string) (string, error) {
+func (s *Service) resolveStationName(ctx context.Context, given string) ([]string, error) {
 	if given == "" {
-		return "", nil
+		return nil, nil
 	}
 	found, err := s.src.FindStationNames(ctx, given)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if name, ok, _ := match.Match(given, found); ok {
-		return name, nil
+	if names := match.AllMatches(given, found); len(names) > 0 {
+		return names, nil
 	}
 	var suggestions []string
 	for _, name := range found {
@@ -688,7 +699,7 @@ func (s *Service) resolveStationName(ctx context.Context, given string) (string,
 			suggestions = append(suggestions, name)
 		}
 	}
-	return "", &UnknownNameError{Vocabulary: VocabStation, Name: given, Suggestions: suggestions}
+	return nil, &UnknownNameError{Vocabulary: VocabStation, Name: given, Suggestions: suggestions}
 }
 
 // resolveSystem returns the system named exactly name, ignoring case and

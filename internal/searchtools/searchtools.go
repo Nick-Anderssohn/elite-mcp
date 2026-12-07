@@ -37,6 +37,14 @@ type Searcher interface {
 // but they are struct tags, which Go requires to be literals.
 const sourceName = "Spansh"
 
+// namesMatchedIgnoring is how a typed name is matched against a list of the
+// source's, as search.Service resolves it: the words every description that
+// says so takes from here, so that the four cannot drift apart. A property's
+// description is a struct tag and cannot take it; a test holds each such tag
+// to the same words. A station's name is not matched so, and its property
+// says what it is matched by.
+const namesMatchedIgnoring = "ignoring case, spaces and punctuation, and a final s on a word"
+
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 

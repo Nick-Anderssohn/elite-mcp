@@ -228,6 +228,30 @@ func TestANameWithAFinalS(t *testing.T) {
 			[]string{"MkII Business Class Passenger Cabin", "Mk II Business Class Passenger Cabin"})
 	})
 
+	t.Run("star_class_letter", func(t *testing.T) {
+		// A known consequence of the rule as decided (owner, 2026-12-07: every
+		// vocabulary, with no list of exceptions), pinned here and raised with
+		// the owner: in a star's subtype the S of a class such as MS or CS is
+		// a letter, not a plural, yet it is dropped as any final s is. So a
+		// typed "M-type Star", which Spansh does not list, finds the carbon
+		// star "MS-type Star", and "CS Star", a class the journal writes but
+		// Spansh does not list, finds "C Star". Should the owner narrow the
+		// rule, these cases become refusals.
+		list := []string{
+			"C Star", "CJ Star", "CN Star", "M (Red dwarf) Star", "MS-type Star",
+			"S-type Star", "Wolf-Rayet C Star", "Water world",
+		}
+		for given, want := range map[string]string{"M-type Star": "MS-type Star", "CS Star": "C Star"} {
+			if _, ok, _ := match.Match(given, list); ok {
+				t.Fatalf("%q is found as typed; the case tests nothing", given)
+			}
+			got, _, err := resolvedName(t, search.VocabBodySubtype, list, given)
+			if err != nil || got != want {
+				t.Errorf("%q searched for %q, %v; want %q", given, got, err, want)
+			}
+		}
+	})
+
 	t.Run("still_unknown", func(t *testing.T) {
 		// A misspelt name is offered the closest names of the name as typed,
 		// as before.

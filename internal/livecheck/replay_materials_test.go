@@ -75,17 +75,17 @@ func replayMaterials(batches []commander.Batch) materialsReplayCount {
 				s.Apply(e)
 				continue
 			}
-			held, _, wasHeld := s.MaterialCounts()
+			held, wasHeld := s.MaterialCounts()
 			s.Apply(e)
-			game, listedAt, ok := s.MaterialCounts()
-			if !ok || !listedAt.Equal(list.At) {
+			game, ok := s.MaterialCounts()
+			if !ok || !game.ListedAt.Equal(list.At) {
 				continue // not applied
 			}
 			if !wasHeld {
 				c.SetAside++
 				continue
 			}
-			c.judge(held, game)
+			c.judge(held.Counts, game.Counts)
 		}
 	}
 	return c

@@ -42,11 +42,11 @@ func withMaterials(events ...Event) *State {
 // the test when no list is held.
 func counts(t *testing.T, s *State) map[string]int {
 	t.Helper()
-	c, _, ok := s.MaterialCounts()
+	held, ok := s.MaterialCounts()
 	if !ok {
 		t.Fatal("no list of materials is held")
 	}
-	return c
+	return held.Counts
 }
 
 func TestMaterialsListReplacesEverything(t *testing.T) {
@@ -56,7 +56,8 @@ func TestMaterialsListReplacesEverything(t *testing.T) {
 		listed(3, amt("iron", 7), amt("MilitaryGradeAlloys", 1)),
 	)
 	want := map[string]int{"iron": 7, "militarygradealloys": 1}
-	got, listedAt, _ := s.MaterialCounts()
+	held, _ := s.MaterialCounts()
+	got, listedAt := held.Counts, held.ListedAt
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("counts after the second list = %v, want %v: a material the list does not name is at zero", got, want)
 	}
@@ -259,7 +260,7 @@ func TestMaterialsView(t *testing.T) {
 		if m := withMaterials(changed(1, amt("iron", 3))).Materials(); m.Known != NotWrittenYet {
 			t.Errorf("a login still arriving with no list: %v, want not written yet", m.Known)
 		}
-		if _, _, ok := withMaterials(changed(1, amt("iron", 3))).MaterialCounts(); ok {
+		if _, ok := withMaterials(changed(1, amt("iron", 3))).MaterialCounts(); ok {
 			t.Error("counts given with no list held")
 		}
 		done := withMaterials(LoginListsArrived{Stamp: st(1)})

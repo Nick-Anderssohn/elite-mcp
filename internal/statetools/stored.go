@@ -1,6 +1,7 @@
 package statetools
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
@@ -11,6 +12,15 @@ import (
 // station every transfer quote is to, the page, and the warnings of the rows
 // an answer shows. Every figure and every rule is commander's; this only
 // words them.
+
+// storedStationSentences is what the descriptions of both stored tools say
+// of a station's name: the server reads every journal file inside its
+// look-back for the answer, so a station is named whenever one of them names
+// it, and a station none of them names is shown by its system alone, with a
+// warning. The walk is commander's rule; this words it.
+var storedStationSentences = fmt.Sprintf("For this answer the server reads every journal file inside its look-back, the last %d days, "+
+	"so a station is named whenever one of those files names it, and the answer does not depend on what was asked before; "+
+	"a station none of them names is shown by its system alone, with a warning. ", lookBackDays)
 
 // storedPageProps are the schema of the arguments limit and page of a page
 // of stored ships or modules: the page's limits and default come from

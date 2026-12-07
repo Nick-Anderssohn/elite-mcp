@@ -1,0 +1,218 @@
+package livecheck
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
+)
+
+// The power comparison: the power draw ship_loadout shows, asked two ways
+// over one reading of a journal folder. One Tracker is asked for the
+// loadout alone, which reaches back only as far as the power file's time
+// needs. A second Tracker is asked first for the unclaimed vouchers, which
+// walks to the last death or the look-back cap, and then for the loadout.
+// The answer must not depend on what was asked before, so the two views
+// must agree on whether the draw is known, why not, and whether it is
+// stale. Where the draw is used, it must also agree with the journals: a
+// module whose loadout gives an engineered power draw must have the file's
+// figure within powerTolerance of it.
+//
+// The game may write while the check runs. A pair of views is judged only
+// when it is one reading: both views read the same newest journal line, and
+// the power file's own time and state, read through journal before the first
+// question and after the last, are the same. That is decided by what was
+// read, never by what a view says of the draw. A pair that is not one
+// reading is taken again, at most powerTries times in all; after that the
+// check passes, and its line says no stable pair was read.
+//
+// What it compares is fixed by the tuning cycle's plan, and may not change
+// to get a pass.
+
+// powerTolerance is how far apart, in megawatts, a module's figure from the
+// power file and its engineered power draw may be.
+const powerTolerance = 0.005
+
+// powerTries is the most times the pair of views is taken.
+const powerTries = 3
+
+// powerDrawLabel is the label of an engineered power draw among a module's
+// modified values, as the game writes it; it is compared in normal form.
+const powerDrawLabel = "PowerDraw"
+
+// powerCount is what the power comparison found, in counts and yes-or-no
+// answers. It holds no value of a view.
+type powerCount struct {
+	Stable      bool // a pair of views of one reading was judged
+	Tries       int  // how many times the pair was taken
+	Used        bool // the first view's draw is known: a power file was used
+	Stale       bool // the first view's draw is stale
+	Agreed      bool // the two views agree on the draw and on whether it is stale
+	Compared    int  // module draws compared with an engineered power draw, over both views
+	Equal       int  // of those, the ones within powerTolerance
+	WalkedAlone int  // journal files the Tracker asked for the loadout alone read from
+	WalkedDeep  int  // journal files the Tracker asked for the vouchers first read from
+
+	// What disagreed.
+	DrawDiffers  bool // the views differ on whether the draw is known, or why not
+	StaleDiffers bool // the views differ on draw_is_stale
+}
+
+// String is the one line the check logs. It holds counts only.
+func (c powerCount) String() string {
+	return fmt.Sprintf("live power: stable=%d tries=%d used=%d stale=%d agreed=%d compared=%d equal=%d walked_alone=%d walked_deep=%d",
+		b2i(c.Stable), c.Tries, b2i(c.Used), b2i(c.Stale), b2i(c.Agreed), c.Compared, c.Equal, c.WalkedAlone, c.WalkedDeep)
+}
+
+// failures returns what is wrong, in words of this test's own and counts;
+// none when it passes. A count of no stable pair has none.
+func (c powerCount) failures() []string {
+	if !c.Stable {
+		return nil
+	}
+	var out []string
+	if c.DrawDiffers {
+		out = append(out, "the two answers differ on whether the power draw is known, or why it is not")
+	}
+	if c.StaleDiffers {
+		out = append(out, "the two answers differ on draw_is_stale")
+	}
+	if c.Equal != c.Compared {
+		out = append(out, fmt.Sprintf("%d of %d module draws differ from their engineered power draw by more than %g MW", c.Compared-c.Equal, c.Compared, powerTolerance))
+	}
+	return out
+}
+
+// judgePower judges a pair of views of one reading: the loadout asked alone,
+// then the loadout asked after the vouchers. It is a pure function of the
+// two views.
+func judgePower(alone, deep commander.LoadoutView) powerCount {
+	c := powerCount{
+		Used:         alone.Power.Draw == commander.KnownYes,
+		Stale:        alone.Power.DrawIsStale,
+		DrawDiffers:  alone.Power.Draw != deep.Power.Draw,
+		StaleDiffers: alone.Power.DrawIsStale != deep.Power.DrawIsStale,
+	}
+	c.Agreed = !c.DrawDiffers && !c.StaleDiffers
+	for _, v := range []commander.LoadoutView{alone, deep} {
+		compared, equal := compareDraws(v)
+		c.Compared += compared
+		c.Equal += equal
+	}
+	return c
+}
+
+// compareDraws compares, in a view whose draw is known and not stale, each
+// module's figure from the power file with its engineered power draw, and
+// returns how many it compared and how many were within powerTolerance. A
+// module with no figure from the file, or with no engineered power draw
+// known, is not compared.
+func compareDraws(v commander.LoadoutView) (compared, equal int) {
+	if v.Power.Draw != commander.KnownYes || v.Power.DrawIsStale || v.Loadout.Known != commander.KnownYes {
+		return 0, 0
+	}
+	label := gamedata.Normalize(powerDrawLabel)
+	for _, f := range v.Loadout.Modules {
+		if !f.PowerMW.Given || f.Engineering.Known != commander.KnownYes || f.Engineering.ValuesKnown != commander.KnownYes {
+			continue
+		}
+		for _, m := range f.Engineering.Values {
+			if gamedata.Normalize(m.Label) != label || !m.Value.Given {
+				continue
+			}
+			compared++
+			if math.Abs(f.PowerMW.Value-m.Value.Value) <= powerTolerance {
+				equal++
+			}
+		}
+	}
+	return compared, equal
+}
+
+// powerPair is one taking of the pair of views, with the power file as read
+// before the first question and after the last.
+type powerPair struct {
+	before, after commander.SideFile[commander.ModulePower]
+	alone         commander.LoadoutView // the loadout, asked of a Tracker first
+	vouchers      commander.Meta        // the vouchers, asked of a second Tracker first
+	deep          commander.LoadoutView // the loadout, asked of that second Tracker then
+}
+
+// oneReading says whether a pair is one reading of the folder: both views
+// read the same newest journal line, and the power file's state and own time
+// were the same before the first question and after the last. It looks at
+// what was read, never at what a view says of the draw.
+func oneReading(p powerPair) bool {
+	return p.alone.AsOf.Equal(p.deep.AsOf) && p.before.State == p.after.State && p.before.At.Equal(p.after.At)
+}
+
+// takePowerPair asks the two Trackers over dir, each with its own reader,
+// and reads the power file's time through a third reader before and after.
+// Its error is the reader's or the Tracker's; word it with folderFailure.
+func takePowerPair(ctx context.Context, dir string, now func() time.Time) (powerPair, error) {
+	var p powerPair
+	files := journal.New(journal.Options{Dir: dir})
+	var err error
+	if p.before, err = files.ModulePower(ctx); err != nil {
+		return p, err
+	}
+	if p.alone, err = commander.NewTracker(journal.New(journal.Options{Dir: dir}), now).Loadout(ctx); err != nil {
+		return p, err
+	}
+	deep := commander.NewTracker(journal.New(journal.Options{Dir: dir}), now)
+	v, err := deep.Vouchers(ctx)
+	if err != nil {
+		return p, err
+	}
+	p.vouchers = v.Meta
+	if p.deep, err = deep.Loadout(ctx); err != nil {
+		return p, err
+	}
+	if p.after, err = files.ModulePower(ctx); err != nil {
+		return p, err
+	}
+	return p, nil
+}
+
+// livePowerFolder takes the pair of views over the journal folder dir until
+// it is one reading, at most powerTries times, and judges it. With no pair
+// of one reading, the count says so and holds no failure.
+func livePowerFolder(ctx context.Context, dir string, now func() time.Time) (powerCount, error) {
+	for try := 1; try <= powerTries; try++ {
+		p, err := takePowerPair(ctx, dir, now)
+		if err != nil {
+			return powerCount{Tries: try}, err
+		}
+		if !oneReading(p) {
+			continue
+		}
+		c := judgePower(p.alone, p.deep)
+		c.Stable, c.Tries = true, try
+		c.WalkedAlone = p.alone.Counts.FilesWalked
+		c.WalkedDeep = p.vouchers.Counts.FilesWalked + p.deep.Counts.FilesWalked
+		return c, nil
+	}
+	return powerCount{Tries: powerTries}, nil
+}
+
+// TestLivePower runs the power comparison over the real journal folder, on
+// the real clock. It passes when the two answers agree and every draw
+// compared is within powerTolerance, when there is no usable power file,
+// and when no pair of one reading could be taken. It logs one line of
+// counts, and on a failure what disagreed, in counts.
+func TestLivePower(t *testing.T) {
+	dir := journalFolder(t)
+	c, err := livePowerFolder(t.Context(), dir, time.Now)
+	if err != nil {
+		t.Fatal(folderFailure(err))
+	}
+	t.Log(c)
+	for _, f := range c.failures() {
+		t.Error(f)
+	}
+}

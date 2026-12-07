@@ -40,8 +40,8 @@ type LoadGame struct {
 	Ship          string // "" means DefaultShip
 	ShipLocalised string // "" means DefaultShipLocalised
 	ShipID        uint64 // 0 means DefaultShipID
-	ShipName      string // "" means DefaultShipName
-	ShipIdent     string // "" means DefaultShipIdent
+	ShipName      string // "" means DefaultShipName; Empty writes an empty name
+	ShipIdent     string // "" means DefaultShipIdent; Empty writes an empty ident
 	Credits       int64  // 0 means DefaultCredits
 	Loan          int64
 	StartLanded   bool // written only when true, as the game does
@@ -58,8 +58,8 @@ func (l LoadGame) Line() string {
 		{"Ship", or(l.Ship, DefaultShip)},
 		{"Ship_Localised", or(l.ShipLocalised, DefaultShipLocalised)},
 		{"ShipID", or(l.ShipID, DefaultShipID)},
-		{"ShipName", or(l.ShipName, DefaultShipName)},
-		{"ShipIdent", or(l.ShipIdent, DefaultShipIdent)},
+		{"ShipName", orText(l.ShipName, DefaultShipName)},
+		{"ShipIdent", orText(l.ShipIdent, DefaultShipIdent)},
 		{"FuelLevel", 2.0},
 		{"FuelCapacity", 2.0},
 	}

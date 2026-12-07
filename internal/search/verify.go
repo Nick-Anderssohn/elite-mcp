@@ -230,7 +230,7 @@ func verifyStar(q StarQuery, s Star) string {
 
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, with its open names and
-// its station name in the source's spelling, and a query with a market part,
+// its station names in the source's spelling, and a query with a market part,
 // ships or modules must carry its freshness window. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
 // the source ignored part of the request.
@@ -257,8 +257,11 @@ func breach(format string, args ...any) error {
 
 // verifyStation returns why s does not satisfy q, or "" when it does.
 func verifyStation(q StationQuery, s Station) string {
-	if q.StationName != "" && s.Name != q.StationName {
-		return fmt.Sprintf("is named %q, and the station %q was asked for", s.Name, q.StationName)
+	if names := q.SearchedStationNames(); names != nil && !slices.Contains(names, s.Name) {
+		if len(names) == 1 {
+			return fmt.Sprintf("is named %q, and the station %q was asked for", s.Name, names[0])
+		}
+		return fmt.Sprintf("is named %q, and the station was asked for as one of %q", s.Name, names)
 	}
 	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, s.SystemName); why != "" {
 		return why

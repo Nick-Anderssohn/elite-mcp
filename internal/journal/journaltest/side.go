@@ -24,7 +24,7 @@ const DefaultBalance = 1000000
 type Status struct {
 	At         time.Time
 	Balance    int64  // 0 means DefaultBalance
-	LegalState string // "" means DefaultLegalState
+	LegalState string // "" means DefaultLegalState; Empty writes an empty word
 	Omit       []string
 }
 
@@ -38,7 +38,7 @@ func (s Status) Line() string {
 		KeyValue{"GuiFocus", 0},
 		KeyValue{"Fuel", map[string]any{"FuelMain": 2.0, "FuelReservoir": 0.5}},
 		KeyValue{"Cargo", 0.0},
-		KeyValue{"LegalState", or(s.LegalState, DefaultLegalState)},
+		KeyValue{"LegalState", orText(s.LegalState, DefaultLegalState)},
 		KeyValue{"Balance", or(s.Balance, DefaultBalance)},
 	)
 }

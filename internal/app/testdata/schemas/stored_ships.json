@@ -1,6 +1,6 @@
 {
   "name": "stored_ships",
-  "description": "Lists the ships the player has in storage in Elite Dangerous, and where each is: its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, and what a transfer of it costs and how long it takes. It also gives, in flying, the ship the player flies, which is never in the list. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ships' names and idents, which the player chose, so they leave the PC with the answer. The game writes its list of stored ships only when the player opens a shipyard, so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a ship stored since the list, or in transit, has neither. A station is named only when the journal has named it; otherwise only its system is given, with a warning. ships is one page of the stored ships, limit at a time; total, page and next_page page through them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "description": "Lists the ships the player has in storage in Elite Dangerous, and where each is: its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, and what a transfer of it costs and how long it takes. It also gives, in flying, the ship the player flies, which is never in the list. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ships' names and idents, and these leave the PC with the answer. A ship the player has not named has no name in the answer. The game writes its list of stored ships only when the player opens a shipyard, so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a ship stored since the list, or in transit, has neither. For this answer the server reads every journal file inside its look-back, the last 180 days, so a station is named whenever one of those files names it, and the answer does not depend on what was asked before; a station none of them names is shown by its system alone, with a warning. ships is one page of the stored ships, limit at a time; total, page and next_page page through them. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -58,14 +58,14 @@
             ]
           },
           "ident": {
-            "description": "The ident the player gave the ship; empty when it has none. Absent when not known.",
+            "description": "The ship's ident: the player's own, or the one the game gave the ship. Absent and listed in not_known when the journal has not given it.",
             "type": [
               "null",
               "string"
             ]
           },
           "name": {
-            "description": "The name the player gave the ship; empty when it has none. Absent when not known.",
+            "description": "The ship's name, as the player named it. Absent when the player has not named the ship, and then not listed in not_known; absent and listed in not_known when the journal has not given it.",
             "type": [
               "null",
               "string"
@@ -163,7 +163,7 @@
               "type": "integer"
             },
             "ident": {
-              "description": "The ident the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none.",
+              "description": "The ship's ident, as the journal last gave it for the ship's id: the player's own, or the one the game gave the ship. Absent when the journal has given none.",
               "type": [
                 "null",
                 "string"
@@ -174,7 +174,7 @@
               "type": "boolean"
             },
             "name": {
-              "description": "The name the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none.",
+              "description": "The ship's name, as the journal last gave it for the ship's id. Absent when the player has not named the ship, and when the journal has given no name for it; a row lists nothing in not_known.",
               "type": [
                 "null",
                 "string"
@@ -256,7 +256,7 @@
         ]
       },
       "warnings": {
-        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
         "items": {
           "type": "string"
         },

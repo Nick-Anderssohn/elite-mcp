@@ -170,7 +170,7 @@ func (s start) toolError(err error, props map[string]string) error {
 		contract *search.SourceContractError
 	)
 	switch {
-	case errors.As(err, &unknown) && (unknown.Field == s.arg.field || unknown.Field == ""):
+	case errors.As(err, &unknown) && unknown.Field == s.arg.field:
 		return toolkit.UserError(unknownPlayerSystemText(unknown, s.arg))
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, errors.New(

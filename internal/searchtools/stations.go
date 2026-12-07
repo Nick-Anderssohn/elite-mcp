@@ -40,8 +40,9 @@ type findStationsInput struct {
 	settlementArg
 	// StationName's description promises "ignoring case" and no more: the
 	// lookup matches whole words, so a name written without its spaces is
-	// not found.
-	StationName      string                  `json:"station_name,omitempty" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; an unknown name gets the closest names back."`
+	// not found. Every spelling the lookup returns that matches the name is
+	// searched (search.Service holds the rule).
+	StationName      string                  `json:"station_name,omitempty" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back."`
 	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one."`
 	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
 	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`

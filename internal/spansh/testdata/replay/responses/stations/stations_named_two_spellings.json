@@ -1,0 +1,109 @@
+{
+  "count": 2,
+  "from": 0,
+  "reference": {
+    "id64": 3932277478106,
+    "name": "Shinrarta Dezhra",
+    "x": 55.71875,
+    "y": 17.59375,
+    "z": 27.15625
+  },
+  "results": [
+    {
+      "distance": 12.5,
+      "distance_to_arrival": 1520.25,
+      "has_large_pad": false,
+      "id": "3700000001",
+      "is_planetary": false,
+      "market_id": 3700000001,
+      "medium_pads": 0,
+      "name": "Example Port",
+      "primary_economy": "Industrial",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Refuel"
+        }
+      ],
+      "small_pads": 2,
+      "system_id64": 3700000101,
+      "system_name": "Example System One",
+      "type": "Outpost",
+      "updated_at": "2026-12-04T20:10:00Z"
+    },
+    {
+      "distance": 48.75,
+      "distance_to_arrival": 310.5,
+      "has_large_pad": true,
+      "id": "3700000002",
+      "is_planetary": false,
+      "large_pads": 4,
+      "market_id": 3700000002,
+      "medium_pads": 6,
+      "name": "EXAMPLE PORT",
+      "primary_economy": "Refinery",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        }
+      ],
+      "small_pads": 5,
+      "system_id64": 3700000102,
+      "system_name": "Example System Two",
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-04T18:45:00Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "name": {
+        "value": [
+          "Example Port",
+          "EXAMPLE PORT"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Shinrarta Dezhra",
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "size": 3
+}

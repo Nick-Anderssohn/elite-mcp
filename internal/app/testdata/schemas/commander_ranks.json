@@ -1,6 +1,6 @@
 {
   "name": "commander_ranks",
-  "description": "Reports the player's pilot ranks in Elite Dangerous: for each of the eight ladders, combat, trade, exploration, mercenary, exobiologist, cqc, federation and empire, the rank's number and name, how far the player is toward the next rank in percent, and the next rank's name. It reads the game's own journal files on this PC, and the names from a table bundled with the server; it changes nothing and calls no outside service. The ranks and the progress toward the next are those of the last login, with every promotion since applied: a promotion sets its ladder's progress_percent to 0, with the promotion's time in progress_as_of. Progress made since the last login, short of a promotion, is not known until the next login, because the game writes no line for it. mercenary and exobiologist are the on-foot ladders; federation and empire are the navies of the superpowers. The Empire's ranks are named in their male form, where the game shows a female commander another name for some of them, such as Baroness for Baron. At the top of a ladder at_top is true and there is no next_name. Reputation with the superpowers and with factions, and Powerplay, are not shown. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "description": "Reports the player's pilot ranks in Elite Dangerous: for each of the eight ladders, combat, trade, exploration, mercenary, exobiologist, cqc, federation and empire, the rank's number and name, how far the player is toward the next rank in percent, and the next rank's name. It reads the game's own journal files on this PC, and the names from a table bundled with the server; it changes nothing and calls no outside service. The ranks and the progress toward the next are those of the last login, with every promotion since applied: a promotion sets its ladder's progress_percent to 0, with the promotion's time in progress_as_of. Progress made since the last login, short of a promotion, is not known until the next login, because the game writes no line for it. mercenary and exobiologist are the on-foot ladders; federation and empire are the navies of the superpowers. The Empire's ranks are named in their male form, where the game shows a female commander another name for some of them, such as Baroness for Baron. At the top of a ladder at_top is true and there is no next_name. Reputation with the superpowers and with factions, and Powerplay, are not shown. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "type": "object"
@@ -118,7 +118,7 @@
         "type": "string"
       },
       "warnings": {
-        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
         "items": {
           "type": "string"
         },

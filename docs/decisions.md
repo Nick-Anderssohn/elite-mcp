@@ -737,6 +737,89 @@ The review of the ten cycle plans found that the live symbol checks could not be
 - **Who uses it.** The symbol checks and the table cross-checks, from cycle 13 on. A cross-check reads no journal: it prints the code of a row that is unknown or that differs from the outside source.
 - On the day of the decision every module code and star class in the build PC's journals was already in its table, so this is a precaution against a stop, not a known gap.
 
+## 2026-12-06 — The tuning cycle
+
+Milestone 2 was built in one run (`docs/status.md`). What follows was decided the same day, for the tuning cycle, cycle 21. Its plan is `plans/21-tuning.md`; the owner had it reviewed by an Opus agent at xhigh before reading it.
+
+**What a probe of the real journal folder found** (read-only; counts and game symbols only):
+
+- The game writes its power file, `ModulesInfo.json`, only when a modules panel is opened and a figure has changed, never at a login. At the start of 23 of 26 sessions the file was from an earlier session.
+- For such a file the merged code compared the file's modules with the loadout. Every real file lists four built-in slots that no loadout line lists, so the comparison called every real file stale. In about half of those sessions nothing had changed.
+- The answer also depended on what was asked before: after a question that reads further back, the same file was judged by time and was not stale.
+- The SRV has a modules panel too. 6 of 60 writes were made in the SRV, and after the player boarded the ship again the game rewrote the file in only 1 of 5 cases. The merged code takes such a file as the ship's.
+
+**The owner's decisions:**
+
+- **The power-draw check is an item of the tuning cycle, not a cycle of its own** ("Yes make it an item of the tuning cycle"). The server reads the journals back to the time the power file was written, so `draw_is_stale` is decided by what the journals show. The comparison of module lists goes.
+- **A power file written in another vessel is told by the ship's power plant,** without an in-game check of what such a file holds ("include the other fixes you mentioned"). A file that is not stale is used only when it lists the power plant the loadout holds. Otherwise the draw is not known, and the answer says how to get it. What an SRV's file really lists is to be looked at in the owner's check.
+- **Every state tool says how a value is refreshed, in one way** ("yes add it"). The owner asked whether tool descriptions and answers could tell the model, and so the player, what to do in the game to get fresh figures, as a pattern for all such cases. A warning that a part may be out of date ends with what the player can do, in the words `not_known` already uses for that part; one sentence says so in every state description and one in the server instructions.
+
+**Chosen by Claude in the plan, and confirmed by the owner with its approval:**
+
+- **The budget test changes for one tool.** `TestLargestAnswerFitsBudget` put every warning kind into every tool's largest answer, among them six that an `engineering_plan` answer can never carry, because that tool reads none of the game's side files. With the refresh pattern that answer came out 184 characters over the 45,000 allowed, and no shortening that keeps the facts brought it under; the plan's reviewer measured both. The largest `engineering_plan` answer now leaves those six out, as the test already leaves out the two kinds only the stored-ship and stored-module answers give, and a new test proves the view behind `engineering_plan` never carries them. The limit of 45,000 stays.
+- The refresh pattern adds no property to any answer. A new one did not fit: the largest `engineering_plan` answer is 44,983 of the 45,000 characters allowed, and it would have changed the stored answer of every state scenario.
+- A power file older than every journal the server can read is treated as stale, because a change cannot be ruled out.
+- A station name typed exactly as one spelling is still searched in every spelling that matches it. The decision of 2026-12-05 said "every spelling the lookup returns that matches the name typed"; the code before it searched an exact spelling alone.
+
+**The review.** One Opus agent at xhigh read the plan twice. The first round had seven findings, among them a hole in the new rule (a switch of ship at the first journal line that names the ship was not counted) and a live check that could fail while the owner plays. The second round, on the rewritten plan, had one blocker, the budget above, and five smaller points. Every finding was checked against the code and applied. The last edits were not read a third time.
+
+**The plan is approved (owner, 2026-12-06: "approved, but don't launch yet").** The approval covers the four choices above. The run is launched on the owner's word.
+
+The blind test of the tool descriptions and the owner's check have not been run. What they find is not in this cycle.
+
+## 2026-12-06 — The owner's own copy of the server
+
+The owner asked whether they could use the server while a development run works, and thought of separate ports. The server has none: it talks to the app that starts it over standard input and output, each app starts its own copy, and a copy keeps nothing on disk. What stood in the way was a rule of the plans: a Validation step fails on any process named `elite-mcp.exe`, whoever started it.
+
+- **The owner's copy has its own name and folder** ("go ahead and build it and add it to the claude desktop app"). It is `elite-mcp-stable.exe` in `%LOCALAPPDATA%\Programs\elite-mcp`, outside the repository and every worktree. The checks for a leftover server match `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, so they do not see it, and no plan changed.
+- **It is built from `main`.** Development happens on the feature branches. After a run the owner merges the standing pull request and the copy is built again from `main`; the owner restarts the app that uses it. Its version string is `main-` and the commit, in place of `dev`.
+- **A run leaves it alone.** `CLAUDE.md` says so, and so do the launch notes of a run.
+- The first copy was built on 2026-12-06 from `d397427`, the merge of pull request #18, which the owner had just merged. It passed the child-process tests and the live state check before it was added to the Claude desktop app's list of local servers.
+- Two copies each pace their own calls to Spansh. That was accepted.
+
+## 2026-12-06 — Tuning from live use
+
+The owner restarted the app, and their chat session used the built server for the first time, with the game running. It reported two findings about `commander_status` and then six requests. They are recorded in `docs/feature-requests.md`, "Second round, from live use". What follows was decided the same day, for cycle 22. Its plan is `plans/22-live-use.md`.
+
+**What was found** (read-only; counts, key names and the game's own words only):
+
+- **The legal state.** The server passes on the game's word, and the game wrote `Allied`. The game's documentation lists nine values (`Clean`, `IllegalCargo`, `Speeding`, `Wanted`, `Hostile`, `PassengerWanted`, `Warrant`, `Allied`, `Thargoid`) and explains none. The server's texts named two. A watcher on `Status.json` saw `Allied` in two systems that the player's own Powerplay power controls, and `Speeding` for about 25 seconds on leaving a station. In one of the two systems the player's standing with the controlling faction was below the game's allied level, so the word is not that standing. No reading was taken in a system that power does not control.
+- **A ship with no name.** The game writes it three ways: an empty name, a name of one space, or, for a stored ship at the station the list was written at, no name key. An answer could hold a name of `""` or of one space. The login line writes an empty ident for a ship whose loadout line carries the ident the game gave it, so "the ident the player gave the ship" was wrong, and a login blanked the ident held until the loadout line came.
+- **The stations of stored things.** The newest list of stored modules named 10 stations. The journal lines that name them lay up to 23 files back, all inside the look-back, but the server read only as far as the list. In live use 24 of 25 stored items had no station name, and the answer depended on what had been asked before.
+
+**The owner's decisions:**
+
+- **Cycle 21 launches as approved, and the findings go into a new plan** ("yes", to "Should I launch cycle 21 now as approved and put these two fixes into a new plan 22?"). Plan 21 had been reviewed twice and was not reopened.
+- **The six requests are tracked** ("feature requests from the other session that we should track"). Only the fifth, the station names, is planned; the others are recorded and not decided.
+- **Plan 22 is approved, with three choices** ("Yes, approved"):
+  1. **The station names are an item of this cycle.** It is a fault in what is built, not a new feature: the two stored questions read the journals back until every station their lists name has a name, or the look-back ends. No outside source is asked.
+  2. **`Allied` is explained in the tool description, as what was seen, and not in a new property of the answer.** The description is always in front of the model, the words are written once for both tools, and no answer grows. The server never maps one word to another.
+  3. **The live symbol check may print a legal state word its list lacks.** This extends the decision of 2026-12-05, "a live check may print an unknown game code": a legal state is a word the game defines and no player types. Nothing else of `Status.json` may be printed.
+
+**Chosen by Claude in the plan, and confirmed by the owner with its approval:**
+
+- A word the documentation does not list is passed on as the game wrote it, with a warning that holds no word. An empty word is not a legal state: the legal state is then not known.
+- An answer leaves a ship's name out when the ship has none, as `body` and `station` are left out when there is none; a name that is not known is listed in `not_known`. An answer never holds a name or an ident that is empty or only spaces.
+- The ident is described as the player's own or the one the game gave the ship. It still counts as a personal value: on the build PC the idents the game gave start with the first two letters of the commander's name.
+- A stored ship listed with no name key is still read as "the list does not say", because how the game lists a named ship at the station the list was written at has not been seen. So a stored ship's row has no name both when the ship has none and when the journals have not said.
+- The new warning is in every largest answer but that of `engineering_plan`, which leaves it out with the kinds cycle 21 made it leave out, because that tool reads no status file.
+
+**The review.** One Opus agent at xhigh read the plan and tried its three riskiest parts in a throwaway copy of the code. The three rules held. It had five findings, among them a test the plan had called untouchable that the deeper walk changes, and a validation command that a correct implementation would fail. Each was checked against the code. Four were applied to the plan; the fifth was that this section and the feature request list had to be committed before the launch. The last edits were not read again.
+
+**After the first launch of cycle 22: two more decisions (2026-12-06).** The second leg of the run stopped at its reconcile gate before any code was written, and the watcher took its first reading outside the player's own power's territory. Both changed the plan, each on the owner's word.
+
+- **The texts also say what was seen of `Hostile`** ("Yes, add Hostile"). The watcher saw `Hostile` in one system that another Powerplay power controls, in flight and docked. The player's standing with the faction that controls that system was neutral, and the line of the jump into it carried no wanted flag. A model that reads `Hostile` with no explanation would tell the player they are wanted. So the description says what was seen of `Hostile`, worded as the sentence about `Allied` is: as something seen, not as a rule, and without saying that the player is wanted or is not. The protected rule now reads: no text says what `Allied` or `Hostile` means beyond what was seen, and no text gives any other word a meaning.
+- **The two stored questions also read back for the line that sent for a thing in transit** ("Yes, option 1"). *Replaced the same day by the decision below it: the two questions read everything.* The run's reconciler found that a list does not say where a thing in transit is going: the destination and the arrival come only from the transfer or the fetch that sent for it, and that line can be in an older journal file than the list. The plan read back for station names only, so for such a thing the answer still depended on what had been asked before, against the plan's own protected rule. The finding was checked against the code and is right. In the journals of the build PC the case has not occurred: none of 26 lists of stored ships and 2 of 64 lists of stored modules named something in transit, and each time the fetch was in the same file as the list. The other way to settle it was to narrow the rule to station names and record the rest as a known limit. The owner chose to read back.
+  - Each of the two needs is now met when every stored thing the question shows is placed: a thing with a market id has a station name, and a thing in transit has a destination. The protected rule now names places: the same system and station for every stored thing, and the same destination and arrival for a thing in transit, whatever was asked before.
+  - A thing in transit that no file inside the look-back sent for is shown as before, in transit with no destination, and gets no warning. The engineering of a stored module is outside the rule and does not change.
+- **The two stored questions read every journal file inside the look-back** ("Yes, option 1", to the second question of that name). The run stopped at the gate again. The reconciler confirmed that the plan now covered a thing in transit, and found the next case: a retrieval stores the module it swaps out unless the ship was redeemed, which only an older line says, so the list of stored modules itself could differ with what had been asked before. It also noted that a stored ship's name and ident come from older lines. A stored answer is the game's last list patched by the lines since, and too many of its parts come from before the list to chase one at a time. The other way was to keep the targeted reading and narrow the promise to station names and destinations, with the rest recorded as known limits. The owner chose to read everything.
+  - It replaces the decision just above and choice 1 of the approval: the two questions get one need that is never met, so their walk goes to the look-back cap or the oldest file, as the walk for the vouchers does when no death is held. The protected rule is now that the two answers do not depend on what was asked before: the same stored things, each with the same place, engineering, name and ident.
+  - Tried first in a throwaway copy, on the journals of the build PC, counts only: 25 of 25 stored modules and 2 of 2 stored ships then have a station name, and both ships an ident, where the merged code gives 1 of 25, 1 of 2 and 1 of 2. The first question reads 29 files in about 0.1 seconds, where it read one file. Two walk tests change, by one more request for an older file each, and no scenario output changes.
+  - The cost is accepted: with far more journals the first stored question of a session takes longer, as `unclaimed_vouchers` already does.
+- **Not reviewed by a second agent.** The changes to the plan for these three decisions were written by Claude and read by no reviewer. The run's reconciler reads the whole plan against the code again before any code is written; it has done so twice.
+
+**Still open.** What the game's legal state words mean. Three kinds of reading exist, from one PC: `Allied` in two systems the player's own power controls, `Hostile` in one system another power controls, and `Speeding` for a few seconds on leaving a station. No reading was taken in a system no power controls.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

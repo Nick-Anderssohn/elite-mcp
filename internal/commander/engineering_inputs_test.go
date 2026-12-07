@@ -147,6 +147,92 @@ func TestEngineeringInputsComeFromOneSnapshot(t *testing.T) {
 	})
 }
 
+// sideFileWarningKinds are the warning kinds that come of a side file or of
+// the loadout's own figures. EngineeringInputs reads no side file and adds no
+// warning of the loadout, so its view never carries one of them; statetools'
+// largest engineering_plan answer leaves them out for that reason.
+var sideFileWarningKinds = []WarningKind{
+	WarnSideFileNotReady, WarnSideFileOfAnotherCommander, WarnFiguresOlderThanModules,
+	WarnPowerDrawStale, WarnRoutePlottedElsewhere, WarnCargoFileOfTheSRV,
+	WarnLegalStateNotListed,
+}
+
+func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
+	// Each case is a folder whose side files the other questions warn of,
+	// with a roll after the loadout line, so that the figures are older
+	// than the modules.
+	type sides struct {
+		status SideFile[Status]
+		power  SideFile[ModulePower]
+		route  SideFile[Route]
+		cargo  SideFile[CargoFile]
+	}
+	notReady := sides{
+		SideFile[Status]{State: SideNotReady}, SideFile[ModulePower]{State: SideNotReady},
+		SideFile[Route]{State: SideNotReady}, SideFile[CargoFile]{State: SideNotReady},
+	}
+	// The status file's legal state is a word the list lacks.
+	written := sides{statusFile(5, Status{Balance: 2000, HasBalance: true, LegalState: "Pardoned", HasLegalState: true}), powerFile(5), routeFile(), cargoFile(5, CargoVesselSRV, gold)}
+	rolled := roll(30, Engineering{Level: Some(5), Quality: Some(0.2)})
+	cases := []struct {
+		name   string
+		events []Event
+		sides  sides
+	}{
+		{"not_ready", aboard(rolled), notReady},
+		// The files were written while another commander played.
+		{"of_another_commander", append(session(0, other, otherFID, "Achenar", 1), aboardFrom(20, rolled)...), written},
+		// The power file is older than the roll, the route was plotted
+		// from elsewhere, and the cargo file is the SRV's.
+		{"each_warns", aboard(jumped(10, "Barnard's Star"), rolled), written},
+	}
+
+	seen := map[WarningKind]bool{}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			folder := func() *fakeSource {
+				src := source(file(0, c.events...))
+				src.status, src.modulePower, src.route, src.cargo = c.sides.status, c.sides.power, c.sides.route, c.sides.cargo
+				return src
+			}
+			src := folder()
+			v := engineeringInputs(t, track(src))
+			if v.Loadout.Known != KnownYes || v.Loadout.ModulesChangedAt.IsZero() {
+				t.Fatalf("loadout %v, modules changed %v; want known, with a module changed after the line", v.Loadout.Known, v.Loadout.ModulesChangedAt)
+			}
+			if n := sideFileCalls(src); n != 0 {
+				t.Errorf("the question read %d side files, want none", n)
+			}
+			for _, w := range v.Warnings {
+				if slices.Contains(sideFileWarningKinds, w.Kind) {
+					t.Errorf("the view carries %v, which no side file or loadout figure may give it", w)
+				}
+			}
+
+			// The other questions over the same folder do warn: the case
+			// holds what it says.
+			var others []Warning
+			sv := status(t, track(folder()))
+			others = append(others, sv.Warnings...)
+			others = append(others, loadout(t, track(folder())).Warnings...)
+			rv, err := track(folder()).Route(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			others = append(others, rv.Warnings...)
+			others = append(others, askCargo(t, track(folder())).Warnings...)
+			for _, w := range others {
+				seen[w.Kind] = true
+			}
+		})
+	}
+	for _, k := range sideFileWarningKinds {
+		if !seen[k] {
+			t.Errorf("no other question warned of %v over these folders: the test no longer reaches it", k)
+		}
+	}
+}
+
 // partsOf returns, from each part of a view, one figure a roll changes: the
 // grade of the drive, the iron held and the rank with Farseer.
 func partsOf(t *testing.T, v EngineeringInputsView) (grade, iron, rank int) {

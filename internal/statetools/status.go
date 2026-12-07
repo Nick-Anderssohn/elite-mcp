@@ -2,6 +2,7 @@ package statetools
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
@@ -18,12 +19,28 @@ const commanderStatusDescription = "Reports where the player is in Elite Dangero
 	"the commander's name; the system, body and station they are in, and whether they are docked, landed or on foot; " +
 	"the ship's type, name and ident; the credit balance; and the legal state. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
-	"The answer holds the commander's name and the ship's name and ident, which the player chose, so they leave the PC with the answer. " +
+	"The answer holds the commander's name and the ship's name and ident, and these leave the PC with the answer. " +
+	"A ship the player has not named has no name in the answer. " +
 	"game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. " +
 	"Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. " +
-	"The legal state is known only while the game runs. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	legalStateSentences +
+	envelopeSentences + "\n" +
 	`Example: {}`
+
+// legalStateSentences is what the descriptions of commander_status and
+// ship_cargo say of legal_state. It is written once, here. It names every
+// word of commander.AllLegalStateWords, gives none of them a meaning, and
+// words what has been seen of Allied and Hostile as seen, not as a rule. The
+// schema text of legal_state, the same in both tools, is typed in each struct
+// tag, since a tag is a fixed string; a test holds both tags and this value to
+// the list.
+const legalStateSentences = "legal_state is the game's own word for the player's legal state, passed on unchanged. " +
+	"The game's documentation lists the words Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid, " +
+	"and does not say what they mean; the server explains none of them. " +
+	"The game writes one word at a time, so a passing one such as Speeding takes the place of the word before it. " +
+	"What has been seen, not a rule: the game has written Allied while the player was in systems their own Powerplay power controls, " +
+	"and Hostile while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. " +
+	"The legal state is known only while the game runs. "
 
 // commanderStatusInput is the tool's arguments: none.
 type commanderStatusInput struct{}
@@ -33,7 +50,7 @@ type commanderStatusInput struct{}
 type commanderStatusOutput struct {
 	Commander     string      `json:"commander,omitempty" jsonschema:"The commander's name, as the player chose it."`
 	System        string      `json:"system,omitempty" jsonschema:"The star system the player is in."`
-	SystemSeenAt  string      `json:"system_seen_at,omitempty" jsonschema:"When the journal last said the player was in system, in UTC, RFC 3339."`
+	SystemSeenAt  string      `json:"system_seen_at,omitempty" jsonschema:"When the journal last said the player was in system, in UTC, RFC 3339. The game writes it at each login and at each jump."`
 	Body          string      `json:"body,omitempty" jsonschema:"The body the player is at or near. Absent when there is none."`
 	Station       string      `json:"station,omitempty" jsonschema:"The station the player is docked at or on foot in. Absent when there is none."`
 	StationType   string      `json:"station_type,omitempty" jsonschema:"The station's type, as the game names it."`
@@ -42,9 +59,9 @@ type commanderStatusOutput struct {
 	OnFoot        *bool       `json:"on_foot,omitempty" jsonschema:"Whether the player is on foot, from the journal's events. Absent when the place is not known."`
 	Ship          *shipOutput `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
 	Credits       *int64      `json:"credits,omitempty" jsonschema:"The credit balance."`
-	CreditsAsOf   string      `json:"credits_as_of,omitempty" jsonschema:"When the game wrote the balance, in UTC, RFC 3339."`
+	CreditsAsOf   string      `json:"credits_as_of,omitempty" jsonschema:"When the game wrote the balance, in UTC, RFC 3339. It writes it at each login, and while it runs, a newer one in its Status.json file."`
 	CreditsSource string      `json:"credits_source,omitempty" jsonschema:"Where the balance comes from: login, the balance the game wrote at the last login; or status_file, the newer one the running game wrote."`
-	LegalState    string      `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game names it, such as Clean or Wanted."`
+	LegalState    string      `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The game's documentation lists Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid."`
 	envelope
 }
 
@@ -52,8 +69,8 @@ type commanderStatusOutput struct {
 type shipOutput struct {
 	Type     string  `json:"type" jsonschema:"The ship's type, by the name the journal gives it, or by its code when the journal gives none."`
 	TypeCode string  `json:"type_code" jsonschema:"The game's code of the ship's type."`
-	Name     *string `json:"name,omitempty" jsonschema:"The name the player gave the ship; empty when it has none. Absent when not known."`
-	Ident    *string `json:"ident,omitempty" jsonschema:"The ident the player gave the ship; empty when it has none. Absent when not known."`
+	Name     *string `json:"name,omitempty" jsonschema:"The ship's name, as the player named it. Absent when the player has not named the ship, and then not listed in not_known; absent and listed in not_known when the journal has not given it."`
+	Ident    *string `json:"ident,omitempty" jsonschema:"The ship's ident: the player's own, or the one the game gave the ship. Absent and listed in not_known when the journal has not given it."`
 	ID       *uint64 `json:"id,omitempty" jsonschema:"The game's id of the ship among the player's ships. Absent when not known."`
 }
 
@@ -194,16 +211,12 @@ func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) 
 		out.Type = sh.TypeCode
 	}
 	var gaps []notKnown
-	if sh.Name.Given {
-		name := sh.Name.Value
-		out.Name = &name
-	} else {
+	name, given := shipNameOut(sh.Name)
+	out.Name = name
+	if !given {
 		gaps = append(gaps, gap("name"))
 	}
-	if sh.Ident.Given {
-		ident := sh.Ident.Value
-		out.Ident = &ident
-	} else {
+	if out.Ident = shipIdentOut(sh.Ident); out.Ident == nil {
 		gaps = append(gaps, gap("ident"))
 	}
 	if sh.ID.Given {
@@ -213,4 +226,29 @@ func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) 
 		gaps = append(gaps, gap("id"))
 	}
 	return out, gaps
+}
+
+// shipNameOut decides what an answer shows of a ship's name, for every tool
+// that shows one: the name when the ship has one; nothing when it has none,
+// which commander holds as given and empty; nothing when the journals have
+// not said. given says whether they have, so that a part shows a name not
+// known in not_known and a ship with none not at all. A name of only spaces
+// is shown as none: an answer never holds one.
+func shipNameOut(name commander.Opt[string]) (shown *string, given bool) {
+	return nonBlank(name), name.Given
+}
+
+// shipIdentOut returns what an answer shows of a ship's ident: the ident when
+// the journals have given one, and nothing otherwise. An ident that is empty
+// or only spaces is no ident: an answer never holds one.
+func shipIdentOut(ident commander.Opt[string]) *string { return nonBlank(ident) }
+
+// nonBlank returns a pointer to a text that is given and holds a character
+// that is not a space, and nil otherwise.
+func nonBlank(v commander.Opt[string]) *string {
+	if !v.Given || strings.TrimSpace(v.Value) == "" {
+		return nil
+	}
+	text := v.Value
+	return &text
 }

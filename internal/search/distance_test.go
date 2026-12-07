@@ -59,6 +59,13 @@ func TestMinJumps(t *testing.T) {
 		{"sol_to_colonia_at_60", 22000.474, 60, 367},
 		// 290.29 / 10.01 is 29.000000000000004 in floating point.
 		{"rounding_error_adds_no_jump", 290.29, 10.01, 29},
+		// The guard: neither can reach it through Service, which works the
+		// distance out from coordinates and validates the range, but the
+		// function is exported.
+		{"nan_distance", math.NaN(), 60, 0},
+		{"nan_range", 120, math.NaN(), 0},
+		{"negative_distance", -120, 60, 0},
+		{"negative_range", 120, -60, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

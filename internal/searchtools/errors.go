@@ -80,17 +80,11 @@ func invalidQueryText(e *search.InvalidQueryError, props map[string]string) stri
 }
 
 // unknownSystemText names the argument the unknown name came from: props
-// maps the error's Field to it. An error whose Field is empty names the
-// reference system, which is what every such error was about before a tool
-// took two systems; search.Service always sets Field, so only an error built
-// by hand reaches that fallback.
+// maps the error's Field, which search.Service always sets, to it.
 func unknownSystemText(e *search.UnknownSystemError, props map[string]string) string {
-	arg := originArgFields["ReferenceSystem"]
-	if e.Field != "" {
+	arg, ok := props[e.Field]
+	if !ok {
 		arg = e.Field
-		if name, ok := props[e.Field]; ok {
-			arg = name
-		}
 	}
 	if len(e.Candidates) == 0 {
 		return fmt.Sprintf("No system is named exactly %q, and "+sourceName+" offered no similar names. "+

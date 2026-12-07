@@ -27,7 +27,7 @@ const commanderRanksDescription = "Reports the player's pilot ranks in Elite Dan
 	"The Empire's ranks are named in their male form, where the game shows a female commander another name for some of them, such as Baroness for Baron. " +
 	"At the top of a ladder at_top is true and there is no next_name. " +
 	"Reputation with the superpowers and with factions, and Powerplay, are not shown. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // commanderRanksInput is the tool's arguments: none.

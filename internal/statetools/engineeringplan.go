@@ -43,7 +43,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"A need above a material's cap is said, not refused: the player must gather and spend it in parts. " +
 	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
 	"It plans ship modules only, not suits or hand weapons. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"entries": [{"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager"}]}`
 
 // engineeringPlanInput is the tool's arguments.
@@ -60,7 +60,7 @@ type engineeringPlanOutput struct {
 	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path. Absent with entries."`
 	MercCoinTotal    *int                 `json:"merc_coin_total,omitempty" jsonschema:"The Merc Coin every grade planned costs, in all. Present only when above 0. It is not compared with what the player holds, which the server cannot read."`
 	KindsShort       *int                 `json:"kinds_short,omitempty" jsonschema:"How many materials have a shortfall. Absent when the materials the player holds are not known."`
-	HoldingsAsOf     string               `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339; held counts that list with every later change applied."`
+	HoldingsAsOf     string               `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied."`
 	ChangesSinceList *int                 `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes."`
 	EarlyMoveNote    string               `json:"early_move_note,omitempty" jsonschema:"Present when a grade of the plan takes four or five rolls: the game may then let the player move up one roll early, which rolls_total does not count on."`
 	envelope

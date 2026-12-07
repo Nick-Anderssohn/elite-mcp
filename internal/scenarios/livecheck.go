@@ -1,6 +1,9 @@
 package scenarios
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // A LiveCheck runs on an answer given from the player's real journal folder,
 // which is private: no value of it may reach a test's output. So a live check
@@ -69,6 +72,7 @@ const (
 	checkSumOfKinds       = "is_the_sum_of_its_kinds"
 	checkPlacedOrMoving   = "is_given_unless_in_transit"
 	checkNotAboveStored   = "is_not_above_stored_total"
+	checkNotBlank         = "is_text_that_is_not_blank"
 )
 
 // gameStates are the values game_state can have.
@@ -497,6 +501,51 @@ func totalNotAboveStoredTotal(part string) liveRule {
 		}
 		return nil
 	}
+}
+
+// shipNamesFields are the fields of a ship that hold its name and ident.
+var shipNamesFields = []string{"name", "ident"}
+
+// shipNamesNotBlank requires the name and the ident of the ship under key, an
+// object, to be text that is not empty and not only spaces whenever the
+// answer holds them: a ship with no name has no name, and a ship whose ident
+// is not known has no ident. A ship that is absent passes: the rule that it
+// is known or listed says whether it must be there.
+func shipNamesNotBlank(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		ship, _ := result[key].(map[string]any)
+		return blankShipName(ship, key)
+	}
+}
+
+// rowShipNamesNotBlank is shipNamesNotBlank for every row of the list under
+// key.
+func rowShipNamesNotBlank(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			if f := blankShipName(row, key+"[]"); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+}
+
+// blankShipName returns the finding of the first of a ship's name and ident
+// that it holds and that is not text with a character that is not a space,
+// named under at; nil when there is none.
+func blankShipName(ship map[string]any, at string) *Finding {
+	for _, field := range shipNamesFields {
+		raw, present := ship[field]
+		if !present {
+			continue
+		}
+		if s, ok := raw.(string); !ok || strings.TrimSpace(s) == "" {
+			return &Finding{Check: checkNotBlank, Field: at + "." + field}
+		}
+	}
+	return nil
 }
 
 // isOneOf returns a test that v is one of wants: a reason of a closed list.

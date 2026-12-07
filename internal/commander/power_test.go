@@ -1,6 +1,7 @@
 package commander
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -28,6 +29,44 @@ func withPowerFile(t *testing.T, f SideFile[ModulePower], events ...Event) Loado
 		t.Errorf("side files read: power %d, route %d, status %d; want ModulesInfo.json once", src.modulePowerCalls, src.routeCalls, src.statusCalls)
 	}
 	return v
+}
+
+// withPowerFiles asks Loadout of a Tracker over files, oldest first, with a
+// ModulesInfo.json, and returns the view and the source.
+func withPowerFiles(t *testing.T, f SideFile[ModulePower], files ...*fakeFile) (LoadoutView, *fakeSource) {
+	t.Helper()
+	src := source(files...)
+	src.modulePower = f
+	v := loadout(t, track(src))
+	if src.modulePowerCalls != 1 {
+		t.Errorf("ModulesInfo.json read %d times, want once", src.modulePowerCalls)
+	}
+	return v, src
+}
+
+// srvThenShip returns a login in the SRV at a minute, with its lists, then
+// the loadout line of a ship at a later minute, with the made-up modules, as
+// when the player boards the ship again.
+func srvThenShip(loggedIn, boarded int, id ShipID) []Event {
+	return []Event{
+		login(loggedIn, pilot, pilotFID),
+		loadedIn(loggedIn, pilot, pilotFID, "TestBuggy", 1000),
+		locatedIn(loggedIn+1, "Sol"),
+		LoginListsArrived{Stamp: st(loggedIn + 1)},
+		seen(boarded, id, fitted()...),
+	}
+}
+
+// gamePowerFile is powerFile with the four slots the game's file lists and
+// no loadout line does, each drawing nothing.
+func gamePowerFile(minutes int) SideFile[ModulePower] {
+	f := powerFile(minutes)
+	f.Value.Modules = append(slices.Clone(f.Value.Modules),
+		ModuleDraw{Slot: "CodexScanner", Item: "Int_CodexScanner", Power: 0},
+		ModuleDraw{Slot: "ColonisationSuite", Item: "Int_ColonisationSuite", Power: 0},
+		ModuleDraw{Slot: "DataLinkScanner", Item: "Int_DataLinkScanner", Power: 0},
+		ModuleDraw{Slot: "DiscoveryScanner", Item: "Int_StellarBodyDiscoveryScanner_Standard", Power: 0})
+	return f
 }
 
 func TestPowerDraw(t *testing.T) {
@@ -81,72 +120,77 @@ func TestPowerDraw(t *testing.T) {
 			t.Errorf("power %+v after a login aboard another ship, want stale", v.Power)
 		}
 	})
-	t.Run("same_ship_and_fit_older_than_the_journals_held", func(t *testing.T) {
-		// The only file held is a login at minute 10, as after a fresh
-		// start: the file of minute 5 lists only modules the ship holds,
-		// each in its slot, so nothing shows a change and it is fresh.
-		v := withPowerFile(t, powerFile(5), aboardFrom(10)...)
-		if v.Power.DrawIsStale || v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || slices.Contains(v.Warnings, stale) {
-			t.Errorf("power %+v, warnings %+v; want the file's draw, fresh", v.Power, v.Warnings)
+	t.Run("written_in_an_older_file_and_nothing_changed_since", func(t *testing.T) {
+		// The file of minute 5 is older than the newest journal file, a
+		// login aboard the same ship the next day: the walk reaches back to
+		// the file that shows the ship at minute 5, and nothing changed since.
+		v, src := withPowerFiles(t, powerFile(5), file(0, aboard()...), file(1, aboardFrom(1440)...))
+		if v.Power.Draw != KnownYes || v.Power.DrawIsStale || v.Power.DrawMW != 2.5 || slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw of 2.5, not stale", v.Power, v.Warnings)
 		}
-		// A module line after the first ship still makes it stale.
-		v = withPowerFile(t, powerFile(5), aboardFrom(10, roll(12, Engineering{Quality: Some(0.9)}))...)
-		if !v.Power.DrawIsStale {
-			t.Errorf("power %+v after a roll, want stale", v.Power)
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 2 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 2", src.olderCalls, v.Counts.FilesWalked)
 		}
 	})
-	t.Run("other_ship_or_fit_older_than_the_journals_held", func(t *testing.T) {
-		// Each file of minute 5 is judged against a login at minute 10
-		// aboard ship 1 with the made-up modules.
-		other := func(change func(*ModulePower)) SideFile[ModulePower] {
-			f := powerFile(5)
-			f.Value.Modules = slices.Clone(f.Value.Modules)
-			change(&f.Value)
-			return f
+	t.Run("roll_in_an_older_file_after_it", func(t *testing.T) {
+		v, _ := withPowerFiles(t, powerFile(5),
+			file(0, aboard(roll(10, Engineering{Quality: Some(0.9)}))...), file(1, aboardFrom(1440)...))
+		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
 		}
-		for name, f := range map[string]SideFile[ModulePower]{
-			"another_module_in_a_slot": other(func(m *ModulePower) { m.Modules[2].Item = "int_shieldgenerator_size4_class3_fast" }),
-			"a_slot_the_ship_leaves_empty": other(func(m *ModulePower) {
-				m.Modules = append(m.Modules, ModuleDraw{Slot: "Slot02_Size2", Item: "int_cargorack_size2_class1"})
-			}),
-			"no_module": other(func(m *ModulePower) { m.Modules = nil }),
-		} {
-			if v := withPowerFile(t, f, aboardFrom(10)...); !v.Power.DrawIsStale || !slices.Contains(v.Warnings, stale) {
-				t.Errorf("%s: power %+v, warnings %+v; want stale", name, v.Power, v.Warnings)
-			}
-		}
-		// Logged in aboard ship 2, whose loadout is not held to compare.
-		v := withPowerFile(t, powerFile(5), login(10, pilot, pilotFID),
-			GameLoaded{Stamp: st(10), AccountID: Some(pilotFID), Name: pilot, Vessel: Some("Eagle"), ShipID: Some(ShipID(2))})
+	})
+	t.Run("switch_of_ship_in_an_older_file_after_it", func(t *testing.T) {
+		// Ship 2 at minute 10 and back to ship 1 at minute 20: the newest
+		// file's login aboard ship 1 is no switch, the older file's are.
+		v, _ := withPowerFiles(t, powerFile(5),
+			file(0, aboard(ShipSwitched{Stamp: st(10), TypeCode: "Eagle", ShipID: 2},
+				ShipSwitched{Stamp: st(20), TypeCode: "SideWinder", ShipID: 1})...),
+			file(1, aboardFrom(1440)...))
 		if !v.Power.DrawIsStale || !slices.Contains(v.Warnings, stale) {
-			t.Errorf("power %+v, warnings %+v; want stale under a login aboard ship 2", v.Power, v.Warnings)
+			t.Errorf("power %+v, warnings %+v; want stale", v.Power, v.Warnings)
 		}
 	})
-	t.Run("change_the_older_file_cannot_show_is_not_seen", func(t *testing.T) {
-		// A known limit, which the tool's description states. A file of
-		// minute 5 under a login at minute 10 is judged by the modules it
-		// lists. This one does not list the weapon the ship holds, as when
-		// the weapon was fitted in an empty slot before the journals held:
-		// every module it lists is held, so it is not called stale, though
-		// its sum leaves the weapon out.
-		f := powerFile(5)
-		f.Value.Modules = slices.Clone(f.Value.Modules[:3])
-		v := withPowerFile(t, f, aboardFrom(10)...)
-		if v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) || v.Power.DrawMW != 1.75 {
-			t.Errorf("power %+v, warnings %+v; want the file's draw of 1.75, not stale", v.Power, v.Warnings)
-		}
-		// Nor is engineering compared: the file is judged the same whether
-		// the drive the ship holds is engineered, as in the made-up
-		// loadout, or plain.
-		plainDrive := fitted()
-		plainDrive[1] = plain("FrameShiftDrive", "int_hyperdrive_size5_class5")
-		for name, events := range map[string][]Event{
-			"engineered_drive": aboardFrom(10),
-			"plain_drive":      aboardFrom(10, seen(12, 1, plainDrive...)),
+	t.Run("slots_only_the_file_lists_change_nothing", func(t *testing.T) {
+		// The game's file lists slots no loadout line lists, and leaves out
+		// slots the loadout lists, such as the paint job.
+		f := gamePowerFile(5)
+		for name, files := range map[string][]*fakeFile{
+			"newest": {file(0, aboard()...)},
+			"older":  {file(0, aboard()...), file(1, aboardFrom(1440)...)},
 		} {
-			if v := withPowerFile(t, powerFile(5), events...); v.Power.DrawIsStale || slices.Contains(v.Warnings, stale) {
-				t.Errorf("%s: power %+v, warnings %+v; want not stale", name, v.Power, v.Warnings)
+			v, _ := withPowerFiles(t, f, files...)
+			if v.Power.Draw != KnownYes || v.Power.DrawIsStale || v.Power.DrawMW != 2.5 || slices.Contains(v.Warnings, stale) {
+				t.Errorf("%s: power %+v, warnings %+v; want the file's draw of 2.5, not stale", name, v.Power, v.Warnings)
 			}
+		}
+	})
+	t.Run("older_than_every_journal_file", func(t *testing.T) {
+		v, src := withPowerFiles(t, powerFile(5), file(1, aboardFrom(1440)...))
+		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
+		}
+		if src.olderCalls != 1 {
+			t.Errorf("%d Older calls, want 1: the source has no older file", src.olderCalls)
+		}
+	})
+	t.Run("older_than_the_look_back", func(t *testing.T) {
+		const days = 181
+		v, src := withPowerFiles(t, powerFile(-days*1440+5),
+			file(-days, aboardFrom(-days*1440)...), file(0, aboardFrom(10)...))
+		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
+		}
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 1 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 1: the file past the cap is not used", src.olderCalls, v.Counts.FilesWalked)
+		}
+	})
+	t.Run("first_ship_line_after_it_and_no_older_file", func(t *testing.T) {
+		// A login in the SRV at minute 0, the file at minute 5, then the
+		// ship's loadout line at minute 10: the journals do not show the ship
+		// at minute 5, and there is no older file to read.
+		v, _ := withPowerFiles(t, powerFile(5), file(0, srvThenShip(0, 10, 1)...))
+		if !v.Power.DrawIsStale || v.Power.Draw != KnownYes || !slices.Contains(v.Warnings, stale) {
+			t.Errorf("power %+v, warnings %+v; want the file's draw, stale", v.Power, v.Warnings)
 		}
 	})
 	t.Run("not_stale_after_a_loadout_line", func(t *testing.T) {
@@ -291,6 +335,246 @@ func TestPowerCapacity(t *testing.T) {
 	t.Run("source_names", func(t *testing.T) {
 		if CapacityFromEngineering.String() != "engineering" || CapacityFromTable.String() != "table" || CapacitySource(0).String() != "unknown capacity source" {
 			t.Error("a capacity source has the wrong name")
+		}
+	})
+}
+
+func TestPowerOfAnotherVessel(t *testing.T) {
+	stale := Warning{Kind: WarnPowerDrawStale}
+	// changed returns the file of minute 5 with its modules changed.
+	changed := func(change func(m *ModulePower)) SideFile[ModulePower] {
+		f := powerFile(5)
+		f.Value.Modules = slices.Clone(f.Value.Modules)
+		change(&f.Value)
+		return f
+	}
+	noPlant := changed(func(m *ModulePower) { m.Modules = m.Modules[1:] })
+	otherPlant := changed(func(m *ModulePower) { m.Modules[0].Item = "int_powerplant_size2_class1" })
+	// notUsed checks that a file was not used: the draw is not known for the
+	// reason of a file of another vessel, and no module takes a figure.
+	notUsed := func(t *testing.T, v LoadoutView) {
+		t.Helper()
+		p := v.Power
+		if p.Draw != PowerPlantNotListed || p.DrawMW != 0 || p.DrawRetractedMW != 0 || !p.DrawAsOf.IsZero() || p.DrawIsStale {
+			t.Errorf("power %+v, want no draw, for the reason %v", p, PowerPlantNotListed)
+		}
+		if slices.Contains(v.Warnings, stale) {
+			t.Errorf("warnings %+v of a file not used", v.Warnings)
+		}
+		for _, m := range v.Loadout.Modules {
+			if m.PowerMW.Given {
+				t.Errorf("%s draws %+v from a file not used", m.Slot, m.PowerMW)
+			}
+		}
+	}
+	t.Run("the_ships_own_file_is_used", func(t *testing.T) {
+		// The power plant's slot and code are compared in normal form.
+		written := changed(func(m *ModulePower) {
+			m.Modules[0] = ModuleDraw{Slot: "powerplant", Item: "$Int_PowerPlant_Size5_Class5_name;", Power: 0}
+		})
+		for name, f := range map[string]SideFile[ModulePower]{"as_the_loadout": powerFile(5), "other_capitals": written} {
+			v := withPowerFile(t, f, aboard()...)
+			if v.Power.Draw != KnownYes || v.Power.DrawMW != 2.5 || v.Power.DrawIsStale {
+				t.Errorf("%s: power %+v, want the file's draw of 2.5, not stale", name, v.Power)
+			}
+			if m := slotIn(t, v.Loadout, "FrameShiftDrive"); m.PowerMW != Some(0.5) {
+				t.Errorf("%s: drive draws %+v, want 0.5 from the file", name, m.PowerMW)
+			}
+		}
+	})
+	t.Run("no_power_plant_slot", func(t *testing.T) {
+		v := withPowerFile(t, noPlant, aboard()...)
+		notUsed(t, v)
+		if v.Power.Capacity != KnownYes || v.Power.CapacityMW != 20.4 {
+			t.Errorf("power %+v, want the capacity of the plant held all the same", v.Power)
+		}
+	})
+	t.Run("another_power_plant", func(t *testing.T) {
+		notUsed(t, withPowerFile(t, otherPlant, aboard()...))
+	})
+	t.Run("no_loadout_held", func(t *testing.T) {
+		// Logged in aboard ship 1, whose loadout line is in no file.
+		v := withPowerFile(t, powerFile(5), login(0, pilot, pilotFID), loadedShip(0, pilot, pilotFID, 1000),
+			locatedIn(1, "Sol"), LoginListsArrived{Stamp: st(1)})
+		if v.Loadout.Known == KnownYes {
+			t.Fatalf("loadout %v, want none held", v.Loadout.Known)
+		}
+		notUsed(t, v)
+	})
+	t.Run("no_power_plant_held", func(t *testing.T) {
+		notUsed(t, withPowerFile(t, powerFile(5), aboard(seen(2, 1, fsd(5, 1, "", "")))...))
+	})
+	t.Run("a_stale_file_is_shown_whatever_its_plant", func(t *testing.T) {
+		boughtPlant := ModuleBought{Stamp: st(10), Slot: "PowerPlant", BuyItem: "int_powerplant_size2_class1"}
+		// Each file sums to 2.5: the power plant draws nothing.
+		for name, c := range map[string]struct {
+			f     SideFile[ModulePower]
+			files []*fakeFile
+		}{
+			"no_plant_and_a_roll_since":           {noPlant, []*fakeFile{file(0, aboard(roll(10, Engineering{Quality: Some(0.9)}))...)}},
+			"another_plant_and_a_roll_since":      {otherPlant, []*fakeFile{file(0, aboard(roll(10, Engineering{Quality: Some(0.9)}))...)}},
+			"the_plant_held_was_bought_since":     {powerFile(5), []*fakeFile{file(0, aboard(boughtPlant)...)}},
+			"no_plant_older_than_every_journal":   {noPlant, []*fakeFile{file(1, aboardFrom(1440)...)}},
+			"another_plant_before_the_first_ship": {otherPlant, []*fakeFile{file(0, srvThenShip(0, 10, 1)...)}},
+		} {
+			v, _ := withPowerFiles(t, c.f, c.files...)
+			if v.Power.Draw != KnownYes || !v.Power.DrawIsStale || v.Power.DrawMW != 2.5 || !slices.Contains(v.Warnings, stale) {
+				t.Errorf("%s: power %+v, warnings %+v; want the file's draw of 2.5, stale", name, v.Power, v.Warnings)
+			}
+		}
+	})
+}
+
+func TestPowerWalk(t *testing.T) {
+	// threeDays are three logins aboard ship 1, a day apart.
+	threeDays := func() []*fakeFile {
+		return []*fakeFile{file(0, aboard()...), file(1, aboardFrom(1440)...), file(2, aboardFrom(2880)...)}
+	}
+	t.Run("reaches_back_to_the_ship_and_no_further", func(t *testing.T) {
+		// The file of minute 1500 is inside the second day's file, whose
+		// login at minute 1440 shows the ship before it.
+		v, src := withPowerFiles(t, powerFile(1500), threeDays()...)
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 2 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 2", src.olderCalls, v.Counts.FilesWalked)
+		}
+		if v.Power.Draw != KnownYes || v.Power.DrawIsStale {
+			t.Errorf("power %+v, want the file's draw, not stale", v.Power)
+		}
+		// A file of the first day takes the walk to it.
+		if v, src := withPowerFiles(t, powerFile(5), threeDays()...); src.olderCalls != 2 || v.Counts.FilesWalked != 3 || v.Power.DrawIsStale {
+			t.Errorf("a file of the first day: %d Older calls, %d files walked, power %+v; want 2, 3, not stale", src.olderCalls, v.Counts.FilesWalked, v.Power)
+		}
+	})
+	t.Run("first_ship_line_after_the_file_walks_on", func(t *testing.T) {
+		// The newest file is a login in the SRV at minute 1440, the file at
+		// minute 1445, and a ship's loadout line at minute 1450: the walk
+		// goes on to the file before, which shows the ship.
+		v, src := withPowerFiles(t, powerFile(1445), file(0, aboard()...), file(1, srvThenShip(1440, 1450, 1)...))
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 2 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 2", src.olderCalls, v.Counts.FilesWalked)
+		}
+		if v.Power.Draw != KnownYes || v.Power.DrawIsStale {
+			t.Errorf("boarding the same ship: power %+v, want the file's draw, not stale", v.Power)
+		}
+		// Boarding another ship is a switch after the file.
+		v, _ = withPowerFiles(t, powerFile(1445), file(0, aboard()...), file(1, srvThenShip(1440, 1450, 2)...))
+		if v.Power.Draw != KnownYes || !v.Power.DrawIsStale {
+			t.Errorf("boarding another ship: power %+v, want the file's draw, stale", v.Power)
+		}
+	})
+	t.Run("no_walk_for_a_file_of_the_newest_journal", func(t *testing.T) {
+		v, src := withPowerFiles(t, powerFile(1445), file(0, aboard()...), file(1, aboardFrom(1440)...))
+		if src.olderCalls != 0 || v.Counts.FilesWalked != 1 || v.Power.Draw != KnownYes || v.Power.DrawIsStale {
+			t.Errorf("%d Older calls, %d files walked, power %+v; want 0, 1, the file's draw, not stale", src.olderCalls, v.Counts.FilesWalked, v.Power)
+		}
+	})
+	t.Run("no_walk_without_a_usable_file", func(t *testing.T) {
+		for name, f := range map[string]SideFile[ModulePower]{
+			"absent":    {},
+			"not_ready": {State: SideNotReady},
+		} {
+			v, src := withPowerFiles(t, f, file(0, aboard()...), file(1, aboardFrom(1440)...))
+			if src.olderCalls != 0 || v.Counts.FilesWalked != 1 || v.Power.Draw != NotWrittenYet {
+				t.Errorf("%s: %d Older calls, %d files walked, draw %v; want 0, 1, not written yet", name, src.olderCalls, v.Counts.FilesWalked, v.Power.Draw)
+			}
+		}
+		// A file present of the first day walks to it.
+		if _, src := withPowerFiles(t, powerFile(5), file(0, aboard()...), file(1, aboardFrom(1440)...)); src.olderCalls != 1 {
+			t.Errorf("a file of the first day: %d Older calls, want 1", src.olderCalls)
+		}
+	})
+	t.Run("stops_once_the_file_is_another_commanders", func(t *testing.T) {
+		// Another commander played the second day, after the file of the
+		// first: the walk stops at the second day, and the file is discarded.
+		files := []*fakeFile{
+			file(0, aboard()...),
+			file(1, session(1440, other, otherFID, "Achenar", 9000)...),
+			file(2, aboardFrom(2880)...),
+		}
+		v, src := withPowerFiles(t, powerFile(5), files...)
+		if src.olderCalls != 1 || v.Counts.FilesWalked != 2 {
+			t.Errorf("%d Older calls, %d files walked; want 1 and 2", src.olderCalls, v.Counts.FilesWalked)
+		}
+		discarded := Warning{Kind: WarnSideFileOfAnotherCommander, File: ModulePowerSideFile}
+		if v.Power.Draw != NotWrittenYet || !slices.Contains(v.Warnings, discarded) {
+			t.Errorf("power %+v, warnings %+v; want the file discarded", v.Power, v.Warnings)
+		}
+		// In the newest file: no walk.
+		newest := file(1, append(session(1440, other, otherFID, "Achenar", 9000), aboardFrom(1450)...)...)
+		if v, src := withPowerFiles(t, powerFile(5), file(0, aboard()...), newest); src.olderCalls != 0 || v.Power.Draw != NotWrittenYet {
+			t.Errorf("another commander in the newest file: %d Older calls, draw %v; want 0, not written yet", src.olderCalls, v.Power.Draw)
+		}
+	})
+	t.Run("the_file_is_read_once", func(t *testing.T) {
+		src := source(file(0, aboard()...), file(1, aboardFrom(1440)...))
+		src.modulePower = powerFile(5)
+		readBeforeNewerEnded := -1
+		src.onNewer = func() { readBeforeNewerEnded = src.modulePowerCalls }
+		// The game writes the file again while the walk runs: the file
+		// judged is still the one read.
+		src.onOlder = func() { src.modulePower = powerFile(1445) }
+		v := loadout(t, track(src))
+		if readBeforeNewerEnded != 0 || src.modulePowerCalls != 1 || src.olderCalls != 1 {
+			t.Errorf("file read %d times before the journal, %d in all, %d Older calls; want 0, 1, 1", readBeforeNewerEnded, src.modulePowerCalls, src.olderCalls)
+		}
+		if !v.Power.DrawAsOf.Equal(at(5)) || v.Power.DrawIsStale {
+			t.Errorf("power %+v, want the file read, of minute 5, not stale", v.Power)
+		}
+	})
+	t.Run("same_answer_whatever_was_asked_before", func(t *testing.T) {
+		// The file lists slots no loadout line lists, as the game's does.
+		for _, minutes := range []int{5, 1500} {
+			ask := func(before func(*Tracker)) LoadoutView {
+				src := source(threeDays()...)
+				src.modulePower = gamePowerFile(minutes)
+				tr := track(src)
+				before(tr)
+				return loadout(t, tr)
+			}
+			alone := ask(func(*Tracker) {})
+			for name, before := range map[string]func(*Tracker){
+				"after_the_vouchers": func(tr *Tracker) {
+					if _, err := tr.Vouchers(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+				},
+				"after_the_place": func(tr *Tracker) { place(t, tr) },
+				"asked_twice":     func(tr *Tracker) { loadout(t, tr) },
+			} {
+				got := ask(before)
+				if !reflect.DeepEqual(got.Power, alone.Power) || !reflect.DeepEqual(got.Loadout, alone.Loadout) {
+					t.Errorf("file of minute %d, %s: power %+v, want %+v as when asked alone", minutes, name, got.Power, alone.Power)
+				}
+			}
+			if alone.Power.Draw != KnownYes || alone.Power.DrawIsStale {
+				t.Errorf("file of minute %d: power %+v, want the file's draw, not stale", minutes, alone.Power)
+			}
+		}
+	})
+	t.Run("other_questions_walk_no_further", func(t *testing.T) {
+		ctx := t.Context()
+		for name, ask := range map[string]func(*Tracker) error{
+			"status":             func(tr *Tracker) error { _, err := tr.Status(ctx); return err },
+			"place":              func(tr *Tracker) error { _, err := tr.Place(ctx); return err },
+			"route":              func(tr *Tracker) error { _, err := tr.Route(ctx); return err },
+			"materials":          func(tr *Tracker) error { _, err := tr.Materials(ctx); return err },
+			"engineers":          func(tr *Tracker) error { _, err := tr.Engineers(ctx); return err },
+			"ranks":              func(tr *Tracker) error { _, err := tr.Ranks(ctx); return err },
+			"cargo":              func(tr *Tracker) error { _, err := tr.Cargo(ctx); return err },
+			"engineering_inputs": func(tr *Tracker) error { _, err := tr.EngineeringInputs(ctx); return err },
+		} {
+			src := source(file(0, aboard()...), file(1, aboardFrom(1440)...))
+			src.modulePower = powerFile(5)
+			if err := ask(track(src)); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if src.olderCalls != 0 || src.modulePowerCalls != 0 {
+				t.Errorf("%s: %d Older calls, ModulesInfo.json read %d times; want 0 and 0", name, src.olderCalls, src.modulePowerCalls)
+			}
+		}
+		// Loadout, over the same files, walks to the file's day.
+		if _, src := withPowerFiles(t, powerFile(5), file(0, aboard()...), file(1, aboardFrom(1440)...)); src.olderCalls != 1 {
+			t.Errorf("loadout: %d Older calls, want 1", src.olderCalls)
 		}
 	})
 }

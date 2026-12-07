@@ -16,10 +16,10 @@ const storedModulesName = "stored_modules"
 
 // storedModulesDescription is what the model reads to decide when and how to
 // call the tool. What the tool does comes first. It says how old the list
-// is and what is applied to it, where a transfer is quoted to, when a
-// station is named, that modified values are not shown, which name of a
-// blueprint and of an effect is which, how the filters work, and ends with
-// one example call.
+// is and what is applied to it, where a transfer is quoted to, which journal
+// files are read for it and when a station is named, that modified values
+// are not shown, which name of a blueprint and of an effect is which, how
+// the filters work, and ends with one example call.
 var storedModulesDescription = "Lists the modules the player has in storage in Elite Dangerous, and where each is: " +
 	"each module by its English name, class and rating, with the game's code beside it; " +
 	"the system and station it is stored at, or that it is in transit and when it arrives; what a transfer of it costs and how long it takes; " +
@@ -30,7 +30,7 @@ var storedModulesDescription = "Lists the modules the player has in storage in E
 	"list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. " +
 	"A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, " +
 	"not to where the player is now; a module stored since the list, or in transit, has neither. " +
-	"A station is named only when the journal has named it; otherwise only its system is given, with a warning. " +
+	storedStationSentences +
 	"The modified values of a stored module are not shown: the game's list does not hold them. " +
 	"blueprint is the journal's own name for a blueprint, such as FSD_LongRange; blueprint_name is its English name on that kind of module, " +
 	"such as Increased FSD Range, from a table bundled with the server. " +
@@ -41,7 +41,7 @@ var storedModulesDescription = "Lists the modules the player has in storage in E
 		gamedata.MinModuleClass, gamedata.MaxModuleClass, firstModuleRating(), lastModuleRating()) +
 	"a module the server's tables do not know passes none of the three. " +
 	"stored_total counts every stored module; modules is one page of those the filters keep, limit at a time; total, page and next_page page through them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"module": "frame shift drive", "class": 5, "rating": "A"}`
 
 // firstModuleRating and lastModuleRating are the best and the worst rating

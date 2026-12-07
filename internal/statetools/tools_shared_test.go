@@ -129,6 +129,29 @@ func largestWarnings() []commander.Warning {
 	return out
 }
 
+// sideFileKinds are the warning kinds that come of a side file or of the
+// loadout's own figures. commander's EngineeringInputs reads no side file and
+// adds no warning of the loadout, which its test
+// TestEngineeringInputsCarryNoSideFileWarning holds, so no engineering_plan
+// answer can carry them.
+var sideFileKinds = []commander.WarningKind{
+	commander.WarnSideFileNotReady, commander.WarnSideFileOfAnotherCommander, commander.WarnFiguresOlderThanModules,
+	commander.WarnPowerDrawStale, commander.WarnRoutePlottedElsewhere, commander.WarnCargoFileOfTheSRV,
+	commander.WarnLegalStateNotListed,
+}
+
+// largestPlanWarnings is every warning kind an engineering_plan answer can
+// carry: largestWarnings without sideFileKinds.
+func largestPlanWarnings() []commander.Warning {
+	var out []commander.Warning
+	for _, w := range largestWarnings() {
+		if !slices.Contains(sideFileKinds, w.Kind) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // largestWarningsOfEveryKind is every warning kind, with the largest count,
 // and a material's symbol and reason longer than any in the table, each
 // marked: the warnings of the largest answer about stored ships or modules.

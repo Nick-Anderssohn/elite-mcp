@@ -44,7 +44,9 @@ type Power struct {
 	CapacityMW     float64
 	CapacitySource CapacitySource
 	// Draw says whether the draw figures are known: NotWrittenYet when
-	// ModulesInfo.json is absent, not ready, or another commander's.
+	// ModulesInfo.json is absent, not ready, or another commander's, and
+	// PowerPlantNotListed when a file that is not stale does not list the
+	// ship's power plant, so that it was last written in another vessel.
 	Draw Known
 	// DrawMW is the sum of the figures of ModulesInfo.json, which gives
 	// one for each module the right-hand modules panel lists and does not
@@ -56,13 +58,11 @@ type Power struct {
 	DrawAsOf time.Time
 	// DrawIsStale is true when a module was bought, sold, swapped, stored,
 	// retrieved or engineered, or the ship was switched, after the file was
-	// written. A loadout line alone does not make it stale. When the file
-	// is older than the first ship the journals held show, a change before
-	// that ship is not in them, so the file's own modules are the evidence:
-	// it is stale when it lists a module the loadout held does not hold in
-	// that slot, or when no loadout is held to compare. That comparison
-	// does not see engineering, nor a module fitted in a slot the file does
-	// not list, so false does not rule those out there.
+	// written, and when the journals held do not reach back to the file's
+	// time, so that such a change cannot be ruled out. The Tracker reads the
+	// journals back to that time while it can. A loadout line alone does
+	// not make it stale. False means that the journals, which show the ship
+	// at or before the file's time, hold no such change since.
 	DrawIsStale bool
 }
 
@@ -77,7 +77,11 @@ type powerJudgement struct {
 // judgePower judges ModulesInfo.json against the state. A file not ready is
 // a warning; a file of another commander is discarded, with a warning. A
 // file used gives the draw, and is stale when the ship's modules or the ship
-// changed after it was written.
+// changed after it was written, or when the journals held do not reach back
+// to its time. A file that is not stale is used only when it lists the
+// ship's power plant: otherwise it was last written in another vessel, such
+// as the SRV, and the draw is not known. The file is judged before any
+// module takes a figure from it.
 func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	j := powerJudgement{power: Power{Draw: NotWrittenYet}}
 	switch f.State {
@@ -95,6 +99,11 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 		j.warnings = append(j.warnings, Warning{Kind: WarnSideFileOfAnotherCommander, File: ModulePowerSideFile})
 		return j
 	}
+	stale := s.drawIsStale(f.At)
+	if !stale && !s.listsThePowerPlant(f.Value) {
+		j.power.Draw = PowerPlantNotListed
+		return j
+	}
 	p := &j.power
 	p.Draw, p.DrawAsOf = KnownYes, f.At
 	j.bySlot = map[string]ModuleDraw{}
@@ -105,51 +114,60 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 		}
 		j.bySlot[gamedata.Normalize(m.Slot)] = m
 	}
-	if s.drawIsStale(f) {
+	if stale {
 		p.DrawIsStale = true
 		j.warnings = append(j.warnings, Warning{Kind: WarnPowerDrawStale})
 	}
 	return j
 }
 
-// drawIsStale says whether a power file used is older than a change to the
-// current commander's ship or its modules. A module line or a switch of
-// ship after the file's time is one. When the file is older than the first
-// ship the journals held show, a change before that ship is not in them, so
-// the file itself is compared with the loadout held: a module it lists that
-// the loadout does not hold in that slot shows that the ship or its modules
-// changed after it. With no loadout held, or a file that lists no module,
-// nothing rules a change out. A change the comparison cannot see, such as
-// engineering or a module bought into a slot the file does not list, is
-// not seen before the first ship.
-func (s *State) drawIsStale(f SideFile[ModulePower]) bool {
-	c := s.current
-	if c.outfitChangedAt.After(f.At) {
-		return true
-	}
-	if !c.firstShipAt.After(f.At) {
-		return false
-	}
-	h := s.currentHeld()
-	return h == nil || !listsOnlyHeld(f.Value, h.slots)
+// drawIsStale says whether a power file of the current commander, written
+// at a time, may be older than a change to their ship or its modules. It is
+// when a module line or a switch of ship is after that time, and when the
+// journals held do not reach back to it: a change before the first ship
+// they show cannot then be ruled out. No comparison of modules decides it.
+func (s *State) drawIsStale(at time.Time) bool {
+	return s.current.outfitChangedAt.After(at) || !s.shipHeldAt(at)
 }
 
-// listsOnlyHeld says whether a power file lists at least one module, and
-// only modules that slots hold, each in the slot the file gives it.
-func listsOnlyHeld(m ModulePower, slots []Fitted) bool {
-	if len(m.Modules) == 0 {
+// shipHeldAt says whether the journals held reach back to a time for the
+// current commander: they show the commander's ship at or before it. Every
+// line since that ship's first line is held, so every later module line and
+// every later switch of ship is seen. A line that names the ship only after
+// the time does not count, whatever the oldest file's start: a switch of ship
+// is counted only when a ship was already known.
+func (s *State) shipHeldAt(at time.Time) bool {
+	c := s.current
+	return c != nil && !c.firstShipAt.IsZero() && !c.firstShipAt.After(at)
+}
+
+// listsThePowerPlant says whether a power file lists the power plant of the
+// loadout held for the ship flown, in the power plant's slot, with slot and
+// code compared in normal form. Every ship's file lists its power plant, and
+// no other vessel shares it, so a file that does not was last written in
+// another vessel, such as the SRV or a fighter. With no loadout held, or no
+// power plant held, nothing shows the file to be the ship's.
+func (s *State) listsThePowerPlant(m ModulePower) bool {
+	h := s.currentHeld()
+	if h == nil {
 		return false
 	}
-	held := make(map[string]string, len(slots))
-	for _, f := range slots {
-		held[gamedata.Normalize(f.Slot)] = f.Code
-	}
-	for _, d := range m.Modules {
-		if code, ok := held[gamedata.Normalize(d.Slot)]; !ok || code != gamedata.Normalize(d.Item) {
-			return false
+	plant := ""
+	for _, f := range h.slots {
+		if gamedata.Normalize(f.Slot) == powerPlantSlot {
+			plant = f.Code
+			break
 		}
 	}
-	return true
+	if plant == "" {
+		return false
+	}
+	for _, d := range m.Modules {
+		if gamedata.Normalize(d.Slot) == powerPlantSlot && gamedata.Normalize(d.Item) == plant {
+			return true
+		}
+	}
+	return false
 }
 
 // ofAnotherCommander says whether a side file stamped at a time belongs to

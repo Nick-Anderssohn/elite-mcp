@@ -211,7 +211,7 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 				t.Errorf("a module whose engineering is not known has %s: %v", absent, row)
 			}
 		}
-		want := []string{"1 stored module has engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."}
+		want := []string{"1 stored module has engineering that is not known; the game's next list of stored modules gives it. The game writes its list of stored modules when the player opens outfitting at any station."}
 		if w := warningsOf(t, got); !reflect.DeepEqual(w, want) {
 			t.Errorf("warnings = %q, want %q", w, want)
 		}
@@ -392,7 +392,7 @@ func storedModulesDescriptionRules(t *testing.T) {
 		"as old as the player's last visit to outfitting", "store, retrieval, purchase, sale and fetch", // how old the list is
 		"list_as_of", "changes_since_list",
 		"transfers_quoted_to", "not to where the player is now", // where a transfer is quoted to
-		"a station is named only when the journal has named it",
+		"every journal file inside its look-back", "shown by its system alone, with a warning", // which files are read, and a station not named
 		"the modified values of a stored module are not shown",
 		"blueprint is the journal's own name", "blueprint_name is its english name", "a table bundled with the server", // which name is which
 		"experimental_effect is the effect's name", "engineering_not_known",

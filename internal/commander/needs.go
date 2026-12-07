@@ -96,12 +96,49 @@ var (
 	needStoredShipList = Need{Name: "the last list of stored ships", Found: func(s *State, _ []Batch) bool {
 		return s.storedShipsListed()
 	}}
+
+	// needWholeLookBack is never met, so the walk goes on to the look-back
+	// cap or the oldest file. A stored answer is the game's last list patched
+	// by every line since, and much of it comes from lines older than the
+	// list: the name of a station, the destination of a thing in transit,
+	// whether a ship was redeemed, and a stored ship's name and ident. Read
+	// whole, the look-back gives each of them whenever a file inside it holds
+	// the line, and the answer does not depend on what was asked before.
+	needWholeLookBack = Need{Name: "every journal file inside the look-back", Found: func(*State, []Batch) bool {
+		return false
+	}}
 )
+
+// needShipAtPowerFile returns the need of the ship at the time a power file
+// was written: it is met when the journals held show the current
+// commander's ship at or before that time, so that every module line and
+// switch of ship since is held and the draw can be judged by them. It is
+// also met as soon as the journals held show that the file is another
+// commander's: the file is then not used, and a deeper walk cannot change
+// that. Its name does not hold the time.
+func needShipAtPowerFile(at time.Time) Need {
+	return Need{Name: "the ship at the power file's time", Found: func(s *State, _ []Batch) bool {
+		return s.shipHeldAt(at) || (s.current != nil && s.ofAnotherCommander(at))
+	}}
+}
+
+// powerFileNeeds returns what a power file read adds to the needs of the
+// question that read it: the ship at its time for a file present, and
+// nothing for a file absent or not ready, which no walk can judge.
+func powerFileNeeds(f SideFile[ModulePower]) []Need {
+	if f.State != SidePresent {
+		return nil
+	}
+	return []Need{needShipAtPowerFile(f.At)}
+}
 
 // The needs of each question.
 var (
-	placeNeeds   = []Need{needLogin, needPlace}
-	statusNeeds  = []Need{needLogin, needPlace, needShip}
+	placeNeeds  = []Need{needLogin, needPlace}
+	statusNeeds = []Need{needLogin, needPlace, needShip}
+	// loadoutNeeds are the ship and its loadout. The question also reads
+	// ModulesInfo.json, which adds, for that call, the ship at the file's
+	// time (powerFileNeeds).
 	loadoutNeeds = []Need{needLogin, needShip, needLoadout}
 	routeNeeds   = []Need{needLogin, needPlace}
 	// materialsNeeds is a login alone: the game writes the full list of
@@ -123,14 +160,16 @@ var (
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
-	// storedModulesNeeds are a login and the last list of stored modules,
-	// which the walk back looks for in older files.
-	storedModulesNeeds = []Need{needLogin, needStoredModuleList}
+	// storedModulesNeeds are a login, the last list of stored modules, which
+	// the walk back looks for in older files, and every journal file inside
+	// the look-back, for what older lines give the list.
+	storedModulesNeeds = []Need{needLogin, needStoredModuleList, needWholeLookBack}
 	// storedShipsNeeds are a login, the last list of stored ships, which the
-	// walk back looks for in older files, and the ship flown, which the
-	// answer shows beside the list: after a login on foot it is in an older
-	// file.
-	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip}
+	// walk back looks for in older files, the ship flown, which the answer
+	// shows beside the list: after a login on foot it is in an older file,
+	// and every journal file inside the look-back, for what older lines give
+	// the list.
+	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip, needWholeLookBack}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)

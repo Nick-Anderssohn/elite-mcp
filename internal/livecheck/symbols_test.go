@@ -55,10 +55,15 @@ import (
 //     through journal's decoders. Its code is the ladder, a slash and the
 //     number, as the rank names table keys it. A percentage of a progress
 //     list is no rank, and is not looked up.
+//   - legal_states: the legal state of Status.json, read through journal,
+//     when the file is there and holds one that is not empty or only spaces,
+//     judged against commander.AllLegalStateWords without regard to case. Its
+//     code is the word as the game wrote it.
 //
 // It is the one check allowed to print a value: a game code its table
-// lacks, one on a line, and nothing else of the line it stood on (approved
-// by the owner on 2026-12-05, docs/decisions.md).
+// lacks, or a legal state word the list lacks, one on a line, and nothing
+// else of the line or file it stood in (approved by the owner on 2026-12-05,
+// and for the legal state on 2026-12-06, docs/decisions.md).
 
 // The tables the check covers, in the order it reports them.
 const (
@@ -70,10 +75,11 @@ const (
 	tableBlueprints  = "blueprints"
 	tableEffects     = "experimental_effects"
 	tableRanks       = "ranks"
+	tableLegal       = "legal_states"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -125,8 +131,9 @@ func (s codeSet) count(table string, known func(code string) bool) symbolCount {
 }
 
 // checkSymbols runs the check over a journal folder: its journal files
-// through journal and raw, and its NavRoute.json through journal. Its error
-// is journal's or the folder listing's; word it with folderFailure.
+// through journal and raw, and its NavRoute.json and Status.json through
+// journal. Its error is journal's or the folder listing's; word it with
+// folderFailure.
 func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	batches, err := readFolder(ctx, dir)
 	if err != nil {
@@ -136,13 +143,18 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	if err != nil {
 		return symbolReading{}, err
 	}
-	route, err := journal.New(journal.Options{Dir: dir}).Route(ctx)
+	side := journal.New(journal.Options{Dir: dir})
+	route, err := side.Route(ctx)
+	if err != nil {
+		return symbolReading{}, err
+	}
+	status, err := side.Status(ctx)
 	if err != nil {
 		return symbolReading{}, err
 	}
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
-	blueprints, effects, ranks := codeSet{}, codeSet{}, codeSet{}
+	blueprints, effects, ranks, legal := codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
@@ -160,6 +172,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	for _, s := range route.Value.Stops {
 		stars.add(s.StarClass)
 	}
+	legalStateOf(status, legal)
 
 	r.Tables = map[string]symbolCount{
 		tableMaterials: materials.count(tableMaterials, func(code string) bool {
@@ -192,6 +205,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			return ok
 		}),
 		tableRanks: ranks.count(tableRanks, knownRank),
+		tableLegal: legal.count(tableLegal, listedLegalState),
 	}
 	return r, nil
 }
@@ -367,6 +381,24 @@ func knownRank(code string) bool {
 	return known
 }
 
+// legalStateOf adds the legal state of a Status.json to legal, as the game
+// wrote it: not in normal form, so that a word the list lacks is printed as
+// written. A file that is absent or not ready, and a word that is empty or
+// only spaces, add nothing: the server holds none of them as a legal state.
+func legalStateOf(f commander.SideFile[commander.Status], legal codeSet) {
+	if f.State != commander.SidePresent || !f.Value.HasLegalState || strings.TrimSpace(f.Value.LegalState) == "" {
+		return
+	}
+	legal[f.Value.LegalState] = true
+}
+
+// listedLegalState reports whether a word is one of
+// commander.AllLegalStateWords, compared without regard to case, as the
+// server compares it.
+func listedLegalState(word string) bool {
+	return slices.ContainsFunc(commander.AllLegalStateWords(), func(w string) bool { return strings.EqualFold(w, word) })
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -397,9 +429,9 @@ func starClassesOf(data []byte, stars codeSet) {
 // its table lacks no code seen; when it lacks some, it also prints each, one
 // on a line, and nothing else. The materials, modules, engineers, blueprints,
 // experimental_effects and ranks subtests also need one of their kind to have
-// been seen. The check needs every
-// journal file to be read and every line to be decoded, or it could miss a
-// code.
+// been seen; legal_states passes with nothing seen, when there is no
+// Status.json or it holds no legal state. The check needs every journal file
+// to be read and every line to be decoded, or it could miss a code.
 func TestLiveSymbols(t *testing.T) {
 	dir := journalFolder(t)
 	r, err := checkSymbols(t.Context(), dir)

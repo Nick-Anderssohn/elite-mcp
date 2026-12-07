@@ -241,8 +241,10 @@ func buildLoadoutFolder() storedFolder {
 	)
 
 	// The draws sum to loadoutDraw; every figure is a sum of halves and
-	// quarters, so the sum is exact.
+	// quarters, so the sum is exact. The file lists the ship's power plant
+	// with a draw of 0, as the game's does.
 	draws := journaltest.ModulesInfo{At: panel, Modules: []journaltest.ModuleDraw{
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Power: 0, Priority: 1},
 		{Slot: "MainEngines", Item: "int_engine_size5_class5", Power: 4, Priority: 1},
 		{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Power: 0.5},
 		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5", Power: 0.75},

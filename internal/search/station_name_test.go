@@ -39,19 +39,29 @@ func TestResolveStationName(t *testing.T) {
 		given  string
 		lookup []string // the lookup's answer
 		looked string   // the name the lookup was asked for
-		want   string   // the name the search asks for
+		want   []string // the spellings the search asks for; the first is StationName
 	}{
-		{"exact", "Jameson Memorial", []string{"Jameson Memorial", "Example Memorial"}, "Jameson Memorial", "Jameson Memorial"},
+		{"exact", "Jameson Memorial", []string{"Jameson Memorial", "Example Memorial"}, "Jameson Memorial",
+			[]string{"Jameson Memorial"}},
 		// The lookup's first name is not taken on trust.
-		{"other_capitals", "  jameson MEMORIAL ", []string{"Example Jameson Base", "Jameson Memorial"}, "jameson MEMORIAL", "Jameson Memorial"},
-		{"repeated_name", "example station", []string{"Example Station", "Example Station", "Example Port"}, "example station", "Example Station"},
-		// Players name stations alike, and the lookup ignores case, so its
-		// order between capitals says nothing: a name written exactly is
-		// the one searched for, wherever the lookup lists it.
-		{"exact_after_other_capitals", "Example Port", []string{"EXAMPLE PORT", "example port", "Example Port"}, "Example Port", "Example Port"},
+		{"other_capitals", "  jameson MEMORIAL ", []string{"Example Jameson Base", "Jameson Memorial"}, "jameson MEMORIAL",
+			[]string{"Jameson Memorial"}},
+		{"repeated_name", "example station", []string{"Example Station", "Example Station", "Example Port"}, "example station",
+			[]string{"Example Station"}},
+		// Players name stations alike, and the lookup ignores case, so a
+		// name may be carried in several spellings: the search is for each
+		// of them, in the lookup's order, and for no name it did not offer.
+		{"several_spellings_typed_in_none", "example-port",
+			[]string{"EXAMPLE PORT", "Example Port Two", "Example Port", "Example Base", "EXAMPLE PORT"}, "example-port",
+			[]string{"EXAMPLE PORT", "Example Port"}},
+		// A name written exactly as one spelling is still searched in every
+		// spelling that matches it, that one first.
+		{"several_spellings_typed_as_one", "Example Port",
+			[]string{"EXAMPLE PORT", "example port", "Example Port"}, "Example Port",
+			[]string{"Example Port", "EXAMPLE PORT", "example port"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			src := stationNameSource(namedStationPage(tc.want), tc.lookup...)
+			src := stationNameSource(namedStationPage(tc.want[len(tc.want)-1]), tc.lookup...)
 			q := search.StationQuery{ReferenceSystem: "Shinrarta Dezhra", StationName: tc.given}
 			before := q
 			p, err := search.NewService(src, fixedNow).Stations(ctx, q)
@@ -59,15 +69,21 @@ func TestResolveStationName(t *testing.T) {
 				t.Fatal(err)
 			}
 			if want := []string{"FindSystems", "FindStationNames", "Stations"}; !slices.Equal(src.calls, want) {
-				t.Errorf("calls = %q, want %q", src.calls, want)
+				t.Errorf("calls = %q, want %q: one lookup and one search, whatever the spellings", src.calls, want)
 			}
 			if !slices.Equal(src.nameLookups, []string{tc.looked}) {
 				t.Errorf("lookups = %q, want one, for %q", src.nameLookups, tc.looked)
 			}
-			if got := src.queries[0].StationName; got != tc.want {
-				t.Errorf("source searched for the station %q, want %q", got, tc.want)
+			sent := src.queries[0]
+			if sent.StationName != tc.want[0] {
+				t.Errorf("source searched for the station %q, want %q", sent.StationName, tc.want[0])
 			}
-			if len(p.Stations) != 1 || p.Stations[0].Name != tc.want {
+			if !slices.Equal(sent.StationSpellings, tc.want) || !slices.Equal(sent.SearchedStationNames(), tc.want) {
+				t.Errorf("source searched for the spellings %q (%q), want %q",
+					sent.StationSpellings, sent.SearchedStationNames(), tc.want)
+			}
+			// The row is named the last spelling: verification takes any.
+			if len(p.Stations) != 1 || p.Stations[0].Name != tc.want[len(tc.want)-1] {
 				t.Errorf("rows = %+v, want the one station", p.Stations)
 			}
 			if !reflect.DeepEqual(q, before) {
@@ -121,8 +137,9 @@ func TestResolveStationName(t *testing.T) {
 			if want := []string{"FindSystems", "Stations"}; !slices.Equal(src.calls, want) {
 				t.Errorf("name %q: calls = %q, want %q", given, src.calls, want)
 			}
-			if got := src.queries[0].StationName; got != "" {
-				t.Errorf("name %q: source searched for the station %q, want any", given, got)
+			if got := src.queries[0]; got.StationName != "" || got.SearchedStationNames() != nil {
+				t.Errorf("name %q: source searched for the station %q (%q), want any",
+					given, got.StationName, got.SearchedStationNames())
 			}
 		}
 	})
@@ -186,6 +203,108 @@ func TestVerifyStationsChecksName(t *testing.T) {
 	}
 }
 
+// TestVerifyStationName checks that a row named any of a query's spellings
+// passes, and one named none of them, not even in other capitals, is a
+// breach.
+func TestVerifyStationName(t *testing.T) {
+	q, err := search.StationQuery{
+		ReferenceSystem:  "Shinrarta Dezhra",
+		StationName:      "Example Port",
+		StationSpellings: []string{"Example Port", "EXAMPLE PORT"},
+	}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("one_of_the_spellings", func(t *testing.T) {
+		for _, name := range []string{"Example Port", "EXAMPLE PORT"} {
+			if err := search.VerifyStations(q, namedStationPage(name)); err != nil {
+				t.Errorf("a row named %q: %v", name, err)
+			}
+		}
+	})
+	t.Run("none_of_them", func(t *testing.T) {
+		for _, name := range []string{"example port", "Example-Port", "Jameson Memorial"} {
+			wantBreach(t, search.VerifyStations(q, namedStationPage(name)),
+				`is named "`+name+`", and the station was asked for as one of ["Example Port" "EXAMPLE PORT"]`)
+		}
+	})
+}
+
+// TestStationSpellingsAreTheServicesAlone checks that Service replaces the
+// spellings a query brings: with a name, by the lookup's; with none, by
+// none, and no lookup is made.
+func TestStationSpellingsAreTheServicesAlone(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name    string
+		station string
+		want    []string
+		calls   []string
+	}{
+		{"with_a_name", "jameson memorial", []string{"Jameson Memorial"},
+			[]string{"FindSystems", "FindStationNames", "Stations"}},
+		{"without_a_name", "", nil, []string{"FindSystems", "Stations"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := stationNameSource(namedStationPage("Jameson Memorial"), "Jameson Memorial", "Example Port")
+			q := search.StationQuery{
+				ReferenceSystem:  "Shinrarta Dezhra",
+				StationName:      tc.station,
+				StationSpellings: []string{"Example Port", "Jameson Memorial"},
+			}
+			if _, err := search.NewService(src, fixedNow).Stations(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(src.calls, tc.calls) {
+				t.Errorf("calls = %q, want %q", src.calls, tc.calls)
+			}
+			sent := src.queries[0]
+			if !slices.Equal(sent.StationSpellings, tc.want) || !slices.Equal(sent.SearchedStationNames(), tc.want) {
+				t.Errorf("source searched for the spellings %q (%q), want %q: the caller's list is discarded",
+					sent.StationSpellings, sent.SearchedStationNames(), tc.want)
+			}
+			if want := []string{"Example Port", "Jameson Memorial"}; !slices.Equal(q.StationSpellings, want) {
+				t.Errorf("the caller's list changed to %q", q.StationSpellings)
+			}
+		})
+	}
+}
+
+// TestStationSpellingsOfANormalizedQuery checks the spellings of a query no
+// Service prepared: its one name, or any station; and that Normalize keeps
+// a list, as a copy.
+func TestStationSpellingsOfANormalizedQuery(t *testing.T) {
+	normalized := func(name string, spellings []string) search.StationQuery {
+		t.Helper()
+		n, err := search.StationQuery{ReferenceSystem: "Sol", StationName: name, StationSpellings: spellings}.Normalize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if got := normalized("  Jameson Memorial ", nil).SearchedStationNames(); !slices.Equal(got, []string{"Jameson Memorial"}) {
+		t.Errorf("one name: spellings = %q, want the name", got)
+	}
+	if got := normalized(" ", nil).SearchedStationNames(); got != nil {
+		t.Errorf("no name: spellings = %q, want none", got)
+	}
+	// A list with no name is no name: StationName says whether a station
+	// was named.
+	if got := normalized("", []string{"Example Port"}).SearchedStationNames(); got != nil {
+		t.Errorf("a list and no name: spellings = %q, want none", got)
+	}
+	list := []string{"Example Port", "EXAMPLE PORT"}
+	n := normalized("Example Port", list)
+	got := n.SearchedStationNames()
+	if !slices.Equal(got, list) {
+		t.Errorf("a list: spellings = %q, want %q", got, list)
+	}
+	n.StationSpellings[0], got[1] = "changed", "changed"
+	if !slices.Equal(list, []string{"Example Port", "EXAMPLE PORT"}) {
+		t.Errorf("the caller's list changed to %q: Normalize and SearchedStationNames must copy it", list)
+	}
+}
+
 func TestServiceStationSearchWithAName(t *testing.T) {
 	ctx := context.Background()
 	query := func(commodity string) search.StationQuery {
@@ -214,6 +333,7 @@ func TestServiceStationSearchWithAName(t *testing.T) {
 		}
 		got := src.queries[0]
 		if got.ReferenceSystem != "Shinrarta Dezhra" || got.StationName != "Jameson Memorial" ||
+			!slices.Equal(got.SearchedStationNames(), []string{"Jameson Memorial"}) ||
 			got.Market.Commodity != "Tritium" || !got.ReferenceSystemOnly {
 			t.Errorf("source query = %+v, want every name in the source's spelling, kept inside the reference system", got)
 		}

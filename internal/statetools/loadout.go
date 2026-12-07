@@ -27,7 +27,8 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"the engineer, the blueprint, the grade and how far through it the module is, and the experimental effect; " +
 	"the ship's jump range, masses and capacities; and the power its modules draw against what its power plant gives. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
-	"The answer holds the ship's name and ident, which the player chose, so they leave the PC with the answer. " +
+	"The answer holds the ship's name and ident, and these leave the PC with the answer. " +
+	"A ship the player has not named has no name in the answer. " +
 	"The game writes no loadout after an engineering roll, and none while the outfitting screen stays open, " +
 	"so the server keeps the loadout itself: the game's last loadout, with every roll, purchase, sale, swap, store and retrieval since applied. " +
 	"What such a change does not say is listed in not_known, never guessed. " +
@@ -39,17 +40,18 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which gives one for each module the right-hand modules panel lists " +
 	"and does not say which modules are switched on; power.draw_retracted_mw is the same sum without the weapon hardpoints. " +
 	"The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. " +
-	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date. " +
-	"When the journals read do not reach back to that time, the modules the file lists are compared with those fitted instead: " +
-	"draw_is_stale then means it lists one the ship does not hold in that slot, or no loadout is known to compare, " +
-	"and false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read; " +
-	"opening the panel makes the game write a new one if a figure changed. " +
+	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date: " +
+	"the server reads the journals back to the time the file was written to tell whether a module or the ship changed since. " +
+	"draw_is_stale is also true when the journals it can read do not reach back that far, because a change cannot then be ruled out. " +
+	"When the file does not list this ship's power plant, it was last written in another vessel, such as the SRV, " +
+	"so the draw is left out and named in not_known. " +
+	"Opening the panel aboard the ship makes the game write a new one if a figure changed. " +
 	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
 	"Every module is listed by default, without its modified values. " +
 	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, " +
 	"to list only those, with their modified values. " +
 	"engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"modules": ["frame shift drive"]}`
 
 // The values of engineering.
@@ -73,7 +75,7 @@ type shipLoadoutInput struct {
 // out and listed in not_known.
 type shipLoadoutOutput struct {
 	Ship                 *shipOutput     `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
-	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339."`
+	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it."`
 	ModulesChangedAt     string          `json:"modules_changed_at,omitempty" jsonschema:"When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed."`
 	MaxJumpRangeLY       *float64        `json:"max_jump_range_ly,omitempty" jsonschema:"The game's MAX jump range, in light years: with no cargo and fuel for one jump only. As the game wrote it with the loadout."`
 	UnladenMassT         *float64        `json:"unladen_mass_t,omitempty" jsonschema:"The ship's mass with no cargo and no fuel, in tonnes, as the game wrote it with the loadout."`
@@ -93,7 +95,7 @@ type powerOutput struct {
 	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on."`
 	DrawRetractedMW *float64 `json:"draw_retracted_mw,omitempty" jsonschema:"draw_mw without the weapon hardpoints, in megawatts."`
 	DrawAsOf        string   `json:"draw_as_of,omitempty" jsonschema:"When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed."`
-	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. When the journals read do not reach back to draw_as_of, true when the file lists a module the ship does not hold in that slot, or no loadout is known to compare; false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read. Opening the right-hand modules panel makes the game write it again if a figure changed."`
+	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date: the server reads the journals back to draw_as_of to tell. Also true when the journals it can read do not reach back to draw_as_of, because a change cannot then be ruled out. Opening the right-hand modules panel aboard the ship makes the game write it again if a figure changed."`
 }
 
 // moduleOutput is one module fitted.
@@ -137,13 +139,16 @@ var (
 	capacityPart = part{name: "power.capacity_mw", how: loadoutHow}
 	drawPart     = part{
 		name:       "power.draw_mw",
-		how:        "Open the right-hand modules panel in the cockpit: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
+		how:        "Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
 		notWritten: "The game has not written ModulesInfo.json, or the file could not be used; the warnings say why when there is a reason.",
 	}
 )
 
-// loadoutHow is what makes the game write the ship's loadout again.
-const loadoutHow = "The game writes it with the ship's next loadout: when the player leaves outfitting, boards the ship or logs in aboard it."
+// loadoutHow is what makes the game write the ship's loadout again. It names
+// no one value, so that it reads right in not_known for any part the loadout
+// gives and at the end of the warning that the figures are older than the
+// modules.
+const loadoutHow = "The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
 
 // shipLoadoutDef returns the tool's Def. The most modules one call may name
 // comes from commander. The tool reads files on this PC only, so it is not

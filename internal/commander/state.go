@@ -172,7 +172,8 @@ type commanderState struct {
 	outfitChangedAt time.Time
 	// firstShipAt is when the first ship the journals held show was flown.
 	// What changed before it is not in them, so a power draw written before
-	// it is judged by the modules it lists. Zero while no ship is known.
+	// it is stale: the walk reads the journals back until it is at or before
+	// the power file's time, while it can. Zero while no ship is known.
 	firstShipAt time.Time
 	// shipSince is when the ship flown became the one flown: the first ship
 	// the journals held show, or the latest switch to another. A cargo file
@@ -235,11 +236,42 @@ type shipState struct {
 	switched bool
 }
 
-// shipNames is what the journal named one ship.
+// shipNames is what the journal named one ship. A name given and empty means
+// the ship has none; a name not given means the journals read have not said.
+// An ident is never given and empty.
 type shipNames struct {
 	name  Opt[string]
 	ident Opt[string]
 }
+
+// with returns the names after a line that gives a ship's name and ident: the
+// one rule for what they mean, which every line that names a ship goes
+// through. The game writes a ship with no name as an empty name or a name of
+// one space, and a login with no ident of the player's own as an empty ident.
+//
+//   - A name with a character that is not a space is the ship's name, as
+//     written.
+//   - A name that is empty or only spaces means the ship has no name: it is
+//     held as given and empty.
+//   - An ident with a character that is not a space is the ship's ident, as
+//     written.
+//   - A name or an ident not given, and an ident that is empty or only
+//     spaces, change nothing: what was held stays.
+func (n shipNames) with(name, ident Opt[string]) shipNames {
+	if name.Given {
+		n.name = name
+		if blank(name.Value) {
+			n.name = Some("")
+		}
+	}
+	if ident.Given && !blank(ident.Value) {
+		n.ident = ident
+	}
+	return n
+}
+
+// blank says whether a text holds no character that is not a space.
+func blank(s string) bool { return strings.TrimSpace(s) == "" }
 
 // NewState returns an empty state: no commander, no file.
 func NewState() *State {
@@ -467,9 +499,10 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 	c.fly(e.At, code, e.Vessel.Value, e.ShipID, e.ShipName, e.ShipIdent)
 }
 
-// fly makes a ship the one flown, at a time. A name or ident the line gives
-// is remembered for the ship's id; one it leaves out is the one the journal
-// gave that id before, or not known. When another ship was flown before, the
+// fly makes a ship the one flown, at a time. The name and ident the line
+// gives mean what shipNames.with says, and are remembered for the ship's id;
+// what they leave as it was is the one the journal gave that id before, or
+// not known. When another ship was flown before, the
 // ship flown changed then. When no ship was known before, this is the first
 // ship the journals held show, and its time is kept: they do not show what
 // was flown or fitted earlier. When the ship flown changes, the cargo held
@@ -483,18 +516,15 @@ func (c *commanderState) fly(at time.Time, code, written string, id Opt[ShipID],
 		c.shipSince = at
 		c.cargo = heldCargo{}
 	}
+	var n shipNames
 	if id.Given {
-		n := c.names[id.Value]
-		if name.Given {
-			n.name = name
-		}
-		if ident.Given {
-			n.ident = ident
-		}
-		c.names[id.Value] = n
-		name, ident = n.name, n.ident
+		n = c.names[id.Value]
 	}
-	c.ship = shipState{known: true, code: code, written: written, id: id, name: name, ident: ident}
+	n = n.with(name, ident)
+	if id.Given {
+		c.names[id.Value] = n
+	}
+	c.ship = shipState{known: true, code: code, written: written, id: id, name: n.name, ident: n.ident}
 }
 
 // outfitChanged records that a module of the ship flown, or the ship flown,
@@ -505,15 +535,10 @@ func (c *commanderState) outfitChanged(at time.Time) {
 	}
 }
 
-// renamed applies a ShipRenamed to the ship it names, flown or not.
+// renamed applies a ShipRenamed to the ship it names, flown or not, by the
+// rule of shipNames.with.
 func (c *commanderState) renamed(e ShipRenamed) {
-	n := c.names[e.ShipID]
-	if e.ShipName.Given {
-		n.name = e.ShipName
-	}
-	if e.ShipIdent.Given {
-		n.ident = e.ShipIdent
-	}
+	n := c.names[e.ShipID].with(e.ShipName, e.ShipIdent)
 	c.names[e.ShipID] = n
 	if c.ship.known && c.ship.id.Given && c.ship.id.Value == e.ShipID {
 		c.ship.name, c.ship.ident = n.name, n.ident
@@ -723,8 +748,11 @@ type statusJudgement struct {
 //
 //   - The credits are those of the latest login, or the file's balance when
 //     the file holds one and is not older than that login's GameLoaded.
-//   - The legal state is the file's, when it holds one. Otherwise it is not
-//     written yet: only the running game writes it.
+//   - The legal state is the file's word, as written, when it holds one
+//     that is not empty or only spaces. A word not in AllLegalStateWords,
+//     compared without regard to case, is still passed on, with a
+//     WarnLegalStateNotListed. Otherwise it is not written yet: only the
+//     running game writes it.
 //   - A file stamped while another commander was playing is discarded, with
 //     a warning. A file not ready is a warning.
 func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
@@ -747,8 +775,11 @@ func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 		if v.HasBalance && (fresh || ours) {
 			j.credits = Credits{Known: KnownYes, Amount: v.Balance, At: f.At, FromStatusFile: true}
 		}
-		if v.HasLegalState {
+		if v.HasLegalState && strings.TrimSpace(v.LegalState) != "" {
 			j.legal = LegalState{Known: KnownYes, Value: v.LegalState, At: f.At}
+			if !legalStateListed(v.LegalState) {
+				j.warnings = append(j.warnings, Warning{Kind: WarnLegalStateNotListed})
+			}
 		}
 	}
 	return j

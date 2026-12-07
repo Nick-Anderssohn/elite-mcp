@@ -325,6 +325,15 @@ func TestFindMaterial(t *testing.T) {
 			"$tg_shipflightdata;": "tg_shipflightdata",
 		})
 	})
+	// A name with an "s" too many or too few on a word finds its material.
+	t.Run("a_final_s", func(t *testing.T) {
+		find(t, map[string]string{
+			"Arsenics":                   "arsenic",
+			"Military Grade Alloy":       "militarygradealloys",
+			"datamined wakes exception":  "dataminedwake",
+			"Adaptive Encryptor Capture": "adaptiveencryptors",
+		})
+	})
 	t.Run("unknown_gets_suggestions", func(t *testing.T) {
 		m, ok, sugg := FindMaterial("Arsenik")
 		if ok || m != (Material{}) || !slices.Contains(sugg, "Arsenic") {

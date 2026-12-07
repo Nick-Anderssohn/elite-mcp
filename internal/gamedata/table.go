@@ -34,7 +34,9 @@ import (
 //
 // A lookup returns a value and whether it was found. A symbol that is in no
 // table is never an error. A typed name is looked up loosely through
-// findLoose, the one helper every table uses for that.
+// findLoose, the one helper every table uses for that. The names of
+// materials, modules and kinds of module are then tried with a final "s"
+// dropped, through findDroppingS.
 
 //go:embed data/*.tsv data/manifest.json
 var dataFiles embed.FS
@@ -180,6 +182,32 @@ func findLoose[T any](given string, entries []T, name func(T) string) (found T, 
 		return found, false, suggestions
 	}
 	return entries[slices.Index(names, m)], true, nil
+}
+
+// findDroppingS is the second step of three lookups, tried when findLoose
+// found nothing: a material's name (FindMaterial), a module's name
+// (FindModule) and a kind of module (FindModuleGroup). It finds the entry
+// whose name equals given once a final "s" is dropped from each word of
+// both, through match.MatchDroppingS, so "Pulse Lasers" finds "Pulse Laser".
+// When two names fit it finds none, and suggests them; when none fits it
+// returns the first step's suggestions, which it is given.
+//
+// No other lookup drops an "s": not an engineer's name, a blueprint's or an
+// effect's. findLoose, findInGroup and fitsWords never do, since other
+// lookups share them.
+func findDroppingS[T any](given string, entries []T, name func(T) string, firstSuggestions []string) (found T, ok bool, suggestions []string) {
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		names[i] = name(e)
+	}
+	m, ok, fits := match.MatchDroppingS(given, names)
+	if ok {
+		return entries[slices.Index(names, m)], true, nil
+	}
+	if len(fits) > 0 {
+		return found, false, fits
+	}
+	return found, false, firstSuggestions
 }
 
 // findInGroup finds what a typed name means among the entries of one module

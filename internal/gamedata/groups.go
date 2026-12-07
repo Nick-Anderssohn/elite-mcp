@@ -139,7 +139,13 @@ func (g ModuleGroup) Valid() bool {
 
 // FindModuleGroup finds the group a typed name means, matched loosely
 // against the groups' English names: case, spaces and punctuation are
-// ignored. When none matches it returns the closest names instead.
+// ignored. A name that matches none is then tried with a final "s" dropped
+// from each word of both (findDroppingS). When neither finds one it returns
+// the closest names instead.
 func FindModuleGroup(name string) (g ModuleGroup, ok bool, suggestions []string) {
-	return findLoose(name, ModuleGroups(), ModuleGroup.Name)
+	groups := ModuleGroups()
+	if g, ok, suggestions = findLoose(name, groups, ModuleGroup.Name); ok {
+		return g, true, nil
+	}
+	return findDroppingS(name, groups, ModuleGroup.Name, suggestions)
 }

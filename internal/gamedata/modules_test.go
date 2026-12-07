@@ -189,6 +189,19 @@ func TestFindModule(t *testing.T) {
 			}
 		}
 	})
+	// A name with an "s" too many or too few on a word finds its module.
+	t.Run("a_final_s", func(t *testing.T) {
+		for typed, want := range map[string]string{
+			"Pulse Lasers":         "Pulse Laser",
+			"frame shifts drives":  "Frame Shift Drive",
+			"Thruster":             "Thrusters",
+			"Agile Boost Thruster": "Agile Boost Thrusters",
+		} {
+			if got, ok, _ := FindModule(typed); !ok || got != want {
+				t.Errorf("FindModule(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
 	t.Run("unknown_gets_suggestions", func(t *testing.T) {
 		got, ok, sugg := FindModule("pulse lazer")
 		if ok || got != "" {
@@ -221,6 +234,19 @@ func TestFindModuleGroup(t *testing.T) {
 			"multi cannon":      "multi_cannon",
 			"frame_shift_drive": "frame_shift_drive",
 			"SHIELD GENERATOR":  "shield_generator",
+		} {
+			if got, ok, _ := FindModuleGroup(typed); !ok || got != want {
+				t.Errorf("FindModuleGroup(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
+	// A name with an "s" too many or too few on a word finds its kind.
+	t.Run("a_final_s", func(t *testing.T) {
+		for typed, want := range map[string]ModuleGroup{
+			"Pulse Lasers":       "pulse_laser",
+			"multi-cannons":      "multi_cannon",
+			"Thruster":           "thrusters",
+			"shields generators": "shield_generator",
 		} {
 			if got, ok, _ := FindModuleGroup(typed); !ok || got != want {
 				t.Errorf("FindModuleGroup(%q) = %q, %v, want %q", typed, got, ok, want)

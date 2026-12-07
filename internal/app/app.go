@@ -13,6 +13,7 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/config"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
@@ -83,7 +84,8 @@ type Options struct {
 // read of the journal folder inside the first state call.
 //
 // It builds, in order, the HTTP caller, the Spansh adapter on
-// Config.SpanshURL and the search service; the journal reader on
+// Config.SpanshURL and the search service, which writes out the
+// abbreviations in a module's name by gamedata's rule; the journal reader on
 // Config.JournalDir and the Tracker on that reader; then the search tools,
 // which get the player's system from the Tracker for a search that names
 // none, and the state tools. The server
@@ -101,7 +103,10 @@ func New(opts Options) (*mcp.Server, error) {
 		Clock:     opts.Clock,
 	})
 	source := spansh.New(caller, opts.Config.SpanshURL)
-	service := search.NewService(source, opts.Now)
+	// The search reads FSD in a module's name as the words Frame Shift
+	// Drive, by gamedata's one table of abbreviations; search imports no
+	// gamedata, so it is handed the function.
+	service := search.NewService(source, opts.Now, search.WithModuleAbbreviations(gamedata.WriteOutAbbreviations))
 
 	s := mcp.NewServer(
 		&mcp.Implementation{Name: buildinfo.Name, Version: buildinfo.Version},

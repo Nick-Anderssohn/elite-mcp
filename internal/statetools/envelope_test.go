@@ -423,9 +423,16 @@ func TestCountsReachTheLogLine(t *testing.T) {
 
 // envelopeText is what every state description says of the envelope, last
 // before its example call.
-const envelopeText = "Every answer says how old it is, in as_of and age_seconds, " +
-	"and lists in not_known each part it could not find, with why, instead of guessing. " +
+const envelopeText = "In every answer, as_of is the time of the newest journal line the server has read, " +
+	"and age_seconds how long ago that was. " +
+	"Every call reads what the game has written since the call before, " +
+	"so an as_of that has not moved between two calls means the game has written nothing in between. " +
+	"Every answer lists in not_known each part it could not find, with why, instead of guessing. " +
 	"A warning that a part may be out of date says what the player can do in the game to refresh it."
+
+// envelopeStart is the first words of the envelope's text, which a
+// description holds once.
+const envelopeStart = "In every answer, as_of is the time of the newest journal line"
 
 // stateTools are the thirteen state tools.
 var stateTools = []string{
@@ -460,8 +467,59 @@ func TestEveryStateDescriptionSharesTheEnvelopeSentence(t *testing.T) {
 			if !strings.HasSuffix(body, " "+envelopeText) {
 				t.Errorf("description does not end with the envelope's text before its example: %q", body)
 			}
-			if n := strings.Count(d, "Every answer says how old it is"); n != 1 {
-				t.Errorf("description says how old an answer is %d times, want once", n)
+			if n := strings.Count(d, envelopeStart); n != 1 {
+				t.Errorf("description says what as_of is %d times, want once", n)
+			}
+		})
+	}
+}
+
+// TestEnvelopeSentenceSaysWhatAsOfIs checks that the one text about the
+// envelope says what as_of and age_seconds are, that every call reads what
+// the game has written since the call before, and what an as_of that has
+// not moved means; that it keeps its words on not_known and on warnings;
+// that no text of a state tool calls as_of the age of the answer; and that
+// the schema texts of as_of and age_seconds say what they are.
+func TestEnvelopeSentenceSaysWhatAsOfIs(t *testing.T) {
+	t.Run("the_sentence", func(t *testing.T) {
+		for _, words := range []string{
+			"as_of is the time of the newest journal line the server has read", // what as_of is
+			"age_seconds how long ago that was",                                // what age_seconds is
+			"Every call reads what the game has written since the call before", // every call reads
+			"an as_of that has not moved between two calls means the game has written nothing in between",
+			"lists in not_known each part it could not find, with why, instead of guessing",
+			"A warning that a part may be out of date says what the player can do in the game to refresh it",
+		} {
+			if !strings.Contains(envelopeText, words) {
+				t.Errorf("the envelope's text does not say %q: %q", words, envelopeText)
+			}
+		}
+	})
+	cs, _ := connect(t, &fakeTracker{})
+	for _, name := range stateTools {
+		t.Run(name, func(t *testing.T) {
+			tool := listedTool(t, cs, name)
+			b, err := json.Marshal(tool)
+			if err != nil {
+				t.Fatalf("marshal tool: %v", err)
+			}
+			text := strings.ToLower(string(b))
+			for _, words := range []string{"how old it is", "how old the answer is", "age of the answer is", "time of the answer"} {
+				if strings.Contains(text, words) {
+					t.Errorf("a text of %s says %q", name, words)
+				}
+			}
+			asOf := schemaTextAt(t, tool.OutputSchema, "as_of")
+			for _, words := range []string{"the newest journal line the server has read", "stays the same from call to call while the game writes nothing"} {
+				if !strings.Contains(asOf, words) {
+					t.Errorf("the text of as_of does not say %q: %q", words, asOf)
+				}
+			}
+			age := schemaTextAt(t, tool.OutputSchema, "age_seconds")
+			for _, words := range []string{"How long ago the line of as_of was written", "the age of that line, not of the answer"} {
+				if !strings.Contains(age, words) {
+					t.Errorf("the text of age_seconds does not say %q: %q", words, age)
+				}
 			}
 		})
 	}
@@ -532,7 +590,8 @@ func TestEveryTimePropertySaysWhatWritesIt(t *testing.T) {
 
 // timeProperties adds to out the schema text of every property under s, by
 // its path, that is a text whose name ends in _as_of or _at and that is not
-// the time of one event. The envelope's as_of is the time of the answer, not of a part.
+// the time of one event. The envelope's as_of is the time of the newest line
+// read, not of a part.
 func timeProperties(s map[string]any, path string, out map[string]string) {
 	if items, ok := s["items"].(map[string]any); ok {
 		timeProperties(items, path+"[]", out)

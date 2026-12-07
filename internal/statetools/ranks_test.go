@@ -235,6 +235,6 @@ func commanderRanksDescriptionRules(t *testing.T) {
 		"male form", "female commander", // the Empire's names
 		"reputation with the superpowers", "powerplay, are not shown", // what is not shown
 		"at_top", "next_name",
-		"says how old it is",
+		"as_of is the time of the newest journal line",
 	)
 }

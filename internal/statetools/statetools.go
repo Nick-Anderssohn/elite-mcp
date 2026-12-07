@@ -3,8 +3,8 @@
 //
 // Each tool asks a Tracker one question, and turns the view or the error into
 // what the model reads. What every state tool shares is built here once: the
-// envelope of an answer (how old it is, the game's state, what is not known
-// and why, the warnings), the texts of folder errors, of a call out of time
+// envelope of an answer (the time of the newest journal line read, the game's
+// state, what is not known and why, the warnings), the texts of folder errors, of a call out of time
 // and of each kind of warning, and the counts each call adds to its log line.
 //
 // Only fields of a tool's output type reach the model. No raw journal line,

@@ -194,7 +194,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - The ship: its type, by the display name the journal gives, and the game's code for it; the name and ident the player gave it; the game's id for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
   - Credits, with when the game wrote them and where from: the balance written at the last login, or a newer one the running game wrote.
   - The legal state, such as Clean or Wanted, while the game is running.
-  - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings; and where the data comes from.
+  - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings, of which one that says a part may be out of date ends with what the player can do in the game to refresh it, in the same words as for that part when it is not known; and where the data comes from.
 - **Limits:**
   - The answer is as fresh as the journal. The game writes some things only at login, so credits are as of the last login unless the game is running.
   - `open` can also be a game that crashed, because a crash writes no closing line.

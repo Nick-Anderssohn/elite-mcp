@@ -32,7 +32,7 @@
               "type": "string"
             },
             "fitted_module": {
-              "description": "A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its name or its kind (frame shift drive), matched loosely. The plan then starts from the engineering it has. Give this or module_kind, not both.",
+              "description": "A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its kind (frame shift drive) or its full name (Bi-Weave Shield Generator), matched loosely. A kind's name finds every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name finds that model alone. The word must find one module: one that finds several is refused with their slots, and a slot names one. The plan then starts from the engineering it has. Give this or module_kind, not both.",
               "type": "string"
             },
             "label": {

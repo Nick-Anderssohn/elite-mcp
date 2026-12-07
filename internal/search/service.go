@@ -64,14 +64,34 @@ type Source interface {
 type Service struct {
 	src Source
 	now func() time.Time // the clock a freshness window is cut from
+	// writeOutModule writes out the abbreviations in a typed module name, or
+	// is nil when the service was given none (see WithModuleAbbreviations).
+	writeOutModule func(name string) (written string, changed bool)
 }
 
-// NewService returns a Service over src. A nil now means time.Now.
-func NewService(src Source, now func() time.Time) *Service {
+// Option sets something of a Service that NewService's two arguments do not.
+type Option func(*Service)
+
+// WithModuleAbbreviations gives the service write, a function that writes out
+// the abbreviations in a typed module name and says whether it changed it. A
+// module's name that the source's list does not hold as typed, nor with a
+// final "s" dropped, is then tried again written out (see resolveNames). No
+// other vocabulary's names are written out. A nil write gives none.
+func WithModuleAbbreviations(write func(name string) (written string, changed bool)) Option {
+	return func(s *Service) { s.writeOutModule = write }
+}
+
+// NewService returns a Service over src. A nil now means time.Now. opts are
+// applied in order.
+func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{src: src, now: now}
+	s := &Service{src: src, now: now}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Stations runs a station search: it normalises q, resolves the reference
@@ -626,10 +646,9 @@ func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
 }
 
 // resolveNames returns the source's own spelling of each of given in its
-// list for v, in order, matched as match.Match matches. The list is fetched once.
-// The first name the list does not hold is an *UnknownNameError with the
-// closest names, so a search never runs with a name the source does not
-// list.
+// list for v, in order. The list is fetched once. Each name is resolved by
+// resolveName. The first name the list does not hold is an *UnknownNameError,
+// so a search never runs with a name the source does not list.
 func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
 	names, err := s.src.Names(ctx, v)
 	if err != nil {
@@ -637,13 +656,68 @@ func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []st
 	}
 	out := make([]string, len(given))
 	for i, g := range given {
-		name, ok, suggestions := match.Match(g, names)
-		if !ok {
-			return nil, &UnknownNameError{Vocabulary: v, Name: g, Suggestions: suggestions}
+		if out[i], err = s.resolveName(v, g, names); err != nil {
+			return nil, err
 		}
-		out[i] = name
 	}
 	return out, nil
+}
+
+// resolveName returns the name of names, the source's list for v, that given
+// means. It takes these steps in order and stops at the first that finds a
+// name:
+//
+//  1. given as typed, matched as match.Match matches;
+//  2. given with a final "s" dropped from each word, as match.MatchDroppingS
+//     matches, when it fits one name alone;
+//  3. for VocabModule alone, when the service was given a function to write
+//     out abbreviations and it changed given, the written-out name by steps 1
+//     and 2.
+//
+// So a name the list holds as typed is never read another way. A name no step
+// finds is an *UnknownNameError that holds given as typed. Its suggestions
+// are those of the last step given took (see lookUpName); when step 3 ran,
+// those of given come first, then those of the written-out name, each once,
+// at most MaxSuggestions.
+func (s *Service) resolveName(v OpenVocabulary, given string, names []string) (string, error) {
+	name, ok, suggestions := lookUpName(given, names)
+	if ok {
+		return name, nil
+	}
+	if v == VocabModule && s.writeOutModule != nil {
+		if written, changed := s.writeOutModule(given); changed {
+			name, ok, more := lookUpName(written, names)
+			if ok {
+				return name, nil
+			}
+			for _, n := range more {
+				if len(suggestions) < MaxSuggestions && !slices.Contains(suggestions, n) {
+					suggestions = append(suggestions, n)
+				}
+			}
+		}
+	}
+	return "", &UnknownNameError{Vocabulary: v, Name: given, Suggestions: suggestions}
+}
+
+// lookUpName finds given among names by steps 1 and 2 of resolveName: as
+// typed, then with a final "s" dropped. When neither finds a name it returns,
+// as suggestions, every name that fits with the "s" dropped when more than
+// one does, at most MaxSuggestions, and otherwise the closest names of the
+// name as typed.
+func lookUpName(given string, names []string) (name string, ok bool, suggestions []string) {
+	name, ok, closest := match.Match(given, names)
+	if ok {
+		return name, true, nil
+	}
+	name, ok, fits := match.MatchDroppingS(given, names)
+	if ok {
+		return name, true, nil
+	}
+	if len(fits) > 0 {
+		return "", false, fits[:min(len(fits), MaxSuggestions)]
+	}
+	return "", false, closest
 }
 
 // resolveDistinct returns the source's own spelling of each of given in its

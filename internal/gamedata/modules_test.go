@@ -355,6 +355,18 @@ func TestFindModuleGroups(t *testing.T) {
 			"fsd booster":          {"guardian_fsd_booster"},
 			"Guardian FSD Booster": {"guardian_fsd_booster"},
 		}},
+		// An abbreviation inside a longer name is written out, and the name
+		// then names the kind whose own name it is. A name it does not make a
+		// kind's own name is read by its words as typed, so "fsd booster"
+		// still names the booster.
+		{"an_abbreviation_inside_a_name", map[string][]ModuleGroup{
+			"FSD interdictor":       {"frame_shift_drive_interdictor"},
+			"fsd Interdictors":      {"frame_shift_drive_interdictor"},
+			"FSDs-interdictor":      {"frame_shift_drive_interdictor"},
+			"fsd booster":           {"guardian_fsd_booster"},
+			"Guardian FSD Booster":  {"guardian_fsd_booster"},
+			"guardian fsd boosters": {"guardian_fsd_booster"},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for typed, want := range tc.typed {
@@ -403,6 +415,172 @@ func TestFindModuleGroups(t *testing.T) {
 			if got, _ := FindModuleGroups(typed); got != nil {
 				t.Errorf("FindModuleGroups(%q) = %q, want none", typed, got)
 			}
+		}
+	})
+}
+
+// TestModuleGroupNamed checks the lookup of the one kind whose own name a
+// typed name is.
+func TestModuleGroupNamed(t *testing.T) {
+	found := func(t *testing.T, typed map[string]ModuleGroup) {
+		t.Helper()
+		for name, want := range typed {
+			if got, ok := ModuleGroupNamed(name); !ok || got != want {
+				t.Errorf("ModuleGroupNamed(%q) = %q, %v, want %q", name, got, ok, want)
+			}
+		}
+	}
+	none := func(t *testing.T, typed ...string) {
+		t.Helper()
+		for _, name := range typed {
+			if got, ok := ModuleGroupNamed(name); ok || got != "" {
+				t.Errorf("ModuleGroupNamed(%q) = %q, %v, want none", name, got, ok)
+			}
+		}
+	}
+	t.Run("its_name", func(t *testing.T) {
+		typed := map[string]ModuleGroup{}
+		for _, g := range ModuleGroups() {
+			typed[g.Name()] = g
+		}
+		found(t, typed)
+	})
+	t.Run("loosely", func(t *testing.T) {
+		found(t, map[string]ModuleGroup{
+			"frame shift drive":    "frame_shift_drive",
+			"FRAMESHIFTDRIVE":      "frame_shift_drive",
+			"multi cannon":         "multi_cannon",
+			" shield-generator ":   "shield_generator",
+			"guardian fsd booster": "guardian_fsd_booster",
+		})
+	})
+	t.Run("with_a_final_s", func(t *testing.T) {
+		found(t, map[string]ModuleGroup{
+			"frame shift drives": "frame_shift_drive",
+			"Pulse Lasers":       "pulse_laser",
+			"Thruster":           "thrusters",
+			"shields generators": "shield_generator",
+			"Cannons":            "cannon",
+		})
+	})
+	// An abbreviation is no kind's own name: FindModuleGroups reads it, in
+	// a later step.
+	t.Run("not_an_abbreviation", func(t *testing.T) {
+		none(t, "FSD", "fsd", "FSDs", "FSD (SCO)", "FSD interdictor")
+	})
+	// A word that only fits a kind's name by its words, or several kinds'
+	// names, is no kind's own name.
+	t.Run("not_by_its_words", func(t *testing.T) {
+		none(t, "limpet controller", "limpet controllers", "laser", "interdictor", "hatch breaker", "Shard Cannon", "fsd booster")
+	})
+	t.Run("no_kind", func(t *testing.T) {
+		none(t, "", "!!!", "s", "pulse lazer", "frame shift drive with supercruise overcharge", "Bi-Weave Shield Generator")
+	})
+}
+
+// TestAKindsNameIsAModuleOfThatKind checks that every module whose name is a
+// kind's own name is of that kind, so that reading the word as the kind can
+// never hide the module of that name.
+func TestAKindsNameIsAModuleOfThatKind(t *testing.T) {
+	named := 0
+	for _, r := range modules.get().rows {
+		g, ok := ModuleGroupNamed(r.name)
+		if !ok {
+			continue
+		}
+		named++
+		if g != r.group {
+			t.Errorf("module %s is named %q, the name of the kind %q, but is of the kind %q", r.stem, r.name, g, r.group)
+		}
+	}
+	if named == 0 {
+		t.Fatal("no module is named as its kind; the test checks nothing")
+	}
+}
+
+// TestWriteOutAbbreviations checks that the abbreviations of the table are
+// written out wherever they stand in a typed name, and nothing else is.
+func TestWriteOutAbbreviations(t *testing.T) {
+	writes := func(t *testing.T, typed map[string]string) {
+		t.Helper()
+		for name, want := range typed {
+			if got, changed := WriteOutAbbreviations(name); !changed || got != want {
+				t.Errorf("WriteOutAbbreviations(%q) = %q, %v, want %q, true", name, got, changed, want)
+			}
+		}
+	}
+	t.Run("alone", func(t *testing.T) {
+		writes(t, map[string]string{"FSD": "Frame Shift Drive", " FSD ": " Frame Shift Drive "})
+	})
+	t.Run("any_case", func(t *testing.T) {
+		writes(t, map[string]string{"fsd": "Frame Shift Drive", "Fsd": "Frame Shift Drive", "fSd": "Frame Shift Drive"})
+	})
+	t.Run("with_a_final_s", func(t *testing.T) {
+		writes(t, map[string]string{"FSDs": "Frame Shift Drive", "fsds": "Frame Shift Drive", "FSDS": "Frame Shift Drive"})
+	})
+	// Inside a longer name each abbreviation is written out and the rest is
+	// kept as typed, so the name then matches Spansh's name of the drive
+	// with supercruise overcharge, and no other model, loosely.
+	t.Run("inside_a_name", func(t *testing.T) {
+		writes(t, map[string]string{
+			"FSD (SCO)":            "Frame Shift Drive (SCO)",
+			"fsd interdictor":      "Frame Shift Drive interdictor",
+			"Guardian FSD Booster": "Guardian Frame Shift Drive Booster",
+			"FSD/FSD":              "Frame Shift Drive/Frame Shift Drive",
+			// Bytes that are not UTF-8 stand between words and are kept.
+			"\xff fsd\xff": "\xff Frame Shift Drive\xff",
+		})
+		spansh := []string{
+			"Frame Shift Drive",
+			"Frame Shift Drive (SCO)",
+			"Mk II Supercharge Optimised Frame Shift Drive (SCO)",
+			"Guardian FSD Booster",
+		}
+		for _, typed := range []string{"FSD (SCO)", "fsd sco", "FSDs (SCO)", "FSD-SCO"} {
+			written, _ := WriteOutAbbreviations(typed)
+			if got, ok, _ := match.Match(written, spansh); !ok || got != "Frame Shift Drive (SCO)" {
+				t.Errorf("WriteOutAbbreviations(%q) = %q, which matches %q, %v, want Frame Shift Drive (SCO)", typed, written, got, ok)
+			}
+		}
+	})
+	t.Run("nothing_to_write_out", func(t *testing.T) {
+		for _, name := range []string{
+			"", "!!!", "Frame Shift Drive", "Frame Shift Drive (SCO)", "Pulse Laser",
+			"fsdx", "xfsd", "f s d", "FSDss", "Void Opals", "\xff",
+		} {
+			if got, changed := WriteOutAbbreviations(name); changed || got != name {
+				t.Errorf("WriteOutAbbreviations(%q) = %q, %v, want it as typed and false", name, got, changed)
+			}
+		}
+	})
+}
+
+// FuzzWriteOutAbbreviations checks that no typed name makes
+// WriteOutAbbreviations panic, that a name it does not change comes back as
+// typed, that it changes a name exactly when a word of the name is an
+// abbreviation of the table, and that a name written out has nothing left to
+// write out.
+func FuzzWriteOutAbbreviations(f *testing.F) {
+	for _, seed := range []string{
+		"", " ", "FSD", "fsd", "FSDs", "FSD (SCO)", "fsd interdictor", "Guardian FSD Booster",
+		"Frame Shift Drive", "f s d", "FSD's", "\xff", "\xfffsd\xff", "\u0130fsd", "fsd\u0301", "\uff26\uff33\uff24",
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, name string) {
+		written, changed := WriteOutAbbreviations(name)
+		if !changed && written != name {
+			t.Fatalf("WriteOutAbbreviations(%q) = %q, false: changed but says not", name, written)
+		}
+		hasAbbreviation := slices.ContainsFunc(wordsOf(name), func(w string) bool {
+			_, ok := abbreviated(w)
+			return ok
+		})
+		if changed != hasAbbreviation {
+			t.Fatalf("WriteOutAbbreviations(%q) changed %v, but a word of it is an abbreviation: %v", name, changed, hasAbbreviation)
+		}
+		if again, changedAgain := WriteOutAbbreviations(written); changedAgain || again != written {
+			t.Fatalf("WriteOutAbbreviations(%q) = %q, which still writes out to %q", name, written, again)
 		}
 	})
 }

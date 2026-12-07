@@ -23,6 +23,7 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
 	"station_name finds a station by its name, for example to see its services; " +
 	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
+	"No row names the faction that owns a station. " +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +

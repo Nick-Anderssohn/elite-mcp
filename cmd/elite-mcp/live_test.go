@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -11,12 +13,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// live turns on TestLiveScenarios and TestLiveFromCurrentSystem, which call
-// the real Spansh API, read-only, through a built program:
+// live turns on TestLiveScenarios, TestLiveFromCurrentSystem and
+// TestLiveLooserNames, which call the real Spansh API, read-only, through a
+// built program:
 //
 //	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
 //	go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
 //	go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp.exe
+//	go test ./cmd/elite-mcp -run '^TestLiveLooserNames$' -v -args -live -exe=bin/elite-mcp.exe
 var live = flag.Bool("live", false, "run the live scenarios against the real Spansh API; needs -exe")
 
 // livePause is how long TestLiveScenarios waits between stopping one program
@@ -225,4 +229,181 @@ func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scen
 		t.Logf("%s for %s answered in %v: %v", sc.Tool, sc.ID, took, got)
 	}
 	checkAnswer(t, sc, got)
+}
+
+// looserNameCall is one call TestLiveLooserNames makes: the name of its
+// subtest, the tool and its arguments, and the check of the answer.
+type looserNameCall struct {
+	name  string
+	tool  string
+	args  map[string]any
+	check func(got map[string]any) error
+}
+
+// looserNameCalls are the calls TestLiveLooserNames makes, in order. Each
+// names its reference system, Sol, so the program reads no journal file
+// for it. The two module calls ask with the tool's default age.
+func looserNameCalls() []looserNameCall {
+	module := func(name string) map[string]any {
+		return map[string]any{
+			"reference_system": "Sol",
+			"modules":          []any{map[string]any{"name": name, "class": 5, "rating": "A"}},
+		}
+	}
+	return []looserNameCall{
+		{
+			name: "void_opals",
+			tool: "find_commodity_markets",
+			args: map[string]any{"reference_system": "Sol", "commodity": "Void Opals", "intent": "sell"},
+			check: func(got map[string]any) error {
+				return answerNames(got, "commodity", "Void Opal")
+			},
+		},
+		{
+			name:  "fsd",
+			tool:  "find_ships_and_modules",
+			args:  module("FSD"),
+			check: func(got map[string]any) error { return everyOfferIs(got, "Frame Shift Drive", 5, "A") },
+		},
+		{
+			name:  "fsd_sco",
+			tool:  "find_ships_and_modules",
+			args:  module("FSD (SCO)"),
+			check: func(got map[string]any) error { return everyOfferIs(got, "Frame Shift Drive (SCO)", 5, "A") },
+		},
+	}
+}
+
+// TestLiveLooserNames asks the built program, against the real Spansh, the
+// three names a search now reads more loosely: the commodity Void Opals,
+// with a final s Spansh's name lacks; and the modules FSD and FSD (SCO),
+// read as Frame Shift Drive. It starts the program as TestLiveScenarios
+// does, with a journal folder of its own where no folder is, and every call
+// names its reference system, so no journal file is read. Each answer must
+// be no error and pass its call's check; both module calls must have at
+// least one row. It logs how long each call took and how many rows its
+// answer had, and nothing else of an answer.
+//
+// If Spansh answers differently, this test fails. Do not widen a call to
+// make it pass: report what was asked.
+func TestLiveLooserNames(t *testing.T) {
+	if !*live || *exe == "" {
+		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp.exe")
+	}
+
+	// Another live test's program may have just stopped, and nothing paces
+	// two processes.
+	time.Sleep(livePause)
+
+	proc := mcptest.Start(t, serverProgram(t))
+	cs := proc.Connect(mcptest.Newest)
+	for _, c := range looserNameCalls() {
+		t.Run(c.name, func(t *testing.T) {
+			sc := scenarios.Scenario{ID: c.name, Tool: c.tool, Args: c.args}
+			got, took := callScenario(t, proc, cs, sc)
+			t.Logf("%s for %s answered in %v with %d rows", c.tool, c.name, took, len(sc.Rows(got)))
+			if err := c.check(got); err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+		})
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+	}
+}
+
+// answerNames reports an error unless the answer's field is want.
+func answerNames(got map[string]any, field, want string) error {
+	if name, _ := got[field].(string); name != want {
+		return fmt.Errorf("the answer's %s is %q, want %q", field, name, want)
+	}
+	return nil
+}
+
+// everyOfferIs reports an error unless the answer, of find_ships_and_modules,
+// has at least one station and every module offer of every station is named
+// name, of the class and rating given. It names no station in its error.
+func everyOfferIs(got map[string]any, name string, class float64, rating string) error {
+	rows, _ := got["stations"].([]any)
+	if len(rows) == 0 {
+		return errors.New("the answer has no stations; want at least one")
+	}
+	for i, r := range rows {
+		row, _ := r.(map[string]any)
+		offers, _ := row["modules"].([]any)
+		if len(offers) == 0 {
+			return fmt.Errorf("station %d has no module offer", i)
+		}
+		for j, o := range offers {
+			offer, _ := o.(map[string]any)
+			n, _ := offer["name"].(string)
+			c, _ := offer["class"].(float64)
+			r, _ := offer["rating"].(string)
+			if n != name || c != class || r != rating {
+				return fmt.Errorf("offer %d of station %d is %q of class %v and rating %q, want %q of class %v and rating %q",
+					j, i, n, c, r, name, class, rating)
+			}
+		}
+	}
+	return nil
+}
+
+// TestLiveLooserNamesChecks checks, without a flag, the checks
+// TestLiveLooserNames applies to its answers, on made-up answers: each
+// passes a right answer and fails a wrong one, and each call names Sol as
+// its reference system, so no call reads a journal file.
+func TestLiveLooserNamesChecks(t *testing.T) {
+	offer := func(name string, class float64, rating string) map[string]any {
+		return map[string]any{"name": name, "class": class, "rating": rating}
+	}
+	stations := func(rows ...[]any) map[string]any {
+		var out []any
+		for _, offers := range rows {
+			out = append(out, map[string]any{"modules": offers})
+		}
+		return map[string]any{"stations": out}
+	}
+	fsd := offer("Frame Shift Drive", 5, "A")
+	sco := offer("Frame Shift Drive (SCO)", 5, "A")
+	cases := []struct {
+		name string
+		call string
+		got  map[string]any
+		ok   bool
+	}{
+		{"commodity_right", "void_opals", map[string]any{"commodity": "Void Opal"}, true},
+		{"commodity_as_typed", "void_opals", map[string]any{"commodity": "Void Opals"}, false},
+		{"commodity_missing", "void_opals", map[string]any{}, false},
+		{"fsd_right", "fsd", stations([]any{fsd}, []any{fsd}), true},
+		{"fsd_no_rows", "fsd", stations(), false},
+		{"fsd_another_model", "fsd", stations([]any{fsd}, []any{sco}), false},
+		{"fsd_another_class", "fsd", stations([]any{offer("Frame Shift Drive", 4, "A")}), false},
+		{"fsd_no_offer", "fsd", stations([]any{}), false},
+		{"fsd_sco_right", "fsd_sco", stations([]any{sco}), true},
+		{"fsd_sco_plain_drive", "fsd_sco", stations([]any{fsd}), false},
+		{"fsd_sco_another_rating", "fsd_sco", stations([]any{offer("Frame Shift Drive (SCO)", 5, "B")}), false},
+	}
+	calls := map[string]looserNameCall{}
+	var names []string
+	for _, c := range looserNameCalls() {
+		calls[c.name] = c
+		names = append(names, c.name)
+		if system, _ := c.args["reference_system"].(string); system != "Sol" {
+			t.Errorf("%s names the reference system %q, want Sol", c.name, system)
+		}
+	}
+	if want := []string{"void_opals", "fsd", "fsd_sco"}; !slices.Equal(names, want) {
+		t.Errorf("the calls are %v, want %v", names, want)
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			call, ok := calls[c.call]
+			if !ok {
+				t.Fatalf("no call %q", c.call)
+			}
+			if err := call.check(c.got); (err == nil) != c.ok {
+				t.Errorf("check = %v, want ok %v", err, c.ok)
+			}
+		})
+	}
 }

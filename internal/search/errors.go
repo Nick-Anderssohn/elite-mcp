@@ -59,8 +59,9 @@ type UnknownNameError struct {
 	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation
 	Name       string         // the name given
 	// Suggestions are the closest names, best first, each once; at most
-	// MaxSuggestions. For VocabStation they are the lookup's own names, in
-	// its order.
+	// MaxSuggestions. When several names fit once a final "s" is dropped,
+	// they are those names, in the list's order. For VocabStation they are
+	// the lookup's own names, in its order.
 	Suggestions []string
 }
 

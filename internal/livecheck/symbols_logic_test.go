@@ -23,6 +23,8 @@ const (
 	madeUpBlueprint   = "Made_Up_Blueprint"
 	madeUpBlueprintID = 999001
 	madeUpEffect      = "special_made_up"
+	// madeUpLegalState is a legal state word the list lacks.
+	madeUpLegalState = "Pardoned"
 )
 
 // startJump returns a StartJump line, which names the star class the jump
@@ -36,7 +38,9 @@ func startJump(at time.Time, class string) string {
 // folder whose codes are all known passes; a code planted in each place the
 // check reads is reported, once, in normal form; and what it must leave out
 // (a cosmetic slot, the empty slot of a swap, a power plant whose
-// engineering states its capacity) is left out.
+// engineering states its capacity) is left out. A legal state word the list
+// lacks is reported as the game wrote it, and a listed one, in any case, is
+// not.
 func TestLiveSymbolsLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	header := journaltest.Fileheader{At: at}.Line()
@@ -56,6 +60,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		name    string
 		lines   []string
 		route   string // NavRoute.json; "" writes none
+		status  string // Status.json; "" writes none
 		unknown map[string][]string
 		seen    map[string]int
 	}{
@@ -223,6 +228,26 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			unknown: map[string][]string{tablePowerPlants: {madeUpPowerPlant}},
 		},
 		{
+			name:    "legal_state_not_listed",
+			lines:   []string{header},
+			status:  journaltest.Status{At: at, LegalState: madeUpLegalState}.Line(),
+			unknown: map[string][]string{tableLegal: {madeUpLegalState}},
+			seen:    map[string]int{tableLegal: 1},
+		},
+		{
+			name:   "legal_state_listed",
+			lines:  []string{header},
+			status: journaltest.Status{At: at, LegalState: "allied"}.Line(),
+			seen:   map[string]int{tableLegal: 1},
+		},
+		{
+			// An empty word is no legal state: the server holds none.
+			name:   "legal_state_empty",
+			lines:  []string{header},
+			status: journaltest.Status{At: at, LegalState: journaltest.Empty}.Line(),
+			seen:   map[string]int{tableLegal: 0},
+		},
+		{
 			name:    "star_class_of_a_journal_line",
 			lines:   []string{header, startJump(at, madeUpStarClass), startJump(at, "q_madeup")},
 			unknown: map[string][]string{tableStarClasses: {"q_madeup"}},
@@ -243,6 +268,9 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			f.Journal(journaltest.Name(at, 1), tc.lines...)
 			if tc.route != "" {
 				f.WriteSide(journaltest.NavRouteFile, tc.route)
+			}
+			if tc.status != "" {
+				f.WriteSide(journaltest.StatusFile, tc.status)
 			}
 			r, err := checkSymbols(t.Context(), f.Dir())
 			if err != nil {
@@ -267,7 +295,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 	}
 
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}

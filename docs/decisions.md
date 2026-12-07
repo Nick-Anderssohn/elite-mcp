@@ -777,6 +777,37 @@ The owner asked whether they could use the server while a development run works,
 - The first copy was built on 2026-12-06 from `d397427`, the merge of pull request #18, which the owner had just merged. It passed the child-process tests and the live state check before it was added to the Claude desktop app's list of local servers.
 - Two copies each pace their own calls to Spansh. That was accepted.
 
+## 2026-12-06 — Tuning from live use
+
+The owner restarted the app, and their chat session used the built server for the first time, with the game running. It reported two findings about `commander_status` and then six requests. They are recorded in `docs/feature-requests.md`, "Second round, from live use". What follows was decided the same day, for cycle 22. Its plan is `plans/22-live-use.md`.
+
+**What was found** (read-only; counts, key names and the game's own words only):
+
+- **The legal state.** The server passes on the game's word, and the game wrote `Allied`. The game's documentation lists nine values (`Clean`, `IllegalCargo`, `Speeding`, `Wanted`, `Hostile`, `PassengerWanted`, `Warrant`, `Allied`, `Thargoid`) and explains none. The server's texts named two. A watcher on `Status.json` saw `Allied` in two systems that the player's own Powerplay power controls, and `Speeding` for about 25 seconds on leaving a station. In one of the two systems the player's standing with the controlling faction was below the game's allied level, so the word is not that standing. No reading was taken in a system that power does not control.
+- **A ship with no name.** The game writes it three ways: an empty name, a name of one space, or, for a stored ship at the station the list was written at, no name key. An answer could hold a name of `""` or of one space. The login line writes an empty ident for a ship whose loadout line carries the ident the game gave it, so "the ident the player gave the ship" was wrong, and a login blanked the ident held until the loadout line came.
+- **The stations of stored things.** The newest list of stored modules named 10 stations. The journal lines that name them lay up to 23 files back, all inside the look-back, but the server read only as far as the list. In live use 24 of 25 stored items had no station name, and the answer depended on what had been asked before.
+
+**The owner's decisions:**
+
+- **Cycle 21 launches as approved, and the findings go into a new plan** ("yes", to "Should I launch cycle 21 now as approved and put these two fixes into a new plan 22?"). Plan 21 had been reviewed twice and was not reopened.
+- **The six requests are tracked** ("feature requests from the other session that we should track"). Only the fifth, the station names, is planned; the others are recorded and not decided.
+- **Plan 22 is approved, with three choices** ("Yes, approved"):
+  1. **The station names are an item of this cycle.** It is a fault in what is built, not a new feature: the two stored questions read the journals back until every station their lists name has a name, or the look-back ends. No outside source is asked.
+  2. **`Allied` is explained in the tool description, as what was seen, and not in a new property of the answer.** The description is always in front of the model, the words are written once for both tools, and no answer grows. The server never maps one word to another.
+  3. **The live symbol check may print a legal state word its list lacks.** This extends the decision of 2026-12-05, "a live check may print an unknown game code": a legal state is a word the game defines and no player types. Nothing else of `Status.json` may be printed.
+
+**Chosen by Claude in the plan, and confirmed by the owner with its approval:**
+
+- A word the documentation does not list is passed on as the game wrote it, with a warning that holds no word. An empty word is not a legal state: the legal state is then not known.
+- An answer leaves a ship's name out when the ship has none, as `body` and `station` are left out when there is none; a name that is not known is listed in `not_known`. An answer never holds a name or an ident that is empty or only spaces.
+- The ident is described as the player's own or the one the game gave the ship. It still counts as a personal value: on the build PC the idents the game gave start with the first two letters of the commander's name.
+- A stored ship listed with no name key is still read as "the list does not say", because how the game lists a named ship at the station the list was written at has not been seen. So a stored ship's row has no name both when the ship has none and when the journals have not said.
+- The new warning is in every largest answer but that of `engineering_plan`, which leaves it out with the kinds cycle 21 made it leave out, because that tool reads no status file.
+
+**The review.** One Opus agent at xhigh read the plan and tried its three riskiest parts in a throwaway copy of the code. The three rules held. It had five findings, among them a test the plan had called untouchable that the deeper walk changes, and a validation command that a correct implementation would fail. Each was checked against the code. Four were applied to the plan; the fifth was that this section and the feature request list had to be committed before the launch. The last edits were not read again.
+
+**Still open.** What `Allied` means. If a reading is taken in a system the player's power does not control before cycle 22 is launched, the description's sentence is made firmer; otherwise it says only what was seen.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

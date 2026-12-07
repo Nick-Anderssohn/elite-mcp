@@ -36,7 +36,8 @@ import (
 // table is never an error. A typed name is looked up loosely through
 // findLoose, the one helper every table uses for that. The names of
 // materials, modules and kinds of module are then tried with a final "s"
-// dropped, through findDroppingS.
+// dropped, through findDroppingS, and a kind of module also by its words
+// with a final "s" dropped (FindModuleGroups).
 
 //go:embed data/*.tsv data/manifest.json
 var dataFiles embed.FS
@@ -186,7 +187,8 @@ func findLoose[T any](given string, entries []T, name func(T) string) (found T, 
 
 // findDroppingS is the second step of three lookups, tried when findLoose
 // found nothing: a material's name (FindMaterial), a module's name
-// (FindModule) and a kind of module (FindModuleGroup). It finds the entry
+// (FindModule) and a kind of module (FindModuleGroups, and so
+// FindModuleGroup). It finds the entry
 // whose name equals given once a final "s" is dropped from each word of
 // both, through match.MatchDroppingS, so "Pulse Lasers" finds "Pulse Laser".
 // When two names fit it finds none, and suggests them; when none fits it
@@ -270,7 +272,31 @@ func wordsOf(name string) []string {
 // Weight Chaff Launcher". A typed name with no letters or digits fits
 // nothing.
 func fitsWords(typed, name string) bool {
-	key := strings.Join(wordsOf(typed), "")
+	return fitsWordList(wordsOf(typed), wordsOf(name))
+}
+
+// fitsWordsDroppingS is fitsWords with a final "s" dropped from each word of
+// both, so "limpet controllers" fits "Collector Limpet Controller". Only
+// FindModuleGroups reads a name so; fitsWords, which blueprints and effects
+// share, never drops an "s".
+func fitsWordsDroppingS(typed, name string) bool {
+	return fitsWordList(droppingS(wordsOf(typed)), droppingS(wordsOf(name)))
+}
+
+// droppingS returns words, each without a final "s".
+func droppingS(words []string) []string {
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = strings.TrimSuffix(w, "s")
+	}
+	return out
+}
+
+// fitsWordList reports whether the typed words, run together, are what some
+// of the name's words give when they are kept in their order and run
+// together. Typed words with no letter or digit fit nothing.
+func fitsWordList(typed, name []string) bool {
+	key := strings.Join(typed, "")
 	if key == "" {
 		return false
 	}
@@ -278,7 +304,7 @@ func fitsWords(typed, name string) bool {
 	// seen so far, in order, run together.
 	reach := make([]bool, len(key)+1)
 	reach[0] = true
-	for _, w := range wordsOf(name) {
+	for _, w := range name {
 		// From the end, so that one word is used at most once.
 		for i := len(key) - len(w); i >= 0; i-- {
 			if reach[i] && key[i:i+len(w)] == w {

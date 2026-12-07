@@ -137,15 +137,60 @@ func (g ModuleGroup) Valid() bool {
 	return g.Name() != ""
 }
 
-// FindModuleGroup finds the group a typed name means, matched loosely
-// against the groups' English names: case, spaces and punctuation are
-// ignored. A name that matches none is then tried with a final "s" dropped
-// from each word of both (findDroppingS). When neither finds one it returns
-// the closest names instead.
+// FindModuleGroup finds the one group a typed name means, as
+// FindModuleGroups reads it. When the name names exactly one group it finds
+// that group. When it names several it finds none, and its suggestions are
+// the English names of every group it names, in the groups' order, so that
+// a caller that needs one kind can offer them all. When it names none it
+// returns the closest names instead.
 func FindModuleGroup(name string) (g ModuleGroup, ok bool, suggestions []string) {
-	groups := ModuleGroups()
-	if g, ok, suggestions = findLoose(name, groups, ModuleGroup.Name); ok {
-		return g, true, nil
+	groups, suggestions := FindModuleGroups(name)
+	switch len(groups) {
+	case 0:
+		return "", false, suggestions
+	case 1:
+		return groups[0], true, nil
 	}
-	return findDroppingS(name, groups, ModuleGroup.Name, suggestions)
+	names := make([]string, len(groups))
+	for i, g := range groups {
+		names[i] = g.Name()
+	}
+	return "", false, names
+}
+
+// FindModuleGroups finds every group a typed name names, in the groups'
+// fixed order. It tries, in this order, and stops at the first that finds
+// any:
+//
+//   - the one group whose English name the name is, matched loosely: case,
+//     spaces and punctuation are ignored (findLoose);
+//   - the one group whose name it is once a final "s" is dropped from each
+//     word of both (findDroppingS);
+//   - every group whose name the name fits by its words, a final "s"
+//     dropped from each word of both (fitsWordsDroppingS): the name is some
+//     of the group name's words, kept in their order. So "limpet
+//     controllers" names every limpet controller, and "laser" the four
+//     kinds of laser.
+//
+// A group's own name always wins: "cannon" names Cannon alone, though other
+// groups' names hold the word. When nothing is found it returns the closest
+// names instead.
+func FindModuleGroups(name string) (groups []ModuleGroup, suggestions []string) {
+	all := ModuleGroups()
+	g, ok, suggestions := findLoose(name, all, ModuleGroup.Name)
+	if ok {
+		return []ModuleGroup{g}, nil
+	}
+	if g, ok, _ := findDroppingS(name, all, ModuleGroup.Name, nil); ok {
+		return []ModuleGroup{g}, nil
+	}
+	for _, g := range all {
+		if fitsWordsDroppingS(name, g.Name()) {
+			groups = append(groups, g)
+		}
+	}
+	if len(groups) > 0 {
+		return groups, nil
+	}
+	return nil, suggestions
 }

@@ -194,7 +194,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - The ship: its type, by the display name the journal gives, and the game's code for it; its name, when the player has named it; its ident, the player's own or the one the game gave the ship; the game's id for it. A ship the player has not named has no name in the answer, and nothing is listed as not known for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
   - Credits, with when the game wrote them and where from: the balance written at the last login, or a newer one the running game wrote.
   - The legal state, while the game is running: the game's own word, passed on unchanged. The game's documentation lists nine words, `Clean`, `IllegalCargo`, `Speeding`, `Wanted`, `Hostile`, `PassengerWanted`, `Warrant`, `Allied` and `Thargoid`, and says what none of them means, so the server explains none. The game writes one word at a time, so a passing one such as `Speeding` takes the place of the word before it. What has been seen, not a rule: the game has written `Allied` while the player was in systems their own Powerplay power controls, and `Hostile` while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. A word the list lacks is still passed on, with a warning; an empty word is listed as not known.
-  - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings, of which one that says a part may be out of date ends with what the player can do in the game to refresh it, in the same words as for that part when it is not known; and where the data comes from.
+  - What every state answer carries: `as_of`, the time of the newest journal line the server has read, and `age_seconds`, how long ago that line was written, which is the age of the line and not of the answer: every call reads what the game has written since the call before, so an `as_of` that has not moved between two calls means the game has written nothing in between; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings, of which one that says a part may be out of date ends with what the player can do in the game to refresh it, in the same words as for that part when it is not known; and where the data comes from.
 - **Limits:**
   - The answer is as fresh as the journal. The game writes some things only at login, so credits are as of the last login unless the game is running.
   - `open` can also be a game that crashed, because a crash writes no closing line.
@@ -209,7 +209,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 It reads the game's journal files on this PC and changes nothing. It calls no outside service.
 
 - **Inputs:**
-  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
+  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name or a kind may differ from the table's by a final `s`, so "pulse lasers" finds them too. A word that several kinds of module share finds the modules of all of them: each limpet controller is a kind of its own, and "limpet controller" finds every one fitted, of whatever kind; a kind's own name finds that kind alone, so "cannon" finds the cannons and no other kind whose name holds the word. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
   - Which modules to list: any, only the engineered ones, or only those not engineered.
 - **Each answer gives:**
   - The ship: its type, the game's code for it, its name when the player has named it, its ident, the player's own or the one the game gave the ship, and the game's id for it. A ship the player has not named has no name in the answer.
@@ -245,7 +245,7 @@ It reads the route plotted in the game's galaxy map from the game's `NavRoute.js
 It reads the game's journal files on this PC and changes nothing. It calls no outside service.
 
 - **Inputs:**
-  - Up to 20 materials to list, each by its English name or the game's symbol, matched loosely. A material named is listed even when the player holds none. A name that matches nothing gets the closest names back. Left out, every material the player holds at least one of is listed.
+  - Up to 20 materials to list, each by its English name or the game's symbol, matched loosely. The English name is the one the game displays, and a name typed with an `s` too many or too few on a word still finds its material. A material named is listed even when the player holds none. A name that matches nothing gets the closest names back. Left out, every material the player holds at least one of is listed.
   - Only one category: raw, manufactured or encoded.
   - Only one grade, 1 to 5.
   - Only the materials the player can hold no more of.
@@ -254,6 +254,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - For each material: its English name and the game's symbol, its category and grade, how many the player holds, its cap, the room left under the cap, whether it is at its cap, and whether a material trader deals in it.
   - How many materials are listed, and what every state answer carries.
 - **How it keeps the counts:** the game writes the full list only at a login. Between two lists the server applies every line that adds or spends materials: a collection, a discard, a trade, the ingredients of an engineering roll, a contribution to an engineer, a synthesis, a technology broker's unlock, a research donation and a mission's reward. After each line every count it touched is clamped, never below zero and never above the cap, because the game logs a collection in full even at the cap. Each list the game writes at a later login is checked against the counts the server held, over the owner's real journals.
+- **What the game does not log:** the game writes no journal line for the materials of a Powerplay rank reward, which it calls a care package (seen on the build PC on 2026-12-06). Nothing can be applied for one, so the counts leave such materials out until the game writes its next full list, at the next login; going to the main menu and back into the game is a login. The description says so always. An answer also carries a warning when the player's Powerplay rank changed since the list, because a rank reward may then have been claimed; a reward claimed in a later session than the one the rank changed in gets no warning. No answer says that a reward was claimed, nor how much is missing: the server can know neither. `engineering_plan` and `material_trade` say the same and carry the same warning, since they read the same counts. The check of each later list against the counts held allows one thing for it: when a Powerplay line of the commander came since the list before, as it does at every login of a pledged commander, a count the list holds above the count held is counted as a gain the game did not log, and the list still agrees. A count below the one held still fails the check.
 - **Limits:**
   - A cap is worked out from the grade: 300, 250, 200, 150 and 100 for grades 1 to 5. A material whose grade is in doubt, such as some of the newer Thargoid materials, has no cap, and the answer gives the reason.
   - A material whose symbol the server's table does not know is shown by its symbol, with a warning and no cap.
@@ -287,7 +288,7 @@ It reads the player's progress from the game's journal files on this PC, and the
 - **Inputs:**
   - Up to 5 engineers to list in full, each by name, matched loosely; a nickname in quotes may be left out. A name that matches no engineer gets the closest names back. Left out, every engineer of the game is listed in short rows.
   - Only the engineers at one stage: not met, known, invited, acquainted, unlocked or barred. Not met is an engineer the journal has never named.
-  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. A kind that matches nothing gets the closest names back.
+  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. The kind may differ from its name by a final `s`. The word must name one kind: one that several kinds share, such as limpet controller, is refused with the kinds it names. A kind that matches nothing gets the closest names back.
   - The inputs narrow the list together.
 - **Each answer gives:**
   - When the game last wrote the full list of the player's progress.
@@ -312,7 +313,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
 - **Inputs:** a plan of 1 to 11 entries. Each entry gives:
   - The blueprint, by its English name, matched loosely; by words of that name that fit no other blueprint of the module, so "Increased Range" finds "Increased FSD Range"; or by the journal's name.
   - The grade to reach, 1 to 5, finished.
-  - Either a module fitted to the ship, by its slot, its name or its kind, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing.
+  - Either a module fitted to the ship, by its slot, its name or its kind, read as `ship_loadout` reads it, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing. The entry is one module: a word that finds several fitted modules is refused with their slots, and a kind of module that is not fitted must be one kind, so a word several kinds share, such as limpet controller, is refused with the kinds it names.
   - Optionally an experimental effect, an engineer, and a label of up to 40 characters.
   - A name that matches nothing, or a blueprint or effect of another kind of module, gets the names to choose from back. An engineer who does not offer the kind of module to the grade gets the engineers who do. A grade above the blueprint's own top grade is refused with the top grade.
 - **Each answer gives:**
@@ -321,6 +322,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
   - A warning for each row of a table in doubt that the plan uses, and for each grade or effect with no agreed recipe, which the totals leave out; and what every state answer carries.
 - **How it counts:** a grade takes 5 − rank + grade rolls with the engineer, and each roll spends the grade's recipe once; the grade a fitted module stands at takes only the rolls it has left. An experimental effect is one roll with its own recipe. With no engineer named, the highest-ranked unlocked engineer who offers the kind of module to the grade is assumed; with none unlocked, the entry is still planned and lists who offers it. A grade above the player's rank is counted at the lowest rank that allows it. The total is the full path, every grade finished before the next; the game may let the player move up one roll early on a grade of four or five rolls, and the answer says so. Every recipe the game spent in the owner's real journals is checked against the tables, and every roll's rise in progress against this rule.
 - **Limits:**
+  - What the player holds can be short of what the game shows by the materials of a Powerplay rank reward, which the game does not log, as `materials` says; the description says so, and the answer carries the same warning.
   - When an entry names a fitted module and the game has not written the ship's loadout, no plan is given, and the answer says how to make the game write it. When the materials are not known, only the needs are given; when the player's progress with the engineers is not known, the plan is counted as if none were unlocked, and each entry's note says so.
   - The blueprints of 2026 have a recipe only where two sources agree, and are marked in doubt; a grade with no agreed recipe is never guessed.
   - Merc Coin is shown and not compared with what the player holds, which the server cannot read.
@@ -334,7 +336,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
 It reads the materials the player holds from the game's journal files on this PC, and, when a plan is passed, the ship's loadout and the player's ranks with the engineers too. It changes nothing, calls no outside service and stores nothing.
 
 - **Inputs:**
-  - The material wanted, by its English name or the game's symbol, matched loosely. A name that matches nothing gets the closest names back.
+  - The material wanted, by its English name or the game's symbol, matched loosely; a name with an `s` too many or too few on a word still finds it, as in `materials`. A name that matches nothing gets the closest names back.
   - How many more units are wanted, 1 to 300, the largest cap a material has.
   - Optionally an engineering plan, in the form `engineering_plan` takes. The trade then leaves alone what the plan needs.
 - **Each answer gives:**
@@ -345,6 +347,7 @@ It reads the materials the player holds from the game's journal files on this PC
   - A warning for each material it shows whose row is in doubt, and what every state answer carries.
 - **How it counts:** a material trader deals in one kind of material, raw, manufactured or encoded. One grade up costs 6 for 1, one grade down gives 3 for 1, and another group of the same kind costs 6 for 1 at the same grade; the factors multiply, and a trade is made in whole batches of that rate in lowest terms. An option pays with one material alone: the fewest batches that give the count, or the most that fit under the cap, or the most the player can pay for. Its cost counts every unit paid as the grade 1 units it would take to trade up to it within a group, and the cheapest comes first; between two of one cost, the one that pays fewer units, then by name. No option spends a material below what the plan passed with the call needs.
 - **Limits:**
+  - What the player holds can be short of what the game shows by the materials of a Powerplay rank reward, which the game does not log, as `materials` says; the description says so, and the answer carries the same warning.
   - When the materials held are not known, no trade is given; when a plan names a fitted module and the game has not written the ship's loadout, what the plan needs cannot be worked out, so no trade is given either. Each answer says how to make the game write what is missing.
   - A trade that pays with two materials, or a chain of trades, is not worked out.
   - Where the nearest trader is, is `find_stations`'s.
@@ -439,7 +442,7 @@ It reads the player's stored ships from the game's journal files on this PC. It 
 
 It reads the player's stored modules from the game's journal files on this PC, and their names from the module table bundled with the server, from EDDI. It changes nothing and calls no outside service.
 
-- **Inputs:** `module`, a module by its name or a kind of module, matched loosely; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
+- **Inputs:** `module`, a module by its name or a kind of module, matched loosely and read as `ship_loadout` reads a word, so a final `s` may differ and a word several kinds share, such as limpet controller, keeps the modules of all of them; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
 - **Each answer gives:**
   - When the game last wrote the list of stored modules, in outfitting, how many later lines are applied to it, and where it was written, `transfers_quoted_to`, as in `stored_ships`.
   - One row for each module the filters keep, those at a station first, by system, station and name, then those in transit: its English name, class, rating and mount, with the game's code; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; whether it is hot; its blueprint, by the journal's name and the table's English name, grade, progress through the grade and experimental effect; and whether its engineering is not known.

@@ -88,6 +88,26 @@ func TestInstructionsRules(t *testing.T) {
 	}
 }
 
+// TestInstructionsSayToPassOnARefresh checks that the server instructions
+// tell the model to pass on to the user what a state answer says refreshes a
+// value the question needs, in the sentence about the player's state, and
+// that they stay under the length limit.
+func TestInstructionsSayToPassOnARefresh(t *testing.T) {
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	_, state, ok := strings.Cut(instructions, "That state is read from the game's own journal files on this PC")
+	if !ok {
+		t.Fatalf("the instructions have no sentence about the player's state: %q", instructions)
+	}
+	state, _, _ = strings.Cut(state, ". ")
+	for _, want := range []string{"how to refresh a value", "the question needs", "tell the user"} {
+		if !strings.Contains(state, want) {
+			t.Errorf("the sentence about the player's state lacks %q: %q", want, state)
+		}
+	}
+}
+
 // TestInstructionsNameEveryTool checks that the server instructions name
 // the kind of question each tool answers, and that every tool the server
 // offers is in that list, so a new tool cannot be added without its words.

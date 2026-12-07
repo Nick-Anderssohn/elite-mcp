@@ -209,7 +209,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 It reads the game's journal files on this PC and changes nothing. It calls no outside service.
 
 - **Inputs:**
-  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name or a kind may differ from the table's by a final `s`, so "pulse lasers" finds them too. A word that several kinds of module share finds the modules of all of them: each limpet controller is a kind of its own, and "limpet controller" finds every one fitted, of whatever kind; a kind's own name finds that kind alone, so "cannon" finds the cannons and no other kind whose name holds the word. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
+  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name or a kind may differ from the table's by a final `s`, so "pulse lasers" finds them too. "FSD" is read as the kind Frame Shift Drive, and never as the Guardian FSD Booster, whose name holds the word. A word that several kinds of module share finds the modules of all of them: each limpet controller is a kind of its own, and "limpet controller" finds every one fitted, of whatever kind; a kind's own name finds that kind alone, so "cannon" finds the cannons and no other kind whose name holds the word. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
   - Which modules to list: any, only the engineered ones, or only those not engineered.
 - **Each answer gives:**
   - The ship: its type, the game's code for it, its name when the player has named it, its ident, the player's own or the one the game gave the ship, and the game's id for it. A ship the player has not named has no name in the answer.
@@ -288,7 +288,7 @@ It reads the player's progress from the game's journal files on this PC, and the
 - **Inputs:**
   - Up to 5 engineers to list in full, each by name, matched loosely; a nickname in quotes may be left out. A name that matches no engineer gets the closest names back. Left out, every engineer of the game is listed in short rows.
   - Only the engineers at one stage: not met, known, invited, acquainted, unlocked or barred. Not met is an engineer the journal has never named.
-  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. The kind may differ from its name by a final `s`. The word must name one kind: one that several kinds share, such as limpet controller, is refused with the kinds it names. A kind that matches nothing gets the closest names back.
+  - Only the engineers who work on one kind of module, such as frame shift drive, matched loosely, each with the highest grade they offer on it. The kind may differ from its name by a final `s`, and "FSD" is read as frame shift drive. The word must name one kind: one that several kinds share, such as limpet controller, is refused with the kinds it names. A kind that matches nothing gets the closest names back.
   - The inputs narrow the list together.
 - **Each answer gives:**
   - When the game last wrote the full list of the player's progress.

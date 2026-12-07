@@ -512,6 +512,7 @@ func entryErrorText(entry string, pe *planEntryError) string {
 		none     *noSuchModuleError
 		notFit   *notFittedError
 		several  *severalFittedError
+		kinds    *severalKindsError
 		notTable *fittedNotInTableError
 		unknown  *unknownNameError
 		onFoot   *onFootEngineerError
@@ -537,6 +538,9 @@ func entryErrorText(entry string, pe *planEntryError) string {
 	case errors.As(pe, &several):
 		return fmt.Sprintf("%s: %q finds more than one fitted module, in the slots %s. Call again with one of those slots in fitted_module.",
 			entry, several.Word, strings.Join(several.Slots, ", "))
+	case errors.As(pe, &kinds):
+		return fmt.Sprintf("%s: %q names more than one kind of module: %s. module_kind takes one kind. Call again with one of them in module_kind.",
+			entry, kinds.Word, quoteAll(kinds.Kinds))
 	case errors.As(pe, &notTable):
 		return fmt.Sprintf("%s: the module in the slot %s has a code the server's tables do not know, so its kind, and the blueprints it takes, are not known. "+
 			"Give its kind in module_kind instead, to plan from nothing.", entry, notTable.Slot)

@@ -102,9 +102,11 @@ type moduleFinding struct {
 //
 //   - the modules whose name in the module table is the one gamedata's
 //     loose lookup finds for the word;
-//   - the modules of the module group gamedata's loose lookup finds for the
-//     word, so that "frame shift drive" finds a drive whatever the table
-//     calls its model, and "pulse laser" every pulse laser.
+//   - the modules of every module group the word names, as
+//     gamedata.FindModuleGroups reads it, so that "frame shift drive" finds
+//     a drive whatever the table calls its model, "pulse laser" every pulse
+//     laser, and "limpet controller", which no group is named, every limpet
+//     controller of whatever kind.
 //
 // It is the one reading of a word as a module: the fitted modules of
 // ship_loadout and engineering_plan, and the stored modules, are found by
@@ -125,13 +127,13 @@ func findModules(word string, n int, module func(i int) (gamedata.Module, bool))
 			return moduleFinding{by: byName, found: found, named: true}
 		}
 	}
-	group, groupOK, groupSuggestions := gamedata.FindModuleGroup(word)
-	if groupOK {
-		if found := where(func(m gamedata.Module) bool { return m.Group == group }); len(found) > 0 {
+	groups, groupSuggestions := gamedata.FindModuleGroups(word)
+	if len(groups) > 0 {
+		if found := where(func(m gamedata.Module) bool { return slices.Contains(groups, m.Group) }); len(found) > 0 {
 			return moduleFinding{by: byKind, found: found, named: true}
 		}
 	}
-	if nameOK || groupOK {
+	if nameOK || len(groups) > 0 {
 		return moduleFinding{named: true}
 	}
 	var suggestions []string
@@ -141,6 +143,38 @@ func findModules(word string, n int, module func(i int) (gamedata.Module, bool))
 		}
 	}
 	return moduleFinding{suggestions: suggestions}
+}
+
+// severalKindsError is a word that names more than one kind of module where
+// one kind is needed: offers of engineers and module_kind of an
+// engineering_plan entry. Kinds are the English names of every kind it
+// names, in the groups' order.
+type severalKindsError struct {
+	Word  string
+	Kinds []string
+}
+
+func (e *severalKindsError) Error() string {
+	return fmt.Sprintf("%q names the kinds of module %s", e.Word, strings.Join(e.Kinds, ", "))
+}
+
+// oneKind finds the one kind of module a word names, for an argument that
+// needs one kind, through the reading findModules uses. A word that names
+// several kinds is a *severalKindsError; one that names none gives ok false
+// and the closest names.
+func oneKind(word string) (g gamedata.ModuleGroup, ok bool, suggestions []string, err error) {
+	groups, suggestions := gamedata.FindModuleGroups(word)
+	switch len(groups) {
+	case 0:
+		return "", false, suggestions, nil
+	case 1:
+		return groups[0], true, nil, nil
+	}
+	kinds := make([]string, len(groups))
+	for i, g := range groups {
+		kinds[i] = g.Name()
+	}
+	return "", false, nil, &severalKindsError{Word: word, Kinds: kinds}
 }
 
 // findAllFitted finds the modules of fitted that any of words means, each

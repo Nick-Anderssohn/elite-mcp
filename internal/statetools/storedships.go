@@ -21,7 +21,8 @@ const storedShipsDescription = "Lists the ships the player has in storage in Eli
 	"and what a transfer of it costs and how long it takes. " +
 	"It also gives, in flying, the ship the player flies, which is never in the list. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
-	"The answer holds the ships' names and idents, which the player chose, so they leave the PC with the answer. " +
+	"The answer holds the ships' names and idents, and these leave the PC with the answer. " +
+	"A ship the player has not named has no name in the answer. " +
 	"The game writes its list of stored ships only when the player opens a shipyard, " +
 	"so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: " +
 	"list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. " +
@@ -56,8 +57,8 @@ type storedShipsOutput struct {
 type storedShipOutput struct {
 	Type     string  `json:"type" jsonschema:"The ship's type, by the name the journal gives it, or by its code when the journal gives none."`
 	TypeCode string  `json:"type_code,omitempty" jsonschema:"The game's code of the ship's type."`
-	Name     *string `json:"name,omitempty" jsonschema:"The name the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none."`
-	Ident    *string `json:"ident,omitempty" jsonschema:"The ident the player gave the ship, as the journal last gave it for the ship's id. Absent when the journal has given none."`
+	Name     *string `json:"name,omitempty" jsonschema:"The ship's name, as the journal last gave it for the ship's id. Absent when the player has not named the ship, and when the journal has given no name for it; a row lists nothing in not_known."`
+	Ident    *string `json:"ident,omitempty" jsonschema:"The ship's ident, as the journal last gave it for the ship's id: the player's own, or the one the game gave the ship. Absent when the journal has given none."`
 	ID       uint64  `json:"id" jsonschema:"The game's id of the ship among the player's ships."`
 	storedPlaceOutput
 	ValueCr *int64 `json:"value_cr,omitempty" jsonschema:"The ship's value in credits, as the game's list gave it. Absent for a ship stored since the list."`
@@ -129,11 +130,14 @@ func storedShipsOut(v commander.StoredShipsView, in storedShipsInput) storedShip
 	return out
 }
 
-// storedShipOut maps one stored ship to its row.
+// storedShipOut maps one stored ship to its row. A row lists nothing in
+// not_known: its name is left out alike when the ship has none and when the
+// journals have given none.
 func storedShipOut(sh commander.StoredShip) storedShipOutput {
+	name, _ := shipNameOut(sh.Name)
 	row := storedShipOutput{
 		Type: sh.TypeName, TypeCode: sh.TypeCode, ID: uint64(sh.ID),
-		Name: optPtr(sh.Name), Ident: optPtr(sh.Ident),
+		Name: name, Ident: shipIdentOut(sh.Ident),
 		storedPlaceOutput: storedPlaceOut(sh.Place, sh.TransferCost, sh.TransferTime),
 		ValueCr:           optPtr(sh.Value), Hot: optPtr(sh.Hot),
 	}

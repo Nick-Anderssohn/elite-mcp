@@ -27,7 +27,8 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"the engineer, the blueprint, the grade and how far through it the module is, and the experimental effect; " +
 	"the ship's jump range, masses and capacities; and the power its modules draw against what its power plant gives. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
-	"The answer holds the ship's name and ident, which the player chose, so they leave the PC with the answer. " +
+	"The answer holds the ship's name and ident, and these leave the PC with the answer. " +
+	"A ship the player has not named has no name in the answer. " +
 	"The game writes no loadout after an engineering roll, and none while the outfitting screen stays open, " +
 	"so the server keeps the loadout itself: the game's last loadout, with every roll, purchase, sale, swap, store and retrieval since applied. " +
 	"What such a change does not say is listed in not_known, never guessed. " +

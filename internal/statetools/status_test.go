@@ -134,26 +134,22 @@ func TestCommanderStatusBuildsOutput(t *testing.T) {
 	})
 
 	t.Run("ship_names_not_given", func(t *testing.T) {
-		// After a switch, a ship whose name and ident the journal has not
-		// given: they are left out and listed. A name the journal gave as
-		// empty is shown empty, and is not listed.
+		// After a switch, a ship whose name, ident and id the journal has not
+		// given: they are left out and listed. A ship with no name is
+		// TestShipWithNoName's.
 		v := knownView()
 		v.Ship.Name = commander.Opt[string]{}
-		v.Ship.Ident = commander.Some("")
+		v.Ship.Ident = commander.Opt[string]{}
 		v.Ship.ID = commander.Opt[commander.ShipID]{}
 		_, got := answerOf(t, v)
 		ship, _ := got["ship"].(map[string]any)
-		if _, ok := ship["name"]; ok {
-			t.Errorf("ship has a name the journal did not give: %v", ship)
+		for _, k := range []string{"name", "ident", "id"} {
+			if _, ok := ship[k]; ok {
+				t.Errorf("ship has a %s the journal did not give: %v", k, ship)
+			}
 		}
-		if _, ok := ship["id"]; ok {
-			t.Errorf("ship has an id the journal did not give: %v", ship)
-		}
-		if ident, ok := ship["ident"]; !ok || ident != "" {
-			t.Errorf("ship's ident = %v (present %t), want an empty ident present", ident, ok)
-		}
-		if parts := notKnownParts(t, got); !slices.Equal(parts, []string{"ship.name", "ship.id"}) {
-			t.Errorf("not_known parts = %v, want [ship.name ship.id]", parts)
+		if parts := notKnownParts(t, got); !slices.Equal(parts, []string{"ship.name", "ship.ident", "ship.id"}) {
+			t.Errorf("not_known parts = %v, want [ship.name ship.ident ship.id]", parts)
 		}
 	})
 
@@ -539,13 +535,15 @@ func descriptionRules(t *testing.T, fake *fakeTracker, tool, opening string, wan
 	}
 }
 
-// TestDescriptionNamesWhatLeavesThePC checks that a tool returning a name
-// the player chose says so in its description.
+// TestDescriptionNamesWhatLeavesThePC checks that a tool returning the
+// commander's name or a ship's name and ident says in its description that
+// they leave the PC. The ident the game gives is made from the commander's
+// name, so it is named too, though the player may not have chosen it.
 func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 	t.Run("commander_status", func(t *testing.T) {
 		cs, _ := connect(t, &fakeTracker{view: knownView()})
 		d := strings.ToLower(listedStatusTool(t, cs).Description)
-		for _, want := range []string{"the commander's name", "the ship's name and ident", "which the player chose", "leave the pc"} {
+		for _, want := range []string{"the commander's name", "the ship's name and ident", "leave the pc"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("description does not say %q", want)
 			}
@@ -554,7 +552,7 @@ func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 	t.Run("ship_loadout", func(t *testing.T) {
 		cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
 		d := strings.ToLower(listedTool(t, cs, shipLoadout).Description)
-		for _, want := range []string{"the ship's name and ident", "which the player chose", "leave the pc"} {
+		for _, want := range []string{"the ship's name and ident", "leave the pc"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("description does not say %q", want)
 			}

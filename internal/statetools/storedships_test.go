@@ -369,7 +369,7 @@ func storedShipsDescriptionRules(t *testing.T) {
 func storedShipsNamesWhatLeavesThePC(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{ships: storedShipsView()})
 	d := strings.ToLower(listedTool(t, cs, storedShips).Description)
-	for _, want := range []string{"the ships' names and idents", "which the player chose", "leave the pc"} {
+	for _, want := range []string{"the ships' names and idents", "leave the pc"} {
 		if !strings.Contains(d, want) {
 			t.Errorf("description does not say %q", want)
 		}

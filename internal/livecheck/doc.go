@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -48,6 +48,19 @@
 // after that, and with no usable power file, it passes and its line says so.
 // Its judge is a pure function of the two views, which TestLivePowerLogic
 // hands views built by hand.
+// TestLiveStations is the station comparison. It asks one Tracker over the
+// folder for the stored modules and another for the stored ships, replays
+// every journal file the walk's cap admits through one commander.State, and
+// asks that State for the same two lists at the same clock time: each pair
+// must be equal, the same stored things with the same place, station name,
+// arrival and engineering, and for a ship the same name and ident, since the
+// two stored questions read every journal file inside the look-back. It
+// judges only a taking of one reading, in which the two views and the State
+// read the same newest journal line, taken again at most three times; with
+// no list held it passes, and its line, which starts "live stations:", says
+// so. Its line holds counts only, and a difference names a list, a position
+// and a field. Its judge is a pure function of the four lists, which
+// TestLiveStationsLogic hands lists built by hand.
 // TestReplayStoredModules is the stored-module replay: each list of stored
 // modules the game wrote is compared as a whole with the modules the State
 // held for that commander just before it, with transit judged at the list's
@@ -70,7 +83,7 @@
 // a full grade, on a slot whose engineering was not known, or with an
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
-// TestLiveStoredShips, TestLivePower, TestReplayMaterials, TestReplayStoredModules and the
+// TestLiveStoredShips, TestLivePower, TestLiveStations, TestReplayMaterials, TestReplayStoredModules and the
 // recipe and roll replays. Each of these is a function over a journal folder,
 // which the flagged test hands the real folder, and which a test named for
 // it with Logic at the end hands folders built by hand, one matching and one

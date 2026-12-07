@@ -101,14 +101,19 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 		}
 	})
 
-	t.Run("by_name", func(t *testing.T) {
+	t.Run("by_kinds_own_name", func(t *testing.T) {
+		// A kind's own name keeps every module of the kind: the four plain
+		// drives and the one with supercruise overcharge.
 		_, got := answerTo(t, &fakeTracker{modules: storeroom()}, storedModules, map[string]any{"module": "frame shift drive"})
-		want := []any{"int_hyperdrive_size5_class5", "int_hyperdrive_size5_class5", "int_hyperdrive_size4_class5", "int_hyperdrive_size5_class2"}
-		if codes := codesOf(t, got); !reflect.DeepEqual(codes, want) {
-			t.Errorf("modules = %v, want the drives named Frame Shift Drive, %v", codes, want)
+		want := []any{
+			"int_hyperdrive_size5_class5", "int_hyperdrive_size5_class5", "int_hyperdrive_size4_class5", "int_hyperdrive_size5_class2",
+			"int_hyperdrive_overcharge_size5_class5",
 		}
-		if got["total"] != 4.0 || got["stored_total"] != 8.0 {
-			t.Errorf("total %v, stored_total %v; want 4 and 8", got["total"], got["stored_total"])
+		if codes := codesOf(t, got); !reflect.DeepEqual(codes, want) {
+			t.Errorf("modules = %v, want every frame shift drive, %v", codes, want)
+		}
+		if got["total"] != 5.0 || got["stored_total"] != 8.0 {
+			t.Errorf("total %v, stored_total %v; want 5 and 8", got["total"], got["stored_total"])
 		}
 
 		// A module the tables know, and none of which is stored, is a filter
@@ -156,11 +161,13 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 	t.Run("filters_together", func(t *testing.T) {
 		_, got := answerTo(t, &fakeTracker{modules: storeroom()}, storedModules, map[string]any{"module": "frame shift drive", "class": 5, "rating": "A"})
 		rows := rowsOf(t, got, "modules")
-		if !reflect.DeepEqual(fieldsOf(rows, "system"), []any{"Sol", "Alpha Centauri"}) {
-			t.Errorf("modules are in %v, want the two 5A drives, in Sol and Alpha Centauri", fieldsOf(rows, "system"))
+		// The two plain 5A drives and the 5A drive with supercruise
+		// overcharge.
+		if !reflect.DeepEqual(fieldsOf(rows, "system"), []any{"Sol", "Alpha Centauri", "Alpha Centauri"}) {
+			t.Errorf("modules are in %v, want the three 5A drives, in Sol and Alpha Centauri", fieldsOf(rows, "system"))
 		}
-		if got["total"] != 2.0 || got["stored_total"] != 8.0 {
-			t.Errorf("total %v, stored_total %v; want 2 and 8", got["total"], got["stored_total"])
+		if got["total"] != 3.0 || got["stored_total"] != 8.0 {
+			t.Errorf("total %v, stored_total %v; want 3 and 8", got["total"], got["stored_total"])
 		}
 	})
 

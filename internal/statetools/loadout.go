@@ -48,8 +48,9 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"Opening the panel aboard the ship makes the game write a new one if a figure changed. " +
 	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
 	"Every module is listed by default, without its modified values. " +
-	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, " +
-	"to list only those, with their modified values; a word several kinds share, such as limpet controller, finds the modules of all of them. " +
+	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, kind or full name, to list only those, with their modified values: " +
+	"a kind's name, such as frame shift drive, finds every module of that kind, whatever its model, a plain drive and one with supercruise overcharge alike; " +
+	"a full name, such as Bi-Weave Shield Generator, that model alone; a word several kinds share, such as limpet controller, the modules of all of them. " +
 	"engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. " +
 	envelopeSentences + "\n" +
 	`Example: {"modules": ["frame shift drive"]}`
@@ -67,7 +68,7 @@ var engineeringFilters = []string{engineeringAny, engineeringEngineered, enginee
 
 // shipLoadoutInput is the tool's arguments.
 type shipLoadoutInput struct {
-	Modules     []string `json:"modules,omitempty" jsonschema:"Modules to list in full, with their modified values, each by its slot (FrameShiftDrive), its name (Frame Shift Drive) or its kind (pulse laser), matched loosely. A kind finds every module of it, and a word several kinds share (limpet controller) the modules of all of them. Left out, every module is listed without modified values."`
+	Modules     []string `json:"modules,omitempty" jsonschema:"Modules to list in full, with their modified values, each by its slot (FrameShiftDrive), its kind (frame shift drive) or its full name (Bi-Weave Shield Generator), matched loosely. A kind's name finds every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name finds that model alone. A word several kinds share (limpet controller) finds the modules of all of them. Left out, every module is listed without modified values."`
 	Engineering string   `json:"engineering,omitempty" jsonschema:"Which modules to list: any; engineered, only those with a blueprint; or not_engineered, only those known to have none."`
 }
 

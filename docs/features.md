@@ -191,9 +191,9 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - The commander's name.
   - The system the player is in, and when the journal last said so; the body, and the station when the player is docked at it or on foot in it, with the station's type.
   - Whether the ship is docked or landed and whether the player is on foot, from the journal's events.
-  - The ship: its type, by the display name the journal gives, and the game's code for it; the name and ident the player gave it; the game's id for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
+  - The ship: its type, by the display name the journal gives, and the game's code for it; its name, when the player has named it; its ident, the player's own or the one the game gave the ship; the game's id for it. A ship the player has not named has no name in the answer, and nothing is listed as not known for it. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter.
   - Credits, with when the game wrote them and where from: the balance written at the last login, or a newer one the running game wrote.
-  - The legal state, such as Clean or Wanted, while the game is running.
+  - The legal state, while the game is running: the game's own word, passed on unchanged. The game's documentation lists nine words, `Clean`, `IllegalCargo`, `Speeding`, `Wanted`, `Hostile`, `PassengerWanted`, `Warrant`, `Allied` and `Thargoid`, and says what none of them means, so the server explains none. The game writes one word at a time, so a passing one such as `Speeding` takes the place of the word before it. What has been seen, not a rule: the game has written `Allied` while the player was in systems their own Powerplay power controls, and `Hostile` while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. A word the list lacks is still passed on, with a warning; an empty word is listed as not known.
   - What every state answer carries: the time of the newest journal line read and how old it is; whether the game is closed, starting or open; whether a login is still arriving; each part that is not known, with why and, where there is one, what makes the game write it; warnings, of which one that says a part may be out of date ends with what the player can do in the game to refresh it, in the same words as for that part when it is not known; and where the data comes from.
 - **Limits:**
   - The answer is as fresh as the journal. The game writes some things only at login, so credits are as of the last login unless the game is running.
@@ -212,7 +212,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
   - Which modules to list: any, only the engineered ones, or only those not engineered.
 - **Each answer gives:**
-  - The ship: its type, the game's code for it, the name and ident the player gave it, and the game's id for it.
+  - The ship: its type, the game's code for it, its name when the player has named it, its ident, the player's own or the one the game gave the ship, and the game's id for it. A ship the player has not named has no name in the answer.
   - When the game last wrote the ship's loadout and, when a module changed after that, when.
   - The game's own figures from that loadout: the MAX jump range (no cargo, and fuel for one jump only), the unladen mass, the cargo capacity and the two fuel tanks.
   - Power: what the power plant gives, from its engineering or from the stock figure for its code; what the modules draw, from the game's `ModulesInfo.json`, with and without the weapon hardpoints; when the game wrote that, and whether a module or the ship changed since. The game writes that file only when the modules panel is opened and a figure has changed, so at the start of a session it is often from an earlier one: the server reads the journals back to the time the file was written to tell whether anything changed since. When the journals on the PC do not reach back that far, the draw is called possibly out of date, because a change cannot be ruled out. The SRV and a fighter have a modules panel too, and the game writes the same file from it; a file that does not list the ship's own power plant was written in another vessel, so it is not used, and the answer says why the draw is left out and how to get it.
@@ -270,12 +270,12 @@ It reads the game's journal files and its `Cargo.json` on this PC, and changes n
   - When the cargo was written, and whether it is the game's `Cargo.json` or the last journal line that listed the hold.
   - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; and whether it is for a mission. At most 100 kinds; the answer counts the kinds and tons left out.
   - The tons in the hold, the hold's capacity from the ship's last loadout, with when the game wrote it, and the room left.
-  - The stolen units in all, and the player's legal state.
+  - The stolen units in all, and the player's legal state, the game's own word, passed on unchanged, as in `commander_status`.
   - What every state answer carries.
 - **Limits:**
   - It is the ship's hold, never the SRV's. When the game's file lists the SRV's hold, the ship's cargo is the last journal line that listed it, with a warning.
   - The capacity is as old as the ship's last loadout.
-  - The legal state is known only while the game runs.
+  - The legal state is known only while the game runs. The server explains none of its words, and says only what has been seen of `Allied` and `Hostile`, as `commander_status` does.
   - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
 
 ### `engineers` (built)
@@ -415,21 +415,22 @@ It estimates the player's unclaimed vouchers from the game's journal files on th
 
 **Answers:** "Where are my ships stored?"
 
-It reads the player's stored ships from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the ships' names and idents, which the player chose.
+It reads the player's stored ships from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the ships' names and idents: a name the player gave, and an ident that is the player's own or the one the game gave the ship, which the game makes from the commander's name.
 
 - **Inputs:** `limit`, the most ships on one page, 1 to 50, 50 by default; `page`, from 0.
 - **Each answer gives:**
   - When the game last wrote the list of stored ships, at a shipyard, and how many later lines are applied to it.
   - Where the list was written, `transfers_quoted_to`: every transfer cost and time in the answer is for a transfer to that station, not to where the player is now.
-  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id.
-  - One row for each stored ship, those at a station first, by system, station and type, then those in transit: its type, with the game's code; its name and ident, as the journal last gave them for its id; its id; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; its value, and whether it is wanted, from the list.
+  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id. A ship the player has not named has no name in the answer, here and in the rows.
+  - One row for each stored ship, those at a station first, by system, station and type, then those in transit: its type, with the game's code; its name and ident, as the journal last gave them for its id, the name left out when the ship has none or no journal gave one; its id; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; its value, and whether it is wanted, from the list.
   - How many ships are stored, the page and the next page.
   - What every state answer carries.
-- **How it keeps the ships:** the game writes the list only when the player opens a shipyard, so the server finds the last list in whichever file holds it, up to the look-back of 180 days, and applies every later line: a swap stores the ship flown before, or removes it when the line says it was sold, and takes the ship named out of storage; a purchase does the same with the ship flown before; a sale, on rebuy too, removes the ship; a transfer puts the ship in transit to the station the player is docked at, until the clock has passed its arrival; a ship redeemed goes into storage at that station. A ship the list names as in transit keeps the arrival the server held for it. Each list the game writes later is checked against the ships the server held, over the owner's real journals.
+- **How it keeps the ships:** the game writes the list only when the player opens a shipyard. For the answer the server reads every journal file inside the look-back of 180 days, takes the last list, and applies every later line: a swap stores the ship flown before, or removes it when the line says it was sold, and takes the ship named out of storage; a purchase does the same with the ship flown before; a sale, on rebuy too, removes the ship; a transfer puts the ship in transit to the station the player is docked at, until the clock has passed its arrival; a ship redeemed goes into storage at that station. A ship the list names as in transit keeps the arrival the server held for it. Reading every file, not only back to the list, matters because much of the answer comes from lines older than the list: the name of a station, which a list gives only as a market id; the destination and arrival of a ship in transit, from the line that sent for it; and a stored ship's name and ident, from the lines of when it was last flown. So a station has its name whenever a file inside the look-back names it, and the answer does not depend on what was asked before. Each list the game writes later is checked against the ships the server held, and each answer against a full read of the look-back, over the owner's real journals.
 - **Limits:**
   - The list is as old as the player's last visit to a shipyard. When none is in the journals of the last 180 days, the answer says so, and that opening a shipyard writes one.
   - A ship stored since the list, or in transit, has no transfer cost or time; one stored since the list has no value either.
-  - A station is named only when a journal line has named its market; otherwise only its system is given, with a warning. No table of stations is bundled.
+  - A station none of the journal files inside the look-back names is shown by its system alone, with a warning. No table of stations is bundled, and no outside source is asked.
+  - The first stored question of a session reads every journal file inside the look-back, which takes a moment more than the other questions.
   - A stored ship's loadout is not shown, nor whether it was bought pre-built. The fleet carrier is left out.
 
 ### `stored_modules` (built)
@@ -444,9 +445,9 @@ It reads the player's stored modules from the game's journal files on this PC, a
   - One row for each module the filters keep, those at a station first, by system, station and name, then those in transit: its English name, class, rating and mount, with the game's code; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; whether it is hot; its blueprint, by the journal's name and the table's English name, grade, progress through the grade and experimental effect; and whether its engineering is not known.
   - How many modules are stored, whatever the filters; how many the filters keep; the page and the next page.
   - What every state answer carries.
-- **How it keeps the modules:** as `stored_ships` keeps the ships, from the last list, written only in outfitting: a store adds the module at the station, with the engineering of the slot it came from; a purchase that names a stored module stores the module that was in the slot; a purchase into storage adds one with no engineering; a retrieval removes the module of that code at the station whose blueprint, grade and progress match the line, and stores the one it replaces, unless that came with a redeemed ship; a remote sale removes the module; a fetch puts it in transit to the station the player is docked at. Each list the game writes later is checked against the modules the server held, over the owner's real journals.
+- **How it keeps the modules:** as `stored_ships` keeps the ships, reading every journal file inside the look-back, from the last list, written only in outfitting: a store adds the module at the station, with the engineering of the slot it came from; a purchase that names a stored module stores the module that was in the slot; a purchase into storage adds one with no engineering; a retrieval removes the module of that code at the station whose blueprint, grade and progress match the line, and stores the one it replaces, unless that came with a redeemed ship; a remote sale removes the module; a fetch puts it in transit to the station the player is docked at. Besides a station's name and the destination of a module in transit, a line older than the list can say that a ship was redeemed, which decides whether a module a retrieval swaps out of it is stored; reading every file finds it, so the answer does not depend on what was asked before. Each list the game writes later is checked against the modules the server held, and each answer against a full read of the look-back, over the owner's real journals.
 - **Limits:**
-  - The list is as old as the player's last visit to outfitting, and is found as `stored_ships`' is.
+  - The list is as old as the player's last visit to outfitting, and is found as `stored_ships`' is, in the journal files of the look-back.
   - The modified values of a stored module are not shown: the list does not hold them.
   - The list states no experimental effect, so an engineered module from the list has its effect listed as not known.
   - A module stored out of a slot whose engineering the server did not know, such as one bought since the last loadout, has its engineering not known until the next list, with a warning.

@@ -355,8 +355,13 @@ type ShipIdentity struct {
 	// or the code as the journal wrote it when it gave none.
 	TypeName string
 	ID       Opt[ShipID]
-	Name     Opt[string] // the name the player gave the ship
-	Ident    Opt[string] // the ident the player gave the ship
+	// Name is the ship's name: given and empty when the ship has none, which
+	// the player has not named; not given when the journals read have not
+	// said. Never only spaces.
+	Name Opt[string]
+	// Ident is the ship's ident: the player's own, or the one the game gave
+	// the ship. Never given and empty.
+	Ident Opt[string]
 }
 
 // Credits is the commander's credit balance.

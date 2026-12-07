@@ -33,7 +33,7 @@ type ListedShip struct {
 	ShipID   ShipID      // ShipID
 	TypeCode string      // ShipType: the game's code of the ship's type
 	TypeName Opt[string] // ShipType_Localised: the type's display name, left out when it equals the code
-	Name     Opt[string] // Name: the name the player gave the ship
+	Name     Opt[string] // Name: the ship's name; empty when the player has not named it, or left out for such a ship here
 	Value    Opt[int64]  // Value: the ship's value, in credits
 	Hot      Opt[bool]   // Hot: the ship is wanted
 	// The keys of a remote ship only.

@@ -23,9 +23,24 @@ const commanderStatusDescription = "Reports where the player is in Elite Dangero
 	"A ship the player has not named has no name in the answer. " +
 	"game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. " +
 	"Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. " +
-	"The legal state is known only while the game runs. " +
+	legalStateSentences +
 	envelopeSentences + "\n" +
 	`Example: {}`
+
+// legalStateSentences is what the descriptions of commander_status and
+// ship_cargo say of legal_state. It is written once, here. It names every
+// word of commander.AllLegalStateWords, gives none of them a meaning, and
+// words what has been seen of Allied and Hostile as seen, not as a rule. The
+// schema text of legal_state, the same in both tools, is typed in each struct
+// tag, since a tag is a fixed string; a test holds both tags and this value to
+// the list.
+const legalStateSentences = "legal_state is the game's own word for the player's legal state, passed on unchanged. " +
+	"The game's documentation lists the words Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid, " +
+	"and does not say what they mean; the server explains none of them. " +
+	"The game writes one word at a time, so a passing one such as Speeding takes the place of the word before it. " +
+	"What has been seen, not a rule: the game has written Allied while the player was in systems their own Powerplay power controls, " +
+	"and Hostile while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. " +
+	"The legal state is known only while the game runs. "
 
 // commanderStatusInput is the tool's arguments: none.
 type commanderStatusInput struct{}
@@ -46,7 +61,7 @@ type commanderStatusOutput struct {
 	Credits       *int64      `json:"credits,omitempty" jsonschema:"The credit balance."`
 	CreditsAsOf   string      `json:"credits_as_of,omitempty" jsonschema:"When the game wrote the balance, in UTC, RFC 3339. It writes it at each login, and while it runs, a newer one in its Status.json file."`
 	CreditsSource string      `json:"credits_source,omitempty" jsonschema:"Where the balance comes from: login, the balance the game wrote at the last login; or status_file, the newer one the running game wrote."`
-	LegalState    string      `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game names it, such as Clean or Wanted."`
+	LegalState    string      `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The game's documentation lists Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid."`
 	envelope
 }
 

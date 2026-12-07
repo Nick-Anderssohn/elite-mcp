@@ -403,7 +403,9 @@ func TestDescriptionRules(t *testing.T) {
 			"open can also be a game that crashed",                        // the game's state
 			"credits are as of the last login unless the game is running", // the credits' age
 			"says how old it is", "not_known",                             // the answer's age, and what it could not find
+			"legal_state is the game's own word", "the legal state is known only while the game runs", // the legal state
 		)
+		noLegalStateExample(t, &fakeTracker{view: knownView()}, commanderStatus)
 	})
 	t.Run("ship_loadout", func(t *testing.T) {
 		descriptionRules(t, &fakeTracker{loadout: loadoutView()}, shipLoadout,
@@ -452,7 +454,9 @@ func TestDescriptionRules(t *testing.T) {
 			"the legal state is known only while the game runs",              // when the legal state is known
 			fmt.Sprintf("at most %d kinds of goods", commander.MaxCargoRows), // the limit, from commander
 			"says how old it is",
+			"legal_state is the game's own word",
 		)
+		noLegalStateExample(t, &fakeTracker{cargo: cargoView()}, shipCargo)
 	})
 	t.Run("engineers", func(t *testing.T) {
 		descriptionRules(t, &fakeTracker{engineers: engineersView()}, engineers,
@@ -491,6 +495,24 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
 	t.Run("stored_ships", storedShipsDescriptionRules)
 	t.Run("stored_modules", storedModulesDescriptionRules)
+}
+
+// noLegalStateExample checks that neither the description nor the output
+// schema of tool says "such as Clean or Wanted": the texts name every word
+// of the list instead, and explain none.
+func noLegalStateExample(t *testing.T, fake *fakeTracker, tool string) {
+	t.Helper()
+	cs, _ := connect(t, fake)
+	listed := listedTool(t, cs, tool)
+	schema, err := json.Marshal(listed.OutputSchema)
+	if err != nil {
+		t.Fatalf("marshal the output schema: %v", err)
+	}
+	for what, text := range map[string]string{"description": listed.Description, "output schema": string(schema)} {
+		if strings.Contains(strings.ToLower(text), "such as clean or wanted") {
+			t.Errorf("the %s says \"such as Clean or Wanted\"", what)
+		}
+	}
 }
 
 // descriptionRules checks a state tool's description: under 4000

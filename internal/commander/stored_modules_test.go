@@ -773,8 +773,10 @@ func walkStoredModulesInAnOlderFile(t *testing.T) {
 	if got := codesOf(m.Modules); !slices.Equal(got, []string{scoopCode, shieldCode}) || m.ChangesSinceList != 1 {
 		t.Errorf("stored %v with %d changes, want the list's and the purchase since, after 1", got, m.ChangesSinceList)
 	}
-	if v.Counts.FilesWalked != 3 || src.olderCalls != 2 {
-		t.Errorf("%d files walked after %d Older calls, want 3 and 2", v.Counts.FilesWalked, src.olderCalls)
+	// The walk reads every file inside the look-back, so it asks for one more
+	// after the oldest and is told there is none.
+	if v.Counts.FilesWalked != 3 || src.olderCalls != 3 {
+		t.Errorf("%d files walked after %d Older calls, want 3 and 3", v.Counts.FilesWalked, src.olderCalls)
 	}
 }
 

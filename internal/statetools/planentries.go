@@ -79,7 +79,7 @@ type planEntryInput struct {
 	// name or its kind.
 	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its name or its kind (frame shift drive), matched loosely. The plan then starts from the engineering it has. Give this or module_kind, not both."`
 	// ModuleKind is a kind of module, for one that is not fitted.
-	ModuleKind string `json:"module_kind,omitempty" jsonschema:"A kind of module, such as thrusters or shield booster, for one that is not fitted. The plan then starts from nothing. Give this or fitted_module, not both."`
+	ModuleKind string `json:"module_kind,omitempty" jsonschema:"A kind of module, such as thrusters or shield booster, for one that is not fitted. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. The plan then starts from nothing. Give this or fitted_module, not both."`
 	// ExperimentalEffect is the effect to apply, by name; empty for none.
 	ExperimentalEffect string `json:"experimental_effect,omitempty" jsonschema:"The experimental effect to apply, by its name, matched loosely, such as Mass Manager. Left out, none is planned."`
 	// Engineer is the engineer to use, by name; empty to assume one.
@@ -105,7 +105,8 @@ const (
 
 // planEntryError is an error about one typed entry: which entry, which
 // property, and what is wrong, as Err. Err is one of the errors of this file,
-// or a *noSuchModuleError or *notFittedError of findFitted.
+// a *noSuchModuleError or *notFittedError of findFitted, or a
+// *severalKindsError of oneKind.
 type planEntryError struct {
 	// Entry is the entry's place in the plan, from 0.
 	Entry int
@@ -206,8 +207,8 @@ func (e *onFootEngineerError) Error() string {
 //     slot, by the module's name, then by its kind. A word that finds two is
 //     an error with their slots. The entry's module group is the fitted
 //     module's, and its engineering is copied out as the planner takes it. A
-//     kind of module is found with gamedata.FindModuleGroup, and the entry
-//     then starts from nothing.
+//     kind of module is found with oneKind, and the entry then starts from
+//     nothing; a word that names several kinds is a *severalKindsError.
 //   - The blueprint and the effect are looked up within that group, with
 //     gamedata.FindBlueprint and gamedata.FindEffect.
 //   - The engineer is looked up by name with gamedata.FindEngineer. One who
@@ -246,7 +247,10 @@ func resolvePlanEntry(in planEntryInput, loadout commander.Loadout) (engineering
 		e.Group = f.Module.Group
 		e.Fitted = fittedEngineering(f)
 	default:
-		g, ok, suggestions := gamedata.FindModuleGroup(in.ModuleKind)
+		g, ok, suggestions, err := oneKind(in.ModuleKind)
+		if err != nil {
+			return engineering.Entry{}, fieldModuleKind, err
+		}
 		if !ok {
 			return engineering.Entry{}, fieldModuleKind, &unknownNameError{Word: in.ModuleKind, Choices: suggestions}
 		}

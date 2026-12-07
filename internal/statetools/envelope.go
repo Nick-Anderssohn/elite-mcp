@@ -21,15 +21,18 @@ const dataSource = "The game's own journal files on this PC, read when the call 
 // envelopeSentences is what every state tool's description says of the
 // envelope. It is written once, here: each of the thirteen descriptions ends
 // with it, before its example call.
-const envelopeSentences = "Every answer says how old it is, in as_of and age_seconds, " +
-	"and lists in not_known each part it could not find, with why, instead of guessing. " +
+const envelopeSentences = "In every answer, as_of is the time of the newest journal line the server has read, " +
+	"and age_seconds how long ago that was. " +
+	"Every call reads what the game has written since the call before, " +
+	"so an as_of that has not moved between two calls means the game has written nothing in between. " +
+	"Every answer lists in not_known each part it could not find, with why, instead of guessing. " +
 	"A warning that a part may be out of date says what the player can do in the game to refresh it."
 
 // envelope is what every state tool's answer holds beside its own fields.
 // It is built in one place, newEnvelope.
 type envelope struct {
-	AsOf            string     `json:"as_of,omitempty" jsonschema:"The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read."`
-	AgeSeconds      *int64     `json:"age_seconds,omitempty" jsonschema:"How old as_of is, in whole seconds; never below zero. Absent with as_of."`
+	AsOf            string     `json:"as_of,omitempty" jsonschema:"The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read."`
+	AgeSeconds      *int64     `json:"age_seconds,omitempty" jsonschema:"How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of."`
 	GameState       string     `json:"game_state" jsonschema:"The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line."`
 	LoginInProgress bool       `json:"login_in_progress" jsonschema:"True while a login is still arriving; parts of the answer are then from before it."`
 	NotKnown        []notKnown `json:"not_known" jsonschema:"Each part of the answer that is not known and is left out of it, with why. Empty when every part is known."`
@@ -106,6 +109,7 @@ var warningParts = map[commander.WarningKind]part{
 	commander.WarnRoutePlottedElsewhere:     routePart,
 	commander.WarnCargoFileOfTheSRV:         cargoPart,
 	commander.WarnStoredEngineeringNotKnown: storedModulesPart,
+	commander.WarnRankRewardNotCounted:      materialsPart,
 }
 
 // warningText is what the model reads for a warning: why, and for a kind
@@ -184,6 +188,11 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnLegalStateNotListed:
 		// It holds no word: a warning never holds a journal value.
 		return "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
+	case commander.WarnRankRewardNotCounted:
+		// It says no reward was claimed and gives no count: the server can
+		// know neither.
+		return "The player's Powerplay rank changed after the game last listed the materials, " +
+			"and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

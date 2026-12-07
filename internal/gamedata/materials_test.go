@@ -325,6 +325,27 @@ func TestFindMaterial(t *testing.T) {
 			"$tg_shipflightdata;": "tg_shipflightdata",
 		})
 	})
+	// A name with an "s" too many or too few on a word finds its material.
+	t.Run("a_final_s", func(t *testing.T) {
+		find(t, map[string]string{
+			"Arsenics":                   "arsenic",
+			"Military Grade Alloy":       "militarygradealloys",
+			"datamined wakes exception":  "dataminedwake",
+			"Adaptive Encryptor Capture": "adaptiveencryptors",
+		})
+	})
+	// The table names the material the live report was about as the game
+	// displays it, and both spellings find its row.
+	t.Run("the_games_name", func(t *testing.T) {
+		m, ok := MaterialBySymbol("compactemissionsdata")
+		if !ok || m.Name != "Abnormal Compact Emissions Data" {
+			t.Errorf("compactemissionsdata is named %q, want the game's Abnormal Compact Emissions Data", m.Name)
+		}
+		find(t, map[string]string{
+			"Abnormal Compact Emissions Data": "compactemissionsdata",
+			"Abnormal Compact Emission Data":  "compactemissionsdata",
+		})
+	})
 	t.Run("unknown_gets_suggestions", func(t *testing.T) {
 		m, ok, sugg := FindMaterial("Arsenik")
 		if ok || m != (Material{}) || !slices.Contains(sugg, "Arsenic") {

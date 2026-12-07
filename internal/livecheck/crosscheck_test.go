@@ -548,11 +548,11 @@ func crossCheckEngineerOffers(modules []byte, accepted []gamedata.AcceptedDiffer
 const coriolisMercCoin = "Merc Coin"
 
 // coriolisMaterialNames are the materials coriolis-data names its own way,
-// each with the name the materials table gives it: one misspelt, and one
-// with an s too many.
+// each with the name the materials table gives it: one, misspelt. Every
+// other material coriolis-data names is spelt as the table spells it, the
+// game's display name.
 var coriolisMaterialNames = map[string]string{
-	"Adaptive Encyptors Capture":      "Adaptive Encryptors Capture",
-	"Abnormal Compact Emissions Data": "Abnormal Compact Emission Data",
+	"Adaptive Encyptors Capture": "Adaptive Encryptors Capture",
 }
 
 // coriolisBlueprintNames are the two blueprint names of coriolis-data that

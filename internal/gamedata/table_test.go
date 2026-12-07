@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
 // buildsAtStart is how often each table had been built when the tests
@@ -502,5 +504,99 @@ func TestFindLoose(t *testing.T) {
 	got, ok, sugg := findLoose("pulse lazer", entries, name)
 	if ok || got != (entry{}) || !slices.Contains(sugg, "Pulse Laser") {
 		t.Errorf("findLoose(pulse lazer) = %v, %v, %q, want no match and Pulse Laser suggested", got, ok, sugg)
+	}
+}
+
+// TestFindDroppingS checks the second step of the three lookups that may
+// drop a final "s": one name that fits is found, two that fit are both
+// suggested, and with none the first step's suggestions are kept.
+func TestFindDroppingS(t *testing.T) {
+	type entry struct{ id, name string }
+	entries := []entry{{"a", "Pulse Laser"}, {"b", "Beam Laser"}, {"c", "Gold"}, {"d", "Golds"}}
+	name := func(e entry) string { return e.name }
+	first := []string{"from the first step"}
+	if got, ok, sugg := findDroppingS("pulse lasers", entries, name, first); !ok || got.id != "a" || sugg != nil {
+		t.Errorf("findDroppingS(pulse lasers) = %v, %v, %q, want a", got, ok, sugg)
+	}
+	if got, ok, sugg := findDroppingS("gold", entries, name, first); ok || got != (entry{}) || !slices.Equal(sugg, []string{"Gold", "Golds"}) {
+		t.Errorf("findDroppingS(gold) = %v, %v, %q, want no match and both names suggested", got, ok, sugg)
+	}
+	if got, ok, sugg := findDroppingS("pulse lazer", entries, name, first); ok || got != (entry{}) || !slices.Equal(sugg, first) {
+		t.Errorf("findDroppingS(pulse lazer) = %v, %v, %q, want no match and %q", got, ok, sugg, first)
+	}
+}
+
+// TestOnlyThreeLookupsDropAnS checks that the lookups of an engineer, a
+// blueprint and an experimental effect do not find a name with an "s" too
+// many, though each finds the name itself: only the names of materials,
+// modules and kinds of module may differ by a final "s".
+func TestOnlyThreeLookupsDropAnS(t *testing.T) {
+	t.Run("engineer", func(t *testing.T) {
+		if _, ok, _ := FindEngineer("Felicity Farseer"); !ok {
+			t.Fatal("Felicity Farseer is not found")
+		}
+		if e, ok, _ := FindEngineer("Felicity Farseers"); ok {
+			t.Errorf("FindEngineer(Felicity Farseers) found %q", e.Name)
+		}
+	})
+	t.Run("blueprint", func(t *testing.T) {
+		if _, ok, _ := FindBlueprint("frame_shift_drive", "Increased FSD Range"); !ok {
+			t.Fatal("Increased FSD Range is not found")
+		}
+		if b, ok, _ := FindBlueprint("frame_shift_drive", "Increased FSD Ranges"); ok {
+			t.Errorf("FindBlueprint(Increased FSD Ranges) found %q", b.Name)
+		}
+	})
+	// A blueprint typed by some of its words is found by fitsWords, which
+	// drops no "s" either.
+	t.Run("blueprint_by_its_words", func(t *testing.T) {
+		if _, ok, _ := FindBlueprint("frame_shift_drive", "Increased Range"); !ok {
+			t.Fatal("Increased Range is not found")
+		}
+		if b, ok, _ := FindBlueprint("frame_shift_drive", "Increased Ranges"); ok {
+			t.Errorf("FindBlueprint(Increased Ranges) found %q", b.Name)
+		}
+	})
+	t.Run("effect", func(t *testing.T) {
+		if _, ok, _ := FindEffect("frame_shift_drive", "Mass Manager"); !ok {
+			t.Fatal("Mass Manager is not found")
+		}
+		if e, ok, _ := FindEffect("frame_shift_drive", "Mass Managers"); ok {
+			t.Errorf("FindEffect(Mass Managers) found %q", e.Symbol)
+		}
+	})
+}
+
+// TestDroppingAnSKeepsNamesApart checks that no two names of the three
+// tables whose lookups may drop a final "s" are equal once it is dropped,
+// so the step can never pick between two real names: each name, typed as
+// it is, finds itself alone by that step.
+func TestDroppingAnSKeepsNamesApart(t *testing.T) {
+	var materialNames []string
+	for _, m := range AllMaterials() {
+		materialNames = append(materialNames, m.Name)
+	}
+	var groupNames []string
+	for _, g := range ModuleGroups() {
+		groupNames = append(groupNames, g.Name())
+	}
+	for _, tc := range []struct {
+		name  string
+		names []string
+	}{
+		{"materials", materialNames},
+		{"modules", modules.get().names},
+		{"module_groups", groupNames},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if len(tc.names) == 0 {
+				t.Fatal("no names")
+			}
+			for _, n := range tc.names {
+				if got, ok, fits := match.MatchDroppingS(n, tc.names); !ok || got != n {
+					t.Errorf("%q fits %q once a final s is dropped", n, fits)
+				}
+			}
+		})
 	}
 }

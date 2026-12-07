@@ -398,7 +398,7 @@ func storedModulesDescriptionRules(t *testing.T) {
 		"experimental_effect is the effect's name", "engineering_not_known",
 		fmt.Sprintf("class keeps those of one class, %d to %d", gamedata.MinModuleClass, gamedata.MaxModuleClass), // the bounds, from gamedata
 		"stored_total", "total, page and next_page",
-		"says how old it is",
+		"as_of is the time of the newest journal line",
 	)
 }
 

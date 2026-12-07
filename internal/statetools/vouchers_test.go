@@ -272,6 +272,6 @@ func unclaimedVouchersDescriptionRules(t *testing.T) {
 		"higher or lower", "a death clears every voucher", "counts_from_reason", // why it is an estimate
 		"a broker's cut is not taken off", "vouchers of other kinds",
 		fmt.Sprintf("at most %d factions of each kind", commander.MaxVoucherRows), // the limit, from commander
-		"says how old it is",
+		"as_of is the time of the newest journal line",
 	)
 }

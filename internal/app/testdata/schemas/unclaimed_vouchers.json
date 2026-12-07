@@ -1,6 +1,6 @@
 {
   "name": "unclaimed_vouchers",
-  "description": "Estimates how much the player holds in unclaimed bounties and combat bonds in Elite Dangerous, by faction; every figure is an estimate, not the game's own count. The figures are the awards the journal recorded since counts_from, less what the journal shows as redeemed, by faction. The game awards some vouchers without writing a line, and redeems some without naming a faction, so the true figure can be higher or lower; redemptions_naming_no_faction counts the parts of redemptions that named none, which may still be counted here. A death clears every voucher, so the estimate counts from the last death; with no death in the journal files read, from the oldest of them. counts_from_reason says which: last_death, oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest of the last 180 days, older files not being read. A broker's cut is not taken off: a redemption through a broker pays less than the estimate. Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data vouchers, are not counted. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. At most 50 factions of each kind are listed, the largest first; rows_left_out and left_out_cr say what is left out, and the sums count it. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
+  "description": "Estimates how much the player holds in unclaimed bounties and combat bonds in Elite Dangerous, by faction; every figure is an estimate, not the game's own count. The figures are the awards the journal recorded since counts_from, less what the journal shows as redeemed, by faction. The game awards some vouchers without writing a line, and redeems some without naming a faction, so the true figure can be higher or lower; redemptions_naming_no_faction counts the parts of redemptions that named none, which may still be counted here. A death clears every voucher, so the estimate counts from the last death; with no death in the journal files read, from the oldest of them. counts_from_reason says which: last_death, oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest of the last 180 days, older files not being read. A broker's cut is not taken off: a redemption through a broker pays less than the estimate. Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data vouchers, are not counted. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. At most 50 factions of each kind are listed, the largest first; rows_left_out and left_out_cr say what is left out, and the sums count it. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "type": "object"
@@ -9,14 +9,14 @@
     "additionalProperties": false,
     "properties": {
       "age_seconds": {
-        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
         "type": [
           "null",
           "integer"
         ]
       },
       "as_of": {
-        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
         "type": "string"
       },
       "bounties": {

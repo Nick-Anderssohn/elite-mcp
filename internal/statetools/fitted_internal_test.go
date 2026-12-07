@@ -52,6 +52,13 @@ func TestFindFittedModules(t *testing.T) {
 			module("Slot02_Size4", "int_hyperdrive_size4_class5"),
 		}, "FrameShiftDrive", bySlot, []int{0}},
 		{"several_of_one_kind", ship, "pulse laser", byName, []int{2, 3}},
+		// No kind is named "limpet controller": the word names every limpet
+		// controller, and finds the modules of each kind fitted.
+		{"several_kinds", []commander.Fitted{
+			module("Slot01_Size6", "int_dronecontrol_collection_size5_class5"),
+			module("PowerPlant", "int_powerplant_size5_class2"),
+			module("Slot02_Size3", "int_dronecontrol_prospector_size3_class5"),
+		}, "limpet controllers", byKind, []int{0, 2}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -146,6 +153,47 @@ func TestFindModules(t *testing.T) {
 			}
 		})
 	}
+
+	limpets := []string{
+		"int_dronecontrol_collection_size5_class5", "int_hyperdrive_size5_class5",
+		"int_dronecontrol_prospector_size3_class5", "int_multidronecontrol_mining_size3_class3",
+		"int_madeup_size6_class5",
+	}
+	// A word that several kinds share finds the modules of every one of
+	// them, in their order.
+	t.Run("several_kinds", func(t *testing.T) {
+		got := findModules("limpet controller", len(limpets), at(limpets))
+		if got.by != byKind || !slices.Equal(got.found, []int{0, 2, 3}) || !got.named {
+			t.Errorf("findModules(limpet controller) = %+v; want by kind, [0 2 3], named", got)
+		}
+	})
+	// A word whose kinds none of the modules has is named, and finds none.
+	t.Run("several_kinds_none_held", func(t *testing.T) {
+		got := findModules("limpet controller", len(codes), at(codes))
+		if !got.named || len(got.found) != 0 || len(got.suggestions) != 0 {
+			t.Errorf("findModules(limpet controller) = %+v, want named, nothing found, no suggestion", got)
+		}
+	})
+	// A module's name is read before the kinds: "Mining Multi Limpet
+	// Controller" finds that model alone, though its kind holds another
+	// model, and "Pulse Laser" the pulse laser and not the Disruptor.
+	t.Run("a_name_before_the_kinds", func(t *testing.T) {
+		multi := []string{"int_multidronecontrol_mining_size3_class3", "int_multidronecontrol_universal_size7_class5", "int_dronecontrol_collection_size5_class5"}
+		if got := findModules("Mining Multi Limpet Controllers", len(multi), at(multi)); got.by != byName || !slices.Equal(got.found, []int{0}) {
+			t.Errorf("findModules(Mining Multi Limpet Controllers) = %+v; want by name, [0]", got)
+		}
+		lasers := []string{"hpt_pulselaser_disruptor_fixed_medium", "hpt_pulselaser_fixed_medium"}
+		if got := findModules("pulse laser", len(lasers), at(lasers)); got.by != byName || !slices.Equal(got.found, []int{1}) {
+			t.Errorf("findModules(pulse laser) = %+v; want by name, [1]", got)
+		}
+		// Each module is in the tables, so the cases above test the order and
+		// not a module no table holds.
+		for _, c := range slices.Concat(multi, lasers, limpets[:4]) {
+			if _, ok := gamedata.ModuleByCode(c); !ok {
+				t.Errorf("no table holds %s", c)
+			}
+		}
+	})
 
 	t.Run("named_and_none_held", func(t *testing.T) {
 		got := findModules("power plant", len(codes), at(codes))

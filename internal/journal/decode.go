@@ -101,7 +101,20 @@ var decoders = map[string]decoder{
 	"FactionKillBond": decodeBond,
 	"CapShipBond":     decodeBond,
 	"RedeemVoucher":   decodeRedeemVoucher,
+
+	// The Powerplay lines are read by their time alone: the Power a player is
+	// pledged to, their rank and their merits are never decoded. The game
+	// writes the first three only for a pledged commander; the materials of
+	// a rank reward have no line, so a PowerplayRank says one may have been
+	// claimed. The other Powerplay lines have no row.
+	"Powerplay":       timeOnly(powerplaySeen),
+	"PowerplayJoin":   timeOnly(powerplaySeen),
+	"PowerplayMerits": timeOnly(powerplaySeen),
+	"PowerplayRank":   timeOnly(func(s commander.Stamp) commander.Event { return commander.PowerplayRankChanged{Stamp: s} }),
 }
+
+// powerplaySeen is the event of a Powerplay line other than a PowerplayRank.
+func powerplaySeen(s commander.Stamp) commander.Event { return commander.PowerplaySeen{Stamp: s} }
 
 // decodeLine decodes one line through the table. known is false for a line
 // whose event has no decoder; ok is false for a line that could not be

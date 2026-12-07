@@ -13,14 +13,19 @@ import "time"
 // A material is named by the game's own symbol, written as given ("iron",
 // "Iron", "$dataminedwake_name;"); every count is made up.
 
-// Material is one material of a line's list: its symbol, its count and,
-// where the line writes one, its category.
+// Material is one material of a line's list: its symbol, its count, its
+// display name and, where the line writes one, its category.
 type Material struct {
-	Name     string // the material's symbol, written as given
-	Count    int    // written as given
-	Category string // written only by the lines whose items carry one; "" means the line's default
-	Omit     []string
+	Name        string // the material's symbol, written as given
+	Count       int    // written as given
+	DisplayName string // the Name_Localised written, where the line writes one; "" means DefaultMaterialDisplayName
+	Category    string // written only by the lines whose items carry one; "" means the line's default
+	Omit        []string
 }
+
+// DefaultMaterialDisplayName is the display name a material of a list is
+// written with when it is given none. It is no material's name.
+const DefaultMaterialDisplayName = "Made Up Material"
 
 // item returns the material as a list item: its symbol, its display name,
 // which the reader does not read, and its count. With a category it also
@@ -29,7 +34,7 @@ type Material struct {
 func (m Material) item(category string) string {
 	fields := []KeyValue{
 		{"Name", m.Name},
-		{"Name_Localised", "Made Up Material"},
+		{"Name_Localised", or(m.DisplayName, DefaultMaterialDisplayName)},
 	}
 	if category != "" {
 		fields = append(fields,

@@ -402,7 +402,7 @@ func TestDescriptionRules(t *testing.T) {
 			"journal files on this pc", "changes nothing", // what it reads, and that it writes nothing
 			"open can also be a game that crashed",                        // the game's state
 			"credits are as of the last login unless the game is running", // the credits' age
-			"says how old it is", "not_known",                             // the answer's age, and what it could not find
+			"as_of is the time of the newest journal line", "not_known",   // what as_of is, and what it could not find
 			"legal_state is the game's own word", "the legal state is known only while the game runs", // the legal state
 		)
 		noLegalStateExample(t, &fakeTracker{view: knownView()}, commanderStatus)
@@ -417,7 +417,7 @@ func TestDescriptionRules(t *testing.T) {
 			"the server keeps the loadout itself", "listed in not_known, never guessed", // the loadout held
 			"modules_changed_at", "cosmetic slots are not listed",
 			fmt.Sprintf("name up to %d modules", commander.MaxDetailedModules), // the limit, from commander
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("plotted_route", func(t *testing.T) {
@@ -429,7 +429,7 @@ func TestDescriptionRules(t *testing.T) {
 			"star class of a stop is that of its arrival star", // what a star class is
 			"from an earlier session", "plotted_at",            // how old the route can be
 			"plotted from elsewhere", "stops_total, page and next_page",
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("materials", func(t *testing.T) {
@@ -441,7 +441,7 @@ func TestDescriptionRules(t *testing.T) {
 			"cap is the most of that material the player can hold", "room is what is left", // what cap and room are
 			"absent for a material whose grade is in doubt", "unsure",
 			fmt.Sprintf("name up to %d materials", commander.MaxNamedMaterials), // the limit, from commander
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("ship_cargo", func(t *testing.T) {
@@ -453,7 +453,7 @@ func TestDescriptionRules(t *testing.T) {
 			"capacity_t", "as old as that loadout", // how old the capacity is
 			"the legal state is known only while the game runs",              // when the legal state is known
 			fmt.Sprintf("at most %d kinds of goods", commander.MaxCargoRows), // the limit, from commander
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 			"legal_state is the game's own word",
 		)
 		noLegalStateExample(t, &fakeTracker{cargo: cargoView()}, shipCargo)
@@ -466,7 +466,7 @@ func TestDescriptionRules(t *testing.T) {
 			"rank_progress_percent", "one step behind the game", "pinned", "on-foot engineers", // what it cannot know
 			fmt.Sprintf("name up to %d engineers", commander.MaxNamedEngineers), // the limit, from commander
 			"not_met", "narrow the list together",
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("engineering_plan", func(t *testing.T) {
@@ -476,7 +476,7 @@ func TestDescriptionRules(t *testing.T) {
 			fmt.Sprintf("up to %d entries", engineering.MaxPlanEntries), "nothing is stored", // the limit, from engineering
 			"journal files on this pc", "a table bundled with the server", "changes nothing", "calls no outside service", // where each part comes from
 			"5 - rank + grade", "full path", "is assumed", "lowest rank that allows it", "merc coin", "ship modules only",
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("material_trade", func(t *testing.T) {
@@ -487,7 +487,7 @@ func TestDescriptionRules(t *testing.T) {
 			"6 for 1 a grade up", "one kind of material only", "pays with one material alone", // the rates and the trader
 			fmt.Sprintf("at most %d options", engineering.MaxTradeOptions), // the limit, from engineering
 			"in the form engineering_plan takes", "no_trade_reason",
-			"says how old it is",
+			"as_of is the time of the newest journal line",
 		)
 	})
 	t.Run("commander_ranks", commanderRanksDescriptionRules)

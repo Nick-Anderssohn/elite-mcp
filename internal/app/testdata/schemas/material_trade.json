@@ -1,6 +1,6 @@
 {
   "name": "material_trade",
-  "description": "Works out the cheapest trade at a material trader in Elite Dangerous for more units of one material, from the materials the player holds: each material that can pay for it, how many units that pays, how many it gets and how many are left after. It reads the materials the player holds from the game's own journal files on this PC; it changes nothing and calls no outside service. The trader's rates are 6 for 1 a grade up, 1 for 3 a grade down and 6 for 1 between two groups of one kind, multiplied together, so two grades up in another group is 216 for 1, and a trade is made in whole batches of that rate. A trader deals in one kind of material only, raw, manufactured or encoded, so only a material of the same kind can pay, and some materials cannot be traded at all. Each option pays with one material alone, never a mix, and never takes the material wanted over its cap. Options that give the whole count come first, the lowest cost first, where the cost counts every unit paid as the grade 1 units it would take to trade up to it within a group; between two of one cost, the one that pays fewer units comes first, then by name. Options that give only part of the count follow, the one that gives most first. At most 10 options are listed, and options_left_out counts the rest. An engineering plan passed in plan, in the form engineering_plan takes, is left what it needs: no option spends a material below what the plan needs, and kept_for_plan says how many are kept. When there is no option, no_trade_reason says why. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"material\": \"Datamined Wake Exceptions\", \"count\": 10}",
+  "description": "Works out the cheapest trade at a material trader in Elite Dangerous for more units of one material, from the materials the player holds: each material that can pay for it, how many units that pays, how many it gets and how many are left after. It reads the materials the player holds from the game's own journal files on this PC; it changes nothing and calls no outside service. The game has been seen to write no journal line for the materials of a Powerplay rank reward, which the game calls a care package, so the counts the server holds leave them out until the game writes its next full list, at the next login. A warning says so when the player's Powerplay rank changed since the list, because a reward may then have been claimed; a reward claimed in a later session than the one the rank changed in gets no warning. The trader's rates are 6 for 1 a grade up, 1 for 3 a grade down and 6 for 1 between two groups of one kind, multiplied together, so two grades up in another group is 216 for 1, and a trade is made in whole batches of that rate. A trader deals in one kind of material only, raw, manufactured or encoded, so only a material of the same kind can pay, and some materials cannot be traded at all. Each option pays with one material alone, never a mix, and never takes the material wanted over its cap. Options that give the whole count come first, the lowest cost first, where the cost counts every unit paid as the grade 1 units it would take to trade up to it within a group; between two of one cost, the one that pays fewer units comes first, then by name. Options that give only part of the count follow, the one that gives most first. At most 10 options are listed, and options_left_out counts the rest. An engineering plan passed in plan, in the form engineering_plan takes, is left what it needs: no option spends a material below what the plan needs, and kept_for_plan says how many are kept. When there is no option, no_trade_reason says why. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"material\": \"Datamined Wake Exceptions\", \"count\": 10}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -40,7 +40,7 @@
               "type": "string"
             },
             "module_kind": {
-              "description": "A kind of module, such as thrusters or shield booster, for one that is not fitted. The plan then starts from nothing. Give this or fitted_module, not both.",
+              "description": "A kind of module, such as thrusters or shield booster, for one that is not fitted. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. The plan then starts from nothing. Give this or fitted_module, not both.",
               "type": "string"
             },
             "target_grade": {
@@ -73,14 +73,14 @@
     "additionalProperties": false,
     "properties": {
       "age_seconds": {
-        "description": "How old as_of is, in whole seconds; never below zero. Absent with as_of.",
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
         "type": [
           "null",
           "integer"
         ]
       },
       "as_of": {
-        "description": "The time of the newest journal line read, in UTC, RFC 3339. Absent when no line was read.",
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
         "type": "string"
       },
       "changes_since_list": {

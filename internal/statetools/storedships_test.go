@@ -360,7 +360,7 @@ func storedShipsDescriptionRules(t *testing.T) {
 		"transfers_quoted_to", "not to where the player is now", // where a transfer is quoted to
 		"every journal file inside its look-back", "shown by its system alone, with a warning", // which files are read, and a station not named
 		"total, page and next_page",
-		"says how old it is",
+		"as_of is the time of the newest journal line",
 	)
 }
 

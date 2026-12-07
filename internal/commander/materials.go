@@ -30,6 +30,15 @@ import (
 //     from the table, by its symbol, and a material is never dropped for want
 //     of one.
 //   - A material in no table is kept and shown, with no cap and a warning.
+//   - The game writes no line for the materials of a Powerplay rank reward,
+//     so nothing can be applied for one. For the time since the last list,
+//     two facts are kept: whether a Powerplay line was applied (a
+//     PowerplaySeen or a PowerplayRankChanged), which the materials replay
+//     reads, and whether the Powerplay rank changed (a PowerplayRankChanged),
+//     on which the views that show the materials carry a
+//     WarnRankRewardNotCounted. A list clears both; a line that comes while
+//     no list is held changes nothing. Neither line changes a count or
+//     counts as a change.
 //
 // A material's symbol comes in several spellings ("iron", "Iron",
 // "$dataminedwake_name;"): it is stored and compared in its normal form
@@ -77,6 +86,12 @@ type heldMaterials struct {
 	listAt  time.Time // the time of the last list
 	changes int       // the changes applied since the last list
 	counts  map[string]heldMaterial
+
+	// powerplaySince is true when a Powerplay line was applied since the
+	// last list; rankChangedSince when that line was a change of the
+	// Powerplay rank.
+	powerplaySince   bool
+	rankChangedSince bool
 }
 
 // heldMaterial is the count of one material, by its symbol in normal form,
@@ -95,6 +110,18 @@ func (h *heldMaterials) list(e MaterialsListed) {
 		}
 	}
 	h.listed, h.listAt, h.changes = true, e.At, 0
+	h.powerplaySince, h.rankChangedSince = false, false
+}
+
+// powerplay applies a Powerplay line: a PowerplaySeen, or with rankChanged a
+// PowerplayRankChanged. It changes no count. With no list held it changes
+// nothing: the next list clears what it would set.
+func (h *heldMaterials) powerplay(rankChanged bool) {
+	if !h.listed {
+		return
+	}
+	h.powerplaySince = true
+	h.rankChangedSince = h.rankChangedSince || rankChanged
 }
 
 // change applies one change: every amount, then the clamp of each count the
@@ -180,6 +207,10 @@ type Materials struct {
 	ListedAt time.Time
 	// ChangesSinceList is how many later lines the counts include.
 	ChangesSinceList int
+	// RankChangedSinceList is true when the player's Powerplay rank changed
+	// after the list: a rank reward may have been claimed since, and the game
+	// writes no line for its materials, so the counts may leave them out.
+	RankChangedSinceList bool
 	// Held is every material the list or a later line named, at zero
 	// included: by category in the game's order, then by grade, then by
 	// name, and those in no table last, by symbol.
@@ -200,7 +231,7 @@ func (m Materials) Holding(symbol string) MaterialHolding {
 
 // view returns the materials held, as a copy.
 func (h *heldMaterials) view() Materials {
-	out := Materials{Known: KnownYes, ListedAt: h.listAt, ChangesSinceList: h.changes}
+	out := Materials{Known: KnownYes, ListedAt: h.listAt, ChangesSinceList: h.changes, RankChangedSinceList: h.rankChangedSince}
 	for _, sym := range slices.Sorted(maps.Keys(h.counts)) {
 		held := h.counts[sym]
 		out.Held = append(out.Held, holdingOf(sym, held.count, held.at))
@@ -241,21 +272,46 @@ func (s *State) Materials() Materials {
 	return c.materials.view()
 }
 
-// MaterialCounts returns the count of every material the current
-// commander's state holds, by symbol in normal form, a material at zero
-// included, with the time of the last full list. ok is false when no list is
-// held for the current commander. A replay reads it just before the game's
-// next list, and compares the two.
-func (s *State) MaterialCounts() (counts map[string]int, listedAt time.Time, ok bool) {
+// MaterialCountsHeld is what the current commander's state holds of the
+// materials, as a replay reads it.
+type MaterialCountsHeld struct {
+	// Counts is the count of every material held, by symbol in normal form,
+	// a material at zero included.
+	Counts map[string]int
+	// ListedAt is the time of the last full list.
+	ListedAt time.Time
+	// PowerplaySinceList is true when a Powerplay line of the commander was
+	// applied after that list: a PowerplaySeen or a PowerplayRankChanged.
+	PowerplaySinceList bool
+}
+
+// MaterialCounts returns what the current commander's state holds of the
+// materials. ok is false when no list is held for the current commander. A
+// replay reads it just before the game's next list, and compares the two.
+func (s *State) MaterialCounts() (held MaterialCountsHeld, ok bool) {
 	c := s.current
 	if c == nil || !c.materials.listed {
-		return nil, time.Time{}, false
+		return MaterialCountsHeld{}, false
 	}
-	counts = make(map[string]int, len(c.materials.counts))
-	for sym, held := range c.materials.counts {
-		counts[sym] = held.count
+	counts := make(map[string]int, len(c.materials.counts))
+	for sym, h := range c.materials.counts {
+		counts[sym] = h.count
 	}
-	return counts, c.materials.listAt, true
+	return MaterialCountsHeld{
+		Counts:             counts,
+		ListedAt:           c.materials.listAt,
+		PowerplaySinceList: c.materials.powerplaySince,
+	}, true
+}
+
+// materialsWarnings returns the warnings a view that shows the materials
+// carries in its Meta: a WarnRankRewardNotCounted when they are known and the
+// Powerplay rank changed since the list. It holds no count and no value.
+func materialsWarnings(m Materials) []Warning {
+	if m.Known != KnownYes || !m.RankChangedSinceList {
+		return nil
+	}
+	return []Warning{{Kind: WarnRankRewardNotCounted}}
 }
 
 // MaterialWarnings returns the warnings an answer that shows the given

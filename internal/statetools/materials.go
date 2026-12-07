@@ -18,7 +18,8 @@ const materialsName = "materials"
 
 // materialsDescription is what the model reads to decide when and how to
 // call the tool. What the tool does comes first. It says that the counts are
-// the game's last full list with every later change applied, what cap and
+// the game's last full list with every later change applied, what
+// unloggedGainSentences says of a gain the game does not log, what cap and
 // room are, that a cap is absent where the grade is in doubt, and ends with
 // one example call.
 var materialsDescription = "Reports the materials the player holds in Elite Dangerous: raw, manufactured and encoded, " +
@@ -28,6 +29,7 @@ var materialsDescription = "Reports the materials the player holds in Elite Dang
 	"The counts are the game's last full list, which it writes at every login, with every later change applied: " +
 	"each collection, discard, trade, engineering roll, contribution to an engineer, synthesis, technology broker unlock, research donation and mission reward since. " +
 	"list_as_of says when the game wrote that list, and changes_since_list how many later lines the counts include. " +
+	unloggedGainSentences +
 	"cap is the most of that material the player can hold, and room is what is left: cap minus count, so at_cap is true when room is 0. " +
 	"cap, room and at_cap are absent for a material whose grade is in doubt, whose row then gives the reason in unsure, and for a material the server's table does not know. " +
 	"With no argument, every material the player holds at least one of is listed. " +
@@ -68,10 +70,27 @@ type materialOutput struct {
 	Unsure    string `json:"unsure,omitempty" jsonschema:"Why the server's table holds this material's row in doubt. Present only then; cap, room and at_cap are then absent."`
 }
 
+// materialsRefreshedAtLogin is how the player's materials are refreshed:
+// what makes the game write its full list of them. It is written once, here,
+// as the how of both parts that are the materials: materialsPart, and
+// holdingsPart, which engineering_plan and material_trade share. A warning
+// warningParts maps to the materials ends with it.
+const materialsRefreshedAtLogin = "The game writes the full list of materials at each login: " +
+	"going to the main menu and back into the game is a login."
+
+// unloggedGainSentences is what the descriptions of materials,
+// engineering_plan and material_trade say of a gain of materials the game
+// does not log. It is written once, here. It says no reward was claimed and
+// gives no count of what is missing: the server can know neither.
+const unloggedGainSentences = "The game has been seen to write no journal line for the materials of a Powerplay rank reward, which the game calls a care package, " +
+	"so the counts the server holds leave them out until the game writes its next full list, at the next login. " +
+	"A warning says so when the player's Powerplay rank changed since the list, because a reward may then have been claimed; " +
+	"a reward claimed in a later session than the one the rank changed in gets no warning. "
+
 // materialsPart is the player's materials when they are not known.
 var materialsPart = part{
 	name:     "materials",
-	how:      "The game writes the full list of materials at each login.",
+	how:      materialsRefreshedAtLogin,
 	arriving: "The game writes the list as the login loads; ask again in a moment.",
 }
 

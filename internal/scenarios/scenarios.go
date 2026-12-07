@@ -620,6 +620,7 @@ func All() []Scenario {
 				gameStateIsAState,
 				ageIsNotBelowZero,
 				knownOrListed("system", "place", nonEmptyText),
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -637,6 +638,7 @@ func All() []Scenario {
 			LiveCheck: liveChecks(
 				knownOrListed("credits", "credits", numberNotBelowZero),
 				creditsSourceIsASource,
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -654,6 +656,7 @@ func All() []Scenario {
 			})),
 			LiveCheck: liveChecks(
 				knownOrListed("ship", "ship", objectWithText("type")),
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -685,6 +688,7 @@ func All() []Scenario {
 				rowsHaveText(moduleRows, "slot", "code"),
 				rowNumberWithin(moduleRows, "grade", 1, 5),
 				rowNumberWithin(moduleRows, "grade_progress_percent", 0, 100),
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -701,6 +705,7 @@ func All() []Scenario {
 			LiveCheck: liveChecks(
 				knownOrListed(moduleRows, "loadout", isList),
 				rowsLack(moduleRows, "blueprint"),
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -720,6 +725,7 @@ func All() []Scenario {
 			})),
 			LiveCheck: liveChecks(
 				powerIsSound,
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -737,6 +743,7 @@ func All() []Scenario {
 			),
 			LiveCheck: liveChecks(
 				knownOrAnyListed("max_jump_range_ly", []string{"loadout", "max_jump_range_ly"}, numberAboveZero),
+				shipNamesNotBlank("ship"),
 			),
 		},
 		{
@@ -1181,6 +1188,8 @@ func All() []Scenario {
 				rowsHaveText(shipRows, "type"),
 				rowsPlacedOrInTransit(shipRows),
 				totalCoversRows(shipRows, "ships"),
+				shipNamesNotBlank("flying"),
+				rowShipNamesNotBlank(shipRows),
 			),
 		},
 		{

@@ -51,7 +51,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
-- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state, Power, volcanism and atmosphere names are matched ignoring case, spaces and punctuation. A station name is matched ignoring case. An unknown name gets the closest known names back.
+- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state, Power, volcanism and atmosphere names are matched ignoring case, spaces and punctuation. A station name is matched ignoring case, and when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest known names back.
 - **One system only:** any search can be kept inside its reference system. It then returns the stations, bodies or stars of that one system, and the system search returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
 - **An empty result is a normal answer.** It comes with a hint that says which limit to relax.
 - **Data age:** every result gives when its data was last reported.

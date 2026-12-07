@@ -358,7 +358,7 @@ func storedShipsDescriptionRules(t *testing.T) {
 		"as old as the player's last visit to a shipyard", "swap, purchase, sale and transfer", // how old the list is
 		"list_as_of", "changes_since_list",
 		"transfers_quoted_to", "not to where the player is now", // where a transfer is quoted to
-		"a station is named only when the journal has named it",
+		"every journal file inside its look-back", "shown by its system alone, with a warning", // which files are read, and a station not named
 		"total, page and next_page",
 		"says how old it is",
 	)

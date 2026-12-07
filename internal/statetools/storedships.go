@@ -13,10 +13,10 @@ const storedShipsName = "stored_ships"
 
 // storedShipsDescription is what the model reads to decide when and how to
 // call the tool. What the tool does comes first. It says how old the list
-// is and what is applied to it, where a transfer is quoted to, when a
-// station is named, which names leave the PC, and ends with one example
-// call.
-const storedShipsDescription = "Lists the ships the player has in storage in Elite Dangerous, and where each is: " +
+// is and what is applied to it, where a transfer is quoted to, which journal
+// files are read for it and when a station is named, which names leave the
+// PC, and ends with one example call.
+var storedShipsDescription = "Lists the ships the player has in storage in Elite Dangerous, and where each is: " +
 	"its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, " +
 	"and what a transfer of it costs and how long it takes. " +
 	"It also gives, in flying, the ship the player flies, which is never in the list. " +
@@ -28,7 +28,7 @@ const storedShipsDescription = "Lists the ships the player has in storage in Eli
 	"list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. " +
 	"A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, " +
 	"not to where the player is now; a ship stored since the list, or in transit, has neither. " +
-	"A station is named only when the journal has named it; otherwise only its system is given, with a warning. " +
+	storedStationSentences +
 	"ships is one page of the stored ships, limit at a time; total, page and next_page page through them. " +
 	envelopeSentences + "\n" +
 	`Example: {}`

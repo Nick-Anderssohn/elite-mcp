@@ -1,6 +1,6 @@
 {
   "name": "commander_status",
-  "description": "Reports where the player is in Elite Dangerous right now, what they are flying and how many credits they have: the commander's name; the system, body and station they are in, and whether they are docked, landed or on foot; the ship's type, name and ident; the credit balance; and the legal state. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the commander's name and the ship's name and ident, which the player chose, so they leave the PC with the answer. game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. The legal state is known only while the game runs. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\nExample: {}",
+  "description": "Reports where the player is in Elite Dangerous right now, what they are flying and how many credits they have: the commander's name; the system, body and station they are in, and whether they are docked, landed or on foot; the ship's type, name and ident; the credit balance; and the legal state. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the commander's name and the ship's name and ident, which the player chose, so they leave the PC with the answer. game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. The legal state is known only while the game runs. Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "type": "object"
@@ -35,7 +35,7 @@
         ]
       },
       "credits_as_of": {
-        "description": "When the game wrote the balance, in UTC, RFC 3339.",
+        "description": "When the game wrote the balance, in UTC, RFC 3339. It writes it at each login, and while it runs, a newer one in its Status.json file.",
         "type": "string"
       },
       "credits_source": {
@@ -165,11 +165,11 @@
         "type": "string"
       },
       "system_seen_at": {
-        "description": "When the journal last said the player was in system, in UTC, RFC 3339.",
+        "description": "When the journal last said the player was in system, in UTC, RFC 3339. The game writes it at each login and at each jump.",
         "type": "string"
       },
       "warnings": {
-        "description": "Things to know about this answer, one sentence each. Empty when there are none.",
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
         "items": {
           "type": "string"
         },

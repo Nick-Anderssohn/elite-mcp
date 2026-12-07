@@ -160,6 +160,7 @@
       "code": "int_powerplant_size5_class2",
       "name": "Power Plant",
       "on": true,
+      "power_mw": 0,
       "priority": 1,
       "rating": "D",
       "slot": "PowerPlant",
@@ -206,6 +207,6 @@
   },
   "unladen_mass_t": 412.5,
   "warnings": [
-    "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."
+    "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
   ]
 }

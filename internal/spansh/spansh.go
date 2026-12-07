@@ -199,12 +199,13 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 }
 
 // Stations runs a station search. q must be normalised, with its reference
-// system already resolved to the canonical name and its station name, when
-// it has one, a name FindStationNames returned. Before anything is sent,
-// every value the request would carry is checked against Spansh's list for
-// its field; a value missing from its list is a *search.SourceContractError
-// and no search is sent. The two names have no list to be checked against:
-// each is written as given.
+// system already resolved to the canonical name and the spellings of its
+// station name, when it has one, names FindStationNames returned. Before
+// anything is sent, every value the request would carry is checked against
+// Spansh's list for its field; a value missing from its list is a
+// *search.SourceContractError and no search is sent. The reference system
+// and the station's spellings have no list to be checked against: each is
+// written as given.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -499,10 +500,12 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if q.MaxArrivalLS > 0 {
 		f.DistanceToArrival = between(0, q.MaxArrivalLS)
 	}
-	if q.StationName != "" {
-		// A name FindStationNames gave, written as given: the filter is
-		// exact, and there is no list of every station to check it against.
-		f.Name = anyOf(q.StationName)
+	if names := q.SearchedStationNames(); len(names) > 0 {
+		// Every spelling of the name, each one FindStationNames gave, written
+		// as given and in the query's order: the filter is exact, and there
+		// is no list of every station to check them against. One filter
+		// holds them all, so one request is sent.
+		f.Name = anyOf(names...)
 	}
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	loc, ok := locationRules[q.Location]

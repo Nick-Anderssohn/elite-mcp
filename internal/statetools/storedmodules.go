@@ -41,7 +41,7 @@ var storedModulesDescription = "Lists the modules the player has in storage in E
 		gamedata.MinModuleClass, gamedata.MaxModuleClass, firstModuleRating(), lastModuleRating()) +
 	"a module the server's tables do not know passes none of the three. " +
 	"stored_total counts every stored module; modules is one page of those the filters keep, limit at a time; total, page and next_page page through them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"module": "frame shift drive", "class": 5, "rating": "A"}`
 
 // firstModuleRating and lastModuleRating are the best and the worst rating

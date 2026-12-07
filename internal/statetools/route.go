@@ -25,7 +25,7 @@ const plottedRouteDescription = "Reports the route the player plotted in Elite D
 	"Jumps left are counted from the system the player is in. When that system is not on the route, the route was plotted from elsewhere: " +
 	"on_route is false, no jumps left are given, and stops lists the whole route. " +
 	"stops is one page of the stops ahead, limit at a time; stops_total, page and next_page page through them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"limit": 10}`
 
 // plottedRouteInput is the tool's arguments.
@@ -38,7 +38,7 @@ type plottedRouteInput struct {
 // out and listed in not_known.
 type plottedRouteOutput struct {
 	HasRoute           *bool        `json:"has_route,omitempty" jsonschema:"Whether a route is plotted: false when none is, or the player cleared it. Absent when the route is not known."`
-	PlottedAt          string       `json:"plotted_at,omitempty" jsonschema:"When the game wrote the route, in UTC, RFC 3339. A route can be from an earlier session."`
+	PlottedAt          string       `json:"plotted_at,omitempty" jsonschema:"When the game wrote the route, in UTC, RFC 3339. It writes NavRoute.json when the player plots a route in the galaxy map, so a route can be from an earlier session."`
 	Destination        *stopOutput  `json:"destination,omitempty" jsonschema:"The route's last stop."`
 	OnRoute            *bool        `json:"on_route,omitempty" jsonschema:"Whether the system the player is in is a stop of the route. False when the route was plotted from elsewhere."`
 	JumpsLeft          *int         `json:"jumps_left,omitempty" jsonschema:"How many jumps are left from the player's system to the destination. Present only when on_route."`

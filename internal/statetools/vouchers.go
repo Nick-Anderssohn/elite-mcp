@@ -28,7 +28,7 @@ var unclaimedVouchersDescription = "Estimates how much the player holds in uncla
 	"Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data vouchers, are not counted. " +
 	"It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. " +
 	"At most " + strconv.Itoa(commander.MaxVoucherRows) + " factions of each kind are listed, the largest first; rows_left_out and left_out_cr say what is left out, and the sums count it. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {}`
 
 // unclaimedVouchersInput is the tool's arguments: none.

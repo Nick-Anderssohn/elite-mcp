@@ -1,4 +1,5 @@
 { "timestamp":"2026-12-03T19:12:00Z", "event":"ModuleInfo", "Modules":[ 
+{ "Slot":"PowerPlant", "Item":"int_powerplant_size5_class2", "Power":0, "Priority":1 },
 { "Slot":"MainEngines", "Item":"int_engine_size5_class5", "Power":4, "Priority":1 },
 { "Slot":"FrameShiftDrive", "Item":"int_hyperdrive_size5_class5", "Power":0.5, "Priority":0 },
 { "Slot":"PowerDistributor", "Item":"int_powerdistributor_size4_class5", "Power":0.75, "Priority":0 },

@@ -98,10 +98,36 @@ var (
 	}}
 )
 
+// needShipAtPowerFile returns the need of the ship at the time a power file
+// was written: it is met when the journals held show the current
+// commander's ship at or before that time, so that every module line and
+// switch of ship since is held and the draw can be judged by them. It is
+// also met as soon as the journals held show that the file is another
+// commander's: the file is then not used, and a deeper walk cannot change
+// that. Its name does not hold the time.
+func needShipAtPowerFile(at time.Time) Need {
+	return Need{Name: "the ship at the power file's time", Found: func(s *State, _ []Batch) bool {
+		return s.shipHeldAt(at) || (s.current != nil && s.ofAnotherCommander(at))
+	}}
+}
+
+// powerFileNeeds returns what a power file read adds to the needs of the
+// question that read it: the ship at its time for a file present, and
+// nothing for a file absent or not ready, which no walk can judge.
+func powerFileNeeds(f SideFile[ModulePower]) []Need {
+	if f.State != SidePresent {
+		return nil
+	}
+	return []Need{needShipAtPowerFile(f.At)}
+}
+
 // The needs of each question.
 var (
-	placeNeeds   = []Need{needLogin, needPlace}
-	statusNeeds  = []Need{needLogin, needPlace, needShip}
+	placeNeeds  = []Need{needLogin, needPlace}
+	statusNeeds = []Need{needLogin, needPlace, needShip}
+	// loadoutNeeds are the ship and its loadout. The question also reads
+	// ModulesInfo.json, which adds, for that call, the ship at the file's
+	// time (powerFileNeeds).
 	loadoutNeeds = []Need{needLogin, needShip, needLoadout}
 	routeNeeds   = []Need{needLogin, needPlace}
 	// materialsNeeds is a login alone: the game writes the full list of

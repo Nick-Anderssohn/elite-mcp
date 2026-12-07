@@ -801,15 +801,16 @@ func largestPlanEntries(t *testing.T, v commander.EngineeringInputsView) []any {
 	return entries
 }
 
-// largestEngineeringPlan is the largest plan's answer, with every warning of
-// the envelope given. The player's progress with the engineers is not known,
-// so no engineer is unlocked, not_known names it with its longest why, and
-// each entry's note on the engineer is its longest.
+// largestEngineeringPlan is the largest plan's answer, with every warning its
+// view can carry given: not those of a side file or of the loadout's own
+// figures, which EngineeringInputs never gives. The player's progress with
+// the engineers is not known, so no engineer is unlocked, not_known names it
+// with its longest why, and each entry's note on the engineer is its longest.
 func largestEngineeringPlan(t *testing.T) {
 	v := planInputsView()
 	v.Engineers = commander.Engineers{Known: commander.BeyondLookBack}
 	v.LoginArriving = true
-	v.Warnings = largestWarnings()
+	v.Warnings = largestPlanWarnings()
 	text, got := planAnswer(t, v, largestPlanEntries(t, v)...)
 	rows := rowsOf(t, got, "entries")
 	if len(rows) != engineering.MaxPlanEntries {

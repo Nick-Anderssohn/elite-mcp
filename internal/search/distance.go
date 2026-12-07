@@ -33,7 +33,8 @@ func (a System) DistanceTo(b System) float64 {
 // that can cover distanceLY: the distance divided by the range, rounded up.
 // A quotient that exceeds a whole number n by less than n/1e9 counts as n, so
 // that floating-point error never adds a jump. It returns 0 when distanceLY
-// is 0, and 0 when rangeLY is 0, which means no range was given.
+// or rangeLY is not above zero: a distance of 0, a range of 0, which means no
+// range was given, a negative number or a NaN.
 //
 // It is the one place the jump count is worked out. It counts straight-line
 // jumps with no boost: a real route, from star to star, can need more, and a

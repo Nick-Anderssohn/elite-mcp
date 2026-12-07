@@ -16,7 +16,8 @@ import (
 // Services, MaterialTraders and TechBrokers are dropped, keeping the first.
 // Fleet carriers and settlements stay left out unless the query includes
 // them. The station name's surrounding spaces are removed; a blank one means
-// any station and is not an error.
+// any station and is not an error. StationSpellings is kept, copied, as
+// given: only Service fills it in.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -45,6 +46,7 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		return StationQuery{}, invalid("ReferenceSystem", ProblemMissing, q.ReferenceSystem)
 	}
 	n.StationName = strings.TrimSpace(q.StationName)
+	n.StationSpellings = slices.Clone(q.StationSpellings)
 
 	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
 		return StationQuery{}, err

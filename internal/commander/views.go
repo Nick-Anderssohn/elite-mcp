@@ -44,6 +44,12 @@ const (
 	// not in the journal files read so far, while older files are left: the
 	// details of a mission the login's list named as failed.
 	NotLookedFor
+	// PowerPlantNotListed is a power draw from a ModulesInfo.json that does
+	// not list the ship's power plant in its slot, or with no loadout or no
+	// power plant held to check it against: every ship's file lists its
+	// power plant, so the file was last written in another vessel, such as
+	// the SRV or a fighter, and is not used.
+	PowerPlantNotListed
 )
 
 // String returns the value's name, for logs and test failures.
@@ -63,6 +69,8 @@ func (k Known) String() string {
 		return "not in a table"
 	case NotLookedFor:
 		return "not looked for"
+	case PowerPlantNotListed:
+		return "power plant not listed"
 	}
 	return "unknown Known"
 }

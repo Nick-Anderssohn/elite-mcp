@@ -243,9 +243,16 @@ type StationQuery struct {
 	MaxAgeDays int
 
 	// StationName asks for stations of this name. A caller writes it as it
-	// likes; Service replaces it with the source's exact spelling before
-	// searching. Empty means any station.
+	// likes; Service replaces it with the first of the source's spellings
+	// that match it before searching. Empty means any station.
 	StationName string
+	// StationSpellings holds every spelling of StationName the search is
+	// for, StationName among them: stations may carry one name in several
+	// spellings. Service replaces whatever a query brings with every
+	// spelling the source's lookup returned that matches the name; a caller
+	// leaves it empty. It is exported so that a test of a source can build a
+	// query with several spellings. Read it through SearchedStationNames.
+	StationSpellings []string
 	// ReferenceSystemOnly asks only for stations in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
@@ -256,6 +263,23 @@ type StationQuery struct {
 	// from its clock, so no caller can run such a search without one or with
 	// one of its own.
 	window TimeWindow
+}
+
+// SearchedStationNames returns the spellings of the station name q searches
+// for, in order: StationSpellings when it holds any, and otherwise
+// StationName alone, as Normalize leaves a query no Service prepared. It
+// returns nil when q asks for any station. This is the one place the rule
+// is written; a source builds its name filter from it and VerifyStations
+// checks rows against it. The caller may change the slice.
+func (q StationQuery) SearchedStationNames() []string {
+	switch {
+	case q.StationName == "":
+		return nil
+	case len(q.StationSpellings) == 0:
+		return []string{q.StationName}
+	default:
+		return slices.Clone(q.StationSpellings)
+	}
 }
 
 // MarketWindow returns the span the market data of q's results must lie in,

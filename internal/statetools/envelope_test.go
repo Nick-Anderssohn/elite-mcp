@@ -1,6 +1,7 @@
 package statetools_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -225,11 +226,11 @@ func TestWarningWording(t *testing.T) {
 		},
 		"figures_older_than_modules": {
 			{commander.Warning{Kind: commander.WarnFiguresOlderThanModules},
-				"A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change. The game writes them again with its next loadout, as when the player leaves outfitting, boards the ship or logs in."},
+				"A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."},
 		},
 		"power_draw_stale": {
 			{commander.Warning{Kind: commander.WarnPowerDrawStale},
-				"A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Opening the right-hand modules panel in the cockpit makes the game write them again if a figure changed."},
+				"A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed."},
 		},
 		"module_not_in_table": {
 			{commander.Warning{Kind: commander.WarnModuleNotInTable, Count: 1},
@@ -239,7 +240,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"route_plotted_elsewhere": {
 			{commander.Warning{Kind: commander.WarnRoutePlottedElsewhere},
-				"The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route."},
+				"The player's system is not on this route: it was plotted from another system, so no jumps left are given and the stops listed are the whole route. The game writes NavRoute.json when the player plots a route in the galaxy map."},
 		},
 		"material_not_in_table": {
 			{commander.Warning{Kind: commander.WarnMaterialNotInTable, Count: 1},
@@ -249,7 +250,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"cargo_file_of_the_srv": {
 			{commander.Warning{Kind: commander.WarnCargoFileOfTheSRV},
-				"The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older."},
+				"The game's Cargo.json file lists the SRV's hold, not the ship's, so it was not used: the ship's cargo is the last a journal line listed, which may be older. Open the inventory panel aboard the ship, or change the ship's cargo: the game then writes Cargo.json."},
 		},
 		"engineer_not_in_table": {
 			{commander.Warning{Kind: commander.WarnEngineerNotInTable, Count: 1},
@@ -307,9 +308,9 @@ func TestWarningWording(t *testing.T) {
 		},
 		"stored_engineering_not_known": {
 			{commander.Warning{Kind: commander.WarnStoredEngineeringNotKnown, Count: 1},
-				"1 stored module has engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."},
+				"1 stored module has engineering that is not known; the game's next list of stored modules gives it. The game writes its list of stored modules when the player opens outfitting at any station."},
 			{commander.Warning{Kind: commander.WarnStoredEngineeringNotKnown, Count: 2},
-				"2 stored modules have engineering that is not known; the game's next list of stored modules, written in outfitting, gives it."},
+				"2 stored modules have engineering that is not known; the game's next list of stored modules gives it. The game writes its list of stored modules when the player opens outfitting at any station."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
@@ -403,5 +404,137 @@ func TestCountsReachTheLogLine(t *testing.T) {
 		if strings.Contains(line, value) {
 			t.Errorf("the log line holds %q, a value of the answer: %s", value, line)
 		}
+	}
+}
+
+// envelopeText is what every state description says of the envelope, last
+// before its example call.
+const envelopeText = "Every answer says how old it is, in as_of and age_seconds, " +
+	"and lists in not_known each part it could not find, with why, instead of guessing. " +
+	"A warning that a part may be out of date says what the player can do in the game to refresh it."
+
+// stateTools are the thirteen state tools.
+var stateTools = []string{
+	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
+	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "stored_ships", "stored_modules",
+}
+
+// TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
+// tool's description ends, before its example, with the one text about the
+// envelope, which says that a warning names how to refresh a part, and says
+// it once.
+func TestEveryStateDescriptionSharesTheEnvelopeSentence(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{})
+	res, err := cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	var listed []string
+	for _, tool := range res.Tools {
+		listed = append(listed, tool.Name)
+	}
+	if !slices.Equal(slices.Sorted(slices.Values(listed)), slices.Sorted(slices.Values(stateTools))) {
+		t.Fatalf("the state tools are %v, want %v", listed, stateTools)
+	}
+	for _, name := range stateTools {
+		t.Run(name, func(t *testing.T) {
+			d := listedTool(t, cs, name).Description
+			body, _, ok := strings.Cut(d, "\nExample: ")
+			if !ok {
+				t.Fatalf("description has no example: %q", d)
+			}
+			if !strings.HasSuffix(body, " "+envelopeText) {
+				t.Errorf("description does not end with the envelope's text before its example: %q", body)
+			}
+			if n := strings.Count(d, "Every answer says how old it is"); n != 1 {
+				t.Errorf("description says how old an answer is %d times, want once", n)
+			}
+		})
+	}
+}
+
+// timePropertyWords holds, for each time property of a state answer that
+// dates a part, a few words of what makes the game write it, by tool and
+// path. The time of one event, such as accepted_at, is not a dated part.
+var timePropertyWords = map[string]map[string]string{
+	"commander_status": {"system_seen_at": "at each jump", "credits_as_of": "at each login"},
+	"ship_loadout":     {"loadout_as_of": "leaves outfitting", "power.draw_as_of": "modules panel is opened"},
+	"plotted_route":    {"plotted_at": "plots a route"},
+	"materials":        {"list_as_of": "at every login"},
+	"ship_cargo":       {"cargo_as_of": "inventory panel", "capacity_as_of": "leaves outfitting"},
+	"engineers": {
+		"progress_as_of": "at every login", "engineers[].status_as_of": "at each login",
+		"engineers[].rank_progress_as_of": "last login",
+	},
+	"engineering_plan":   {"holdings_as_of": "at every login"},
+	"material_trade":     {"holdings_as_of": "at every login"},
+	"missions":           {"list_as_of": "at a login"},
+	"commander_ranks":    {"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion"},
+	"unclaimed_vouchers": {},
+	"stored_ships":       {"list_as_of": "at a shipyard"},
+	"stored_modules":     {"list_as_of": "in outfitting"},
+}
+
+// eventTimes are the time properties that each give the time of one event,
+// not of a part the game writes again.
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from"}
+
+// TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
+// time property of a state answer that dates a part says what makes the game
+// write it, and that no such property is left out of timePropertyWords.
+func TestEveryTimePropertySaysWhatWritesIt(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{})
+	for _, name := range stateTools {
+		t.Run(name, func(t *testing.T) {
+			b, err := json.Marshal(listedTool(t, cs, name).OutputSchema)
+			if err != nil {
+				t.Fatalf("marshal schema: %v", err)
+			}
+			var schema map[string]any
+			if err := json.Unmarshal(b, &schema); err != nil {
+				t.Fatalf("decode schema: %v", err)
+			}
+			texts := map[string]string{}
+			timeProperties(schema, "", texts)
+			want := timePropertyWords[name]
+			for path, text := range texts {
+				words, ok := want[path]
+				if !ok {
+					t.Errorf("%s is a time property this test has no words for: %q", path, text)
+					continue
+				}
+				if !strings.Contains(text, words) {
+					t.Errorf("the text of %s does not say %q: %q", path, words, text)
+				}
+			}
+			for path := range want {
+				if _, ok := texts[path]; !ok {
+					t.Errorf("the schema has no time property %s", path)
+				}
+			}
+		})
+	}
+}
+
+// timeProperties adds to out the schema text of every property under s, by
+// its path, that is a text whose name ends in _as_of or _at and that is not
+// the time of one event. The envelope's as_of is the time of the answer, not of a part.
+func timeProperties(s map[string]any, path string, out map[string]string) {
+	if items, ok := s["items"].(map[string]any); ok {
+		timeProperties(items, path+"[]", out)
+	}
+	props, _ := s["properties"].(map[string]any)
+	for name, v := range props {
+		p, _ := v.(map[string]any)
+		full := name
+		if path != "" {
+			full = path + "." + name
+		}
+		timeLike := strings.HasSuffix(name, "_as_of") || strings.HasSuffix(name, "_at")
+		if timeLike && p["type"] == "string" && !slices.Contains(eventTimes, name) {
+			text, _ := p["description"].(string)
+			out[full] = text
+		}
+		timeProperties(p, full, out)
 	}
 }

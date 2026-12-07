@@ -2,6 +2,7 @@ package commander
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -12,7 +13,11 @@ import (
 // that no question can skip one. Under the lock:
 //
 //  1. Read what is new: the source's Newer. The first call reads the newest
-//     file from its start.
+//     file from its start. Then read the side files whose time a need
+//     depends on: ModulesInfo.json, for a question that reads it. A file
+//     present adds, for that call, the need of the ship at its time
+//     (powerFileNeeds). Each side file is read once in a call, and always
+//     after the journal.
 //  2. Reach back while a need of the question is not met: the source's
 //     Older, one file at a time, until every need is met, the source has no
 //     older file, or the next file is more than LookBack older than the
@@ -22,8 +27,9 @@ import (
 //  3. Apply the events in order. When step 2 brought older files, the state
 //     is rebuilt by replaying every batch held, oldest first. This is the
 //     same apply the walk runs, so what the needs saw is what is served.
-//  4. Read the side files the question needs, and judge each one against
-//     the state.
+//  4. Read the other side files the question needs, and judge each one,
+//     with the one read in step 1, against the state. A file read in step 1
+//     is judged as it was read, never read again.
 //  5. Copy out the part asked for, with the facts every view carries.
 //
 // Later cycles add a question by adding its needs, its part of the state and
@@ -96,7 +102,10 @@ func (t *Tracker) Place(ctx context.Context) (PlaceView, error) {
 
 // Loadout answers what is fitted to the ship the player flies, what its
 // modules draw and what its power plant gives. It needs a login, the ship
-// and the loadout of the ship, and reads ModulesInfo.json.
+// and the loadout of the ship, and reads ModulesInfo.json; when the file is
+// present it also needs the ship at the file's time, so the walk reaches
+// back until the journals held show the ship at or before it. The answer
+// does not depend on what was asked before.
 func (t *Tracker) Loadout(ctx context.Context) (LoadoutView, error) {
 	return ask(ctx, t, question[LoadoutView]{
 		needs:       loadoutNeeds,
@@ -282,7 +291,7 @@ func (t *Tracker) StoredShips(ctx context.Context) (StoredShipsView, error) {
 type question[V any] struct {
 	needs       []Need
 	status      bool // reads Status.json
-	modulePower bool // reads ModulesInfo.json
+	modulePower bool // reads ModulesInfo.json, in step 1: a need depends on its time
 	route       bool // reads NavRoute.json
 	cargo       bool // reads Cargo.json
 	// take copies the part asked for out of r. It runs under the lock, and
@@ -310,7 +319,7 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 	defer t.release()
 
 	var counts ReadCounts
-	// 1. Read what is new.
+	// 1. Read what is new, then the side files a need depends on.
 	bs, err := t.src.Newer(ctx)
 	if err != nil {
 		return zero, err
@@ -320,13 +329,21 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 	for _, b := range bs {
 		counts.add(b)
 	}
+	needs := q.needs
+	var power SideFile[ModulePower]
+	if q.modulePower {
+		if power, err = t.src.ModulePower(ctx); err != nil {
+			return zero, err
+		}
+		needs = append(slices.Clip(needs), powerFileNeeds(power)...)
+	}
 	// 2. Reach back while a need is not met.
-	if err := t.walk(ctx, q.needs, &counts); err != nil {
+	if err := t.walk(ctx, needs, &counts); err != nil {
 		return zero, err
 	}
 	// 3. Apply the events in order.
 	t.apply()
-	// 4. Read the side files the question needs, and judge them.
+	// 4. Read the other side files the question needs, and judge them all.
 	r := reading{state: t.state}
 	var sideWarnings []Warning
 	if q.status {
@@ -338,11 +355,7 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		sideWarnings = append(sideWarnings, r.status.warnings...)
 	}
 	if q.modulePower {
-		f, err := t.src.ModulePower(ctx)
-		if err != nil {
-			return zero, err
-		}
-		r.power = t.state.judgePower(f)
+		r.power = t.state.judgePower(power)
 		sideWarnings = append(sideWarnings, r.power.warnings...)
 	}
 	if q.route {

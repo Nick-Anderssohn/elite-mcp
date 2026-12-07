@@ -27,9 +27,10 @@ import (
 // come first. It names each kind of search the tools make, the distance, and
 // the kind of question each state tool answers, the engineering plan, the
 // material trade, the missions, the pilot ranks, the unclaimed vouchers and
-// the ships and modules in storage among them. It says where a search
-// starts: from the system the user names, or else from the system the
-// player is in.
+// the ships and modules in storage among them. It says to tell the user
+// what a state answer says the player can do to refresh a value the
+// question needs. It says where a search starts: from the system the user
+// names, or else from the system the player is in.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
@@ -55,7 +56,8 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"unclaimed_vouchers, an estimate of the unclaimed bounties and combat bonds, by faction; " +
 	"stored_ships, the player's ships in storage and where each is; " +
 	"stored_modules, the modules in storage and where, by name, class and rating. " +
-	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find. " +
+	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find; " +
+	"when it says how to refresh a value the question needs, tell the user. " +
 	"A search starts from the system the user names; when none is named, it starts from the system the player is in, " +
 	"read from those journal files, and the answer says so. " +
 	"The server only reads data, and changes nothing in the game or on any website."

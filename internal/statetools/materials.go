@@ -33,7 +33,7 @@ var materialsDescription = "Reports the materials the player holds in Elite Dang
 	"With no argument, every material the player holds at least one of is listed. " +
 	"Name up to " + strconv.Itoa(commander.MaxNamedMaterials) + " materials in names, each by its name or symbol, matched loosely, to list only those, each even when the player holds none. " +
 	"category, grade and at_cap_only keep only the materials that match all of them. " +
-	"Every answer says how old it is, in as_of and age_seconds, and lists in not_known each part it could not find, with why, instead of guessing.\n" +
+	envelopeSentences + "\n" +
 	`Example: {"names": ["Arsenic"]}`
 
 // materialsInput is the tool's arguments.

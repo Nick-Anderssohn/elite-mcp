@@ -24,7 +24,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 115 calls,
+// and lookups it caches are fetched once. The suite makes about 116 calls,
 // and every search asks for a page of 3, apart from the star search for any
 // star, which asks for 10, and the two system searches of
 // TestLiveDistanceMatchesSpansh, which ask for 4. Later cycles add their live tests
@@ -712,6 +712,37 @@ func TestLiveSearchAdditions(t *testing.T) {
 		}
 		t.Logf("none of %d atmospheres on a landable body", len(others))
 	})
+}
+
+// TestLiveStationNameList checks that Spansh's station name filter takes a
+// list and answers for every name in it, in one search: the filter holds two
+// real station names of Sol, and the answer must hold a station of each and
+// pass verification. Service sends a list only for the spellings of one
+// name, which the real data has never been seen to hold (probes, section 15),
+// so the query is built with its spellings set, as the adapter receives it.
+func TestLiveStationNameList(t *testing.T) {
+	client, _, ctx := liveClient(t)
+	names := []string{"Abraham Lincoln", "Galileo"}
+	q, err := search.StationQuery{
+		ReferenceSystem: "Sol", StationName: names[0], StationSpellings: names, Limit: 3,
+	}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := client.Stations(ctx, q)
+	if err != nil {
+		t.Fatalf("Stations: %v", err)
+	}
+	p.Page, p.Limit = q.Page, q.Limit
+	if err := search.VerifyStations(q, p); err != nil {
+		t.Errorf("the answer does not pass verification: %v", err)
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(p.Stations, func(s search.Station) bool { return s.Name == name }) {
+			t.Errorf("no station named %q among %d rows: the filter did not answer for every name", name, len(p.Stations))
+		}
+	}
+	t.Logf("%d rows of %d", len(p.Stations), p.Total)
 }
 
 // TestLiveDistanceMatchesSpansh checks Service.Distance against Spansh's own

@@ -74,6 +74,8 @@ func key(s string) string {
 // FuzzMatch checks that Match never panics and keeps its promises on any
 // input: a match is a candidate with the same key; suggestions are distinct
 // candidates, at most MaxSuggestions, and only given when nothing matched.
+// AllMatches holds distinct candidates with the same key, Match's among
+// them, and nothing when Match found nothing.
 func FuzzMatch(f *testing.F) {
 	for _, c := range matchCandidates {
 		f.Add(c, c, "Platinum", "")
@@ -85,6 +87,15 @@ func FuzzMatch(f *testing.F) {
 	f.Fuzz(func(t *testing.T, given, c1, c2, c3 string) {
 		candidates := append([]string{c1, c2, c3}, matchCandidates...)
 		got, ok, suggestions := match.Match(given, candidates)
+		all := match.AllMatches(given, candidates)
+		for i, a := range all {
+			if !slices.Contains(candidates, a) || key(a) != key(given) || slices.Contains(all[:i], a) {
+				t.Fatalf("AllMatches(%q) = %q: %q is not a distinct candidate with its key", given, all, a)
+			}
+		}
+		if ok != (len(all) > 0) || (ok && !slices.Contains(all, got)) {
+			t.Fatalf("Match(%q) = %q, %t, but AllMatches = %q", given, got, ok, all)
+		}
 		if ok {
 			if !slices.Contains(candidates, got) {
 				t.Fatalf("match %q is not a candidate", got)
@@ -119,4 +130,47 @@ func FuzzMatch(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestAllMatches(t *testing.T) {
+	tests := []struct {
+		name       string
+		given      string
+		candidates []string
+		want       []string
+	}{
+		// Every spelling that matches, in the list's order; a name that
+		// only holds the one typed is not among them.
+		{"several_spellings", "example port",
+			[]string{"Example Port", "Example Port Two", "EXAMPLE PORT", "Example-Port", "Example Base"},
+			[]string{"Example Port", "EXAMPLE PORT", "Example-Port"}},
+		// The spelling written exactly comes first, wherever the list has
+		// it; the rest keep their order.
+		{"exact_spelling_first", " Example-Port ",
+			[]string{"Example Port", "EXAMPLE PORT", "Example-Port", "example port"},
+			[]string{"Example-Port", "Example Port", "EXAMPLE PORT", "example port"}},
+		{"repeated_spelling_once", "EXAMPLE PORT",
+			[]string{"Example Port", "Example Port", "EXAMPLE PORT", "Example Port", "EXAMPLE PORT"},
+			[]string{"EXAMPLE PORT", "Example Port"}},
+		{"none", "Example Pirt", []string{"Example Port", "Example Base"}, nil},
+		{"no_letters_or_digits", " -_- ", []string{"-", "_", " -_- "}, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			before := slices.Clone(tc.candidates)
+			got := match.AllMatches(tc.given, tc.candidates)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("AllMatches(%q) = %q, want %q", tc.given, got, tc.want)
+			}
+			if !slices.Equal(tc.candidates, before) {
+				t.Errorf("the candidates changed to %q", tc.candidates)
+			}
+			// Match picks one of them, by its own rule, which does not
+			// change: the spelling written exactly when there is one.
+			one, ok, _ := match.Match(tc.given, tc.candidates)
+			if ok != (len(tc.want) > 0) || (ok && !slices.Contains(got, one)) {
+				t.Errorf("Match(%q) = %q, %t, not one of %q", tc.given, one, ok, got)
+			}
+		})
+	}
 }

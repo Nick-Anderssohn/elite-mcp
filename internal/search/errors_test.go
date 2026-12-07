@@ -1,6 +1,7 @@
 package search_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -41,6 +42,58 @@ func TestErrorsCarryData(t *testing.T) {
 			}
 			if tc.cause != nil && !errors.Is(tc.err, tc.cause) {
 				t.Errorf("errors.Is(%v, cause) = false", tc.err)
+			}
+		})
+	}
+}
+
+// TestUnknownSystemErrorNamesItsField holds that every *UnknownSystemError
+// Service returns names the field its name came from, for each way one
+// arises: the reference system of each kind of search, and either system of
+// a distance. The tools word the error by its field and have no text for
+// one without it.
+func TestUnknownSystemErrorNamesItsField(t *testing.T) {
+	const unknown = "Sool" // the lookup offers Sol for it, which is not an exact match
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		field string
+		run   func(*search.Service) error
+	}{
+		{"stations", "ReferenceSystem", func(s *search.Service) error {
+			_, err := s.Stations(ctx, search.StationQuery{ReferenceSystem: unknown})
+			return err
+		}},
+		{"bodies", "ReferenceSystem", func(s *search.Service) error {
+			_, err := s.Bodies(ctx, search.BodyQuery{ReferenceSystem: unknown})
+			return err
+		}},
+		{"systems", "ReferenceSystem", func(s *search.Service) error {
+			_, err := s.Systems(ctx, search.SystemQuery{ReferenceSystem: unknown})
+			return err
+		}},
+		{"stars", "ReferenceSystem", func(s *search.Service) error {
+			_, err := s.Stars(ctx, search.StarQuery{ReferenceSystem: unknown})
+			return err
+		}},
+		{"distance_from", "From", func(s *search.Service) error {
+			_, err := s.Distance(ctx, search.DistanceQuery{From: unknown, To: "Sol"})
+			return err
+		}},
+		{"distance_to", "To", func(s *search.Service) error {
+			_, err := s.Distance(ctx, search.DistanceQuery{From: "Sol", To: unknown})
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := &fakeSource{systemsByName: map[string][]search.System{"Sol": {sol}, unknown: {sol}}}
+			err := tc.run(search.NewService(src, fixedNow))
+			var us *search.UnknownSystemError
+			if !errors.As(err, &us) {
+				t.Fatalf("error = %v, want *UnknownSystemError", err)
+			}
+			if us.Field != tc.field || us.Name != unknown {
+				t.Errorf("error = %+v, want field %q and name %q", *us, tc.field, unknown)
 			}
 		})
 	}

@@ -16,7 +16,7 @@
         ]
       },
       "offers": {
-        "description": "A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it.",
+        "description": "A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names.",
         "type": "string"
       },
       "status": {

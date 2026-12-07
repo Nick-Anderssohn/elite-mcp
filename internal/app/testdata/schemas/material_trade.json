@@ -40,7 +40,7 @@
               "type": "string"
             },
             "module_kind": {
-              "description": "A kind of module, such as thrusters or shield booster, for one that is not fitted. The plan then starts from nothing. Give this or fitted_module, not both.",
+              "description": "A kind of module, such as thrusters or shield booster, for one that is not fitted. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. The plan then starts from nothing. Give this or fitted_module, not both.",
               "type": "string"
             },
             "target_grade": {

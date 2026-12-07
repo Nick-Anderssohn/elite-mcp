@@ -258,10 +258,14 @@ func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
 
 // StoredModules answers what modules the player has in storage, and where:
 // the game's last list, with every store, retrieval, purchase, sale and
-// fetch since applied. It needs a login and the last list of stored modules,
-// which the game writes only in outfitting, so the walk back looks for it in
-// older files, and reads no side file. A module's arrival is judged by the
-// Tracker's clock.
+// fetch since applied. It needs a login, the last list of stored modules,
+// which the game writes only in outfitting, and every journal file inside
+// the look-back, so the walk goes on to the look-back cap or the oldest file
+// whatever the newest file holds: a station's name, the destination of a
+// module in transit and whether a ship was redeemed can come from lines
+// older than the list. The answer does not depend on what was asked before.
+// It reads no side file. A module's arrival is judged by the Tracker's
+// clock.
 func (t *Tracker) StoredModules(ctx context.Context) (StoredModulesView, error) {
 	return ask(ctx, t, question[StoredModulesView]{
 		needs: storedModulesNeeds,
@@ -274,9 +278,13 @@ func (t *Tracker) StoredModules(ctx context.Context) (StoredModulesView, error) 
 // StoredShips answers where the player's ships are stored, and which ship the
 // player flies: the game's last list, with every swap, purchase, sale,
 // transfer and redemption since applied. It needs a login, the last list of
-// stored ships, which the game writes only at a shipyard, so the walk back
-// looks for it in older files, and the ship flown; it reads no side file. A
-// ship's arrival is judged by the Tracker's clock.
+// stored ships, which the game writes only at a shipyard, the ship flown, and
+// every journal file inside the look-back, so the walk goes on to the
+// look-back cap or the oldest file whatever the newest file holds: a
+// station's name, the destination of a ship in transit and a stored ship's
+// name and ident can come from lines older than the list. The answer does
+// not depend on what was asked before. It reads no side file. A ship's
+// arrival is judged by the Tracker's clock.
 func (t *Tracker) StoredShips(ctx context.Context) (StoredShipsView, error) {
 	return ask(ctx, t, question[StoredShipsView]{
 		needs: storedShipsNeeds,

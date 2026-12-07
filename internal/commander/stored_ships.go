@@ -36,7 +36,8 @@ import (
 //   - A redeemed ship goes into storage at the station the player is at. It
 //     is not the ship flown.
 //   - A ship's name and ident are those the journal has given for its id: on a
-//     list, a loadout line or a rename. Its type is shown by the latest display
+//     list, a loadout line or a rename, each meaning what shipNames.with says.
+//     Its type is shown by the latest display
 //     name the journal gave for its code, as the ship flown's is; a list and a
 //     redemption give display names too.
 //   - A transfer price and time are those of the last list, quoted to the
@@ -58,9 +59,13 @@ type StoredShip struct {
 	// the code as the journal wrote it when it gave none.
 	TypeName string
 	ID       ShipID
-	Name     Opt[string] // the name the journal last gave this ship's id
-	Ident    Opt[string] // the ident the journal last gave this ship's id
-	Place    StoredPlace
+	// Name is the name the journal last gave this ship's id: given and empty
+	// when the ship has none, not given when the journal has given none.
+	Name Opt[string]
+	// Ident is the ident the journal last gave this ship's id: the player's
+	// own, or the one the game gave the ship. Never given and empty.
+	Ident Opt[string]
+	Place StoredPlace
 	// TransferCost, in credits, and TransferTime, in seconds, are the last
 	// list's figures for a transfer to the station where it was written. Not
 	// given for a ship stored or sent for since, nor for one in transit, nor
@@ -187,14 +192,14 @@ func (c *commanderState) listShips(s *State, e StoredShipsListed) {
 }
 
 // listedShip returns a ship of a list, at a place, and keeps the name and the
-// display name the list gives it.
+// display name the list gives it. The name means what shipNames.with says; an
+// entry with no name key changes nothing, because how the game lists a named
+// ship at the list's own station has not been seen.
 func (c *commanderState) listedShip(s *State, l ListedShip, place heldPlace) storedShip {
 	code := gamedata.Normalize(l.TypeCode)
 	s.nameType(code, l.TypeName)
 	if l.Name.Given {
-		n := c.names[l.ShipID]
-		n.name = l.Name
-		c.names[l.ShipID] = n
+		c.names[l.ShipID] = c.names[l.ShipID].with(l.Name, Opt[string]{})
 	}
 	return storedShip{id: l.ShipID, code: code, written: l.TypeCode, place: place, value: l.Value, hot: l.Hot}
 }

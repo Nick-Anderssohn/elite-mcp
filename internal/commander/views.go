@@ -1,6 +1,8 @@
 package commander
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
@@ -197,6 +199,10 @@ const (
 	// modules states it. Warning.Count says how many. commander never puts
 	// it in a Meta: an answer gives it for what it shows.
 	WarnStoredEngineeringNotKnown
+	// WarnLegalStateNotListed is a legal state whose word, as Status.json
+	// gives it, is not one of AllLegalStateWords: it is passed on as the game
+	// wrote it. The warning holds no word.
+	WarnLegalStateNotListed
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -246,6 +252,8 @@ func (k WarningKind) String() string {
 		return "station not named"
 	case WarnStoredEngineeringNotKnown:
 		return "stored engineering not known"
+	case WarnLegalStateNotListed:
+		return "legal state not listed"
 	}
 	return "unknown warning kind"
 }
@@ -355,8 +363,13 @@ type ShipIdentity struct {
 	// or the code as the journal wrote it when it gave none.
 	TypeName string
 	ID       Opt[ShipID]
-	Name     Opt[string] // the name the player gave the ship
-	Ident    Opt[string] // the ident the player gave the ship
+	// Name is the ship's name: given and empty when the ship has none, which
+	// the player has not named; not given when the journals read have not
+	// said. Never only spaces.
+	Name Opt[string]
+	// Ident is the ship's ident: the player's own, or the one the game gave
+	// the ship. Never given and empty.
+	Ident Opt[string]
 }
 
 // Credits is the commander's credit balance.
@@ -374,8 +387,26 @@ type Credits struct {
 // running game writes it.
 type LegalState struct {
 	Known Known
+	// Value is the game's word, as Status.json wrote it: never mapped to
+	// another, and never empty or only spaces. A word not in
+	// AllLegalStateWords is kept, and the view carries a
+	// WarnLegalStateNotListed.
 	Value string
 	At    time.Time // the time of the Status.json it was read from
+}
+
+// AllLegalStateWords returns the closed list of the words the game's journal
+// documentation lists for the legal state of Status.json, spelled and ordered
+// as it lists them. The documentation says what none of them means. Each call
+// returns a new slice.
+func AllLegalStateWords() []string {
+	return []string{"Clean", "IllegalCargo", "Speeding", "Wanted", "Hostile", "PassengerWanted", "Warrant", "Allied", "Thargoid"}
+}
+
+// legalStateListed says whether a word is one of AllLegalStateWords,
+// compared without regard to case.
+func legalStateListed(word string) bool {
+	return slices.ContainsFunc(AllLegalStateWords(), func(w string) bool { return strings.EqualFold(w, word) })
 }
 
 // StatusView answers who, where and in what the player is, and with how

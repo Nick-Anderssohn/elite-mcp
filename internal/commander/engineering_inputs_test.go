@@ -154,6 +154,7 @@ func TestEngineeringInputsComeFromOneSnapshot(t *testing.T) {
 var sideFileWarningKinds = []WarningKind{
 	WarnSideFileNotReady, WarnSideFileOfAnotherCommander, WarnFiguresOlderThanModules,
 	WarnPowerDrawStale, WarnRoutePlottedElsewhere, WarnCargoFileOfTheSRV,
+	WarnLegalStateNotListed,
 }
 
 func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
@@ -170,7 +171,8 @@ func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
 		SideFile[Status]{State: SideNotReady}, SideFile[ModulePower]{State: SideNotReady},
 		SideFile[Route]{State: SideNotReady}, SideFile[CargoFile]{State: SideNotReady},
 	}
-	written := sides{statusFile(5, Status{Balance: 2000, HasBalance: true}), powerFile(5), routeFile(), cargoFile(5, CargoVesselSRV, gold)}
+	// The status file's legal state is a word the list lacks.
+	written := sides{statusFile(5, Status{Balance: 2000, HasBalance: true, LegalState: "Pardoned", HasLegalState: true}), powerFile(5), routeFile(), cargoFile(5, CargoVesselSRV, gold)}
 	rolled := roll(30, Engineering{Level: Some(5), Quality: Some(0.2)})
 	cases := []struct {
 		name   string

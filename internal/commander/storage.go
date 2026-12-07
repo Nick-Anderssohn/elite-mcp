@@ -14,7 +14,8 @@ import "time"
 //     each of the two lists, and on every other line that names both. A
 //     stored ship or module shows its station's name only when its market id
 //     is among them. No table of stations is bundled, and no outside source
-//     is asked.
+//     is asked. The two stored questions read every journal file inside the
+//     look-back, so a station is named whenever a file inside it names it.
 //   - A market id is never shown in place of a name.
 //   - A ship or module in transit is in transit until the clock has passed
 //     its arrival; at that very second it is still in transit. Its arrival

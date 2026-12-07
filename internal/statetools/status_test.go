@@ -134,26 +134,22 @@ func TestCommanderStatusBuildsOutput(t *testing.T) {
 	})
 
 	t.Run("ship_names_not_given", func(t *testing.T) {
-		// After a switch, a ship whose name and ident the journal has not
-		// given: they are left out and listed. A name the journal gave as
-		// empty is shown empty, and is not listed.
+		// After a switch, a ship whose name, ident and id the journal has not
+		// given: they are left out and listed. A ship with no name is
+		// TestShipWithNoName's.
 		v := knownView()
 		v.Ship.Name = commander.Opt[string]{}
-		v.Ship.Ident = commander.Some("")
+		v.Ship.Ident = commander.Opt[string]{}
 		v.Ship.ID = commander.Opt[commander.ShipID]{}
 		_, got := answerOf(t, v)
 		ship, _ := got["ship"].(map[string]any)
-		if _, ok := ship["name"]; ok {
-			t.Errorf("ship has a name the journal did not give: %v", ship)
+		for _, k := range []string{"name", "ident", "id"} {
+			if _, ok := ship[k]; ok {
+				t.Errorf("ship has a %s the journal did not give: %v", k, ship)
+			}
 		}
-		if _, ok := ship["id"]; ok {
-			t.Errorf("ship has an id the journal did not give: %v", ship)
-		}
-		if ident, ok := ship["ident"]; !ok || ident != "" {
-			t.Errorf("ship's ident = %v (present %t), want an empty ident present", ident, ok)
-		}
-		if parts := notKnownParts(t, got); !slices.Equal(parts, []string{"ship.name", "ship.id"}) {
-			t.Errorf("not_known parts = %v, want [ship.name ship.id]", parts)
+		if parts := notKnownParts(t, got); !slices.Equal(parts, []string{"ship.name", "ship.ident", "ship.id"}) {
+			t.Errorf("not_known parts = %v, want [ship.name ship.ident ship.id]", parts)
 		}
 	})
 
@@ -407,7 +403,9 @@ func TestDescriptionRules(t *testing.T) {
 			"open can also be a game that crashed",                        // the game's state
 			"credits are as of the last login unless the game is running", // the credits' age
 			"says how old it is", "not_known",                             // the answer's age, and what it could not find
+			"legal_state is the game's own word", "the legal state is known only while the game runs", // the legal state
 		)
+		noLegalStateExample(t, &fakeTracker{view: knownView()}, commanderStatus)
 	})
 	t.Run("ship_loadout", func(t *testing.T) {
 		descriptionRules(t, &fakeTracker{loadout: loadoutView()}, shipLoadout,
@@ -456,7 +454,9 @@ func TestDescriptionRules(t *testing.T) {
 			"the legal state is known only while the game runs",              // when the legal state is known
 			fmt.Sprintf("at most %d kinds of goods", commander.MaxCargoRows), // the limit, from commander
 			"says how old it is",
+			"legal_state is the game's own word",
 		)
+		noLegalStateExample(t, &fakeTracker{cargo: cargoView()}, shipCargo)
 	})
 	t.Run("engineers", func(t *testing.T) {
 		descriptionRules(t, &fakeTracker{engineers: engineersView()}, engineers,
@@ -495,6 +495,24 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
 	t.Run("stored_ships", storedShipsDescriptionRules)
 	t.Run("stored_modules", storedModulesDescriptionRules)
+}
+
+// noLegalStateExample checks that neither the description nor the output
+// schema of tool says "such as Clean or Wanted": the texts name every word
+// of the list instead, and explain none.
+func noLegalStateExample(t *testing.T, fake *fakeTracker, tool string) {
+	t.Helper()
+	cs, _ := connect(t, fake)
+	listed := listedTool(t, cs, tool)
+	schema, err := json.Marshal(listed.OutputSchema)
+	if err != nil {
+		t.Fatalf("marshal the output schema: %v", err)
+	}
+	for what, text := range map[string]string{"description": listed.Description, "output schema": string(schema)} {
+		if strings.Contains(strings.ToLower(text), "such as clean or wanted") {
+			t.Errorf("the %s says \"such as Clean or Wanted\"", what)
+		}
+	}
 }
 
 // descriptionRules checks a state tool's description: under 4000
@@ -539,13 +557,15 @@ func descriptionRules(t *testing.T, fake *fakeTracker, tool, opening string, wan
 	}
 }
 
-// TestDescriptionNamesWhatLeavesThePC checks that a tool returning a name
-// the player chose says so in its description.
+// TestDescriptionNamesWhatLeavesThePC checks that a tool returning the
+// commander's name or a ship's name and ident says in its description that
+// they leave the PC. The ident the game gives is made from the commander's
+// name, so it is named too, though the player may not have chosen it.
 func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 	t.Run("commander_status", func(t *testing.T) {
 		cs, _ := connect(t, &fakeTracker{view: knownView()})
 		d := strings.ToLower(listedStatusTool(t, cs).Description)
-		for _, want := range []string{"the commander's name", "the ship's name and ident", "which the player chose", "leave the pc"} {
+		for _, want := range []string{"the commander's name", "the ship's name and ident", "leave the pc"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("description does not say %q", want)
 			}
@@ -554,7 +574,7 @@ func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 	t.Run("ship_loadout", func(t *testing.T) {
 		cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
 		d := strings.ToLower(listedTool(t, cs, shipLoadout).Description)
-		for _, want := range []string{"the ship's name and ident", "which the player chose", "leave the pc"} {
+		for _, want := range []string{"the ship's name and ident", "leave the pc"} {
 			if !strings.Contains(d, want) {
 				t.Errorf("description does not say %q", want)
 			}

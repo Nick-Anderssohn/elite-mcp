@@ -59,8 +59,8 @@ type GameLoaded struct {
 	Vessel        Opt[string] // Ship: the game's code of the vessel, a ship, an SRV or a suit
 	VesselName    Opt[string] // Ship_Localised: the vessel's display name, when given
 	ShipID        Opt[ShipID]
-	ShipName      Opt[string] // the name the player gave the ship
-	ShipIdent     Opt[string] // the ident the player gave the ship
+	ShipName      Opt[string] // the ship's name; empty or one space when the player has not named it
+	ShipIdent     Opt[string] // the player's own ident for the ship; empty when they set none
 	Credits       int64
 	Loan          int64
 	StartedLanded Opt[bool] // StartLanded
@@ -244,8 +244,8 @@ type ShipSeen struct {
 	Stamp
 	TypeCode  string      // Ship: the game's code of the ship's type, in lower case
 	ShipID    ShipID      // ShipID
-	ShipName  Opt[string] // ShipName: the name the player gave the ship
-	ShipIdent Opt[string] // ShipIdent: the ident the player gave the ship
+	ShipName  Opt[string] // ShipName: the ship's name; empty or one space when the player has not named it
+	ShipIdent Opt[string] // ShipIdent: the ship's ident, the player's own or the one the game gave the ship
 
 	// The ship's figures, as the game worked them out for this loadout.
 	MaxJumpRange  Opt[float64] // MaxJumpRange: light years, with no cargo and fuel for one jump only
@@ -277,13 +277,13 @@ type ShipSwitched struct {
 	MarketID     Opt[MarketID] // MarketID: the station of the shipyard
 }
 
-// ShipRenamed is a SetUserShipName line: the player named a ship, or gave
-// it an ident.
+// ShipRenamed is a SetUserShipName line: the player named a ship, or set its
+// ident.
 type ShipRenamed struct {
 	Stamp
 	ShipID    ShipID      // ShipID
-	ShipName  Opt[string] // UserShipName
-	ShipIdent Opt[string] // UserShipId
+	ShipName  Opt[string] // UserShipName: the ship's name; empty when the player cleared it
+	ShipIdent Opt[string] // UserShipId: the player's own ident for the ship
 }
 
 // CargoListed is a Cargo line: the game writes one whenever the cargo of the

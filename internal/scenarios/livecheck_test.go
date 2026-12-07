@@ -14,7 +14,7 @@ func liveAnswer() map[string]any {
 	return map[string]any{
 		"commander": "Test Pilot", "system": "Sol", "system_seen_at": "2026-12-02T09:00:10Z",
 		"docked": true, "landed": false, "on_foot": false,
-		"ship":    map[string]any{"type": "Cobra Mk III", "type_code": "cobramkiii"},
+		"ship":    map[string]any{"type": "Cobra Mk III", "type_code": "cobramkiii", "name": "Made Up", "ident": "TP-01"},
 		"credits": 5.0, "credits_source": "status_file", "legal_state": "Clean",
 		"as_of": "2026-12-02T09:00:15Z", "age_seconds": 0.0, "game_state": "closed", "login_in_progress": false,
 		"not_known": []any{}, "warnings": []any{}, "data_source": "journal",
@@ -156,12 +156,16 @@ func liveRanksAnswer() map[string]any {
 }
 
 // liveShipsAnswer is an answer of stored_ships as a real folder could give
-// it: one ship at a station, one in transit.
+// it: the ship flown, one ship at a station, named, and one in transit, with
+// no name.
 func liveShipsAnswer() map[string]any {
 	a := liveAnswer()
+	a["flying"] = a["ship"]
+	delete(a, "ship")
 	a["ships"] = []any{
-		map[string]any{"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "in_transit": false},
-		map[string]any{"type": "Python", "type_code": "python", "id": 6.0, "in_transit": true},
+		map[string]any{"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "in_transit": false,
+			"name": "Made Up Two", "ident": "TP-04"},
+		map[string]any{"type": "Python", "type_code": "python", "id": 6.0, "in_transit": true, "ident": "TP-06"},
 	}
 	a["total"], a["page"], a["list_as_of"] = 2.0, 0.0, "2026-12-02T09:00:15Z"
 	return a
@@ -216,6 +220,17 @@ func TestLiveChecks(t *testing.T) {
 		rows[0] = row(rows[0].(map[string]any), change)
 		return rows
 	}
+	// ship returns the ship of liveAnswer with a change, under key.
+	ship := func(key string, change map[string]any) map[string]any {
+		return map[string]any{key: row(liveAnswer()["ship"].(map[string]any), change)}
+	}
+	// shipRow returns the stored ships of liveShipsAnswer with a change to the
+	// first.
+	shipRow := func(change map[string]any) map[string]any {
+		rows := append([]any(nil), liveShipsAnswer()["ships"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return map[string]any{"ships": rows}
+	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
 		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
@@ -235,6 +250,16 @@ func TestLiveChecks(t *testing.T) {
 		{"SS1", "ship_nowhere", map[string]any{"ships": []any{map[string]any{"type": "Python", "in_transit": false}}}, "ships[].system"},
 		{"SS1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
 		{"SS1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"SS1", "flying_with_no_name", ship("flying", map[string]any{"name": nil}), ""},
+		{"SS1", "flying_not_known", map[string]any{"flying": nil, "not_known": notKnown("flying")}, ""},
+		{"SS1", "row_with_no_name", shipRow(map[string]any{"name": nil, "ident": nil}), ""},
+		{"SS1", "empty_flying_name", ship("flying", map[string]any{"name": ""}), "flying.name"},
+		{"SS1", "flying_name_of_one_space", ship("flying", map[string]any{"name": " "}), "flying.name"},
+		{"SS1", "empty_flying_ident", ship("flying", map[string]any{"ident": ""}), "flying.ident"},
+		{"SS1", "empty_row_name", shipRow(map[string]any{"name": ""}), "ships[].name"},
+		{"SS1", "row_name_of_one_space", shipRow(map[string]any{"name": " "}), "ships[].name"},
+		{"SS1", "empty_row_ident", shipRow(map[string]any{"ident": ""}), "ships[].ident"},
+		{"SS1", "row_name_not_text", shipRow(map[string]any{"name": 4.0}), "ships[].name"},
 
 		{"SM1", "right", nil, ""},
 		{"SM1", "none_stored", map[string]any{"modules": []any{}, "total": 0.0, "stored_total": 0.0}, ""},
@@ -309,11 +334,16 @@ func TestLiveChecks(t *testing.T) {
 		{"SL1", "grade_0", map[string]any{"modules": modules(row(fsd, map[string]any{"grade": 0.0}))}, "modules[].grade"},
 		{"SL1", "progress_above_100", map[string]any{"modules": modules(row(fsd, map[string]any{"grade_progress_percent": 100.5}))}, "modules[].grade_progress_percent"},
 		{"SL1", "progress_as_text", map[string]any{"modules": modules(row(fsd, map[string]any{"grade_progress_percent": "20"}))}, "modules[].grade_progress_percent"},
+		{"SL1", "ship_with_no_name", ship("ship", map[string]any{"name": nil}), ""},
+		{"SL1", "empty_ship_name", ship("ship", map[string]any{"name": ""}), "ship.name"},
+		{"SL1", "ship_name_of_one_space", ship("ship", map[string]any{"name": " "}), "ship.name"},
+		{"SL1", "empty_ship_ident", ship("ship", map[string]any{"ident": ""}), "ship.ident"},
 
 		{"SL2", "plain", map[string]any{"modules": livePlainAnswer()["modules"]}, ""},
 		{"SL2", "loadout_not_known", map[string]any{"modules": nil, "not_known": notKnown("loadout")}, ""},
 		{"SL2", "row_with_a_blueprint", nil, "modules[].blueprint"},
 		{"SL2", "loadout_not_listed", map[string]any{"modules": nil}, "modules"},
+		{"SL2", "empty_ship_name", row(ship("ship", map[string]any{"name": ""}), map[string]any{"modules": livePlainAnswer()["modules"]}), "ship.name"},
 
 		{"SL3", "right", nil, ""},
 		{"SL3", "draw_not_known", map[string]any{"power": map[string]any{"capacity_mw": 15.3}, "not_known": notKnown("power.draw_mw")}, ""},
@@ -325,6 +355,7 @@ func TestLiveChecks(t *testing.T) {
 		{"SL3", "capacity_not_listed", map[string]any{"power": map[string]any{"draw_mw": 2.0, "draw_retracted_mw": 1.0}}, "power.capacity_mw"},
 		{"SL3", "draw_below_retracted", map[string]any{"power": map[string]any{"capacity_mw": 15.3, "draw_mw": 1.0, "draw_retracted_mw": 2.0}}, "power.draw_mw"},
 		{"SL3", "retracted_missing", map[string]any{"power": map[string]any{"capacity_mw": 15.3, "draw_mw": 1.0}}, "power.draw_mw"},
+		{"SL3", "empty_ship_ident", ship("ship", map[string]any{"ident": " "}), "ship.ident"},
 
 		{"SL4", "right", nil, ""},
 		{"SL4", "loadout_not_known", map[string]any{"max_jump_range_ly": nil, "not_known": notKnown("loadout")}, ""},
@@ -332,6 +363,7 @@ func TestLiveChecks(t *testing.T) {
 		{"SL4", "range_zero", map[string]any{"max_jump_range_ly": 0.0}, "max_jump_range_ly"},
 		{"SL4", "range_as_text", map[string]any{"max_jump_range_ly": "38.75"}, "max_jump_range_ly"},
 		{"SL4", "range_not_listed", map[string]any{"max_jump_range_ly": nil}, "max_jump_range_ly"},
+		{"SL4", "empty_ship_name", ship("ship", map[string]any{"name": ""}), "ship.name"},
 
 		{"PR1", "right", nil, ""},
 		{"PR1", "no_route", map[string]any{"has_route": false, "stops": []any{}, "stops_total": 0.0, "on_route": nil, "jumps_left": nil}, ""},
@@ -452,6 +484,7 @@ func TestLiveChecks(t *testing.T) {
 		{"CS1", "empty_system", map[string]any{"system": ""}, "system"},
 		{"CS1", "place_not_listed", map[string]any{"system": nil, "not_known": notKnown("ship")}, "system"},
 		{"CS1", "not_known_not_a_list", map[string]any{"system": nil, "not_known": "place"}, "not_known"},
+		{"CS1", "empty_ship_name", ship("ship", map[string]any{"name": ""}), "ship.name"},
 
 		{"CS2", "right", nil, ""},
 		{"CS2", "from_login", map[string]any{"credits_source": "login"}, ""},
@@ -461,12 +494,20 @@ func TestLiveChecks(t *testing.T) {
 		{"CS2", "credits_not_listed", map[string]any{"credits": nil, "credits_source": nil}, "credits"},
 		{"CS2", "other_source", map[string]any{"credits_source": "bank"}, "credits_source"},
 		{"CS2", "no_source", map[string]any{"credits_source": nil}, "credits_source"},
+		{"CS2", "empty_ship_ident", ship("ship", map[string]any{"ident": ""}), "ship.ident"},
 
 		{"CS3", "right", nil, ""},
 		{"CS3", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
 		{"CS3", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "cobramkiii"}}, "ship"},
 		{"CS3", "ship_not_an_object", map[string]any{"ship": "Cobra Mk III"}, "ship"},
 		{"CS3", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"CS3", "ship_with_no_name", ship("ship", map[string]any{"name": nil}), ""},
+		{"CS3", "ship_with_no_name_or_ident", map[string]any{"ship": map[string]any{"type": "Cobra Mk III"},
+			"not_known": notKnown("ship.ident")}, ""},
+		{"CS3", "empty_ship_name", ship("ship", map[string]any{"name": ""}), "ship.name"},
+		{"CS3", "ship_name_of_one_space", ship("ship", map[string]any{"name": " "}), "ship.name"},
+		{"CS3", "empty_ship_ident", ship("ship", map[string]any{"ident": ""}), "ship.ident"},
+		{"CS3", "ship_ident_of_spaces", ship("ship", map[string]any{"ident": "  "}), "ship.ident"},
 	}
 	for _, c := range cases {
 		t.Run(c.id+"/"+c.name, func(t *testing.T) {

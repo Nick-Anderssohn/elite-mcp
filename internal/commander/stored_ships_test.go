@@ -467,8 +467,10 @@ func walkStoredShipsInAnOlderFile(t *testing.T) {
 	if v.Flying.Known != KnownYes || v.Flying.ID != Some(ShipID(3)) {
 		t.Errorf("flying %+v, want ship 3", v.Flying)
 	}
-	if v.Counts.FilesWalked != 3 || src.olderCalls != 2 {
-		t.Errorf("%d files walked after %d Older calls, want 3 and 2", v.Counts.FilesWalked, src.olderCalls)
+	// The walk reads every file inside the look-back, so it asks for one more
+	// after the oldest and is told there is none.
+	if v.Counts.FilesWalked != 3 || src.olderCalls != 3 {
+		t.Errorf("%d files walked after %d Older calls, want 3 and 3", v.Counts.FilesWalked, src.olderCalls)
 	}
 
 	// The list in the newest file, after a login on foot: the ship flown is
@@ -481,8 +483,8 @@ func walkStoredShipsInAnOlderFile(t *testing.T) {
 	if v.StoredShips.Known != KnownYes || v.Flying.Known != KnownYes || v.Flying.ID != Some(ShipID(1)) {
 		t.Errorf("stored ships %v, flying %+v; want both known, flying ship 1", v.StoredShips.Known, v.Flying)
 	}
-	if v.Counts.FilesWalked != 2 || src.olderCalls != 1 {
-		t.Errorf("%d files walked after %d Older calls, want 2 and 1", v.Counts.FilesWalked, src.olderCalls)
+	if v.Counts.FilesWalked != 2 || src.olderCalls != 2 {
+		t.Errorf("%d files walked after %d Older calls, want 2 and 2", v.Counts.FilesWalked, src.olderCalls)
 	}
 
 	// No list inside the look-back: not found in it, with the ship flown

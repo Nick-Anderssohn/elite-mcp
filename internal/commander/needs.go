@@ -96,6 +96,17 @@ var (
 	needStoredShipList = Need{Name: "the last list of stored ships", Found: func(s *State, _ []Batch) bool {
 		return s.storedShipsListed()
 	}}
+
+	// needWholeLookBack is never met, so the walk goes on to the look-back
+	// cap or the oldest file. A stored answer is the game's last list patched
+	// by every line since, and much of it comes from lines older than the
+	// list: the name of a station, the destination of a thing in transit,
+	// whether a ship was redeemed, and a stored ship's name and ident. Read
+	// whole, the look-back gives each of them whenever a file inside it holds
+	// the line, and the answer does not depend on what was asked before.
+	needWholeLookBack = Need{Name: "every journal file inside the look-back", Found: func(*State, []Batch) bool {
+		return false
+	}}
 )
 
 // needShipAtPowerFile returns the need of the ship at the time a power file
@@ -149,14 +160,16 @@ var (
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
-	// storedModulesNeeds are a login and the last list of stored modules,
-	// which the walk back looks for in older files.
-	storedModulesNeeds = []Need{needLogin, needStoredModuleList}
+	// storedModulesNeeds are a login, the last list of stored modules, which
+	// the walk back looks for in older files, and every journal file inside
+	// the look-back, for what older lines give the list.
+	storedModulesNeeds = []Need{needLogin, needStoredModuleList, needWholeLookBack}
 	// storedShipsNeeds are a login, the last list of stored ships, which the
-	// walk back looks for in older files, and the ship flown, which the
-	// answer shows beside the list: after a login on foot it is in an older
-	// file.
-	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip}
+	// walk back looks for in older files, the ship flown, which the answer
+	// shows beside the list: after a login on foot it is in an older file,
+	// and every journal file inside the look-back, for what older lines give
+	// the list.
+	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip, needWholeLookBack}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)

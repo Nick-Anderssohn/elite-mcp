@@ -43,8 +43,8 @@ type Loadout struct {
 	At            time.Time
 	Ship          string  // "" means DefaultShipCode
 	ShipID        uint64  // 0 means DefaultShipID
-	ShipName      string  // "" means DefaultShipName
-	ShipIdent     string  // "" means DefaultShipIdent
+	ShipName      string  // "" means DefaultShipName; Empty writes an empty name
+	ShipIdent     string  // "" means DefaultShipIdent; Empty writes an empty ident
 	MaxJumpRange  float64 // 0 means DefaultMaxJumpRange
 	UnladenMass   float64 // 0 means DefaultUnladenMass
 	CargoCapacity int     // 0 means DefaultCargoCapacity
@@ -70,8 +70,8 @@ func (l Loadout) Line() string {
 	return build(l.At, "Loadout", l.Omit,
 		KeyValue{"Ship", or(l.Ship, DefaultShipCode)},
 		KeyValue{"ShipID", or(l.ShipID, DefaultShipID)},
-		KeyValue{"ShipName", or(l.ShipName, DefaultShipName)},
-		KeyValue{"ShipIdent", or(l.ShipIdent, DefaultShipIdent)},
+		KeyValue{"ShipName", orText(l.ShipName, DefaultShipName)},
+		KeyValue{"ShipIdent", orText(l.ShipIdent, DefaultShipIdent)},
 		KeyValue{"ModulesValue", 0},
 		KeyValue{"HullValue", 0},
 		KeyValue{"HullHealth", 1.0},
@@ -155,8 +155,8 @@ type SetUserShipName struct {
 	At           time.Time
 	Ship         string // "" means DefaultShipCode
 	ShipID       uint64 // 0 means DefaultShipID
-	UserShipName string // "" means DefaultShipName
-	UserShipID   string // "" means DefaultShipIdent
+	UserShipName string // "" means DefaultShipName; Empty writes an empty name
+	UserShipID   string // "" means DefaultShipIdent; Empty writes an empty ident
 	Omit         []string
 }
 
@@ -165,7 +165,7 @@ func (s SetUserShipName) Line() string {
 	return build(s.At, "SetUserShipName", s.Omit,
 		KeyValue{"Ship", or(s.Ship, DefaultShipCode)},
 		KeyValue{"ShipID", or(s.ShipID, DefaultShipID)},
-		KeyValue{"UserShipName", or(s.UserShipName, DefaultShipName)},
-		KeyValue{"UserShipId", or(s.UserShipID, DefaultShipIdent)},
+		KeyValue{"UserShipName", orText(s.UserShipName, DefaultShipName)},
+		KeyValue{"UserShipId", orText(s.UserShipID, DefaultShipIdent)},
 	)
 }

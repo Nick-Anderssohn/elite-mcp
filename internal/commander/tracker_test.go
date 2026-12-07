@@ -154,6 +154,26 @@ func TestNeeds(t *testing.T) {
 	t.Run("vouchers_since_the_last_death", needVouchersTest)
 	t.Run("stored_module_list", needStoredModuleListTest)
 	t.Run("stored_ship_list", needStoredShipListTest)
+	t.Run("every_journal_file_inside_the_look_back", func(t *testing.T) {
+		// Never met, whatever the state and the batches hold: the walk goes on
+		// to the look-back cap or the oldest file.
+		for name, h := range map[string][]Batch{
+			"nothing":                  nil,
+			"a session":                held(file(0, session(0, pilot, pilotFID, "Sol", 1000)...)),
+			"both lists":               held(file(0, dockedAboard(moduleList(3), shipList(4, []ListedShip{aspHere()}))...)),
+			"a death":                  held(file(0, login(0, pilot, pilotFID), Died{Stamp: st(1)})),
+			"a legacy file":            held(legacyFile(0, login(0, pilot, pilotFID)), file(1, login(1440, pilot, pilotFID))),
+			"every file of a folder":   held(moduleWalkFiles()...),
+			"files past the look-back": held(namingFile(-181), file(0, session(0, pilot, pilotFID, "Sol", 1000)...)),
+		} {
+			if found(needWholeLookBack, h) {
+				t.Errorf("%s met the need", name)
+			}
+		}
+		if needWholeLookBack.Name != "every journal file inside the look-back" {
+			t.Errorf("the need is named %q", needWholeLookBack.Name)
+		}
+	})
 	t.Run("the_ship_at_the_power_files_time", func(t *testing.T) {
 		need := needShipAtPowerFile(at(15))
 		for name, events := range map[string][]Event{

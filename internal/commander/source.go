@@ -131,7 +131,7 @@ type SideFile[T any] struct {
 type Status struct {
 	Balance       int64 // the credit balance
 	HasBalance    bool
-	LegalState    string // the game's word for it, for example Clean or Wanted
+	LegalState    string // the game's word for it, as written: see AllLegalStateWords
 	HasLegalState bool
 }
 

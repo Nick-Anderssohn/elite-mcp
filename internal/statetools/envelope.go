@@ -181,6 +181,9 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnStoredEngineeringNotKnown:
 		return fmt.Sprintf("%s engineering that is not known; the game's next list of stored modules gives it.",
 			plural(w.Count, "stored module has", "stored modules have"))
+	case commander.WarnLegalStateNotListed:
+		// It holds no word: a warning never holds a journal value.
+		return "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

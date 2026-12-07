@@ -677,6 +677,77 @@ func TestLegalState(t *testing.T) {
 	}
 }
 
+func TestLegalStateWords(t *testing.T) {
+	notListed := Warning{Kind: WarnLegalStateNotListed}
+	legal := func(word string) SideFile[Status] {
+		return statusFile(30, Status{LegalState: word, HasLegalState: true})
+	}
+	t.Run("the_list", func(t *testing.T) {
+		want := []string{"Clean", "IllegalCargo", "Speeding", "Wanted", "Hostile", "PassengerWanted", "Warrant", "Allied", "Thargoid"}
+		got := AllLegalStateWords()
+		if !slices.Equal(got, want) {
+			t.Errorf("AllLegalStateWords() = %v, want %v", got, want)
+		}
+		got[0] = "changed"
+		if AllLegalStateWords()[0] != "Clean" {
+			t.Error("AllLegalStateWords shares its slice with its callers")
+		}
+	})
+	t.Run("listed", func(t *testing.T) {
+		for _, word := range AllLegalStateWords() {
+			v := withStatus(t, legal(word))
+			if want := (LegalState{Known: KnownYes, Value: word, At: at(30)}); v.LegalState != want {
+				t.Errorf("%s: legal state %+v, want %+v", word, v.LegalState, want)
+			}
+			if slices.Contains(v.Warnings, notListed) {
+				t.Errorf("%s: warnings %+v, want none for a listed word", word, v.Warnings)
+			}
+		}
+	})
+	t.Run("listed_in_another_case", func(t *testing.T) {
+		for _, word := range []string{"allied", "HOSTILE", "passengerwanted"} {
+			v := withStatus(t, legal(word))
+			if v.LegalState != (LegalState{Known: KnownYes, Value: word, At: at(30)}) || len(v.Warnings) != 0 {
+				t.Errorf("%s: legal state %+v, warnings %+v; want it as written, with no warning", word, v.LegalState, v.Warnings)
+			}
+		}
+	})
+	t.Run("not_listed", func(t *testing.T) {
+		v := withStatus(t, legal("Pardoned"))
+		if want := (LegalState{Known: KnownYes, Value: "Pardoned", At: at(30)}); v.LegalState != want {
+			t.Errorf("legal state %+v, want %+v: a word not listed is passed on as written", v.LegalState, want)
+		}
+		if !slices.Equal(v.Warnings, []Warning{notListed}) {
+			t.Errorf("warnings %+v, want only %v", v.Warnings, notListed)
+		}
+	})
+	t.Run("not_listed_reaches_the_cargo_view", func(t *testing.T) {
+		src := source(file(0, aboard()...))
+		src.cargo = cargoFile(5, CargoVesselShip, painite)
+		src.status = statusFile(6, Status{LegalState: "Pardoned", HasLegalState: true})
+		v := askCargo(t, track(src))
+		if v.LegalState != (LegalState{Known: KnownYes, Value: "Pardoned", At: at(6)}) {
+			t.Errorf("legal state %+v, want the word as written", v.LegalState)
+		}
+		if !slices.Contains(v.Warnings, notListed) {
+			t.Errorf("warnings %+v, want %v", v.Warnings, notListed)
+		}
+	})
+	for _, c := range []struct{ name, word string }{{"empty", ""}, {"only_spaces", "  \t "}} {
+		t.Run(c.name, func(t *testing.T) {
+			v := withStatus(t, legal(c.word))
+			// The reason a file that holds no legal state gives.
+			absent := withStatus(t, statusFile(30, Status{}))
+			if v.LegalState != absent.LegalState || v.LegalState != (LegalState{Known: NotWrittenYet}) {
+				t.Errorf("legal state %+v, want %+v, as a file with no legal state gives", v.LegalState, absent.LegalState)
+			}
+			if len(v.Warnings) != 0 {
+				t.Errorf("warnings %+v, want none", v.Warnings)
+			}
+		})
+	}
+}
+
 func TestStatusFileOfAClosedGame(t *testing.T) {
 	v := withStatus(t, statusFile(5, Status{}))
 	if v.Credits != (Credits{Known: KnownYes, Amount: 1000, At: at(10)}) || v.LegalState != (LegalState{Known: NotWrittenYet}) {
@@ -744,6 +815,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnBlueprintNotInTable.String(), "blueprint not in table"},
 		{WarnStationNotNamed.String(), "station not named"},
 		{WarnStoredEngineeringNotKnown.String(), "stored engineering not known"},
+		{WarnLegalStateNotListed.String(), "legal state not listed"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

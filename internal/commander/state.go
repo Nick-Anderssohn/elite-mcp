@@ -748,8 +748,11 @@ type statusJudgement struct {
 //
 //   - The credits are those of the latest login, or the file's balance when
 //     the file holds one and is not older than that login's GameLoaded.
-//   - The legal state is the file's, when it holds one. Otherwise it is not
-//     written yet: only the running game writes it.
+//   - The legal state is the file's word, as written, when it holds one
+//     that is not empty or only spaces. A word not in AllLegalStateWords,
+//     compared without regard to case, is still passed on, with a
+//     WarnLegalStateNotListed. Otherwise it is not written yet: only the
+//     running game writes it.
 //   - A file stamped while another commander was playing is discarded, with
 //     a warning. A file not ready is a warning.
 func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
@@ -772,8 +775,11 @@ func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 		if v.HasBalance && (fresh || ours) {
 			j.credits = Credits{Known: KnownYes, Amount: v.Balance, At: f.At, FromStatusFile: true}
 		}
-		if v.HasLegalState {
+		if v.HasLegalState && strings.TrimSpace(v.LegalState) != "" {
 			j.legal = LegalState{Known: KnownYes, Value: v.LegalState, At: f.At}
+			if !legalStateListed(v.LegalState) {
+				j.warnings = append(j.warnings, Warning{Kind: WarnLegalStateNotListed})
+			}
 		}
 	}
 	return j

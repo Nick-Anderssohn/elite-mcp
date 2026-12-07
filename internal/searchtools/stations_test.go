@@ -420,7 +420,7 @@ func TestErrorWording(t *testing.T) {
 		},
 		{
 			name: "unknown_system",
-			err: &search.UnknownSystemError{Name: "Sool", Candidates: []string{
+			err: &search.UnknownSystemError{Field: "ReferenceSystem", Name: "Sool", Candidates: []string{
 				"Sol", "Solati", "Sollaro", "Solong", "Solarya", "Solocates"}},
 			want: `No system is named exactly "Sool". Spansh offered these names instead: "Sol", "Solati", "Sollaro", "Solong", "Solarya". ` +
 				`If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.`,
@@ -428,7 +428,7 @@ func TestErrorWording(t *testing.T) {
 		},
 		{
 			name: "unknown_system_no_candidates",
-			err:  &search.UnknownSystemError{Name: "Qwxzzy"},
+			err:  &search.UnknownSystemError{Field: "ReferenceSystem", Name: "Qwxzzy"},
 			want: `No system is named exactly "Qwxzzy", and Spansh offered no similar names. ` +
 				`Check the spelling of reference_system with the user and call again.`,
 			wantLevel: "INFO",

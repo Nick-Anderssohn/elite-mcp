@@ -356,7 +356,7 @@ func TestStarsErrorWording(t *testing.T) {
 		{
 			name:      "unknown_system",
 			args:      map[string]any{"reference_system": "Barnards Star"},
-			err:       &search.UnknownSystemError{Name: "Barnards Star", Candidates: []string{"Barnard's Star"}},
+			err:       &search.UnknownSystemError{Field: "ReferenceSystem", Name: "Barnards Star", Candidates: []string{"Barnard's Star"}},
 			want:      `No system is named exactly "Barnards Star". Spansh offered these names instead: "Barnard's Star". If one of them is the system the user meant, call again with it as reference_system; otherwise check the spelling with the user.`,
 			wantLevel: "INFO",
 		},

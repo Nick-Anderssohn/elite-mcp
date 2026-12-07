@@ -15,9 +15,13 @@
 // TestLiveTracker asks the Tracker for the player's status over the real
 // folder. TestLiveSymbols checks that every material, module code, stock
 // power plant, star class, engineer id, blueprint, experimental effect and
-// pilot rank the real journals write is in gamedata's table for it, and that
-// the legal state of Status.json is one of the words commander lists; its
-// check is a function over a journal folder, with a Logic test of its own. TestLiveEngineers checks the merge rule of
+// pilot rank the real journals write is in gamedata's table for it, that the
+// legal state of Status.json is one of the words commander lists, and, in its
+// list material_names, that every display name the game's full lists of
+// materials give a material the table holds is the table's name for it,
+// character for character, with no "s" dropped; it prints the symbol of a
+// material whose name differs, never the display name. Its check is a
+// function over a journal folder, with a Logic test of its own. TestLiveEngineers checks the merge rule of
 // engineer progress: it replays every journal file through commander.State,
 // one event at a time, and compares each login's engineer list with the
 // progress the State held for that commander just before it, rank for rank

@@ -1,6 +1,7 @@
 # Per-cycle plan files for the PR workflow. They are edited during a run and
-# must stay uncommitted. The committed record is docs/plans/.
-plans/
+# must stay uncommitted. The committed record is docs/plans/. The leading
+# slash keeps the rule to the folder at the root, so docs/plans/ is not ignored.
+/plans/
 
 # Build and test output
 /bin/

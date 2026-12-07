@@ -222,6 +222,16 @@ type Resurrected struct{ Stamp }
 // GameClosed is a Shutdown line: the game closed. Only its time is kept.
 type GameClosed struct{ Stamp }
 
+// PowerplaySeen is a Powerplay, PowerplayJoin or PowerplayMerits line: a line
+// the game writes only for a commander pledged to a Power. Only its time is
+// kept: the Power, the rank and the merits are never read.
+type PowerplaySeen struct{ Stamp }
+
+// PowerplayRankChanged is a PowerplayRank line: the player's Powerplay rank
+// changed, so a rank reward may have been claimed since. Only its time is
+// kept: the Power and the rank are never read.
+type PowerplayRankChanged struct{ Stamp }
+
 // LoginListsArrived is a Missions line, written at login: the last line of a
 // login block, and the game's list of the player's missions. The line ends
 // the login whatever its lists hold.

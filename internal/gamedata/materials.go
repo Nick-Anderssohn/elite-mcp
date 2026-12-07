@@ -123,17 +123,21 @@ func MaterialBySymbol(symbol string) (Material, bool) {
 // FindMaterial finds the material a typed name means, matched loosely
 // against the table's English names: case, spaces and punctuation are
 // ignored. A name that matches none is then tried as a symbol, so a symbol an
-// answer showed finds its material too. When neither finds one it returns
-// the closest names instead.
+// answer showed finds its material too, and last with a final "s" dropped
+// from each word of both, so a name with an "s" too many or too few finds
+// its material (findDroppingS). When none finds one it returns the closest
+// names instead.
 func FindMaterial(name string) (m Material, ok bool, suggestions []string) {
-	m, ok, suggestions = findLoose(name, materials.get().rows, func(m Material) string { return m.Name })
+	rows := materials.get().rows
+	nameOf := func(m Material) string { return m.Name }
+	m, ok, suggestions = findLoose(name, rows, nameOf)
 	if ok {
 		return m, true, nil
 	}
 	if bySymbol, found := MaterialBySymbol(name); found {
 		return bySymbol, true, nil
 	}
-	return Material{}, false, suggestions
+	return findDroppingS(name, rows, nameOf, suggestions)
 }
 
 // AllMaterials returns every row of the materials table, in the table's

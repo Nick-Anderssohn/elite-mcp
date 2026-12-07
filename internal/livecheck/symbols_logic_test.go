@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
 )
 
@@ -27,6 +28,17 @@ const (
 	madeUpLegalState = "Pardoned"
 )
 
+// tableMaterial returns a material of a list, named by its symbol, with the
+// materials table's name for it as its display name, as the game writes it.
+func tableMaterial(t *testing.T, symbol string, count int) journaltest.Material {
+	t.Helper()
+	m, ok := gamedata.MaterialBySymbol(symbol)
+	if !ok {
+		t.Fatalf("%s is not in the materials table", symbol)
+	}
+	return journaltest.Material{Name: symbol, Count: count, DisplayName: m.Name}
+}
+
 // startJump returns a StartJump line, which names the star class the jump
 // arrives at. No builder writes it, as no decoder reads it.
 func startJump(at time.Time, class string) string {
@@ -40,7 +52,9 @@ func startJump(at time.Time, class string) string {
 // (a cosmetic slot, the empty slot of a swap, a power plant whose
 // engineering states its capacity) is left out. A legal state word the list
 // lacks is reported as the game wrote it, and a listed one, in any case, is
-// not.
+// not. A material whose display name in a full list is not the table's name
+// is reported by its symbol, and a list whose names agree with the table's
+// is not.
 func TestLiveSymbolsLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	header := journaltest.Fileheader{At: at}.Line()
@@ -67,7 +81,10 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		{
 			name: "all_known",
 			lines: []string{header, known, journaltest.ModuleSwap{At: at}.Line(), engineeredPlant, startJump(at, "K"),
-				journaltest.Materials{At: at}.Line(), journaltest.MaterialCollected{At: at, Name: "Iron"}.Line(),
+				journaltest.Materials{At: at,
+					Manufactured: []journaltest.Material{tableMaterial(t, "chemicalprocessors", 12)},
+					Encoded:      []journaltest.Material{tableMaterial(t, "dataminedwake", 4)}}.Line(),
+				journaltest.MaterialCollected{At: at, Name: "Iron"}.Line(),
 				journaltest.EngineerProgress{At: at}.Line(), journaltest.EngineerUpdate{At: at, Rank: 4}.Line(),
 				journaltest.Rank{At: at}.Line(), journaltest.Progress{At: at, Percent: journaltest.Ladders{Combat: 99}}.Line(),
 				journaltest.Promotion{At: at}.Line()},
@@ -80,8 +97,10 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			// The engineered plant's blueprint, by its name; no effect.
 			// The rank list's eight ladders at 0, and the promotion to
 			// combat 1; the percentage is no rank.
+			// The display names of the list's two materials that carry
+			// one; the raw list carries none.
 			seen: map[string]int{tableMaterials: 4, tableModules: 5, tablePowerPlants: 1, tableStarClasses: 3, tableEngineers: 3,
-				tableBlueprints: 1, tableEffects: 0, tableRanks: 9},
+				tableBlueprints: 1, tableEffects: 0, tableRanks: 9, tableMaterialNames: 2},
 		},
 		{
 			name: "material_of_each_material_line",
@@ -248,6 +267,45 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			seen:   map[string]int{tableLegal: 0},
 		},
 		{
+			// A display name that differs from the table's, by an "s" or by
+			// case, is reported by the material's symbol, once, even when
+			// another list gives the table's name. A material the table
+			// lacks is the materials list's to report, not this one's, and
+			// a display name of a line that is not a full list is not read.
+			name: "material_name_differs",
+			lines: []string{
+				header,
+				journaltest.Materials{At: at,
+					Manufactured: []journaltest.Material{tableMaterial(t, "chemicalprocessors", 12),
+						{Name: madeUpMaterial, Count: 1, DisplayName: "Made Up Name"}},
+					Encoded: []journaltest.Material{{Name: "compactemissionsdata", Count: 5, DisplayName: "Abnormal Compact Emission Data"},
+						tableMaterial(t, "dataminedwake", 4)}}.Line(),
+				journaltest.Materials{At: at.Add(time.Hour),
+					Manufactured: []journaltest.Material{{Name: "chemicalprocessors", Count: 12, DisplayName: "chemical processors"}},
+					Encoded:      []journaltest.Material{tableMaterial(t, "compactemissionsdata", 5)}}.Line(),
+				journaltest.MaterialCollected{At: at, Name: "iron"}.Line(),
+			},
+			unknown: map[string][]string{tableMaterials: {madeUpMaterial}, tableMaterialNames: {"chemicalprocessors", "compactemissionsdata"}},
+			seen:    map[string]int{tableMaterialNames: 3},
+		},
+		{
+			// Every display name the game wrote is the table's name, in
+			// every list, whatever the form of the symbol; a material
+			// written with no display name is not seen.
+			name: "material_names_agree",
+			lines: []string{
+				header,
+				journaltest.Materials{At: at,
+					Raw:          []journaltest.Material{{Name: "iron", Count: 10}},
+					Manufactured: []journaltest.Material{tableMaterial(t, "chemicalprocessors", 12)},
+					Encoded: []journaltest.Material{tableMaterial(t, "compactemissionsdata", 5),
+						{Name: "$dataminedwake_name;", Count: 4, DisplayName: "Datamined Wake Exceptions"}}}.Line(),
+				journaltest.Materials{At: at.Add(time.Hour), Manufactured: []journaltest.Material{},
+					Encoded: []journaltest.Material{tableMaterial(t, "compactemissionsdata", 6)}}.Line(),
+			},
+			seen: map[string]int{tableMaterialNames: 3},
+		},
+		{
 			name:    "star_class_of_a_journal_line",
 			lines:   []string{header, startJump(at, madeUpStarClass), startJump(at, "q_madeup")},
 			unknown: map[string][]string{tableStarClasses: {"q_madeup"}},
@@ -295,7 +353,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 	}
 
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}

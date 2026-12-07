@@ -91,6 +91,49 @@ func AllMatches(given string, candidates []string) []string {
 	return out
 }
 
+// MatchDroppingS finds the one candidate that equals given once case,
+// spaces and punctuation are set aside and a final "s" is dropped from each
+// word of both. A word is a run of letters and digits, so "Pulse Lasers"
+// finds "Pulse Laser" and "Military Grade Alloy" finds "Military Grade
+// Alloys". A name typed with its words run together is one word, and only
+// its last "s" is dropped. It returns the candidate's own spelling.
+//
+// When more than one spelling fits it finds none and returns, as fits,
+// every spelling that does, each once, in the list's order, so that a
+// caller can offer them. When none fits it returns nothing. A given name
+// that is empty once its "s" is dropped, such as "s" alone, fits nothing.
+//
+// Match and AllMatches never drop an "s". A caller tries this only for a
+// name whose plural cannot mean another thing, and never for the name of a
+// place: a typed "Smith Port" must not find "Smiths Port".
+func MatchDroppingS(given string, candidates []string) (match string, ok bool, fits []string) {
+	key := keyDroppingS(given)
+	if key == "" {
+		return "", false, nil
+	}
+	for _, c := range candidates {
+		if keyDroppingS(c) == key && !slices.Contains(fits, c) {
+			fits = append(fits, c)
+		}
+	}
+	if len(fits) == 1 {
+		return fits[0], true, nil
+	}
+	return "", false, fits
+}
+
+// keyDroppingS is s's words in lower case, each without a final "s", run
+// together.
+func keyDroppingS(s string) string {
+	var b strings.Builder
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		b.WriteString(strings.TrimSuffix(matchKey(w), "s"))
+	}
+	return b.String()
+}
+
 // matchKey is s in lower case with everything but letters and digits removed.
 func matchKey(s string) string {
 	var b strings.Builder

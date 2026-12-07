@@ -49,6 +49,9 @@ func TestMatch(t *testing.T) {
 		{"suggestions capped and unique", "cobra",
 			[]string{"Cobra MkIII", "Cobra MkIV", "Cobra MkV", "Cobra MkIII", "Cobra MkVI", "Cobra MkVII", "Cobra MkVIII"},
 			"", false, []string{"Cobra MkV", "Cobra MkIV", "Cobra MkVI", "Cobra MkIII", "Cobra MkVII"}},
+		// Match never drops an "s": a typed name that differs from a
+		// candidate by one is not that candidate. MatchDroppingS does.
+		{"a_final_s_is_not_dropped", "Smith Port", []string{"Smiths Port"}, "", false, []string{"Smiths Port"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -173,4 +176,116 @@ func TestAllMatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMatchDroppingS(t *testing.T) {
+	candidates := []string{
+		"Abnormal Compact Emissions Data", "Pulse Laser", "Military Grade Alloys",
+		"Mine Launcher", "Gold", "Golds", "Frame Shift Drive",
+	}
+	tests := []struct {
+		name       string
+		given      string
+		candidates []string
+		match      string
+		ok         bool
+		fits       []string
+	}{
+		// The typed name has an "s" the candidate lacks.
+		{"an_s_too_many", "pulse lasers", candidates, "Pulse Laser", true, nil},
+		{"an_s_too_many", "Frame Shifts Drive", candidates, "Frame Shift Drive", true, nil},
+		// The candidate has an "s" the typed name lacks.
+		{"an_s_too_few", "Abnormal Compact Emission Data", candidates, "Abnormal Compact Emissions Data", true, nil},
+		// An "s" dropped on more than one word, on either side, with case
+		// and punctuation set aside as Match sets them aside.
+		{"on_several_words", "MILITARY-GRADES ALLOY", candidates, "Military Grade Alloys", true, nil},
+		// Two candidates fit: none is found, and both are named, each
+		// once, in the list's order.
+		{"two_candidates_fit", "golds", append(slices.Clone(candidates), "Golds"), "", false, []string{"Gold", "Golds"}},
+		// A letter other than a final "s" differs, an "s" stands inside a
+		// word, or a word is added: nothing fits.
+		{"another_letter_differs", "Pulse Lasert", candidates, "", false, nil},
+		{"another_letter_differs", "Mine Lsauncher", candidates, "", false, nil},
+		{"another_letter_differs", "Pulse Lasers X", candidates, "", false, nil},
+		{"no_letters", " -_- ", []string{"-", "_", " -_- ", "s"}, "", false, nil},
+		// A name that is empty once its "s" is dropped fits nothing, not
+		// even a candidate that is empty so too.
+		{"only_an_s", "s", []string{"S", "ss", "s s", "Gold"}, "", false, nil},
+		{"only_an_s", " S. ", []string{"S", "Gold"}, "", false, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			before := slices.Clone(tc.candidates)
+			got, ok, fits := match.MatchDroppingS(tc.given, tc.candidates)
+			if got != tc.match || ok != tc.ok || !slices.Equal(fits, tc.fits) {
+				t.Errorf("MatchDroppingS(%q) = %q, %t, %q; want %q, %t, %q",
+					tc.given, got, ok, fits, tc.match, tc.ok, tc.fits)
+			}
+			if !slices.Equal(tc.candidates, before) {
+				t.Errorf("the candidates changed to %q", tc.candidates)
+			}
+			// Match and AllMatches do not drop an "s": where the two
+			// spellings differ by one, they find nothing.
+			if ok && key(got) != key(tc.given) {
+				if m, found, _ := match.Match(tc.given, tc.candidates); found {
+					t.Errorf("Match(%q) found %q", tc.given, m)
+				}
+				if all := match.AllMatches(tc.given, tc.candidates); all != nil {
+					t.Errorf("AllMatches(%q) = %q, want nothing", tc.given, all)
+				}
+			}
+		})
+	}
+}
+
+// keyDroppingS mirrors the documented rule of MatchDroppingS: each word in
+// lower case without a final "s", the words run together.
+func keyDroppingS(s string) string {
+	var b strings.Builder
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		b.WriteString(strings.TrimSuffix(key(w), "s"))
+	}
+	return b.String()
+}
+
+// FuzzMatchDroppingS checks that MatchDroppingS never panics and keeps its
+// promises on any input: a match is the one candidate whose key, with each
+// word's final "s" dropped, is the given name's, and it comes with no fits;
+// with no match, fits are distinct candidates with that key, two or more,
+// in the list's order, or none at all; and a given name that is empty so
+// finds nothing.
+func FuzzMatchDroppingS(f *testing.F) {
+	for _, c := range matchCandidates {
+		f.Add(c+"s", c, "Platinums", "")
+		f.Add(strings.ToUpper(c), c+"S", "Gold", "x")
+	}
+	f.Add("", "", "", "")
+	f.Add("s", "S", "ss", "s s")
+	f.Add("\xff\xfes", "\xff", "a\x00bs", "ÅÄÖs")
+	f.Add("İstanbuls", "istanbul", "ISTANBUL", "ı")
+	f.Fuzz(func(t *testing.T, given, c1, c2, c3 string) {
+		candidates := append([]string{c1, c2, c3}, matchCandidates...)
+		got, ok, fits := match.MatchDroppingS(given, candidates)
+		want := keyDroppingS(given)
+		var all []string
+		for _, c := range candidates {
+			if want != "" && keyDroppingS(c) == want && !slices.Contains(all, c) {
+				all = append(all, c)
+			}
+		}
+		switch {
+		case ok:
+			if len(all) != 1 || got != all[0] || fits != nil {
+				t.Fatalf("MatchDroppingS(%q) = %q, %q; the candidates that fit are %q", given, got, fits, all)
+			}
+		case got != "":
+			t.Fatalf("no match, but match = %q", got)
+		case len(all) == 1:
+			t.Fatalf("MatchDroppingS(%q) found none; %q fits alone", given, all[0])
+		case !slices.Equal(fits, all) && (len(all) > 1 || fits != nil):
+			t.Fatalf("MatchDroppingS(%q) fits = %q, want %q", given, fits, all)
+		}
+	})
 }

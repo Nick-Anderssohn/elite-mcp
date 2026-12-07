@@ -59,27 +59,38 @@ import (
 //     when the file is there and holds one that is not empty or only spaces,
 //     judged against commander.AllLegalStateWords without regard to case. Its
 //     code is the word as the game wrote it.
+//   - material_names: the display name (Name_Localised) the game wrote for
+//     every material of its full lists of materials, read from the raw lines
+//     by its key, as no decoder reads it. Only a material the materials
+//     table holds is judged: one it lacks is the materials list's to report.
+//     A material is known when every display name the game wrote for its
+//     symbol is the table's name, character for character: nothing is
+//     matched loosely and no "s" is dropped. Its code is the symbol, in
+//     normal form; the display name is never printed.
 //
 // It is the one check allowed to print a value: a game code its table
-// lacks, or a legal state word the list lacks, one on a line, and nothing
+// lacks, a legal state word the list lacks, or the symbol of a material
+// whose display name is not the table's name, one on a line, and nothing
 // else of the line or file it stood in (approved by the owner on 2026-12-05,
-// and for the legal state on 2026-12-06, docs/decisions.md).
+// for the legal state on 2026-12-06, and for the material names with the
+// plan of cycle 23, docs/decisions.md).
 
 // The tables the check covers, in the order it reports them.
 const (
-	tableMaterials   = "materials"
-	tableModules     = "modules"
-	tablePowerPlants = "power_plants"
-	tableStarClasses = "star_classes"
-	tableEngineers   = "engineers"
-	tableBlueprints  = "blueprints"
-	tableEffects     = "experimental_effects"
-	tableRanks       = "ranks"
-	tableLegal       = "legal_states"
+	tableMaterials     = "materials"
+	tableModules       = "modules"
+	tablePowerPlants   = "power_plants"
+	tableStarClasses   = "star_classes"
+	tableEngineers     = "engineers"
+	tableBlueprints    = "blueprints"
+	tableEffects       = "experimental_effects"
+	tableRanks         = "ranks"
+	tableLegal         = "legal_states"
+	tableMaterialNames = "material_names"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -87,6 +98,12 @@ const powerCapacityLabel = "PowerCapacity"
 
 // starClassKey is the key under which a journal line writes a star class.
 const starClassKey = "StarClass"
+
+// materialsEvent is the event of the game's full list of materials, and
+// materialListKeys the keys of its three lists.
+const materialsEvent = "Materials"
+
+var materialListKeys = []string{"Raw", "Manufactured", "Encoded"}
 
 // symbolCount is what the check found for one table.
 type symbolCount struct {
@@ -155,6 +172,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	blueprints, effects, ranks, legal := codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	displayNames := map[string]map[string]bool{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
 		r.Dropped += b.Dropped
@@ -168,6 +186,13 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 	for _, data := range files {
 		starClassesOf(data, stars)
+		materialNamesOf(data, displayNames)
+	}
+	names := codeSet{}
+	for symbol := range displayNames {
+		if _, ok := gamedata.MaterialBySymbol(symbol); ok {
+			names.add(symbol)
+		}
 	}
 	for _, s := range route.Value.Stops {
 		stars.add(s.StarClass)
@@ -206,6 +231,15 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 		}),
 		tableRanks: ranks.count(tableRanks, knownRank),
 		tableLegal: legal.count(tableLegal, listedLegalState),
+		tableMaterialNames: names.count(tableMaterialNames, func(code string) bool {
+			m, _ := gamedata.MaterialBySymbol(code)
+			for name := range displayNames[code] {
+				if name != m.Name {
+					return false
+				}
+			}
+			return true
+		}),
 	}
 	return r, nil
 }
@@ -424,14 +458,51 @@ func starClassesOf(data []byte, stars codeSet) {
 	}
 }
 
+// materialNamesOf adds the display name of every material a full list of
+// materials in a raw journal file names with one to names, by the
+// material's symbol in normal form. A line that does not parse is skipped:
+// TestLiveRead counts those. A display name that is empty or only spaces is
+// none.
+func materialNamesOf(data []byte, names map[string]map[string]bool) {
+	data = bytes.TrimPrefix(data, byteOrderMark)
+	key := []byte(`"` + materialsEvent + `"`)
+	for line := range bytes.SplitSeq(data, []byte("\n")) {
+		if !bytes.Contains(line, key) {
+			continue
+		}
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(bytes.TrimSpace(line), &fields) != nil || stringOf(fields["event"]) != materialsEvent {
+			continue
+		}
+		for _, list := range materialListKeys {
+			var items []map[string]json.RawMessage
+			if json.Unmarshal(fields[list], &items) != nil {
+				continue
+			}
+			for _, it := range items {
+				symbol := gamedata.Normalize(stringOf(it["Name"]))
+				name := stringOf(it["Name_Localised"])
+				if symbol == "" || strings.TrimSpace(name) == "" {
+					continue
+				}
+				if names[symbol] == nil {
+					names[symbol] = map[string]bool{}
+				}
+				names[symbol][name] = true
+			}
+		}
+	}
+}
+
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
 // on a line, and nothing else. The materials, modules, engineers, blueprints,
-// experimental_effects and ranks subtests also need one of their kind to have
-// been seen; legal_states passes with nothing seen, when there is no
-// Status.json or it holds no legal state. The check needs every journal file
-// to be read and every line to be decoded, or it could miss a code.
+// experimental_effects, ranks and material_names subtests also need one of
+// their kind to have been seen; legal_states passes with nothing seen, when
+// there is no Status.json or it holds no legal state. The check needs every
+// journal file to be read and every line to be decoded, or it could miss a
+// code.
 func TestLiveSymbols(t *testing.T) {
 	dir := journalFolder(t)
 	r, err := checkSymbols(t.Context(), dir)
@@ -454,7 +525,7 @@ func TestLiveSymbols(t *testing.T) {
 			if len(c.Unknown) > 0 {
 				t.Errorf("%d codes seen in the journals are not in the %s table", len(c.Unknown), table)
 			}
-			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects, tableRanks}, table) && c.Seen == 0 {
+			if slices.Contains([]string{tableModules, tableMaterials, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableMaterialNames}, table) && c.Seen == 0 {
 				t.Errorf("nothing of the %s table was seen, so the table was not tested", table)
 			}
 		})

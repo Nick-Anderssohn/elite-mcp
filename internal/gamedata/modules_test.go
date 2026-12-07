@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
 // TestModuleByCode checks the module table and the rules on codes of each
@@ -189,6 +191,19 @@ func TestFindModule(t *testing.T) {
 			}
 		}
 	})
+	// A name with an "s" too many or too few on a word finds its module.
+	t.Run("a_final_s", func(t *testing.T) {
+		for typed, want := range map[string]string{
+			"Pulse Lasers":         "Pulse Laser",
+			"frame shifts drives":  "Frame Shift Drive",
+			"Thruster":             "Thrusters",
+			"Agile Boost Thruster": "Agile Boost Thrusters",
+		} {
+			if got, ok, _ := FindModule(typed); !ok || got != want {
+				t.Errorf("FindModule(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
 	t.Run("unknown_gets_suggestions", func(t *testing.T) {
 		got, ok, sugg := FindModule("pulse lazer")
 		if ok || got != "" {
@@ -227,6 +242,52 @@ func TestFindModuleGroup(t *testing.T) {
 			}
 		}
 	})
+	// A name with an "s" too many or too few on a word finds its kind.
+	t.Run("a_final_s", func(t *testing.T) {
+		for typed, want := range map[string]ModuleGroup{
+			"Pulse Lasers":       "pulse_laser",
+			"multi-cannons":      "multi_cannon",
+			"Thruster":           "thrusters",
+			"shields generators": "shield_generator",
+		} {
+			if got, ok, _ := FindModuleGroup(typed); !ok || got != want {
+				t.Errorf("FindModuleGroup(%q) = %q, %v, want %q", typed, got, ok, want)
+			}
+		}
+	})
+	// A word that is no kind's name but fits one kind's name by its words
+	// finds that kind.
+	t.Run("one_kind_by_its_words", func(t *testing.T) {
+		for typed, want := range map[string]ModuleGroup{
+			"interdictor":       "frame_shift_drive_interdictor",
+			"field maintenance": "auto_field_maintenance_unit",
+			"collector limpets": "collector_limpet_controller",
+			"hatch breaker":     "hatch_breaker_limpet_controller",
+		} {
+			if got, ok, sugg := FindModuleGroup(typed); !ok || got != want || sugg != nil {
+				t.Errorf("FindModuleGroup(%q) = %q, %v, %q, want %q", typed, got, ok, sugg, want)
+			}
+		}
+	})
+	// A word that names several kinds finds none, and suggests every kind it
+	// names, in the groups' order, however many there are.
+	t.Run("several_kinds_are_suggested", func(t *testing.T) {
+		got, ok, sugg := FindModuleGroup("limpet controller")
+		if ok || got != "" {
+			t.Errorf("FindModuleGroup(limpet controller) = %q, %v, want none", got, ok)
+		}
+		want := []string{
+			"Collector Limpet Controller", "Fuel Transfer Limpet Controller", "Hatch Breaker Limpet Controller",
+			"Prospector Limpet Controller", "Repair Limpet Controller", "Decontamination Limpet Controller",
+			"Recon Limpet Controller", "Research Limpet Controller", "Multi Limpet Controller",
+		}
+		if !slices.Equal(sugg, want) {
+			t.Errorf("FindModuleGroup(limpet controller) suggests %q, want %q", sugg, want)
+		}
+		if _, _, sugg := FindModuleGroup("lasers"); !slices.Equal(sugg, []string{"Pulse Laser", "Burst Laser", "Beam Laser", "Mining Laser"}) {
+			t.Errorf("FindModuleGroup(lasers) suggests %q, want the four lasers", sugg)
+		}
+	})
 	t.Run("unknown_gets_suggestions", func(t *testing.T) {
 		got, ok, sugg := FindModuleGroup("multi canon")
 		if ok || got != "" {
@@ -239,6 +300,111 @@ func TestFindModuleGroup(t *testing.T) {
 	if ModuleGroup("not_a_group").Valid() || ModuleGroup("not_a_group").Name() != "" {
 		t.Error("an unknown group is valid or has a name")
 	}
+}
+
+// TestFindModuleGroups checks the lookup of every kind a typed word names.
+func TestFindModuleGroups(t *testing.T) {
+	limpets := []ModuleGroup{
+		"collector_limpet_controller", "fuel_transfer_limpet_controller", "hatch_breaker_limpet_controller",
+		"prospector_limpet_controller", "repair_limpet_controller", "decontamination_limpet_controller",
+		"recon_limpet_controller", "research_limpet_controller", "multi_limpet_controller",
+	}
+	lasers := []ModuleGroup{"pulse_laser", "burst_laser", "beam_laser", "mining_laser"}
+	for _, tc := range []struct {
+		name string
+		// typed maps each word to the kinds it names.
+		typed map[string][]ModuleGroup
+	}{
+		// A kind's own name, matched loosely, names that kind alone.
+		{"a_kinds_name", map[string][]ModuleGroup{
+			"Pulse Laser":                 {"pulse_laser"},
+			"collector limpet controller": {"collector_limpet_controller"},
+			"MULTI-CANNON":                {"multi_cannon"},
+		}},
+		// A word that fits the names of several kinds by their words names
+		// each of them, in the groups' order.
+		{"several_kinds_by_their_words", map[string][]ModuleGroup{
+			"limpet controller": limpets,
+			"laser":             lasers,
+			"Limpet":            limpets,
+		}},
+		// A final "s" is dropped from each word of both, whether the word
+		// is a kind's name or fits several.
+		{"with_a_final_s", map[string][]ModuleGroup{
+			"Pulse Lasers":       {"pulse_laser"},
+			"Thruster":           {"thrusters"},
+			"limpet controllers": limpets,
+			"lasers":             lasers,
+			"limpetcontrollers":  limpets,
+		}},
+		// A kind's own name never names another kind, though other kinds'
+		// names hold it.
+		{"a_kinds_own_name_wins", map[string][]ModuleGroup{
+			"cannon":           {"cannon"},
+			"Cannons":          {"cannon"},
+			"shield generator": {"shield_generator"},
+			"multi-cannon":     {"multi_cannon"},
+		}},
+		// A kind's common abbreviation names that kind, though a longer
+		// kind's name holds it as a word; that word with more of the longer
+		// name still fits the longer kind.
+		{"an_abbreviation", map[string][]ModuleGroup{
+			"FSD":                  {"frame_shift_drive"},
+			"fsd":                  {"frame_shift_drive"},
+			"FSDs":                 {"frame_shift_drive"},
+			"fsd booster":          {"guardian_fsd_booster"},
+			"Guardian FSD Booster": {"guardian_fsd_booster"},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for typed, want := range tc.typed {
+				got, sugg := FindModuleGroups(typed)
+				if !slices.Equal(got, want) || sugg != nil {
+					t.Errorf("FindModuleGroups(%q) = %q, %q, want %q and no suggestion", typed, got, sugg, want)
+				}
+			}
+		})
+	}
+	// Every abbreviation names a valid kind, is written as abbreviationKey
+	// gives it, is no kind's name, and is a word of another kind's name, the
+	// one reason it is listed.
+	t.Run("abbreviations_are_whole", func(t *testing.T) {
+		for _, a := range groupAbbreviations {
+			if !a.group.Valid() {
+				t.Errorf("abbreviation %q names %q, not a kind", a.abbreviation, a.group)
+			}
+			if abbreviationKey(a.abbreviation) != a.abbreviation {
+				t.Errorf("abbreviation %q is not written as abbreviationKey gives it", a.abbreviation)
+			}
+			held := false
+			for _, g := range ModuleGroups() {
+				if abbreviationKey(g.Name()) == a.abbreviation {
+					t.Errorf("abbreviation %q is the name of %q", a.abbreviation, g)
+				}
+				if g != a.group && slices.Contains(droppingS(wordsOf(g.Name())), a.abbreviation) {
+					held = true
+				}
+			}
+			if !held {
+				t.Errorf("abbreviation %q is a word of no other kind's name, so it need not be listed", a.abbreviation)
+			}
+		}
+	})
+	// A word that fits nothing names no kind, and gets the closest names.
+	t.Run("fits_nothing", func(t *testing.T) {
+		got, sugg := FindModuleGroups("limpet controler")
+		if got != nil {
+			t.Errorf("FindModuleGroups(limpet controler) = %q, want none", got)
+		}
+		if len(sugg) == 0 || len(sugg) > match.MaxSuggestions {
+			t.Errorf("FindModuleGroups(limpet controler) suggests %q, want 1 to %d of the closest names", sugg, match.MaxSuggestions)
+		}
+		for _, typed := range []string{"", "!!!", "s", "laser cannon"} {
+			if got, _ := FindModuleGroups(typed); got != nil {
+				t.Errorf("FindModuleGroups(%q) = %q, want none", typed, got)
+			}
+		}
+	})
 }
 
 // FuzzModuleByCode checks that no code makes the lookup panic, and that what

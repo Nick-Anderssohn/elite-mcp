@@ -135,12 +135,16 @@ func (t *Tracker) Route(ctx context.Context) (RouteView, error) {
 
 // Materials answers what materials the player holds: the game's last full
 // list, with every later change applied. It needs a login, because the game
-// writes the list at every login, and reads no side file.
+// writes the list at every login, and reads no side file. Its Meta warns when
+// the Powerplay rank changed since the list.
 func (t *Tracker) Materials(ctx context.Context) (MaterialsView, error) {
 	return ask(ctx, t, question[MaterialsView]{
 		needs: materialsNeeds,
 		take: func(r reading) MaterialsView {
-			return MaterialsView{Meta: r.meta, Materials: r.state.Materials()}
+			m := r.state.Materials()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, materialsWarnings(m)...)
+			return MaterialsView{Meta: meta, Materials: m}
 		},
 	})
 }
@@ -215,16 +219,20 @@ func (t *Tracker) Vouchers(ctx context.Context) (VouchersView, error) {
 // engineers. The three come from one snapshot, through the one path every
 // question runs, so they cannot be from different moments. Its needs are
 // those of Loadout, Materials and Engineers together, and it reads no side
-// file.
+// file. Its Meta warns, as that of Materials does, when the Powerplay rank
+// changed since the list of materials.
 func (t *Tracker) EngineeringInputs(ctx context.Context) (EngineeringInputsView, error) {
 	return ask(ctx, t, question[EngineeringInputsView]{
 		needs: engineeringInputsNeeds,
 		take: func(r reading) EngineeringInputsView {
+			m := r.state.Materials()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, materialsWarnings(m)...)
 			return EngineeringInputsView{
-				Meta:      r.meta,
+				Meta:      meta,
 				Ship:      r.state.Ship(),
 				Loadout:   r.state.CurrentLoadout(),
-				Materials: r.state.Materials(),
+				Materials: m,
 				Engineers: r.state.Engineers(),
 			}
 		},

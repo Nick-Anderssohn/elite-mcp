@@ -344,6 +344,6 @@ func missionsDescriptionRules(t *testing.T) {
 		"back to where it was taken",
 		"passengers are not described",
 		fmt.Sprintf("at most %d missions", commander.MaxMissionRows), // the limit, from commander
-		"says how old it is",
+		"as_of is the time of the newest journal line",
 	)
 }

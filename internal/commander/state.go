@@ -45,8 +45,9 @@ import (
 //   - A loadout is kept under its ship's id and patched by the module lines
 //     between two loadout lines; the rules are those of loadout.go.
 //   - The materials are the game's last list, with every change since
-//     applied and clamped after each event; the rules are those of
-//     materials.go.
+//     applied and clamped after each event, and whether a Powerplay line and
+//     a change of the Powerplay rank came since the list; the rules are
+//     those of materials.go.
 //   - The ship's cargo is the cargo file or the last cargo line that listed
 //     the ship's hold, never the SRV's; the rules are those of cargo.go.
 //   - The progress with the engineers is the game's last list, with every
@@ -426,6 +427,10 @@ func (s *State) Apply(e Event) {
 		c.materials.list(e)
 	case MaterialsChanged:
 		c.materials.change(e)
+	case PowerplaySeen:
+		c.materials.powerplay(false)
+	case PowerplayRankChanged:
+		c.materials.powerplay(true)
 	case CargoListed:
 		c.cargo.apply(e)
 	case EngineersListed:

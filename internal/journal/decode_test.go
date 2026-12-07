@@ -209,6 +209,11 @@ func TestDecodeTable(t *testing.T) {
 		{"Died", "", journaltest.Died{At: at}.Line(), commander.Died{Stamp: stamp}},
 		{"Resurrect", "", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
 		{"Shutdown", "", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
+		// The Powerplay lines keep their time alone: no Power, rank or merits.
+		{"Powerplay", "", journaltest.Powerplay{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
+		{"PowerplayJoin", "", journaltest.PowerplayJoin{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
+		{"PowerplayMerits", "", journaltest.PowerplayMerits{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
+		{"PowerplayRank", "", journaltest.PowerplayRank{At: at}.Line(), commander.PowerplayRankChanged{Stamp: stamp}},
 		// The Missions line ends a login and lists the player's missions.
 		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
 			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
@@ -1399,6 +1404,9 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", "Modifiers":null, "Level":"5" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MassModuleStore", "Items":[ { "Slot":"A", "Name":"b", "Quality":"high" } ] }`,
 		`{ "event":"Docked", "StationName":{"a":[1,2]} }`,
+		`{ "timestamp":"yesterday", "event":"PowerplayRank", "Power":"Made Up Power", "Rank":4 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PowerplayMerits", "MeritsGained":"50", "TotalMerits":[] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Powerplay", "Power":null, "Rank":{}, "TimePledged":-1 }`,
 		journaltest.Materials{Raw: []journaltest.Material{}, Manufactured: []journaltest.Material{}, Encoded: []journaltest.Material{}}.Line(),
 		journaltest.EngineerCraft{Ingredients: []journaltest.Material{}}.Line(),
 		journaltest.EngineerContribution{Type: "Credits", Omit: []string{"Material"}}.Line(),

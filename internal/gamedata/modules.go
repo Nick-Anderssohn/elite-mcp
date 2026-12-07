@@ -348,9 +348,16 @@ func ModuleByCode(code string) (Module, bool) {
 // against the table's English names: case, spaces and punctuation are
 // ignored. It returns the name as the table spells it; ModuleByCode gives
 // that Name for every code of that kind, and several kinds may share a
-// name. When none matches it returns the closest names instead.
+// name. A name that matches none is then tried with a final "s" dropped from
+// each word of both (findDroppingS). When neither finds one it returns the
+// closest names instead.
 func FindModule(name string) (match string, ok bool, suggestions []string) {
-	return findLoose(name, modules.get().names, func(s string) string { return s })
+	names := modules.get().names
+	itself := func(s string) string { return s }
+	if match, ok, suggestions = findLoose(name, names, itself); ok {
+		return match, true, nil
+	}
+	return findDroppingS(name, names, itself, suggestions)
 }
 
 // moduleStems returns the keys of the module table, in the table's order,

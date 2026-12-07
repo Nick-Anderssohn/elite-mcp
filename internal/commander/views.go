@@ -203,6 +203,14 @@ const (
 	// gives it, is not one of AllLegalStateWords: it is passed on as the game
 	// wrote it. The warning holds no word.
 	WarnLegalStateNotListed
+	// WarnRankRewardNotCounted is materials shown while the player's
+	// Powerplay rank changed after the game's last list of them: the game
+	// writes no journal line for the materials of a rank reward, so one
+	// claimed since is not in the counts. It holds no count and no value: the
+	// server cannot know whether a reward was claimed, nor what it held.
+	// commander puts it in the Meta of MaterialsView and of
+	// EngineeringInputsView when their materials are known.
+	WarnRankRewardNotCounted
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -254,6 +262,8 @@ func (k WarningKind) String() string {
 		return "stored engineering not known"
 	case WarnLegalStateNotListed:
 		return "legal state not listed"
+	case WarnRankRewardNotCounted:
+		return "rank reward not counted"
 	}
 	return "unknown warning kind"
 }
@@ -437,7 +447,9 @@ type RouteView struct {
 
 // MaterialsView answers what materials the player holds, and how much more
 // of each they can hold. Its Meta carries no warning about a material: an
-// answer adds MaterialWarnings of the materials it shows.
+// answer adds MaterialWarnings of the materials it shows. It carries a
+// WarnRankRewardNotCounted when the materials are known and the Powerplay
+// rank changed since the list.
 type MaterialsView struct {
 	Meta
 	Materials Materials
@@ -461,7 +473,8 @@ type EngineersView struct {
 //
 // Its Meta carries no warning about the loadout, a material or an engineer:
 // an answer adds the warnings of what it shows, through MaterialWarnings and
-// EngineerWarnings.
+// EngineerWarnings. It carries a WarnRankRewardNotCounted as MaterialsView
+// does.
 type EngineeringInputsView struct {
 	Meta
 	Ship      ShipIdentity

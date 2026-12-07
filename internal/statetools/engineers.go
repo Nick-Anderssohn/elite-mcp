@@ -3,6 +3,7 @@ package statetools
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -47,7 +48,7 @@ var engineersDescription = "Lists the engineers of Elite Dangerous with the play
 type engineersInput struct {
 	Names  []string `json:"names,omitempty" jsonschema:"Engineers to list, in full, each by name, such as Felicity Farseer, matched loosely: case, spaces and punctuation are ignored, and a nickname in quotes may be left out. Left out, every engineer is listed, in short rows."`
 	Status string   `json:"status,omitempty" jsonschema:"Only the engineers at this stage of the player's progress. not_met is an engineer the journal has never named."`
-	Offers string   `json:"offers,omitempty" jsonschema:"A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it."`
+	Offers string   `json:"offers,omitempty" jsonschema:"A kind of module, such as frame shift drive or shield booster, matched loosely: only the engineers who work on it, each with the highest grade they offer on it. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names."`
 }
 
 // engineersOutput is the tool's answer. A part that is not known is left out
@@ -146,7 +147,8 @@ type engineersQuery struct {
 
 // engineersQueryOf finds what the arguments name in the tables. A name that
 // matches no engineer, or a kind of module that matches no module group, is
-// the error the model reads, with the closest names.
+// the error the model reads, with the closest names. A word that names
+// several kinds of module is refused with every kind it names.
 func engineersQueryOf(in engineersInput) (engineersQuery, error) {
 	q := engineersQuery{status: commander.EngineerStage(in.Status)}
 	for _, name := range in.Names {
@@ -159,7 +161,13 @@ func engineersQueryOf(in engineersInput) (engineersQuery, error) {
 		}
 	}
 	if in.Offers != "" {
-		g, ok, suggestions := gamedata.FindModuleGroup(in.Offers)
+		g, ok, suggestions, err := oneKind(in.Offers)
+		var several *severalKindsError
+		if errors.As(err, &several) {
+			return engineersQuery{}, toolkit.UserError(fmt.Sprintf("%q names more than one kind of module: %s. "+
+				"offers takes one kind. Call again with one of them in offers, once for each kind the user means.",
+				several.Word, quoteAll(several.Kinds)))
+		}
 		if !ok {
 			return engineersQuery{}, noSuchNameError("kind of module", in.Offers, suggestions, "the engineers of every kind of module")
 		}

@@ -103,12 +103,13 @@ func crossCheckBlueprintsLogic(t *testing.T) {
 			delete(master, "sensorlongrange")
 			long.(map[string]any)["fdname"] = "Scanner_LongRange "
 			g5 := grade(long, "5")
-			delete(g5, "Abnormal Compact Emission Data")
-			g5["Abnormal Compact Emissions Data"] = 1
 			n := g5["Niobium"]
 			delete(g5, "Niobium")
 			g5["Niobium "] = n
 			master["Scanner_LongRange"] = long
+			misspelt := grade(master["sensorfastscan"], "5")
+			delete(misspelt, "Adaptive Encryptors Capture")
+			misspelt["Adaptive Encyptors Capture"] = 1
 		}, nil)
 		if err != nil {
 			t.Fatal(err)

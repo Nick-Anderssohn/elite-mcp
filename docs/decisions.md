@@ -820,6 +820,26 @@ The owner restarted the app, and their chat session used the built server for th
 
 **Still open.** What the game's legal state words mean. Three kinds of reading exist, from one PC: `Allied` in two systems the player's own power controls, `Hostile` in one system another power controls, and `Speeding` for a few seconds on leaving a station. No reading was taken in a system no power controls.
 
+## 2026-12-06 — The materials replay and a gain the game does not log
+
+A bug report from the owner's live use showed that the game writes no journal line for the materials of a Powerplay rank reward (`docs/feature-requests.md`, "Third round", B1). The server's counts are then below the game's until the next login writes a new full list. The materials replay, `TestReplayMaterials`, compares every such list with the counts the server held just before it, exactly, and `docs/plan-milestone-2.md`, section 11, says that what a replay compares may not change to get a pass. So from the owner's next login on the replay would fail on this PC in every run with `-journal`.
+
+- **The replay allows a gain the game did not log, for a pledged commander** ("we'll go with rule 1"). When a Powerplay line of the commander lies between two full lists, a material the later list holds above the count the server held is counted as an unlogged gain and does not fail the replay. A count the server held above the list's still fails. A commander with no Powerplay line between the two lists is compared exactly, as before.
+- **Why this rule.** The journal has no sign of a claim. Its only signs are that the commander is pledged and that the rank rose, and a reward can be claimed long after its rank was reached. The rule never fails wrongly. It was put to the owner beside one other rule: the same allowance only for a list with a rank line since the list before it, which keeps more lists exact and fails wrongly, for good, when a reward is claimed in a later session than the rank was reached in.
+- **What it costs, accepted.** For a pledged commander the replay no longer catches a gain the server's own rules missed, on lists written from now on. The lists written before the commander pledged, 35 on the build PC, stay exact in every run.
+- **The replay says how many.** Its count line gains the number of lists with an unlogged gain and the number of such materials, so a rise is seen.
+- **It is the owner's change to section 11,** which an agent may not make by itself. The plan of cycle 23 carries it, with the row of that section's table.
+
+- **An answer warns only when the Powerplay rank rose since the list** ("Option 1"). `materials`, `engineering_plan` and `material_trade` then warn that the materials of a rank reward claimed since are not in the counts, and say that going to the main menu and back refreshes them. The three descriptions also say, always, that the game writes no line for those materials, which covers a reward claimed in a later session than the rank was reached in. Put to the owner beside two others: a warning on every answer while the commander is pledged, which is never silent and is on every answer; and no warning, the sentence in the descriptions alone.
+
+**Settled by the next login, the same day.** A login of a pledged commander writes a `Powerplay` line, after its list of materials. So a pledged commander has a Powerplay line after every list, and the replay's rule covers every later list of theirs, as chosen. That login's list had ten materials, each 5 above the count held, and none below (`docs/feature-requests.md`, "What the next login showed").
+
+**The plan of cycle 23 is approved** ("approved", 2026-12-06): `plans/23-live-use-2.md`, after an Opus agent at xhigh had read it against the code and its twelve findings were applied. Three things were put to the owner with it:
+
+- **The server instructions keep their clause "every answer says how old it is".** They have 2,997 of their 3,000 characters, so a clearer clause would mean rewording other parts. What `as_of` is goes into the sentence every state description ends with.
+- **One more thing a journal check may print:** the symbol of a material the table holds whose display name in the journal differs from the table's name. A symbol is a game code. The display name is never printed. This joins the two exceptions approved before: a game code a table lacks, and a legal state word the list lacks.
+- **The replay's rule covers every session of a pledged commander,** since each of their logins writes a Powerplay line. The replay still fails on a count held above the list's.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

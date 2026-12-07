@@ -255,7 +255,7 @@ Decided on 2026-12-05: older files are read when a question needs them, newest t
   | Any | A login line of the current commander. A continued part is never the stopping point: the walk goes on to part one. |
   | Location | A location line. During a login, and in an empty or header-only newest file, that is in the file before. |
   | The current ship | A line that names it, and for its modules a loadout of that ship. After a login on foot, both are in an older file. |
-  | Stored ships, stored modules | The last list of each. |
+  | Stored ships, stored modules | The last list of each, and, since cycle 22, every journal file inside the look-back (section 5.4). |
   | Missions | The acceptance of each mission the last login listed. |
   | Unclaimed vouchers | The last redemption of each kind, or the last death. |
 
@@ -330,6 +330,7 @@ Each row is something the game does that would give a wrong answer if ignored. "
 | A fetched module is in transit until its transfer time has passed (history) | Shown as in transit, with the arrival time, until the clock passes it. | Fixed-clock test |
 | A redeemed ship goes into storage (history) | It is not the ship flown. | Fixture test |
 | A transfer price and time are quoted to the station where the list was written | The answer names that station. It does not call the price "to here". | Fixture test |
+| A list names a stored thing's station by its market id alone, and much of a stored answer comes from lines older than the list: the station's name, the destination and arrival of a thing in transit, whether a ship was redeemed, and a stored ship's name and ident (live, 2026-12-06: the lines that named the 10 stations of the newest list of stored modules lay 0 to 23 files back, and reading back only to the list left 24 of 25 modules with no station name) | Decided on 2026-12-06 (cycle 22): both questions read every journal file inside the look-back, through a need that is never met, so the walk goes on to the cap or the oldest file, as for the vouchers with no death held. Too many parts of a stored answer come from before the list to chase one at a time, and this way the answer does not depend on what was asked before. A station none of those files names is shown by its system alone, with a warning; no outside source is asked. The rules that build the stored things from the lines do not change, and no other question walks further. | The need's own test; the walk to the oldest file and to the cap, also when the newest file holds the list; each part named above given by an older file, and what no file gives; the same answer asked first, after other questions and twice (`TestStoredStationWalk`); end to end through the real reader (`TestStoredThingsNameTheirStations`); live, both answers equal a full replay of the look-back (`TestLiveStations`) |
 
 ### 5.5 Errors and warnings
 

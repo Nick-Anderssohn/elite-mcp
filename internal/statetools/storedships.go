@@ -19,7 +19,8 @@ const storedShipsName = "stored_ships"
 var storedShipsDescription = "Lists the ships the player has in storage in Elite Dangerous, and where each is: " +
 	"its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, " +
 	"and what a transfer of it costs and how long it takes. " +
-	"It also gives, in flying, the ship the player flies, which is never in the list. " +
+	"It also gives, in flying, the ship the player flies, which is never in the list; flying says which ship it is and gives no value for it. " +
+	"A ship's rebuy cost is not shown. " +
 	"It reads the game's own journal files on this PC and changes nothing; it calls no outside service. " +
 	"The answer holds the ships' names and idents, and these leave the PC with the answer. " +
 	"A ship the player has not named has no name in the answer. " +

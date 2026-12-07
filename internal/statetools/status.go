@@ -23,6 +23,7 @@ const commanderStatusDescription = "Reports where the player is in Elite Dangero
 	"A ship the player has not named has no name in the answer. " +
 	"game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. " +
 	"Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. " +
+	"The amount of a bounty or a fine on the player is not shown. " +
 	legalStateSentences +
 	envelopeSentences + "\n" +
 	`Example: {}`

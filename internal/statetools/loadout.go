@@ -51,6 +51,7 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, kind or full name, to list only those, with their modified values: " +
 	"a kind's name, such as frame shift drive, finds every module of that kind, whatever its model, a plain drive and one with supercruise overcharge alike; " +
 	"a full name, such as Bi-Weave Shield Generator, that model alone; a word several kinds share, such as limpet controller, the modules of all of them. " +
+	"With modules, the jump range, masses, capacities and power come as without it. " +
 	"engineering keeps only the engineered modules, or only those not engineered. Cosmetic slots are not listed; cosmetic_slots_left_out counts them. " +
 	envelopeSentences + "\n" +
 	`Example: {"modules": ["frame shift drive"]}`

@@ -242,6 +242,9 @@ func (p part) missing(k commander.Known) notKnown {
 		if p.notLookedFor != "" {
 			n.Why = p.notLookedFor
 		}
+	case commander.PowerPlantNotListed:
+		n.Why = "The game's power file, ModulesInfo.json, does not list this ship's power plant, " +
+			"so it was last written in another vessel, such as the SRV, or there is no loadout to check it against."
 	default:
 		n.Why = "It was not found in the journal files."
 	}

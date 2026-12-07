@@ -39,11 +39,12 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which gives one for each module the right-hand modules panel lists " +
 	"and does not say which modules are switched on; power.draw_retracted_mw is the same sum without the weapon hardpoints. " +
 	"The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. " +
-	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date. " +
-	"When the journals read do not reach back to that time, the modules the file lists are compared with those fitted instead: " +
-	"draw_is_stale then means it lists one the ship does not hold in that slot, or no loadout is known to compare, " +
-	"and false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read; " +
-	"opening the panel makes the game write a new one if a figure changed. " +
+	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date: " +
+	"the server reads the journals back to the time the file was written to tell whether a module or the ship changed since. " +
+	"draw_is_stale is also true when the journals it can read do not reach back that far, because a change cannot then be ruled out. " +
+	"When the file does not list this ship's power plant, it was last written in another vessel, such as the SRV, " +
+	"so the draw is left out and named in not_known. " +
+	"Opening the panel aboard the ship makes the game write a new one if a figure changed. " +
 	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
 	"Every module is listed by default, without its modified values. " +
 	"Name up to " + strconv.Itoa(commander.MaxDetailedModules) + " modules in modules, each by its slot, its name or its kind, such as frame shift drive or pulse laser, " +
@@ -93,7 +94,7 @@ type powerOutput struct {
 	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on."`
 	DrawRetractedMW *float64 `json:"draw_retracted_mw,omitempty" jsonschema:"draw_mw without the weapon hardpoints, in megawatts."`
 	DrawAsOf        string   `json:"draw_as_of,omitempty" jsonschema:"When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed."`
-	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date. When the journals read do not reach back to draw_as_of, true when the file lists a module the ship does not hold in that slot, or no loadout is known to compare; false then does not rule out engineering, or a module fitted in a slot the file does not list, from before the journals read. Opening the right-hand modules panel makes the game write it again if a figure changed."`
+	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date: the server reads the journals back to draw_as_of to tell. Also true when the journals it can read do not reach back to draw_as_of, because a change cannot then be ruled out. Opening the right-hand modules panel aboard the ship makes the game write it again if a figure changed."`
 }
 
 // moduleOutput is one module fitted.
@@ -137,7 +138,7 @@ var (
 	capacityPart = part{name: "power.capacity_mw", how: loadoutHow}
 	drawPart     = part{
 		name:       "power.draw_mw",
-		how:        "Open the right-hand modules panel in the cockpit: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
+		how:        "Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
 		notWritten: "The game has not written ModulesInfo.json, or the file could not be used; the warnings say why when there is a reason.",
 	}
 )

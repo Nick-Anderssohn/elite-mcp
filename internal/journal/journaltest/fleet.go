@@ -42,7 +42,7 @@ type ListedShip struct {
 	ShipID            uint64 // 0 means DefaultOtherShipID
 	ShipType          string // "" means DefaultOtherShip
 	ShipTypeLocalised string // "" leaves it out, as the game does when it equals the code
-	Name              string // "" leaves it out
+	Name              string // "" leaves it out; Empty writes an empty name, as the game does for a remote ship with none
 	Value             int64  // written as given
 	Hot               bool
 	// The keys of a remote ship.
@@ -65,7 +65,7 @@ func (s ListedShip) object(remote bool) string {
 		fields = append(fields, KeyValue{"ShipType_Localised", s.ShipTypeLocalised})
 	}
 	if s.Name != "" {
-		fields = append(fields, KeyValue{"Name", s.Name})
+		fields = append(fields, KeyValue{"Name", orText(s.Name, "")})
 	}
 	switch {
 	case remote && s.InTransit:

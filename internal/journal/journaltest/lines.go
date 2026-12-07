@@ -146,3 +146,18 @@ func or[T comparable](v, def T) T {
 	}
 	return v
 }
+
+// Empty, given to a text field whose comment names it, writes that key with
+// an empty text, where "" writes the made-up default or leaves the key out.
+// The game writes a ship with no name, a login with no ident of the
+// player's own and, perhaps, a legal state that way.
+const Empty = "\x00empty"
+
+// orText is or for a text field that takes Empty: it returns "" when v is
+// Empty.
+func orText(v, def string) string {
+	if v == Empty {
+		return ""
+	}
+	return or(v, def)
+}

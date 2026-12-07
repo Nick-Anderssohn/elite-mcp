@@ -57,6 +57,40 @@ func Match(given string, candidates []string) (match string, ok bool, suggestion
 	return "", false, closest(key, candidates)
 }
 
+// AllMatches returns every candidate that matches given by Match's rule,
+// ignoring case, spaces and punctuation, each spelling once, in the
+// candidate's own spelling. The spelling that equals given, surrounding
+// spaces aside, comes first when there is one; the rest keep the list's
+// order. A list may hold one name in several spellings, as a station lookup
+// could when players named their stations alike, and a search for that name
+// is then for all of them. A given name with no letters or digits matches
+// nothing. It returns nil when nothing matches, and offers no suggestions:
+// Match does.
+func AllMatches(given string, candidates []string) []string {
+	key := matchKey(given)
+	if key == "" {
+		return nil
+	}
+	want := strings.TrimSpace(given)
+	var out []string
+	exact := -1
+	for _, c := range candidates {
+		if matchKey(c) != key || slices.Contains(out, c) {
+			continue
+		}
+		if exact < 0 && strings.TrimSpace(c) == want {
+			exact = len(out)
+		}
+		out = append(out, c)
+	}
+	if exact > 0 {
+		e := out[exact]
+		copy(out[1:exact+1], out[:exact])
+		out[0] = e
+	}
+	return out
+}
+
 // matchKey is s in lower case with everything but letters and digits removed.
 func matchKey(s string) string {
 	var b strings.Builder

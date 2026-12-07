@@ -146,7 +146,7 @@ tg_shipsystemsdata	Ship Systems Data	encoded	4
 unknownwakedata	Thargoid Wake Data	encoded	4		
 adaptiveencryptors	Adaptive Encryptors Capture	encoded	5	Encryption Files	
 classifiedscandata	Classified Scan Fragment	encoded	5	Data Archives	
-compactemissionsdata	Abnormal Compact Emission Data	encoded	5	Emission Data	
+compactemissionsdata	Abnormal Compact Emissions Data	encoded	5	Emission Data	
 dataminedwake	Datamined Wake Exceptions	encoded	5	Wake Scans	
 embeddedfirmware	Modified Embedded Firmware	encoded	5	Encoded Firmware	
 guardian_vesselblueprint	Guardian Vessel Blueprint	encoded	5		

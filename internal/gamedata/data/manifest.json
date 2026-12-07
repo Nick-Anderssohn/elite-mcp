@@ -192,7 +192,7 @@
         "name": {
           "source": "eddi",
           "path": "DataDefinitions/Properties/Materials.resx",
-          "note": "The English name, keyed by the symbol."
+          "note": "The English name, keyed by the symbol, as the game displays it. One name is the game's own and not EDDI's: compactemissionsdata is Abnormal Compact Emissions Data, the display name the journal gives it, where EDDI's has one s fewer."
         },
         "category": {
           "source": "eddi",

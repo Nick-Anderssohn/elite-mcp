@@ -106,6 +106,7 @@ var warningParts = map[commander.WarningKind]part{
 	commander.WarnRoutePlottedElsewhere:     routePart,
 	commander.WarnCargoFileOfTheSRV:         cargoPart,
 	commander.WarnStoredEngineeringNotKnown: storedModulesPart,
+	commander.WarnRankRewardNotCounted:      materialsPart,
 }
 
 // warningText is what the model reads for a warning: why, and for a kind
@@ -184,6 +185,11 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnLegalStateNotListed:
 		// It holds no word: a warning never holds a journal value.
 		return "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
+	case commander.WarnRankRewardNotCounted:
+		// It says no reward was claimed and gives no count: the server can
+		// know neither.
+		return "The player's Powerplay rank changed after the game last listed the materials, " +
+			"and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

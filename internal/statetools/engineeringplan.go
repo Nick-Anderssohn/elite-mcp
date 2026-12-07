@@ -24,7 +24,8 @@ const maxPlanLabelChars = 40
 // engineeringPlanDescription is what the model reads to decide when and how
 // to call the tool. What the tool works out comes first. It says that the
 // plan is passed with each call and nothing is stored, where each part comes
-// from, how rolls are counted and the note on moving up early, which engineer
+// from, what unloggedGainSentences says of a gain of materials the game does
+// not log, how rolls are counted and the note on moving up early, which engineer
 // is assumed, how a grade above the player's rank is counted, what is said of
 // Merc Coin, that it plans ship modules only, and ends with one example call.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
@@ -33,6 +34,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"The plan is passed with each call, up to " + strconv.Itoa(engineering.MaxPlanEntries) + " entries, and nothing is stored between calls. " +
 	"It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's own journal files on this PC, " +
 	"and the recipes from a table bundled with the server; it changes nothing and calls no outside service. " +
+	unloggedGainSentences +
 	"An entry on a fitted module starts from the engineering the module has: from its grade and progress when it has the same blueprint, and from nothing when another blueprint is replaced. " +
 	"The rolls a grade takes are 5 - rank + grade, with rank the player's rank with the engineer, so at rank 5 grade 1 takes one roll and grade 5 five; " +
 	"each roll spends the grade's recipe once, and an experimental effect is one roll with its own recipe. " +
@@ -136,7 +138,7 @@ type planMaterialOutput struct {
 var (
 	holdingsPart = part{
 		name:     "holdings",
-		how:      "The game writes the full list of materials at each login.",
+		how:      materialsRefreshedAtLogin,
 		arriving: "The game writes the list as the login loads; ask again in a moment.",
 	}
 	engineerProgressPart = part{

@@ -24,6 +24,7 @@ func TestWarningsEndWithTheirPartsAction(t *testing.T) {
 		{"route_plotted_elsewhere", commander.WarnRoutePlottedElsewhere, "route"},
 		{"cargo_file_of_the_srv", commander.WarnCargoFileOfTheSRV, "cargo"},
 		{"stored_engineering_not_known", commander.WarnStoredEngineeringNotKnown, "modules"},
+		{"rank_reward_not_counted", commander.WarnRankRewardNotCounted, "materials"},
 	}
 
 	var kinds []commander.WarningKind
@@ -32,6 +33,9 @@ func TestWarningsEndWithTheirPartsAction(t *testing.T) {
 	}
 	if got := slices.Sorted(maps.Keys(warningParts)); !slices.Equal(got, slices.Sorted(slices.Values(kinds))) {
 		t.Errorf("warningParts maps %v, want exactly %v", got, kinds)
+	}
+	if len(warningParts) != 6 {
+		t.Errorf("warningParts holds %d kinds, want 6", len(warningParts))
 	}
 
 	for _, c := range cases {

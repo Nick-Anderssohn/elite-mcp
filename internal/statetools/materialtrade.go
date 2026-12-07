@@ -22,11 +22,14 @@ const materialTradeName = "material_trade"
 // one sentence, says that a trader deals in one kind of material and that
 // some cannot be traded, that each option pays with one material, how the
 // options are ordered, that a plan passed with the call is left what it
-// needs, and that it reads the journal files and changes nothing, and ends
+// needs, that it reads the journal files and changes nothing, and what
+// unloggedGainSentences says of a gain of materials the game does not log,
+// and ends
 // with one example call.
 var materialTradeDescription = "Works out the cheapest trade at a material trader in Elite Dangerous for more units of one material, from the materials the player holds: " +
 	"each material that can pay for it, how many units that pays, how many it gets and how many are left after. " +
 	"It reads the materials the player holds from the game's own journal files on this PC; it changes nothing and calls no outside service. " +
+	unloggedGainSentences +
 	"The trader's rates are 6 for 1 a grade up, 1 for 3 a grade down and 6 for 1 between two groups of one kind, multiplied together, " +
 	"so two grades up in another group is 216 for 1, and a trade is made in whole batches of that rate. " +
 	"A trader deals in one kind of material only, raw, manufactured or encoded, so only a material of the same kind can pay, and some materials cannot be traded at all. " +

@@ -179,6 +179,7 @@ var warningKinds = []namedKind{
 	{"station_not_named", commander.WarnStationNotNamed},
 	{"stored_engineering_not_known", commander.WarnStoredEngineeringNotKnown},
 	{"legal_state_not_listed", commander.WarnLegalStateNotListed},
+	{"rank_reward_not_counted", commander.WarnRankRewardNotCounted},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -316,6 +317,14 @@ func TestWarningWording(t *testing.T) {
 		"legal_state_not_listed": {
 			{commander.Warning{Kind: commander.WarnLegalStateNotListed},
 				"legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."},
+		},
+		"rank_reward_not_counted": {
+			// It ends with the action of the materials' part, and holds no
+			// count and no value.
+			{commander.Warning{Kind: commander.WarnRankRewardNotCounted},
+				"The player's Powerplay rank changed after the game last listed the materials, and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts. The game writes the full list of materials at each login: going to the main menu and back into the game is a login."},
+			{commander.Warning{Kind: commander.WarnRankRewardNotCounted, Count: 7, Symbol: "M-symbol", Reason: "M-reason"},
+				"The player's Powerplay rank changed after the game last listed the materials, and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts. The game writes the full list of materials at each login: going to the main menu and back into the game is a login."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

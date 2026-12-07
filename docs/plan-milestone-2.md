@@ -307,6 +307,7 @@ Each row is something the game does that would give a wrong answer if ignored. "
 | A category can be missing, or written as `Elements` or as a `$…;` symbol (history) | The category of a material is looked up in the table by its symbol; the line's own category is not trusted. A material is never dropped for lack of one. | A reward and a trade for a material held at zero |
 | A material in no table (a game update) | Its count is kept and shown, with no cap and a warning. | Fixture test |
 | A material whose grade the sources dispute | Never clamped, so a wrong cap cannot change a count (decision 5 of the tables). | Unit test |
+| The game writes no journal line for the materials of a Powerplay rank reward, a care package (live, 2026-12-06: after two rank rewards, the next login's list held ten materials each 5 above the counts held, and no line between named a material). A login of a pledged commander writes a `Powerplay` line after its list | Nothing is applied for the unlogged gain, which the next login's list brings in. `Powerplay`, `PowerplayJoin`, `PowerplayMerits` and `PowerplayRank` are read by their time alone, no Power, rank or merits; for each commander the materials keep whether a Powerplay line came since the last list and whether the rank changed, a list clearing both. The descriptions of `materials`, `engineering_plan` and `material_trade` always say the game does not log such a gain; their answers warn when the rank changed since the list, and never say a reward was claimed or how much is missing (decided 2026-12-06). | The rule's unit tests (`TestRankRewardRule`), the same whatever was asked before; end to end through the real reader (`TestRankRewardThroughTheReader`); the **materials replay**, which counts an unlogged gain after a Powerplay line (section 11) |
 | `Cargo.json` holds the hold's contents; the journal line usually does not; the file may describe the SRV (history) | The file is used when it names the ship and is not older than the newest cargo line applied. Otherwise the last full ship inventory, with its time. SRV cargo is never shown as the ship's. | File newer, file older, file for the SRV |
 
 **Engineers, missions, ranks and vouchers**
@@ -323,7 +324,7 @@ Each row is something the game does that would give a wrong answer if ignored. "
 
 | The game's behaviour | Rule | Proved by |
 |---|---|---|
-| Neither list is ever written at login (live: 31 logins) | Found by the walk back, then patched by the lines after them. | Fixture tests; the **stored-module replay** |
+| Neither list is ever written at login (live: 31 logins) | Found by reading every journal file inside the look-back, as the last row of this table decides, then patched by the lines after them. | Fixture tests; the **stored-module replay** |
 | The stored-module list changes by nine kinds of line (history: the reference project's rules, replayed there against 1,002 real cases) | The table in `docs/research/ed-mcp-journal-handling.md`, section 11, is the starting specification, written in our own words. A store adds a module with no slot until the next list. A buy-and-store adds. A retrieval removes the module retrieved and stores the one it replaces, unless that one came with a redeemed ship. A remote sale removes by slot, or by code for a module stored since the last list. A stored module takes the engineering of the slot it came from, as patched. | One test for each kind of line; the same replay |
 | A swap in outfitting is one purchase line that names the stored module; no store line follows (live) | The stored list is patched from that line. | Fixture test; the same replay |
 | A retrieval names no storage slot; two alike modules differ only in progress (history) | The stored module is matched on its engineering progress. | Two alike modules |
@@ -444,14 +445,14 @@ As in milestone 1, the tests and each cycle's Validation section are the gate. S
 
 | Replay | Compared | Not compared, and why |
 |---|---|---|
-| Materials: each login's list from the one before it | The count of every material, exactly | Nothing |
+| Materials: each login's list from the one before it | The count of every material, exactly | For a commander with a Powerplay line since the list before, a count the list holds above the count held, because the game writes no journal line for the materials of a Powerplay rank reward. It is counted and reported, as `unlogged_gain_lists` and `unlogged_gains`, and the list still matches; a count below the one held, or a material held above zero that the list does not name, still fails. The state says whether such a line came, and the replay never works it out from the lines itself. The owner's change to this table, 2026-12-06 (cycle 23, `docs/decisions.md`, "The materials replay and a gain the game does not log"); no other replay changes, and no agent may widen it. |
 | Loadout: each loadout the game writes against the one we hold for that ship | For each slot: the module's code; its blueprint, grade, progress and experimental effect; each modified value | Health, ammunition, on or off and priority, which no line reports between loadouts. The ship's own figures (masses, jump range, capacities, rebuy), which the server does not recompute. |
 | Stored modules: each list from the one before it | The list as a whole, whatever its order: each module's code, where it is or that it is in transit, its blueprint, grade and progress, and whether it is hot | The storage slot, which a module stored since the last list does not have. The transfer cost and time, which depend on where the list was written. |
 | Recipes: each roll's ingredients | Against the table's recipe for its blueprint and grade | Rolls of a grade the table has no agreed recipe for |
 | Rolls: each roll's rise in progress | Against 1 / (5 − rank + grade), with the rank at the time of the roll | Rolls that left the progress unchanged: an effect, or a finished grade |
 
 - **A value we hold as "not known" is not a case.** The rules that make a value "not known" are named in the cycle's plan. An agent may not add one to make a replay pass.
-- **Each replay reports three numbers:** cases, matches, and cases set aside by a named rule. It passes only when every case matches. It fails when it finds no case at all, because then it has proved nothing; the build PC holds cases of all five.
+- **Each replay reports three numbers:** cases, matches, and cases set aside by a named rule; the materials replay also reports its unlogged gains. It passes only when every case matches. It fails when it finds no case at all, because then it has proved nothing; the build PC holds cases of all five.
 
 Rules throughout:
 

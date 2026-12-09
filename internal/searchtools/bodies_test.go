@@ -565,23 +565,26 @@ func TestBodiesErrorWording(t *testing.T) {
 		{
 			name: "unknown_material",
 			args: map[string]any{"reference_system": "Sol", "materials": []any{map[string]any{"name": "Polonum"}}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabMaterial, Name: "Polonum", Suggestions: []string{"Polonium"}},
-			want: `No material is named "Polonum". The closest names Spansh lists are: "Polonium". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabMaterial, Name: "Polonum", Suggestions: []string{"Polonium"},
+				Listed: []string{"Polonium", "Tellurium"}, ListSize: 2}),
+			want: `No material is named "Polonum". Its closest names are: "Polonium". ` + closeMeansText +
+				` Every material Spansh lists, 2 names: "Polonium", "Tellurium". ` + refusalEndOne,
 		},
 		{
 			name: "unknown_mineral",
 			args: map[string]any{"reference_system": "Sol", "ring_hotspots": []any{map[string]any{"mineral": "Panite"}}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabRingHotspot, Name: "Panite", Suggestions: []string{"Painite"}},
-			want: `No ring hotspot mineral is named "Panite". The closest names Spansh lists are: "Painite". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabRingHotspot, Name: "Panite", Suggestions: []string{"Painite"},
+				Listed: []string{"Painite", "Platinum"}, ListSize: 2}),
+			want: `No ring hotspot mineral is named "Panite". Its closest names are: "Painite". ` + closeMeansText +
+				` Every ring hotspot mineral Spansh lists, 2 names: "Painite", "Platinum". ` + refusalEndOne,
 		},
 		{
 			name: "unknown_subtype",
 			args: map[string]any{"reference_system": "Sol", "subtypes": []string{"Earthlike"}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabBodySubtype, Name: "Earthlike", Suggestions: []string{"Earth-like world"}},
-			want: `No body subtype is named "Earthlike". The closest names Spansh lists are: "Earth-like world". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabBodySubtype, Name: "Earthlike", Suggestions: []string{"Earth-like world"},
+				Listed: []string{"Earth-like world", "Water world"}, ListSize: 2}),
+			want: `No body subtype is named "Earthlike". Its closest names are: "Earth-like world". ` + closeMeansText +
+				` Every body subtype Spansh lists, 2 names: "Earth-like world", "Water world". ` + refusalEndOne,
 		},
 	}
 	for _, c := range cases {
@@ -962,17 +965,19 @@ func TestFindBodiesVolcanismAndAtmosphere(t *testing.T) {
 		{
 			name: "unknown_volcanism",
 			args: map[string]any{"reference_system": "Sol", "volcanism": []string{"Water Geyser"}},
-			err: &search.UnknownNameError{Vocabulary: search.VocabVolcanism, Name: "Water Geyser",
-				Suggestions: []string{"Water Geysers", "Minor Water Geysers"}},
-			want: `No kind of volcanism is named "Water Geyser". The closest names Spansh lists are: "Water Geysers", "Minor Water Geysers". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabVolcanism, Name: "Water Geyser",
+				Suggestions: []string{"Water Geysers", "Minor Water Geysers"},
+				Listed:      []string{"Minor Water Geysers", "Water Geysers"}, ListSize: 2}),
+			want: `No kind of volcanism is named "Water Geyser". Its closest names are: "Water Geysers", "Minor Water Geysers". ` + closeMeansText +
+				` Every kind of volcanism Spansh lists, 2 names: "Minor Water Geysers", "Water Geysers". ` + refusalEndOne,
 		},
 		{
 			name: "unknown_atmosphere",
 			args: map[string]any{"reference_system": "Sol", "atmospheres": []string{"Amonia"}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabAtmosphere, Name: "Amonia", Suggestions: []string{"Ammonia"}},
-			want: `No kind of atmosphere is named "Amonia". The closest names Spansh lists are: "Ammonia". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabAtmosphere, Name: "Amonia", Suggestions: []string{"Ammonia"},
+				Listed: []string{"Ammonia", "Water"}, ListSize: 2}),
+			want: `No kind of atmosphere is named "Amonia". Its closest names are: "Ammonia". ` + closeMeansText +
+				` Every kind of atmosphere Spansh lists, 2 names: "Ammonia", "Water". ` + refusalEndOne,
 		},
 		{
 			name: "blank_volcanism",

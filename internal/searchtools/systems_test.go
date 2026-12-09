@@ -479,16 +479,18 @@ func TestSystemsErrorWording(t *testing.T) {
 		{
 			name: "unknown_faction_state",
 			args: map[string]any{"reference_system": "Sol", "faction_states": []string{"Boon"}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabFactionState, Name: "Boon", Suggestions: []string{"Boom"}},
-			want: `No faction state is named "Boon". The closest names Spansh lists are: "Boom". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabFactionState, Name: "Boon", Suggestions: []string{"Boom"},
+				Listed: []string{"Boom", "Bust"}, ListSize: 2}),
+			want: `No faction state is named "Boon". Its closest names are: "Boom". ` + closeMeansText +
+				` Every faction state Spansh lists, 2 names: "Boom", "Bust". ` + refusalEndOne,
 		},
 		{
 			name: "unknown_power",
 			args: map[string]any{"reference_system": "Sol", "controlling_power": []string{"Lavigny Duval"}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabPower, Name: "Lavigny Duval", Suggestions: []string{"A. Lavigny-Duval"}},
-			want: `No Power is named "Lavigny Duval". The closest names Spansh lists are: "A. Lavigny-Duval". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabPower, Name: "Lavigny Duval", Suggestions: []string{"A. Lavigny-Duval"},
+				Listed: []string{"A. Lavigny-Duval", "Aisling Duval"}, ListSize: 2}),
+			want: `No Power is named "Lavigny Duval". Its closest names are: "A. Lavigny-Duval". ` + closeMeansText +
+				` Every Power Spansh lists, 2 names: "A. Lavigny-Duval", "Aisling Duval". ` + refusalEndOne,
 		},
 	}
 	for _, c := range cases {

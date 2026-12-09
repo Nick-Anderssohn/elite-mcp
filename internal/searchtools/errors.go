@@ -3,6 +3,7 @@ package searchtools
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -42,6 +43,7 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 	var (
 		invalid  *search.InvalidQueryError
 		unknown  *search.UnknownSystemError
+		refused  *search.UnknownNamesError
 		unnamed  *search.UnknownNameError
 		unavail  *search.SourceUnavailableError
 		contract *search.SourceContractError
@@ -51,8 +53,13 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		return toolkit.UserError(invalidQueryText(invalid, props)), true
 	case errors.As(err, &unknown):
 		return toolkit.UserError(unknownSystemText(unknown, props)), true
+	case errors.As(err, &refused):
+		return toolkit.UserError(refusalText(refused.Names)), true
 	case errors.As(err, &unnamed):
-		return toolkit.UserError(unknownNameText(unnamed)), true
+		if unnamed.Vocabulary == search.VocabStation {
+			return toolkit.UserError(unknownStationText(unnamed)), true
+		}
+		return toolkit.UserError(refusalText([]*search.UnknownNameError{unnamed})), true
 	case errors.As(err, &unavail):
 		if unavail.RetryLater {
 			return toolkit.UserError(sourceName + " could not be reached, or is limiting requests, so the search did not run. Try again shortly."), true
@@ -91,28 +98,148 @@ func unknownSystemText(e *search.UnknownSystemError, props map[string]string) st
 			"Check the spelling of %s with the user and call again.", e.Name, arg)
 	}
 	names := e.Candidates[:min(len(e.Candidates), search.MaxSuggestions)]
-	quoted := make([]string, len(names))
-	for i, n := range names {
-		quoted[i] = fmt.Sprintf("%q", n)
-	}
 	return fmt.Sprintf("No system is named exactly %q. "+sourceName+" offered these names instead: %s. "+
 		"If one of them is the system the user meant, call again with it as %s; otherwise check the spelling with the user.",
-		e.Name, strings.Join(quoted, ", "), arg)
+		e.Name, quoteAll(names), arg)
 }
 
-func unknownNameText(e *search.UnknownNameError) string {
+// unknownStationText is the text of a station name the source's lookup did
+// not offer. A station has no list, so it gives the lookup's own names.
+func unknownStationText(e *search.UnknownNameError) string {
 	if len(e.Suggestions) == 0 {
 		return fmt.Sprintf("No %s is named %q, and "+sourceName+" lists no similar names. "+
 			"Check the name with the user and call again.", e.Vocabulary, e.Name)
 	}
 	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
+	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+
+		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
+		e.Vocabulary, e.Name, quoteAll(names))
+}
+
+// closeMeans says what makes a name one of a refused name's closest names.
+// It names every way search ranks one, and claims none of them for a given
+// name: "Frame Shift Drive" is offered first for FSD, and is not spelled
+// like it.
+const closeMeans = "A name is close here when it differs only by a final s, writes out an abbreviation, " +
+	"is close in spelling, or shares a word with the name typed."
+
+// refusalGroup is the unknown names of one list, in the order typed, with
+// the list itself when a refusal gives it.
+type refusalGroup struct {
+	vocab  search.OpenVocabulary
+	names  []*search.UnknownNameError
+	listed []string // the whole list, or nil when every name held it back
+	size   int      // how many names the list holds
+}
+
+// refusalText is the text of a call refused for names its lists lack, as
+// search gives them: the lists in the order resolved, the names of a list in
+// the order typed. Each list is given once, whole, however many of its names
+// were unknown, while the text stays within toolkit.ResultBudgetChars; a list
+// that would take it past is left out whole, and the text says so with its
+// count of names. The closest names are always given.
+func refusalText(names []*search.UnknownNameError) string {
+	groups := refusalGroups(names)
+	show := make([]bool, len(groups))
+	for i, g := range groups {
+		if g.listed == nil {
+			continue
+		}
+		show[i] = true
+		if len(renderRefusal(groups, show)) > toolkit.ResultBudgetChars {
+			show[i] = false
+		}
+	}
+	return renderRefusal(groups, show)
+}
+
+// refusalGroups gathers names by their list, in the order of each list's
+// first name.
+func refusalGroups(names []*search.UnknownNameError) []refusalGroup {
+	var groups []refusalGroup
+	for _, n := range names {
+		i := slices.IndexFunc(groups, func(g refusalGroup) bool { return g.vocab == n.Vocabulary })
+		if i < 0 {
+			groups = append(groups, refusalGroup{vocab: n.Vocabulary})
+			i = len(groups) - 1
+		}
+		g := &groups[i]
+		g.names = append(g.names, n)
+		if g.listed == nil && len(n.Listed) > 0 {
+			g.listed = n.Listed
+		}
+		g.size = max(g.size, n.ListSize, len(n.Listed))
+	}
+	return groups
+}
+
+// renderRefusal writes the refusal of groups, giving the list of each group
+// show marks and saying of every other group's list that it is too long to
+// show.
+func renderRefusal(groups []refusalGroup, show []bool) string {
+	var b strings.Builder
+	sentence := func(s string) {
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(s)
+	}
+	explained := false
+	count := 0
+	for i, g := range groups {
+		for _, n := range g.names {
+			count++
+			if n.Listed == nil && n.ListSize > 0 {
+				sentence(heldBackText(n))
+				continue
+			}
+			if len(n.Suggestions) == 0 {
+				sentence(fmt.Sprintf("No %s is named %q, and no name %s lists is close to it.", n.Vocabulary, n.Name, sourceName))
+			} else {
+				names := n.Suggestions[:min(len(n.Suggestions), search.MaxSuggestions)]
+				sentence(fmt.Sprintf("No %s is named %q. Its closest names are: %s.", n.Vocabulary, n.Name, quoteAll(names)))
+			}
+			if !explained {
+				sentence(closeMeans)
+				explained = true
+			}
+		}
+		switch {
+		case g.listed == nil:
+		case show[i]:
+			sentence(fmt.Sprintf("Every %s %s lists, %d names: %s.", g.vocab, sourceName, len(g.listed), quoteAll(g.listed)))
+		default:
+			sentence(fmt.Sprintf("%s's %s list holds %d names, too many to show here.", sourceName, g.vocab, g.size))
+		}
+	}
+	sentence("No search was made.")
+	if count == 1 {
+		sentence("Call again with the name the user meant.")
+	} else {
+		sentence("Call again with the name the user meant in place of each.")
+	}
+	sentence("If none of the names shown is what the user meant, try another name for it, or tell the user that " +
+		sourceName + " does not list it.")
+	return b.String()
+}
+
+// heldBackText is the text of an unknown name of a long list that search
+// held back: the names that share a word with it or differ from it only by a
+// final s, which are all it offers, and the count of the list. It shows
+// nothing else of the list, and never calls what it shows the whole list.
+func heldBackText(n *search.UnknownNameError) string {
+	return fmt.Sprintf("No %s is named %q. Every name %s lists that shares a word with it or differs from it only by a final s: %s. "+
+		"%s's %s list holds %d names, and none of the others shares a word with %q.",
+		n.Vocabulary, n.Name, sourceName, quoteAll(n.Suggestions), sourceName, n.Vocabulary, n.ListSize, n.Name)
+}
+
+// quoteAll writes names in quotes, with a comma and a space between them.
+func quoteAll(names []string) string {
 	quoted := make([]string, len(names))
 	for i, n := range names {
 		quoted[i] = fmt.Sprintf("%q", n)
 	}
-	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+
-		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
-		e.Vocabulary, e.Name, strings.Join(quoted, ", "))
+	return strings.Join(quoted, ", ")
 }
 
 // contractCause is what the log gets for a contract breach: the source and

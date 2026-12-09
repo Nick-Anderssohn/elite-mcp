@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"maps"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -82,17 +83,34 @@ func TestRefusedNamesThroughTheServer(t *testing.T) {
 	})
 }
 
-// liveMaxWordMatches is the copy of search.MaxWordMatches that the live
-// tests of cmd/elite-mcp write out, since the archtest rules forbid that
-// package to import search.
-const liveMaxWordMatches = 25
+// liveTestFile is the live test file of cmd/elite-mcp, relative to this
+// package's directory, where go test runs. The archtest rules forbid that
+// package to import search, so it writes search.MaxWordMatches out there as
+// liveMaxWordMatches.
+const liveTestFile = "../../cmd/elite-mcp/live_test.go"
+
+// liveMaxWordMatchesLine finds the line of liveTestFile that declares
+// liveMaxWordMatches, and its value.
+var liveMaxWordMatchesLine = regexp.MustCompile(`(?m)^const liveMaxWordMatches = (\d+)\r?$`)
 
 // TestLiveMaxWordMatchesIsSearchs holds the copy of search.MaxWordMatches in
-// cmd/elite-mcp/live_test.go to its source: when the limit changes, this
-// fails until both copies are updated.
+// cmd/elite-mcp/live_test.go to its source: it reads that file, and fails
+// when the copy is not declared there exactly once or differs from the limit.
 func TestLiveMaxWordMatchesIsSearchs(t *testing.T) {
-	if search.MaxWordMatches != liveMaxWordMatches {
-		t.Fatalf("search.MaxWordMatches is %d, the copy is %d: update liveMaxWordMatches in cmd/elite-mcp/live_test.go and here", search.MaxWordMatches, liveMaxWordMatches)
+	src, err := os.ReadFile(liveTestFile)
+	if err != nil {
+		t.Fatalf("reading %s: %v", liveTestFile, err)
+	}
+	found := liveMaxWordMatchesLine.FindAllSubmatch(src, -1)
+	if len(found) != 1 {
+		t.Fatalf("%s declares liveMaxWordMatches as an integer constant %d times, want once", liveTestFile, len(found))
+	}
+	copied, err := strconv.Atoi(string(found[0][1]))
+	if err != nil {
+		t.Fatalf("reading liveMaxWordMatches in %s: %v", liveTestFile, err)
+	}
+	if copied != search.MaxWordMatches {
+		t.Fatalf("search.MaxWordMatches is %d, the copy is %d: update liveMaxWordMatches in %s", search.MaxWordMatches, copied, liveTestFile)
 	}
 }
 

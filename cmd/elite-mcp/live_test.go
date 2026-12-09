@@ -237,7 +237,8 @@ func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scen
 // liveMaxWordMatches is search.MaxWordMatches, the most names a refusal of a
 // held-back list offers. The archtest rules forbid this package to import
 // search, so the value is written out here; app's
-// TestLiveMaxWordMatchesIsSearchs holds it to search.MaxWordMatches.
+// TestLiveMaxWordMatchesIsSearchs reads this file and holds the value to
+// search.MaxWordMatches, so keep the declaration on one line in this form.
 const liveMaxWordMatches = 25
 
 // liveLeastWholeCommodities is the fewest names a refusal that gives the

@@ -878,6 +878,49 @@ None of the findings was a choice for the owner.
 
 **Approved by the owner on 2026-12-07, on a condition that was met.** The three things chosen by Claude were listed to the owner with the draft. The owner then said to launch the run overnight "if the plan review comes back and it's in a good state and doesn't need any input from me". The run `blind-test` was launched on that word.
 
+## 2026-12-08 — A name a list lacks is refused, with the names to choose from
+
+Cycle 24 merged into `feat/searches` on 2026-12-07 (`f03bab6`), and not into `main`. Its own review found that the final `s` rule quietly searches for the wrong kind of star: a typed `M-type Star`, which Spansh spells "M (Red dwarf) Star", found "MS-type Star", and `CS Star`, which Spansh does not list, found "C Star". Claude offered three ways to patch the rule. The owner questioned the rule itself: dropping or adding an `s` is "kind of sneaky", a person at a search box knows which term is valid because autocomplete shows the options, and something akin to that might be done at the MCP level. Claude agreed and wrote a proposal (`docs/name-lookup-proposal.md`). The owner then asked whether a tool that lists names is needed beside a refusal that works like the dropdown; Claude agreed that it is not. The owner said "Yes, draft it". The plan is `plans/25-refused-names.md`.
+
+**The owner's decisions:**
+
+- **The searches read a name as typed.** A typed name finds a name of a list of Spansh's only when the two are equal once case, spaces and punctuation are set aside. The server never searches for a name the caller did not write.
+  - **This takes back the third decision of 2026-12-07** ("Every Spansh list"): a final `s` no longer finds a name in any list of Spansh's. Cycle 23's protected rule stands again as written: no lookup but those of materials, modules and kinds of module drops an `s`.
+  - Why: the rule saved one call, for a name such as `Void Opals`, and cost a quiet wrong search. It cannot be measured safe, because the names that break it are real names the list lacks, and there is no end to those.
+- **A refusal shows the valid names.** A name the list lacks is refused, and the refusal gives the caller the names to choose from. For an agent, the refused call is where a person's dropdown would be.
+- **No tool that lists names.** A refused guess costs the one call a look-up would cost, a right guess costs none, and agents guess before they look up. A blind test after the cycle shows whether a reader can fail to reach a name through a refusal; that finding would bring the tool back.
+
+- **Names that share a word are offered, and the commodity list is held back** ("put word matching and the held-back commodity list into the plan"). The first draft gave the whole list in every refusal. The owner asked whether a refused call really returns the entire list.
+  - **A wrong comparison of Claude's, corrected on the owner's question.** Claude had called the worst refusal "under half" of a normal answer, from a comment about a page of 25 rows in the worst case. A search answers 10 rows by default: the recorded answers take 2,700 to 6,500 characters with ten rows and 1,000 to 1,750 with three. The commodity list, 8,170 characters, is larger than any of them; the module list, 4,179, is about one page; each of the other eight is well under one.
+  - **The rule.** A list of at most 200 names is given whole, after the closest names. Nine of the ten lists are so today. A longer list gives the names that fit by a final `s` or share a word with the typed name, when there are between 1 and 25 of them, and not the list; when none does, or more than 25 do, it gives the whole list. So `Void Opals` and `opals` get a few names, and `LTD`, a misspelt `tritum` and `limpets`, which Spansh does not list at all, get the whole list.
+  - **No semantic search.** The owner asked whether the gap could be closed by a semantic search in place of one by spelling. A word is the unit that closes it: `opals` is not offered "Void Opal" by letters and is by words. Embeddings would need a remote service or a bundled model, and the caller is a language model already. Measured on 33 typed commodity names and 13 module names: wherever the letters gave a wrong or an incomplete set, the shared words gave the right names.
+  - **What it leaves, accepted.** A typed name that shares a word with wrong names only, while the right name shares none, gets those names and no list. No realistic example was found. A blind test after the cycle shows whether it happens.
+
+**Chosen by Claude in the plan, for the owner's approval with it:**
+
+- **Five names close in spelling are not enough,** which is why the list comes too: `M-type Star` is not offered the red dwarf, and a player's short form such as `LTD`, `AFMU` or `T9` is offered nothing. All ten lists together take 17,836 characters, of the 45,000 a result may hold.
+- **What the project knows ranks the closest names, and no longer chooses.** The name a final `s` step would have found comes first, then the names close by letters, then the names that share a word. Letters come before words because a misspelt name is closest by letters: `Pythn Mk II` shares two words with "Anaconda Mk II" and none with "Python MkII". The text calls them the closest names and says what makes a name close; it never says which one was meant, and never that they are spelled like the typed name.
+- **The two limits, 200 names and 25 names.** The most commodity names one word brings today is 23.
+- **One refusal for the whole call,** with every unknown name of every list it names. Today a call is refused at its first.
+- **A refusal never passes the result budget.** A list that would take it past is left out whole, and the text says so. No recorded list comes near.
+- **The four descriptions say that a name the list lacks is refused with the names to choose from,** so that a caller who is unsure types the likeliest name.
+- `internal/match` gains one function, the names that share a word. What it has does not change, and the state tools do not use the new one.
+
+**Drafted on Claude's recommendation, and decided by the owner with the approval below:**
+
+- **`FSD` is refused in the searches,** with "Frame Shift Drive" offered first. This takes back the reading of `FSD` in the second decision of 2026-12-07; the rest of that decision stands, and the description still names Spansh's three models of frame shift drive. The one table of abbreviations stays in `gamedata`, and the search uses it to rank. The state tools read `FSD` as before: there the word names the kind and finds every model, so it picks none.
+- **The state tools keep their final `s`,** from cycle 23. Their tables are the project's own and complete, so a real name matches as typed, and each answer names the rows it shows.
+
+**The review of the plan (2026-12-08).** On the owner's word, an Opus agent at xhigh read the plan against the code and built its risky parts in a throwaway worktree. It found nothing that breaks the build or the design, and confirmed every count and example of the plan's measurements. It reported five findings. Each was checked in the code and applied to the plan:
+
+- The text of a refusal was to call the closest names "the names spelled most like" the typed one. That is untrue of a name offered for a final `s`, an abbreviation or a shared word: "Frame Shift Drive" is not spelled like `FSD`. The text now calls them the closest names and says what makes a name close.
+- With shared words ranked before letters, a misspelt name lost its place: `Pythn Mk II` was offered "Anaconda Mk II" before "Python MkII". The reviewer reported it for the owner's information. Claude changed the order, letters before words, which also keeps the names today's refusal offers in their place.
+- A comment in `app.go` says the search reads `FSD` as Frame Shift Drive, which it no longer does, and the plan forbade touching the file. The comment may now be reworded; the line of wiring is held by a check.
+- The live test was to check the result budget through `toolkit`, which `cmd/elite-mcp` may not import. It no longer checks it; two other tests do.
+- Three tests the plan said stay true do not, and one test of an earlier cycle gains names after the one it expects. The plan now names them.
+
+**Approved by the owner on 2026-12-08** ("approved"). The question put to the owner named the two points drafted on Claude's recommendation, `FSD` refused and the state tools unchanged, and said that on a yes the docs are committed and the run is launched. The run is `refused-names`. The standing pull request to `main`, which holds cycle 24, stays open: the run moves it forward when cycle 25 has merged, and it is best merged only then, so that `main` never has the final `s` rule in the searches.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

@@ -83,7 +83,9 @@ func TestClosedSetsAreStable(t *testing.T) {
 		})
 	})
 	t.Run("Security", func(t *testing.T) {
-		closedSet(t, search.AllSecurities, []string{"anarchy", "low", "medium", "high"})
+		closedSet(t, search.AllSecurities, []string{
+			"anarchy", "low", "medium", "high", "low_criminal", "medium_criminal", "high_criminal",
+		})
 	})
 	t.Run("PowerState", func(t *testing.T) {
 		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})

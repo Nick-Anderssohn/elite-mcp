@@ -167,15 +167,18 @@ var allegianceNames = map[search.Allegiance]string{
 }
 
 // securityNames is each security level's name in Spansh's systems security
-// list. That list also holds junk values, raw game text keys such as
-// $GALAXY_MAP_SECURITY_low_criminal;, each on a system or two: two when the
-// research was done, one when the list was recorded. They are not mapped, so
-// they are never sent, and a row holding one decodes with no security.
+// list. The three criminal levels the game's update 4.5.0.0 added are, as
+// Spansh has them today, its raw game text keys, each written with its $ and
+// its ;. Any other value of the list is not mapped, so it is never sent, and
+// a row holding one decodes with no security.
 var securityNames = map[search.Security]string{
-	search.SecurityAnarchy: "Anarchy",
-	search.SecurityLow:     "Low",
-	search.SecurityMedium:  "Medium",
-	search.SecurityHigh:    "High",
+	search.SecurityAnarchy:        "Anarchy",
+	search.SecurityLow:            "Low",
+	search.SecurityMedium:         "Medium",
+	search.SecurityHigh:           "High",
+	search.SecurityLowCriminal:    "$GALAXY_MAP_SECURITY_low_criminal;",
+	search.SecurityMediumCriminal: "$GALAXY_MAP_SECURITY_medium_criminal;",
+	search.SecurityHighCriminal:   "$GALAXY_MAP_SECURITY_high_criminal;",
 }
 
 // powerStateNames is each Powerplay state's name in Spansh's systems

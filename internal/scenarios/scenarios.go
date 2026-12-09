@@ -491,6 +491,21 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "Y5",
+			Question: "Which systems within 100 ly of Sol have a criminal security level?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  100,
+				"security":         []string{"low_criminal", "medium_criminal", "high_criminal"},
+			},
+			WantRows: true,
+			Check: eachSystem(anyOrder,
+				fieldIsOneOf("security", "low_criminal", "medium_criminal", "high_criminal"),
+				atMost("distance_ly", 100),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",

@@ -133,7 +133,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Filters:**
   - State of a minor faction in the system, such as Boom, Civil War or Outbreak.
   - Allegiance: Alliance, Empire, Federation, independent, Pilots' Federation, Thargoid, Guardian.
-  - Security: anarchy, low, medium, high.
+  - Security: anarchy, low, medium, high, low criminal, medium criminal, high criminal. The three criminal levels came with the game's update 4.5.0.0 of December 2026, which gave them to inhabited anarchy systems; anarchy is now a system with no police, which the game calls un-policed. Spansh gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy.
   - The Power that controls the system. Asked alone, it finds the systems the Power controls in any Powerplay state.
   - Powerplay state: exploited, fortified, stronghold, unoccupied. With a Power, it narrows the Power's systems to those states.
   - Least population.

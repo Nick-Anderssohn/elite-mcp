@@ -19,7 +19,7 @@
       "distance": 112.8625148826,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "security": "$GALAXY_MAP_SECURITY_made_up;",
       "primary_economy": "Military",
       "secondary_economy": "None",
       "population": 69674756,
@@ -74,7 +74,7 @@
       "distance": 117.972193658347,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "security": "$GALAXY_MAP_SECURITY_made_up;",
       "primary_economy": "Military",
       "secondary_economy": "None",
       "population": 29261670,
@@ -126,7 +126,7 @@
     "filters": {
       "security": {
         "value": [
-          "$GALAXY_MAP_SECURITY_low_criminal;"
+          "$GALAXY_MAP_SECURITY_made_up;"
         ]
       }
     },

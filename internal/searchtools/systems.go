@@ -22,6 +22,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"systems where a minor faction is in a given state such as Boom or Civil War, systems of a given allegiance and security level, " +
 	"systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. " +
 	"Several values in one list mean any of them; different properties must all hold. " +
+	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
 	"None is a state too: asking for it finds systems with a faction in no state. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
@@ -38,6 +39,13 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 30, "faction_states": ["Boom"]}` + "\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 40, "controlling_power": ["Jerome Archer"], "power_state": ["fortified", "stronghold"]}`
+
+// securityAfterTheUpdate is what find_systems says of the security levels
+// since the game's update 4.5.0.0.
+const securityAfterTheUpdate = "anarchy is the security level of a system with no police, which the game calls un-policed since its update 4.5.0.0 of December 2026. " +
+	"That update gave inhabited anarchy systems one of the three criminal levels, low_criminal, medium_criminal and high_criminal; " +
+	sourceName + "'s data gives a system its new level when a player next visits it, " +
+	"so an inhabited system nobody has visited since may still be listed as anarchy. "
 
 // findSystemsInput is the tool's arguments.
 type findSystemsInput struct {

@@ -54,6 +54,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
 | Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
+| Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
 
 ## `find_stars`
 

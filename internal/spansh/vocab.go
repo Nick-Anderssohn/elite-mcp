@@ -7,16 +7,21 @@ import "github.com/Nick-Anderssohn/elite-mcp/internal/search"
 // request unless Spansh's own list for its field contains it (see spansh.go).
 
 // serviceNames is each station service's name in Spansh's services list.
+// The Record Cleaner's name is Spansh's raw value UnderworldContact, written
+// exactly so: Spansh gives it no other name, and EDDI and EDDiscovery read it
+// as the Record Cleaner. Interstellar Factors, which the game's update
+// 4.5.0.0 removed, is not mapped, so it is never sent, and a row that still
+// lists it decodes without it.
 var serviceNames = map[search.StationService]string{
 	search.ServiceApexInterstellar:       "Apex Interstellar",
 	search.ServiceBartender:              "Bartender",
 	search.ServiceBlackMarket:            "Black Market",
 	search.ServiceFrontlineSolutions:     "Frontline Solutions",
-	search.ServiceInterstellarFactors:    "Interstellar Factors Contact",
 	search.ServiceMarket:                 "Market",
 	search.ServiceMaterialTrader:         "Material Trader",
 	search.ServiceOutfitting:             "Outfitting",
 	search.ServicePioneerSupplies:        "Pioneer Supplies",
+	search.ServiceRecordCleaner:          "UnderworldContact",
 	search.ServiceRedemptionOffice:       "Redemption Office",
 	search.ServiceRefuel:                 "Refuel",
 	search.ServiceRepair:                 "Repair",

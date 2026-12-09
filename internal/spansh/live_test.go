@@ -536,9 +536,13 @@ func TestLiveEveryKindFindsStars(t *testing.T) {
 	}
 }
 
-// TestLiveMalformedRequestIsCaught sends, raw, the Interstellar Factors
-// search with its services filter in the wrong shape. Spansh must either
-// refuse it or answer with rows that verification rejects.
+// TestLiveMalformedRequestIsCaught sends, raw, a search for Interstellar
+// Factors within 15 ly of Sol with its services filter in the wrong shape.
+// Spansh must either refuse it or answer with rows that verification
+// rejects. The game removed that service, and the domain no longer has it,
+// so the rows are verified against the Record Cleaner search from Sol, which
+// asks for more distance and a service no station of Sol offers: rows of a
+// filter Spansh ignored fail it as they failed the old search.
 func TestLiveMalformedRequestIsCaught(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	body := json.RawMessage(readFile(t, "requests/raw/services_wrong_shape.json"))
@@ -558,7 +562,7 @@ func TestLiveMalformedRequestIsCaught(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decoding: %v", err)
 	}
-	q, err := interstellarFactorsQuery().Normalize()
+	q, err := recordCleanerQuery().Normalize()
 	if err != nil {
 		t.Fatal(err)
 	}

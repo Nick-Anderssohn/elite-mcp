@@ -20,6 +20,7 @@ const findStationsName = "find_stations"
 const findStationsDescription = "Finds Elite Dangerous stations near a reference system that offer given services, " +
 	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, " +
 	"or a station by its name. " +
+	servicesAfterTheUpdate +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
 	"station_name finds a station by its name, for example to see its services; " +
 	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
@@ -32,6 +33,13 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}` + "\n" +
 	`Example: {"reference_system": "Shinrarta Dezhra", "station_name": "Jameson Memorial", "reference_system_only": true}` + "\n" +
 	`Example: {"material_trader": ["raw"], "large_pad_only": true}`
+
+// servicesAfterTheUpdate is what find_stations says of the services the
+// game's update 4.5.0.0 removed and added. It names the removed service in
+// English, as the game did, because it is no value of services.
+const servicesAfterTheUpdate = "The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. " +
+	"record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, " +
+	"found only in some systems of medium or high criminal security. "
 
 // findStationsInput is the tool's arguments: the shared station arguments,
 // the settlements switch, the station's name, and the services a station

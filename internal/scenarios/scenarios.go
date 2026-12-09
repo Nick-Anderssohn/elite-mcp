@@ -185,15 +185,15 @@ func All() []Scenario {
 		},
 		{
 			ID:       "S3",
-			Question: "Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier.",
+			Question: "Where is the nearest Record Cleaner to Deciat? I do not want a fleet carrier.",
 			Tool:     "find_stations",
 			Args: map[string]any{
 				"reference_system": "Deciat",
-				"services":         []string{"interstellar_factors"},
+				"services":         []string{"record_cleaner"},
 			},
 			WantRows: true,
 			Check: eachRow(byDistance,
-				listHas("services", "interstellar_factors"),
+				listHas("services", "record_cleaner"),
 				fieldIsNot("kind", "fleet_carrier"),
 			),
 		},

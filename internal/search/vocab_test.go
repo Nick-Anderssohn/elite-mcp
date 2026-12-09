@@ -41,8 +41,8 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("StationService", func(t *testing.T) {
 		closedSet(t, search.AllStationServices, []string{
 			"apex_interstellar", "bartender", "black_market", "frontline_solutions",
-			"interstellar_factors", "market", "material_trader", "outfitting",
-			"pioneer_supplies", "redemption_office", "refuel", "repair", "restock",
+			"market", "material_trader", "outfitting", "pioneer_supplies",
+			"record_cleaner", "redemption_office", "refuel", "repair", "restock",
 			"search_and_rescue", "shipyard", "technology_broker",
 			"universal_cartographics", "vista_genomics",
 		})

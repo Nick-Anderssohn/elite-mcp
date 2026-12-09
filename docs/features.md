@@ -59,11 +59,11 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `find_stations` (built)
 
-**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Interstellar Factors that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
+**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Record Cleaner that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
 
 - **Filters:**
   - The station's name. Capitals do not matter. A misspelt name gets the closest names back. A fleet carrier or a settlement is found by name only when the search also asks for carriers or settlements.
-  - Services the station must offer, all of them: Apex Interstellar, bartender, black market, Frontline Solutions, Interstellar Factors, market, material trader, outfitting, Pioneer Supplies, redemption office, refuel, repair, restock, search and rescue, shipyard, technology broker, Universal Cartographics, Vista Genomics.
+  - Services the station must offer, all of them: Apex Interstellar, bartender, black market, Frontline Solutions, market, material trader, outfitting, Pioneer Supplies, Record Cleaner, redemption office, refuel, repair, restock, search and rescue, shipyard, technology broker, Universal Cartographics, Vista Genomics. The Record Cleaner, which the game's update 4.5.0.0 of December 2026 added, clears the most serious bounties and a ship's notoriety, and is found only in some systems of medium or high criminal security; Spansh lists it under its raw name `UnderworldContact`.
   - Material trader kind: raw, manufactured or encoded.
   - Technology broker kind: Guardian or human.
   - Large landing pad only.
@@ -74,6 +74,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Limits:**
   - There is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
   - No row names the faction that owns a station.
+  - Interstellar Factors cannot be asked for: the game's update 4.5.0.0 removed the service. Spansh still lists it on many stations whose data was reported before the update, and a result leaves it out.
 
 ### `find_commodity_markets` (built)
 

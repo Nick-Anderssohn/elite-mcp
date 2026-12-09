@@ -16,11 +16,11 @@ const (
 	ServiceBartender              StationService = "bartender"
 	ServiceBlackMarket            StationService = "black_market"
 	ServiceFrontlineSolutions     StationService = "frontline_solutions"
-	ServiceInterstellarFactors    StationService = "interstellar_factors"
 	ServiceMarket                 StationService = "market"
 	ServiceMaterialTrader         StationService = "material_trader"
 	ServiceOutfitting             StationService = "outfitting"
 	ServicePioneerSupplies        StationService = "pioneer_supplies"
+	ServiceRecordCleaner          StationService = "record_cleaner"
 	ServiceRedemptionOffice       StationService = "redemption_office"
 	ServiceRefuel                 StationService = "refuel"
 	ServiceRepair                 StationService = "repair"
@@ -40,11 +40,11 @@ func AllStationServices() []StationService {
 		ServiceBartender,
 		ServiceBlackMarket,
 		ServiceFrontlineSolutions,
-		ServiceInterstellarFactors,
 		ServiceMarket,
 		ServiceMaterialTrader,
 		ServiceOutfitting,
 		ServicePioneerSupplies,
+		ServiceRecordCleaner,
 		ServiceRedemptionOffice,
 		ServiceRefuel,
 		ServiceRepair,

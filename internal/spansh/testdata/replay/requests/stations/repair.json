@@ -8,16 +8,11 @@
       {
         "name": {
           "value": [
-            "Interstellar Factors Contact"
+            "Repair"
           ]
         }
       }
     ],
-    "system_name": {
-      "value": [
-        "Sol"
-      ]
-    },
     "type": {
       "value": [
         "Asteroid base",

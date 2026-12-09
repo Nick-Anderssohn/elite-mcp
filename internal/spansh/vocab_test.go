@@ -300,3 +300,14 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 }
+
+// TestTheUpdatesSpanshNames pins the Spansh names of what the game's update
+// 4.5.0.0 added. Each is Spansh's raw value, written exactly so;
+// TestLiveValueLists checks that Spansh's list still holds it.
+func TestTheUpdatesSpanshNames(t *testing.T) {
+	t.Run(string(search.ServiceRecordCleaner), func(t *testing.T) {
+		if got := serviceNames[search.ServiceRecordCleaner]; got != "UnderworldContact" {
+			t.Errorf("the Spansh name is %q, want UnderworldContact", got)
+		}
+	})
+}

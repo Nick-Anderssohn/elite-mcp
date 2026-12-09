@@ -350,7 +350,7 @@ func stars(rows ...map[string]any) map[string]any {
 func TestChecks(t *testing.T) {
 	s1 := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
 	s2 := map[string]any{"name": "A", "technology_broker": "guardian", "distance_ly": 99.99, "planetary": false, "arrival_ls": 2000.0}
-	s3 := map[string]any{"name": "A", "services": []any{"dock", "interstellar_factors"}, "kind": "station", "distance_ly": 3.0}
+	s3 := map[string]any{"name": "A", "services": []any{"dock", "record_cleaner"}, "kind": "station", "distance_ly": 3.0}
 	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
 	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
 	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
@@ -876,7 +876,7 @@ func TestChecks(t *testing.T) {
 		{"S2", "no_arrival", result(row(s2, map[string]any{"arrival_ls": nil})), false},
 
 		{"S3", "right", result(s3, row(s3, map[string]any{"distance_ly": 4.0})), true},
-		{"S3", "no_interstellar_factors", result(row(s3, map[string]any{"services": []any{"dock"}})), false},
+		{"S3", "no_record_cleaner", result(row(s3, map[string]any{"services": []any{"dock", "black_market"}})), false},
 		{"S3", "no_services_list", result(row(s3, map[string]any{"services": nil})), false},
 		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
 		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},

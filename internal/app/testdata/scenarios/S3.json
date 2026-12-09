@@ -5,69 +5,82 @@
   "reference_system": "Deciat",
   "stations": [
     {
-      "age_hours": 261,
-      "arrival_ls": 6461,
-      "distance_ly": 5.25,
+      "age_hours": 0,
+      "arrival_ls": 123,
+      "distance_ly": 38.78,
       "kind": "station",
-      "largest_pad": "medium",
-      "name": "Zeppelin Point",
-      "planetary": false,
-      "services": [
-        "outfitting",
-        "restock",
-        "refuel",
-        "repair",
-        "interstellar_factors",
-        "search_and_rescue"
-      ],
-      "system": "Col 285 Sector EG-N c7-28",
-      "type": "Outpost",
-      "updated_at": "2026-11-24T02:29:19Z"
-    },
-    {
-      "age_hours": 117,
-      "arrival_ls": 9,
-      "distance_ly": 5.25,
-      "kind": "station",
-      "largest_pad": "medium",
-      "name": "Kissinger City",
+      "largest_pad": "large",
+      "name": "al-Khowarizmi Station",
       "planetary": false,
       "services": [
         "market",
         "universal_cartographics",
-        "restock",
-        "refuel",
-        "repair",
-        "interstellar_factors",
-        "search_and_rescue"
-      ],
-      "system": "Col 285 Sector EG-N c7-28",
-      "type": "Outpost",
-      "updated_at": "2026-11-30T02:29:51Z"
-    },
-    {
-      "age_hours": 3,
-      "arrival_ls": 9,
-      "distance_ly": 5.71,
-      "kind": "station",
-      "largest_pad": "large",
-      "name": "Example Starport",
-      "planetary": false,
-      "services": [
-        "market",
         "outfitting",
         "restock",
         "refuel",
         "repair",
         "shipyard",
-        "interstellar_factors",
-        "search_and_rescue"
+        "bartender",
+        "vista_genomics",
+        "pioneer_supplies",
+        "apex_interstellar",
+        "frontline_solutions",
+        "record_cleaner"
       ],
-      "system": "Col 285 Sector EG-N c7-23",
+      "system": "Hodur",
       "type": "Coriolis Starport",
-      "updated_at": "2026-12-04T21:09:37Z"
+      "updated_at": "2026-12-09T22:24:06Z"
+    },
+    {
+      "age_hours": 2,
+      "arrival_ls": 1896,
+      "distance_ly": 51.68,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Example Outpost",
+      "planetary": true,
+      "services": [
+        "black_market",
+        "market",
+        "universal_cartographics",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "shipyard",
+        "search_and_rescue",
+        "vista_genomics",
+        "record_cleaner"
+      ],
+      "system": "Col 285 Sector OG-H a26-3",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-09T20:34:23Z"
+    },
+    {
+      "age_hours": 3,
+      "arrival_ls": 2,
+      "distance_ly": 51.68,
+      "kind": "station",
+      "largest_pad": "large",
+      "name": "Example Starport",
+      "planetary": false,
+      "services": [
+        "black_market",
+        "market",
+        "universal_cartographics",
+        "outfitting",
+        "restock",
+        "refuel",
+        "repair",
+        "shipyard",
+        "search_and_rescue",
+        "record_cleaner"
+      ],
+      "system": "Col 285 Sector OG-H a26-3",
+      "type": "Coriolis Starport",
+      "updated_at": "2026-12-09T19:11:19Z"
     }
   ],
-  "total": 10000,
-  "total_is_capped": true
+  "total": 173,
+  "total_is_capped": false
 }

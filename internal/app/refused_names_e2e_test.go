@@ -82,6 +82,20 @@ func TestRefusedNamesThroughTheServer(t *testing.T) {
 	})
 }
 
+// liveMaxWordMatches is the copy of search.MaxWordMatches that the live
+// tests of cmd/elite-mcp write out, since the archtest rules forbid that
+// package to import search.
+const liveMaxWordMatches = 25
+
+// TestLiveMaxWordMatchesIsSearchs holds the copy of search.MaxWordMatches in
+// cmd/elite-mcp/live_test.go to its source: when the limit changes, this
+// fails until both copies are updated.
+func TestLiveMaxWordMatchesIsSearchs(t *testing.T) {
+	if search.MaxWordMatches != liveMaxWordMatches {
+		t.Fatalf("search.MaxWordMatches is %d, the copy is %d: update liveMaxWordMatches in cmd/elite-mcp/live_test.go and here", search.MaxWordMatches, liveMaxWordMatches)
+	}
+}
+
 // recordedList returns the names, each once, that the source reads for v
 // from sc's recorded set, through a replay server of its own, so that the
 // server under test is sent only its own requests.

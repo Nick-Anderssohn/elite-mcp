@@ -41,3 +41,29 @@
 The reports' picture holds where it was checked: Frontier's announced rules are quoted correctly, and the data values the community tools prepared are where the reports say they are. That does not make them the shipped game. Every finding stays provisional until Frontier's update notes and a journal of the shipped build exist, as the impact report says.
 
 One finding of the check is the project's own: the server's texts say the game's documentation lists nine legal state words, and Frontier's manual lists seven. The nine are the community mirror's.
+
+## Second check, after the update notes shipped (2026-12-09, 16:55 to 17:05 UTC)
+
+Everything below was read or run by Claude directly, not taken from a report.
+
+| Claim of the impact report | How it was checked | Result |
+|---|---|---|
+| Frontier published the update notes of 4.5.0.0 | Read `https://www.elitedangerous.com/news/updates/4-5-0-0` in a browser, whole, at 16:55 UTC | Confirmed. Every line of the impact report marked SHIPPED was read there: the six crime tiers, unconfirmed bounties, notoriety on the ship and no hot modules, the Kill Warrant Scanner removed and paid for, Interstellar Factors removed, where bounties are handed in and crimes cleared, the Record Cleaner's systems, the government's new name, the seven security levels, the black market rules, the Copperhead, and the six new modules. |
+| The notes say nothing of the journal | Read the same page | Confirmed: no journal key, word or event is named. |
+| No journal manual v39 | Asked Frontier's host for `Journal_Manual_v39.pdf` and `Journal_Manual-v39.pdf` under `community/journal/v39/`, and for v38's as a control | 404 for both v39 names; v38's answered 200. Two guessed names, so a manual under another name would not have been found. |
+| FDevIDs, coriolis-data, EDDN and EDMarketConnector have no commit for the update | Read the two newest commits of each through GitHub's API | Newest commits: FDevIDs 2026-10-30, coriolis-data 2026-04-24, EDMarketConnector 2026-10-24, EDDN 2026-12-05, a dependency bump. |
+| EDSY gives the same codes as before, and none for the two Merc Gear modules | Fetched `eddb.js` and searched it | Confirmed: the six module codes and the Copperhead's five armour codes of the impact report; no name with "Rapid Plasma" or "Super Low". |
+| Spansh's lists | Fetched the lists of station services, system security, system government, ships and modules | Services: 43 names, "Interstellar Factors Contact" and `UnderworldContact` among them. Security: Anarchy, High, Low, Medium and the three raw criminal values. Government: 13 names, "Anarchy" among them, no "Criminal". Ships: 49, no Copperhead. Modules: 153, none of the new ones, "Kill Warrant Scanner" still there. |
+| The counts of systems by security | Spansh's system search with no rows asked for, one filter at a time, at 17:00 UTC | Low criminal 59, medium criminal 31, high criminal 25. With the government "Anarchy" and a population of at least 1: 115 with a criminal value, 8,230 with "Anarchy"; of those updated after 14:30 UTC, 114 with a criminal value and none with "Anarchy". |
+| Interstellar Factors is leaving Spansh's stations | Spansh's station search with no rows asked for, filtered by update time and by eight kinds of port (asteroid base, the four starports, outpost, planetary outpost, planetary port), with the services filter in the adapter's own shape; a made-up service name gave 0 | Updated from 14:30 UTC on 2026-12-08 to 07:00 UTC on 2026-12-09: 5,375 ports, 2,284 with the service. Updated after 14:30 UTC on 2026-12-09: 1,181 ports, 14 with it, 45 with `UnderworldContact`. |
+| `UnderworldContact` is on 57 stations, none with Interstellar Factors | The same search, all 57 rows read | Confirmed: 46 with the government "Anarchy", 11 with another; 6 last updated before 14:00 UTC that day. |
+| The cross-check of the tables still passes | `go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network`, at `ce88f3a` | Passed: all eight tables, no difference outside the accepted ones. |
+| Scenario S3 has no check that would fail on stale rows | Read `internal/scenarios/scenarios.go` | Confirmed: it wants rows, each with the service and none a fleet carrier, and sets no age limit. |
+
+### Not checked in the second check
+
+- Whether each of the 57 stations has a Record Cleaner in the game, and what the game's own name for `UnderworldContact` is. The name is EDDI's and EDDiscovery's.
+- Whether the 14 ports still listed with Interstellar Factors were docked at after the update: a station's update time also moves with a message that carries no services.
+- Anything about the journal of the new build. No journal of it was read: the owner had not said they had played it.
+- The live scenarios after the servers came back. They last passed at about 09:25 UTC, before.
+- EDDI, EDDiscovery and the community schemas since the first research, beyond the dates of their newest commits.

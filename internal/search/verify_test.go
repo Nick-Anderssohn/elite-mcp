@@ -15,7 +15,7 @@ func strictQuery(t *testing.T) search.StationQuery {
 	q, err := search.StationQuery{
 		ReferenceSystem: "Sol",
 		MaxDistanceLY:   200,
-		Services:        []search.StationService{search.ServiceInterstellarFactors, search.ServiceRefuel},
+		Services:        []search.StationService{search.ServiceRecordCleaner, search.ServiceRefuel},
 		MaterialTraders: []search.MaterialTrader{search.TraderRaw, search.TraderEncoded},
 		TechBrokers:     []search.TechBroker{search.BrokerGuardian},
 		LargePadOnly:    true,
@@ -42,7 +42,7 @@ func strictRow(id uint64, distance float64) search.Station {
 		Planetary:  false,
 		LargestPad: search.PadLarge,
 		Services: []search.StationService{
-			search.ServiceMarket, search.ServiceRefuel, search.ServiceInterstellarFactors,
+			search.ServiceMarket, search.ServiceRefuel, search.ServiceRecordCleaner,
 		},
 		MaterialTrader: search.TraderRaw,
 		TechBroker:     search.BrokerGuardian,
@@ -126,7 +126,7 @@ func TestVerifyStationsRejects(t *testing.T) {
 		}, "beyond the limit of 200 ly"},
 		{"missing required service", func(_ *search.StationQuery, p *search.StationPage) {
 			p.Stations[1].Services = []search.StationService{search.ServiceRefuel, search.ServiceMarket}
-		}, "interstellar_factors"},
+		}, "record_cleaner"},
 		{"excluded fleet carrier", func(_ *search.StationQuery, p *search.StationPage) {
 			p.Stations[0].Class = search.ClassFleetCarrier
 		}, "fleet carrier"},

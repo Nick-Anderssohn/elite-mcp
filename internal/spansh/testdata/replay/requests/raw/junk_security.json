@@ -2,7 +2,7 @@
   "filters": {
     "security": {
       "value": [
-        "$GALAXY_MAP_SECURITY_low_criminal;"
+        "$GALAXY_MAP_SECURITY_made_up;"
       ]
     }
   },

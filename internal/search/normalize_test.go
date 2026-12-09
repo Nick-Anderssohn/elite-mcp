@@ -40,7 +40,7 @@ func TestNormalizeDefaults(t *testing.T) {
 			in: search.StationQuery{
 				ReferenceSystem:      "Deciat",
 				MaxDistanceLY:        200,
-				Services:             []search.StationService{search.ServiceInterstellarFactors, search.ServiceBlackMarket},
+				Services:             []search.StationService{search.ServiceRecordCleaner, search.ServiceBlackMarket},
 				MaterialTraders:      []search.MaterialTrader{search.TraderRaw},
 				TechBrokers:          []search.TechBroker{search.BrokerGuardian, search.BrokerHuman},
 				LargePadOnly:         true,
@@ -55,7 +55,7 @@ func TestNormalizeDefaults(t *testing.T) {
 			want: search.StationQuery{
 				ReferenceSystem:      "Deciat",
 				MaxDistanceLY:        200,
-				Services:             []search.StationService{search.ServiceInterstellarFactors, search.ServiceBlackMarket},
+				Services:             []search.StationService{search.ServiceRecordCleaner, search.ServiceBlackMarket},
 				MaterialTraders:      []search.MaterialTrader{search.TraderRaw},
 				TechBrokers:          []search.TechBroker{search.BrokerGuardian, search.BrokerHuman},
 				LargePadOnly:         true,

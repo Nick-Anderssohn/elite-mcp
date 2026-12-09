@@ -103,14 +103,14 @@ func TestFilterBuilders(t *testing.T) {
 	})
 	t.Run("Services", func(t *testing.T) {
 		q := base
-		q.Services = []search.StationService{search.ServiceInterstellarFactors}
+		q.Services = []search.StationService{search.ServiceRecordCleaner}
 		sameJSON(t, build(t, q).filter(t, "services"),
-			`[{"name":{"value":["Interstellar Factors Contact"]}}]`)
+			`[{"name":{"value":["UnderworldContact"]}}]`)
 
 		// One entry per service: two entries means both are required.
-		q.Services = []search.StationService{search.ServiceInterstellarFactors, search.ServiceBlackMarket}
+		q.Services = []search.StationService{search.ServiceRecordCleaner, search.ServiceBlackMarket}
 		sameJSON(t, build(t, q).filter(t, "services"),
-			`[{"name":{"value":["Interstellar Factors Contact"]}},{"name":{"value":["Black Market"]}}]`)
+			`[{"name":{"value":["UnderworldContact"]}},{"name":{"value":["Black Market"]}}]`)
 	})
 	t.Run("MaterialTraders", func(t *testing.T) {
 		q := base

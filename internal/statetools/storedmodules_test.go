@@ -1,6 +1,7 @@
 package statetools_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -94,7 +95,7 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 		plain := rowsOf(t, got, "modules")[1]
 		want2 := map[string]any{
 			"name": "Frame Shift Drive", "class": 5.0, "rating": "A", "code": "int_hyperdrive_size5_class5",
-			"system": "Alpha Centauri", "station": "Hutton Orbital", "in_transit": false, "hot": false, "engineering_not_known": false,
+			"system": "Alpha Centauri", "station": "Hutton Orbital", "in_transit": false, "engineering_not_known": false,
 		}
 		if !reflect.DeepEqual(plain, want2) {
 			t.Errorf("the plain drive is %v, want %v", plain, want2)
@@ -186,7 +187,7 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 		listed := rows[0]
 		want := map[string]any{
 			"name": "Frame Shift Drive", "class": 5.0, "rating": "A", "code": "int_hyperdrive_size5_class5",
-			"system": "Sol", "station": "Abraham Lincoln", "in_transit": false, "hot": false,
+			"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
 			"blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range", "grade": 5.0, "grade_progress_percent": 100.0,
 			"engineering_not_known": false,
 		}
@@ -270,7 +271,7 @@ func TestStoredModulesBuildsOutput(t *testing.T) {
 		row := rowsOf(t, got, "modules")[0]
 		want := map[string]any{
 			"code": "int_madeup_size6_class5", "system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
-			"hot": false, "engineering_not_known": false,
+			"engineering_not_known": false,
 		}
 		if !reflect.DeepEqual(row, want) {
 			t.Errorf("the module is %v, want it shown by its code alone: %v", row, want)
@@ -454,7 +455,7 @@ var storedModulesFields = append([]string{
 	"list_as_of", "changes_since_list", "transfers_quoted_to", "transfers_quoted_to.system", "transfers_quoted_to.station",
 	"modules", "modules[]", "modules[].name", "modules[].class", "modules[].rating", "modules[].mount", "modules[].code",
 	"modules[].system", "modules[].station", "modules[].in_transit", "modules[].arrives_at",
-	"modules[].transfer_cost_cr", "modules[].transfer_time_s", "modules[].hot",
+	"modules[].transfer_cost_cr", "modules[].transfer_time_s",
 	"modules[].blueprint", "modules[].blueprint_name", "modules[].grade", "modules[].grade_progress_percent",
 	"modules[].experimental_effect", "modules[].engineering_not_known",
 	"stored_total", "total", "page", "next_page",
@@ -504,5 +505,42 @@ func onlyListedStoredModules(t *testing.T) {
 	}
 	if got["next_page"] != 1.0 {
 		t.Errorf("next_page = %v; the test no longer reaches it", got["next_page"])
+	}
+}
+
+// TestStoredModulesSayNothingOfHot checks that stored_modules shows no hot
+// and no text of it speaks of one, though commander holds the value, and that
+// stored_ships still shows a ship's.
+func TestStoredModulesSayNothingOfHot(t *testing.T) {
+	m := storedModule("int_hyperdrive_size5_class5", atSol, storedPlain())
+	m.Hot = true
+	text, got := answerTo(t, &fakeTracker{modules: storedModulesView(m)}, storedModules, map[string]any{})
+	if _, ok := rowsOf(t, got, "modules")[0]["hot"]; ok {
+		t.Errorf("a stored module shows hot: %s", text)
+	}
+	if strings.Contains(strings.ToLower(text), "hot") {
+		t.Errorf("the answer speaks of hot: %s", text)
+	}
+
+	cs, _ := connect(t, &fakeTracker{})
+	tool := listedTool(t, cs, storedModules)
+	for what, v := range map[string]any{"description": tool.Description, "input schema": tool.InputSchema, "output schema": tool.OutputSchema} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("marshal %s: %v", what, err)
+		}
+		if strings.Contains(strings.ToLower(string(b)), "hot") {
+			t.Errorf("the %s of stored_modules speaks of hot: %s", what, b)
+		}
+	}
+
+	ship := listedShip(4, "type6", "", atHutton)
+	ship.Hot = commander.Some(true)
+	_, got = answerTo(t, &fakeTracker{ships: storedShipsView(ship)}, storedShips, map[string]any{})
+	if row := rowsOf(t, got, "ships")[0]; row["hot"] != true {
+		t.Errorf("a hot stored ship shows hot %v, want true: %v", row["hot"], row)
+	}
+	if out, _ := json.Marshal(listedTool(t, cs, storedShips).OutputSchema); !strings.Contains(string(out), `"hot"`) {
+		t.Errorf("stored_ships' output schema has no hot: %s", out)
 	}
 }

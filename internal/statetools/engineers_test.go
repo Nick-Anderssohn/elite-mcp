@@ -117,10 +117,14 @@ func offersOf(t *testing.T, row map[string]any) []map[string]any {
 	return rowsOf(t, row, "offers")
 }
 
-// wantOffers returns the offers of the engineer id, as an answer gives them.
+// wantOffers returns the offers of the engineer id, as an answer gives them:
+// every one of the table's but those of a kind the game has removed.
 func wantOffers(id commander.EngineerID) []map[string]any {
 	var out []map[string]any
 	for _, o := range gamedata.OffersOf(id) {
+		if _, removed := gamedata.RemovedIn(o.Group); removed {
+			continue
+		}
 		m := map[string]any{"module_group": o.Group.Name(), "max_grade": float64(o.MaxGrade)}
 		if o.Unsure != "" {
 			m["unsure"] = o.Unsure

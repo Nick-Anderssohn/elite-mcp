@@ -1,0 +1,841 @@
+{
+  "count": 87,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "5367098526528",
+      "id64": 5367098526528,
+      "name": "WISE J0254+0223",
+      "x": -2.03125,
+      "y": -18.0625,
+      "z": -16.0,
+      "distance": 24.2152820097661,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Service",
+      "secondary_economy": "None",
+      "population": 159272,
+      "body_count": 1,
+      "controlling_minor_faction": "Brothers of Lung",
+      "controlling_minor_faction_state": "Public Holiday",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Public Holiday"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.452811,
+          "name": "Brothers of Lung",
+          "state": "Public Holiday"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.374498,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "pending_states": [
+            "Outbreak"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.172691,
+          "name": "PSPF-LF 2 Liberals",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.047203,
+      "power_state_reinforcement": 430,
+      "power_state_undermining": 108,
+      "updated_at": "2026-12-09T22:19:54Z"
+    },
+    {
+      "id": "5369246010208",
+      "id64": 5369246010208,
+      "name": "Sin",
+      "x": 23.09375,
+      "y": -20.90625,
+      "z": 17.84375,
+      "distance": 35.8997491939359,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Industrial",
+      "secondary_economy": "High Tech",
+      "population": 125470190,
+      "body_count": 9,
+      "controlling_minor_faction": "Black Hand of Orion",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.090543,
+          "name": "Allied Tauernonese Dominion",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.3833,
+          "name": "Black Hand of Orion",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.091549,
+          "name": "Confederacy of Moepirt",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.130785,
+          "name": "Earth Defense Fleet",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Civil Liberty",
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.084507,
+          "name": "East India Company",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.130785,
+          "name": "Lu Yupik Creative Network",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Civil Liberty"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.088531,
+          "name": "Union of LHS 3295 Progressive Party",
+          "state": "Civil Liberty"
+        }
+      ],
+      "controlling_power": "Zemina Torval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.132972,
+      "power_state_reinforcement": 38,
+      "power_state_undermining": 3697,
+      "updated_at": "2026-12-09T22:04:53Z"
+    },
+    {
+      "id": "525873432939",
+      "id64": 525873432939,
+      "name": "Psi Capricorni",
+      "x": -13.53125,
+      "y": -28.21875,
+      "z": 36.21875,
+      "distance": 47.8663809963475,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_medium_criminal;",
+      "primary_economy": "Military",
+      "secondary_economy": "Extraction",
+      "population": 94133,
+      "body_count": 18,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.392354,
+          "name": "Diamond Frogs",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion",
+            "War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.185111,
+          "name": "Gilgamesh Corps Orbital Protection",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.105634,
+          "name": "Psi Capricorni Gold Vision Co",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.105634,
+          "name": "Psi Capricorni Noblement",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.026157,
+          "name": "Psi Capricorni Purple Brothers",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.185111,
+          "name": "Space Poultry",
+          "state": "War"
+        }
+      ],
+      "controlling_power": "Yuri Grom",
+      "power": [
+        "Aisling Duval",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.087495,
+      "power_state_reinforcement": 27,
+      "power_state_undermining": 3,
+      "updated_at": "2026-12-09T21:20:00Z"
+    },
+    {
+      "id": "1183364125402",
+      "id64": 1183364125402,
+      "name": "Xihe",
+      "x": -19.8125,
+      "y": -35.375,
+      "z": 34.0,
+      "distance": 52.9143249153762,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_high_criminal;",
+      "primary_economy": "High Tech",
+      "secondary_economy": "Refinery",
+      "population": 6834591,
+      "body_count": 15,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.462387,
+          "name": "Diamond Frogs",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.076229,
+          "name": "Movement for Xihe Free",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.111334,
+          "name": "New Xihe Law Party",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.148445,
+          "name": "Progressive Party of L 639-45",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.076229,
+          "name": "Space Poultry",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.111334,
+          "name": "Xihe Energy Industry",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.014042,
+          "name": "Xihe Purple Brothers",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Archon Delaine",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.253622,
+      "power_state_reinforcement": 2166,
+      "power_state_undermining": 711,
+      "updated_at": "2026-12-09T21:48:21Z"
+    },
+    {
+      "id": "9466778953145",
+      "id64": 9466778953145,
+      "name": "LHS 512",
+      "x": -7.78125,
+      "y": -42.71875,
+      "z": 37.25,
+      "distance": 57.210156031294,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Refinery",
+      "secondary_economy": "High Tech",
+      "population": 127363,
+      "body_count": 34,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "Bust",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.362903,
+          "name": "Diamond Frogs",
+          "recovering_states": [
+            "Pirate Attack"
+          ],
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.019153,
+          "name": "Gang of LHS 512",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.039315,
+          "name": "LHS 512 Central Inc",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.122984,
+          "name": "LHS 512 Corp.",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.227823,
+          "name": "Progressive Party of LP 931-40",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.227823,
+          "name": "Social LHS 512 Coalition",
+          "state": "Election"
+        }
+      ],
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-09T20:03:27Z"
+    },
+    {
+      "id": "40555765451576",
+      "id64": 40555765451576,
+      "name": "Puppis Sector VJ-R a4-2",
+      "x": 39.46875,
+      "y": -30.9375,
+      "z": -28.59375,
+      "distance": 57.7279280060786,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Service",
+      "secondary_economy": "Tourism",
+      "population": 160673,
+      "body_count": 2,
+      "controlling_minor_faction": "The Peculiar Brotherhood",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.042323,
+          "name": "Atropos Gold Ring",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.074803,
+          "name": "Diamond Frogs",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.343504,
+          "name": "Leviathan Scout Regiment",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.53937,
+          "name": "The Peculiar Brotherhood",
+          "state": "None"
+        }
+      ],
+      "power": [
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "updated_at": "2026-12-09T21:57:55Z"
+    },
+    {
+      "id": "3382454489810",
+      "id64": 3382454489810,
+      "name": "Meni",
+      "x": 38.0625,
+      "y": -36.21875,
+      "z": -24.28125,
+      "distance": 57.8803149557343,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_medium_criminal;",
+      "primary_economy": "Military",
+      "secondary_economy": "High Tech",
+      "population": 440159,
+      "body_count": 1,
+      "controlling_minor_faction": "The Peculiar Brotherhood",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.403403,
+          "name": "Leviathan Scout Regiment",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.586587,
+          "name": "The Peculiar Brotherhood",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01001,
+          "name": "Vindalovian Empire",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Li Yong-Rui",
+      "power": [
+        "A. Lavigny-Duval",
+        "Denton Patreus",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.189032,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 238,
+      "updated_at": "2026-12-09T18:14:22Z"
+    },
+    {
+      "id": "5368172006256",
+      "id64": 5368172006256,
+      "name": "Lan Wang",
+      "x": 7.59375,
+      "y": -44.75,
+      "z": 37.03125,
+      "distance": 58.5793565654745,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_medium_criminal;",
+      "primary_economy": "Industrial",
+      "secondary_economy": "None",
+      "population": 5336128,
+      "body_count": 4,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.152087,
+          "name": "Bestii Vision Commodities",
+          "pending_states": [
+            "War"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.114314,
+          "name": "Bureau of Lan Wang Justice Party",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.389662,
+          "name": "Diamond Frogs",
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.023857,
+          "name": "Lan Wang Jet Society",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.114314,
+          "name": "Lan Wang Regulatory State",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.053678,
+          "name": "Lan Wang Universal Network",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.152087,
+          "name": "Liberals of Lan Wang",
+          "pending_states": [
+            "War"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.170092,
+      "power_state_reinforcement": 533,
+      "power_state_undermining": 0,
+      "updated_at": "2026-12-09T22:28:42Z"
+    },
+    {
+      "id": "1762824014187",
+      "id64": 1762824014187,
+      "name": "Carmenta",
+      "x": -15.6875,
+      "y": -40.5,
+      "z": 39.375,
+      "distance": 58.6237006785652,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_high_criminal;",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Industrial",
+      "population": 7844161,
+      "body_count": 9,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "Bust",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.157171,
+          "name": "Carmenta Natural Exchange",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.05501,
+          "name": "Carmenta Purple Organisation",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.411591,
+          "name": "Diamond Frogs",
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.109037,
+          "name": "Justice Party of Carmenta",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.116896,
+          "name": "League of Carmenta Focus",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.150295,
+          "name": "Progressive Party of Carmenta",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Yuri Grom",
+      "power": [
+        "Aisling Duval",
+        "Archon Delaine",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.070557,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 3304,
+      "updated_at": "2026-12-09T20:29:03Z"
+    },
+    {
+      "id": "22959284439928",
+      "id64": 22959284439928,
+      "name": "Othime",
+      "x": 2.40625,
+      "y": -26.4375,
+      "z": 52.4375,
+      "distance": 58.7743383762208,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Extraction",
+      "population": 44364,
+      "body_count": 10,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.035714,
+          "name": "Coalition of Othime",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.507937,
+          "name": "Diamond Frogs",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.181548,
+          "name": "Liberals of Fusang",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.052579,
+          "name": "Othime Jet Dragons",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.113095,
+          "name": "Silver Vision & Co",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.109127,
+          "name": "The Forgotten Initiative",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Yuri Grom",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.253246,
+      "power_state_reinforcement": 128,
+      "power_state_undermining": 91,
+      "updated_at": "2026-12-09T17:05:57Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "security": {
+        "value": [
+          "$GALAXY_MAP_SECURITY_low_criminal;",
+          "$GALAXY_MAP_SECURITY_medium_criminal;",
+          "$GALAXY_MAP_SECURITY_high_criminal;"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "BB5CE2B4-F3F5-11F1-97C3-A39EDBACC0F4",
+  "size": 10
+}

@@ -2,13 +2,13 @@
   "filters": {
     "distance": {
       "min": 0,
-      "max": 15
+      "max": 100
     },
     "services": [
       {
         "name": {
           "value": [
-            "Interstellar Factors Contact"
+            "UnderworldContact"
           ]
         }
       }

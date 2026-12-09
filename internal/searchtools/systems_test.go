@@ -6,6 +6,7 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -678,6 +679,53 @@ func TestFindSystemsAcceptsNone(t *testing.T) {
 	})
 }
 
+// TestSystemTextsAfterTheUpdate checks what the find_systems description
+// says of the security levels since the game's update 4.5.0.0: what anarchy
+// means now, the three criminal levels, and why an inhabited system may still
+// be listed as anarchy; that it claims no change of every inhabited system
+// and says nothing of what a criminal level does to a player; and that the
+// schema offers the three criminal levels.
+func TestSystemTextsAfterTheUpdate(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+	tool := listedToolNamed(t, cs, findSystems)
+	d := tool.Description
+
+	anarchy := sentenceStarting(t, d, "anarchy is")
+	for _, want := range []string{"a system with no police", "un-policed", "update 4.5.0.0 of December 2026"} {
+		if !strings.Contains(anarchy, want) {
+			t.Errorf("the sentence on anarchy does not say %q: %q", want, anarchy)
+		}
+	}
+	levels := sentenceStarting(t, d, "That update gave")
+	for _, want := range []string{
+		"inhabited anarchy systems one of the three criminal levels", "low_criminal, medium_criminal and high_criminal",
+		"Spansh's data gives a system its new level when a player next visits it",
+		"an inhabited system nobody has visited since may still be listed as anarchy",
+	} {
+		if !strings.Contains(levels, want) {
+			t.Errorf("the sentence on the criminal levels does not say %q: %q", want, levels)
+		}
+	}
+	for _, unwanted := range []string{
+		"every inhabited", "all inhabited", "every system", "every criminal", "record cleaner",
+		"bount", "fine", "notoriety", "crime",
+	} {
+		if strings.Contains(strings.ToLower(d), unwanted) {
+			t.Errorf("the description says %q: %q", unwanted, d)
+		}
+	}
+
+	security, ok := viewOf(t, tool.InputSchema).Properties["security"]
+	if !ok || security.Items == nil {
+		t.Fatal("the schema has no list of security levels")
+	}
+	for _, s := range []search.Security{search.SecurityLowCriminal, search.SecurityMediumCriminal, search.SecurityHighCriminal} {
+		if !slices.Contains(security.Items.Enum, any(string(s))) {
+			t.Errorf("security offers %v, which lacks %s", security.Items.Enum, s)
+		}
+	}
+}
+
 // TestFindSystemsDescriptionExplainsOneSystem checks that the find_systems
 // description says what reference_system_only gives on this tool: the
 // reference system's own row, the way to ask about one system, and what
@@ -736,7 +784,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 	for i := range search.MaxLimit {
 		p.Systems = append(p.Systems, search.SystemInfo{
 			ID: math.MaxUint64, Name: long, DistanceLY: 12345.67 + float64(i),
-			Allegiance: search.AllegiancePilotsFederation, Government: long, Security: search.SecurityAnarchy,
+			Allegiance: search.AllegiancePilotsFederation, Government: long, Security: search.SecurityMediumCriminal,
 			PrimaryEconomy: long, Population: math.MaxInt64, ControllingFaction: long,
 			Factions: factions, FactionsOmitted: 999999,
 			ControllingPower: long, Powers: powers, PowersOmitted: 999999,

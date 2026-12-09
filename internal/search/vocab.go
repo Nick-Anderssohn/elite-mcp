@@ -16,11 +16,11 @@ const (
 	ServiceBartender              StationService = "bartender"
 	ServiceBlackMarket            StationService = "black_market"
 	ServiceFrontlineSolutions     StationService = "frontline_solutions"
-	ServiceInterstellarFactors    StationService = "interstellar_factors"
 	ServiceMarket                 StationService = "market"
 	ServiceMaterialTrader         StationService = "material_trader"
 	ServiceOutfitting             StationService = "outfitting"
 	ServicePioneerSupplies        StationService = "pioneer_supplies"
+	ServiceRecordCleaner          StationService = "record_cleaner"
 	ServiceRedemptionOffice       StationService = "redemption_office"
 	ServiceRefuel                 StationService = "refuel"
 	ServiceRepair                 StationService = "repair"
@@ -40,11 +40,11 @@ func AllStationServices() []StationService {
 		ServiceBartender,
 		ServiceBlackMarket,
 		ServiceFrontlineSolutions,
-		ServiceInterstellarFactors,
 		ServiceMarket,
 		ServiceMaterialTrader,
 		ServiceOutfitting,
 		ServicePioneerSupplies,
+		ServiceRecordCleaner,
 		ServiceRedemptionOffice,
 		ServiceRefuel,
 		ServiceRepair,
@@ -261,16 +261,24 @@ type Security string
 
 // The security levels, in the order AllSecurities returns them.
 const (
-	SecurityAnarchy Security = "anarchy"
-	SecurityLow     Security = "low"
-	SecurityMedium  Security = "medium"
-	SecurityHigh    Security = "high"
+	SecurityAnarchy        Security = "anarchy"
+	SecurityLow            Security = "low"
+	SecurityMedium         Security = "medium"
+	SecurityHigh           Security = "high"
+	SecurityLowCriminal    Security = "low_criminal"
+	SecurityMediumCriminal Security = "medium_criminal"
+	SecurityHighCriminal   Security = "high_criminal"
 )
 
-// AllSecurities returns every Security in a fixed order, from none to the
-// most. Each call returns a new slice.
+// AllSecurities returns every Security in a fixed order: no police first,
+// then the three levels of the police from the lowest to the highest, then
+// the three criminal levels the game's update 4.5.0.0 added, from the lowest
+// to the highest. Each call returns a new slice.
 func AllSecurities() []Security {
-	return []Security{SecurityAnarchy, SecurityLow, SecurityMedium, SecurityHigh}
+	return []Security{
+		SecurityAnarchy, SecurityLow, SecurityMedium, SecurityHigh,
+		SecurityLowCriminal, SecurityMediumCriminal, SecurityHighCriminal,
+	}
 }
 
 // PowerState is a star system's Powerplay state: how firmly a Power holds it.

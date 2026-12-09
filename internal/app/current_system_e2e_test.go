@@ -37,7 +37,7 @@ var (
 	// ignoredFilterArgs is TestIgnoredFilterEndToEnd's search without its
 	// system: the set's answer to it breaks the search's contract.
 	ignoredFilterArgs = map[string]any{
-		"services":        []string{string(search.ServiceInterstellarFactors)},
+		"services":        []string{string(search.ServiceRecordCleaner)},
 		"max_distance_ly": 15,
 		"limit":           3,
 	}

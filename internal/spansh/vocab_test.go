@@ -300,3 +300,32 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		}
 	})
 }
+
+// TestTheUpdatesSpanshNames pins the Spansh names of the service and the
+// security levels the game's update 4.5.0.0 added. Each is Spansh's raw
+// value, written exactly so; TestLiveValueLists and TestLiveSystemLists
+// check that Spansh's lists still hold them.
+func TestTheUpdatesSpanshNames(t *testing.T) {
+	t.Run(string(search.ServiceRecordCleaner), func(t *testing.T) {
+		if got := serviceNames[search.ServiceRecordCleaner]; got != "UnderworldContact" {
+			t.Errorf("the Spansh name is %q, want UnderworldContact", got)
+		}
+	})
+	for _, c := range []struct {
+		level search.Security
+		raw   string
+	}{
+		{search.SecurityLowCriminal, "$GALAXY_MAP_SECURITY_low_criminal;"},
+		{search.SecurityMediumCriminal, "$GALAXY_MAP_SECURITY_medium_criminal;"},
+		{search.SecurityHighCriminal, "$GALAXY_MAP_SECURITY_high_criminal;"},
+	} {
+		t.Run(string(c.level), func(t *testing.T) {
+			if got := securityNames[c.level]; got != c.raw {
+				t.Errorf("the Spansh name is %q, want %q", got, c.raw)
+			}
+			if got := securitiesByName[c.raw]; got != c.level {
+				t.Errorf("%q decodes as %q, want %q", c.raw, got, c.level)
+			}
+		})
+	}
+}

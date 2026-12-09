@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,8 +45,8 @@ func TestFindStationsBuildsQuery(t *testing.T) {
 				t.Errorf("MaxDistanceLY = %v, want 42.5", q.MaxDistanceLY)
 			}
 		}},
-		{"services", map[string]any{"services": []string{"interstellar_factors", "shipyard"}}, func(t *testing.T, q search.StationQuery) {
-			want := []search.StationService{search.ServiceInterstellarFactors, search.ServiceShipyard}
+		{"services", map[string]any{"services": []string{"record_cleaner", "shipyard"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.StationService{search.ServiceRecordCleaner, search.ServiceShipyard}
 			if !reflect.DeepEqual(q.Services, want) {
 				t.Errorf("Services = %v, want %v", q.Services, want)
 			}
@@ -843,6 +844,50 @@ func TestFindStationsByName(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestStationTextsAfterTheUpdate checks what the find_stations description
+// says of the services the game's update 4.5.0.0 removed and added, that it
+// names the removed service in English and never as a value, that it claims
+// no Record Cleaner in every criminal system, and that the schema offers
+// record_cleaner and not the removed service.
+func TestStationTextsAfterTheUpdate(t *testing.T) {
+	cs, _ := connect(t, &fakeSearcher{page: solPage()}, fixedNow)
+	tool := listedTool(t, cs)
+	d := tool.Description
+
+	removed := sentenceStarting(t, d, "The game's update 4.5.0.0")
+	for _, want := range []string{"of December 2026", "removed Interstellar Factors", "no service of that name can be asked for"} {
+		if !strings.Contains(removed, want) {
+			t.Errorf("the sentence on the removed service does not say %q: %q", want, removed)
+		}
+	}
+	cleaner := sentenceStarting(t, d, "record_cleaner is")
+	for _, want := range []string{
+		"the Record Cleaner", "clears the most serious bounties", "a ship's notoriety",
+		"found only in some systems of medium or high criminal security",
+	} {
+		if !strings.Contains(cleaner, want) {
+			t.Errorf("the sentence on record_cleaner does not say %q: %q", want, cleaner)
+		}
+	}
+	if strings.Contains(d, "interstellar_factors") {
+		t.Errorf("the description names the removed service as a value: %q", d)
+	}
+	for _, unwanted := range []string{"every criminal", "all criminal", "every system", "every inhabited", "all inhabited"} {
+		if strings.Contains(strings.ToLower(d), unwanted) {
+			t.Errorf("the description says %q: %q", unwanted, d)
+		}
+	}
+
+	services, ok := viewOf(t, tool.InputSchema).Properties["services"]
+	if !ok || services.Items == nil {
+		t.Fatal("the schema has no list of services")
+	}
+	enum := services.Items.Enum
+	if !slices.Contains(enum, any(string(search.ServiceRecordCleaner))) || slices.Contains(enum, any("interstellar_factors")) {
+		t.Errorf("services offers %v, want record_cleaner and no interstellar_factors", enum)
+	}
 }
 
 // TestFindStationsDescriptionNamesAStation checks what the find_stations

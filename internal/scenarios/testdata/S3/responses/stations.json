@@ -1,5 +1,5 @@
 {
-  "count": 10000,
+  "count": 173,
   "from": 0,
   "reference": {
     "id64": 6681123623626,
@@ -10,19 +10,19 @@
   },
   "results": [
     {
-      "market_id": 4345692675,
-      "id": "4345692675",
-      "name": "Zeppelin Point",
-      "type": "Outpost",
-      "system_name": "Col 285 Sector EG-N c7-28",
-      "system_id64": 7780635251402,
-      "distance": 5.24599921964348,
-      "distance_to_arrival": 6460.587116,
+      "market_id": 3229732608,
+      "id": "3229732608",
+      "name": "al-Khowarizmi Station",
+      "type": "Coriolis Starport",
+      "system_name": "Hodur",
+      "system_id64": 11667949757833,
+      "distance": 38.7846996854107,
+      "distance_to_arrival": 123.276012,
       "is_planetary": false,
-      "has_large_pad": false,
-      "large_pads": 0,
-      "medium_pads": 1,
-      "small_pads": 2,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
       "services": [
         {
           "name": "Dock"
@@ -31,7 +31,123 @@
           "name": "Autodock"
         },
         {
+          "name": "Market"
+        },
+        {
           "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        },
+        {
+          "name": "UnderworldContact"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "updated_at": "2026-12-09T22:24:06Z",
+      "market_updated_at": "2026-12-09T22:24:06Z"
+    },
+    {
+      "market_id": 4296756739,
+      "id": "4296756739",
+      "name": "Example Outpost",
+      "type": "Planetary Outpost",
+      "system_name": "Col 285 Sector OG-H a26-3",
+      "system_id64": 58160836397848,
+      "distance": 51.6840706994186,
+      "distance_to_arrival": 1895.85336,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 4,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
         },
         {
           "name": "Missions"
@@ -49,13 +165,13 @@
           "name": "Repair"
         },
         {
+          "name": "Shipyard"
+        },
+        {
           "name": "Workshop"
         },
         {
           "name": "Missions Generated"
-        },
-        {
-          "name": "Interstellar Factors Contact"
         },
         {
           "name": "Flight Controller"
@@ -82,32 +198,42 @@
           "name": "Social Space"
         },
         {
+          "name": "Vista Genomics"
+        },
+        {
           "name": "System Colonisation"
+        },
+        {
+          "name": "UnderworldContact"
         }
       ],
-      "primary_economy": "Military",
-      "updated_at": "2026-11-24T02:29:19Z"
+      "primary_economy": "Refinery",
+      "updated_at": "2026-12-09T20:34:23Z",
+      "market_updated_at": "2026-04-12T09:11:08Z"
     },
     {
-      "market_id": 4211007747,
-      "id": "4211007747",
-      "name": "Kissinger City",
-      "type": "Outpost",
-      "system_name": "Col 285 Sector EG-N c7-28",
-      "system_id64": 7780635251402,
-      "distance": 5.24599921964348,
-      "distance_to_arrival": 9.197855,
+      "market_id": 4211154947,
+      "id": "4211154947",
+      "name": "Example Starport",
+      "type": "Coriolis Starport",
+      "system_name": "Col 285 Sector OG-H a26-3",
+      "system_id64": 58160836397848,
+      "distance": 51.6840706994186,
+      "distance_to_arrival": 2.138035,
       "is_planetary": false,
-      "has_large_pad": false,
-      "large_pads": 0,
-      "medium_pads": 1,
-      "small_pads": 2,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 12,
+      "small_pads": 10,
       "services": [
         {
           "name": "Dock"
         },
         {
           "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
         },
         {
           "name": "Market"
@@ -117,80 +243,6 @@
         },
         {
           "name": "Universal Cartographics"
-        },
-        {
-          "name": "Missions"
-        },
-        {
-          "name": "Restock"
-        },
-        {
-          "name": "Refuel"
-        },
-        {
-          "name": "Repair"
-        },
-        {
-          "name": "Workshop"
-        },
-        {
-          "name": "Missions Generated"
-        },
-        {
-          "name": "Interstellar Factors Contact"
-        },
-        {
-          "name": "Flight Controller"
-        },
-        {
-          "name": "Station Operations"
-        },
-        {
-          "name": "Powerplay"
-        },
-        {
-          "name": "Search and Rescue"
-        },
-        {
-          "name": "Station Menu"
-        },
-        {
-          "name": "Social Space"
-        },
-        {
-          "name": "System Colonisation"
-        }
-      ],
-      "primary_economy": "High Tech",
-      "updated_at": "2026-11-30T02:29:51Z",
-      "market_updated_at": "2026-10-14T19:26:44Z"
-    },
-    {
-      "market_id": 4233885443,
-      "id": "4233885443",
-      "name": "Example Starport",
-      "type": "Coriolis Starport",
-      "system_name": "Col 285 Sector EG-N c7-23",
-      "system_id64": 6406245716682,
-      "distance": 5.70994882857982,
-      "distance_to_arrival": 9.01992,
-      "is_planetary": false,
-      "has_large_pad": true,
-      "large_pads": 5,
-      "medium_pads": 11,
-      "small_pads": 7,
-      "services": [
-        {
-          "name": "Dock"
-        },
-        {
-          "name": "Autodock"
-        },
-        {
-          "name": "Market"
-        },
-        {
-          "name": "Contacts"
         },
         {
           "name": "Missions"
@@ -220,9 +272,6 @@
           "name": "Missions Generated"
         },
         {
-          "name": "Interstellar Factors Contact"
-        },
-        {
           "name": "Flight Controller"
         },
         {
@@ -248,11 +297,14 @@
         },
         {
           "name": "System Colonisation"
+        },
+        {
+          "name": "UnderworldContact"
         }
       ],
-      "primary_economy": "Military",
-      "updated_at": "2026-12-04T21:09:37Z",
-      "market_updated_at": "2026-12-04T21:09:37Z"
+      "primary_economy": "High Tech",
+      "updated_at": "2026-12-09T19:11:19Z",
+      "market_updated_at": "2026-11-29T23:34:21Z"
     }
   ],
   "search": {
@@ -261,7 +313,7 @@
         {
           "name": {
             "value": [
-              "Interstellar Factors Contact"
+              "UnderworldContact"
             ]
           }
         }
@@ -302,6 +354,6 @@
       }
     ]
   },
-  "search_reference": "7B676124-F040-11F1-A9A6-FA8A1CE6B3B1",
+  "search_reference": "B8480C02-F3F5-11F1-89B4-A940B719EB61",
   "size": 10
 }

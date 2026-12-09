@@ -43,7 +43,16 @@ const sourceName = "Spansh"
 // description is a struct tag and cannot take it; a test holds each such tag
 // to the same words. A station's name is not matched so, and its property
 // says what it is matched by.
-const namesMatchedIgnoring = "ignoring case, spaces and punctuation, and a final s on a word"
+const namesMatchedIgnoring = "ignoring case, spaces and punctuation"
+
+// nameRefused is what the four descriptions that say how a name is matched
+// against a list of the source's say a name the list lacks gets: the call is
+// refused, and the refusal gives the names to choose from, as the text of
+// toolError does. It promises no whole list, since a long list is held back
+// when a few of its names share a word with the typed one (search's
+// MaxNamesListed and MaxWordMatches). Each description takes it from here.
+const nameRefused = "a name its list lacks is refused, and the refusal gives the names to choose from, " +
+	"so when unsure of a name, give the likeliest one"
 
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."

@@ -20,12 +20,12 @@ const findShipsAndModulesName = "find_ships_and_modules"
 var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. " +
 	fmt.Sprintf("Give at least one ship in ships or one module in modules, and at most %d ships and %d modules; ", search.MaxShips, search.MaxModules) +
 	"with several, each row is one station that sells every one of them. " +
-	"Names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + ", so \"Python Mk II\" finds " + sourceName + "'s \"Python MkII\"; an unknown name gets the closest names back. " +
+	"Names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + ", so \"Python Mk II\" finds " + sourceName + "'s \"Python MkII\"; " + nameRefused + ". " +
 	"Python and Python MkII are different ships. " +
 	sourceName + " lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, " +
 	"and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. " +
 	"A search for one model never finds another, so search once for each model the user may mean. " +
-	"In a module's name, FSD is read as Frame Shift Drive, so FSD is the plain drive and FSD (SCO) the one with supercruise overcharge. " +
+	"Name a module by " + sourceName + "'s name in full: an abbreviation such as FSD is refused with the names to choose from. " +
 	fmt.Sprintf("A module's class, from %d to %d, and its rating, from %s to %s, are both optional; when given, one offer must match the name, the class and the rating together. ",
 		search.MinModuleClass, search.MaxModuleClass, firstRating(), lastRating()) +
 	fmt.Sprintf("A row lists the station's offer for each ship asked for, and at most %d module offers that answer the search, best first, with at least one for each module asked for; ", search.MaxModuleOffers) +
@@ -61,14 +61,14 @@ const neitherShipsNorModules = "The call names no ship and no module, so there i
 // sell.
 type findShipsAndModulesInput struct {
 	stationArgs
-	Ships      []string    `json:"ships,omitempty" jsonschema:"Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, and a final s on a word, for example Python Mk II."`
+	Ships      []string    `json:"ships,omitempty" jsonschema:"Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, for example Python Mk II."`
 	Modules    []moduleArg `json:"modules,omitempty" jsonschema:"Modules the station's outfitting must sell; it must sell every one."`
 	MaxAgeDays int         `json:"max_age_days,omitempty" jsonschema:"How old the shipyard or outfitting data may be, in days. Older data is never shown."`
 }
 
 // moduleArg is one module a station must sell.
 type moduleArg struct {
-	Name   string              `json:"name" jsonschema:"The module's name, matched against Spansh's module names, ignoring case, spaces and punctuation, and a final s on a word, for example Frame Shift Drive. FSD is read as Frame Shift Drive."`
+	Name   string              `json:"name" jsonschema:"The module's name, matched against Spansh's module names, ignoring case, spaces and punctuation, for example Frame Shift Drive. Give Spansh's name in full: an abbreviation such as FSD is refused."`
 	Class  *int                `json:"class,omitempty" jsonschema:"The module's class. Any class when absent."`
 	Rating search.ModuleRating `json:"rating,omitempty" jsonschema:"The module's rating, A being the best. Any rating when absent."`
 }

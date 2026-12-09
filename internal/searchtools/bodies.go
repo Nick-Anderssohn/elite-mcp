@@ -35,7 +35,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"About half of all bodies have no volcanism recorded, and a volcanism search never finds them. " +
 	"An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; " +
 	"a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. " +
-	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; an unknown name gets the closest names back. " +
+	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"A row lists only the materials asked for, and its surface signals, volcanism and atmosphere. " +
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
 	referenceSystemOnlySentence +
@@ -49,21 +49,21 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 type findBodiesInput struct {
 	originArgs
 	Landable     *bool             `json:"landable,omitempty" jsonschema:"true for bodies that can be landed on, false for planets and moons that cannot. Either when absent. Stars are left out whenever this is given."`
-	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, and a final s on a word, for example Earth-like world or High metal content world."`
+	Subtypes     []string          `json:"subtypes,omitempty" jsonschema:"Kinds of body; the body must be one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Earth-like world or High metal content world."`
 	Materials    []materialArg     `json:"materials,omitempty" jsonschema:"Raw materials the body's surface must hold; it must hold every one. Only landable bodies have material shares."`
 	Signals      []signalArg       `json:"signals,omitempty" jsonschema:"Kinds of surface signal the body must have; it must have every one."`
 	RingHotspots []hotspotArg      `json:"ring_hotspots,omitempty" jsonschema:"Minerals the body's rings must have hotspots of; it must have every one. Each mineral's min_count must be met in one ring."`
 	RingTypes    []search.RingType `json:"ring_types,omitempty" jsonschema:"Types of ring; the body must have a ring of one of them."`
 	MaxGravityG  float64           `json:"max_gravity_g,omitempty" jsonschema:"Greatest surface gravity, in g. No limit when absent."`
 	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the body from the arrival star, in light seconds. No limit when absent."`
-	Volcanism    []string          `json:"volcanism,omitempty" jsonschema:"Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, and a final s on a word, for example Major Water Geysers or No volcanism."`
-	Atmospheres  []string          `json:"atmospheres,omitempty" jsonschema:"Kinds of atmosphere; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, and a final s on a word, for example No atmosphere or Thin Ammonia."`
+	Volcanism    []string          `json:"volcanism,omitempty" jsonschema:"Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Major Water Geysers or No volcanism."`
+	Atmospheres  []string          `json:"atmospheres,omitempty" jsonschema:"Kinds of atmosphere; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example No atmosphere or Thin Ammonia."`
 	pageArgs
 }
 
 // materialArg is one raw material a body's surface must hold.
 type materialArg struct {
-	Name       string  `json:"name" jsonschema:"The material's name, matched against Spansh's raw materials, ignoring case, spaces and punctuation, and a final s on a word, for example Polonium."`
+	Name       string  `json:"name" jsonschema:"The material's name, matched against Spansh's raw materials, ignoring case, spaces and punctuation, for example Polonium."`
 	MinPercent float64 `json:"min_percent,omitempty" jsonschema:"Least share of the surface, in percent. When absent, any share."`
 }
 
@@ -75,7 +75,7 @@ type signalArg struct {
 
 // hotspotArg is one mineral a body's rings must have hotspots of.
 type hotspotArg struct {
-	Mineral  string `json:"mineral" jsonschema:"The mineral's name, matched against Spansh's ring hotspot minerals, ignoring case, spaces and punctuation, and a final s on a word, for example Painite or Low Temperature Diamonds."`
+	Mineral  string `json:"mineral" jsonschema:"The mineral's name, matched against Spansh's ring hotspot minerals, ignoring case, spaces and punctuation, for example Painite or Low Temperature Diamonds."`
 	MinCount int    `json:"min_count,omitempty" jsonschema:"Least number of hotspots of this mineral in one ring."`
 }
 

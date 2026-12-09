@@ -26,7 +26,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"None is a state too: asking for it finds systems with a faction in no state. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
 	"controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. " +
-	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; an unknown name gets the closest names back. " +
+	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. " +
 	fmt.Sprintf("A row lists factions only when faction_states were asked for: at most %d factions in an asked state, those whose main state was asked for chosen first, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions left out. ", search.MaxFactions, search.MaxActiveStates) +
 	fmt.Sprintf("controlling_power names the Power that controls the system. powers lists at most %d of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. ", search.MaxPowers) +
@@ -44,8 +44,8 @@ type findSystemsInput struct {
 	originArgs
 	Allegiance       []search.Allegiance `json:"allegiance,omitempty" jsonschema:"Allegiances; the system must have one of them."`
 	Security         []search.Security   `json:"security,omitempty" jsonschema:"Security levels; the system must have one of them."`
-	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, and a final s on a word, for example Boom or Civil War."`
-	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, and a final s on a word, for example Jerome Archer."`
+	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War."`
+	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
 	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
 	pageArgs

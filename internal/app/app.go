@@ -103,9 +103,11 @@ func New(opts Options) (*mcp.Server, error) {
 		Clock:     opts.Clock,
 	})
 	source := spansh.New(caller, opts.Config.SpanshURL)
-	// The search reads FSD in a module's name as the words Frame Shift
-	// Drive, by gamedata's one table of abbreviations; search imports no
-	// gamedata, so it is handed the function.
+	// The search never reads an abbreviation as a name: a module's name
+	// such as FSD is refused, and gamedata's one table of abbreviations
+	// only puts the name it writes out, Frame Shift Drive, first among the
+	// closest names the refusal offers. search imports no gamedata, so it
+	// is handed the function.
 	service := search.NewService(source, opts.Now, search.WithModuleAbbreviations(gamedata.WriteOutAbbreviations))
 
 	s := mcp.NewServer(

@@ -525,16 +525,18 @@ func TestShipsAndModulesErrorWording(t *testing.T) {
 		{
 			name: "unknown_ship",
 			args: shipArgs(map[string]any{"ships": []string{"Pythn"}}),
-			err:  &search.UnknownNameError{Vocabulary: search.VocabShip, Name: "Pythn", Suggestions: []string{"Python", "Python MkII"}},
-			want: `No ship is named "Pythn". The closest names Spansh lists are: "Python", "Python MkII". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabShip, Name: "Pythn", Suggestions: []string{"Python", "Python MkII"},
+				Listed: []string{"Anaconda", "Python", "Python MkII"}, ListSize: 3}),
+			want: `No ship is named "Pythn". Its closest names are: "Python", "Python MkII". ` + closeMeansText +
+				` Every ship Spansh lists, 3 names: "Anaconda", "Python", "Python MkII". ` + refusalEndOne,
 		},
 		{
 			name: "unknown_module",
 			args: map[string]any{"reference_system": "Sol", "modules": []any{map[string]any{"name": "Fuel Scop"}}},
-			err:  &search.UnknownNameError{Vocabulary: search.VocabModule, Name: "Fuel Scop", Suggestions: []string{"Fuel Scoop"}},
-			want: `No module is named "Fuel Scop". The closest names Spansh lists are: "Fuel Scoop". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabModule, Name: "Fuel Scop", Suggestions: []string{"Fuel Scoop"},
+				Listed: []string{"Fuel Scoop", "Fuel Tank"}, ListSize: 2}),
+			want: `No module is named "Fuel Scop". Its closest names are: "Fuel Scoop". ` + closeMeansText +
+				` Every module Spansh lists, 2 names: "Fuel Scoop", "Fuel Tank". ` + refusalEndOne,
 		},
 	}
 	for _, c := range cases {

@@ -327,10 +327,13 @@ func TestDistanceUnknownSystemEndToEnd(t *testing.T) {
 	})
 }
 
-// TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list
-// is an error result naming the closest names in Spansh's list, and that no
+// TestUnknownCommodityEndToEnd checks that a commodity Spansh does not list,
+// and that shares no word with any it does, is an error result that offers
+// the closest name first and holds every name of the recorded commodity
+// list, within the result budget, and that the list is fetched once and no
 // search is sent.
 func TestUnknownCommodityEndToEnd(t *testing.T) {
+	list := listOf(t, appSet(), search.VocabCommodity)
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		srv := replay(t, appSet())
 		cs, logs := connectTo(t, srv, p)
@@ -339,19 +342,18 @@ func TestUnknownCommodityEndToEnd(t *testing.T) {
 			"commodity":        "Tritum",
 			"intent":           "buy",
 		}))
-		want := `No commodity is named "Tritum". The closest names Spansh lists are: "Tritium"`
+		want := `No commodity is named "Tritum". Its closest names are: "Tritium"`
 		if !strings.HasPrefix(text, want) {
-			t.Errorf("the error does not start %q: %s", want, text)
+			t.Errorf("the error does not start %q: %.300s", want, text)
 		}
-		if !strings.Contains(text, "call again with that name") {
-			t.Errorf("the error does not say to call again with a listed name: %s", text)
+		t.Logf("refusal: %d characters of a list of %d names", len(text), len(list))
+		if shown := countShown(text, list); shown != len(list) {
+			t.Errorf("the error shows %d of the %d names of the recorded commodity list, want every one", shown, len(list))
 		}
-		if n := srv.RequestsTo(marketListPath); n != 1 {
-			t.Errorf("the commodity list was fetched %d times, want 1", n)
+		if !strings.Contains(text, "No search was made.") || !strings.Contains(text, "Call again with the name the user meant") {
+			t.Errorf("the error does not say that no search was made and to call again with the name meant: %.300s", text)
 		}
-		if n := srv.RequestsTo(searchPath); n != 0 {
-			t.Errorf("%d station searches were sent, want none", n)
-		}
+		withinBudgetOnce(t, text, srv.RequestsTo(marketListPath), srv.RequestsTo(searchPath))
 		calls := logs.ToolCalls(t)
 		if len(calls) != 1 || calls[0]["outcome"] != "error" || calls[0]["level"] != "INFO" {
 			t.Errorf("tool call log lines = %v, want one error at info level", calls)

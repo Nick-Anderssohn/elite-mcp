@@ -73,10 +73,11 @@ type Service struct {
 type Option func(*Service)
 
 // WithModuleAbbreviations gives the service write, a function that writes out
-// the abbreviations in a typed module name and says whether it changed it. A
-// module's name that the source's list does not hold as typed, nor with a
-// final "s" dropped, is then tried again written out (see resolveNames). No
-// other vocabulary's names are written out. A nil write gives none.
+// the abbreviations in a typed module name and says whether it changed it. It
+// ranks, and never resolves: a module's name the source's list does not hold
+// as typed is refused, and the name its written-out form finds comes first
+// among the closest names offered (see Service.refusal). No other
+// vocabulary's names are written out. A nil write gives none.
 func WithModuleAbbreviations(write func(name string) (written string, changed bool)) Option {
 	return func(s *Service) { s.writeOutModule = write }
 }
@@ -276,14 +277,18 @@ func (s *Service) Distance(ctx context.Context, q DistanceQuery) (SystemDistance
 // resolveSystemNames replaces every open name in n, a normalised system
 // query, with the source's own spelling: each faction state, then each Power,
 // fetching each list only when n uses it. Two names that resolve to one are
-// then asked for once.
+// then asked for once. Every unknown name of both lists is one
+// *UnknownNamesError (see nameResolver).
 func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error {
+	r := s.nameResolver()
 	var err error
-	if n.FactionStates, err = s.resolveDistinct(ctx, VocabFactionState, n.FactionStates); err != nil {
-		return err
+	if n.FactionStates, err = r.distinct(ctx, VocabFactionState, n.FactionStates); err != nil {
+		return r.stop(err)
 	}
-	n.ControllingPowers, err = s.resolveDistinct(ctx, VocabPower, n.ControllingPowers)
-	return err
+	if n.ControllingPowers, err = r.distinct(ctx, VocabPower, n.ControllingPowers); err != nil {
+		return r.stop(err)
+	}
+	return r.err()
 }
 
 // trimSystems returns rows with each row cut to stay small: the factions
@@ -381,16 +386,19 @@ func preferring[T any](preferred func(T) bool) func(a, b T) int {
 // subtype, each volcanism and each atmosphere, in that order, fetching each
 // list only when n uses it. Normalize gave n its own slices, so writing into
 // them changes nothing of the caller's. Two names that resolve to one are
-// then asked for once, keeping the larger minimum.
+// then asked for once, keeping the larger minimum. Every unknown name of the
+// five lists is one *UnknownNamesError (see nameResolver); n is then never
+// searched with.
 func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
+	r := s.nameResolver()
 	if len(n.Materials) > 0 {
 		given := make([]string, len(n.Materials))
 		for i, m := range n.Materials {
 			given[i] = m.Name
 		}
-		names, err := s.resolveNames(ctx, VocabMaterial, given)
+		names, err := r.names(ctx, VocabMaterial, given)
 		if err != nil {
-			return err
+			return r.stop(err)
 		}
 		for i := range n.Materials {
 			n.Materials[i].Name = names[i]
@@ -402,9 +410,9 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		for i, h := range n.Hotspots {
 			given[i] = h.Mineral
 		}
-		names, err := s.resolveNames(ctx, VocabRingHotspot, given)
+		names, err := r.names(ctx, VocabRingHotspot, given)
 		if err != nil {
-			return err
+			return r.stop(err)
 		}
 		for i := range n.Hotspots {
 			n.Hotspots[i].Mineral = names[i]
@@ -412,14 +420,16 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		n.Hotspots = mergeHotspots(n.Hotspots)
 	}
 	var err error
-	if n.Subtypes, err = s.resolveDistinct(ctx, VocabBodySubtype, n.Subtypes); err != nil {
-		return err
+	if n.Subtypes, err = r.distinct(ctx, VocabBodySubtype, n.Subtypes); err != nil {
+		return r.stop(err)
 	}
-	if n.Volcanism, err = s.resolveDistinct(ctx, VocabVolcanism, n.Volcanism); err != nil {
-		return err
+	if n.Volcanism, err = r.distinct(ctx, VocabVolcanism, n.Volcanism); err != nil {
+		return r.stop(err)
 	}
-	n.Atmospheres, err = s.resolveDistinct(ctx, VocabAtmosphere, n.Atmospheres)
-	return err
+	if n.Atmospheres, err = r.distinct(ctx, VocabAtmosphere, n.Atmospheres); err != nil {
+		return r.stop(err)
+	}
+	return r.err()
 }
 
 // trimBodies returns rows with each row cut to what q asked about: its
@@ -524,27 +534,30 @@ func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
 // the source's own spelling: the commodity, each ship and each module name.
 // Normalize gave n its own copies of the market part, the ships and the
 // module filters, so writing into them changes nothing of the caller's. Two
-// names that resolve to one are then asked for once.
+// names that resolve to one are then asked for once. Every unknown name of
+// the three lists is one *UnknownNamesError (see nameResolver); n is then
+// never searched with.
 func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
+	r := s.nameResolver()
 	if n.Market != nil {
-		names, err := s.resolveNames(ctx, VocabCommodity, []string{n.Market.Commodity})
+		names, err := r.names(ctx, VocabCommodity, []string{n.Market.Commodity})
 		if err != nil {
-			return err
+			return r.stop(err)
 		}
 		n.Market.Commodity = names[0]
 	}
 	var err error
-	if n.Ships, err = s.resolveDistinct(ctx, VocabShip, n.Ships); err != nil {
-		return err
+	if n.Ships, err = r.distinct(ctx, VocabShip, n.Ships); err != nil {
+		return r.stop(err)
 	}
 	if len(n.Modules) > 0 {
 		given := make([]string, len(n.Modules))
 		for i, m := range n.Modules {
 			given[i] = m.Name
 		}
-		names, err := s.resolveNames(ctx, VocabModule, given)
+		names, err := r.names(ctx, VocabModule, given)
 		if err != nil {
-			return err
+			return r.stop(err)
 		}
 		modules := n.Modules
 		n.Modules = nil
@@ -555,7 +568,7 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 			}
 		}
 	}
-	return nil
+	return r.err()
 }
 
 // trimOffers returns rows with each row's offers cut to what the query asked
@@ -645,89 +658,49 @@ func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
 	return TimeWindow{From: now.Add(-time.Duration(maxAgeDays) * day), To: now.Add(day)}
 }
 
-// resolveNames returns the source's own spelling of each of given in its
-// list for v, in order. The list is fetched once. Each name is resolved by
-// resolveName. The first name the list does not hold is an *UnknownNameError,
-// so a search never runs with a name the source does not list.
-func (s *Service) resolveNames(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
-	names, err := s.src.Names(ctx, v)
+// nameResolver resolves the open names of one call, list by list, and
+// gathers every name a list does not hold, so that a call is refused once,
+// with all of them. Each list is fetched once, when the call uses it.
+type nameResolver struct {
+	s       *Service
+	unknown []*UnknownNameError
+}
+
+// nameResolver returns a resolver for one call's open names.
+func (s *Service) nameResolver() *nameResolver { return &nameResolver{s: s} }
+
+// names returns the source's own spelling of each of given in its list for v,
+// in order, with "" in the place of a name the list does not hold. The list
+// is fetched once. Each name is resolved by resolveName; each unknown one is
+// kept, once however often it was typed, for err. The error is the source's
+// alone.
+func (r *nameResolver) names(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
+	names, err := r.s.src.Names(ctx, v)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]string, len(given))
 	for i, g := range given {
-		if out[i], err = s.resolveName(v, g, names); err != nil {
-			return nil, err
+		name, unknown := r.s.resolveName(v, g, names)
+		if unknown == nil {
+			out[i] = name
+			continue
+		}
+		if !slices.ContainsFunc(r.unknown, func(u *UnknownNameError) bool { return u.Vocabulary == v && u.Name == g }) {
+			r.unknown = append(r.unknown, unknown)
 		}
 	}
 	return out, nil
 }
 
-// resolveName returns the name of names, the source's list for v, that given
-// means. It takes these steps in order and stops at the first that finds a
-// name:
-//
-//  1. given as typed, matched as match.Match matches;
-//  2. given with a final "s" dropped from each word, as match.MatchDroppingS
-//     matches, when it fits one name alone;
-//  3. for VocabModule alone, when the service was given a function to write
-//     out abbreviations and it changed given, the written-out name by steps 1
-//     and 2.
-//
-// So a name the list holds as typed is never read another way. A name no step
-// finds is an *UnknownNameError that holds given as typed. Its suggestions
-// are those of the last step given took (see lookUpName); when step 3 ran,
-// those of given come first, then those of the written-out name, each once,
-// at most MaxSuggestions.
-func (s *Service) resolveName(v OpenVocabulary, given string, names []string) (string, error) {
-	name, ok, suggestions := lookUpName(given, names)
-	if ok {
-		return name, nil
-	}
-	if v == VocabModule && s.writeOutModule != nil {
-		if written, changed := s.writeOutModule(given); changed {
-			name, ok, more := lookUpName(written, names)
-			if ok {
-				return name, nil
-			}
-			for _, n := range more {
-				if len(suggestions) < MaxSuggestions && !slices.Contains(suggestions, n) {
-					suggestions = append(suggestions, n)
-				}
-			}
-		}
-	}
-	return "", &UnknownNameError{Vocabulary: v, Name: given, Suggestions: suggestions}
-}
-
-// lookUpName finds given among names by steps 1 and 2 of resolveName: as
-// typed, then with a final "s" dropped. When neither finds a name it returns,
-// as suggestions, every name that fits with the "s" dropped when more than
-// one does, at most MaxSuggestions, and otherwise the closest names of the
-// name as typed.
-func lookUpName(given string, names []string) (name string, ok bool, suggestions []string) {
-	name, ok, closest := match.Match(given, names)
-	if ok {
-		return name, true, nil
-	}
-	name, ok, fits := match.MatchDroppingS(given, names)
-	if ok {
-		return name, true, nil
-	}
-	if len(fits) > 0 {
-		return "", false, fits[:min(len(fits), MaxSuggestions)]
-	}
-	return "", false, closest
-}
-
-// resolveDistinct returns the source's own spelling of each of given in its
-// list for v, as resolveNames does, with names that resolve to one kept once,
-// at the first place. It fetches no list and returns nil when given is empty.
-func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
+// distinct returns the source's own spelling of each of given in its list
+// for v, as names does, with names that resolve to one kept once, at the
+// first place. It fetches no list and returns nil when given is empty.
+func (r *nameResolver) distinct(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
 	if len(given) == 0 {
 		return nil, nil
 	}
-	names, err := s.resolveNames(ctx, v, given)
+	names, err := r.names(ctx, v, given)
 	if err != nil {
 		return nil, err
 	}
@@ -738,6 +711,113 @@ func (s *Service) resolveDistinct(ctx context.Context, v OpenVocabulary, given [
 		}
 	}
 	return out, nil
+}
+
+// err is the refusal of the call: an *UnknownNamesError with every unknown
+// name gathered, in the order found, or nil when there is none. A search
+// never runs with a name the source does not list.
+func (r *nameResolver) err() error {
+	if len(r.unknown) == 0 {
+		return nil
+	}
+	return &UnknownNamesError{Names: r.unknown}
+}
+
+// stop is the error of a call whose source failed to give a list: the
+// refusal of the names gathered before it, when there are any, as a call
+// that stopped at its first unknown name reported it; otherwise err.
+func (r *nameResolver) stop(err error) error {
+	if refusal := r.err(); refusal != nil {
+		return refusal
+	}
+	return err
+}
+
+// resolveName returns the name of names, the source's list for v, that given
+// means: the one match.Match finds, which is equal to given once case, spaces
+// and punctuation are set aside. Nothing else finds a name: not a final "s"
+// dropped, and not an abbreviation written out. A name not so found is
+// refused with the *UnknownNameError refusal builds.
+func (s *Service) resolveName(v OpenVocabulary, given string, names []string) (string, *UnknownNameError) {
+	name, ok, closest := match.Match(given, names)
+	if ok {
+		return name, nil
+	}
+	return "", s.refusal(v, given, names, closest)
+}
+
+// refusal is the *UnknownNameError of given, a name names, the source's list
+// for v, does not hold; closest are given's closest names by letters, as
+// match.Match gave them. The names it ranks, each once, in this order:
+//
+//  1. the names that fit given once a final "s" is dropped from each word of
+//     both (match.MatchDroppingS), whether one fits or several, in the list's
+//     order;
+//  2. for VocabModule alone, when the service was given a function to write
+//     out abbreviations and it changed given: the name the written-out form
+//     finds, as typed or with a final "s" dropped;
+//  3. closest;
+//  4. the names that share a word with given (match.SharingWords);
+//  5. for VocabModule, when the written-out form differs: its closest names
+//     by letters, then the names that share a word with it.
+//
+// Letters come before words, so a misspelt name keeps its closest name first;
+// the words fill what the letters miss. Ranking is not reading: no name so
+// ranked is searched for.
+//
+// A list of at most MaxNamesListed names is given whole, in Listed, with at
+// most MaxSuggestions of the ranked names. A longer list is held back when
+// between one and MaxWordMatches names fit by steps 1 and 4: Suggestions is
+// then exactly those, those of step 1 first, and Listed nil. Otherwise it
+// too is given whole. ListSize is always the list's count of names.
+func (s *Service) refusal(v OpenVocabulary, given string, names, closest []string) *UnknownNameError {
+	var fits []string
+	if name, ok, several := match.MatchDroppingS(given, names); ok {
+		fits = []string{name}
+	} else {
+		fits = several
+	}
+	sharing := match.SharingWords(given, names)
+	list := appendOnce(nil, names)
+	e := &UnknownNameError{Vocabulary: v, Name: given, ListSize: len(list)}
+	if len(list) > MaxNamesListed {
+		if words := appendOnce(nil, fits, sharing); len(words) > 0 && len(words) <= MaxWordMatches {
+			e.Suggestions = words
+			return e
+		}
+	}
+
+	ranked := appendOnce(nil, fits)
+	var writtenClosest, writtenSharing []string
+	if v == VocabModule && s.writeOutModule != nil {
+		if written, changed := s.writeOutModule(given); changed {
+			name, ok, near := match.Match(written, names)
+			if !ok {
+				name, ok, _ = match.MatchDroppingS(written, names)
+			}
+			if ok {
+				ranked = appendOnce(ranked, []string{name})
+			}
+			writtenClosest, writtenSharing = near, match.SharingWords(written, names)
+		}
+	}
+	ranked = appendOnce(ranked, closest, sharing, writtenClosest, writtenSharing)
+	e.Suggestions = slices.Clip(ranked[:min(len(ranked), MaxSuggestions)])
+	e.Listed = list
+	return e
+}
+
+// appendOnce returns out with every name of each of lists appended that out
+// does not hold yet, in order.
+func appendOnce(out []string, lists ...[]string) []string {
+	for _, l := range lists {
+		for _, name := range l {
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
 }
 
 // resolveStationName returns every spelling of the station name given that

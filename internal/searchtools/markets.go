@@ -23,7 +23,7 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	"With intent sell, a row is a station that buys it: price_cr is what the player is paid per unit, and quantity is the station's demand. " +
 	fmt.Sprintf("Left out, min_quantity is %d when buying and %d when selling: ", search.SideBuy.DefaultMinQuantity(), search.SideSell.DefaultMinQuantity()) +
 	sourceName + " reports a station that does not buy the commodity as a demand of 1, so a sell row with quantity 1 means the station states no demand. " +
-	"The commodity is matched against " + sourceName + "'s list of names, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"The commodity is matched against " + sourceName + "'s list of names, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; " +

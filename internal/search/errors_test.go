@@ -25,6 +25,10 @@ func TestErrorsCarryData(t *testing.T) {
 			[]string{"Deci", "in To", "Decis"}, nil},
 		{"unknown name", &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Tritum", Suggestions: []string{"Tritium", "Titanium"}},
 			[]string{"commodity", "Tritum", "Tritium, Titanium"}, nil},
+		{"unknown names", &search.UnknownNamesError{Names: []*search.UnknownNameError{
+			{Vocabulary: search.VocabShip, Name: "Pythn", Suggestions: []string{"Python"}, ListSize: 49},
+			{Vocabulary: search.VocabModule, Name: "Fuel Scop", Suggestions: []string{"Fuel Scoop"}, ListSize: 153},
+		}}, []string{"ship", "Pythn", "Python", "49 names", "module", "Fuel Scop", "Fuel Scoop", "153 names"}, nil},
 		{"source unavailable", &search.SourceUnavailableError{Source: "spansh", RetryLater: true, Err: cause},
 			[]string{"spansh", "retry later: true", "connection refused"}, cause},
 		{"contract with cause", &search.SourceContractError{Source: "spansh", Detail: "decode stations", Err: cause},

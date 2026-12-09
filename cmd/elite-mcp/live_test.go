@@ -1,8 +1,13 @@
 package main
 
 import (
+	"errors"
 	"flag"
+	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,12 +16,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// live turns on TestLiveScenarios and TestLiveFromCurrentSystem, which call
-// the real Spansh API, read-only, through a built program:
+// live turns on TestLiveScenarios, TestLiveFromCurrentSystem and
+// TestLiveRefusedNames, which call the real Spansh API, read-only, through a
+// built program:
 //
 //	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
 //	go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
 //	go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp.exe
+//	go test ./cmd/elite-mcp -run '^TestLiveRefusedNames$' -v -args -live -exe=bin/elite-mcp.exe
 var live = flag.Bool("live", false, "run the live scenarios against the real Spansh API; needs -exe")
 
 // livePause is how long TestLiveScenarios waits between stopping one program
@@ -225,4 +232,321 @@ func askLive(t *testing.T, proc *mcptest.Process, cs *mcp.ClientSession, sc scen
 		t.Logf("%s for %s answered in %v: %v", sc.Tool, sc.ID, took, got)
 	}
 	checkAnswer(t, sc, got)
+}
+
+// liveMaxWordMatches is search.MaxWordMatches, the most names a refusal of a
+// held-back list offers. The archtest rules forbid this package to import
+// search, so the value is written out here; app's
+// TestLiveMaxWordMatchesIsSearchs reads this file and holds the value to
+// search.MaxWordMatches, so keep the declaration on one line in this form.
+const liveMaxWordMatches = 25
+
+// liveLeastWholeCommodities is the fewest names a refusal that gives the
+// whole commodity list offers: Spansh lists over 400 commodities, and a
+// held-back list offers at most liveMaxWordMatches.
+const liveLeastWholeCommodities = 300
+
+// refusedAnswer is what TestLiveRefusedNames reads of a call's result: its
+// one text, and whether it is an error result.
+type refusedAnswer struct {
+	text    string
+	isError bool
+}
+
+// refusedNameCall is one call TestLiveRefusedNames makes: the name of its
+// subtest, the tool and its arguments, the names the call types, which are
+// not counted among the names offered, and the check of the answer.
+type refusedNameCall struct {
+	name  string
+	tool  string
+	args  map[string]any
+	typed []string
+	check func(a refusedAnswer, offered []string) error
+}
+
+// refusedNameCalls are the calls TestLiveRefusedNames makes, in order. Each
+// names its reference system, Sol, so the program reads no journal file for
+// it.
+func refusedNameCalls() []refusedNameCall {
+	commodity := func(name string) map[string]any {
+		return map[string]any{"reference_system": "Sol", "commodity": name, "intent": "sell"}
+	}
+	return []refusedNameCall{
+		{
+			name:  "void_opals",
+			tool:  "find_commodity_markets",
+			args:  commodity("Void Opals"),
+			typed: []string{"Void Opals"},
+			check: func(a refusedAnswer, offered []string) error {
+				if err := refused(a); err != nil {
+					return err
+				}
+				if len(offered) == 0 || offered[0] != "Void Opal" {
+					return errors.New(`the first name offered is not "Void Opal"`)
+				}
+				if len(offered) > liveMaxWordMatches {
+					return fmt.Errorf("the refusal offers %d names, want at most %d: the commodity list is held back", len(offered), liveMaxWordMatches)
+				}
+				return nil
+			},
+		},
+		{
+			name:  "ltd",
+			tool:  "find_commodity_markets",
+			args:  commodity("LTD"),
+			typed: []string{"LTD"},
+			check: func(a refusedAnswer, offered []string) error {
+				if err := refused(a); err != nil {
+					return err
+				}
+				if len(offered) < liveLeastWholeCommodities {
+					return fmt.Errorf("the refusal offers %d names, want at least %d: the whole commodity list", len(offered), liveLeastWholeCommodities)
+				}
+				return holdsQuoted(a.text, "Low Temperature Diamonds")
+			},
+		},
+		{
+			name:  "m_type_star",
+			tool:  "find_bodies",
+			args:  map[string]any{"reference_system": "Sol", "subtypes": []any{"M-type Star"}},
+			typed: []string{"M-type Star"},
+			check: func(a refusedAnswer, _ []string) error {
+				if err := refused(a); err != nil {
+					return err
+				}
+				return holdsQuoted(a.text, "M (Red dwarf) Star")
+			},
+		},
+		{
+			name: "fsd",
+			tool: "find_ships_and_modules",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"modules":          []any{map[string]any{"name": "FSD", "class": 5, "rating": "A"}},
+			},
+			typed: []string{"FSD"},
+			check: func(a refusedAnswer, _ []string) error {
+				if err := refused(a); err != nil {
+					return err
+				}
+				return holdsQuoted(a.text, "Frame Shift Drive", "Frame Shift Drive (SCO)", "Mk II Supercharge Optimised Frame Shift Drive (SCO)")
+			},
+		},
+		{
+			name: "two_names",
+			tool: "find_bodies",
+			args: map[string]any{
+				"reference_system": "Sol",
+				"subtypes":         []any{"Earth-like worlds"},
+				"atmospheres":      []any{"CO2"},
+			},
+			typed: []string{"Earth-like worlds", "CO2"},
+			check: func(a refusedAnswer, _ []string) error {
+				if err := refused(a); err != nil {
+					return err
+				}
+				return holdsQuoted(a.text, "Earth-like worlds", "CO2")
+			},
+		},
+		{
+			name:  "as_typed",
+			tool:  "find_commodity_markets",
+			args:  commodity("void opal"),
+			typed: []string{"void opal"},
+			check: func(a refusedAnswer, _ []string) error {
+				if a.isError {
+					return errors.New("the result is an error; the name as typed is Spansh's, in other capitals")
+				}
+				return nil
+			},
+		},
+	}
+}
+
+// refused reports an error unless the answer is an error result. It shows
+// nothing of the answer.
+func refused(a refusedAnswer) error {
+	if !a.isError {
+		return errors.New("the result is not an error; want the name refused")
+	}
+	return nil
+}
+
+// holdsQuoted reports an error unless text holds each of names in quotes, as
+// a refusal writes a name. It names only the names it was given.
+func holdsQuoted(text string, names ...string) error {
+	for _, n := range names {
+		if !strings.Contains(text, strconv.Quote(n)) {
+			return fmt.Errorf("the refusal does not hold %q in quotes", n)
+		}
+	}
+	return nil
+}
+
+// quotedName finds a name in quotes, as a refusal writes one.
+var quotedName = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+
+// offeredNames returns the names in quotes in text, in order, each once,
+// leaving out the names the call typed.
+func offeredNames(text string, typed []string) []string {
+	var out []string
+	for _, q := range quotedName.FindAllString(text, -1) {
+		name, err := strconv.Unquote(q)
+		if err != nil {
+			name = q
+		}
+		if !slices.Contains(typed, name) && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// TestLiveRefusedNames asks the built program, against the real Spansh, for
+// names its lists lack, which the program refuses with the names to choose
+// from: the commodity Void Opals, with a final s Spansh's name lacks, refused
+// with the commodity list held back and Spansh's "Void Opal" first; LTD,
+// which shares no word with any commodity, refused with the whole list;
+// the kind of body M-type Star, refused with "M (Red dwarf) Star" among the
+// names; the module FSD, refused with the three models of frame shift drive
+// among the names; an unknown kind of body and an unknown atmosphere in one
+// call, refused once with both; and void opal, Spansh's name in other
+// capitals, which is found. It starts the program as TestLiveScenarios does,
+// with a journal folder of its own where no folder is, and every call names
+// its reference system, so no journal file is read. It makes its own calls,
+// because callScenario stops a test on an error result. It logs, for each
+// call, how long it took, the length of the text and the number of names in
+// quotes, and nothing else of an answer. It does not check the result
+// budget: this package may not import toolkit, and searchtools' and app's
+// tests hold it.
+//
+// If Spansh answers differently, or no longer lists a name a check names,
+// this test fails. Do not change a check to make it pass: report what was
+// asked.
+func TestLiveRefusedNames(t *testing.T) {
+	if !*live || *exe == "" {
+		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp.exe")
+	}
+
+	// Another live test's program may have just stopped, and nothing paces
+	// two processes.
+	time.Sleep(livePause)
+
+	proc := mcptest.Start(t, serverProgram(t))
+	cs := proc.Connect(mcptest.Newest)
+	for i, c := range refusedNameCalls() {
+		if i > 0 {
+			time.Sleep(livePause)
+		}
+		t.Run(c.name, func(t *testing.T) {
+			start := time.Now()
+			res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: c.tool, Arguments: c.args})
+			took := time.Since(start)
+			if err != nil {
+				t.Fatalf("%s: calling %s: %v\nstderr:\n%s", c.name, c.tool, err, proc.Stderr())
+			}
+			text, ok := oneText(res)
+			if !ok {
+				t.Fatalf("%s: the result is not one text block", c.name)
+			}
+			a := refusedAnswer{text: text, isError: res.IsError}
+			offered := offeredNames(text, c.typed)
+			t.Logf("%s for %s answered in %v: %d characters, %d names in quotes", c.tool, c.name, took, len(text), len(offered))
+			if err := c.check(a, offered); err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+		})
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+	}
+}
+
+// TestLiveRefusedNamesChecks checks, without a flag, the checks
+// TestLiveRefusedNames applies to its answers, on made-up texts: each passes
+// a right answer and fails each wrong one. It also checks that the calls are
+// the six of the live test, in order, and that each names Sol as its
+// reference system, so no call reads a journal file.
+func TestLiveRefusedNamesChecks(t *testing.T) {
+	quoteAll := func(names ...string) string {
+		quoted := make([]string, len(names))
+		for i, n := range names {
+			quoted[i] = strconv.Quote(n)
+		}
+		return strings.Join(quoted, ", ")
+	}
+	commodities := func(n int) []string {
+		out := []string{"Low Temperature Diamonds"}
+		for i := len(out); i < n; i++ {
+			out = append(out, fmt.Sprintf("Made-up Commodity %d", i))
+		}
+		return out
+	}
+	refusal := func(typed string, names ...string) refusedAnswer {
+		return refusedAnswer{text: fmt.Sprintf("No thing is named %q. Its names are: %s. No search was made.", typed, quoteAll(names...)), isError: true}
+	}
+	answer := refusedAnswer{text: `{"commodity":"Void Opal","stations":[]}`}
+	fsds := []string{"Frame Shift Drive", "Frame Shift Drive (SCO)", "Mk II Supercharge Optimised Frame Shift Drive (SCO)"}
+	cases := []struct {
+		name string
+		call string
+		got  refusedAnswer
+		ok   bool
+	}{
+		{"void_opals_right", "void_opals", refusal("Void Opals", "Void Opal", "Ngadandari Fire Opals"), true},
+		{"void_opals_not_an_error", "void_opals", answer, false},
+		{"void_opals_another_first", "void_opals", refusal("Void Opals", "Ngadandari Fire Opals", "Void Opal"), false},
+		{"void_opals_none_offered", "void_opals", refusal("Void Opals"), false},
+		{"void_opals_whole_list", "void_opals", refusal("Void Opals", append([]string{"Void Opal"}, commodities(liveMaxWordMatches)...)...), false},
+		{"void_opals_exactly_25", "void_opals", refusal("Void Opals", append([]string{"Void Opal"}, commodities(liveMaxWordMatches-1)...)...), true},
+		{"ltd_right", "ltd", refusal("LTD", commodities(liveLeastWholeCommodities)...), true},
+		{"ltd_not_an_error", "ltd", answer, false},
+		{"ltd_too_few", "ltd", refusal("LTD", commodities(liveLeastWholeCommodities-1)...), false},
+		{"ltd_without_the_name", "ltd", refusal("LTD", commodities(liveLeastWholeCommodities + 1)[1:]...), false},
+		{"m_type_star_right", "m_type_star", refusal("M-type Star", "MS-type Star", "M (Red dwarf) Star"), true},
+		{"m_type_star_not_an_error", "m_type_star", answer, false},
+		{"m_type_star_without_it", "m_type_star", refusal("M-type Star", "MS-type Star", "S-type Star"), false},
+		{"m_type_star_unquoted", "m_type_star", refusedAnswer{text: "No body subtype is named M (Red dwarf) Star.", isError: true}, false},
+		{"fsd_right", "fsd", refusal("FSD", fsds...), true},
+		{"fsd_not_an_error", "fsd", answer, false},
+		{"fsd_without_the_plain_drive", "fsd", refusal("FSD", fsds[1:]...), false},
+		{"fsd_without_sco", "fsd", refusal("FSD", fsds[0], fsds[2]), false},
+		{"fsd_without_mk_ii", "fsd", refusal("FSD", fsds[:2]...), false},
+		{"two_names_right", "two_names", refusedAnswer{text: `No body subtype is named "Earth-like worlds". No atmosphere is named "CO2".`, isError: true}, true},
+		{"two_names_not_an_error", "two_names", answer, false},
+		{"two_names_one_name", "two_names", refusal("Earth-like worlds", "Earth-like world"), false},
+		{"two_names_other_one", "two_names", refusal("CO2", "Carbon dioxide"), false},
+		{"as_typed_right", "as_typed", answer, true},
+		{"as_typed_refused", "as_typed", refusal("void opal", "Void Opal"), false},
+	}
+	calls := map[string]refusedNameCall{}
+	var names []string
+	for _, c := range refusedNameCalls() {
+		calls[c.name] = c
+		names = append(names, c.name)
+		if system, _ := c.args["reference_system"].(string); system != "Sol" {
+			t.Errorf("%s names the reference system %q, want Sol", c.name, system)
+		}
+	}
+	if want := []string{"void_opals", "ltd", "m_type_star", "fsd", "two_names", "as_typed"}; !slices.Equal(names, want) {
+		t.Errorf("the calls are %v, want %v", names, want)
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			call, ok := calls[c.call]
+			if !ok {
+				t.Fatalf("no call %q", c.call)
+			}
+			if err := call.check(c.got, offeredNames(c.got.text, call.typed)); (err == nil) != c.ok {
+				t.Errorf("check = %v, want ok %v", err, c.ok)
+			}
+		})
+	}
+	t.Run("offered_names", func(t *testing.T) {
+		text := `No commodity is named "Void Opals". Names: "Void Opal", "Ngadandari Fire Opals", "Void Opal". None shares a word with "Void Opals".`
+		got := offeredNames(text, []string{"Void Opals"})
+		if want := []string{"Void Opal", "Ngadandari Fire Opals"}; !slices.Equal(got, want) {
+			t.Errorf("offeredNames = %q, want %q: each name once, in order, the typed name left out", got, want)
+		}
+	})
 }

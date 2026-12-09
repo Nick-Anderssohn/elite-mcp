@@ -1,0 +1,36 @@
+# Plans of the finished cycles
+
+These are the per-cycle plan files of the PR workflow, one for each cycle that has merged. They are the committed record that `docs/decisions.md` asks for ("Where plan files live"). The working copies are in the git-ignored `plans/` folder, which is never committed.
+
+Each file is the plan as it stood when it was copied here, plans 1 to 23 on 2026-12-06 and plan 24 on 2026-12-08: the plan its cycle read, with every edit made to it before and during its run. They were copied unchanged, with one exception: plans 04 to 07 named the `plans/` folder by its full path on the owner's PC, which is written here as `<project folder>/plans/`.
+
+A plan is a record of what a cycle was asked to build. It is not updated when a later cycle changes what it built. For what is true now, read `CLAUDE.md`, `docs/features.md` and the code. Where a cycle's review changed a contract of its plan, the plan says so in a note marked "As built" (plan 23 has one).
+
+| Cycle | Plan | Run | Pull request | Merged into `feat/searches` as |
+|---|---|---|---|---|
+| 1 | `01-server-skeleton.md` | `searches` | #3 | `e0a3fb6` |
+| 2 | `02-search-domain-and-spansh.md` | `searches` | #5 | `d5f64d7` |
+| 3 | `03-find-stations-tool.md` | `searches` | #6 | `6fb0bd0` |
+| 4 | `04-commodity-markets.md` | `searches` | #7 | `717332e` |
+| 5 | `05-ships-and-modules.md` | `searches` | #8 | `ea077bb` |
+| 6 | `06-bodies.md` | `searches` | #9 | `e64fd4d` |
+| 7 | `07-systems.md` | `searches` | #10 | `622af6c` |
+| 8 | `08-find-stars.md` | `stars` | #11 | `c5ed3be` |
+| 9 | `09-search-filters.md` | `additions` | #13 | `64a3418` |
+| 10 | `10-system-distance.md` | `additions` | #15 | `8aae341` |
+| 11 | `11-journal-reading.md` | `player-state` | #16 | `79727f8` |
+| 12 | `12-commander-core.md` | `player-state` | #17 | `be2dca7` |
+| 13 | `13-ship-power-route.md` | `player-state` | #19 | `49aa1b7` |
+| 14 | `14-materials-and-cargo.md` | `player-state` | #20 | `77585fc` |
+| 15 | `15-engineers.md` | `player-state` | #21 | `184c959` |
+| 16 | `16-engineering-plan.md` | `player-state` | #22 | `24798cf` |
+| 17 | `17-material-trader.md` | `player-state` | #23 | `004c9bc` |
+| 18 | `18-missions-ranks-vouchers.md` | `player-state` | #24 | `3c4aed1` |
+| 19 | `19-fleet.md` | `player-state` | #25 | `de373f7` |
+| 20 | `20-searches-from-current-system.md` | `player-state` | #26 | `02bae41` |
+| 21 | `21-tuning.md` | `tuning` | #27 | `79d56b8` |
+| 22 | `22-live-use.md` | `tuning` | #29 | `e57a12c` |
+| 23 | `23-live-use-2.md` | `live-use-2` | #30 | `52a2c1c` |
+| 24 | `24-blind-test.md` | `blind-test` | #32 | `f03bab6` |
+
+The overall designs the cycles were cut from are `docs/plan.md` (cycles 1 to 10) and `docs/plan-milestone-2.md` (cycles 11 to 20). Cycles 21 to 23 came from live use; `docs/feature-requests.md` records what was reported and asked. Cycle 24 came from the blind test of the tool descriptions (`docs/blind-test.md`). Cycle 25 takes back two things plan 24 built, the final `s` and the reading of `FSD` in the searches; `docs/decisions.md` says why.

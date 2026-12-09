@@ -446,18 +446,22 @@ func TestErrorWording(t *testing.T) {
 			name: "unknown_name",
 			tool: findCommodityMarkets,
 			args: marketArgs(map[string]any{"commodity": "Tritum"}),
-			err: &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Tritum", Suggestions: []string{
-				"Tritium", "Titanium", "Thorium", "Thallium", "Tantalum", "Taaffeite"}},
-			want: `No commodity is named "Tritum". The closest names Spansh lists are: "Tritium", "Titanium", "Thorium", "Thallium", "Tantalum". ` +
-				`If one of them is what the user meant, call again with that name; otherwise check the name with the user.`,
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Tritum",
+				Suggestions: []string{"Tritium", "Titanium", "Thorium", "Thallium", "Tantalum", "Taaffeite"},
+				Listed:      []string{"Taaffeite", "Tantalum", "Thallium", "Thorium", "Titanium", "Tritium"}, ListSize: 6}),
+			want: `No commodity is named "Tritum". Its closest names are: "Tritium", "Titanium", "Thorium", "Thallium", "Tantalum". ` +
+				closeMeansText + ` Every commodity Spansh lists, 6 names: "Taaffeite", "Tantalum", "Thallium", "Thorium", "Titanium", "Tritium". ` +
+				refusalEndOne,
 			wantLevel: "INFO",
 		},
 		{
-			name:      "unknown_name_no_suggestions",
-			tool:      findCommodityMarkets,
-			args:      marketArgs(map[string]any{"commodity": "Qwxzzy"}),
-			err:       &search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Qwxzzy"},
-			want:      `No commodity is named "Qwxzzy", and Spansh lists no similar names. Check the name with the user and call again.`,
+			name: "unknown_name_no_suggestions",
+			tool: findCommodityMarkets,
+			args: marketArgs(map[string]any{"commodity": "Qwxzzy"}),
+			err: refused(&search.UnknownNameError{Vocabulary: search.VocabCommodity, Name: "Qwxzzy",
+				Listed: []string{"Gold", "Silver"}, ListSize: 2}),
+			want: `No commodity is named "Qwxzzy", and no name Spansh lists is close to it. ` + closeMeansText +
+				` Every commodity Spansh lists, 2 names: "Gold", "Silver". ` + refusalEndOne,
 			wantLevel: "INFO",
 		},
 		{

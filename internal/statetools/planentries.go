@@ -76,8 +76,8 @@ type planEntryInput struct {
 	// TargetGrade is the grade to reach, finished.
 	TargetGrade int `json:"target_grade" jsonschema:"The grade to reach, finished."`
 	// FittedModule is a module fitted to the current ship, by its slot, its
-	// name or its kind.
-	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its name or its kind (frame shift drive), matched loosely. The plan then starts from the engineering it has. Give this or module_kind, not both."`
+	// kind or its full name; it must find one module.
+	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its kind (frame shift drive) or its full name (Bi-Weave Shield Generator), matched loosely. A kind's name finds every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name finds that model alone. The word must find one module: one that finds several is refused with their slots, and a slot names one. The plan then starts from the engineering it has. Give this or module_kind, not both."`
 	// ModuleKind is a kind of module, for one that is not fitted.
 	ModuleKind string `json:"module_kind,omitempty" jsonschema:"A kind of module, such as thrusters or shield booster, for one that is not fitted. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. The plan then starts from nothing. Give this or fitted_module, not both."`
 	// ExperimentalEffect is the effect to apply, by name; empty for none.
@@ -204,11 +204,13 @@ func (e *onFootEngineerError) Error() string {
 //
 //   - The module: a fitted module is found by findFitted, the helper
 //     ship_loadout uses, among the modules that are not cosmetic: by its
-//     slot, by the module's name, then by its kind. A word that finds two is
-//     an error with their slots. The entry's module group is the fitted
-//     module's, and its engineering is copied out as the planner takes it. A
-//     kind of module is found with oneKind, and the entry then starts from
-//     nothing; a word that names several kinds is a *severalKindsError.
+//     slot, then as findModules reads a word: a kind's own name as the kind,
+//     a module's name, then the kinds it names otherwise. A word that finds
+//     two is an error with their slots. The entry's module group is the
+//     fitted module's, and its engineering is copied out as the planner
+//     takes it. A kind of module is found with oneKind, and the entry then
+//     starts from nothing; a word that names several kinds is a
+//     *severalKindsError.
 //   - The blueprint and the effect are looked up within that group, with
 //     gamedata.FindBlueprint and gamedata.FindEffect.
 //   - The engineer is looked up by name with gamedata.FindEngineer. One who

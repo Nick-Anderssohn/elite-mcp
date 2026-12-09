@@ -51,7 +51,8 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Distance limit:** optional, in light years. With none, the search covers the whole galaxy.
 - **Order:** nearest first. The commodity search is the exception: it puts the best price first unless asked to sort by distance.
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000.
-- **Names are matched loosely.** Commodity, ship, module, material, mineral, faction-state, Power, volcanism and atmosphere names are matched ignoring case, spaces and punctuation. A station name is matched ignoring case, and when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest known names back.
+- **Names are read as typed.** Commodity, ship, module, material, mineral, kind-of-body, faction-state, Power, volcanism and atmosphere names are matched against Spansh's lists ignoring case, spaces and punctuation, and in no other way: "python mk ii" finds Spansh's "Python MkII" and "multicannon" its "Multi-Cannon", but "Void Opals" does not find "Void Opal", "M-type Star" does not find "M (Red dwarf) Star", and "FSD" does not find "Frame Shift Drive". The server never searches for a name the call did not give. A name Spansh lists that holds an abbreviation, such as "Guardian FSD Booster", is found as typed. A station name is matched ignoring case, and never by a final `s` or an abbreviation, so "Smith Port" does not find "Smiths Port"; when stations carry the name in more than one spelling, every spelling is searched. A system's name is never read by a final `s` either.
+- **A name a list lacks is refused, with the names to choose from.** No search is made, and the refusal names every unknown name of the call at once, each as typed. Each has its closest names first: a name that differs from it only by a final `s`, so "Void Opal" comes first for "Void Opals" and "MS-type Star" for "M-type Star"; in a module's name, the name its abbreviation writes out to, so "Frame Shift Drive" comes first for "FSD" and "Frame Shift Drive (SCO)" for "FSD (SCO)"; then the names close in spelling; then the names that share a word with it, so "SCO drive" is offered the drives with "(SCO)" in their names. After the closest names the refusal gives every name of the list, each list once. A list of more than 200 names, which today is the commodity list alone, is held back when between 1 and 25 of its names share a word with the typed name or differ from it only by a final `s`: the refusal then gives exactly those and says how many names the list holds; when none does, or more than 25 do, it gives the whole list, so "LTD" gets every commodity. A refusal stays within the size of one answer: a list that would pass it is left out, with its count of names, and the closest names are still given. An unknown station name gets the closest names Spansh's lookup offers, and an unknown system the names Spansh offers for it.
 - **One system only:** any search can be kept inside its reference system. It then returns the stations, bodies or stars of that one system, and the system search returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
 - **An empty result is a normal answer.** It comes with a hint that says which limit to relax.
 - **Data age:** every result gives when its data was last reported.
@@ -70,7 +71,9 @@ The tool names below are provisional. They may change after the owner's hands-on
   - Greatest distance from the arrival star, in light seconds.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
 - **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, and the data's age.
-- **Limit:** there is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
+- **Limits:**
+  - There is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
+  - No row names the faction that owns a station.
 
 ### `find_commodity_markets` (built)
 
@@ -93,11 +96,12 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Filters:**
   - Up to 3 ships and up to 3 modules. A result is one station that sells every one of them.
   - For each module, an optional class (0 to 8) and rating (A to I).
+  - Each module by Spansh's name for it. Spansh lists each model of frame shift drive under a name of its own: "Frame Shift Drive" is the plain one, "Frame Shift Drive (SCO)" the one with supercruise overcharge, and "Mk II Supercharge Optimised Frame Shift Drive (SCO)" a third model. A search for one model never finds another, so each model the user may mean is searched for once. A module is named by Spansh's name in full: an abbreviation such as "FSD" is refused with the names to choose from, "Frame Shift Drive" first for "FSD" and "Frame Shift Drive (SCO)" first for "FSD (SCO)".
   - Greatest age of the shipyard or outfitting data: 30 days by default.
   - Large pad only; in space or on a surface; distance from the arrival star.
   - Fleet carriers are left out unless asked for. Odyssey settlements are not searched.
 - **Each result gives:** station, system, distance, distance from the arrival star, largest pad, the price of each ship asked for, the matching module offers with class, rating and price (and the mount for a weapon, the ship for armour), and the data's age.
-- **Limits:** no price filter. Engineered or pre-engineered modules cannot be searched for.
+- **Limits:** no price filter. Engineered or pre-engineered modules cannot be searched for. A module is searched for by one model's name; a kind of module, such as every frame shift drive, cannot be.
 
 ### `find_bodies` (built)
 
@@ -129,8 +133,8 @@ The tool names below are provisional. They may change after the owner's hands-on
   - State of a minor faction in the system, such as Boom, Civil War or Outbreak.
   - Allegiance: Alliance, Empire, Federation, independent, Pilots' Federation, Thargoid, Guardian.
   - Security: anarchy, low, medium, high.
-  - The Power that controls the system.
-  - Powerplay state: exploited, fortified, stronghold, unoccupied.
+  - The Power that controls the system. Asked alone, it finds the systems the Power controls in any Powerplay state.
+  - Powerplay state: exploited, fortified, stronghold, unoccupied. With a Power, it narrows the Power's systems to those states.
   - Least population.
 - **Each result gives:** system name, distance, allegiance, government, primary economy, security, population, controlling faction, the factions in a state asked for with their influence, the controlling Power, the other Powers present, the Powerplay state with its control, reinforcement and undermining figures, and the data's age.
 - **Limits:**
@@ -200,6 +204,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - `open` can also be a game that crashed, because a crash writes no closing line.
   - It looks back at most 180 days of journal files. What is not found is left out of the answer and listed as not known, never shown as empty.
   - Only the live galaxy is read, and only the commander who logged in last is shown.
+  - The amount of a bounty or a fine on the player is not shown.
   - The ship's modules, jump range and power are `ship_loadout`'s.
 
 ### `ship_loadout` (built)
@@ -209,8 +214,9 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 It reads the game's journal files on this PC and changes nothing. It calls no outside service.
 
 - **Inputs:**
-  - Up to 10 modules to list in full, each by its slot, its name or its kind, matched loosely: "frame shift drive" finds the ship's drive whatever its model, and "pulse laser" every pulse laser fitted. A name or a kind may differ from the table's by a final `s`, so "pulse lasers" finds them too. "FSD" is read as the kind Frame Shift Drive, and never as the Guardian FSD Booster, whose name holds the word. A word that several kinds of module share finds the modules of all of them: each limpet controller is a kind of its own, and "limpet controller" finds every one fitted, of whatever kind; a kind's own name finds that kind alone, so "cannon" finds the cannons and no other kind whose name holds the word. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
+  - Up to 10 modules to list in full, each by its slot, its kind or a model's full name, matched loosely. A kind's own name finds every module of that kind, whatever its model and whatever else is fitted: "frame shift drive" finds a plain drive and one with supercruise overcharge alike, "shield generator" a plain, a bi-weave and a prismatic one, and "pulse laser" every pulse laser fitted, the Disruptor too. A model's full name that is no kind's own name, such as "Bi-Weave Shield Generator", finds that model alone. A name or a kind may differ from the table's by a final `s`, so "pulse lasers" finds them too. "FSD" is read as the kind Frame Shift Drive, and never as the Guardian FSD Booster, whose name holds the word; inside a longer name it is read as those words too, so "FSD interdictor" finds the Frame Shift Drive Interdictor. A word that several kinds of module share finds the modules of all of them: each limpet controller is a kind of its own, and "limpet controller" finds every one fitted, of whatever kind; a kind's own name finds that kind alone, so "cannon" finds the cannons and no other kind whose name holds the word. A name that matches nothing gets the closest names back. Left out, every module is listed without its modified values.
   - Which modules to list: any, only the engineered ones, or only those not engineered.
+  - Modules listed in full leave none of the ship's figures out: the jump range, masses, capacities and power come with them as without them.
 - **Each answer gives:**
   - The ship: its type, the game's code for it, its name when the player has named it, its ident, the player's own or the one the game gave the ship, and the game's id for it. A ship the player has not named has no name in the answer.
   - When the game last wrote the ship's loadout and, when a module changed after that, when.
@@ -313,7 +319,7 @@ It reads the ship's loadout, the materials the player holds and the player's ran
 - **Inputs:** a plan of 1 to 11 entries. Each entry gives:
   - The blueprint, by its English name, matched loosely; by words of that name that fit no other blueprint of the module, so "Increased Range" finds "Increased FSD Range"; or by the journal's name.
   - The grade to reach, 1 to 5, finished.
-  - Either a module fitted to the ship, by its slot, its name or its kind, read as `ship_loadout` reads it, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing. The entry is one module: a word that finds several fitted modules is refused with their slots, and a kind of module that is not fitted must be one kind, so a word several kinds share, such as limpet controller, is refused with the kinds it names.
+  - Either a module fitted to the ship, by its slot, its kind or a model's full name, read as `ship_loadout` reads it, or a kind of module that is not fitted. A fitted module starts from the engineering it has; a kind of module starts from nothing. A kind's own name finds the fitted modules of that kind whatever their model, so "frame shift drive" finds a ship's one drive with supercruise overcharge. The entry is one module: a word that finds several fitted modules is refused with their slots, and a slot names one; and a kind of module that is not fitted must be one kind, so a word several kinds share, such as limpet controller, is refused with the kinds it names.
   - Optionally an experimental effect, an engineer, and a label of up to 40 characters.
   - A name that matches nothing, or a blueprint or effect of another kind of module, gets the names to choose from back. An engineer who does not offer the kind of module to the grade gets the engineers who do. A grade above the blueprint's own top grade is refused with the top grade.
 - **Each answer gives:**
@@ -424,7 +430,7 @@ It reads the player's stored ships from the game's journal files on this PC. It 
 - **Each answer gives:**
   - When the game last wrote the list of stored ships, at a shipyard, and how many later lines are applied to it.
   - Where the list was written, `transfers_quoted_to`: every transfer cost and time in the answer is for a transfer to that station, not to where the player is now.
-  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id. A ship the player has not named has no name in the answer, here and in the rows.
+  - The ship the player flies, `flying`, which is never in the list: its type, name, ident and id, and no value. A ship the player has not named has no name in the answer, here and in the rows.
   - One row for each stored ship, those at a station first, by system, station and type, then those in transit: its type, with the game's code; its name and ident, as the journal last gave them for its id, the name left out when the ship has none or no journal gave one; its id; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; its value, and whether it is wanted, from the list.
   - How many ships are stored, the page and the next page.
   - What every state answer carries.
@@ -434,7 +440,7 @@ It reads the player's stored ships from the game's journal files on this PC. It 
   - A ship stored since the list, or in transit, has no transfer cost or time; one stored since the list has no value either.
   - A station none of the journal files inside the look-back names is shown by its system alone, with a warning. No table of stations is bundled, and no outside source is asked.
   - The first stored question of a session reads every journal file inside the look-back, which takes a moment more than the other questions.
-  - A stored ship's loadout is not shown, nor whether it was bought pre-built. The fleet carrier is left out.
+  - A stored ship's loadout is not shown, nor whether it was bought pre-built, nor any ship's rebuy cost. The fleet carrier is left out.
 
 ### `stored_modules` (built)
 
@@ -442,7 +448,7 @@ It reads the player's stored ships from the game's journal files on this PC. It 
 
 It reads the player's stored modules from the game's journal files on this PC, and their names from the module table bundled with the server, from EDDI. It changes nothing and calls no outside service.
 
-- **Inputs:** `module`, a module by its name or a kind of module, matched loosely and read as `ship_loadout` reads a word, so a final `s` may differ and a word several kinds share, such as limpet controller, keeps the modules of all of them; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
+- **Inputs:** `module`, a kind of module or one model by its full name, matched loosely and read as `ship_loadout` reads a word: a kind's own name keeps every module of that kind, whatever its model, so "frame shift drive" keeps a plain drive and one with supercruise overcharge alike; a full name that is no kind's own name, such as "Bi-Weave Shield Generator", keeps that model alone; a final `s` may differ; and a word several kinds share, such as limpet controller, keeps the modules of all of them; `class`, 0 to 8; `rating`, A to I; `limit`, the most modules on one page, 1 to 50, 50 by default; `page`, from 0. With no filter, every stored module is listed. A module the tables do not know passes no filter.
 - **Each answer gives:**
   - When the game last wrote the list of stored modules, in outfitting, how many later lines are applied to it, and where it was written, `transfers_quoted_to`, as in `stored_ships`.
   - One row for each module the filters keep, those at a station first, by system, station and name, then those in transit: its English name, class, rating and mount, with the game's code; the system and station it is stored at, or that it is in transit and when it arrives; what a transfer costs and how long it takes, from the list; whether it is hot; its blueprint, by the journal's name and the table's English name, grade, progress through the grade and experimental effect; and whether its engineering is not known.

@@ -114,11 +114,12 @@ var moduleGroups = []struct {
 }
 
 // groupAbbreviations are the short names players type for a kind, each with
-// the kind it means. One is listed only when the word-fit step would
-// otherwise read it as another kind: "FSD" is a word of "Guardian FSD
-// Booster" alone, and without this row it would name that kind, not Frame
-// Shift Drive. Each is written as abbreviationKey gives it, and is no kind's
-// name.
+// the kind it means. It is the one table of abbreviations: FindModuleGroups
+// and WriteOutAbbreviations both read it. One is listed only when the
+// word-fit step would otherwise read it as another kind: "FSD" is a word of
+// "Guardian FSD Booster" alone, and without this row it would name that
+// kind, not Frame Shift Drive. Each is written as abbreviationKey gives it,
+// and is no kind's name.
 var groupAbbreviations = []struct {
 	abbreviation string
 	group        ModuleGroup
@@ -131,6 +132,64 @@ var groupAbbreviations = []struct {
 // and "FSDs" both give "fsd".
 func abbreviationKey(name string) string {
 	return strings.Join(droppingS(wordsOf(name)), "")
+}
+
+// abbreviated returns the kind a typed word abbreviates, read as
+// abbreviationKey reads it, or false when it is no abbreviation of the
+// table.
+func abbreviated(word string) (ModuleGroup, bool) {
+	key := abbreviationKey(word)
+	if key == "" {
+		return "", false
+	}
+	for _, a := range groupAbbreviations {
+		if a.abbreviation == key {
+			return a.group, true
+		}
+	}
+	return "", false
+}
+
+// WriteOutAbbreviations returns name with each word that is an abbreviation
+// of groupAbbreviations replaced by the English name of its kind, and
+// whether any word was. A word is a run of letters and digits, as wordsOf
+// reads one, and is read as abbreviationKey reads a name: in any case, with
+// a final "s" dropped. So "FSD", "fsd" and "FSDs" give "Frame Shift Drive",
+// and "FSD (SCO)" gives "Frame Shift Drive (SCO)". What stands between the
+// words is kept as typed. A name with no abbreviation in it comes back as
+// typed, with changed false.
+//
+// It writes out every word that is an abbreviation, even in a name a list
+// holds as typed, such as "Guardian FSD Booster": a caller tries the name
+// as typed first.
+func WriteOutAbbreviations(name string) (written string, changed bool) {
+	var b strings.Builder
+	rest := name
+	for rest != "" {
+		start := strings.IndexFunc(rest, isWordRune)
+		if start < 0 {
+			b.WriteString(rest)
+			break
+		}
+		b.WriteString(rest[:start])
+		rest = rest[start:]
+		end := strings.IndexFunc(rest, func(r rune) bool { return !isWordRune(r) })
+		if end < 0 {
+			end = len(rest)
+		}
+		word := rest[:end]
+		rest = rest[end:]
+		if g, ok := abbreviated(word); ok {
+			b.WriteString(g.Name())
+			changed = true
+			continue
+		}
+		b.WriteString(word)
+	}
+	if !changed {
+		return name, false
+	}
+	return b.String(), true
 }
 
 // ModuleGroups returns every group, in a fixed order. Each call returns a new
@@ -180,16 +239,41 @@ func FindModuleGroup(name string) (g ModuleGroup, ok bool, suggestions []string)
 	return "", false, names
 }
 
+// ModuleGroupNamed finds the one group whose own English name a typed name
+// is: matched loosely, so case, spaces and punctuation are ignored
+// (findLoose), or else once a final "s" is dropped from each word of both
+// (findDroppingS). It reads no abbreviation and fits no name by its words:
+// "FSD" and "limpet controller" are no kind's own name. These are the first
+// two steps of FindModuleGroups.
+func ModuleGroupNamed(name string) (ModuleGroup, bool) {
+	g, ok, _ := moduleGroupNamed(name)
+	return g, ok
+}
+
+// moduleGroupNamed is ModuleGroupNamed, with the closest names of its first
+// step when it finds none, which FindModuleGroups offers when no step finds
+// a group.
+func moduleGroupNamed(name string) (g ModuleGroup, ok bool, suggestions []string) {
+	all := ModuleGroups()
+	if g, ok, suggestions = findLoose(name, all, ModuleGroup.Name); ok {
+		return g, true, nil
+	}
+	if g, ok, _ := findDroppingS(name, all, ModuleGroup.Name, nil); ok {
+		return g, true, nil
+	}
+	return "", false, suggestions
+}
+
 // FindModuleGroups finds every group a typed name names, in the groups'
 // fixed order. It tries, in this order, and stops at the first that finds
 // any:
 //
-//   - the one group whose English name the name is, matched loosely: case,
-//     spaces and punctuation are ignored (findLoose);
-//   - the one group whose name it is once a final "s" is dropped from each
-//     word of both (findDroppingS);
-//   - the one group whose common abbreviation the name is
-//     (groupAbbreviations), so "FSD" names Frame Shift Drive;
+//   - the one group whose own name the name is (ModuleGroupNamed): matched
+//     loosely, or once a final "s" is dropped from each word of both;
+//   - the one group whose own name the name is once its abbreviations are
+//     written out (WriteOutAbbreviations, then ModuleGroupNamed), so "FSD"
+//     names Frame Shift Drive and "FSD interdictor" Frame Shift Drive
+//     Interdictor;
 //   - every group whose name the name fits by its words, a final "s"
 //     dropped from each word of both (fitsWordsDroppingS): the name is some
 //     of the group name's words, kept in their order. So "limpet
@@ -199,25 +283,20 @@ func FindModuleGroup(name string) (g ModuleGroup, ok bool, suggestions []string)
 // A group's own name always wins: "cannon" names Cannon alone, though other
 // groups' names hold the word. An abbreviation is read before the word-fit
 // step, so "FSD" never names Guardian FSD Booster, which holds the word;
-// "fsd booster" still does. When nothing is found it returns the closest
-// names instead.
+// "fsd booster" still does, by its words, since "Frame Shift Drive booster"
+// is no kind's name. When nothing is found it returns the closest names
+// instead.
 func FindModuleGroups(name string) (groups []ModuleGroup, suggestions []string) {
-	all := ModuleGroups()
-	g, ok, suggestions := findLoose(name, all, ModuleGroup.Name)
+	g, ok, suggestions := moduleGroupNamed(name)
 	if ok {
 		return []ModuleGroup{g}, nil
 	}
-	if g, ok, _ := findDroppingS(name, all, ModuleGroup.Name, nil); ok {
-		return []ModuleGroup{g}, nil
-	}
-	if key := abbreviationKey(name); key != "" {
-		for _, a := range groupAbbreviations {
-			if a.abbreviation == key {
-				return []ModuleGroup{a.group}, nil
-			}
+	if written, changed := WriteOutAbbreviations(name); changed {
+		if g, ok := ModuleGroupNamed(written); ok {
+			return []ModuleGroup{g}, nil
 		}
 	}
-	for _, g := range all {
+	for _, g := range ModuleGroups() {
 		if fitsWordsDroppingS(name, g.Name()) {
 			groups = append(groups, g)
 		}

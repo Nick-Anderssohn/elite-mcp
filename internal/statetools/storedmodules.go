@@ -36,8 +36,9 @@ var storedModulesDescription = "Lists the modules the player has in storage in E
 	"such as Increased FSD Range, from a table bundled with the server. " +
 	"experimental_effect is the effect's name; the game's list states no effect, so not_known says which engineered modules' effects are not known. " +
 	"engineering_not_known is true for a module stored out of a slot whose engineering the server did not know; its engineering is then left out. " +
-	"module keeps the modules of one name, such as Frame Shift Drive, or of one kind, such as frame shift drive or pulse laser, matched loosely, " +
-	"and a word several kinds share, such as limpet controller, keeps the modules of all of them; " +
+	"module keeps the modules of one kind or one model, matched loosely: a kind's name, such as frame shift drive or pulse laser, keeps every module of that kind, whatever its model, " +
+	"a plain frame shift drive and one with supercruise overcharge alike; a full name, such as Bi-Weave Shield Generator, keeps that model alone; " +
+	"a word several kinds share, such as limpet controller, keeps the modules of all of them; " +
 	fmt.Sprintf("class keeps those of one class, %d to %d, and rating those of one rating letter, %s to %s; ",
 		gamedata.MinModuleClass, gamedata.MaxModuleClass, firstModuleRating(), lastModuleRating()) +
 	"a module the server's tables do not know passes none of the three. " +
@@ -56,7 +57,7 @@ func lastModuleRating() string {
 
 // storedModulesInput is the tool's arguments.
 type storedModulesInput struct {
-	Module string `json:"module,omitempty" jsonschema:"Only the modules of this name (Frame Shift Drive) or this kind (pulse laser), matched loosely; a word several kinds share (limpet controller) keeps the modules of all of them. Any module when absent."`
+	Module string `json:"module,omitempty" jsonschema:"Only the modules of this kind (frame shift drive) or this model, by its full name (Bi-Weave Shield Generator), matched loosely. A kind's name keeps every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name keeps that model alone. A word several kinds share (limpet controller) keeps the modules of all of them. Any module when absent."`
 	Class  *int   `json:"class,omitempty" jsonschema:"Only the modules of this class: the number of their size, 0 for a utility. Any class when absent."`
 	Rating string `json:"rating,omitempty" jsonschema:"Only the modules of this rating letter, A being the best. Any rating when absent."`
 	Limit  int    `json:"limit,omitempty" jsonschema:"Most modules on one page."`
@@ -190,8 +191,8 @@ func storedModulesOut(v commander.StoredModulesView, in storedModulesInput) stor
 }
 
 // keptStoredModules returns the stored modules each filter of the arguments
-// passes, in their order: the modules the word in module names, by name and
-// then by kind, as ship_loadout reads a word; those of the class; those of
+// passes, in their order: the modules the word in module names, as
+// findModules reads it for ship_loadout too; those of the class; those of
 // the rating. A module the tables do not know passes none of them.
 func keptStoredModules(all []commander.StoredModule, in storedModulesInput) []commander.StoredModule {
 	modules := all

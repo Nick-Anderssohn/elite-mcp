@@ -134,6 +134,71 @@ func keyDroppingS(s string) string {
 	return b.String()
 }
 
+// SharingWords returns every candidate that shares at least one word with
+// given, each spelling once. A word is a run of letters and digits, compared
+// in lower case with a final "s" dropped, as MatchDroppingS reads a word, so
+// "opals" shares a word with "Void Opal" and "gold ore" with "Gold". A word
+// that is empty once its "s" is dropped, such as "s" alone, is no word.
+//
+// The candidate that shares more words comes first; then the one with fewer
+// words of its own that given does not have, so "opals" gives "Void Opal"
+// before "Ngadandari Fire Opals"; then the list's order. A given name with no
+// word, or one that shares none, gives nothing.
+//
+// It finds no name: it is for ordering the names a caller offers when a typed
+// name is not in its list.
+func SharingWords(given string, candidates []string) []string {
+	want := wordSet(given)
+	if len(want) == 0 {
+		return nil
+	}
+	type sharing struct {
+		name          string
+		shared, other int
+	}
+	var found []sharing
+	seen := map[string]bool{}
+	for _, c := range candidates {
+		if seen[c] {
+			continue
+		}
+		seen[c] = true
+		shared, other := 0, 0
+		for w := range wordSet(c) {
+			if want[w] {
+				shared++
+			} else {
+				other++
+			}
+		}
+		if shared > 0 {
+			found = append(found, sharing{name: c, shared: shared, other: other})
+		}
+	}
+	slices.SortStableFunc(found, func(a, b sharing) int {
+		return cmp.Or(cmp.Compare(b.shared, a.shared), cmp.Compare(a.other, b.other))
+	})
+	var out []string
+	for _, f := range found {
+		out = append(out, f.name)
+	}
+	return out
+}
+
+// wordSet is the set of s's words, each in lower case without a final "s";
+// a word that is empty so is left out.
+func wordSet(s string) map[string]bool {
+	set := map[string]bool{}
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if k := strings.TrimSuffix(matchKey(w), "s"); k != "" {
+			set[k] = true
+		}
+	}
+	return set
+}
+
 // matchKey is s in lower case with everything but letters and digits removed.
 func matchKey(s string) string {
 	var b strings.Builder

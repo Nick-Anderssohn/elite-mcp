@@ -18,6 +18,16 @@ const (
 	// matches. It is the matcher's own limit, kept here under this name
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
+	// MaxNamesListed is the most names a list may hold for a refusal to give
+	// it whole, in UnknownNameError.Listed. Nine of the ten open
+	// vocabularies' lists are so short; the commodity list is not.
+	MaxNamesListed = 200
+	// MaxWordMatches is the most names a refusal of a longer list offers
+	// instead of the list: the names that fit once a final "s" is dropped or
+	// share a word with the typed name. When none does, or more do, the
+	// list is given whole. It is a second limit on what a refusal offers,
+	// for a held-back list alone; MaxSuggestions is the first.
+	MaxWordMatches = 25
 
 	// DefaultMarketMaxAgeDays is the age limit for market data when a query
 	// with a market part gives none.

@@ -26,7 +26,9 @@ type fittedFinding struct {
 // fittedBy is what a word was taken to name.
 type fittedBy int
 
-// The three things a word can name, in the order they are tried.
+// The three things a word can be taken as. The slot is tried first; a kind's
+// own name is taken as a kind before a module's name is tried, and the kinds
+// a word names otherwise after it, as findModules reads it.
 const (
 	bySlot fittedBy = iota + 1
 	byName
@@ -59,8 +61,9 @@ func (e *notFittedError) Error() string {
 //
 //   - the slot of that name, compared in the normal form, which must be
 //     equal;
-//   - the modules the word names in the module table, by name and then by
-//     kind, as findModules reads it.
+//   - the modules the word names in the module table, as findModules reads
+//     it: a kind's own name as the kind, then a module's name, then the
+//     kinds the word names otherwise.
 //
 // A module whose code no table holds is found only by its slot. A word that
 // names nothing is a *noSuchModuleError with the closest names; a word that
@@ -97,16 +100,26 @@ type moduleFinding struct {
 
 // findModules finds, among n modules, those a word names in the module
 // table. module(i) is what the tables say of the module i, and false when no
-// table holds its code; such a module is never found. It tries, in this
-// order, and stops at the first that finds any:
+// table holds its code; such a module is never found. It reads the word in
+// this order, and stops at the first reading that fits the word:
 //
-//   - the modules whose name in the module table is the one gamedata's
-//     loose lookup finds for the word;
-//   - the modules of every module group the word names, as
-//     gamedata.FindModuleGroups reads it, so that "frame shift drive" finds
-//     a drive whatever the table calls its model, "pulse laser" every pulse
-//     laser, and "limpet controller", which no group is named, every limpet
-//     controller of whatever kind.
+//   - a kind's own name (gamedata.ModuleGroupNamed): every module of that
+//     kind, whatever the table names its model, so that "frame shift drive"
+//     finds a plain drive and one with supercruise overcharge alike, and
+//     "pulse laser" the Disruptor too. What the word finds of a module never
+//     depends on which other modules are there. Every module whose name is a
+//     kind's own name is of that kind, so reading the word as the kind never
+//     hides the module of that name;
+//   - a module's name, as gamedata's loose lookup finds it (FindModule): the
+//     modules of that name, so that a model's full name, such as "Bi-Weave
+//     Shield Generator", finds that model alone;
+//   - the kinds the word names by an abbreviation or by its words, as
+//     gamedata.FindModuleGroups reads it: the modules of every such kind, so
+//     that "FSD" finds every frame shift drive and "limpet controller", which
+//     no kind is named, every limpet controller of whatever kind.
+//
+// A word that one of them reads, of which none of the modules is, is named
+// and finds none; a word none of them reads has the closest names.
 //
 // It is the one reading of a word as a module: the fitted modules of
 // ship_loadout and engineering_plan, and the stored modules, are found by
@@ -120,6 +133,12 @@ func findModules(word string, n int, module func(i int) (gamedata.Module, bool))
 			}
 		}
 		return out
+	}
+	if kind, ok := gamedata.ModuleGroupNamed(word); ok {
+		if found := where(func(m gamedata.Module) bool { return m.Group == kind }); len(found) > 0 {
+			return moduleFinding{by: byKind, found: found, named: true}
+		}
+		return moduleFinding{named: true}
 	}
 	name, nameOK, nameSuggestions := gamedata.FindModule(word)
 	if nameOK {

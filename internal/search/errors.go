@@ -54,18 +54,59 @@ func (e *UnknownSystemError) Error() string {
 // UnknownNameError reports that a name the caller gave is not in the source's
 // list for its open vocabulary, so no search was made. For VocabStation,
 // which has no list, it reports that the source's station-name lookup did
-// not offer the name.
+// not offer the name. Service returns an unknown name of a list inside an
+// *UnknownNamesError, and an unknown station name alone.
 type UnknownNameError struct {
 	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation
-	Name       string         // the name given
-	// Suggestions are the closest names, best first, each once; at most
-	// MaxSuggestions. For VocabStation they are the lookup's own names, in
-	// its order.
+	Name       string         // the name given, as typed
+	// Suggestions are the closest names, best first, each once, in the order
+	// resolveName gives (see Service.refusal). When Listed holds the list
+	// there are at most MaxSuggestions. When a list longer than
+	// MaxNamesListed is held back, Listed is nil and Suggestions holds
+	// exactly the names that fit once a final "s" is dropped or share a word
+	// with Name, at most MaxWordMatches. For VocabStation they are the
+	// lookup's own names, in its order, at most MaxSuggestions.
 	Suggestions []string
+	// Listed is every name of the list, each once, in the list's order: for
+	// a list of at most MaxNamesListed names always, and for a longer one
+	// when no name, or more than MaxWordMatches, fit by an "s" or share a
+	// word with Name. It is nil when the list is held back, and for
+	// VocabStation. It is the error's own copy.
+	Listed []string
+	// ListSize is how many names the list holds, each once; 0 for
+	// VocabStation.
+	ListSize int
 }
 
 func (e *UnknownNameError) Error() string {
-	return fmt.Sprintf("unknown %s %q; the closest names are [%s]", e.Vocabulary, e.Name, strings.Join(e.Suggestions, ", "))
+	return fmt.Sprintf("unknown %s %q; the closest names are [%s]; the list holds %d names",
+		e.Vocabulary, e.Name, strings.Join(e.Suggestions, ", "), e.ListSize)
+}
+
+// UnknownNamesError reports every name of a call that its list does not
+// hold, so no search was made: the lists in the order Service resolves them,
+// the names of a list in the order typed, a name typed twice once. A call is
+// refused once, with all of them. Unwrap gives each *UnknownNameError, so
+// errors.As finds the first.
+type UnknownNamesError struct {
+	Names []*UnknownNameError // at least one
+}
+
+func (e *UnknownNamesError) Error() string {
+	parts := make([]string, len(e.Names))
+	for i, n := range e.Names {
+		parts[i] = n.Error()
+	}
+	return strings.Join(parts, "; and ")
+}
+
+// Unwrap returns each unknown name's error, in order.
+func (e *UnknownNamesError) Unwrap() []error {
+	out := make([]error, len(e.Names))
+	for i, n := range e.Names {
+		out[i] = n
+	}
+	return out
 }
 
 // SourceUnavailableError reports that the source could not answer: a network

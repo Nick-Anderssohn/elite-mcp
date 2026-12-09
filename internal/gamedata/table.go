@@ -187,8 +187,8 @@ func findLoose[T any](given string, entries []T, name func(T) string) (found T, 
 
 // findDroppingS is the second step of three lookups, tried when findLoose
 // found nothing: a material's name (FindMaterial), a module's name
-// (FindModule) and a kind of module (FindModuleGroups, and so
-// FindModuleGroup). It finds the entry
+// (FindModule) and a kind of module (ModuleGroupNamed, and so
+// FindModuleGroups and FindModuleGroup). It finds the entry
 // whose name equals given once a final "s" is dropped from each word of
 // both, through match.MatchDroppingS, so "Pulse Lasers" finds "Pulse Laser".
 // When two names fit it finds none, and suggests them; when none fits it
@@ -260,9 +260,13 @@ func findInGroup[T any](given string, entries []T, name func(T) string, codes fu
 // wordsOf returns a name's words: its runs of letters and digits, in lower
 // case. "Enhanced, Low Power Shields" gives enhanced, low, power and shields.
 func wordsOf(name string) []string {
-	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	})
+	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !isWordRune(r) })
+}
+
+// isWordRune reports whether r is part of a word: a letter or a digit.
+// wordsOf and WriteOutAbbreviations read a word so.
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 // fitsWords reports whether typed fits name by its words: whether typed,

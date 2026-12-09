@@ -35,7 +35,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"About half of all bodies have no volcanism recorded, and a volcanism search never finds them. " +
 	"An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; " +
 	"a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. " +
-	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, ignoring case, spaces and punctuation; an unknown name gets the closest names back. " +
+	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"A row lists only the materials asked for, and its surface signals, volcanism and atmosphere. " +
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
 	referenceSystemOnlySentence +

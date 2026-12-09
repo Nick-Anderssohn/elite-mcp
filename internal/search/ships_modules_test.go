@@ -587,8 +587,10 @@ func TestUnknownShipStopsSearch(t *testing.T) {
 		given       string
 		suggestions []string
 	}{
+		// The closest name by letters first; the ship that shares the words
+		// "Mk" and "II" follows it.
 		{"misspelt ship", search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Pythn Mk II"}},
-			search.VocabShip, "Pythn Mk II", []string{"Python MkII"}},
+			search.VocabShip, "Pythn Mk II", []string{"Python MkII", "Anaconda Mk II"}},
 		{"unknown second ship", search.StationQuery{ReferenceSystem: "Sol", Ships: []string{"Python", "Zzzzqqq"}},
 			search.VocabShip, "Zzzzqqq", nil},
 		{"unknown module", search.StationQuery{ReferenceSystem: "Sol", Modules: []search.ModuleFilter{{Name: "Fuel Scop"}}},

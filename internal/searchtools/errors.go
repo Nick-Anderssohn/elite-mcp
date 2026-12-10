@@ -82,9 +82,12 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 // valueMissingText is what the model reads when a string the search needs
 // is not in the source's own list any more: the argument's value that stands
 // for it, when the error has one, and the string; that the source has
-// probably renamed it; that no search was made; that the server must be
-// updated before it can ask for it again; and that the other values are not
-// affected. Nothing came back from a search, so it says nothing of an
+// probably renamed it; that no search was made; and that the server must be
+// updated before it can ask for it again. With a value, the other values are
+// not affected, since the string is checked only for a value the call named.
+// Without one, the string is checked on every search of this kind whatever
+// the call gives, so no such search can be made and another value is no way
+// round it. Nothing came back from a search, so it says nothing of an
 // answer.
 func valueMissingText(e *search.SourceValueMissingError) string {
 	var b strings.Builder
@@ -101,8 +104,9 @@ func valueMissingText(e *search.SourceValueMissingError) string {
 	}
 	b.WriteString("No search was made. ")
 	if e.Value == "" {
-		fmt.Fprintf(&b, "This server must be updated before it can make this search again; tell the user. "+
-			"No value the call gave stands for %q, so the other values are not affected.", e.Missing)
+		fmt.Fprintf(&b, "This server checks %q on every search of this kind, whatever values the call gives, "+
+			"so no such search can be made until the server is updated; tell the user. "+
+			"Do not call again with other values: each such call fails the same way.", e.Missing)
 	} else {
 		fmt.Fprintf(&b, "This server must be updated before it can search for %q again; tell the user. "+
 			"The other values are not affected: a search that leaves %q out can still be made.", e.Value, e.Value)

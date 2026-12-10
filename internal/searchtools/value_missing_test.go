@@ -31,8 +31,9 @@ func TestValueMissingText(t *testing.T) {
 			`The other values are not affected: a search that leaves "record_cleaner" out can still be made.`
 		withoutValue = `This search needs "Drake-Class Carrier" from Spansh's type list, which no longer holds it: ` +
 			`Spansh has probably renamed it. No search was made. ` +
-			`This server must be updated before it can make this search again; tell the user. ` +
-			`No value the call gave stands for "Drake-Class Carrier", so the other values are not affected.`
+			`This server checks "Drake-Class Carrier" on every search of this kind, whatever values the call gives, ` +
+			`so no such search can be made until the server is updated; tell the user. ` +
+			`Do not call again with other values: each such call fails the same way.`
 		classValue = `The value "5" is no longer in Spansh's modules class list: Spansh has probably renamed it. No search was made. ` +
 			`This server must be updated before it can search for "5" again; tell the user. ` +
 			`The other values are not affected: a search that leaves "5" out can still be made.`

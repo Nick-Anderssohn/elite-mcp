@@ -136,7 +136,6 @@ type ModuleStored struct {
 	Slot            string            // Slot
 	StoredItem      string            // StoredItem: the code of the module stored
 	Engineering     StoredEngineering // the stored module's engineering
-	Hot             Opt[bool]         // Hot: the module is stolen
 	ReplacementItem Opt[string]       // ReplacementItem: the code of the module fitted in its place
 	ShipID          Opt[ShipID]       // ShipID
 }
@@ -155,7 +154,6 @@ type MassStoredModule struct {
 	Slot        string            // Slot
 	Name        string            // Name: the module's code
 	Engineering StoredEngineering // its engineering
-	Hot         Opt[bool]         // Hot: the module is stolen
 }
 
 // ModuleRetrieved is a ModuleRetrieve line: a module was taken out of
@@ -168,6 +166,5 @@ type ModuleRetrieved struct {
 	RetrievedItem string            // RetrievedItem: the code of the module retrieved
 	SwapOutItem   Opt[string]       // SwapOutItem: the code of the module that was in the slot
 	Engineering   StoredEngineering // the retrieved module's engineering; no blueprint means it has none
-	Hot           Opt[bool]         // Hot: the module is stolen
 	ShipID        Opt[ShipID]       // ShipID
 }

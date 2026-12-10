@@ -19,9 +19,9 @@ import (
 //
 //   - A list replaces everything held. Each module has its code, its storage
 //     slot, where it is (a system and a market id) or that it is in transit,
-//     the cost and time of a transfer, whether it is hot, and its blueprint,
-//     grade and progress when the list gives them. The list states no
-//     experimental effect: an engineered module's effect is not known.
+//     the cost and time of a transfer, and its blueprint, grade and progress
+//     when the list gives them. The list states no experimental effect: an
+//     engineered module's effect is not known.
 //   - A module the list names as in transit keeps the arrival time and place
 //     the server held for it, matched on storage slot and code. The list
 //     itself gives neither.
@@ -88,7 +88,6 @@ type StoredModule struct {
 	// as in transit.
 	TransferCost Opt[int64]
 	TransferTime Opt[int64]
-	Hot          bool
 	// Engineering is the module's blueprint, grade and progress (Known) and
 	// its experimental effect (EffectKnown). Values is always empty and
 	// ValuesKnown zero: a stored module's modified values are never held.
@@ -139,7 +138,6 @@ type storedModule struct {
 	place heldPlace
 	cost  Opt[int64]
 	time  Opt[int64]
-	hot   bool
 	eng   FittedEngineering // with no modified values
 }
 
@@ -152,7 +150,6 @@ func (h *heldStoredModules) list(e StoredModulesListed) {
 		m := storedModule{
 			code: gamedata.Normalize(it.Name),
 			slot: it.StorageSlot,
-			hot:  it.Hot.Value,
 			eng:  engineeringOfStore(Some(it.Engineering)),
 		}
 		if it.InTransit.Value {
@@ -305,11 +302,10 @@ func withoutValues(e FittedEngineering) FittedEngineering {
 // storeFromSlot returns a module stored out of a slot of a ship: with the
 // engineering of the slot as held, when the loadout held shows that module
 // in it, and otherwise with what the line gives.
-func (c *commanderState) storeFromSlot(ship Opt[ShipID], slot, code string, line Opt[StoredEngineering], hot bool, market Opt[MarketID]) storedModule {
+func (c *commanderState) storeFromSlot(ship Opt[ShipID], slot, code string, line Opt[StoredEngineering], market Opt[MarketID]) storedModule {
 	m := storedModule{
 		code:  gamedata.Normalize(code),
 		place: heldPlace{system: c.system(), market: c.marketOr(market)},
-		hot:   hot,
 		eng:   engineeringOfStore(line),
 	}
 	if l := c.loadoutOf(ship); l != nil {
@@ -353,7 +349,7 @@ func (c *commanderState) storageEvent(e Event) {
 	switch e := e.(type) {
 	case ModuleBought:
 		if s := e.StoredItem; s.Given && s.Value != "" && s.Value != EmptyItem {
-			h.add(c.storeFromSlot(e.ShipID, e.Slot, s.Value, Opt[StoredEngineering]{}, false, e.MarketID))
+			h.add(c.storeFromSlot(e.ShipID, e.Slot, s.Value, Opt[StoredEngineering]{}, e.MarketID))
 			h.changes++
 		}
 		c.moved(e.ShipID, e.Slot)
@@ -363,19 +359,19 @@ func (c *commanderState) storageEvent(e Event) {
 		c.moved(e.ShipID, e.FromSlot)
 		c.moved(e.ShipID, e.ToSlot)
 	case ModuleStored:
-		h.add(c.storeFromSlot(e.ShipID, e.Slot, e.StoredItem, Some(e.Engineering), e.Hot.Value, e.MarketID))
+		h.add(c.storeFromSlot(e.ShipID, e.Slot, e.StoredItem, Some(e.Engineering), e.MarketID))
 		h.changes++
 		c.moved(e.ShipID, e.Slot)
 	case ModulesStored:
 		for _, it := range e.Items {
-			h.add(c.storeFromSlot(e.ShipID, it.Slot, it.Name, Some(it.Engineering), it.Hot.Value, e.MarketID))
+			h.add(c.storeFromSlot(e.ShipID, it.Slot, it.Name, Some(it.Engineering), e.MarketID))
 			c.moved(e.ShipID, it.Slot)
 		}
 		h.changes++
 	case ModuleRetrieved:
 		h.retrieved(e, c.marketOr(e.MarketID))
 		if s := e.SwapOutItem; s.Given && s.Value != "" && s.Value != EmptyItem && !c.cameWithRedeemedShip(e.ShipID, e.Slot) {
-			h.add(c.storeFromSlot(e.ShipID, e.Slot, s.Value, Opt[StoredEngineering]{}, false, e.MarketID))
+			h.add(c.storeFromSlot(e.ShipID, e.Slot, s.Value, Opt[StoredEngineering]{}, e.MarketID))
 		}
 		h.changes++
 		c.moved(e.ShipID, e.Slot)
@@ -476,7 +472,7 @@ func (s *State) StoredModules(now time.Time) StoredModules {
 	for i, m := range h.modules {
 		v := StoredModule{
 			Code: m.code, StorageSlot: m.slot, Place: m.place.at(s, now),
-			TransferCost: m.cost, TransferTime: m.time, Hot: m.hot, Engineering: m.eng,
+			TransferCost: m.cost, TransferTime: m.time, Engineering: m.eng,
 		}
 		v.Module, v.InTable = gamedata.ModuleByCode(m.code)
 		if v.Place.InTransit {

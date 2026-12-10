@@ -71,12 +71,12 @@ func storedShipsView(ships ...commander.StoredShip) commander.StoredShipsView {
 	}
 }
 
-// listedShip is a ship as the list gave it: with its value and whether it
-// is hot, and at a remote place, with the list's transfer quote.
+// listedShip is a ship as the list gave it: with its value, and at a remote
+// place, with the list's transfer quote.
 func listedShip(id uint64, code, name string, place commander.StoredPlace) commander.StoredShip {
 	s := commander.StoredShip{
 		TypeCode: code, TypeName: code + " name", ID: commander.ShipID(id), Place: place,
-		Value: commander.Some(int64(1000000 + id)), Hot: commander.Some(false),
+		Value: commander.Some(int64(1000000 + id)),
 	}
 	if name != "" {
 		s.Name = commander.Some(name)
@@ -391,7 +391,7 @@ func largestStoredShips(t *testing.T) {
 			// A ship at a station has no arrival, and one in transit no
 			// quote: each is given here all the same, as the largest row.
 			TransferCost: commander.Some(int64(1<<63 - 1)), TransferTime: commander.Some(int64(1<<63 - 1)),
-			Value: commander.Some(int64(1<<63 - 1)), Hot: commander.Some(false),
+			Value: commander.Some(int64(1<<63 - 1)),
 		})
 		ships[i].Place.InTransit, ships[i].Place.ArrivesAt = true, commander.Some(arrivesAt)
 	}
@@ -439,7 +439,7 @@ func onlyListedStoredShips(t *testing.T) {
 			Station: commander.Station{System: commander.Some("M-system"), Name: commander.Some("M-station"), MarketID: commander.Some(commander.MarketID(9102))},
 		},
 		TransferCost: commander.Some(int64(9103)), TransferTime: commander.Some(int64(9104)),
-		Value: commander.Some(int64(9105)), Hot: commander.Some(true),
+		Value: commander.Some(int64(9105)),
 	}
 	v := storedShipsView(ship, ship)
 	v.Flying = commander.ShipIdentity{

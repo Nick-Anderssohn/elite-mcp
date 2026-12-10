@@ -426,7 +426,7 @@ func largestStoredModules(t *testing.T) {
 			// quote: each is given here all the same, as the largest row.
 			Place:        commander.StoredPlace{InTransit: true, ArrivesAt: commander.Some(arrivesAt), Station: station(long, long, commander.MarketID(1<<63))},
 			TransferCost: commander.Some(int64(1<<63 - 1)), TransferTime: commander.Some(int64(1<<63 - 1)),
-			StorageSlot: commander.Some(i), Hot: true, Engineering: e,
+			StorageSlot: commander.Some(i), Engineering: e,
 		})
 	}
 	v := storedModulesView(modules...)
@@ -477,7 +477,7 @@ func onlyListedStoredModules(t *testing.T) {
 			InTransit: true, ArrivesAt: commander.Some(arrivesAt),
 			Station: commander.Station{System: commander.Some("M-system"), Name: commander.Some("M-station"), MarketID: commander.Some(commander.MarketID(9102))},
 		},
-		TransferCost: commander.Some(int64(9103)), TransferTime: commander.Some(int64(9104)), Hot: true,
+		TransferCost: commander.Some(int64(9103)), TransferTime: commander.Some(int64(9104)),
 		Engineering: e,
 	}
 	v := storedModulesView(m, m)
@@ -512,7 +512,6 @@ func onlyListedStoredModules(t *testing.T) {
 // and no text of it speaks of one.
 func TestStoredModulesSayNothingOfHot(t *testing.T) {
 	m := storedModule("int_hyperdrive_size5_class5", atSol, storedPlain())
-	m.Hot = true
 	text, got := answerTo(t, &fakeTracker{modules: storedModulesView(m)}, storedModules, map[string]any{})
 	if _, ok := rowsOf(t, got, "modules")[0]["hot"]; ok {
 		t.Errorf("a stored module shows hot: %s", text)

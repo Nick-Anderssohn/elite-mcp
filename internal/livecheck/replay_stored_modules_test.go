@@ -37,6 +37,15 @@ import (
 // module held and one listed of the same storage slot; then of the same
 // code. A module left without a pair is held and not listed, or listed and
 // not held.
+//
+// One module held and left without a pair is set aside, by the rule for a
+// kind of module the game has removed (setAsideAsRemoved): one of a kind
+// gamedata.RemovedIn names, when the file that holds the list has a header
+// whose version is at least the update that removed the kind. The game takes
+// such a module without writing a line. It is counted in RemovedKind and
+// nowhere else. A module of any other kind held and not listed, and a removed
+// kind's module that a list of an older build or of a file whose header is
+// not known lacks, are mismatches as before.
 
 // storedModulesCount is what the stored-module replay found, in counts.
 type storedModulesCount struct {
@@ -54,12 +63,16 @@ type storedModulesCount struct {
 	WrongProgress    int
 	HeldAndNotListed int
 	ListedAndNotHeld int
+
+	// RemovedKind counts the modules held set aside by the rule for a
+	// removed kind, over every case. They are counted in no other figure.
+	RemovedKind int
 }
 
 // String is the one line the replay logs. It holds counts only.
 func (c storedModulesCount) String() string {
-	return fmt.Sprintf("replay stored modules: cases=%d matched=%d set_aside=%d modules_compared=%d",
-		c.Cases, c.Matched, c.SetAside, c.ModulesCompared)
+	return fmt.Sprintf("replay stored modules: cases=%d matched=%d set_aside=%d modules_compared=%d removed_kind=%d",
+		c.Cases, c.Matched, c.SetAside, c.ModulesCompared, c.RemovedKind)
 }
 
 // mismatches names what disagreed, with counts only.
@@ -106,7 +119,7 @@ func replayStoredModules(batches []commander.Batch) storedModulesCount {
 				c.SetAside++
 				continue
 			}
-			c.judge(held.Modules, list.Items)
+			c.judge(held.Modules, list.Items, b.Header)
 		}
 	}
 	return c
@@ -188,8 +201,9 @@ func diffModules(h, g moduleFacts) moduleDiff {
 	return d
 }
 
-// judge counts one case: the modules held against the game's list.
-func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed []commander.ListedModule) {
+// judge counts one case: the modules held against the game's list, which is
+// in a file of header header.
+func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed []commander.ListedModule, header commander.Header) {
 	held := make([]moduleFacts, len(heldModules))
 	for i, m := range heldModules {
 		held[i] = heldFacts(m)
@@ -232,11 +246,16 @@ func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed 
 	pairWhere(func(h, g moduleFacts) bool { return h.slot.Given && h.slot == g.slot })
 	pairWhere(func(h, g moduleFacts) bool { return h.code == g.code })
 	for i := range held {
-		if !heldPaired[i] {
-			c.ModulesCompared++
-			c.HeldAndNotListed++
-			matched = false
+		if heldPaired[i] {
+			continue
 		}
+		if setAsideAsRemoved(held[i].code, header) {
+			c.RemovedKind++
+			continue
+		}
+		c.ModulesCompared++
+		c.HeldAndNotListed++
+		matched = false
 	}
 	for j := range game {
 		if !gamePaired[j] {

@@ -211,6 +211,15 @@ const (
 	// commander puts it in the Meta of MaterialsView and of
 	// EngineeringInputsView when their materials are known.
 	WarnRankRewardNotCounted
+	// WarnGameNewerThanChecked is journals of a newer update of the game
+	// than gamedata.CheckedGameVersion, the one the server's tables and rule
+	// texts were checked against: what the server knows of the game may no
+	// longer match it. It holds no value, not the version read. commander
+	// puts it once in the Meta of every view, when the newest journal file
+	// held has a known header whose version gamedata.NewerUpdateThanChecked
+	// says is newer; a header not known and a file of the Legacy galaxy give
+	// none.
+	WarnGameNewerThanChecked
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -264,6 +273,8 @@ func (k WarningKind) String() string {
 		return "legal state not listed"
 	case WarnRankRewardNotCounted:
 		return "rank reward not counted"
+	case WarnGameNewerThanChecked:
+		return "game newer than checked"
 	}
 	return "unknown warning kind"
 }

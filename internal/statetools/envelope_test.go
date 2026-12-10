@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 )
 
@@ -180,6 +181,7 @@ var warningKinds = []namedKind{
 	{"stored_engineering_not_known", commander.WarnStoredEngineeringNotKnown},
 	{"legal_state_not_listed", commander.WarnLegalStateNotListed},
 	{"rank_reward_not_counted", commander.WarnRankRewardNotCounted},
+	{"game_newer_than_checked", commander.WarnGameNewerThanChecked},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -325,6 +327,18 @@ func TestWarningWording(t *testing.T) {
 				"The player's Powerplay rank changed after the game last listed the materials, and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts. The game writes the full list of materials at each login: going to the main menu and back into the game is a login."},
 			{commander.Warning{Kind: commander.WarnRankRewardNotCounted, Count: 7, Symbol: "M-symbol", Reason: "M-reason"},
 				"The player's Powerplay rank changed after the game last listed the materials, and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts. The game writes the full list of materials at each login: going to the main menu and back into the game is a login."},
+		},
+		"game_newer_than_checked": {
+			// It names the checked version from gamedata's constant, ends
+			// with no action, and holds no value.
+			{commander.Warning{Kind: commander.WarnGameNewerThanChecked},
+				"The game has been updated since this server was last checked against it, at game version " + gamedata.CheckedGameVersion +
+					", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
+					"What this answer read from the journal is as the game wrote it."},
+			{commander.Warning{Kind: commander.WarnGameNewerThanChecked, Count: 7, Symbol: "M-symbol", Reason: "M-reason"},
+				"The game has been updated since this server was last checked against it, at game version " + gamedata.CheckedGameVersion +
+					", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
+					"What this answer read from the journal is as the game wrote it."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

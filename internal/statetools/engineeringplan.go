@@ -28,8 +28,8 @@ const maxPlanLabelChars = 40
 // not log, how rolls are counted and the note on moving up early, which engineer
 // is assumed, how a grade above the player's rank is counted, what is said of
 // Merc Coin, that it plans ship modules only, that a kind of module the game
-// has removed is refused, named from gamedata's list, and ends with one
-// example call.
+// has removed is refused, and so is one whose engineering is not known, each
+// named from gamedata's list, and ends with one example call.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
 	"for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; " +
 	"and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. " +
@@ -48,6 +48,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
 	"It plans ship modules only, not suits or hand weapons. " +
 	"A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: " + removedKindsListed() + ". " +
+	kindsOfUnknownEngineeringSentence("an entry on one is refused, by module_kind or by fitted_module") +
 	envelopeSentences + "\n" +
 	`Example: {"entries": [{"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager"}]}`
 
@@ -520,6 +521,7 @@ func entryErrorText(entry string, pe *planEntryError) string {
 		unknown  *unknownNameError
 		onFoot   *onFootEngineerError
 		removed  *removedKindError
+		notKnown *unknownEngineeringError
 	)
 	switch {
 	case errors.As(pe, &choice):
@@ -553,6 +555,8 @@ func entryErrorText(entry string, pe *planEntryError) string {
 	case errors.As(pe, &removed):
 		return fmt.Sprintf("%s: %s No engineer works on it now, so it cannot be engineered. Call again without this entry.",
 			entry, removedKindSentence(removed.Group, removed.Update))
+	case errors.As(pe, &notKnown):
+		return fmt.Sprintf("%s: %s Call again without this entry.", entry, unknownEngineeringSentence(notKnown.Group, notKnown.Update))
 	case errors.As(pe, &onFoot):
 		return fmt.Sprintf("%s: %s works on suits and hand weapons on foot, not on ship modules. "+
 			"Name an engineer who works on ships, or leave engineer out to have one assumed.", entry, onFoot.Engineer.Name)

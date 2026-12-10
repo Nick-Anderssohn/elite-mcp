@@ -3,8 +3,13 @@
 //
 // Its rules: the normal form of a symbol; which vessel codes of a login name
 // something other than the player's ship; how a module code gives its class,
-// rating, mount and size; what kind of slot a slot name is; and a material's
-// cap from its grade.
+// rating, mount and size; what kind of slot a slot name is; a material's
+// cap from its grade; and the order of game versions, with the version the
+// server was last checked against.
+//
+// Its lists in code, beside the module groups: the kinds of module the game
+// has removed, and the kinds whose engineering no source read settles, each
+// with its update.
 //
 // Its tables: module names with their groups, stock power plant capacities,
 // star classes, materials with their category, grade and trader group, the

@@ -308,6 +308,7 @@ The reconciler found 26 drifts or findings in these runs. They fall into classes
 
 - A separate agent: Opus at `xhigh` under the owner's rules for subagents, and Fable at `xhigh` for the first set, on the owner's request. It is given the plans and the code, not Claude's conclusions.
 - **Tell the reviewer to run experiments, and say so in the brief.** The findings a read could not reach all came from running the plan's own commands.
+- **Since 2026-12-10, by the owner's rule, a plan review does no trial build.** The review of plan 27 was asked for five trial parts, which came to a rough build of most of the cycle, and most of what it found needed none. A reviewer reads the plan against the code and runs existing commands, the plan's Validation steps on today's tree among them. A trial is a rare exception, for one thing that decides whether the plan can work at all, and the owner is told first. The next point is how the reviews of plans 21 to 26 were done, kept for the record.
 - **Ask it to prototype the riskiest claim in a throwaway worktree.** For plan 21 a trial build showed that an answer budget could not be met, and which stored fixture a new rule broke. For plans 24 and 25 it said exactly which old tests would break; they were the ones the plan named and no other, and both runs had no drift. For plan 25 it also caught a regression in how suggested names were ranked.
 - A reviewer told to stay out of a running workflow's worktree can still measure: it copied the packages to a scratch module and ran the tests there.
 - **For a large set, split the review.** For ten plans: one reader of all ten for what crosses a plan boundary, and two readers in depth with experiments on five plans each. They found mostly different things, and the four findings two of them shared confirmed each other.
@@ -378,7 +379,7 @@ These are suggestions, not the owner's decisions.
 4. **A probe step before drafting.** For every figure, limit, outside behaviour and real-data rule in the plan, either a measurement in "What was measured" or the plain statement that it is not measured. Section 8 is the list.
 5. **The contract checks of section 6 and the drift checks of section 9 as one pass over the draft,** each a question with a grep or a command behind it.
 6. **The Validation rules of section 7.** The central question, "can this pass without doing its work?", and "run every check on the unchanged tree; it must fail there". The trap table is an example list per language and shell, to be extended by each project.
-7. **A review step that cannot be skipped,** with a brief that asks for experiments and a trial build of the riskiest claim, a split for large sets, and a second round by the same reviewer after fixes.
+7. **A review step that cannot be skipped,** with a brief that asks it to read the plan against the code and to run existing commands, and no trial build (the owner's rule of 2026-12-10), a split for large sets, and a second round by the same reviewer after fixes.
 8. **A decisions step.** Open decisions go to the owner one at a time with a recommendation, and the plan cites the recorded decision.
 9. **A pre-launch checklist** (section 11) and **what to do after each kind of stop.**
 10. **A place for lessons,** so that each project's run adds to its own trap list.

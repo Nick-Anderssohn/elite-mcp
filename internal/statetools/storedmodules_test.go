@@ -509,8 +509,7 @@ func onlyListedStoredModules(t *testing.T) {
 }
 
 // TestStoredModulesSayNothingOfHot checks that stored_modules shows no hot
-// and no text of it speaks of one, though commander holds the value, and that
-// stored_ships still shows a ship's.
+// and no text of it speaks of one.
 func TestStoredModulesSayNothingOfHot(t *testing.T) {
 	m := storedModule("int_hyperdrive_size5_class5", atSol, storedPlain())
 	m.Hot = true
@@ -532,15 +531,5 @@ func TestStoredModulesSayNothingOfHot(t *testing.T) {
 		if strings.Contains(strings.ToLower(string(b)), "hot") {
 			t.Errorf("the %s of stored_modules speaks of hot: %s", what, b)
 		}
-	}
-
-	ship := listedShip(4, "type6", "", atHutton)
-	ship.Hot = commander.Some(true)
-	_, got = answerTo(t, &fakeTracker{ships: storedShipsView(ship)}, storedShips, map[string]any{})
-	if row := rowsOf(t, got, "ships")[0]; row["hot"] != true {
-		t.Errorf("a hot stored ship shows hot %v, want true: %v", row["hot"], row)
-	}
-	if out, _ := json.Marshal(listedTool(t, cs, storedShips).OutputSchema); !strings.Contains(string(out), `"hot"`) {
-		t.Errorf("stored_ships' output schema has no hot: %s", out)
 	}
 }

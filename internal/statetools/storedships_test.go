@@ -2,8 +2,10 @@ package statetools_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +104,7 @@ func TestStoredShipsBuildsOutput(t *testing.T) {
 		remote := rows[0]
 		want := map[string]any{
 			"type": "type6 name", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "station": "Hutton Orbital",
-			"in_transit": false, "transfer_cost_cr": 12345.0, "transfer_time_s": 600.0, "value_cr": 1000004.0, "hot": false,
+			"in_transit": false, "transfer_cost_cr": 12345.0, "transfer_time_s": 600.0, "value_cr": 1000004.0,
 		}
 		if !reflect.DeepEqual(remote, want) {
 			t.Errorf("the remote ship is %v, want %v", remote, want)
@@ -155,7 +157,7 @@ func TestStoredShipsBuildsOutput(t *testing.T) {
 		}
 		_, got := answerTo(t, &fakeTracker{ships: storedShipsView(since)}, storedShips, map[string]any{})
 		row := rowsOf(t, got, "ships")[0]
-		for _, absent := range []string{"transfer_cost_cr", "transfer_time_s", "value_cr", "hot"} {
+		for _, absent := range []string{"transfer_cost_cr", "transfer_time_s", "value_cr"} {
 			if _, ok := row[absent]; ok {
 				t.Errorf("a ship stored since the list has %s: %v", absent, row)
 			}
@@ -421,7 +423,7 @@ var storedShipsFields = append([]string{
 	"flying", "flying.type", "flying.type_code", "flying.name", "flying.ident", "flying.id",
 	"ships", "ships[]", "ships[].type", "ships[].type_code", "ships[].name", "ships[].ident", "ships[].id",
 	"ships[].system", "ships[].station", "ships[].in_transit", "ships[].arrives_at",
-	"ships[].transfer_cost_cr", "ships[].transfer_time_s", "ships[].value_cr", "ships[].hot",
+	"ships[].transfer_cost_cr", "ships[].transfer_time_s", "ships[].value_cr",
 	"total", "page", "next_page",
 }, envelopeFields...)
 
@@ -464,5 +466,34 @@ func onlyListedStoredShips(t *testing.T) {
 	}
 	if got["next_page"] != 1.0 {
 		t.Errorf("next_page = %v; the test no longer reaches it", got["next_page"])
+	}
+}
+
+// TestStoredShipsSayNothingOfHot checks that stored_ships shows no hot and
+// that no text of it speaks of a ship being hot or wanted: the game's update
+// 4.5.0.0 writes whether a ship is hot nowhere.
+func TestStoredShipsSayNothingOfHot(t *testing.T) {
+	hotOrWanted := regexp.MustCompile(`(?i)\b(hot|wanted)\b`)
+	ship := listedShip(4, "type6", "", atHutton)
+	text, got := answerTo(t, &fakeTracker{ships: storedShipsView(ship, listedShip(5, "asp", "Made Up", atSol))}, storedShips, map[string]any{})
+	for _, row := range rowsOf(t, got, "ships") {
+		if _, ok := row["hot"]; ok {
+			t.Errorf("a stored ship shows hot: %v", row)
+		}
+	}
+	if hotOrWanted.MatchString(text) {
+		t.Errorf("the answer speaks of hot or wanted: %s", text)
+	}
+
+	cs, _ := connect(t, &fakeTracker{})
+	tool := listedTool(t, cs, storedShips)
+	for what, v := range map[string]any{"description": tool.Description, "input schema": tool.InputSchema, "output schema": tool.OutputSchema} {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("marshal %s: %v", what, err)
+		}
+		if m := hotOrWanted.FindString(string(b)); m != "" {
+			t.Errorf("the %s of stored_ships speaks of %q: %s", what, m, b)
+		}
 	}
 }

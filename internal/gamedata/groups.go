@@ -52,6 +52,7 @@ var moduleGroups = []struct {
 	{"passenger_cabin", "Passenger Cabin"},
 	{"experimental_weapon_stabiliser", "Experimental Weapon Stabiliser"},
 	{"colonisation_suite", "Colonisation Suite"},
+	{"emissions_sink_stabiliser", "Emissions Sink Stabiliser"},
 	{"collector_limpet_controller", "Collector Limpet Controller"},
 	{"fuel_transfer_limpet_controller", "Fuel Transfer Limpet Controller"},
 	{"hatch_breaker_limpet_controller", "Hatch Breaker Limpet Controller"},
@@ -72,6 +73,7 @@ var moduleGroups = []struct {
 	{"rail_gun", "Rail Gun"},
 	{"missile_rack", "Missile Rack"},
 	{"mine_launcher", "Mine Launcher"},
+	{"fsd_destabiliser_mine_launcher", "FSD Destabiliser Mine Launcher"},
 	{"torpedo_pylon", "Torpedo Pylon"},
 	{"remote_release_flak_launcher", "Remote Release Flak Launcher"},
 	{"flechette_launcher", "Flechette Launcher"},
@@ -107,6 +109,8 @@ var moduleGroups = []struct {
 	{"data_link_scanner", "Data Link Scanner"},
 	{"composition_scanner", "Composition Scanner"},
 	{"biological_scanner", "Biological Scanner"},
+	{"scanner_scrambler", "Scanner Scrambler"},
+	{"manifest_scan_neutraliser", "Manifest Scan Neutraliser"},
 
 	{"cargo_hatch", "Cargo Hatch"},
 	{"cockpit", "Cockpit"},
@@ -116,9 +120,10 @@ var moduleGroups = []struct {
 // groupAbbreviations are the short names players type for a kind, each with
 // the kind it means. It is the one table of abbreviations: FindModuleGroups
 // and WriteOutAbbreviations both read it. One is listed only when the
-// word-fit step would otherwise read it as another kind: "FSD" is a word of
-// "Guardian FSD Booster" alone, and without this row it would name that
-// kind, not Frame Shift Drive. Each is written as abbreviationKey gives it,
+// word-fit step would otherwise read it as other kinds: "FSD" is a word of
+// "Guardian FSD Booster" and of "FSD Destabiliser Mine Launcher", and
+// without this row it would name those kinds, not Frame Shift Drive. Each
+// is written as abbreviationKey gives it,
 // and is no kind's name.
 var groupAbbreviations = []struct {
 	abbreviation string
@@ -282,10 +287,10 @@ func moduleGroupNamed(name string) (g ModuleGroup, ok bool, suggestions []string
 //
 // A group's own name always wins: "cannon" names Cannon alone, though other
 // groups' names hold the word. An abbreviation is read before the word-fit
-// step, so "FSD" never names Guardian FSD Booster, which holds the word;
-// "fsd booster" still does, by its words, since "Frame Shift Drive booster"
-// is no kind's name. When nothing is found it returns the closest names
-// instead.
+// step, so "FSD" never names Guardian FSD Booster or FSD Destabiliser Mine
+// Launcher, which hold the word; "fsd booster" still names the first, by
+// its words, since "Frame Shift Drive booster" is no kind's name. When
+// nothing is found it returns the closest names instead.
 func FindModuleGroups(name string) (groups []ModuleGroup, suggestions []string) {
 	g, ok, suggestions := moduleGroupNamed(name)
 	if ok {

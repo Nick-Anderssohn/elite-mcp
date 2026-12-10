@@ -630,3 +630,89 @@ func FuzzModuleByCode(f *testing.F) {
 		}
 	})
 }
+
+// TestModulesOfUpdate450 checks the module codes the game's update 4.5.0.0
+// added, as EDDI's develop branch gives them: the six new codes are found
+// with their names, groups and what the rules read from their codes, the
+// Emissions Sink Stabiliser with EDDI's rating F for its class 3; the
+// Copperhead's five armour codes are found by the generic armour rows; the
+// four new kinds are found by their own names, and "FSD" still names Frame
+// Shift Drive alone; and the two names spelled as Frontier's notes spell
+// them, not as EDDI does, are listed as written by hand.
+func TestModulesOfUpdate450(t *testing.T) {
+	type want struct {
+		name   string
+		group  ModuleGroup
+		class  int // -1 when the code does not tell it
+		rating string
+		mount  Mount
+		size   HardpointSize
+	}
+	for code, w := range map[string]want{
+		"Hpt_ScanJammer":                               {"Scanner Scrambler", "scanner_scrambler", -1, "", "", ""},
+		"Hpt_ManifestScanNeutraliser":                  {"Manifest Scan Neutraliser", "manifest_scan_neutraliser", -1, "", "", ""},
+		"Hpt_FsdDestabiliserMineLauncher_Fixed_Small":  {"FSD Destabiliser Mine Launcher", "fsd_destabiliser_mine_launcher", 1, "", MountFixed, SizeSmall},
+		"Hpt_FsdDestabiliserMineLauncher_Fixed_Medium": {"FSD Destabiliser Mine Launcher", "fsd_destabiliser_mine_launcher", 2, "", MountFixed, SizeMedium},
+		"Hpt_FSDDestabiliserMineLauncher_Fixed_Large":  {"FSD Destabiliser Mine Launcher", "fsd_destabiliser_mine_launcher", 3, "", MountFixed, SizeLarge},
+		"Int_SilentRunning_MkII_Size2_Class3":          {"Emissions Sink Stabiliser", "emissions_sink_stabiliser", 2, "F", "", ""},
+		"MediumSmuggler01_Armour_Grade1":               {"Lightweight Alloy", "armour", 1, "", "", ""},
+		"MediumSmuggler01_Armour_Grade2":               {"Reinforced Alloy", "armour", 1, "", "", ""},
+		"MediumSmuggler01_Armour_Grade3":               {"Military Grade Composite", "armour", 1, "", "", ""},
+		"MediumSmuggler01_Armour_Mirrored":             {"Mirrored Surface Composite", "armour", 1, "", "", ""},
+		"MediumSmuggler01_Armour_Reactive":             {"Reactive Surface Composite", "armour", 1, "", "", ""},
+	} {
+		for _, form := range []string{code, strings.ToLower(code), "$" + strings.ToLower(code) + "_name;"} {
+			m, ok := ModuleByCode(form)
+			if !ok {
+				t.Errorf("ModuleByCode(%q) is not found", form)
+				continue
+			}
+			if m.Name != w.name || m.Group != w.group {
+				t.Errorf("ModuleByCode(%q) = %q in %q, want %q in %q", form, m.Name, m.Group, w.name, w.group)
+			}
+			class := -1
+			if m.HasClass {
+				class = m.Class
+			}
+			if class != w.class || m.Rating != w.rating || m.Mount != w.mount || m.Size != w.size {
+				t.Errorf("ModuleByCode(%q): class %d rating %q mount %q size %q, want %d %q %q %q",
+					form, class, m.Rating, m.Mount, m.Size, w.class, w.rating, w.mount, w.size)
+			}
+		}
+	}
+
+	t.Run("kinds_by_their_names", func(t *testing.T) {
+		for name, g := range map[string]ModuleGroup{
+			"Scanner Scrambler":              "scanner_scrambler",
+			"manifest scan neutralisers":     "manifest_scan_neutraliser",
+			"FSD Destabiliser Mine Launcher": "fsd_destabiliser_mine_launcher",
+			"emissions sink stabiliser":      "emissions_sink_stabiliser",
+		} {
+			if got, ok := ModuleGroupNamed(name); !ok || got != g {
+				t.Errorf("ModuleGroupNamed(%q) = %q, %v; want %q", name, got, ok, g)
+			}
+			if groups, _ := FindModuleGroups(name); !slices.Equal(groups, []ModuleGroup{g}) {
+				t.Errorf("FindModuleGroups(%q) = %v, want %q alone", name, groups, g)
+			}
+			if found, ok, _ := FindModule(name); !ok || found != g.Name() {
+				t.Errorf("FindModule(%q) = %q, %v; want %q", name, found, ok, g.Name())
+			}
+		}
+		for name, want := range map[string][]ModuleGroup{
+			"FSD":           {"frame_shift_drive"},
+			"fsd booster":   {"guardian_fsd_booster"},
+			"mine launcher": {"mine_launcher"},
+		} {
+			if groups, _ := FindModuleGroups(name); !slices.Equal(groups, want) {
+				t.Errorf("FindModuleGroups(%q) = %v, want %v", name, groups, want)
+			}
+		}
+	})
+
+	t.Run("names_written_by_hand", func(t *testing.T) {
+		got := theManifest.get().Tables["modules"].HandWrittenRows
+		if want := []string{"hpt_fsddestabiliserminelauncher", "int_silentrunning_mkii"}; !slices.Equal(got, want) {
+			t.Errorf("the module table's hand-written rows are %q, want %q", got, want)
+		}
+	})
+}

@@ -53,6 +53,7 @@ hpt_dumbfiremissilerack_lasso	Rocket Propelled FSD Disruptor	missile_rack
 hpt_electroniccountermeasure	Electronic Countermeasure	electronic_countermeasure	
 hpt_flakmortar	Remote Release Flak Launcher	remote_release_flak_launcher	
 hpt_flechettelauncher	Flechette Launcher	flechette_launcher	
+hpt_fsddestabiliserminelauncher	FSD Destabiliser Mine Launcher	fsd_destabiliser_mine_launcher	
 hpt_guardian_gausscannon	Guardian Gauss Cannon	guardian_gauss_cannon	
 hpt_guardian_plasmalauncher	Guardian Plasma Charger	guardian_plasma_charger	
 hpt_guardian_shardcannon	Shard Cannon	guardian_shard_cannon	
@@ -61,6 +62,7 @@ hpt_guardianplasma_gdn_fighter	Guardian Plasma Charger	guardian_plasma_charger
 hpt_guardianshard_gdn_fighter	Shard Cannon	guardian_shard_cannon	
 hpt_heatsinklauncher	Heat Sink Launcher	heat_sink_launcher	
 hpt_human_extraction	Extraction Missile	extraction_missile	
+hpt_manifestscanneutraliser	Manifest Scan Neutraliser	manifest_scan_neutraliser	
 hpt_minelauncher	Mine Launcher	mine_launcher	
 hpt_minelauncher_impulse	Shock Mine Launcher	mine_launcher	
 hpt_mining_abrblstr	Abrasion Blaster	abrasion_blaster	
@@ -95,6 +97,7 @@ hpt_pulselaserburst	Burst Laser	burst_laser
 hpt_pulselaserburst_scatter	Cytoscrambler	burst_laser	
 hpt_railgun	Rail Gun	rail_gun	
 hpt_railgun_burst	Imperial Hammer	rail_gun	
+hpt_scanjammer	Scanner Scrambler	scanner_scrambler	
 hpt_shieldbooster	Shield Booster	shield_booster	
 hpt_shipdatalinkscanner	Data Link Scanner	data_link_scanner	
 hpt_slugshot	Fragment Cannon	fragment_cannon	
@@ -170,6 +173,7 @@ int_shieldgenerator_fast	Bi-Weave Shield Generator	shield_generator
 int_shieldgenerator_fighter	Shield Generator	shield_generator	1=I
 int_shieldgenerator_size0	Shield Generator	shield_generator	3=I
 int_shieldgenerator_strong	Prismatic Shield Generator	shield_generator	
+int_silentrunning_mkii	Emissions Sink Stabiliser	emissions_sink_stabiliser	3=F
 int_stellarbodydiscoveryscanner_advanced	Advanced Discovery Scanner	discovery_scanner	
 int_stellarbodydiscoveryscanner_intermediate	Intermediate Discovery Scanner	discovery_scanner	
 int_stellarbodydiscoveryscanner_standard	Basic Discovery Scanner	discovery_scanner	

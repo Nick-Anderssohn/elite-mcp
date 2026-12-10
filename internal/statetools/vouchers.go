@@ -15,21 +15,31 @@ const unclaimedVouchersName = "unclaimed_vouchers"
 // unclaimedVouchersDescription is what the model reads to decide when and how
 // to call the tool. Its first two sentences say that the figures are an
 // estimate, and of what. It then says why the true figure can differ, that a
-// death clears the vouchers, that a broker's cut is not taken off, that
-// vouchers of other kinds are not counted, the limit of rows, and ends with
-// one example call.
+// death clears the vouchers, what brokersShareSentence says of a broker's
+// share, that vouchers of other kinds are not counted, the limit of rows, and
+// ends with one example call.
 var unclaimedVouchersDescription = "Estimates how much the player holds in unclaimed bounties and combat bonds in Elite Dangerous, by faction; every figure is an estimate, not the game's own count. " +
 	"The figures are the awards the journal recorded since counts_from, less what the journal shows as redeemed, by faction. " +
 	"The game awards some vouchers without writing a line, and redeems some without naming a faction, so the true figure can be higher or lower; " +
 	"redemptions_naming_no_faction counts the parts of redemptions that named none, which may still be counted here. " +
 	"A death clears every voucher, so the estimate counts from the last death; with no death in the journal files read, from the oldest of them. " +
 	"counts_from_reason says which: last_death, oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest of the last " + strconv.Itoa(lookBackDays) + " days, older files not being read. " +
-	"A broker's cut is not taken off: a redemption through a broker pays less than the estimate. " +
+	brokersShareSentence +
 	"Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data vouchers, are not counted. " +
 	"It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. " +
 	"At most " + strconv.Itoa(commander.MaxVoucherRows) + " factions of each kind are listed, the largest first; rows_left_out and left_out_cr say what is left out, and the sums count it. " +
 	envelopeSentences + "\n" +
 	`Example: {}`
+
+// brokersShareSentence is what unclaimed_vouchers says of a broker's share of
+// a redemption. commander takes off the amount before the share, which is a
+// rule of the server; that the game's update 4.5.0.0 removed Interstellar
+// Factors, a broker, is a fact of the game, from Frontier's update notes. It
+// says what a redemption line gives, not what the player can do now, and
+// does not say that Interstellar Factors was the only broker.
+const brokersShareSentence = "Where a redemption line gives a broker's share, the estimate takes off the amount before the share, " +
+	"so that redemption paid out less than the estimate fell by; the game's update 4.5.0.0 removed Interstellar Factors, which was such a broker, " +
+	"and the server does not know whether a redemption of a later build gives a share. "
 
 // unclaimedVouchersInput is the tool's arguments: none.
 type unclaimedVouchersInput struct{}

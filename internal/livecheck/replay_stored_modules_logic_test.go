@@ -110,9 +110,11 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 			want:  with(one, func(c *storedModulesCount) { c.WrongProgress = 1 }),
 		},
 		{
-			name:  "wrong_hot",
+			// A list of a build before 4.5.0.0 that calls a module hot: the
+			// server no longer reads Hot, so it is not compared.
+			name:  "hot_is_not_compared",
 			lines: withRemote(func(m *journaltest.ListedModule) { m.Hot = true }),
-			want:  with(one, func(c *storedModulesCount) { c.WrongHot = 1 }),
+			want:  with(one, func(c *storedModulesCount) { c.Matched = 1 }),
 		},
 		{
 			name:  "module_held_and_not_listed",
@@ -145,18 +147,20 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 		{
 			// A shield generator bought: its engineering is not known, so
 			// the stored one's is not either, and the list's is not compared.
-			// Its code, place and heat still are.
+			// Its code and place still are: the list puts it at another
+			// market.
 			name: "engineering_not_known_is_not_compared",
 			lines: append(append(append([]string{}, start...), first),
 				journaltest.ModuleBuy{At: sec(4), SellItem: journaltest.DefaultModuleItem}.Line(),
 				journaltest.ModuleStore{At: sec(5), Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Reinforced", Level: 3, Quality: 0.5}}.Line(),
 				journaltest.StoredModules{At: sec(10), Items: []journaltest.ListedModule{
 					drive(), remote(),
-					{Name: journaltest.DefaultModuleItem, StorageSlot: 3, Hot: true,
+					{Name: journaltest.DefaultModuleItem, StorageSlot: 3,
+						StarSystem: "Barnard's Star", MarketID: journaltest.DefaultMarketID + 97,
 						Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Thermic", Level: 1, Quality: 0.1}},
 				}}.Line(),
 			),
-			want: with(one, func(c *storedModulesCount) { c.WrongHot = 1 }),
+			want: with(one, func(c *storedModulesCount) { c.WrongPlace = 1 }),
 		},
 		{
 			// A module the first list names as in transit, with no fetch held:
@@ -215,6 +219,10 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 		c := storedModulesCount{Cases: 62, Matched: 62, SetAside: 1, ModulesCompared: 1240}
 		if got, want := c.String(), "replay stored modules: cases=62 matched=62 set_aside=1 modules_compared=1240"; got != want {
 			t.Errorf("String() = %q, want %q", got, want)
+		}
+		c = storedModulesCount{WrongCode: 1, WrongPlace: 2, WrongBlueprint: 3, WrongGrade: 4, WrongProgress: 5, HeldAndNotListed: 6, ListedAndNotHeld: 7}
+		if got, want := c.mismatches(), "code=1 place=2 blueprint=3 grade=4 progress=5 held_and_not_listed=6 listed_and_not_held=7"; got != want {
+			t.Errorf("mismatches() = %q, want %q", got, want)
 		}
 	})
 }

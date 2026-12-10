@@ -20,9 +20,10 @@ import (
 // What it compares is fixed by docs/plan-milestone-2.md, section 11, and the
 // fleet cycle's plan, and may not change to get a pass. The two lists are
 // compared as wholes, whatever their order: each module's code; where it is,
-// as a market id, or that it is in transit; its blueprint, grade and
-// progress; and whether it is hot. The storage slot, which a module stored
-// since the last list does not have, and the transfer cost and time, which
+// as a market id, or that it is in transit; and its blueprint, grade and
+// progress. Whether a module is hot is not compared: the game's update
+// 4.5.0.0 writes it nowhere, and the server no longer reads it. The storage
+// slot, which a module stored since the last list does not have, and the transfer cost and time, which
 // depend on where the list was written, are not compared. Nothing else is
 // left out: the engineering of a module held as not known; and the place of
 // a module held as in transit with no arrival, because its fetch was not
@@ -51,7 +52,6 @@ type storedModulesCount struct {
 	WrongBlueprint   int
 	WrongGrade       int
 	WrongProgress    int
-	WrongHot         int
 	HeldAndNotListed int
 	ListedAndNotHeld int
 }
@@ -64,8 +64,8 @@ func (c storedModulesCount) String() string {
 
 // mismatches names what disagreed, with counts only.
 func (c storedModulesCount) mismatches() string {
-	return fmt.Sprintf("code=%d place=%d blueprint=%d grade=%d progress=%d hot=%d held_and_not_listed=%d listed_and_not_held=%d",
-		c.WrongCode, c.WrongPlace, c.WrongBlueprint, c.WrongGrade, c.WrongProgress, c.WrongHot, c.HeldAndNotListed, c.ListedAndNotHeld)
+	return fmt.Sprintf("code=%d place=%d blueprint=%d grade=%d progress=%d held_and_not_listed=%d listed_and_not_held=%d",
+		c.WrongCode, c.WrongPlace, c.WrongBlueprint, c.WrongGrade, c.WrongProgress, c.HeldAndNotListed, c.ListedAndNotHeld)
 }
 
 // replayStoredModulesFolder reads the journal folder dir whole and replays
@@ -123,13 +123,12 @@ type moduleFacts struct {
 	blueprint  string // in normal form; "" for none
 	grade      commander.Opt[int]
 	progress   commander.Opt[float64]
-	hot        bool
 }
 
 // heldFacts are the facts of a module held, at the list's time.
 func heldFacts(m commander.StoredModule) moduleFacts {
 	f := moduleFacts{
-		code: m.Code, slot: m.StorageSlot, hot: m.Hot,
+		code: m.Code, slot: m.StorageSlot,
 		placeKnown: !m.Place.InTransit || m.Place.ArrivesAt.Given,
 		inTransit:  m.Place.InTransit,
 		engKnown:   m.Engineering.Known == commander.KnownYes,
@@ -149,7 +148,7 @@ func heldFacts(m commander.StoredModule) moduleFacts {
 // listedFacts are the facts of a module as the game's list gives it.
 func listedFacts(m commander.ListedModule) moduleFacts {
 	f := moduleFacts{
-		code: gamedata.Normalize(m.Name), slot: m.StorageSlot, hot: m.Hot.Value,
+		code: gamedata.Normalize(m.Name), slot: m.StorageSlot,
 		placeKnown: true, inTransit: m.InTransit.Value, engKnown: true,
 		blueprint: gamedata.Normalize(m.Engineering.Blueprint.Value),
 	}
@@ -164,7 +163,7 @@ func listedFacts(m commander.ListedModule) moduleFacts {
 
 // moduleDiff is what disagrees between a module held and one listed.
 type moduleDiff struct {
-	code, place, blueprint, grade, progress, hot bool
+	code, place, blueprint, grade, progress bool
 }
 
 // none says whether nothing disagrees.
@@ -186,7 +185,6 @@ func diffModules(h, g moduleFacts) moduleDiff {
 		d.grade = h.grade != g.grade
 		d.progress = !sameOptNumber(h.progress, g.progress)
 	}
-	d.hot = h.hot != g.hot
 	return d
 }
 
@@ -272,7 +270,7 @@ func (c *storedModulesCount) count(d moduleDiff) {
 		n       *int
 	}{
 		{d.code, &c.WrongCode}, {d.place, &c.WrongPlace}, {d.blueprint, &c.WrongBlueprint},
-		{d.grade, &c.WrongGrade}, {d.progress, &c.WrongProgress}, {d.hot, &c.WrongHot},
+		{d.grade, &c.WrongGrade}, {d.progress, &c.WrongProgress},
 	} {
 		if x.differs {
 			*x.n++

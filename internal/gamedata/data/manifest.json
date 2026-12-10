@@ -84,12 +84,12 @@
         "stem": {
           "source": "eddi",
           "path": "DataDefinitions/ModuleDefinitions.cs",
-          "note": "Each module's code, reduced to its stem by the rules in modules.go; the 1,268 codes there give these rows. Where two kinds share a stem, the key keeps the part that tells them apart."
+          "note": "Each module's code, reduced to its stem by the rules in modules.go; the 1,268 codes there give these rows. Where two kinds share a stem, the key keeps the part that tells them apart. The four rows of the game's update 4.5.0.0, hpt_scanjammer, hpt_manifestscanneutraliser, hpt_fsddestabiliserminelauncher and int_silentrunning_mkii, were read at a later commit of EDDI's develop branch, ddadd25254e907908a722b876c3b17dcdca647b9 of 2026-12-06, from its six new codes; the count of codes given here is the pinned commit's, without them."
         },
         "name": {
           "source": "eddi",
           "path": "DataDefinitions/Properties/Modules.resx",
-          "note": "The English name of each kind of module, keyed by the kind ModuleDefinitions.cs gives the code."
+          "note": "The English name of each kind of module, keyed by the kind ModuleDefinitions.cs gives the code. The four rows of the game's update 4.5.0.0, hpt_scanjammer, hpt_manifestscanneutraliser, hpt_fsddestabiliserminelauncher and int_silentrunning_mkii, were read at a later commit of EDDI's develop branch, ddadd25254e907908a722b876c3b17dcdca647b9 of 2026-12-06; the pinned commit has no name for them. Two of their names are written by hand and listed in hand_written_rows: EDDI spells them FSD Destabilizer Mine Launcher and Emissions Sink Stabilizer, and they are written as Frontier's notes for update 4.5.0.0 spell them, FSD Destabiliser Mine Launcher and Emissions Sink Stabiliser."
         },
         "group": {
           "written_by_hand": true,
@@ -99,10 +99,13 @@
         "letters": {
           "source": "eddi",
           "path": "DataDefinitions/ModuleDefinitions.cs",
-          "note": "A row's rating letter for a class number where the standard rule (1 to 5 give E to A) is wrong for it: 48 of the 750 internal codes with a class number on 2026-12-05."
+          "note": "A row's rating letter for a class number where the standard rule (1 to 5 give E to A) is wrong for it: 48 of the 750 internal codes with a class number on 2026-12-05. The four rows of the game's update 4.5.0.0, hpt_scanjammer, hpt_manifestscanneutraliser, hpt_fsddestabiliserminelauncher and int_silentrunning_mkii, were read at a later commit of EDDI's develop branch, ddadd25254e907908a722b876c3b17dcdca647b9 of 2026-12-06: EDDI gives the class 3 of int_silentrunning_mkii the letter F. The counts given here are the pinned commit's, without those rows."
         }
       },
-      "hand_written_rows": [],
+      "hand_written_rows": [
+        "hpt_fsddestabiliserminelauncher",
+        "int_silentrunning_mkii"
+      ],
       "unsure_rows": [],
       "accepted_differences": [
         {

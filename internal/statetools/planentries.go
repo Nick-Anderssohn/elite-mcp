@@ -106,7 +106,8 @@ const (
 // planEntryError is an error about one typed entry: which entry, which
 // property, and what is wrong, as Err. Err is one of the errors of this file,
 // a *noSuchModuleError or *notFittedError of findFitted, a
-// *severalKindsError of oneKind, or a *removedKindError.
+// *severalKindsError of oneKind, a *removedKindError, or an
+// *unknownEngineeringError.
 type planEntryError struct {
 	// Entry is the entry's place in the plan, from 0.
 	Entry int
@@ -211,7 +212,9 @@ func (e *onFootEngineerError) Error() string {
 //     takes it. A kind of module is found with oneKind, and the entry then
 //     starts from nothing; a word that names several kinds is a
 //     *severalKindsError. A kind the game has removed, found either way, is
-//     a *removedKindError: it cannot be engineered.
+//     a *removedKindError: it cannot be engineered. A kind whose engineering
+//     is not known, found either way, is an *unknownEngineeringError: the
+//     tables hold no blueprint for it to look up.
 //   - The blueprint and the effect are looked up within that group, with
 //     gamedata.FindBlueprint and gamedata.FindEffect.
 //   - The engineer is looked up by name with gamedata.FindEngineer. One who
@@ -259,7 +262,11 @@ func resolvePlanEntry(in planEntryInput, loadout commander.Loadout) (engineering
 		}
 		e.Group = g
 	}
-	if err := removedKindOf(e.Group); err != nil {
+	err := removedKindOf(e.Group)
+	if err == nil {
+		err = unknownEngineeringOf(e.Group)
+	}
+	if err != nil {
 		field := fieldModuleKind
 		if fittedGiven {
 			field = fieldFittedModule

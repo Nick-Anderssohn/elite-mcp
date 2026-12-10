@@ -397,7 +397,6 @@ func TestDecodeTable(t *testing.T) {
 			Slot:            journaltest.DefaultModuleSlot,
 			StoredItem:      wrapped,
 			Engineering:     stored,
-			Hot:             yes,
 			ReplacementItem: str("$int_shieldgenerator_size2_class1_name;"),
 			ShipID:          ship,
 		}},
@@ -406,9 +405,9 @@ func TestDecodeTable(t *testing.T) {
 			MarketID: commander.Some(market),
 			ShipID:   ship,
 			Items: []commander.MassStoredModule{
-				{Slot: journaltest.DefaultFromSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon), Hot: no,
+				{Slot: journaltest.DefaultFromSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon),
 					Engineering: commander.StoredEngineering{Blueprint: str("Weapon_Overcharged"), Level: commander.Some(2), Quality: commander.Some(0.5)}},
-				{Slot: journaltest.DefaultToSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon), Hot: no},
+				{Slot: journaltest.DefaultToSlot, Name: journaltest.Wrapped(journaltest.DefaultWeapon)},
 			},
 		}},
 		{"ModuleRetrieve", "", journaltest.ModuleRetrieve{
@@ -421,7 +420,6 @@ func TestDecodeTable(t *testing.T) {
 			RetrievedItem: wrapped,
 			SwapOutItem:   str("$int_shieldgenerator_size2_class1_name;"),
 			Engineering:   stored,
-			Hot:           no,
 			ShipID:        ship,
 		}},
 		// The fleet lines: the two lists of what is stored, and the ship and
@@ -441,11 +439,11 @@ func TestDecodeTable(t *testing.T) {
 			System:      str(journaltest.DefaultSystem),
 			MarketID:    commander.Some(market),
 			Here: []commander.ListedShip{
-				{ShipID: 5, TypeCode: "asp", TypeName: str("Asp Explorer"), Value: commander.Some[int64](6000000), Hot: no},
-				{ShipID: 6, TypeCode: "cobramkiii", TypeName: str("Cobra Mk III"), Name: str("Made Up"), Value: commander.Some[int64](300000), Hot: yes},
+				{ShipID: 5, TypeCode: "asp", TypeName: str("Asp Explorer"), Value: commander.Some[int64](6000000)},
+				{ShipID: 6, TypeCode: "cobramkiii", TypeName: str("Cobra Mk III"), Name: str("Made Up"), Value: commander.Some[int64](300000)},
 			},
 			Remote: []commander.ListedShip{
-				{ShipID: 7, TypeCode: "type6", TypeName: str("Type-6 Transporter"), Value: commander.Some[int64](1000000), Hot: no,
+				{ShipID: 7, TypeCode: "type6", TypeName: str("Type-6 Transporter"), Value: commander.Some[int64](1000000),
 					System: str(remoteSystem), MarketID: commander.Some(commander.MarketID(remoteMarket)),
 					TransferPrice: commander.Some[int64](12345), TransferTime: commander.Some[int64](600)},
 			},
@@ -461,7 +459,7 @@ func TestDecodeTable(t *testing.T) {
 			MarketID:    commander.Some(market),
 			Here:        []commander.ListedShip{},
 			Remote: []commander.ListedShip{
-				{ShipID: 4, TypeCode: "eagle", Value: commander.Some[int64](40000), Hot: no, InTransit: yes},
+				{ShipID: 4, TypeCode: "eagle", Value: commander.Some[int64](40000), InTransit: yes},
 			},
 		}},
 		{"StoredModules", "", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
@@ -476,10 +474,10 @@ func TestDecodeTable(t *testing.T) {
 			Items: []commander.ListedModule{
 				{Name: journaltest.Wrapped("int_hyperdrive_size5_class5"), StorageSlot: commander.Some(1),
 					System: str(journaltest.DefaultSystem), MarketID: commander.Some(market),
-					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0), Hot: no},
+					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0)},
 				{Name: journaltest.Wrapped("int_fuelscoop_size3_class5"), StorageSlot: commander.Some(2),
 					System: str("Barnard's Star"), MarketID: commander.Some(commander.MarketID(3000000003)),
-					TransferCost: commander.Some[int64](2500), TransferTime: commander.Some[int64](900), Hot: yes},
+					TransferCost: commander.Some[int64](2500), TransferTime: commander.Some[int64](900)},
 			},
 		}},
 		{"StoredModules_in_transit", "StoredModules", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
@@ -490,7 +488,7 @@ func TestDecodeTable(t *testing.T) {
 			System:      str(journaltest.DefaultSystem),
 			MarketID:    commander.Some(market),
 			Items: []commander.ListedModule{
-				{Name: journaltest.Wrapped(journaltest.DefaultWeapon), StorageSlot: commander.Some(3), Hot: no, InTransit: yes},
+				{Name: journaltest.Wrapped(journaltest.DefaultWeapon), StorageSlot: commander.Some(3), InTransit: yes},
 			},
 		}},
 		{"StoredModules_engineered", "StoredModules", journaltest.StoredModules{At: at, Items: []journaltest.ListedModule{
@@ -504,7 +502,7 @@ func TestDecodeTable(t *testing.T) {
 			Items: []commander.ListedModule{
 				{Name: journaltest.Wrapped("int_hyperdrive_size5_class5"), StorageSlot: commander.Some(1),
 					System: str(journaltest.DefaultSystem), MarketID: commander.Some(market),
-					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0), Hot: no,
+					TransferCost: commander.Some[int64](0), TransferTime: commander.Some[int64](0),
 					Engineering: commander.StoredEngineering{Blueprint: str("FSD_LongRange"), Level: commander.Some(5), Quality: commander.Some(0.75)}},
 			},
 		}},
@@ -1075,7 +1073,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			t.Errorf("a purchase into an empty slot = %+v, want no module sold or stored", buy)
 		}
 		store := decodeOne(t, journaltest.ModuleStore{}.Line()).(commander.ModuleStored)
-		if store.Engineering != (commander.StoredEngineering{}) || store.ReplacementItem.Given || store.Hot != commander.Some(false) {
+		if store.Engineering != (commander.StoredEngineering{}) || store.ReplacementItem.Given {
 			t.Errorf("a store of a plain module with no replacement = %+v", store)
 		}
 		retrieve := decodeOne(t, journaltest.ModuleRetrieve{}.Line()).(commander.ModuleRetrieved)
@@ -1089,7 +1087,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 		mass := decodeOne(t, journaltest.MassModuleStore{Items: []journaltest.StoredModule{
 			{Slot: "Slot01_Size2", Name: "int_cargorack_size2_class1", Omit: []string{"Hot"}},
 		}}.Line()).(commander.ModulesStored)
-		if it := mass.Items[0]; it.Hot.Given || it.Engineering != (commander.StoredEngineering{}) {
+		if it := mass.Items[0]; it.Engineering != (commander.StoredEngineering{}) {
 			t.Errorf("a mass store item with only its slot and code = %+v", it)
 		}
 	})

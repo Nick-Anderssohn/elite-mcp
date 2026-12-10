@@ -189,7 +189,7 @@ func TestUnclaimedVouchersDescriptionSaysItIsAnEstimate(t *testing.T) {
 	})
 	for name, wants := range map[string][]string{
 		"awards_without_a_line": {"awards some vouchers without writing a line", "redeems some without naming a faction", "higher or lower", "a death clears every voucher"},
-		"broker_cut":            {"a broker's cut is not taken off"},
+		"broker_cut":            {"where a redemption line gives a broker's share", "takes off the amount before the share"},
 		"other_kinds":           {"vouchers of other kinds", "are not counted"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -270,8 +270,40 @@ func unclaimedVouchersDescriptionRules(t *testing.T) {
 		"by faction", "an estimate", // what it answers
 		"journal files on this pc", "changes nothing", "calls no outside service", // what it reads
 		"higher or lower", "a death clears every voucher", "counts_from_reason", // why it is an estimate
-		"a broker's cut is not taken off", "vouchers of other kinds",
+		"where a redemption line gives a broker's share", "vouchers of other kinds",
 		fmt.Sprintf("at most %d factions of each kind", commander.MaxVoucherRows), // the limit, from commander
 		"as_of is the time of the newest journal line",
 	)
+}
+
+// TestVoucherTextOnABrokersShare checks what the description of
+// unclaimed_vouchers says of a broker's share: that where a redemption line
+// gives one, the estimate takes off the amount before it, so the redemption
+// paid out less than the estimate fell by; that the game's update 4.5.0.0
+// removed Interstellar Factors, which was such a broker; and that the server
+// does not know whether a later build's redemption gives a share. It no
+// longer speaks of a redemption through a broker as a thing the player can do
+// now, and does not say Interstellar Factors was the only broker.
+func TestVoucherTextOnABrokersShare(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{vouchers: uv1View()})
+	d := listedTool(t, cs, unclaimedVouchers).Description
+	for _, want := range []string{
+		"Where a redemption line gives a broker's share, the estimate takes off the amount before the share",
+		"so that redemption paid out less than the estimate fell by",
+		"the game's update 4.5.0.0 removed Interstellar Factors, which was such a broker",
+		"the server does not know whether a redemption of a later build gives a share",
+	} {
+		if !strings.Contains(d, want) {
+			t.Errorf("the description does not say %q: %s", want, d)
+		}
+	}
+	lower := strings.ToLower(d)
+	for _, not := range []string{
+		"a redemption through a broker pays less", "a broker's cut is not taken off",
+		"only broker", "the one broker", "no other broker",
+	} {
+		if strings.Contains(lower, not) {
+			t.Errorf("the description says %q: %s", not, d)
+		}
+	}
 }

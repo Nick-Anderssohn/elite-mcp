@@ -3,6 +3,7 @@ package statetools
 import (
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ import (
 func TestLegalStateTextsNameEveryWord(t *testing.T) {
 	for _, w := range []string{
 		"legal_state is the game's own word", "passed on unchanged",
-		"the game's documentation lists", "does not say what they mean", "the server explains none of them",
+		"the server knows the words", "neither says what they mean", "the server explains none of them",
 		"the game writes one word at a time", "a passing one such as speeding takes the place of the word before it",
 		"what has been seen, not a rule",
 		"written allied while the player was in systems their own powerplay power controls",
@@ -86,6 +87,53 @@ func requireEveryWord(t *testing.T, what, text string) {
 	for _, w := range commander.AllLegalStateWords() {
 		if !regexp.MustCompile(`\b` + regexp.QuoteMeta(w) + `\b`).MatchString(text) {
 			t.Errorf("%s does not name %s", what, w)
+		}
+	}
+}
+
+// TestLegalStateTextsSayWhoseList checks that every text that names the legal
+// state words says whose list each part is: the value about the legal state
+// and the schema text of legal_state in both tools name the nine words in the
+// order of commander's list and say that Frontier's journal manual lists the
+// first seven and that Allied and Thargoid, the last two, are in the
+// community's documentation of the journal. No text of either tool, nor the
+// warning about a word not listed, says that the game's documentation lists
+// the nine; the warning says the word is not on the server's list.
+func TestLegalStateTextsSayWhoseList(t *testing.T) {
+	words := commander.AllLegalStateWords()
+	if len(words) != 9 || !slices.Equal(words[7:], []string{"Allied", "Thargoid"}) {
+		t.Fatalf("commander's list is %q; the texts say its first seven are the manual's and its last two Allied and Thargoid", words)
+	}
+	named := strings.Join(words[:8], ", ") + " and " + words[8]
+	const (
+		manual    = "Frontier's journal manual lists the first seven"
+		community = "Allied and Thargoid are in the community's documentation of the journal"
+	)
+	texts := map[string]string{
+		"the value about the legal state":           legalStateSentences,
+		"commander_status' schema text":             legalStateTag(t, commanderStatusOutput{}),
+		"ship_cargo's schema text":                  legalStateTag(t, shipCargoOutput{}),
+		"the description of " + commanderStatusName: commanderStatusDescription,
+		"the description of " + shipCargoName:       shipCargoDescription,
+	}
+	for what, text := range texts {
+		for _, want := range []string{named, manual, community} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s does not say %q: %s", what, want, text)
+			}
+		}
+	}
+
+	warning := warningText(commander.Warning{Kind: commander.WarnLegalStateNotListed})
+	if !strings.Contains(warning, "not on the server's list") {
+		t.Errorf("the warning about a word not listed does not say it is not on the server's list: %q", warning)
+	}
+	texts["the warning about a word not listed"] = warning
+	for what, text := range texts {
+		for _, not := range []string{"the game's documentation", "documentation lists"} {
+			if strings.Contains(strings.ToLower(text), not) {
+				t.Errorf("%s says %q: %s", what, not, text)
+			}
 		}
 	}
 }

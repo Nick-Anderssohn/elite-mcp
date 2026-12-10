@@ -51,12 +51,32 @@ func TestReplayLoadoutLogic(t *testing.T) {
 		journaltest.Location{At: sec(1), Docked: true}.Line(),
 		journaltest.Missions{At: sec(1)}.Line(),
 	}
-	first := journaltest.Loadout{At: sec(2), Modules: modules(drive(journaltest.Engineering{
+	firstDrive := drive(journaltest.Engineering{
 		BlueprintID: journaltest.FSDLongRangeGrade4, Level: 4, Quality: 0.5,
 		ExperimentalEffect: "special_fsd_heavy", ExperimentalEffectLocalised: "Mass Manager",
 		Modifiers: values(1500.5),
-	}))}.Line()
+	})
+	first := journaltest.Loadout{At: sec(2), Modules: modules(firstDrive)}.Line()
 	roll := journaltest.EngineerCraft{At: sec(3), Engineering: rolled()}.Line()
+	// The rule for a removed kind: a Kill Warrant Scanner, of a kind the
+	// game's update 4.5.0.0 removed, and a cargo rack, of a kind it kept.
+	scanner := journaltest.Module{Slot: "TinyHardpoint1", Item: "hpt_crimescanner_size0_class3"}
+	rack := journaltest.Module{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1"}
+	// inBuild returns the lines of a folder whose one file has a header that
+	// gives the game version version, or no header when version is "": the
+	// start, a first loadout that also holds the scanner and the rack, the
+	// roll, and a second loadout of the modules given.
+	inBuild := func(version string, second []journaltest.Module) []string {
+		var lines []string
+		if version != "" {
+			lines = append(lines, journaltest.Fileheader{At: at, GameVersion: version}.Line())
+		}
+		lines = append(lines, start[1:]...)
+		return append(lines,
+			journaltest.Loadout{At: sec(2), Modules: modules(firstDrive, scanner, rack)}.Line(),
+			roll,
+			journaltest.Loadout{At: sec(10), Modules: second}.Line())
+	}
 	// folder returns the lines of a folder: the start, the first loadout,
 	// the roll, the lines given, and a second loadout of the modules given.
 	folder := func(second []journaltest.Module, between ...string) []string {
@@ -147,6 +167,48 @@ func TestReplayLoadoutLogic(t *testing.T) {
 				journaltest.Loadout{At: sec(6), Ship: journaltest.DefaultOtherShip, ShipID: journaltest.DefaultOtherShipID}.Line()),
 			want: replayCount{SetAside: 2},
 		},
+		{
+			// The game's update 4.5.0.0 took the scanner without a line: a
+			// loadout of that build leaves its slot empty. The slot is set
+			// aside and counted in removed_kind alone.
+			name:  "removed_kind_is_set_aside",
+			lines: inBuild("4.5.0.0", modules(drive(rolled()), rack)),
+			want:  replayCount{Cases: 1, Matched: 1, SetAside: 1, SlotsCompared: 3, RemovedKind: 1},
+		},
+		{
+			// A hotfix of the removing update is at least it.
+			name:  "removed_kind_in_a_later_build_is_set_aside",
+			lines: inBuild("4.5.0.1", modules(drive(rolled()), rack)),
+			want:  replayCount{Cases: 1, Matched: 1, SetAside: 1, SlotsCompared: 3, RemovedKind: 1},
+		},
+		{
+			// A build before the update had the scanner: its loadout leaving
+			// the slot empty is a mismatch.
+			name:  "removed_kind_in_an_older_build_fails",
+			lines: inBuild("4.4.2.1", modules(drive(rolled()), rack)),
+			want:  replayCount{Cases: 1, SetAside: 1, SlotsCompared: 4, FilledInOneOnly: 1},
+		},
+		{
+			// A file whose header is not known sets nothing aside.
+			name:  "header_not_known_fails",
+			lines: inBuild("", modules(drive(rolled()), rack)),
+			want:  replayCount{Cases: 1, SetAside: 1, SlotsCompared: 4, FilledInOneOnly: 1},
+		},
+		{
+			// In the removing build, the rack's slot emptied is still a
+			// mismatch: only the scanner's slot is set aside.
+			name:  "another_kind_emptied_fails",
+			lines: inBuild("4.5.0.0", modules(drive(rolled()))),
+			want:  replayCount{Cases: 1, SetAside: 1, SlotsCompared: 3, FilledInOneOnly: 1, RemovedKind: 1},
+		},
+		{
+			// In the removing build, the game filling the scanner's slot
+			// with another module is a mismatch: the slot is not empty.
+			name: "removed_kind_slot_filled_with_another_fails",
+			lines: inBuild("4.5.0.0", modules(drive(rolled()), rack,
+				journaltest.Module{Slot: scanner.Slot, Item: "hpt_heatsinklauncher_turret_tiny"})),
+			want: replayCount{Cases: 1, SetAside: 1, SlotsCompared: 4, WrongCode: 1},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -175,6 +237,17 @@ func TestReplayLoadoutLogic(t *testing.T) {
 		}
 		if got != (replayCount{}) {
 			t.Errorf("replayLoadoutFolder = %+v, want nothing counted", got)
+		}
+	})
+
+	t.Run("count_line", func(t *testing.T) {
+		c := replayCount{Cases: 40, Matched: 39, SetAside: 2, SlotsCompared: 800, RemovedKind: 3}
+		if got, want := c.String(), "replay loadout: cases=40 matched=39 set_aside=2 slots_compared=800 removed_kind=3"; got != want {
+			t.Errorf("String() = %q, want %q", got, want)
+		}
+		c = replayCount{WrongCode: 1, WrongBlueprint: 2, WrongGrade: 3, WrongProgress: 4, WrongEffect: 5, WrongModifiedValue: 6, FilledInOneOnly: 7, RemovedKind: 8}
+		if got, want := c.mismatches(), "code=1 blueprint=2 grade=3 progress=4 effect=5 modified_value=6 slot_filled_in_one_only=7"; got != want {
+			t.Errorf("mismatches() = %q, want %q", got, want)
 		}
 	})
 }

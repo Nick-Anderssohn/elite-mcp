@@ -17,7 +17,6 @@
   "page": 0,
   "ships": [
     {
-      "hot": false,
       "id": 4,
       "in_transit": false,
       "station": "Hutton Orbital",

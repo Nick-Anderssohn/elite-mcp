@@ -20,9 +20,10 @@ import (
 // What it compares is fixed by docs/plan-milestone-2.md, section 11, and the
 // fleet cycle's plan, and may not change to get a pass. The two lists are
 // compared as wholes, whatever their order: each module's code; where it is,
-// as a market id, or that it is in transit; its blueprint, grade and
-// progress; and whether it is hot. The storage slot, which a module stored
-// since the last list does not have, and the transfer cost and time, which
+// as a market id, or that it is in transit; and its blueprint, grade and
+// progress. Whether a module is hot is not compared: the game's update
+// 4.5.0.0 writes it nowhere, and the server no longer reads it. The storage
+// slot, which a module stored since the last list does not have, and the transfer cost and time, which
 // depend on where the list was written, are not compared. Nothing else is
 // left out: the engineering of a module held as not known; and the place of
 // a module held as in transit with no arrival, because its fetch was not
@@ -36,6 +37,15 @@ import (
 // module held and one listed of the same storage slot; then of the same
 // code. A module left without a pair is held and not listed, or listed and
 // not held.
+//
+// One module held and left without a pair is set aside, by the rule for a
+// kind of module the game has removed (setAsideAsRemoved): one of a kind
+// gamedata.RemovedIn names, when the file that holds the list has a header
+// whose version is at least the update that removed the kind. The game takes
+// such a module without writing a line. It is counted in RemovedKind and
+// nowhere else. A module of any other kind held and not listed, and a removed
+// kind's module that a list of an older build or of a file whose header is
+// not known lacks, are mismatches as before.
 
 // storedModulesCount is what the stored-module replay found, in counts.
 type storedModulesCount struct {
@@ -51,21 +61,24 @@ type storedModulesCount struct {
 	WrongBlueprint   int
 	WrongGrade       int
 	WrongProgress    int
-	WrongHot         int
 	HeldAndNotListed int
 	ListedAndNotHeld int
+
+	// RemovedKind counts the modules held set aside by the rule for a
+	// removed kind, over every case. They are counted in no other figure.
+	RemovedKind int
 }
 
 // String is the one line the replay logs. It holds counts only.
 func (c storedModulesCount) String() string {
-	return fmt.Sprintf("replay stored modules: cases=%d matched=%d set_aside=%d modules_compared=%d",
-		c.Cases, c.Matched, c.SetAside, c.ModulesCompared)
+	return fmt.Sprintf("replay stored modules: cases=%d matched=%d set_aside=%d modules_compared=%d removed_kind=%d",
+		c.Cases, c.Matched, c.SetAside, c.ModulesCompared, c.RemovedKind)
 }
 
 // mismatches names what disagreed, with counts only.
 func (c storedModulesCount) mismatches() string {
-	return fmt.Sprintf("code=%d place=%d blueprint=%d grade=%d progress=%d hot=%d held_and_not_listed=%d listed_and_not_held=%d",
-		c.WrongCode, c.WrongPlace, c.WrongBlueprint, c.WrongGrade, c.WrongProgress, c.WrongHot, c.HeldAndNotListed, c.ListedAndNotHeld)
+	return fmt.Sprintf("code=%d place=%d blueprint=%d grade=%d progress=%d held_and_not_listed=%d listed_and_not_held=%d",
+		c.WrongCode, c.WrongPlace, c.WrongBlueprint, c.WrongGrade, c.WrongProgress, c.HeldAndNotListed, c.ListedAndNotHeld)
 }
 
 // replayStoredModulesFolder reads the journal folder dir whole and replays
@@ -106,7 +119,7 @@ func replayStoredModules(batches []commander.Batch) storedModulesCount {
 				c.SetAside++
 				continue
 			}
-			c.judge(held.Modules, list.Items)
+			c.judge(held.Modules, list.Items, b.Header)
 		}
 	}
 	return c
@@ -123,13 +136,12 @@ type moduleFacts struct {
 	blueprint  string // in normal form; "" for none
 	grade      commander.Opt[int]
 	progress   commander.Opt[float64]
-	hot        bool
 }
 
 // heldFacts are the facts of a module held, at the list's time.
 func heldFacts(m commander.StoredModule) moduleFacts {
 	f := moduleFacts{
-		code: m.Code, slot: m.StorageSlot, hot: m.Hot,
+		code: m.Code, slot: m.StorageSlot,
 		placeKnown: !m.Place.InTransit || m.Place.ArrivesAt.Given,
 		inTransit:  m.Place.InTransit,
 		engKnown:   m.Engineering.Known == commander.KnownYes,
@@ -149,7 +161,7 @@ func heldFacts(m commander.StoredModule) moduleFacts {
 // listedFacts are the facts of a module as the game's list gives it.
 func listedFacts(m commander.ListedModule) moduleFacts {
 	f := moduleFacts{
-		code: gamedata.Normalize(m.Name), slot: m.StorageSlot, hot: m.Hot.Value,
+		code: gamedata.Normalize(m.Name), slot: m.StorageSlot,
 		placeKnown: true, inTransit: m.InTransit.Value, engKnown: true,
 		blueprint: gamedata.Normalize(m.Engineering.Blueprint.Value),
 	}
@@ -164,7 +176,7 @@ func listedFacts(m commander.ListedModule) moduleFacts {
 
 // moduleDiff is what disagrees between a module held and one listed.
 type moduleDiff struct {
-	code, place, blueprint, grade, progress, hot bool
+	code, place, blueprint, grade, progress bool
 }
 
 // none says whether nothing disagrees.
@@ -186,12 +198,12 @@ func diffModules(h, g moduleFacts) moduleDiff {
 		d.grade = h.grade != g.grade
 		d.progress = !sameOptNumber(h.progress, g.progress)
 	}
-	d.hot = h.hot != g.hot
 	return d
 }
 
-// judge counts one case: the modules held against the game's list.
-func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed []commander.ListedModule) {
+// judge counts one case: the modules held against the game's list, which is
+// in a file of header header.
+func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed []commander.ListedModule, header commander.Header) {
 	held := make([]moduleFacts, len(heldModules))
 	for i, m := range heldModules {
 		held[i] = heldFacts(m)
@@ -234,11 +246,16 @@ func (c *storedModulesCount) judge(heldModules []commander.StoredModule, listed 
 	pairWhere(func(h, g moduleFacts) bool { return h.slot.Given && h.slot == g.slot })
 	pairWhere(func(h, g moduleFacts) bool { return h.code == g.code })
 	for i := range held {
-		if !heldPaired[i] {
-			c.ModulesCompared++
-			c.HeldAndNotListed++
-			matched = false
+		if heldPaired[i] {
+			continue
 		}
+		if setAsideAsRemoved(held[i].code, header) {
+			c.RemovedKind++
+			continue
+		}
+		c.ModulesCompared++
+		c.HeldAndNotListed++
+		matched = false
 	}
 	for j := range game {
 		if !gamePaired[j] {
@@ -272,7 +289,7 @@ func (c *storedModulesCount) count(d moduleDiff) {
 		n       *int
 	}{
 		{d.code, &c.WrongCode}, {d.place, &c.WrongPlace}, {d.blueprint, &c.WrongBlueprint},
-		{d.grade, &c.WrongGrade}, {d.progress, &c.WrongProgress}, {d.hot, &c.WrongHot},
+		{d.grade, &c.WrongGrade}, {d.progress, &c.WrongProgress},
 	} {
 		if x.differs {
 			*x.n++

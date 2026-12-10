@@ -41,13 +41,13 @@ func moduleList(minutes int, items ...ListedModule) StoredModulesListed {
 func listedAt(code string, slot int, system string, market MarketID) ListedModule {
 	return ListedModule{
 		Name: code, StorageSlot: Some(slot), System: Some(system), MarketID: Some(market),
-		TransferCost: Some(int64(1500)), TransferTime: Some(int64(600)), Hot: Some(false),
+		TransferCost: Some(int64(1500)), TransferTime: Some(int64(600)),
 	}
 }
 
 // listedInTransit returns a list entry of a module in transit.
 func listedInTransit(code string, slot int) ListedModule {
-	return ListedModule{Name: code, StorageSlot: Some(slot), InTransit: Some(true), Hot: Some(false)}
+	return ListedModule{Name: code, StorageSlot: Some(slot), InTransit: Some(true)}
 }
 
 // engineered returns a list entry with a blueprint, grade and progress.
@@ -126,8 +126,8 @@ func TestStoredModuleList(t *testing.T) {
 			t.Errorf("quoted to %+v, want %+v", m.QuotedTo, want)
 		}
 		got := only(t, m)
-		if got.StorageSlot != Some(7) || got.Place != atStation("Barnard's Star", Opt[string]{}, unnamedMarket) || got.Hot {
-			t.Errorf("module %+v, want slot 7 in Barnard's Star, not hot", got)
+		if got.StorageSlot != Some(7) || got.Place != atStation("Barnard's Star", Opt[string]{}, unnamedMarket) {
+			t.Errorf("module %+v, want slot 7 in Barnard's Star", got)
 		}
 		if !got.InTable || got.Module.Name != "Fuel Scoop" || got.Module.Class != 3 || got.Module.Rating != "A" {
 			t.Errorf("module %+v, want the table's 3A Fuel Scoop", got.Module)
@@ -201,10 +201,10 @@ func TestStoredModuleLines(t *testing.T) {
 	here := atStation("Sol", Some(lincoln), lincolnMarket)
 
 	t.Run("store", func(t *testing.T) {
-		m := changed(t, ModuleStored{Stamp: st(5), MarketID: Some(lincolnMarket), Slot: "Slot01_Size4", StoredItem: "$int_ShieldGenerator_Size4_Class5_name;", Hot: Some(true)})
+		m := changed(t, ModuleStored{Stamp: st(5), MarketID: Some(lincolnMarket), Slot: "Slot01_Size4", StoredItem: "$int_ShieldGenerator_Size4_Class5_name;"})
 		got := added(t, m)
-		if got.Code != shieldCode || got.Place != here || !got.Hot || got.TransferCost.Given || got.TransferTime.Given {
-			t.Errorf("module %+v, want the shield generator at Abraham Lincoln, hot, with no transfer quote", got)
+		if got.Code != shieldCode || got.Place != here || got.TransferCost.Given || got.TransferTime.Given {
+			t.Errorf("module %+v, want the shield generator at Abraham Lincoln, with no transfer quote", got)
 		}
 		if len(m.Modules) != 2 || m.ChangesSinceList != 1 {
 			t.Errorf("%d modules, %d changes; want 2 and 1", len(m.Modules), m.ChangesSinceList)
@@ -213,7 +213,7 @@ func TestStoredModuleLines(t *testing.T) {
 	t.Run("mass_store", func(t *testing.T) {
 		m := changed(t, ModulesStored{Stamp: st(5), MarketID: Some(lincolnMarket), Items: []MassStoredModule{
 			{Slot: "Slot01_Size4", Name: shieldCode},
-			{Slot: "MediumHardpoint1", Name: weaponCode, Hot: Some(true)},
+			{Slot: "MediumHardpoint1", Name: weaponCode},
 		}})
 		if got := codesOf(m.Modules); len(got) != 3 || m.ChangesSinceList != 1 {
 			t.Fatalf("stored %v with %d changes, want the listed one and two more after one line", got, m.ChangesSinceList)
@@ -221,9 +221,6 @@ func TestStoredModuleLines(t *testing.T) {
 		for _, s := range m.Modules {
 			if !s.StorageSlot.Given && s.Place != here {
 				t.Errorf("module %s at %+v, want Abraham Lincoln", s.Code, s.Place)
-			}
-			if !s.StorageSlot.Given && s.Code == weaponCode && !s.Hot {
-				t.Errorf("weapon %+v, want hot, as its item says", s)
 			}
 		}
 	})
@@ -246,7 +243,7 @@ func TestStoredModuleLines(t *testing.T) {
 	})
 	t.Run("purchase_into_storage", func(t *testing.T) {
 		got := added(t, changed(t, ModuleBoughtIntoStorage{Stamp: st(5), BuyItem: "$int_fuelscoop_size3_class5_name;", MarketID: Some(lincolnMarket)}))
-		if got.Code != scoopCode || got.Place != here || got.Hot || !reflect.DeepEqual(got.Engineering, noEngineeringStored) {
+		if got.Code != scoopCode || got.Place != here || !reflect.DeepEqual(got.Engineering, noEngineeringStored) {
 			t.Errorf("module %+v, want a fuel scoop at Abraham Lincoln with no engineering", got)
 		}
 	})

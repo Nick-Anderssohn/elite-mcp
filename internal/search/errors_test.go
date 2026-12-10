@@ -3,6 +3,7 @@ package search_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -48,6 +49,33 @@ func TestErrorsCarryData(t *testing.T) {
 				t.Errorf("errors.Is(%v, cause) = false", tc.err)
 			}
 		})
+	}
+}
+
+// TestValueMissingIsAContractError holds that a value missing from the
+// source's list is found by errors.As as the breach of contract it is, with
+// its source and detail, and as itself, with its fields.
+func TestValueMissingIsAContractError(t *testing.T) {
+	var err error = fmt.Errorf("searching: %w", &search.SourceValueMissingError{
+		SourceContractError: search.SourceContractError{Source: "spansh", Detail: `"Raw" is not in the list`},
+		List:                "material_trader", Missing: "Raw", Value: "raw",
+	})
+	if msg := err.Error(); !strings.Contains(msg, "spansh broke its contract") || !strings.Contains(msg, `"Raw" is not in the list`) {
+		t.Errorf("Error() = %q, want the contract error's text", msg)
+	}
+	var ce *search.SourceContractError
+	if !errors.As(err, &ce) {
+		t.Fatalf("errors.As found no *SourceContractError in %v", err)
+	}
+	if ce.Source != "spansh" || ce.Detail != `"Raw" is not in the list` {
+		t.Errorf("contract error = %+v", *ce)
+	}
+	var vm *search.SourceValueMissingError
+	if !errors.As(err, &vm) {
+		t.Fatalf("errors.As found no *SourceValueMissingError in %v", err)
+	}
+	if vm.List != "material_trader" || vm.Missing != "Raw" || vm.Value != "raw" {
+		t.Errorf("value missing = %+v", *vm)
 	}
 }
 

@@ -8,9 +8,9 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 )
 
-// The words of the warning about a legal state word the game's documentation
-// does not list.
-const legalStateNotListedText = "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
+// The words of the warning about a legal state word that is not on the
+// server's list.
+const legalStateNotListedText = "legal_state holds a word that is not on the server's list, and it is passed on as the game wrote it."
 
 // legalStateTools are the two tools that show the legal state: each with a
 // fake whose view holds the legal state l and the warnings ws.

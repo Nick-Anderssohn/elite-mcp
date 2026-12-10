@@ -311,7 +311,7 @@ func TestUnresolvedVolcanismOrAtmosphereIsRefused(t *testing.T) {
 			if err == nil {
 				t.Fatal("no error")
 			}
-			if _, ok := err.(*search.SourceContractError); ok {
+			if isContract(err) {
 				t.Errorf("error = %v; an unresolved name is the caller's bug, not Spansh's", err)
 			}
 			if n := r.srv.RequestsTo(bodySearchPath); n != 0 {

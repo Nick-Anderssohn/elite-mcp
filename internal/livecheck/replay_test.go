@@ -26,6 +26,16 @@ import (
 // not known since a change is not compared: that is the only reason a part
 // is left out. The first loadout line of a ship is set aside: nothing was
 // held.
+//
+// One slot more is set aside, by the rule for a kind of module the game has
+// removed (setAsideAsRemoved): a slot the loadout held fills with a module of
+// a kind gamedata.RemovedIn names, and the game's line leaves empty, when the
+// file that holds the line has a header whose version is at least the update
+// that removed the kind. The game takes such a module without writing a
+// line. The slot is counted in RemovedKind and nowhere else. A slot the game
+// fills with another module, a removed kind's slot emptied by a line of an
+// older build or of a file whose header is not known, and a slot of any other
+// kind emptied are mismatches as before.
 
 // sameWithin is how near two numbers must be to be equal: one part in a
 // million.
@@ -47,12 +57,35 @@ type replayCount struct {
 	WrongEffect        int
 	WrongModifiedValue int
 	FilledInOneOnly    int
+
+	// RemovedKind counts the slots set aside by the rule for a removed
+	// kind, over every case. They are counted in no other figure.
+	RemovedKind int
 }
 
 // String is the one line the replay logs. It holds counts only.
 func (c replayCount) String() string {
-	return fmt.Sprintf("replay loadout: cases=%d matched=%d set_aside=%d slots_compared=%d",
-		c.Cases, c.Matched, c.SetAside, c.SlotsCompared)
+	return fmt.Sprintf("replay loadout: cases=%d matched=%d set_aside=%d slots_compared=%d removed_kind=%d",
+		c.Cases, c.Matched, c.SetAside, c.SlotsCompared, c.RemovedKind)
+}
+
+// setAsideAsRemoved says whether a module of code that the server held and
+// a line of the game no longer has is set aside by the rule for a removed
+// kind: its kind is one the game has removed (gamedata.RemovedIn), and the
+// header of the file that holds the line is known and gives a version at
+// least the update that removed it (gamedata.VersionAtLeast). A module of a
+// code no table holds is of no removed kind. The loadout and stored-module
+// replays share it.
+func setAsideAsRemoved(code string, h commander.Header) bool {
+	if !h.Known {
+		return false
+	}
+	m, ok := gamedata.ModuleByCode(code)
+	if !ok {
+		return false
+	}
+	update, removed := gamedata.RemovedIn(m.Group)
+	return removed && gamedata.VersionAtLeast(h.GameVersion, update)
 }
 
 // mismatches names what disagreed, with counts only.
@@ -99,30 +132,35 @@ func replayLoadouts(batches []commander.Batch) replayCount {
 				c.SetAside++
 				continue
 			}
-			c.judge(held, game)
+			c.judge(held, game, b.Header)
 		}
 	}
 	return c
 }
 
-// judge counts one case: the loadout held against the game's.
-func (c *replayCount) judge(held, game commander.Loadout) {
-	h, g := bySlot(held), bySlot(game)
-	slots := make([]string, 0, len(h)+len(g))
-	for k := range h {
+// judge counts one case: the loadout held against the game's, whose line is
+// in a file of header h.
+func (c *replayCount) judge(held, game commander.Loadout, h commander.Header) {
+	hs, gs := bySlot(held), bySlot(game)
+	slots := make([]string, 0, len(hs)+len(gs))
+	for k := range hs {
 		slots = append(slots, k)
 	}
-	for k := range g {
-		if _, ok := h[k]; !ok {
+	for k := range gs {
+		if _, ok := hs[k]; !ok {
 			slots = append(slots, k)
 		}
 	}
 	slices.Sort(slots)
 	matched := true
 	for _, k := range slots {
+		hf, inHeld := hs[k]
+		gf, inGame := gs[k]
+		if inHeld && !inGame && setAsideAsRemoved(hf.Code, h) {
+			c.RemovedKind++
+			continue
+		}
 		c.SlotsCompared++
-		hf, inHeld := h[k]
-		gf, inGame := g[k]
 		if inHeld != inGame {
 			c.FilledInOneOnly++
 			matched = false

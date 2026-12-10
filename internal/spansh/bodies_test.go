@@ -602,7 +602,7 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 			if err == nil {
 				t.Fatal("no error")
 			}
-			if _, ok := err.(*search.SourceContractError); ok {
+			if isContract(err) {
 				t.Errorf("error = %v; an unmapped value is the caller's bug, not Spansh's", err)
 			}
 		})

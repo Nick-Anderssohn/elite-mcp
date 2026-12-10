@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 )
 
 // Tracker brings the player's state up to date inside each question asked
@@ -398,10 +400,26 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		TakenAt:       t.now(),
 		Game:          t.state.Game(),
 		LoginArriving: t.state.LoginArriving(),
-		Warnings:      append(t.state.Warnings(), sideWarnings...),
+		Warnings:      slices.Concat(t.state.Warnings(), gameVersionWarnings(t.held), sideWarnings),
 		Counts:        counts,
 	}
 	return q.take(r), nil
+}
+
+// gameVersionWarnings is what every view's Meta says of the game's version:
+// a WarnGameNewerThanChecked when the newest journal file held, whose batch
+// is the last held, has a known header whose version is of a newer update
+// than the one the server was checked against, and nothing otherwise. A
+// header not known and a file of the Legacy galaxy give nothing.
+func gameVersionWarnings(held []Batch) []Warning {
+	if len(held) == 0 {
+		return nil
+	}
+	h := held[len(held)-1].Header
+	if !h.Known || isLegacy(h) || !gamedata.NewerUpdateThanChecked(h.GameVersion) {
+		return nil
+	}
+	return []Warning{{Kind: WarnGameNewerThanChecked}}
 }
 
 // walk asks the source for older files, one at a time, while a need is not

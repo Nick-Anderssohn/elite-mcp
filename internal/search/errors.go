@@ -125,8 +125,9 @@ func (e *SourceUnavailableError) Unwrap() error { return e.Err }
 
 // SourceContractError reports that the source broke an assumption: a row
 // does not satisfy the query, rows are out of order, a mapped value is
-// missing from the source's own list, a response does not decode, or the
-// source rejected a request built for it.
+// missing from the source's own list (a *SourceValueMissingError, which
+// wraps one), a response does not decode, or the source rejected a request
+// built for it.
 type SourceContractError struct {
 	// Source is the source's name. It is empty when VerifyStations,
 	// VerifyBodies, VerifySystems or VerifyStars caught the breach:
@@ -149,3 +150,28 @@ func (e *SourceContractError) Error() string {
 }
 
 func (e *SourceContractError) Unwrap() error { return e.Err }
+
+// SourceValueMissingError reports that a string the adapter maps a value to
+// is not in the source's own list for its field any more: the source has
+// most likely renamed it, and the mapping is out of date. No search was
+// made. It is a breach of the source's contract, and Unwrap gives the
+// embedded SourceContractError, so errors.As finds one in it.
+type SourceValueMissingError struct {
+	// SourceContractError holds the source's name in Source and, in Detail,
+	// what was broken, in the adapter's words, for the log.
+	SourceContractError
+	List string // the source's word for the list, such as "services"
+	// Missing is the string the list no longer holds: one of the adapter's
+	// own mapping, never a name the caller typed.
+	Missing string
+	// Value is the domain's value that maps to Missing, as a caller writes
+	// it in an argument, such as "record_cleaner". It is empty when the
+	// adapter knows no such value: a string the adapter checks for its own
+	// sake, which no value the caller named need map to.
+	Value string
+}
+
+func (e *SourceValueMissingError) Error() string { return e.SourceContractError.Error() }
+
+// Unwrap returns the embedded SourceContractError.
+func (e *SourceValueMissingError) Unwrap() error { return &e.SourceContractError }

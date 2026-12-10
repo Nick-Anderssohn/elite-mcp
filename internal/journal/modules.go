@@ -292,7 +292,6 @@ func decodeModuleStore(line []byte) ([]commander.Event, bool) {
 		Slot:            raw.Slot.Value,
 		StoredItem:      raw.StoredItem.Value,
 		Engineering:     raw.engineering(),
-		Hot:             raw.Hot.opt(),
 		ReplacementItem: raw.ReplacementItem.opt(),
 		ShipID:          raw.ShipID.opt(),
 	}}, true
@@ -322,7 +321,6 @@ func decodeMassModuleStore(line []byte) ([]commander.Event, bool) {
 			Slot:        it.Slot.Value,
 			Name:        it.Name.Value,
 			Engineering: it.engineering(),
-			Hot:         it.Hot.opt(),
 		})
 	}
 	return []commander.Event{commander.ModulesStored{
@@ -353,7 +351,6 @@ func decodeModuleRetrieve(line []byte) ([]commander.Event, bool) {
 		RetrievedItem: raw.RetrievedItem.Value,
 		SwapOutItem:   raw.SwapOutItem.opt(),
 		Engineering:   raw.engineering(),
-		Hot:           raw.Hot.opt(),
 		ShipID:        raw.ShipID.opt(),
 	}}, true
 }
@@ -365,12 +362,11 @@ type shipAtMarket struct {
 }
 
 // storedState is what a store or a retrieval line says of a module's
-// engineering, and whether it is stolen.
+// engineering.
 type storedState struct {
 	EngineerModifications field[string]  `json:"EngineerModifications"`
 	Level                 field[int]     `json:"Level"`
 	Quality               field[float64] `json:"Quality"`
-	Hot                   field[bool]    `json:"Hot"`
 }
 
 // engineering returns the blueprint, grade and progress the line gives.

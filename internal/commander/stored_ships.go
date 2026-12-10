@@ -46,9 +46,8 @@ import (
 //
 // The lines are applied whether a list is held or not: a list replaces
 // everything, but a transfer before it gives the arrival of a ship it names as
-// in transit. The value and whether the ship is wanted are known only from a
-// list. The stored ships are kept by commander, as every part of the state
-// is.
+// in transit. The value is known only from a list. The stored ships are kept
+// by commander, as every part of the state is.
 
 // StoredShip is one stored ship, as a view shows it.
 type StoredShip struct {
@@ -72,10 +71,9 @@ type StoredShip struct {
 	// for one the list named as here.
 	TransferCost Opt[int64]
 	TransferTime Opt[int64]
-	// Value, in credits, and Hot, whether the ship is wanted, are the last
-	// list's; not given for a ship stored since.
+	// Value, in credits, is the last list's; not given for a ship stored
+	// since.
 	Value Opt[int64]
-	Hot   Opt[bool]
 }
 
 // StoredShips is the ships the player has in storage: the game's last list,
@@ -128,7 +126,6 @@ type storedShip struct {
 	cost    Opt[int64]
 	time    Opt[int64]
 	value   Opt[int64]
-	hot     Opt[bool]
 }
 
 // index returns the index of the ship of an id, or -1.
@@ -201,7 +198,7 @@ func (c *commanderState) listedShip(s *State, l ListedShip, place heldPlace) sto
 	if l.Name.Given {
 		c.names[l.ShipID] = c.names[l.ShipID].with(l.Name, Opt[string]{})
 	}
-	return storedShip{id: l.ShipID, code: code, written: l.TypeCode, place: place, value: l.Value, hot: l.Hot}
+	return storedShip{id: l.ShipID, code: code, written: l.TypeCode, place: place, value: l.Value}
 }
 
 // typeOf returns the code of the type of a ship, in normal form and as the
@@ -330,7 +327,7 @@ func (s *State) StoredShips(now time.Time) StoredShips {
 		v := StoredShip{
 			TypeCode: sh.code, TypeName: s.typeName(sh.code, sh.written), ID: sh.id,
 			Name: n.name, Ident: n.ident, Place: sh.place.at(s, now),
-			TransferCost: sh.cost, TransferTime: sh.time, Value: sh.value, Hot: sh.hot,
+			TransferCost: sh.cost, TransferTime: sh.time, Value: sh.value,
 		}
 		if v.Place.InTransit {
 			v.TransferCost, v.TransferTime = Opt[int64]{}, Opt[int64]{}

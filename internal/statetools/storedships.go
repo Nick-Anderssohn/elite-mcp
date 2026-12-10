@@ -63,7 +63,6 @@ type storedShipOutput struct {
 	ID       uint64  `json:"id" jsonschema:"The game's id of the ship among the player's ships."`
 	storedPlaceOutput
 	ValueCr *int64 `json:"value_cr,omitempty" jsonschema:"The ship's value in credits, as the game's list gave it. Absent for a ship stored since the list."`
-	Hot     *bool  `json:"hot,omitempty" jsonschema:"Whether the ship is wanted, as the game's list gave it. Absent for a ship stored since the list."`
 }
 
 // The parts of stored_ships that can be not known, and how each is worded.
@@ -133,14 +132,15 @@ func storedShipsOut(v commander.StoredShipsView, in storedShipsInput) storedShip
 
 // storedShipOut maps one stored ship to its row. A row lists nothing in
 // not_known: its name is left out alike when the ship has none and when the
-// journals have given none.
+// journals have given none. No row says whether the ship is hot: the game's
+// update 4.5.0.0 writes that nowhere.
 func storedShipOut(sh commander.StoredShip) storedShipOutput {
 	name, _ := shipNameOut(sh.Name)
 	row := storedShipOutput{
 		Type: sh.TypeName, TypeCode: sh.TypeCode, ID: uint64(sh.ID),
 		Name: name, Ident: shipIdentOut(sh.Ident),
 		storedPlaceOutput: storedPlaceOut(sh.Place, sh.TransferCost, sh.TransferTime),
-		ValueCr:           optPtr(sh.Value), Hot: optPtr(sh.Hot),
+		ValueCr:           optPtr(sh.Value),
 	}
 	if row.Type == "" {
 		row.Type = sh.TypeCode

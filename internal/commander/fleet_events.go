@@ -35,7 +35,6 @@ type ListedShip struct {
 	TypeName Opt[string] // ShipType_Localised: the type's display name, left out when it equals the code
 	Name     Opt[string] // Name: the ship's name; empty when the player has not named it, or left out for such a ship here
 	Value    Opt[int64]  // Value: the ship's value, in credits
-	Hot      Opt[bool]   // Hot: the ship is wanted
 	// The keys of a remote ship only.
 	System        Opt[string]   // StarSystem: where it is stored
 	MarketID      Opt[MarketID] // ShipMarketID: the market of the station it is stored at
@@ -63,7 +62,6 @@ type ListedModule struct {
 	MarketID     Opt[MarketID] // MarketID: the market of the station it is stored at
 	TransferCost Opt[int64]    // TransferCost: credits, to the list's station
 	TransferTime Opt[int64]    // TransferTime: seconds, to the list's station
-	Hot          Opt[bool]     // Hot: the module is stolen
 	InTransit    Opt[bool]     // InTransit: the module is on its way to a station
 	// Engineering is the module's blueprint, grade and progress, as the
 	// list gives them; no blueprint means it has none.

@@ -26,7 +26,9 @@ const (
 	// MaxPlanEntries is the most entries one plan may hold. Lower it if the
 	// largest answer does not fit the budget; never drop a field instead.
 	// It was 15 in the plan; the largest answer of 12 entries did not fit
-	// engineering_plan's budget, and that of 11 does.
+	// the budget of 45,000 characters engineering_plan then had, and that
+	// of 11 did. The budget has been raised since, and this was not raised
+	// with it.
 	MaxPlanEntries = 11
 
 	// ProgressTolerance is how far below a whole step a grade's progress may

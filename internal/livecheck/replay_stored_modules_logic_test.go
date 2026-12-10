@@ -64,6 +64,23 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 		change(&r)
 		return folder(drive(), r, shield())
 	}
+	// inBuild returns the lines of a folder whose one file has a header that
+	// gives the game version version, or no header when version is "": the
+	// start, a first list that also holds a Kill Warrant Scanner, of a kind
+	// the game's update 4.5.0.0 removed, the store, and a second list of the
+	// modules given.
+	inBuild := func(version string, second ...journaltest.ListedModule) []string {
+		var lines []string
+		if version != "" {
+			lines = append(lines, journaltest.Fileheader{At: at, GameVersion: version}.Line())
+		}
+		lines = append(lines, start[1:]...)
+		scanner := journaltest.ListedModule{Name: "hpt_crimescanner_size0_class3", StorageSlot: 4}
+		return append(lines,
+			journaltest.StoredModules{At: sec(3), Items: []journaltest.ListedModule{drive(), remote(), scanner}}.Line(),
+			store,
+			journaltest.StoredModules{At: sec(10), Items: second}.Line())
+	}
 	one := storedModulesCount{Cases: 1, SetAside: 1, ModulesCompared: 3}
 	with := func(c storedModulesCount, change func(c *storedModulesCount)) storedModulesCount {
 		change(&c)
@@ -110,9 +127,11 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 			want:  with(one, func(c *storedModulesCount) { c.WrongProgress = 1 }),
 		},
 		{
-			name:  "wrong_hot",
+			// A list of a build before 4.5.0.0 that calls a module hot: the
+			// server no longer reads Hot, so it is not compared.
+			name:  "hot_is_not_compared",
 			lines: withRemote(func(m *journaltest.ListedModule) { m.Hot = true }),
-			want:  with(one, func(c *storedModulesCount) { c.WrongHot = 1 }),
+			want:  with(one, func(c *storedModulesCount) { c.Matched = 1 }),
 		},
 		{
 			name:  "module_held_and_not_listed",
@@ -145,18 +164,20 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 		{
 			// A shield generator bought: its engineering is not known, so
 			// the stored one's is not either, and the list's is not compared.
-			// Its code, place and heat still are.
+			// Its code and place still are: the list puts it at another
+			// market.
 			name: "engineering_not_known_is_not_compared",
 			lines: append(append(append([]string{}, start...), first),
 				journaltest.ModuleBuy{At: sec(4), SellItem: journaltest.DefaultModuleItem}.Line(),
 				journaltest.ModuleStore{At: sec(5), Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Reinforced", Level: 3, Quality: 0.5}}.Line(),
 				journaltest.StoredModules{At: sec(10), Items: []journaltest.ListedModule{
 					drive(), remote(),
-					{Name: journaltest.DefaultModuleItem, StorageSlot: 3, Hot: true,
+					{Name: journaltest.DefaultModuleItem, StorageSlot: 3,
+						StarSystem: "Barnard's Star", MarketID: journaltest.DefaultMarketID + 97,
 						Engineering: journaltest.StoredEngineering{Blueprint: "ShieldGenerator_Thermic", Level: 1, Quality: 0.1}},
 				}}.Line(),
 			),
-			want: with(one, func(c *storedModulesCount) { c.WrongHot = 1 }),
+			want: with(one, func(c *storedModulesCount) { c.WrongPlace = 1 }),
 		},
 		{
 			// A module the first list names as in transit, with no fetch held:
@@ -179,6 +200,40 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 				journaltest.StoredModules{At: sec(21)}.Line(),
 			),
 			want: storedModulesCount{SetAside: 2},
+		},
+		{
+			// The game's update 4.5.0.0 took the scanner without a line: a
+			// list of that build lacks it. It is set aside and counted in
+			// removed_kind alone.
+			name:  "removed_kind_is_set_aside",
+			lines: inBuild("4.5.0.0", drive(), remote(), shield()),
+			want:  with(one, func(c *storedModulesCount) { c.Matched, c.RemovedKind = 1, 1 }),
+		},
+		{
+			// A hotfix of the removing update is at least it.
+			name:  "removed_kind_in_a_later_build_is_set_aside",
+			lines: inBuild("4.5.0.1", drive(), remote(), shield()),
+			want:  with(one, func(c *storedModulesCount) { c.Matched, c.RemovedKind = 1, 1 }),
+		},
+		{
+			// A build before the update had the scanner: a list of it that
+			// lacks the scanner is a mismatch.
+			name:  "removed_kind_in_an_older_build_fails",
+			lines: inBuild("4.4.2.1", drive(), remote(), shield()),
+			want:  with(one, func(c *storedModulesCount) { c.ModulesCompared, c.HeldAndNotListed = 4, 1 }),
+		},
+		{
+			// A file whose header is not known sets nothing aside.
+			name:  "header_not_known_fails",
+			lines: inBuild("", drive(), remote(), shield()),
+			want:  with(one, func(c *storedModulesCount) { c.ModulesCompared, c.HeldAndNotListed = 4, 1 }),
+		},
+		{
+			// In the removing build, the shield generator held and not listed
+			// is still a mismatch: only the scanner is set aside.
+			name:  "another_kind_not_listed_fails",
+			lines: inBuild("4.5.0.0", drive(), remote()),
+			want:  with(one, func(c *storedModulesCount) { c.HeldAndNotListed, c.RemovedKind = 1, 1 }),
 		},
 	}
 	for _, tc := range cases {
@@ -212,9 +267,13 @@ func TestReplayStoredModulesLogic(t *testing.T) {
 	})
 
 	t.Run("count_line", func(t *testing.T) {
-		c := storedModulesCount{Cases: 62, Matched: 62, SetAside: 1, ModulesCompared: 1240}
-		if got, want := c.String(), "replay stored modules: cases=62 matched=62 set_aside=1 modules_compared=1240"; got != want {
+		c := storedModulesCount{Cases: 62, Matched: 62, SetAside: 1, ModulesCompared: 1240, RemovedKind: 2}
+		if got, want := c.String(), "replay stored modules: cases=62 matched=62 set_aside=1 modules_compared=1240 removed_kind=2"; got != want {
 			t.Errorf("String() = %q, want %q", got, want)
+		}
+		c = storedModulesCount{WrongCode: 1, WrongPlace: 2, WrongBlueprint: 3, WrongGrade: 4, WrongProgress: 5, HeldAndNotListed: 6, ListedAndNotHeld: 7, RemovedKind: 8}
+		if got, want := c.mismatches(), "code=1 place=2 blueprint=3 grade=4 progress=5 held_and_not_listed=6 listed_and_not_held=7"; got != want {
+			t.Errorf("mismatches() = %q, want %q", got, want)
 		}
 	})
 }

@@ -382,6 +382,15 @@ func asContract(t *testing.T, err error) *search.SourceContractError {
 	return ce
 }
 
+// isContract reports whether err is, or wraps, a *search.SourceContractError.
+// A check that an error is not a contract error uses it, not a type
+// assertion, so that it still sees a *search.SourceValueMissingError, which
+// wraps one.
+func isContract(err error) bool {
+	var ce *search.SourceContractError
+	return errors.As(err, &ce)
+}
+
 // asUnavailable returns err as a *search.SourceUnavailableError, or fails the
 // test.
 func asUnavailable(t *testing.T, err error) *search.SourceUnavailableError {

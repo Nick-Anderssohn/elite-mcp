@@ -67,3 +67,34 @@ Everything below was read or run by Claude directly, not taken from a report.
 - Anything about the journal of the new build. No journal of it was read: the owner had not said they had played it.
 - The live scenarios after the servers came back. They last passed at about 09:25 UTC, before.
 - EDDI, EDDiscovery and the community schemas since the first research, beyond the dates of their newest commits.
+
+## Third check, the journal of the new build (2026-12-10)
+
+The owner logged in to the game's build 4.5.0.0 on 2026-12-10, docked at a station, and opened Outfitting and then the Shipyard, one step at a time. After each step the journal folder was read by scripts that print only the game's own words (build strings, event names, key names, codes) and counts. The folder then held 32 files of build 4.4.2.1 and 2 of 4.5.0.0. Frontier had published no notes of a later version: its list of update notes ended at 4.5.0.0, and the page guessed for 4.5.0.1 answered 404.
+
+| Question | How it was checked | Result |
+|---|---|---|
+| Does the new build write a new kind of line at login, in Outfitting or in the Shipyard? | The event names of the files of 4.5.0.0 against those of every older file | None. Every event name was written before. |
+| Does it write new keys? | Every key path of each event, new build against older files | Only in `Statistics`, which the reader does not decode: eighteen new keys under `Crime` and ten under `Smuggling`. `Crime.Notoriety` and four old `Smuggling` keys are no longer written. |
+| Is `Hot` still written? | The key paths of `Loadout`, `StoredModules` and `StoredShips` | No. `Loadout` has no `Hot`, the items of `StoredModules` have none, and neither list of `StoredShips` has one. The older files held it in all three. |
+| Is Interstellar Factors gone from the journal? | The `StationServices` of the one station that both builds listed | Yes: the new list lacks `facilitator`, which the old one held. It also lacks `blackmarket`. No service code is new. |
+| What became of a stored Kill Warrant Scanner? | The last list of stored modules of the old build against the first of the new one, by game code | The old list held 25 modules, one of them `hpt_crimescanner_size0_class1`; the new one holds 24 and not that one. Nothing else differs. No line of the new build names the scanner: the game took it without a line. |
+| Is a new module on sale? | `Outfitting.json` of the station, each code through `gamedata.ModuleByCode` | Of 278 codes on sale, one is in no table: `hpt_scanjammer`. Which of the update's modules it is was not confirmed; the Scanner Scrambler is a guess from the code. |
+| Do the journal checks pass? | The three commands of `CLAUDE.md` with `-journal`, at `a3de0a3` | The eleven live checks pass (34 files, 24,459 lines, none dropped; every symbol seen is in its table; the legal state word is on the list). Four replays pass. **`TestReplayStoredModules` fails**: 1 of 65 lists disagrees, `held_and_not_listed=1`, the scanner. The privacy guard reports `hits=0`. |
+| Does the built program still answer the state questions? | `TestLiveState` through the built program | All 24 scenarios pass. |
+| Has Spansh added the update's modules, ship or names? | Fetched its lists of modules, ships, station services, system security and government at 09:13 UTC on 2026-12-10 and compared them with the recorded ones | No. Modules: 153 names, none of the six new ones, "Kill Warrant Scanner" still there. Ships: 49, no Copperhead. Services: 43, with `UnderworldContact` and "Interstellar Factors Contact". Security: the four old names and the three raw criminal values. Government: 13, "Anarchy" and no "Criminal". |
+| Does a source the project copies from have the new modules? | Read `DataDefinitions/ModuleDefinitions.cs` and `Properties/Modules.resx` of EDDI's `develop` branch, whose newest commit to the first is of 2026-12-06, "Add support for the new Copperhead ship and modules"; read FDevIDs' `outfitting.csv` | EDDI has six module rows of four kinds: `Hpt_ScanJammer`, named Scanner Scrambler; `Hpt_ManifestScanNeutraliser`; `Hpt_FsdDestabiliserMineLauncher_Fixed_Small`, `_Medium` and `_Large`; and `Int_SilentRunning_MkII_Size2_Class3`, the Emissions Sink Stabiliser; and the Copperhead's five armour rows, `MediumSmuggler01_Armour_*`, which the table's generic armour rows already find. It writes "Destabilizer" and "Stabilizer" where Frontier's notes write "Destabiliser" and "Stabiliser". Nothing in it for the Rapid Plasma Accelerator or the Super Low Emissions Powerplant. FDevIDs has no row with `scanjammer`; its newest commit is of 2026-10-30. So `hpt_scanjammer`, which the station's outfitting file held, is the Scanner Scrambler by EDDI. |
+
+### What follows from it
+
+- `stored_ships` describes its `hot` as "whether the ship is wanted, as the game's list gave it". The new build gives none, so the field is absent from every row once the owner has opened a shipyard. The answer is not wrong, and the description promises a value the game no longer writes.
+- `stored_modules` showed the stored scanner until the owner opened Outfitting, and does not since: the new list replaced what was held.
+- The stored-module replay stays red on this PC until it has a rule for a module the game removed. The loadout replay would fail the same way for a ship that had a scanner fitted, the first time the game writes that ship's loadout again; the older files name the scanner in 41 loadout lines, none of them of the ship flown at the login.
+
+### Not checked in the third check
+
+- A docking, a jump, a crime, a bounty and its redemption, a prison, a Record Cleaner, a black market: no such line was written in the session read.
+- The security and government codes of a criminal system: the one system read kept its codes.
+- Whether the scanner's price was paid back, which no line read says.
+- The other new modules, and the new power plant, in the game: the station sold none that the tables lack but the one named.
+- Whether an engineer works on any of the new kinds of module.

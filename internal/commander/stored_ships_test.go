@@ -21,20 +21,20 @@ func shipList(minutes int, here []ListedShip, remote ...ListedShip) StoredShipsL
 // among the ships here.
 func aspHere() ListedShip {
 	return ListedShip{ShipID: 3, TypeCode: "asp", TypeName: Some("Asp Explorer"), Name: Some("Made Up Two"),
-		Value: Some(int64(6000000)), Hot: Some(false)}
+		Value: Some(int64(6000000))}
 }
 
 // type6At is ship 4, a Type-6 Transporter with no name, as a list gives it
 // among the remote ships: at a market, with a transfer quote.
 func type6At(system string, market MarketID) ListedShip {
-	return ListedShip{ShipID: 4, TypeCode: "type6", TypeName: Some("Type-6 Transporter"), Value: Some(int64(1000000)), Hot: Some(true),
+	return ListedShip{ShipID: 4, TypeCode: "type6", TypeName: Some("Type-6 Transporter"), Value: Some(int64(1000000)),
 		System: Some(system), MarketID: Some(market), TransferPrice: Some(int64(12345)), TransferTime: Some(int64(600))}
 }
 
 // type6InTransit is ship 4 as a list gives it in transit.
 func type6InTransit() ListedShip {
 	return ListedShip{ShipID: 4, TypeCode: "type6", TypeName: Some("Type-6 Transporter"), Value: Some(int64(1000000)),
-		Hot: Some(false), InTransit: Some(true)}
+		InTransit: Some(true)}
 }
 
 // swapTo returns the ShipyardSwap line of a swap at Abraham Lincoln into a
@@ -110,9 +110,9 @@ func TestStoredShipList(t *testing.T) {
 		want := []StoredShip{
 			{TypeCode: "type6", TypeName: "Type-6 Transporter", ID: 4,
 				Place:        atStation("Alpha Centauri", Opt[string]{}, huttonMarket),
-				TransferCost: Some(int64(12345)), TransferTime: Some(int64(600)), Value: Some(int64(1000000)), Hot: Some(true)},
+				TransferCost: Some(int64(12345)), TransferTime: Some(int64(600)), Value: Some(int64(1000000))},
 			{TypeCode: "asp", TypeName: "Asp Explorer", ID: 3, Name: Some("Made Up Two"),
-				Place: atStation("Sol", Some(lincoln), lincolnMarket), Value: Some(int64(6000000)), Hot: Some(false)},
+				Place: atStation("Sol", Some(lincoln), lincolnMarket), Value: Some(int64(6000000))},
 		}
 		if !reflect.DeepEqual(s.Ships, want) {
 			t.Errorf("stored ships\n%+v\nwant\n%+v", s.Ships, want)

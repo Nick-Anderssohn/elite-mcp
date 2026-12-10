@@ -24,14 +24,18 @@ import (
 // characters. It is not enforced at run time: each tool has a test that its
 // largest possible answer fits.
 //
-// The line it must stay under is 50,000 characters, above which Claude Code
-// moves a tool result into a file and gives the model only its path
-// (docs/research/stack-and-prior-art.md, the table of limits); a test holds
-// it there. Claude Code also warns about a result above 10,000 tokens, and
-// the budget does not promise to stay under that line: the worst case the
-// tests build, every name at 60 characters, can pass it, while a real full
-// page, with names of real length, is about half the budget.
-const ResultBudgetChars = 45000
+// It is the owner's choice, raised from 45,000 on 2026-12-10
+// (docs/decisions.md, "The answer budget rises to 70,000 characters"). It
+// is above a line of Claude Code's: a text result over 50,000 characters is
+// moved into a file, and the model is given only its path, unless the tool
+// sets _meta["anthropic/maxResultSizeChars"]
+// (docs/research/stack-and-prior-art.md, the table of limits). No tool of
+// this server sets it, so the budget does not promise that Claude Code
+// gives the model an answer whole: an answer between that line and the
+// budget passes every tool's test and is moved to a file there. Claude Code
+// also warns about a result above 10,000 tokens, and its default maximum is
+// 25,000 tokens; the budget promises to stay under neither.
+const ResultBudgetChars = 70000
 
 // Def describes one tool. Props refine the schema inferred from the tool's
 // input type. A key is a JSON property name of that type, or, for a property

@@ -23,8 +23,8 @@ const engineersName = "engineers"
 // the answer comes from, what the percentage is and how old it can be, that
 // a stage can lag the game by one step, that pinned blueprints cannot be
 // known, that on-foot engineers come without what they offer, and ends with
-// one example call. A kind of module the game has removed is named from
-// gamedata's list.
+// one example call. A kind of module the game has removed, and one whose
+// engineering is not known, are each named from gamedata's list.
 var engineersDescription = "Lists the engineers of Elite Dangerous with the player's progress with each: " +
 	"whether the player has met them, been invited or unlocked them, the player's rank with each and how far through that rank. " +
 	"Each row also says in which system the engineer's workshop is and whether they work on suits and hand weapons on foot rather than on ships; " +
@@ -42,6 +42,7 @@ var engineersDescription = "Lists the engineers of Elite Dangerous with the play
 	"status keeps only the engineers at that stage; not_met gives those the journal has never named. " +
 	"offers, a kind of module such as frame shift drive, keeps only the engineers who work on it, each with the highest grade they offer on it. " +
 	"A kind of module the game has removed is not offered: no row lists it, and offers refuses it. The kinds it has removed: " + removedKindsListed() + ". " +
+	kindsOfUnknownEngineeringSentence("offers refuses them") +
 	"The arguments narrow the list together. " +
 	envelopeSentences + "\n" +
 	`Example: {"names": ["Felicity Farseer"]}`
@@ -150,8 +151,10 @@ type engineersQuery struct {
 // engineersQueryOf finds what the arguments name in the tables. A name that
 // matches no engineer, or a kind of module that matches no module group, is
 // the error the model reads, with the closest names. A word that names
-// several kinds of module is refused with every kind it names, and a kind
-// the game has removed with the removal.
+// several kinds of module is refused with every kind it names, a kind the
+// game has removed with the removal, and a kind whose engineering is not
+// known with unknownEngineeringSentence; neither of the last two gets
+// closest names.
 func engineersQueryOf(in engineersInput) (engineersQuery, error) {
 	q := engineersQuery{status: commander.EngineerStage(in.Status)}
 	for _, name := range in.Names {
@@ -176,6 +179,10 @@ func engineersQueryOf(in engineersInput) (engineersQuery, error) {
 		}
 		if update, removed := gamedata.RemovedIn(g); removed {
 			return engineersQuery{}, toolkit.UserError(removedKindSentence(g, update) + " No engineer works on it now. " +
+				"Call again with another kind of module in offers, or without offers to see every engineer.")
+		}
+		if update, unknown := gamedata.EngineeringNotKnown(g); unknown {
+			return engineersQuery{}, toolkit.UserError(unknownEngineeringSentence(g, update) + " " +
 				"Call again with another kind of module in offers, or without offers to see every engineer.")
 		}
 		q.offers = map[commander.EngineerID]gamedata.EngineerOffer{}

@@ -176,7 +176,7 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnRedemptionsNamingNoFaction:
 		// The words of the three kinds of this cycle are short: the largest
 		// engineering_plan answer, which carries every kind its view can,
-		// is near the budget.
+		// was near the budget of 45,000 characters the tools then had.
 		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
 			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
 	case commander.WarnStationNotNamed:
@@ -187,15 +187,29 @@ func warningWhy(w commander.Warning) string {
 			plural(w.Count, "stored module has", "stored modules have"))
 	case commander.WarnLegalStateNotListed:
 		// It holds no word: a warning never holds a journal value.
-		return "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
+		return "legal_state holds a word that is not on the server's list, and it is passed on as the game wrote it."
 	case commander.WarnRankRewardNotCounted:
 		// It says no reward was claimed and gives no count: the server can
 		// know neither.
 		return "The player's Powerplay rank changed after the game last listed the materials, " +
 			"and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts."
+	case commander.WarnGameNewerThanChecked:
+		return newerGameSentence
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
+
+// newerGameSentence is the words of WarnGameNewerThanChecked. It names no
+// action, and the kind is not in warningParts: nothing the player does in
+// the game changes it, so it never says that a part is out of date, the
+// words every state description gives to a warning the player can act on.
+// It holds no version read from a journal, only the checked one. It is kept
+// short: every state answer can carry it, the largest engineering_plan
+// answer among them, which was near the budget of 45,000 characters the
+// tools had when it was written.
+const newerGameSentence = "The game has been updated since this server was last checked against it, at game version " +
+	gamedata.CheckedGameVersion + ", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
+	"What this answer read from the journal is as the game wrote it."
 
 // materialName is a material's name and symbol, by its symbol, or the symbol
 // alone when no table holds it.

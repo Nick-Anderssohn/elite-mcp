@@ -150,13 +150,6 @@
               "description": "When it arrives, in UTC, RFC 3339. Present only in transit, when the journal line that sent for it was read.",
               "type": "string"
             },
-            "hot": {
-              "description": "Whether the ship is wanted, as the game's list gave it. Absent for a ship stored since the list.",
-              "type": [
-                "null",
-                "boolean"
-              ]
-            },
             "id": {
               "description": "The game's id of the ship among the player's ships.",
               "minimum": 0,

@@ -47,7 +47,7 @@ type shipCargoOutput struct {
 	KindsLeftOut *int               `json:"kinds_left_out,omitempty" jsonschema:"How many kinds of goods the hold holds past the rows listed. Present only then."`
 	TonsLeftOut  *int               `json:"tons_left_out,omitempty" jsonschema:"The tons of the kinds left out. Present with kinds_left_out."`
 	StolenTotal  *int               `json:"stolen_total,omitempty" jsonschema:"The stolen units in the hold, of every kind of goods."`
-	LegalState   string             `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The game's documentation lists Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid."`
+	LegalState   string             `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The server knows Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid: Frontier's journal manual lists the first seven, and Allied and Thargoid are in the community's documentation of the journal."`
 	envelope
 }
 

@@ -22,10 +22,12 @@ import "time"
 //     is known only when the server held the line that sent for it.
 
 // DefaultStoredRows and MaxStoredRows are the default and the largest number
-// of rows of one page of stored ships or stored modules. MaxStoredRows is the
-// most rows whose largest answer, every field present and every name at its
-// longest, fits a tool's result budget with room to spare: a page of 100
-// stored modules does not. Each tool's budget test checks a full page.
+// of rows of one page of stored ships or stored modules. MaxStoredRows was
+// set as the most rows whose largest answer, every field present and every
+// name at its longest, fit the result budget of 45,000 characters the tools
+// then had, with room to spare: a page of 100 stored modules did not. The
+// budget has been raised since, and the page was not raised with it. Each
+// tool's budget test checks a full page.
 const (
 	DefaultStoredRows = 50
 	MaxStoredRows     = 50

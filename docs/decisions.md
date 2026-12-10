@@ -963,6 +963,19 @@ An Opus reviewer checked the plan against the code on 2026-12-10. It found one V
 
 **Approved by the owner on 2026-12-10** ("approved. commit and push."), with the points drafted on Claude's recommendation. The run is `journal-4-5`.
 
+## 2026-12-10 — The answer budget rises to 70,000 characters
+
+After cycle 27 the largest answer any test builds was `engineering_plan`'s, at 44,434 of the 45,000 characters allowed, which left 566 characters for a text every state answer carries. The owner asked: "Should we bump up the limit?" Claude recommended leaving it at 45,000: nothing was failing, the worst case is built by a test and a real full answer is about half of it, the budget was the server's own margin under the 50,000 characters at which Claude Code moves a tool result into a file and gives the model only its path, and only one tool was close, so the fix belonged in that tool.
+
+**The owner decided otherwise: "Bump it up to 70,000."** `toolkit.ResultBudgetChars` is 70,000 from 2026-12-10.
+
+What follows from it:
+
+- **The budget is now above that line of Claude Code's.** The test that held the budget under 50,000 is gone; `TestResultBudgetIsTheOwnersChoice` holds it at 70,000. An answer between 50,000 and 70,000 characters passes every tool's test, and Claude Code moves it to a file unless the tool sets `_meta["anthropic/maxResultSizeChars"]` (`docs/research/stack-and-prior-art.md`, the table of limits). No tool sets it. Whether the tools should is not decided.
+- **No answer is larger today.** Nothing but the constant, its test and comments changed: `MaxPlanEntries` stays 11, the stored pages stay at 50 rows, and every other page and limit is as it was. Each was set against the budget of 45,000, and its comment now says so.
+- **One text can grow at run time.** The refusal of a search for names its lists lack gives each list whole while the text stays within the budget, so it can now reach 70,000 characters where it stopped at 45,000.
+- **Not checked:** where the Claude desktop app, which runs the owner's copy of the server, draws its own line for a large result; and how many tokens 70,000 characters of an answer are, against Claude Code's default maximum of 25,000 tokens.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

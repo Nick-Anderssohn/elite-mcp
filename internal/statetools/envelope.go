@@ -176,7 +176,7 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnRedemptionsNamingNoFaction:
 		// The words of the three kinds of this cycle are short: the largest
 		// engineering_plan answer, which carries every kind its view can,
-		// is near the budget.
+		// was near the budget of 45,000 characters the tools then had.
 		return fmt.Sprintf("%s named no faction: the estimates may still hold vouchers %s paid.",
 			plural(w.Count, "redemption part", "redemption parts"), isAre(w.Count, "it", "they"))
 	case commander.WarnStationNotNamed:
@@ -205,7 +205,8 @@ func warningWhy(w commander.Warning) string {
 // words every state description gives to a warning the player can act on.
 // It holds no version read from a journal, only the checked one. It is kept
 // short: every state answer can carry it, the largest engineering_plan
-// answer among them, which is near the budget.
+// answer among them, which was near the budget of 45,000 characters the
+// tools had when it was written.
 const newerGameSentence = "The game has been updated since this server was last checked against it, at game version " +
 	gamedata.CheckedGameVersion + ", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
 	"What this answer read from the journal is as the game wrote it."

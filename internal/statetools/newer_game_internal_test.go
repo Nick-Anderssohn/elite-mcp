@@ -10,7 +10,8 @@ import (
 
 // maxNewerGameWarning is the most characters the warning that the game is
 // newer may have: every state answer can carry it, the largest
-// engineering_plan answer among them, which is near the budget.
+// engineering_plan answer among them, which was near the budget of 45,000
+// characters the tools had when the warning was written.
 const maxNewerGameWarning = 300
 
 // TestNewerGameWarningText checks the words of the warning that the journals

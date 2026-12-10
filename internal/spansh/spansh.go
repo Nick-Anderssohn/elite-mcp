@@ -203,7 +203,8 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // station name, when it has one, names FindStationNames returned. Before
 // anything is sent, every value the request would carry is checked against
 // Spansh's list for its field; a value missing from its list is a
-// *search.SourceContractError and no search is sent. The reference system
+// *search.SourceValueMissingError, a contract error, and no search is sent.
+// The reference system
 // and the station's spellings have no list to be checked against: each is
 // written as given.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
@@ -224,7 +225,8 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 // spellings. Before anything is sent,
 // every value the request would carry is checked against Spansh's list for
 // its field; a mapped value missing from its list is a
-// *search.SourceContractError and no search is sent. The rows hold every
+// *search.SourceValueMissingError, a contract error, and no search is sent.
+// The rows hold every
 // material, ring and ring hotspot Spansh lists, with signal kinds and ring
 // types as the domain's values, and the volcanism and atmosphere as Spansh
 // names them.
@@ -244,8 +246,8 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // system resolved to the canonical name and its faction states and Powers
 // resolved to Spansh's own spellings. Before anything is sent, every value
 // the request would carry is checked against Spansh's list for its field; a
-// mapped value missing from its list is a *search.SourceContractError and no
-// search is sent. The rows hold every faction and every Power Spansh lists,
+// mapped value missing from its list is a *search.SourceValueMissingError, a
+// contract error, and no search is sent. The rows hold every faction and every Power Spansh lists,
 // with allegiance, security and Power state as the domain's values; the
 // bodies and stations each record embeds are not decoded.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
@@ -264,8 +266,8 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 // normalised, with its reference system resolved to the canonical name.
 // Before anything is sent, Star is checked against Spansh's type list and
 // every subtype of every kind asked for against its subtype list; a value
-// missing from its list is a *search.SourceContractError and no search is
-// sent. Each row's kind is the domain's value for its subtype, empty for a
+// missing from its list is a *search.SourceValueMissingError, a contract
+// error, and no search is sent. Each row's kind is the domain's value for its subtype, empty for a
 // subtype the mapping lacks. A row that is not a star proves Spansh ignored
 // the type filter, and fails the whole answer with a
 // *search.SourceContractError.
@@ -293,7 +295,7 @@ func (c *Client) starSearch(ctx context.Context, q search.StarQuery) (starSearch
 		return starSearch{}, err
 	}
 	if !slices.Contains(types, starType) {
-		return starSearch{}, missingValue(fieldBodyType, starType)
+		return starSearch{}, missingValue(fieldBodyType, starType, "")
 	}
 	f := starFilters{Type: anyOf(starType)}
 
@@ -590,8 +592,8 @@ func (c *Client) shipFilters(ctx context.Context, q search.StationQuery) ([]name
 // filter of q, which asks for modules: one entry per module filter, so a
 // station must sell a module answering every one, with the class and the
 // rating inside the entry so that both must match the same module. A class
-// or a rating Spansh's list does not hold is a *search.SourceContractError,
-// as for any mapped value. A query without its window, or with a module name
+// or a rating Spansh's list does not hold is a
+// *search.SourceValueMissingError, as for any mapped value. A query without its window, or with a module name
 // not in Spansh's own spelling, is the caller's bug and is refused.
 func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]moduleEntry, *rangeFilter[rangeTime], error) {
 	window, ok := q.OutfittingWindow()
@@ -609,7 +611,7 @@ func (c *Client) moduleFilters(ctx context.Context, q search.StationQuery) ([]mo
 				return nil, nil, err
 			}
 			if class := strconv.Itoa(*m.Class); !slices.Contains(classes, class) {
-				return nil, nil, missingValue(fieldModuleClass, class)
+				return nil, nil, missingValue(fieldModuleClass, class, class)
 			}
 		}
 		rating := ""
@@ -690,7 +692,7 @@ func wholeSeconds(w search.TimeWindow) (from, to rangeTime) {
 func allowedTypes(types []string, q search.StationQuery) ([]string, error) {
 	for _, class := range search.AllStationClasses() {
 		if typ, ok := classTypes[class]; ok && !slices.Contains(types, typ) {
-			return nil, missingValue(fieldType, typ)
+			return nil, missingValue(fieldType, typ, "")
 		}
 	}
 	var allowed []string
@@ -726,7 +728,8 @@ func mappedMany[T comparable](ctx context.Context, c *Client, field listField, v
 // one string or for several: a value with no mapping is the caller's bug, not
 // a contract error, because Normalize lets no such value through; and a
 // mapped string missing from the field's list is a
-// *search.SourceContractError, because the mapping is out of date. lookup
+// *search.SourceValueMissingError that names the value, a contract error,
+// because the mapping is out of date. lookup
 // gives a value's strings, and whether it has any.
 func mappedEach[T comparable](ctx context.Context, c *Client, field listField, values []T, lookup func(T) ([]string, bool)) ([]string, error) {
 	list, err := c.list(ctx, field)
@@ -741,7 +744,7 @@ func mappedEach[T comparable](ctx context.Context, c *Client, field listField, v
 		}
 		for _, s := range strs {
 			if !slices.Contains(list, s) {
-				return nil, missingValue(field, s)
+				return nil, missingValue(field, s, fmt.Sprint(v))
 			}
 			out = append(out, s)
 		}
@@ -749,10 +752,20 @@ func mappedEach[T comparable](ctx context.Context, c *Client, field listField, v
 	return out, nil
 }
 
-// missingValue reports that a mapped string is not in Spansh's list for its
-// field: the mapping is out of date.
-func missingValue(field listField, value string) error {
-	return contractError(fmt.Sprintf("%q is not in Spansh's %s list", value, field), nil)
+// missingValue reports that missing, a string the search needs, is not in
+// Spansh's list for its field: the mapping is out of date, most likely
+// because Spansh renamed the string. value is the domain's value that maps
+// to missing, as a caller writes it in an argument, or "" for a string
+// checked for the adapter's own sake, such as the station type of a class
+// the query may not name or the body type Star, which no value the caller
+// named need map to.
+func missingValue(field listField, missing, value string) error {
+	return &search.SourceValueMissingError{
+		SourceContractError: *contractError(fmt.Sprintf("%q is not in Spansh's %s list", missing, field), nil),
+		List:                field.String(),
+		Missing:             missing,
+		Value:               value,
+	}
 }
 
 // list returns Spansh's value list for field, fetching it on first use. One

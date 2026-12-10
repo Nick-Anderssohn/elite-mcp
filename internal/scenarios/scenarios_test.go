@@ -350,7 +350,7 @@ func stars(rows ...map[string]any) map[string]any {
 func TestChecks(t *testing.T) {
 	s1 := map[string]any{"name": "A", "material_trader": "raw", "largest_pad": "large", "kind": "station", "distance_ly": 1.5}
 	s2 := map[string]any{"name": "A", "technology_broker": "guardian", "distance_ly": 99.99, "planetary": false, "arrival_ls": 2000.0}
-	s3 := map[string]any{"name": "A", "services": []any{"dock", "interstellar_factors"}, "kind": "station", "distance_ly": 3.0}
+	s3 := map[string]any{"name": "A", "services": []any{"dock", "record_cleaner"}, "kind": "station", "distance_ly": 3.0}
 	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
 	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
 	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
@@ -403,6 +403,7 @@ func TestChecks(t *testing.T) {
 	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
 	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
+	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
 	// A distance is one answer, not a list of rows.
 	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
@@ -876,7 +877,7 @@ func TestChecks(t *testing.T) {
 		{"S2", "no_arrival", result(row(s2, map[string]any{"arrival_ls": nil})), false},
 
 		{"S3", "right", result(s3, row(s3, map[string]any{"distance_ly": 4.0})), true},
-		{"S3", "no_interstellar_factors", result(row(s3, map[string]any{"services": []any{"dock"}})), false},
+		{"S3", "no_record_cleaner", result(row(s3, map[string]any{"services": []any{"dock", "black_market"}})), false},
 		{"S3", "no_services_list", result(row(s3, map[string]any{"services": nil})), false},
 		{"S3", "services_not_a_list", result(row(s3, map[string]any{"services": "dock"})), false},
 		{"S3", "fleet_carrier", result(row(s3, map[string]any{"kind": "fleet_carrier"})), false},
@@ -1040,6 +1041,16 @@ func TestChecks(t *testing.T) {
 		{"Y4", "not_the_system", systems(row(y4, map[string]any{"distance_ly": 0.01})), false},
 		{"Y4", "no_distance", systems(row(y4, map[string]any{"distance_ly": nil})), false},
 		{"Y4", "rows_under_stations", result(y4), false},
+
+		{"Y5", "right", systems(y5, row(y5, map[string]any{"distance_ly": 3.0, "security": "low_criminal"}),
+			row(y5, map[string]any{"security": "high_criminal"})), true},
+		{"Y5", "empty", systems(), true},
+		{"Y5", "anarchy", systems(row(y5, map[string]any{"security": "anarchy"})), false},
+		{"Y5", "high_security", systems(row(y5, map[string]any{"security": "high"})), false},
+		{"Y5", "no_security", systems(row(y5, map[string]any{"security": nil})), false},
+		{"Y5", "spansh_raw_value", systems(row(y5, map[string]any{"security": "$GALAXY_MAP_SECURITY_low_criminal;"})), false},
+		{"Y5", "too_far", systems(row(y5, map[string]any{"distance_ly": 100.01})), false},
+		{"Y5", "no_distance", systems(row(y5, map[string]any{"distance_ly": nil})), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

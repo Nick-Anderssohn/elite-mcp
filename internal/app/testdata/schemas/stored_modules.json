@@ -135,10 +135,6 @@
                 "number"
               ]
             },
-            "hot": {
-              "description": "Whether the module is hot: taken from a ship while the player was wanted.",
-              "type": "boolean"
-            },
             "in_transit": {
               "description": "True while it is on its way to a station.",
               "type": "boolean"
@@ -181,7 +177,6 @@
           "required": [
             "code",
             "in_transit",
-            "hot",
             "engineering_not_known"
           ],
           "type": "object"

@@ -2,6 +2,7 @@ package spansh
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"slices"
 	"testing"
@@ -212,6 +213,49 @@ func TestDecodeStations(t *testing.T) {
 
 // stationsWithin5 runs the Guardian broker search within 5 ly of Sol, which
 // has no match.
+// TestARemovedServiceOfARowIsLeftOut decodes a recorded row that lists
+// Interstellar Factors, which the game's update 4.5.0.0 removed and the
+// adapter no longer maps: the row keeps its other services and loses that
+// one, by the rule that a service the adapter does not know is left out.
+func TestARemovedServiceOfARowIsLeftOut(t *testing.T) {
+	const removed = "Interstellar Factors Contact"
+	var raw struct {
+		Results []struct {
+			Services []struct {
+				Name string `json:"name"`
+			} `json:"services"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(readFile(t, "responses/stations/repair.json"), &raw); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range raw.Results[0].Services {
+		names = append(names, s.Name)
+	}
+	if !slices.Contains(names, removed) {
+		t.Fatalf("the recorded row's services %q do not list %q; the test proves nothing", names, removed)
+	}
+	if _, ok := servicesByName[removed]; ok {
+		t.Errorf("%q decodes as a service", removed)
+	}
+	var want []search.StationService
+	for _, name := range names {
+		if s, ok := servicesByName[name]; ok {
+			want = append(want, s)
+		}
+	}
+	got := decodeFile(t, "repair.json").Stations[0].Services
+	if !slices.Equal(got, want) {
+		t.Errorf("services = %v, want %v", got, want)
+	}
+	for _, s := range []search.StationService{search.ServiceMarket, search.ServiceRepair, search.ServiceBlackMarket} {
+		if !slices.Contains(got, s) {
+			t.Errorf("services = %v, which lacks %s", got, s)
+		}
+	}
+}
+
 func stationsWithin5(t *testing.T, r replay) search.StationPage {
 	t.Helper()
 	page, err := r.svc.Stations(context.Background(), search.StationQuery{
@@ -231,7 +275,7 @@ func TestDecodeValueLists(t *testing.T) {
 		t.Errorf("type list = %q", types)
 	}
 	services := recordedList(t, fieldServices)
-	if !slices.Contains(services, "Interstellar Factors Contact") {
+	if !slices.Contains(services, "UnderworldContact") {
 		t.Errorf("services list = %q", services)
 	}
 	if _, err := decodeValueList([]byte(`{"values":{"name":[]}}`), fieldType); err == nil {

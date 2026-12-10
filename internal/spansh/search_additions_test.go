@@ -370,8 +370,8 @@ func TestDecodeBodyVolcanismAndAtmosphere(t *testing.T) {
 // gives when it ignores one.
 func TestIgnoredSearchAdditionIsCaught(t *testing.T) {
 	ctx := context.Background()
-	interstellarFactors := func(change func(*search.StationQuery)) search.StationQuery {
-		q := interstellarFactorsQuery()
+	repair := func(change func(*search.StationQuery)) search.StationQuery {
+		q := repairQuery()
 		change(&q)
 		return q
 	}
@@ -400,15 +400,15 @@ func TestIgnoredSearchAdditionIsCaught(t *testing.T) {
 			return len(p.Bodies), err
 		}, `atmosphere "No atmosphere" is not one of ["Thin Ammonia"]`},
 		{"station_name", func(t *testing.T, r replay) {
-			r.answerSearch(t, "interstellar_factors_named", file(200, "stations/interstellar_factors.json"))
+			r.answerSearch(t, "repair_named", file(200, "stations/repair.json"))
 		}, func(svc *search.Service) (int, error) {
-			p, err := svc.Stations(ctx, interstellarFactors(func(q *search.StationQuery) { q.StationName = "jameson memorial" }))
+			p, err := svc.Stations(ctx, repair(func(q *search.StationQuery) { q.StationName = "jameson memorial" }))
 			return len(p.Stations), err
 		}, `the station "Jameson Memorial" was asked for`},
 		{"stations_reference_system_only", func(t *testing.T, r replay) {
-			r.answerSearch(t, "interstellar_factors_in_reference_system", file(200, "stations/interstellar_factors.json"))
+			r.answerSearch(t, "repair_in_reference_system", file(200, "stations/repair.json"))
 		}, func(svc *search.Service) (int, error) {
-			p, err := svc.Stations(ctx, interstellarFactors(func(q *search.StationQuery) { q.ReferenceSystemOnly = true }))
+			p, err := svc.Stations(ctx, repair(func(q *search.StationQuery) { q.ReferenceSystemOnly = true }))
 			return len(p.Stations), err
 		}, `only the reference system "Sol" was asked for`},
 		{"bodies_reference_system_only", func(t *testing.T, r replay) {

@@ -123,10 +123,10 @@ var stationCases = []stationCase{
 		ReferenceSystem: "Sol", MaxDistanceLY: 200,
 		TechBrokers: []search.TechBroker{search.BrokerGuardian}, Limit: 3,
 	}},
-	{"InterstellarFactors", "interstellar_factors", interstellarFactorsQuery()},
+	{"Repair", "repair", repairQuery()},
 	{"TwoServices", "two_services", search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50,
-		Services: []search.StationService{search.ServiceInterstellarFactors, search.ServiceBlackMarket},
+		Services: []search.StationService{search.ServiceRepair, search.ServiceBlackMarket},
 		Limit:    3,
 	}},
 	{"OrbitalWithArrivalLimit", "orbital_arrival", search.StationQuery{
@@ -137,6 +137,8 @@ var stationCases = []stationCase{
 	{"FleetCarriersIncluded", "fleet_carriers", search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 15, IncludeFleetCarriers: true, Limit: 3,
 	}},
+	// Appended last: other tests take a case by its place in the list.
+	{"RecordCleaner", "record_cleaner", recordCleanerQuery()},
 }
 
 func rawTraderQuery(page int) search.StationQuery {
@@ -147,10 +149,22 @@ func rawTraderQuery(page int) search.StationQuery {
 	}
 }
 
-func interstellarFactorsQuery() search.StationQuery {
+// repairQuery is a search for a service every row of its recorded answer
+// offers: repair within 15 ly of Sol, with a page of 3.
+func repairQuery() search.StationQuery {
 	return search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 15,
-		Services: []search.StationService{search.ServiceInterstellarFactors}, Limit: 3,
+		Services: []search.StationService{search.ServiceRepair}, Limit: 3,
+	}
+}
+
+// recordCleanerQuery is a search for the Record Cleaner within 100 ly of
+// Sol, with a page of 3. No station of Sol offers one, so it also stands for
+// a search whose service the unfiltered rows around Sol lack.
+func recordCleanerQuery() search.StationQuery {
+	return search.StationQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 100,
+		Services: []search.StationService{search.ServiceRecordCleaner}, Limit: 3,
 	}
 }
 

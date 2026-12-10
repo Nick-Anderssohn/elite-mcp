@@ -407,7 +407,7 @@ func TestIgnoredFilterEndToEnd(t *testing.T) {
 		cs, logs := connectTo(t, srv, p)
 		text := errorText(t, callTool(t, cs, "find_stations", map[string]any{
 			"reference_system": "Sol",
-			"services":         []string{string(search.ServiceInterstellarFactors)},
+			"services":         []string{string(search.ServiceRecordCleaner)},
 			"max_distance_ly":  15,
 			"limit":            3,
 		}))

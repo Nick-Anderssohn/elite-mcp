@@ -921,6 +921,32 @@ Cycle 24 merged into `feat/searches` on 2026-12-07 (`f03bab6`), and not into `ma
 
 **Approved by the owner on 2026-12-08** ("approved"). The question put to the owner named the two points drafted on Claude's recommendation, `FSD` refused and the state tools unchanged, and said that on a yes the docs are committed and the run is launched. The run is `refused-names`. The standing pull request to `main`, which holds cycle 24, stays open: the run moves it forward when cycle 25 has merged, and it is best merged only then, so that `main` never has the final `s` rule in the searches.
 
+## 2026-12-09 — The Law & Disorder update: what changes now
+
+The game's update 4.5.0.0, "Law & Disorder", was released on 2026-12-09. `docs/research/law-and-disorder-impact.md` holds what it means for the server, and its section 3.0 says what can be planned on Frontier's update notes and Spansh's data, and what waits for a journal of the new build. On 2026-12-09 the owner's journal folder held no file of the new build, so cycle 26 covers the first part only. The owner asked for its plan the same day ("build a plan for the cycle") and decided three points, each put to them with a recommendation.
+
+- **`find_stations` gets a `record_cleaner` service in this cycle** ("Add it now"). The update removed Interstellar Factors, and the most serious bounties are now cleared at a Record Cleaner. Spansh lists that service under the raw name `UnderworldContact`, which EDDI and EDDiscovery name Record Cleaner. At about 17:15 UTC it was on 57 stations in 43 systems: 54 stations in a system of medium or high criminal security, where the update notes put Record Cleaners, and 3 in a system whose row Spansh had not updated since before the release. The risk the owner accepted: if Spansh gives the raw value a proper name, a search for the service fails with a clear error until the mapping is changed, and a live test catches it.
+- **`interstellar_factors` leaves the list of services.** This follows from the update notes and was not put as a question: the service no longer exists, and Spansh's stations lose it as players dock at them again.
+- **Acceptance question S3 becomes the Record Cleaner question** ("Record Cleaner"): "Where is the nearest Record Cleaner to Deciat? I do not want a fleet carrier."
+- **The Kill Warrant Scanner is marked as removed** ("Mark it as removed"). The tables keep every row of it, because journal lines inside the look-back still name the module and the server must be able to name it. `gamedata` gains one fact, that the game removed this kind of module in 4.5.0.0. `engineers` stops listing it among what an engineer works on, and a question or an engineering plan that names it is answered with the removal. A loadout or a list of stored modules the journal recorded still shows one by name.
+
+Drafted into the plan on Claude's recommendation, for the owner to approve with it:
+
+- **Three new security levels for `find_systems`: `low_criminal`, `medium_criminal`, `high_criminal`,** mapped to the three raw values Spansh's list holds. A row with one of them shows no security today.
+- **`anarchy` keeps its name.** Spansh still names the level "Anarchy", and 8,230 inhabited systems still carried it at 17:00 UTC because nobody had visited them since the update. The tool's text says what the level means now: no police, which the game calls un-policed.
+- **`stored_modules` no longer says whether a module is hot.** The update notes say hot modules no longer exist. The journal reader and `commander` go on reading the key, and the stored-module replay goes on comparing it, until a journal of the new build shows what the game writes now. `stored_ships` keeps its `hot`: a ship can still be notorious, and only one community source says the key left the list of stored ships.
+- **One new acceptance question, Y5:** "Which systems within 100 ly of Sol have a criminal security level?" It puts the new levels through the built program against the real Spansh on every run. At 17:26 UTC Spansh had 22 such systems.
+- **The journal checks of `livecheck` are not steps of this cycle's validation.** The cycle changes nothing they read, and a step proves it. The owner may play the new build while the run works, and those checks are expected to flag what the update changed in the journal, which is the next cycle's subject. Claude runs them after the owner's first session in the new build.
+- **The wording "the game's documentation lists" nine legal state words stays for now.** Frontier's manual lists seven and the community's copy adds two (the research, section 4.1). The texts are corrected in the journal-side cycle, which reads them again against a journal of the new build.
+
+Left for the journal-side cycle: the `Hot` keys in the reader, the legal state words, the voucher rules, the module table's new rows and the new power plant, and whether the game wrote a line when it took a Kill Warrant Scanner away.
+
+The plan was checked against the code by an Opus reviewer in two rounds, with a trial build, before the owner read it. The first round found three steps of the validation that would have failed on correct work and ten smaller points; the second found one amended contract that contradicted itself and four smaller points. All were checked against the code and fixed. Spansh's lists were fetched again at 22:50 UTC and had not changed.
+
+**Approved by the owner on 2026-12-09** ("plan approved"), with the points drafted on Claude's recommendation. The run is `law-and-disorder`.
+
+The owner also asked for a job that watches whether Spansh gives its raw values proper names and prepares the fix, without depending on the PC ("it would have to run remotely"). It is a cloud scheduled task of the owner's Claude account, created on 2026-12-09: every Wednesday at 17:00 UTC it compares Spansh's lists with the names mapped on `main`, and if a name changed it opens a pull request against `main` for the owner to merge. It never merges. Until cycle 26 is on `main` it has nothing to watch.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

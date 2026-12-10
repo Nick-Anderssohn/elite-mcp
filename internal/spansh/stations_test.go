@@ -47,8 +47,8 @@ func TestMissingMappedValueStopsSearch(t *testing.T) {
 	}{
 		// The excluded type must be in the list even though it is not sent:
 		// renamed, its stations would pass as ordinary ones.
-		{"type", fieldType, "type_without_carrier", "Drake-Class Carrier", interstellarFactorsQuery()},
-		{"services", fieldServices, "services_without_interstellar_factors", "Interstellar Factors Contact", interstellarFactorsQuery()},
+		{"type", fieldType, "type_without_carrier", "Drake-Class Carrier", repairQuery()},
+		{"services", fieldServices, "services_without_underworld_contact", "UnderworldContact", recordCleanerQuery()},
 		{"material_trader", fieldMaterialTrader, "material_trader_without_raw", "Raw", rawTraderQuery(0)},
 		{"technology_broker", fieldTechnologyBroker, "technology_broker_without_guardian", "Guardian", stationCases[1].query},
 	}
@@ -73,30 +73,31 @@ func TestMissingMappedValueStopsSearch(t *testing.T) {
 	}
 }
 
-// TestIgnoredFilterIsCaught serves, for the Interstellar Factors search, the
+// TestIgnoredFilterIsCaught serves, for the Record Cleaner search, the
 // answer Spansh gave when the services filter had the wrong shape: it
-// ignored the filter and returned unfiltered rows. Through the real decoder
-// and search.Service that must be a contract error with no rows.
+// ignored the filter and returned unfiltered rows, stations of Sol, none of
+// which offers the Record Cleaner. Through the real decoder and
+// search.Service that must be a contract error with no rows.
 func TestIgnoredFilterIsCaught(t *testing.T) {
 	r := newReplay(t)
-	r.answerSearch(t, "interstellar_factors", file(200, "stations/services_filter_ignored.json"))
+	r.answerSearch(t, "record_cleaner", file(200, "stations/services_filter_ignored.json"))
 
-	page, err := r.svc.Stations(context.Background(), interstellarFactorsQuery())
+	page, err := r.svc.Stations(context.Background(), recordCleanerQuery())
 	ce := asContract(t, err)
-	wantDetail(t, ce, string(search.ServiceInterstellarFactors))
+	wantDetail(t, ce, string(search.ServiceRecordCleaner))
 	if len(page.Stations) != 0 {
 		t.Errorf("%d rows returned with the error", len(page.Stations))
 	}
 }
 
-// TestUnorderedResultIsCaught serves, for the Interstellar Factors search,
-// the answer Spansh gave to an unknown sort key: the right rows, out of
+// TestUnorderedResultIsCaught serves, for the repair search, the answer
+// Spansh gave to an unknown sort key: rows that each offer repair, out of
 // order. That must be a contract error with no rows.
 func TestUnorderedResultIsCaught(t *testing.T) {
 	r := newReplay(t)
-	r.answerSearch(t, "interstellar_factors", file(200, "stations/unknown_sort_unordered.json"))
+	r.answerSearch(t, "repair", file(200, "stations/unknown_sort_unordered.json"))
 
-	page, err := r.svc.Stations(context.Background(), interstellarFactorsQuery())
+	page, err := r.svc.Stations(context.Background(), repairQuery())
 	ce := asContract(t, err)
 	wantDetail(t, ce, "not in order")
 	if len(page.Stations) != 0 {

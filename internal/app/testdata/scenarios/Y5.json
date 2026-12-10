@@ -1,0 +1,222 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "independent",
+      "controlling_faction": "Brothers of Lung",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 24.22,
+      "government": "Anarchy",
+      "name": "WISE J0254+0223",
+      "population": 159272,
+      "power_control_percent": 4.7,
+      "power_reinforcement": 430,
+      "power_state": "exploited",
+      "power_undermining": 108,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Service",
+      "security": "low_criminal",
+      "updated_at": "2026-12-09T22:19:54Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Black Hand of Orion",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 35.9,
+      "government": "Anarchy",
+      "name": "Sin",
+      "population": 125470190,
+      "power_control_percent": 13.3,
+      "power_reinforcement": 38,
+      "power_state": "exploited",
+      "power_undermining": 3697,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Zemina Torval"
+      ],
+      "powers_omitted": 6,
+      "primary_economy": "Industrial",
+      "security": "low_criminal",
+      "updated_at": "2026-12-09T22:04:53Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 47.87,
+      "government": "Anarchy",
+      "name": "Psi Capricorni",
+      "population": 94133,
+      "power_control_percent": 8.7,
+      "power_reinforcement": 27,
+      "power_state": "exploited",
+      "power_undermining": 3,
+      "powers": [
+        "Aisling Duval",
+        "Yuri Grom"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Military",
+      "security": "medium_criminal",
+      "updated_at": "2026-12-09T21:20:00Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 52.91,
+      "government": "Anarchy",
+      "name": "Xihe",
+      "population": 6834591,
+      "power_control_percent": 25.4,
+      "power_reinforcement": 2166,
+      "power_state": "fortified",
+      "power_undermining": 711,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "High Tech",
+      "security": "high_criminal",
+      "updated_at": "2026-12-09T21:48:21Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "distance_ly": 57.21,
+      "government": "Anarchy",
+      "name": "LHS 512",
+      "population": 127363,
+      "power_state": "unoccupied",
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Refinery",
+      "security": "low_criminal",
+      "updated_at": "2026-12-09T20:03:27Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "controlling_faction": "The Peculiar Brotherhood",
+      "distance_ly": 57.73,
+      "government": "Anarchy",
+      "name": "Puppis Sector VJ-R a4-2",
+      "population": 160673,
+      "power_state": "unoccupied",
+      "powers": [
+        "Felicia Winters",
+        "Li Yong-Rui"
+      ],
+      "powers_omitted": 2,
+      "primary_economy": "Service",
+      "security": "low_criminal",
+      "updated_at": "2026-12-09T21:57:55Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "independent",
+      "controlling_faction": "The Peculiar Brotherhood",
+      "controlling_power": "Li Yong-Rui",
+      "distance_ly": 57.88,
+      "government": "Anarchy",
+      "name": "Meni",
+      "population": 440159,
+      "power_control_percent": 18.9,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 238,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Li Yong-Rui"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Military",
+      "security": "medium_criminal",
+      "updated_at": "2026-12-09T18:14:22Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 58.58,
+      "government": "Anarchy",
+      "name": "Lan Wang",
+      "population": 5336128,
+      "power_control_percent": 17,
+      "power_reinforcement": 533,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Industrial",
+      "security": "medium_criminal",
+      "updated_at": "2026-12-09T22:28:42Z"
+    },
+    {
+      "age_hours": 2,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 58.62,
+      "government": "Anarchy",
+      "name": "Carmenta",
+      "population": 7844161,
+      "power_control_percent": 7.1,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 3304,
+      "powers": [
+        "Aisling Duval",
+        "Yuri Grom"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "Refinery",
+      "security": "high_criminal",
+      "updated_at": "2026-12-09T20:29:03Z"
+    },
+    {
+      "age_hours": 6,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 58.77,
+      "government": "Anarchy",
+      "name": "Othime",
+      "population": 44364,
+      "power_control_percent": 25.3,
+      "power_reinforcement": 128,
+      "power_state": "exploited",
+      "power_undermining": 91,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Yuri Grom"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "Refinery",
+      "security": "low_criminal",
+      "updated_at": "2026-12-09T17:05:57Z"
+    }
+  ],
+  "total": 87,
+  "total_is_capped": false
+}

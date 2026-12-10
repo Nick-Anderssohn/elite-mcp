@@ -1,0 +1,25 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "security": {
+      "value": [
+        "$GALAXY_MAP_SECURITY_low_criminal;",
+        "$GALAXY_MAP_SECURITY_medium_criminal;",
+        "$GALAXY_MAP_SECURITY_high_criminal;"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

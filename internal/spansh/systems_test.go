@@ -24,7 +24,9 @@ type systemCase struct {
 
 // systemCases are the searches of acceptance criterion 7, each within 50 ly
 // with a page of 3: Empire and high security from Achenar, the rest from
-// Sol. Some names are written as a caller might, not as Spansh spells them.
+// Sol; and, appended last because other tests take a case by its place in
+// the list, the three criminal security levels within 100 ly of Sol. Some
+// names are written as a caller might, not as Spansh spells them.
 var systemCases = []systemCase{
 	{"FactionInBoom", "boom", search.SystemQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
@@ -44,7 +46,28 @@ var systemCases = []systemCase{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
 		MinPopulation: 1000000000,
 	}},
+	{"CriminalSecurity", "criminal_security", criminalSecurityQuery()},
 }
+
+// criminalSecurityQuery is a search for systems of any of the three
+// criminal security levels within 100 ly of Sol, with a page of 3.
+func criminalSecurityQuery() search.SystemQuery {
+	return search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 100, Limit: 3,
+		Securities: criminalLevels(),
+	}
+}
+
+// criminalLevels are the three security levels the game's update 4.5.0.0
+// added.
+func criminalLevels() []search.Security {
+	return []search.Security{search.SecurityLowCriminal, search.SecurityMediumCriminal, search.SecurityHighCriminal}
+}
+
+// madeUpSecurity is a security value in the shape of Spansh's raw game text
+// keys that no list holds: the made-up unknown value of the security
+// fixtures, which the adapter must neither send nor decode.
+const madeUpSecurity = "$GALAXY_MAP_SECURITY_made_up;"
 
 // empireHighQuery is a search for Empire systems with high security within
 // 50 ly of Achenar, with a page of 3.
@@ -475,8 +498,8 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		holds []string
 	}{
 		{fieldAllegiance, 7, mapValues(allegianceNames)},
-		// The four levels and one junk value.
-		{fieldSecurity, 5, mapValues(securityNames)},
+		// The seven levels and one made-up value.
+		{fieldSecurity, 8, mapValues(securityNames)},
 		{fieldPowerState, 4, mapValues(powerStateNames)},
 		{fieldControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldFactionStates, 21, []string{"Boom", "Civil War", "None", "Infrastructure Failure"}},
@@ -528,12 +551,13 @@ func TestDecodeSystemValueLists(t *testing.T) {
 	})
 }
 
-// TestJunkSecurityValuesAreNeverSent checks that the raw game text keys in
-// Spansh's security list are never mapped, so never written into a request,
-// and that a row holding one decodes with no security.
+// TestJunkSecurityValuesAreNeverSent checks that a value of Spansh's
+// security list the adapter does not map is never written into a request,
+// and that a row holding one decodes with no security. The recorded list
+// holds one, made up, in the shape of the raw game text keys.
 func TestJunkSecurityValuesAreNeverSent(t *testing.T) {
-	// The two the research found, and any the recorded list holds today.
-	junk := []string{"$GALAXY_MAP_SECURITY_high_criminal;", "$GALAXY_MAP_SECURITY_low_criminal;"}
+	// The made-up value, and any other the recorded list holds.
+	junk := []string{madeUpSecurity}
 	mappedNames := mapValues(securityNames)
 	recorded := 0
 	for _, v := range recordedList(t, fieldSecurity) {
@@ -562,9 +586,44 @@ func TestJunkSecurityValuesAreNeverSent(t *testing.T) {
 			t.Errorf("a row with %q has the security %q", v, s)
 		}
 	}
-	// Asking for every level sends the four mapped values and nothing else.
+	// Asking for every level sends the seven mapped values and nothing else.
 	b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", Securities: search.AllSecurities()})
-	sameJSON(t, b.filter(t, "security"), `{"value":["Anarchy","Low","Medium","High"]}`)
+	sameJSON(t, b.filter(t, "security"), `{"value":["Anarchy","Low","Medium","High",`+
+		`"$GALAXY_MAP_SECURITY_low_criminal;","$GALAXY_MAP_SECURITY_medium_criminal;","$GALAXY_MAP_SECURITY_high_criminal;"]}`)
+}
+
+// TestCriminalSecurityLevels checks that a search for a criminal security
+// level sends Spansh's raw value for it, and that a row holding the raw
+// value shows the level.
+func TestCriminalSecurityLevels(t *testing.T) {
+	raw := map[search.Security]string{
+		search.SecurityLowCriminal:    "$GALAXY_MAP_SECURITY_low_criminal;",
+		search.SecurityMediumCriminal: "$GALAXY_MAP_SECURITY_medium_criminal;",
+		search.SecurityHighCriminal:   "$GALAXY_MAP_SECURITY_high_criminal;",
+	}
+	t.Run("sent", func(t *testing.T) {
+		for _, level := range criminalLevels() {
+			b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", Securities: []search.Security{level}})
+			sameJSON(t, b.filter(t, "security"), `{"value":[`+strconv.Quote(raw[level])+`]}`)
+		}
+	})
+	t.Run("read", func(t *testing.T) {
+		for _, level := range criminalLevels() {
+			page, err := decodeSystemSearch([]byte(`{"results":[{"security":` + strconv.Quote(raw[level]) + `}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := page.Systems[0].Security; s != level {
+				t.Errorf("a row with %q has the security %q, want %q", raw[level], s, level)
+			}
+		}
+		// The recorded answer to the golden search holds the raw values.
+		for _, row := range decodeSystemFile(t, "criminal_security.json").Systems {
+			if !slices.Contains(criminalLevels(), row.Security) {
+				t.Errorf("%s has the security %q, want a criminal level", row.Name, row.Security)
+			}
+		}
+	})
 }
 
 // TestIgnoredSystemFilterIsCaught serves, for the Empire and high security
@@ -648,7 +707,7 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnresolvedFactionState": every(func(q *search.SystemQuery) { q.FactionStates[0] = "boom" }),
 		"UnresolvedPower":        every(func(q *search.SystemQuery) { q.ControllingPowers[0] = "jerome archer" }),
 		"UnmappedAllegiance":     every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
-		"UnmappedSecurity":       every(func(q *search.SystemQuery) { q.Securities[0] = "$GALAXY_MAP_SECURITY_low_criminal;" }),
+		"UnmappedSecurity":       every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
 		"UnmappedPowerState":     every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),
 	} {
 		t.Run(name, func(t *testing.T) {

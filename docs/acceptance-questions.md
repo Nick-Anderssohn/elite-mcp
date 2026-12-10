@@ -16,7 +16,7 @@ System names are well-known public systems, used as examples. Most search and di
 |---|---|---|
 | S1 | Where is the nearest raw material trader to Sol with a large landing pad? | Material trader kind, pad size, sort by distance |
 | S2 | Is there a Guardian technology broker within 100 ly of Shinrarta Dezhra that is not on a planet and is less than 2,000 ls from the star? | Technology broker kind, distance limit, planetary filter, arrival distance |
-| S3 | Where is the nearest Interstellar Factors to Deciat? I do not want a fleet carrier. | A named service; fleet carriers left out by default |
+| S3 | Where is the nearest Record Cleaner to Deciat? I do not want a fleet carrier. | A named service, the Record Cleaner the game's update 4.5.0.0 added; fleet carriers left out by default |
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
@@ -54,6 +54,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Y2 | Which high-security Empire systems are within 50 ly of Achenar? | Allegiance and security together |
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
 | Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
+| Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
 
 ## `find_stars`
 

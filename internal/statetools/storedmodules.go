@@ -86,7 +86,6 @@ type storedModuleOutput struct {
 	Mount  string `json:"mount,omitempty" jsonschema:"How a weapon is mounted: fixed, gimballed or turreted. Absent for a module that has no mount."`
 	Code   string `json:"code" jsonschema:"The game's code of the module, in lower case."`
 	storedPlaceOutput
-	Hot                  bool     `json:"hot" jsonschema:"Whether the module is hot: taken from a ship while the player was wanted."`
 	Blueprint            string   `json:"blueprint,omitempty" jsonschema:"The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering, or its engineering is not known."`
 	BlueprintName        string   `json:"blueprint_name,omitempty" jsonschema:"The blueprint's English name on this kind of module, such as Increased FSD Range, from the server's blueprints table. Absent with blueprint, and when the table does not know the blueprint; a warning then says so."`
 	Grade                *int     `json:"grade,omitempty" jsonschema:"The blueprint's grade, 1 to 5."`
@@ -217,10 +216,12 @@ func keptStoredModules(all []commander.StoredModule, in storedModulesInput) []co
 }
 
 // storedModuleOut maps one stored module to its row: by the rule of
-// ship_loadout's rows, without slot and modified values.
+// ship_loadout's rows, without slot and modified values. Whether the journal
+// called the module hot is not shown: the game's update 4.5.0.0 did away
+// with hot modules.
 func storedModuleOut(m commander.StoredModule) storedModuleOutput {
 	row := storedModuleOutput{
-		Code: m.Code, Hot: m.Hot,
+		Code:              m.Code,
 		storedPlaceOutput: storedPlaceOut(m.Place, m.TransferCost, m.TransferTime),
 	}
 	row.Name, row.Class, row.Rating, row.Mount = moduleNames(m.Module, m.InTable)

@@ -27,7 +27,9 @@ const maxPlanLabelChars = 40
 // from, what unloggedGainSentences says of a gain of materials the game does
 // not log, how rolls are counted and the note on moving up early, which engineer
 // is assumed, how a grade above the player's rank is counted, what is said of
-// Merc Coin, that it plans ship modules only, and ends with one example call.
+// Merc Coin, that it plans ship modules only, that a kind of module the game
+// has removed is refused, named from gamedata's list, and ends with one
+// example call.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
 	"for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; " +
 	"and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. " +
@@ -45,6 +47,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"A need above a material's cap is said, not refused: the player must gather and spend it in parts. " +
 	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
 	"It plans ship modules only, not suits or hand weapons. " +
+	"A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: " + removedKindsListed() + ". " +
 	envelopeSentences + "\n" +
 	`Example: {"entries": [{"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager"}]}`
 
@@ -516,6 +519,7 @@ func entryErrorText(entry string, pe *planEntryError) string {
 		notTable *fittedNotInTableError
 		unknown  *unknownNameError
 		onFoot   *onFootEngineerError
+		removed  *removedKindError
 	)
 	switch {
 	case errors.As(pe, &choice):
@@ -546,6 +550,9 @@ func entryErrorText(entry string, pe *planEntryError) string {
 			"Give its kind in module_kind instead, to plan from nothing.", entry, notTable.Slot)
 	case errors.As(pe, &unknown):
 		return unknownNameText(entry, pe.Field, unknown)
+	case errors.As(pe, &removed):
+		return fmt.Sprintf("%s: %s No engineer works on it now, so it cannot be engineered. Call again without this entry.",
+			entry, removedKindSentence(removed.Group, removed.Update))
 	case errors.As(pe, &onFoot):
 		return fmt.Sprintf("%s: %s works on suits and hand weapons on foot, not on ship modules. "+
 			"Name an engineer who works on ships, or leave engineer out to have one assumed.", entry, onFoot.Engineer.Name)

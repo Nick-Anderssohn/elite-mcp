@@ -1,0 +1,302 @@
+{
+  "count": 87,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "5367098526528",
+      "id64": 5367098526528,
+      "name": "WISE J0254+0223",
+      "x": -2.03125,
+      "y": -18.0625,
+      "z": -16.0,
+      "distance": 24.2152820097661,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Service",
+      "secondary_economy": "None",
+      "population": 159272,
+      "body_count": 1,
+      "controlling_minor_faction": "Brothers of Lung",
+      "controlling_minor_faction_state": "Public Holiday",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Public Holiday"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.452811,
+          "name": "Brothers of Lung",
+          "state": "Public Holiday"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.374498,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "pending_states": [
+            "Outbreak"
+          ],
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.172691,
+          "name": "PSPF-LF 2 Liberals",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.047203,
+      "power_state_reinforcement": 430,
+      "power_state_undermining": 108,
+      "updated_at": "2026-12-09T22:19:54Z"
+    },
+    {
+      "id": "5369246010208",
+      "id64": 5369246010208,
+      "name": "Sin",
+      "x": 23.09375,
+      "y": -20.90625,
+      "z": 17.84375,
+      "distance": 35.8997491939359,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "primary_economy": "Industrial",
+      "secondary_economy": "High Tech",
+      "population": 125470190,
+      "body_count": 9,
+      "controlling_minor_faction": "Black Hand of Orion",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.090543,
+          "name": "Allied Tauernonese Dominion",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.3833,
+          "name": "Black Hand of Orion",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.091549,
+          "name": "Confederacy of Moepirt",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion",
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.130785,
+          "name": "Earth Defense Fleet",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Civil Liberty",
+            "Expansion"
+          ],
+          "allegiance": "Empire",
+          "government": "Corporate",
+          "influence": 0.084507,
+          "name": "East India Company",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Election"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.130785,
+          "name": "Lu Yupik Creative Network",
+          "state": "Election"
+        },
+        {
+          "active_states": [
+            "Civil Liberty"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.088531,
+          "name": "Union of LHS 3295 Progressive Party",
+          "state": "Civil Liberty"
+        }
+      ],
+      "controlling_power": "Zemina Torval",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.132972,
+      "power_state_reinforcement": 38,
+      "power_state_undermining": 3697,
+      "updated_at": "2026-12-09T22:04:53Z"
+    },
+    {
+      "id": "525873432939",
+      "id64": 525873432939,
+      "name": "Psi Capricorni",
+      "x": -13.53125,
+      "y": -28.21875,
+      "z": 36.21875,
+      "distance": 47.8663809963475,
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "security": "$GALAXY_MAP_SECURITY_medium_criminal;",
+      "primary_economy": "Military",
+      "secondary_economy": "Extraction",
+      "population": 94133,
+      "body_count": 18,
+      "controlling_minor_faction": "Diamond Frogs",
+      "controlling_minor_faction_state": "None",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.392354,
+          "name": "Diamond Frogs",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion",
+            "War"
+          ],
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.185111,
+          "name": "Gilgamesh Corps Orbital Protection",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.105634,
+          "name": "Psi Capricorni Gold Vision Co",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.105634,
+          "name": "Psi Capricorni Noblement",
+          "state": "Civil War"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.026157,
+          "name": "Psi Capricorni Purple Brothers",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.185111,
+          "name": "Space Poultry",
+          "state": "War"
+        }
+      ],
+      "controlling_power": "Yuri Grom",
+      "power": [
+        "Aisling Duval",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.087495,
+      "power_state_reinforcement": 27,
+      "power_state_undermining": 3,
+      "updated_at": "2026-12-09T21:20:00Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "security": {
+        "value": [
+          "$GALAXY_MAP_SECURITY_low_criminal;",
+          "$GALAXY_MAP_SECURITY_medium_criminal;",
+          "$GALAXY_MAP_SECURITY_high_criminal;"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "F8755A3C-F422-11F1-A85A-ACF745C6CC4B",
+  "size": 3
+}

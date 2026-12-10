@@ -416,10 +416,12 @@ type LegalState struct {
 	At    time.Time // the time of the Status.json it was read from
 }
 
-// AllLegalStateWords returns the closed list of the words the game's journal
-// documentation lists for the legal state of Status.json, spelled and ordered
-// as it lists them. The documentation says what none of them means. Each call
-// returns a new slice.
+// AllLegalStateWords returns the closed list of the words the server knows
+// for the legal state of Status.json. The first seven, Clean to Warrant, are
+// the words Frontier's journal manual lists, spelled and ordered as it lists
+// them; Allied and Thargoid, the last two, are in the community's
+// documentation of the journal. Neither says what any of them means. Each
+// call returns a new slice.
 func AllLegalStateWords() []string {
 	return []string{"Clean", "IllegalCargo", "Speeding", "Wanted", "Hostile", "PassengerWanted", "Warrant", "Allied", "Thargoid"}
 }

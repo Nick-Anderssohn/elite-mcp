@@ -318,7 +318,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"legal_state_not_listed": {
 			{commander.Warning{Kind: commander.WarnLegalStateNotListed},
-				"legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."},
+				"legal_state holds a word that is not on the server's list, and it is passed on as the game wrote it."},
 		},
 		"rank_reward_not_counted": {
 			// It ends with the action of the materials' part, and holds no

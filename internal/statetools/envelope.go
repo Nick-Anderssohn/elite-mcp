@@ -187,7 +187,7 @@ func warningWhy(w commander.Warning) string {
 			plural(w.Count, "stored module has", "stored modules have"))
 	case commander.WarnLegalStateNotListed:
 		// It holds no word: a warning never holds a journal value.
-		return "legal_state holds a word the game's documentation does not list, and it is passed on as the game wrote it."
+		return "legal_state holds a word that is not on the server's list, and it is passed on as the game wrote it."
 	case commander.WarnRankRewardNotCounted:
 		// It says no reward was claimed and gives no count: the server can
 		// know neither.

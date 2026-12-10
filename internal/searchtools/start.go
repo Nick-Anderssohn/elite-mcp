@@ -158,20 +158,30 @@ func noSystemText(arg startArg, why string) string {
 // into the error the model reads, and decides what the log gets. A search
 // from a named system is worded and logged as it always was. A search from
 // the player's system logs no text that can carry the system's name: a
-// system Spansh does not know is worded as the player's, a contract breach
-// logs its kind and not its detail, and an error the tools would pass on
-// unchanged is replaced by one that names its kind only.
+// system Spansh does not know is worded as the player's; a value missing
+// from Spansh's list is worded as for a named search, and logs its list and
+// its string, which are of the adapter's mapping, and not its detail; any
+// other contract breach logs its kind and not its detail; and an error the
+// tools would pass on unchanged is replaced by one that names its kind only.
 func (s start) toolError(err error, props map[string]string) error {
 	if !s.fromPlayer {
 		return toolError(err, props)
 	}
 	var (
 		unknown  *search.UnknownSystemError
+		missing  *search.SourceValueMissingError
 		contract *search.SourceContractError
 	)
 	switch {
 	case errors.As(err, &unknown) && unknown.Field == s.arg.field:
 		return toolkit.UserError(unknownPlayerSystemText(unknown, s.arg))
+	case errors.As(err, &missing):
+		// The list and the string are of the adapter's own mapping, and
+		// cannot carry the system's name; the detail is the adapter's
+		// prose, and is left out as any contract breach's is.
+		return toolkit.UserErrorWithCause(valueMissingText(missing), fmt.Errorf(
+			"%s's %s list no longer holds %q, which the search maps a value to, on a search from the player's system; "+
+				"the detail is left out", missing.Source, missing.List, missing.Missing))
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, errors.New(
 			"the source's answer broke its contract, on a search from the player's system; "+

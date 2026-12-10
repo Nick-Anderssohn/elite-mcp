@@ -46,6 +46,7 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		refused  *search.UnknownNamesError
 		unnamed  *search.UnknownNameError
 		unavail  *search.SourceUnavailableError
+		missing  *search.SourceValueMissingError
 		contract *search.SourceContractError
 	)
 	switch {
@@ -67,11 +68,46 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		// The one failure that a later call will not fix: an answer too
 		// large to read.
 		return toolkit.UserError(sourceName + "'s answer to this search was too large to read, so nothing is shown. Narrow the search or ask for a smaller limit, and call again."), true
+	// A value missing from the source's list wraps a contract error, so it
+	// comes before the text of any other.
+	case errors.As(err, &missing):
+		return toolkit.UserErrorWithCause(valueMissingText(missing), contractCause(&missing.SourceContractError)), true
 	case errors.As(err, &contract):
 		return toolkit.UserErrorWithCause(contractText, contractCause(contract)), true
 	default:
 		return nil, false
 	}
+}
+
+// valueMissingText is what the model reads when a string the search needs
+// is not in the source's own list any more: the argument's value that stands
+// for it, when the error has one, and the string; that the source has
+// probably renamed it; that no search was made; that the server must be
+// updated before it can ask for it again; and that the other values are not
+// affected. Nothing came back from a search, so it says nothing of an
+// answer.
+func valueMissingText(e *search.SourceValueMissingError) string {
+	var b strings.Builder
+	switch {
+	case e.Value == "":
+		fmt.Fprintf(&b, "This search needs %q from %s's %s list, which no longer holds it: %s has probably renamed it. ",
+			e.Missing, sourceName, e.List, sourceName)
+	case e.Value == e.Missing:
+		fmt.Fprintf(&b, "The value %q is no longer in %s's %s list: %s has probably renamed it. ",
+			e.Value, sourceName, e.List, sourceName)
+	default:
+		fmt.Fprintf(&b, "The value %q stands for %q, which %s's %s list no longer holds: %s has probably renamed it. ",
+			e.Value, e.Missing, sourceName, e.List, sourceName)
+	}
+	b.WriteString("No search was made. ")
+	if e.Value == "" {
+		fmt.Fprintf(&b, "This server must be updated before it can make this search again; tell the user. "+
+			"No value the call gave stands for %q, so the other values are not affected.", e.Missing)
+	} else {
+		fmt.Fprintf(&b, "This server must be updated before it can search for %q again; tell the user. "+
+			"The other values are not affected: a search that leaves %q out can still be made.", e.Value, e.Value)
+	}
+	return b.String()
 }
 
 func invalidQueryText(e *search.InvalidQueryError, props map[string]string) string {

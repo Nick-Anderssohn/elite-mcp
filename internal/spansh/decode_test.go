@@ -211,8 +211,6 @@ func TestDecodeStations(t *testing.T) {
 	})
 }
 
-// stationsWithin5 runs the Guardian broker search within 5 ly of Sol, which
-// has no match.
 // TestARemovedServiceOfARowIsLeftOut decodes a recorded row that lists
 // Interstellar Factors, which the game's update 4.5.0.0 removed and the
 // adapter no longer maps: the row keeps its other services and loses that
@@ -256,6 +254,8 @@ func TestARemovedServiceOfARowIsLeftOut(t *testing.T) {
 	}
 }
 
+// stationsWithin5 runs the Guardian broker search within 5 ly of Sol, which
+// has no match.
 func stationsWithin5(t *testing.T, r replay) search.StationPage {
 	t.Helper()
 	page, err := r.svc.Stations(context.Background(), search.StationQuery{

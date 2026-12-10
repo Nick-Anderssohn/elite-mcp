@@ -2,7 +2,7 @@
 
 These are the per-cycle plan files of the PR workflow, one for each cycle that has merged. They are the committed record that `docs/decisions.md` asks for ("Where plan files live"). The working copies are in the git-ignored `plans/` folder, which is never committed.
 
-Each file is the plan as it stood when it was copied here, plans 1 to 23 on 2026-12-06, plan 24 on 2026-12-08 and plan 25 on 2026-12-09: the plan its cycle read, with every edit made to it before and during its run. They were copied unchanged, with one exception: plans 04 to 07 named the `plans/` folder by its full path on the owner's PC, which is written here as `<project folder>/plans/`.
+Each file is the plan as it stood when it was copied here, plans 1 to 23 on 2026-12-06, plan 24 on 2026-12-08 and plans 25 and 26 on 2026-12-09: the plan its cycle read, with every edit made to it before and during its run. They were copied unchanged, with one exception: plans 04 to 07 named the `plans/` folder by its full path on the owner's PC, which is written here as `<project folder>/plans/`.
 
 A plan is a record of what a cycle was asked to build. It is not updated when a later cycle changes what it built. For what is true now, read `CLAUDE.md`, `docs/features.md` and the code. Where a cycle's review changed a contract of its plan, the plan says so in a note marked "As built" (plan 23 has one).
 
@@ -33,5 +33,6 @@ A plan is a record of what a cycle was asked to build. It is not updated when a 
 | 23 | `23-live-use-2.md` | `live-use-2` | #30 | `52a2c1c` |
 | 24 | `24-blind-test.md` | `blind-test` | #32 | `f03bab6` |
 | 25 | `25-refused-names.md` | `refused-names` | #34 | `a21b7b0` |
+| 26 | `26-law-and-disorder.md` | `law-and-disorder` | #35 | `c5eac46` |
 
-The overall designs the cycles were cut from are `docs/plan.md` (cycles 1 to 10) and `docs/plan-milestone-2.md` (cycles 11 to 20). Cycles 21 to 23 came from live use; `docs/feature-requests.md` records what was reported and asked. Cycle 24 came from the blind test of the tool descriptions (`docs/blind-test.md`). Cycle 25 takes back two things plan 24 built, the final `s` and the reading of `FSD` in the searches; `docs/decisions.md`, "A name a list lacks is refused, with the names to choose from", says why.
+The overall designs the cycles were cut from are `docs/plan.md` (cycles 1 to 10) and `docs/plan-milestone-2.md` (cycles 11 to 20). Cycles 21 to 23 came from live use; `docs/feature-requests.md` records what was reported and asked. Cycle 24 came from the blind test of the tool descriptions (`docs/blind-test.md`). Cycle 25 takes back two things plan 24 built, the final `s` and the reading of `FSD` in the searches; `docs/decisions.md`, "A name a list lacks is refused, with the names to choose from", says why. Cycle 26 follows the game's update 4.5.0.0, "Law & Disorder", where Frontier's update notes settle it; `docs/research/law-and-disorder-impact.md` holds the research and `docs/decisions.md`, "The Law & Disorder update: what changes now", the decisions.

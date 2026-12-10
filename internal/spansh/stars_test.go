@@ -616,14 +616,14 @@ func TestStarSearchRejectsUnnormalisedQuery(t *testing.T) {
 	q.Kinds = []search.StarKind{search.StarO, "pulsar"}
 	if _, err := c.starSearch(ctx, q); err == nil {
 		t.Error("an unmapped kind: no error")
-	} else if _, ok := err.(*search.SourceContractError); ok {
+	} else if isContract(err) {
 		t.Errorf("error = %v; an unmapped kind is the caller's bug, not Spansh's", err)
 	}
 
 	_, err := mappedMany(ctx, c, fieldSubtype, []search.StarKind{search.StarO}, map[search.StarKind][]string{search.StarO: nil})
 	if err == nil {
 		t.Error("a kind with no subtypes: no error")
-	} else if _, ok := err.(*search.SourceContractError); ok {
+	} else if isContract(err) {
 		t.Errorf("error = %v; a kind with no subtypes is the caller's bug, not Spansh's", err)
 	}
 }

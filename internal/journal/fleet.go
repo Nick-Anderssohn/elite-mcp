@@ -51,7 +51,6 @@ type rawListedShip struct {
 	ShipTypeLocalised field[string]             `json:"ShipType_Localised"`
 	Name              field[string]             `json:"Name"`
 	Value             field[int64]              `json:"Value"`
-	Hot               field[bool]               `json:"Hot"`
 	StarSystem        field[string]             `json:"StarSystem"`
 	ShipMarketID      field[commander.MarketID] `json:"ShipMarketID"`
 	TransferPrice     field[int64]              `json:"TransferPrice"`
@@ -73,7 +72,6 @@ func listedShips(raw []rawListedShip) ([]commander.ListedShip, bool) {
 			TypeName:      s.ShipTypeLocalised.opt(),
 			Name:          s.Name.opt(),
 			Value:         s.Value.opt(),
-			Hot:           s.Hot.opt(),
 			System:        s.StarSystem.opt(),
 			MarketID:      s.ShipMarketID.opt(),
 			TransferPrice: s.TransferPrice.opt(),
@@ -117,7 +115,6 @@ func decodeStoredModules(line []byte) ([]commander.Event, bool) {
 			MarketID:     it.MarketID.opt(),
 			TransferCost: it.TransferCost.opt(),
 			TransferTime: it.TransferTime.opt(),
-			Hot:          it.Hot.opt(),
 			InTransit:    it.InTransit.opt(),
 			Engineering:  it.engineering(),
 		})

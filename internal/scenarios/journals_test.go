@@ -47,6 +47,8 @@ var journalBuilders = map[string]func() storedFolder{
 	fleetFolder:     buildFleetFolder,
 
 	currentSystemFolder: buildCurrentSystemFolder,
+	powerplayFolder:     buildPowerplayFolder,
+	unoccupiedFolder:    buildUnoccupiedFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -767,6 +769,162 @@ func buildFleetFolder() storedFolder {
 			journaltest.Name(newest, 1): newestFile,
 		},
 		askedAt: newest.Add(10 * time.Minute),
+	}
+}
+
+// buildPowerplayFolder writes the folder of PP1, PO1 and RK2. In the older
+// file, on Wednesday 2026-12-09, a commander pledged to powerplayPower for
+// thirty days logs in, with a Powerplay line that gives rank powerplayRank
+// and 10,000 merits, and gains 200 merits. In the newer file, on Thursday
+// 2026-12-10, after the weekly cycle turned over at 07:00 UTC, the same
+// commander logs in with no Powerplay line, as the game sometimes does, and
+// with the lists of ranks, progress and reputation, in powerplaySystem,
+// which their own Power controls; and gains 300 and then 150 merits, to
+// powerplayMerits. So the rank and the start of the pledge are found only by
+// the walk into the older file, and the merits of the cycle are the newer
+// file's 450. The place line lists the factions out of the order of their
+// influence; the first two of politicsFactionsByInfluence are at war, and
+// politicsPendingFaction has politicsPendingState pending. The federation's
+// reputation is exactly on the threshold of friendly. Every rank, merit,
+// reputation, influence and figure of the politics is made up.
+func buildPowerplayFolder() storedFolder {
+	older := time.Date(2026, 12, 9, 19, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
+	const thirtyDays = 30 * 24 * 60 * 60
+
+	gaia, constitution, workers := politicsControllingFaction, politicsPendingFaction, politicsFactionsByInfluence[2].(string)
+	politics := journaltest.Politics{
+		Allegiance:          "Federation",
+		Government:          "$government_Democracy;",
+		GovernmentLocalised: "Democracy",
+		Security:            "$SYSTEM_SECURITY_high;",
+		SecurityLocalised:   "High Security",
+		ControllingFaction:  gaia,
+		Powerplay: &journaltest.SystemPowerplay{
+			State:            powerplayState,
+			ControllingPower: powerplayPower,
+			Powers:           []string{powerplayPower, powerplayRival},
+			ControlProgress:  0.75,
+			Reinforcement:    1200,
+			Undermining:      300,
+		},
+		Factions: []journaltest.Faction{
+			{Name: workers, Influence: 0.15, Government: "Democracy", Allegiance: "Federation", MyReputation: 0},
+			{
+				Name: gaia, FactionState: "War", Influence: 0.55, Government: "Democracy", Allegiance: "Federation",
+				MyReputation: 40.5, ActiveStates: []string{"War"},
+			},
+			{
+				Name: constitution, FactionState: "War", Influence: 0.3, Government: "Dictatorship", Allegiance: "Federation",
+				MyReputation: -10, ActiveStates: []string{"War"}, PendingStates: []string{politicsPendingState},
+			},
+		},
+		Conflicts: []journaltest.Conflict{{
+			WarType:  "war",
+			Faction1: journaltest.ConflictSide{Name: gaia, Stake: "Example Port", WonDays: 2},
+			Faction2: journaltest.ConflictSide{Name: constitution, WonDays: 1},
+		}},
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: older.Add(10 * time.Second), StarSystem: powerplaySystem, Body: powerplaySystem, BodyType: "Star"}.Line(),
+		journaltest.Powerplay{
+			At: older.Add(12 * time.Second), Power: powerplayPower, Rank: powerplayRank, Merits: 10000, TimePledged: thirtyDays,
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: older.Add(16 * time.Second)}.Line(),
+		journaltest.PowerplayMerits{At: older.Add(20 * time.Minute), Power: powerplayPower, MeritsGained: 200, TotalMerits: 10200}.Line(),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+
+	newerFile := lines(
+		journaltest.Fileheader{At: newer}.Line(),
+		journaltest.Commander{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.Rank{At: newer.Add(6 * time.Second), Ranks: journaltest.Ladders{Combat: 3, Trade: 5, Explore: 4}}.Line(),
+		journaltest.Progress{At: newer.Add(6 * time.Second), Percent: journaltest.Ladders{Combat: 41, Trade: 88, Explore: 10}}.Line(),
+		journaltest.Reputation{
+			At:         newer.Add(6 * time.Second),
+			Federation: powerplayReputation[0], Empire: powerplayReputation[1],
+			Alliance: powerplayReputation[2], Independent: powerplayReputation[3],
+		}.Line(),
+		journaltest.Location{
+			At: newer.Add(10 * time.Second), StarSystem: powerplaySystem, Body: powerplaySystem, BodyType: "Star", Politics: politics,
+		}.Line(),
+		journaltest.Missions{At: newer.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: newer.Add(16 * time.Second)}.Line(),
+		journaltest.PowerplayMerits{At: newer.Add(10 * time.Minute), Power: powerplayPower, MeritsGained: 300, TotalMerits: 10500}.Line(),
+		journaltest.PowerplayMerits{
+			At: newer.Add(20 * time.Minute), Power: powerplayPower, MeritsGained: 150, TotalMerits: powerplayMerits,
+		}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): olderFile,
+			journaltest.Name(newer, 1): newerFile,
+		},
+		askedAt: newer.Add(30 * time.Minute),
+	}
+}
+
+// buildUnoccupiedFolder writes the folder of PO2. A commander pledged to
+// powerplayPower logs in in Sol, with a Powerplay line, and jumps into
+// unoccupiedSystem, which no Power controls: its Powers are
+// unoccupiedPowers, the two with conflict progress, theirs among them, with
+// unoccupiedProgress. Every rank, merit, influence and figure of the
+// politics is made up.
+func buildUnoccupiedFolder() storedFolder {
+	at := time.Date(2026, 12, 8, 20, 0, 0, 0, time.UTC)
+	rival, own := unoccupiedPowers[0].(string), unoccupiedPowers[1].(string)
+	politics := journaltest.Politics{
+		Allegiance:          "Alliance",
+		Government:          "$government_Corporate;",
+		GovernmentLocalised: "Corporate",
+		Security:            "$SYSTEM_SECURITY_medium;",
+		SecurityLocalised:   "Medium Security",
+		ControllingFaction:  "Alpha Centauri Inc",
+		Powerplay: &journaltest.SystemPowerplay{
+			State:  "Unoccupied",
+			Powers: []string{rival, own},
+			ConflictProgress: []journaltest.ConflictProgress{
+				{Power: rival, Progress: unoccupiedProgress[0].(float64)},
+				{Power: own, Progress: unoccupiedProgress[1].(float64)},
+			},
+		},
+		Factions: []journaltest.Faction{
+			{Name: "Alpha Centauri Inc", Influence: 0.6, Government: "Corporate", Allegiance: "Alliance", MyReputation: 5},
+			{Name: "Hutton Orbital Truckers", Influence: 0.4, Government: "Cooperative", Allegiance: "Independent", MyReputation: 20},
+		},
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: powerplaySystem, Body: powerplaySystem, BodyType: "Star"}.Line(),
+		journaltest.Powerplay{At: at.Add(12 * time.Second), Power: own, Rank: 2, Merits: 3000, TimePledged: 7 * 24 * 60 * 60}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.FSDJump{
+			At: at.Add(10 * time.Minute), StarSystem: unoccupiedSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, Politics: politics,
+		}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(30 * time.Minute),
+	}
+}
+
+// TestPowerplayFoldersNameMadeUpPowers checks that the Powers the two
+// Powerplay folders name are journaltest's made-up ones, which do not exist
+// in the game.
+func TestPowerplayFoldersNameMadeUpPowers(t *testing.T) {
+	if powerplayPower != journaltest.DefaultPower || powerplayRival != journaltest.OtherPower {
+		t.Errorf("the folders name %q and %q, want journaltest's made-up %q and %q",
+			powerplayPower, powerplayRival, journaltest.DefaultPower, journaltest.OtherPower)
 	}
 }
 

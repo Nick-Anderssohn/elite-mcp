@@ -206,15 +206,13 @@ func boolRank(b bool) int {
 
 // judgeCargo judges Cargo.json against the state: the ship's cargo, from the
 // file or the last cargo line that listed the hold, and the warnings about
-// the file. A file not ready, of another commander, or of the SRV is a
-// warning; a file older than the newest cargo line of the ship, or than the
-// switch to the ship flown, gives way to the lines without one.
+// the file. A file not ready, unusable, of another commander, or of the SRV
+// is a warning; a file older than the newest cargo line of the ship, or than
+// the switch to the ship flown, gives way to the lines without one.
 func (s *State) judgeCargo(f SideFile[CargoFile]) (Cargo, []Warning) {
 	c := s.current
 	var warnings []Warning
 	switch f.State {
-	case SideNotReady:
-		warnings = append(warnings, Warning{Kind: WarnSideFileNotReady, File: CargoSideFile})
 	case SidePresent:
 		if c == nil {
 			break // no commander to serve it to
@@ -225,13 +223,15 @@ func (s *State) judgeCargo(f SideFile[CargoFile]) (Cargo, []Warning) {
 		}
 		switch vesselOfCargo(f.Value.Vessel) {
 		case cargoOfTheShip:
-			ofAnEarlierShip := c.ship.known && f.At.Before(c.shipSince)
+			ofAnEarlierShip := c.ship.known && f.At.Before(c.shipSince())
 			if !ofAnEarlierShip && !f.At.Before(c.cargo.lineAt) {
 				return cargoOf(CargoFromFile, f.At, f.Value.Inventory), warnings
 			}
 		case cargoOfTheSRV:
 			warnings = append(warnings, Warning{Kind: WarnCargoFileOfTheSRV})
 		}
+	default:
+		warnings = append(warnings, sideFileWarnings(f.State, CargoSideFile)...)
 	}
 	switch {
 	case c == nil:

@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -49,9 +49,28 @@
 // views of one reading: both read the same newest journal line, and the
 // power file's own time, read before the first question and after the last,
 // did not change. A pair that is not is taken again, at most three times;
-// after that, and with no usable power file, it passes and its line says so.
-// Its judge is a pure function of the two views, which TestLivePowerLogic
-// hands views built by hand.
+// after that it passes, and its line says so. Whether or not a pair was
+// judged, it fails when any reading it takes of the power file is
+// commander.SideUnusable, whole and refused by the reader, or a view warns of
+// one. Its line, which starts "live power:", holds counts only, among them
+// another_ship, 1 when the draw is left out because the journals show the file
+// was written while the player's ship was another, unusable, and
+// without_figure, the modules the file of the judged pair lists with no
+// figure. Its judge is a pure function of the two views, which
+// TestLivePowerLogic hands views built by hand. Its readers are made with the
+// journal.Options it is given, a reader for each Tracker, and its Logic test
+// passes Options whose Wait returns at once.
+// TestLiveSideFiles is the side-file check. It reads the four side files,
+// Status.json, ModulesInfo.json, NavRoute.json and Cargo.json, through
+// journal, and fails when one is commander.SideUnusable: whole, and refused
+// by the reader. A file that is not ready is read again, at most three
+// readings of the four files in all, and fails the check when it is still not
+// ready on the last; an absent file passes. Its line, which starts "live side
+// files:", gives each file's state on the last reading in the check's own
+// four words, absent, present, not_ready and unusable, and the number of
+// readings, and nothing of a file's content. Its readers are made with the
+// journal.Options it is given, and TestLiveSideFilesLogic, on folders built by
+// hand, passes Options whose Wait returns at once.
 // TestLiveStations is the station comparison. It asks one Tracker over the
 // folder for the stored modules and another for the stored ships, replays
 // every journal file the walk's cap admits through one commander.State, and
@@ -114,10 +133,10 @@
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
 // TestLiveStoredShips, TestLivePower, TestLiveStations, TestLivePowerplay,
-// TestLivePolitics, TestReplayMaterials, TestReplayStoredModules and the
-// recipe and roll replays. Each of these is a function over a journal folder,
-// which the flagged test hands the real folder, and which a test named for
-// it with Logic at the end hands folders built by hand, one matching and one
+// TestLivePolitics, TestLiveSideFiles, TestReplayMaterials,
+// TestReplayStoredModules and the recipe and roll replays. Each of these is
+// a function over a journal folder, which the flagged test hands the real
+// folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one
 // with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot
 // pass its Logic test.
 //

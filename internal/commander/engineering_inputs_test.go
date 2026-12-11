@@ -154,7 +154,7 @@ func TestEngineeringInputsComeFromOneSnapshot(t *testing.T) {
 var sideFileWarningKinds = []WarningKind{
 	WarnSideFileNotReady, WarnSideFileOfAnotherCommander, WarnFiguresOlderThanModules,
 	WarnPowerDrawStale, WarnRoutePlottedElsewhere, WarnCargoFileOfTheSRV,
-	WarnLegalStateNotListed,
+	WarnLegalStateNotListed, WarnSideFileUnusable,
 }
 
 func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
@@ -171,6 +171,10 @@ func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
 		SideFile[Status]{State: SideNotReady}, SideFile[ModulePower]{State: SideNotReady},
 		SideFile[Route]{State: SideNotReady}, SideFile[CargoFile]{State: SideNotReady},
 	}
+	unusable := sides{
+		SideFile[Status]{State: SideUnusable}, SideFile[ModulePower]{State: SideUnusable},
+		SideFile[Route]{State: SideUnusable}, SideFile[CargoFile]{State: SideUnusable},
+	}
 	// The status file's legal state is a word the list lacks.
 	written := sides{statusFile(5, Status{Balance: 2000, HasBalance: true, LegalState: "Pardoned", HasLegalState: true}), powerFile(5), routeFile(), cargoFile(5, CargoVesselSRV, gold)}
 	rolled := roll(30, Engineering{Level: Some(5), Quality: Some(0.2)})
@@ -180,6 +184,7 @@ func TestEngineeringInputsCarryNoSideFileWarning(t *testing.T) {
 		sides  sides
 	}{
 		{"not_ready", aboard(rolled), notReady},
+		{"unusable", aboard(rolled), unusable},
 		// The files were written while another commander played.
 		{"of_another_commander", append(session(0, other, otherFID, "Achenar", 1), aboardFrom(20, rolled)...), written},
 		// The power file is older than the roll, the route was plotted

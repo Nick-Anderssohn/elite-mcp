@@ -99,9 +99,16 @@ const (
 	SideAbsent SideState = iota
 	// SidePresent is a side file that was read whole and parsed.
 	SidePresent
-	// SideNotReady is a side file that stayed empty or unparsable through
-	// every try: the game was writing it. It is not an error.
+	// SideNotReady is a side file that stayed empty, unreadable or not one
+	// whole JSON value through every try: the game was writing it. It is not
+	// an error.
 	SideNotReady
+	// SideUnusable is a side file that was read whole, one well-formed JSON
+	// value, and that its decoder refused: it lacks something the server
+	// requires, or holds a value of a kind the server does not expect. It is
+	// not read again in the same call, since a further try could only read
+	// the same content. It is not an error.
+	SideUnusable
 )
 
 // String returns the state's name, for logs and test failures.
@@ -113,6 +120,8 @@ func (s SideState) String() string {
 		return "present"
 	case SideNotReady:
 		return "not ready"
+	case SideUnusable:
+		return "unusable"
 	}
 	return "unknown side file state"
 }
@@ -136,19 +145,21 @@ type Status struct {
 }
 
 // ModulePower is ModulesInfo.json: one entry for each module the cockpit's
-// right-hand modules panel lists, with the power it draws. The game rewrites
-// the file when that panel is opened and a figure has changed. It does not
-// say which modules are switched on.
+// right-hand modules panel lists, with the power it draws when the file gives
+// a figure for it: it has been seen to give none for hull and module
+// reinforcement packages. The game rewrites the file when that panel is
+// opened and a figure has changed. It does not say which modules are
+// switched on.
 type ModulePower struct {
 	Modules []ModuleDraw // in the file's order
 }
 
 // ModuleDraw is one module of ModulesInfo.json.
 type ModuleDraw struct {
-	Slot     string   // the slot, as the file writes it
-	Item     string   // the module's code, as the file writes it; compare its normal form
-	Power    float64  // the power it draws, in megawatts
-	Priority Opt[int] // its power priority as the file gives it, counted from 0
+	Slot     string       // the slot, as the file writes it
+	Item     string       // the module's code, as the file writes it; compare its normal form
+	Power    Opt[float64] // the power it draws, in megawatts; not given when the file gives no figure, never read as 0
+	Priority Opt[int]     // its power priority as the file gives it, counted from 0
 }
 
 // RouteClearEvent is the event NavRoute.json names when the player cleared

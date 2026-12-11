@@ -163,7 +163,7 @@ func pledgeCallNeeds(now time.Time) []Need {
 
 // powerFileNeeds returns what a power file read adds to the needs of the
 // question that read it: the ship at its time for a file present, and
-// nothing for a file absent or not ready, which no walk can judge.
+// nothing for a file absent, not ready or unusable, which no walk can judge.
 func powerFileNeeds(f SideFile[ModulePower]) []Need {
 	if f.State != SidePresent {
 		return nil

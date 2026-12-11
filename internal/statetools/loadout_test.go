@@ -458,30 +458,51 @@ func TestShipLoadoutTooManyModulesFound(t *testing.T) {
 
 // TestShipLoadoutDescriptionSaysWhatItsFiguresAre checks that the
 // description says exactly what the jump range and the two draw figures
-// are, and when the game writes the draw.
+// are, and when the game writes the draw: that the file does not give every
+// module a figure, that a stale draw is one after a module changed or the
+// player left the ship and came back, or one at a time the journals do not
+// show the ship at, and that the draw is left out for a file written while
+// the player's ship was another or, when not stale, one that does not list
+// the ship's power plant. The words they replaced are gone.
 func TestShipLoadoutDescriptionSaysWhatItsFiguresAre(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
 	d := strings.ToLower(listedTool(t, cs, shipLoadout).Description)
-	for name, wants := range map[string][]string{
-		"max_jump_range": {"max_jump_range_ly is the game's own max figure", "no cargo and fuel for one jump only", "no laden range is worked out"},
+	for name, c := range map[string]struct{ wants, gone []string }{
+		"max_jump_range": {wants: []string{"max_jump_range_ly is the game's own max figure", "no cargo and fuel for one jump only", "no laden range is worked out"}},
 		"draw_figures": {
-			"draw_mw is the sum of the figures in the game's modulesinfo.json", "one for each module the right-hand modules panel lists",
-			"does not say which modules are switched on", "draw_retracted_mw is the same sum without the weapon hardpoints",
+			wants: []string{
+				"draw_mw is the sum of the figures in the game's modulesinfo.json",
+				"which lists the modules of the right-hand modules panel, not all with a figure, and does not say which modules are switched on",
+				"draw_retracted_mw is the same sum without the weapon hardpoints",
+			},
+			gone: []string{"one for each module the right-hand modules panel lists"},
 		},
 		"power_panel": {
-			"the figure the game last wrote", "when the right-hand modules panel is opened and a figure has changed",
-			"draw_is_stale means a module changed", "may be out of date",
-			"reads the journals back to the time the file was written", "whether a module or the ship changed since",
-			"also true when the journals it can read do not reach back that far", "a change cannot then be ruled out",
-			"does not list this ship's power plant", "last written in another vessel, such as the srv",
-			"the draw is left out and named in not_known",
-			"opening the panel aboard the ship makes the game write a new one if a figure changed",
+			wants: []string{
+				"the figure the game last wrote", "when the right-hand modules panel is opened and a figure has changed",
+				"draw_is_stale means a module changed, or the player left the ship for another and came back, after that, so the figure may be out of date: " +
+					"the server reads the journals back to the time the file was written to tell. ",
+				"draw_is_stale is also true when the journals do not show the ship at that time, because a change cannot then be ruled out. ",
+				"when the journals show the file was written while the player's ship was another, " +
+					"or it is not stale and does not list this ship's power plant and so was last written in another vessel, such as the srv, " +
+					"the draw is left out and named in not_known. ",
+				"opening the panel aboard the ship makes the game write a new one if a figure changed",
+			},
+			gone: []string{
+				"or the ship was switched", "whether a module or the ship changed since",
+				"do not reach back that far", "when the file does not list this ship's power plant",
+			},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			for _, want := range wants {
+			for _, want := range c.wants {
 				if !strings.Contains(d, want) {
 					t.Errorf("the description does not say %q", want)
+				}
+			}
+			for _, g := range c.gone {
+				if strings.Contains(d, g) {
+					t.Errorf("the description still says %q", g)
 				}
 			}
 		})
@@ -492,8 +513,9 @@ func TestShipLoadoutDescriptionSaysWhatItsFiguresAre(t *testing.T) {
 // description of ship_loadout nor the schema text of draw_is_stale describes
 // a comparison of the power file's modules with those fitted, or a limit of
 // one, and that the schema text says the two causes of a stale draw: a
-// change after the file, which the journals are read back to tell, and
-// journals that do not reach back that far.
+// change after the file, a module or the player leaving the ship and coming
+// back, which the journals are read back to tell, and journals that do not
+// show the player's ship at the file's time.
 func TestShipLoadoutSaysNoComparisonOfModules(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
 	tool := listedTool(t, cs, shipLoadout)
@@ -502,6 +524,7 @@ func TestShipLoadoutSaysNoComparisonOfModules(t *testing.T) {
 	gone := []string{
 		"compared with those fitted", "does not hold in that slot", "no loadout is known to compare",
 		"does not rule out engineering", "a slot the file does not list", "from before the journals read",
+		"or the ship was switched", "do not reach back",
 	}
 	for name, text := range texts {
 		for _, g := range gone {
@@ -511,8 +534,8 @@ func TestShipLoadoutSaysNoComparisonOfModules(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"a module changed, or the ship was switched, after draw_as_of", "reads the journals back to draw_as_of",
-		"also true when the journals it can read do not reach back to draw_as_of", "a change cannot then be ruled out",
+		"a module changed, or the player left the ship for another and came back, after draw_as_of", "reads the journals back to draw_as_of",
+		"also true when the journals it can read do not show the player's ship at draw_as_of", "a change cannot then be ruled out",
 		"aboard the ship",
 	} {
 		if !strings.Contains(stale, want) {
@@ -530,6 +553,14 @@ func TestShipLoadoutSaysNoComparisonOfModules(t *testing.T) {
 // tool's output schema.
 func drawIsStaleText(t *testing.T, schema any) string {
 	t.Helper()
+	return schemaTextOf(t, schema, "power", "draw_is_stale")
+}
+
+// schemaTextOf returns the schema text of the property at path in the
+// tool's output schema: each step a property's name, or "[]" for the items
+// of an array.
+func schemaTextOf(t *testing.T, schema any, path ...string) string {
+	t.Helper()
 	b, err := json.Marshal(schema)
 	if err != nil {
 		t.Fatalf("marshal schema: %v", err)
@@ -537,16 +568,73 @@ func drawIsStaleText(t *testing.T, schema any) string {
 	type prop struct {
 		Description string          `json:"description"`
 		Properties  map[string]prop `json:"properties"`
+		Items       *prop           `json:"items"`
 	}
 	var s prop
 	if err := json.Unmarshal(b, &s); err != nil {
 		t.Fatalf("decode schema: %v", err)
 	}
-	text := s.Properties["power"].Properties["draw_is_stale"].Description
-	if text == "" {
-		t.Fatalf("the output schema has no text for power.draw_is_stale: %s", b)
+	for _, step := range path {
+		if step == "[]" {
+			if s.Items == nil {
+				t.Fatalf("the output schema has no items at %v: %s", path, b)
+			}
+			s = *s.Items
+			continue
+		}
+		s = s.Properties[step]
 	}
-	return text
+	if s.Description == "" {
+		t.Fatalf("the output schema has no text for %v: %s", path, b)
+	}
+	return s.Description
+}
+
+// TestPowerSchemaTexts checks, word for word, the three schema texts of the
+// power figures: that draw_mw is the sum of the figures the file gives and
+// that the file gives none for some modules, that draw_is_stale names the
+// player leaving the ship and coming back and journals that do not show the
+// ship, and when a module has no power_mw.
+func TestPowerSchemaTexts(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
+	schema := listedTool(t, cs, shipLoadout).OutputSchema
+	for name, c := range map[string]struct {
+		path []string
+		want string
+	}{
+		"draw_mw": {[]string{"power", "draw_mw"},
+			"The sum of the figures in the game's ModulesInfo.json, in megawatts. The file lists the modules of the right-hand modules panel " +
+				"and gives no figure for some of them, as it has been seen to give none for hull and module reinforcement packages: " +
+				"such a module adds nothing to the sum. The file does not say which modules are switched on."},
+		"draw_is_stale": {[]string{"power", "draw_is_stale"},
+			"True when a module changed, or the player left the ship for another and came back, after draw_as_of, so the draw may be out of date: " +
+				"the server reads the journals back to draw_as_of to tell. Also true when the journals it can read do not show the player's ship at draw_as_of, " +
+				"because a change cannot then be ruled out, nor that the file was written while the player's ship was another. " +
+				"Opening the right-hand modules panel aboard the ship makes the game write it again if a figure changed."},
+		"power_mw": {[]string{"modules", "[]", "power_mw"},
+			"What the module draws, in megawatts, from the game's ModulesInfo.json. Absent when the answer gives no power.draw_mw, " +
+				"when the file does not list this module in this slot, and when it lists it with no figure."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := schemaTextOf(t, schema, c.path...); got != c.want {
+				t.Errorf("the text of %v =\n%q\nwant\n%q", c.path, got, c.want)
+			}
+		})
+	}
+}
+
+// TestPowerFileOfAnotherShipIsNotKnown checks that a draw commander holds
+// as not known because the journals show the power file was written while
+// the player's ship was another is left out of power, with no module's
+// figure, and that not_known words the reason word for word, with the
+// draw's own action.
+func TestPowerFileOfAnotherShipIsNotKnown(t *testing.T) {
+	e := drawLeftOut(t, commander.PowerFileOfAnotherShip)
+	const why = "The journals show that the game's power file, ModulesInfo.json, was last written while the player's ship was another than the one flown now, " +
+		"so its figures are not this ship's and are left out."
+	if e["why"] != why {
+		t.Errorf("why = %q, want %q", e["why"], why)
+	}
 }
 
 // TestPowerFileOfAnotherVesselIsNotKnown checks that a draw commander holds
@@ -555,8 +643,30 @@ func drawIsStaleText(t *testing.T, schema any) string {
 // written in another vessel or no loadout to check it against, with the
 // draw's own action, which says the panel is opened aboard the ship.
 func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
+	e := drawLeftOut(t, commander.PowerPlantNotListed)
+	why, _ := e["why"].(string)
+	for _, want := range []string{"ModulesInfo.json", "does not list this ship's power plant", "another vessel, such as the SRV", "no loadout to check it against"} {
+		if !strings.Contains(why, want) {
+			t.Errorf("why = %q, want it to say %q", why, want)
+		}
+	}
+}
+
+// drawLeftOut asks ship_loadout of a view whose draw commander holds as not
+// known for a reason, with no module's figure, as commander gives such a
+// view, and checks what every such answer shares, whatever the reason: the
+// capacity is kept; no draw field and no module's power_mw is shown;
+// not_known lists the draw alone, with the draw's own action, word for word
+// the one a draw not written yet gives, which says the panel is opened
+// aboard the ship; and there is no warning. It returns the draw's entry of
+// not_known, whose why is the caller's to check.
+func drawLeftOut(t *testing.T, reason commander.Known) map[string]any {
+	t.Helper()
 	v := loadoutView()
-	v.Power.Draw, v.Power.DrawMW, v.Power.DrawRetractedMW, v.Power.DrawAsOf = commander.PowerPlantNotListed, 0, 0, time.Time{}
+	v.Power.Draw, v.Power.DrawMW, v.Power.DrawRetractedMW, v.Power.DrawAsOf = reason, 0, 0, time.Time{}
+	for i := range v.Loadout.Modules {
+		v.Loadout.Modules[i].PowerMW = commander.Opt[float64]{}
+	}
 	_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
 	power, _ := got["power"].(map[string]any)
 	if power["capacity_mw"] != 15.3 {
@@ -567,16 +677,18 @@ func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
 			t.Errorf("power has %s, and the draw is not known: %v", field, power)
 		}
 	}
+	for _, row := range rowsOf(t, got, "modules") {
+		if _, ok := row["power_mw"]; ok {
+			t.Errorf("the row of %v has a power_mw, and the draw is not known", row["slot"])
+		}
+	}
 	if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"power.draw_mw"}) {
 		t.Errorf("not_known parts = %v, want the draw alone", parts)
 	}
-	e := notKnownEntry(t, got, "power.draw_mw")
-	why := e["why"].(string)
-	for _, want := range []string{"ModulesInfo.json", "does not list this ship's power plant", "another vessel, such as the SRV", "no loadout to check it against"} {
-		if !strings.Contains(why, want) {
-			t.Errorf("why = %q, want it to say %q", why, want)
-		}
+	if ws, _ := got["warnings"].([]any); len(ws) != 0 {
+		t.Errorf("warnings = %v, want none", ws)
 	}
+	e := notKnownEntry(t, got, "power.draw_mw")
 
 	// The action is the draw's own, word for word: the one a draw not
 	// written yet gives.
@@ -589,4 +701,5 @@ func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
 	if h, _ := e["how_to_get_it"].(string); !strings.Contains(h, "right-hand modules panel aboard the ship") {
 		t.Errorf("how_to_get_it = %q, want it to say the panel is opened aboard the ship", h)
 	}
+	return e
 }

@@ -791,6 +791,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{NotInTable.String(), "not in a table"},
 		{NotLookedFor.String(), "not looked for"},
 		{PowerPlantNotListed.String(), "power plant not listed"},
+		{PowerFileOfAnotherShip.String(), "power file of another ship"},
 		{Known(0).String(), "unknown Known"},
 		{GameIsClosed.String(), "closed"},
 		{GameIsStarting.String(), "starting"},
@@ -818,6 +819,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnLegalStateNotListed.String(), "legal state not listed"},
 		{WarnRankRewardNotCounted.String(), "rank reward not counted"},
 		{WarnGameNewerThanChecked.String(), "game newer than checked"},
+		{WarnSideFileUnusable.String(), "side file unusable"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

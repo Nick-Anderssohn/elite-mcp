@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
@@ -63,4 +64,11 @@ func rawJournals(dir string) (files map[string][]byte, unreadable int, err error
 		files[name] = data
 	}
 	return files, unreadable, nil
+}
+
+// noWaitOptions returns the journal.Options of a check's readers over the
+// folder dir, built by hand, whose Wait returns at once, as the tests of
+// journal wait: a Logic test never waits on the clock for a side file.
+func noWaitOptions(dir string) journal.Options {
+	return journal.Options{Dir: dir, Wait: func(ctx context.Context, _ time.Duration) error { return ctx.Err() }}
 }

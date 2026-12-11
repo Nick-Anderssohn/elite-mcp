@@ -265,7 +265,7 @@ func (s *State) Vouchers() Vouchers {
 	switch {
 	case h.died:
 		out.CountsFrom, out.CountsFromReason = h.diedAt, CountsFromLastDeath
-	case s.missing == BeyondLookBack:
+	case s.walkStoppedAtLookBack():
 		out.CountsFrom, out.CountsFromReason = s.oldestStart, CountsFromLookBackLimit
 	default:
 		out.CountsFrom, out.CountsFromReason = s.oldestStart, CountsFromOldestJournal

@@ -92,10 +92,10 @@ type SystemPolitics struct {
 }
 
 // Politics returns the politics of the system the current commander is in,
-// with what their pledge adds. When no place line is held, they are not known,
-// for the reason the place is not. now is the time the view is taken at,
-// which the pledge is judged by.
-func (s *State) Politics(now time.Time) SystemPolitics {
+// with what their pledge adds: the pledge held, read as it is, since whether
+// a commander is pledged and to which Power depends on no clock. When no
+// place line is held, they are not known, for the reason the place is not.
+func (s *State) Politics() SystemPolitics {
 	c := s.current
 	if c == nil || !c.politics.held {
 		return SystemPolitics{Known: s.reason(c, false)}
@@ -123,14 +123,14 @@ func (s *State) Politics(now time.Time) SystemPolitics {
 	if p.ConflictsPart == PartGiven {
 		out.Conflicts = slices.Clone(p.Conflicts)
 	}
-	pledge := s.Pledge(now)
-	out.Pledged = pledge.Known == KnownYes && pledge.Pledged
+	pledge := c.pledge
+	out.Pledged = pledge.said && pledge.pledged
 	if !out.Pledged {
 		return out
 	}
-	out.PledgedPower = pledge.Power
-	if pledge.Power.Given && p.PowerplayPart == PartGiven {
-		power := pledge.Power.Value
+	out.PledgedPower = pledge.power
+	if pledge.power.Given && p.PowerplayPart == PartGiven {
+		power := pledge.power.Value
 		control := out.Powerplay.ControllingPower
 		out.ControlledByPledgedPower = Some(control.Given && control.Value == power)
 		out.PledgedPowerPresent = Some(slices.Contains(out.Powerplay.Powers, power))

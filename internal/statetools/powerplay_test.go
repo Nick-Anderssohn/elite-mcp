@@ -174,7 +174,7 @@ func TestPowerplayStatusOutput(t *testing.T) {
 
 	t.Run("rank_zero", func(t *testing.T) {
 		v := pledgeView()
-		v.Pledge.Rank = commander.Some(0)
+		v.Pledge.Rank, v.Pledge.NextRankGap = commander.Some(0), commander.RankingNotStarted
 		v.Pledge.NextRankMerits, v.Pledge.MeritsToNextRank = commander.Opt[int64]{}, commander.Opt[int64]{}
 		_, got := answerTo(t, &fakeTracker{pledge: v}, powerplayStatus, map[string]any{})
 		if got["rank"] != 0.0 {
@@ -197,7 +197,7 @@ func TestPowerplayStatusOutput(t *testing.T) {
 	// above: the why says so, and nothing the game writes gives it.
 	t.Run("rank_beyond_the_rule", func(t *testing.T) {
 		v := pledgeView()
-		v.Pledge.Rank = commander.Some(1_000_000)
+		v.Pledge.Rank, v.Pledge.NextRankGap = commander.Some(1_000_000), commander.RankBeyondRule
 		v.Pledge.NextRankMerits, v.Pledge.MeritsToNextRank = commander.Opt[int64]{}, commander.Opt[int64]{}
 		_, got := answerTo(t, &fakeTracker{pledge: v}, powerplayStatus, map[string]any{})
 		if got["rank"] != 1_000_000.0 {

@@ -53,7 +53,7 @@ func jumpedWith(minutes int, system string, p Politics) Jumped {
 // politicsOf returns the politics of a State with a login of the default
 // commander, then each event in order.
 func politicsOf(events ...Event) SystemPolitics {
-	return withMaterials(events...).Politics(at(100))
+	return withMaterials(events...).Politics()
 }
 
 // factionNames returns the names of the factions, in order.
@@ -98,7 +98,7 @@ func TestPoliticsRules(t *testing.T) {
 			SupercruiseEntered{Stamp: st(2), System: Some("Sol")}, BodyApproached{Stamp: st(3), System: Some("Sol"), Body: "Earth"},
 			Docked{Stamp: st(4), System: Some("Sol"), StationName: "Made Up Port"}, Died{Stamp: st(5)},
 			GameClosed{Stamp: st(6)}, login(7, pilot, pilotFID), LoginListsArrived{Stamp: st(8)})
-		got := s.Politics(at(100))
+		got := s.Politics()
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("after other lines\n got %+v\nwant %+v", got, want)
 		}
@@ -109,7 +109,7 @@ func TestPoliticsRules(t *testing.T) {
 
 	t.Run("factions_by_influence", func(t *testing.T) {
 		s := withMaterials(locatedWith(1, "Sol", politicsHere(powerA)))
-		p := s.Politics(at(100))
+		p := s.Politics()
 		want := []string{"Made Up Union", "Made Up League", "Made Up Party", "Made Up Guild"}
 		if got := factionNames(p.Factions); !reflect.DeepEqual(got, want) {
 			t.Errorf("factions %v, want %v: by influence, ties and those with none in the line's order", got, want)
@@ -122,11 +122,11 @@ func TestPoliticsRules(t *testing.T) {
 		p.Factions[0].Name = "changed"
 		p.Powerplay.Powers[0] = "changed"
 		p.Conflicts[0].Status = Some("changed")
-		if again := s.Politics(at(100)); !reflect.DeepEqual(again, politicsOf(locatedWith(1, "Sol", politicsHere(powerA)))) {
+		if again := s.Politics(); !reflect.DeepEqual(again, politicsOf(locatedWith(1, "Sol", politicsHere(powerA)))) {
 			t.Errorf("changing a view changed the state: %+v", again)
 		}
 		// The other lists keep the line's order.
-		if got := s.Politics(at(100)).Powerplay.Powers; !reflect.DeepEqual(got, []string{powerA, powerB}) {
+		if got := s.Politics().Powerplay.Powers; !reflect.DeepEqual(got, []string{powerA, powerB}) {
 			t.Errorf("Powers %v, want the line's order", got)
 		}
 	})
@@ -230,7 +230,7 @@ func TestPoliticsRules(t *testing.T) {
 			"no_place_line":   applied(login(0, pilot, pilotFID), LoginListsArrived{Stamp: st(1)}),
 			"another's_place": applied(login(0, other, otherFID), locatedWith(1, "Sol", politicsHere(powerA)), login(2, pilot, pilotFID)),
 		} {
-			p := s.Politics(at(100))
+			p := s.Politics()
 			if p.Known == KnownYes || p.Known != s.Place().Known {
 				t.Errorf("%s: politics %v, place %v; want not known, for the place's reason", name, p.Known, s.Place().Known)
 			}

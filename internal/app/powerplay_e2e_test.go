@@ -65,3 +65,89 @@ func TestCycleMeritsThroughTheReader(t *testing.T) {
 		})
 	}
 }
+
+// TestAPowerOfNoNameThroughTheReader checks, end to end through the real
+// reader on a fixed clock, a Powerplay line whose Power is an empty text,
+// which the game is not known to write: it names no Power. After a pledge to
+// a named Power the line speaks of that Power, so the pledge is kept whole in
+// powerplay_status and in current_system_politics. With no pledge held, the
+// player is pledged to a Power that is not known: each tool lists it in
+// not_known, and neither gives an empty name or judges the system by one.
+func TestAPowerOfNoNameThroughTheReader(t *testing.T) {
+	at := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	sec := func(n int) time.Time { return at.Add(time.Duration(n) * time.Second) }
+	askedAt := sec(600)
+
+	// login is a login in a system the made-up Power controls.
+	login := []string{
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: sec(1)}.Line(),
+		journaltest.LoadGame{At: sec(1)}.Line(),
+		journaltest.Location{At: sec(5), Docked: true, Politics: journaltest.Politics{
+			Powerplay: &journaltest.SystemPowerplay{ControllingPower: journaltest.DefaultPower, Powers: []string{journaltest.DefaultPower}},
+		}}.Line(),
+		journaltest.Missions{At: sec(10)}.Line(),
+	}
+	unnamed := journaltest.PowerplayMerits{At: sec(60), Power: journaltest.Empty, MeritsGained: 50, TotalMerits: 1284}.Line()
+
+	t.Run("after_a_named_pledge", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.Journal(journaltest.Name(at, 1), append(append([]string{}, login...), journaltest.Powerplay{At: sec(20)}.Line(), unnamed)...)
+		mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+			cs, _ := connectToJournals(t, f.Dir(), askedAt, p)
+			text, got := mcptest.Answer(t, callTool(t, cs, "powerplay_status", map[string]any{}))
+			for key, want := range map[string]any{
+				"pledged": true, "pledged_power": journaltest.DefaultPower,
+				"rank": 3.0, "merits": 1284.0, "merits_this_cycle": 50.0,
+			} {
+				if got[key] != want {
+					t.Errorf("%s is %v, want %v: the line names no Power, and speaks of the one held: %s", key, got[key], want, text)
+				}
+			}
+			if list, _ := got["not_known"].([]any); len(list) != 0 {
+				t.Errorf("not_known lists %v, want nothing: %s", list, text)
+			}
+
+			text, got = mcptest.Answer(t, callTool(t, cs, "current_system_politics", map[string]any{}))
+			pp, _ := got["powerplay"].(map[string]any)
+			if pp["pledged_power"] != journaltest.DefaultPower || pp["controlled_by_pledged_power"] != true || pp["pledged_power_present"] != true {
+				t.Errorf("powerplay is %v, want the pledged Power, which controls the system and is present: %s", pp, text)
+			}
+			if list, _ := got["not_known"].([]any); len(list) != 0 {
+				t.Errorf("not_known lists %v, want nothing: %s", list, text)
+			}
+		})
+	})
+
+	t.Run("with_no_pledge_held", func(t *testing.T) {
+		f := journaltest.New(t)
+		f.Journal(journaltest.Name(at, 1), append(append([]string{}, login...), unnamed)...)
+		mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
+			cs, _ := connectToJournals(t, f.Dir(), askedAt, p)
+			text, got := mcptest.Answer(t, callTool(t, cs, "powerplay_status", map[string]any{}))
+			if got["pledged"] != true || got["merits"] != 1284.0 {
+				t.Errorf("pledged %v, merits %v; want pledged, with the line's merits: %s", got["pledged"], got["merits"], text)
+			}
+			if power, ok := got["pledged_power"]; ok {
+				t.Errorf("pledged_power is %q, want none: no line names the Power: %s", power, text)
+			}
+			if !notKnownNames(got, "pledged_power") {
+				t.Errorf("not_known does not list pledged_power: %s", text)
+			}
+
+			text, got = mcptest.Answer(t, callTool(t, cs, "current_system_politics", map[string]any{}))
+			pp, _ := got["powerplay"].(map[string]any)
+			if pp == nil {
+				t.Fatalf("no powerplay, want the system's: %s", text)
+			}
+			for _, absent := range []string{"pledged_power", "controlled_by_pledged_power", "pledged_power_present"} {
+				if v, ok := pp[absent]; ok {
+					t.Errorf("powerplay.%s is %v, want none: the pledged Power is not known: %s", absent, v, text)
+				}
+			}
+			if !notKnownNames(got, "powerplay.pledged_power") {
+				t.Errorf("not_known does not list powerplay.pledged_power: %s", text)
+			}
+		})
+	})
+}

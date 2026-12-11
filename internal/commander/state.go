@@ -774,6 +774,13 @@ func (s *State) reason(c *commanderState, written bool) Known {
 	return s.missing
 }
 
+// walkStoppedAtLookBack says whether the walk into older files ended at the
+// look-back cap, and so not at the oldest journal file on the PC. It is the
+// one place that judges it, for every figure that says where it counts from.
+func (s *State) walkStoppedAtLookBack() bool {
+	return s.missing == BeyondLookBack
+}
+
 // statusJudgement is what Status.json adds to the state: the credits and
 // the legal state, and the warnings about the file.
 type statusJudgement struct {

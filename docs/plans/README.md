@@ -4,7 +4,7 @@ These are the per-cycle plan files of the PR workflow, one for each cycle that h
 
 Each file is the plan as it stood when it was copied here, plans 1 to 23 on 2026-12-06, plan 24 on 2026-12-08, plans 25 and 26 on 2026-12-09 and plans 27 and 28 on 2026-12-10: the plan its cycle read, with every edit made to it before and during its run. They were copied unchanged, with one exception: plans 04 to 07 named the `plans/` folder by its full path on the owner's PC, which is written here as `<project folder>/plans/`.
 
-A plan is a record of what a cycle was asked to build. It is not updated when a later cycle changes what it built. For what is true now, read `CLAUDE.md`, `docs/features.md` and the code. Where a cycle's review changed a contract of its plan, the plan says so in a note marked "As built" (plan 23 has one).
+A plan is a record of what a cycle was asked to build. It is not updated when a later cycle changes what it built. For what is true now, read `CLAUDE.md`, `docs/features.md` and the code. Where a cycle's review changed a contract of its plan, the plan says so in a note marked "As built" (plans 23 and 28 have one).
 
 | Cycle | Plan | Run | Pull request | Merged into `feat/searches` as |
 |---|---|---|---|---|

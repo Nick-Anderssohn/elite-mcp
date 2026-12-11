@@ -86,6 +86,20 @@ The owner played on after the first probe, so the folder held more lines: still 
 
 **What it changes.** The first probe's reading, that a login with no `Powerplay` line means the commander is not pledged, does not hold. These journals cannot say why the line was missing: that login was the only one that was not the first of a run of the game, and also the only one before ranking had started. So no rule is built on either reason. A login is taken to say nothing of the pledge, and only a `PowerplayLeave` line ends one.
 
+## A third observation, after the cycle
+
+The journal checks were run again late on 2026-12-10, after cycle 28 had merged and the owner had logged in once more: 37 files. `TestLivePowerplay` passed and printed `lines=7 cases=7 power_agreed=7 rank_agreed=7 merits_agreed=6`: on the newest `Powerplay` line the merits were not those the server held. Three more read-only probes followed, printing signs, counts and coarse gaps only.
+
+| Fact | Finding |
+|---|---|
+| A login's `Powerplay` line against the last `TotalMerits` of the same Power before it | equal on 6 of 7; on the newest, the line's merits are **below** the last total |
+| That line's merits | equal to the total of the merits line two lines before the newest one, so it is behind by exactly the last two gains |
+| Those two merits lines | written within a minute of each other with no other line between them, 10 to 60 minutes before the game shut down; the login came 1 to 12 hours later |
+| The line's rank | the rank of the pledge's newest rank line |
+| Powerplay lines after that login | none yet |
+
+**What it means.** These journals cannot say which figure is right: the login's line may be behind by two gains, or the two gains may not have been kept by the game. The next merits line of the pledge will tell, by the total it continues from. The server shows what the last line gave, here the login's lower total, with `merits_as_of`, as its description says; `merits_this_cycle` still holds the two gains. No rule is changed for it, and the live check does not assert the merits. It is one more reason that the merits of a cycle are an estimate.
+
 ## Not checked
 
 - EDDI's, EDMC's and the other readers' code, which the report reads for the meaning of control progress, reinforcement, undermining and conflict progress.

@@ -1,6 +1,7 @@
 package commander
 
 import (
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
@@ -16,14 +17,17 @@ import (
 //   - PledgeListed, PledgeJoined, MeritsGained and PowerplayRankChanged each
 //     say the commander is pledged to the Power they name, and
 //     PledgeDefected to the Power joined. A line that gives no Power speaks
-//     of the Power held.
+//     of the Power held, and so does one whose Power is an empty text or
+//     one of only spaces: it names none.
 //   - A line of the Power held sets what it gives and keeps the rest. A line
 //     of another Power, or with no pledge held, starts the pledge anew: what
 //     it does not give is not known. A pledge held whose Power no line gave
 //     takes the Power of the next line that gives one, and keeps the rest:
 //     no line said it was another Power.
-//   - A PledgeDefected that gives no Power joined starts the pledge anew with
-//     its Power not known: it is by its nature a line of another Power.
+//   - A PledgeDefected starts the pledge anew, whatever was held and whether
+//     or not a line named the Power held: it is by its nature a line of
+//     another Power. One that names no Power joined leaves the Power not
+//     known.
 //   - PledgeLeft makes the commander not pledged, at its time, and nothing
 //     of the pledge is kept.
 //   - A login says nothing of the pledge: the game does not write a
@@ -88,11 +92,21 @@ type heldPledge struct {
 	gains    []meritGain
 }
 
+// namedPower returns the Power a line names, as the line writes it: none when
+// the line gives no Power, or gives an empty text or one of only spaces.
+func namedPower(power Opt[string]) Opt[string] {
+	if strings.TrimSpace(power.Value) == "" {
+		return Opt[string]{}
+	}
+	return power
+}
+
 // speak applies a line that says the commander is pledged to a Power, at a
-// time: it starts the pledge anew when none is held or the line's Power is
-// given and another than the one held, and otherwise keeps what is held. A
-// Power given fills one held that no line gave.
+// time: it starts the pledge anew when none is held or the line names a Power
+// other than the one held, and otherwise keeps what is held. A Power named
+// fills one held that no line named.
 func (h *heldPledge) speak(power Opt[string], at time.Time) {
+	power = namedPower(power)
 	another := power.Given && h.power.Given && power.Value != h.power.Value
 	if !h.pledged || another {
 		*h = heldPledge{}
@@ -145,11 +159,9 @@ func (h *heldPledge) ranked(e PowerplayRankChanged) {
 }
 
 // defected applies a PledgeDefected: a pledge to the Power joined, which
-// starts at its time. One that gives no Power joined starts the pledge anew.
+// starts at its time. Nothing of the pledge held before is kept.
 func (h *heldPledge) defected(e PledgeDefected) {
-	if !e.ToPower.Given {
-		*h = heldPledge{}
-	}
+	*h = heldPledge{}
 	h.speak(e.ToPower, e.At)
 	h.since = Some(e.At)
 }
@@ -206,7 +218,7 @@ type Pledge struct {
 	NoLineReason PledgeCountsFromReason
 
 	// Power is the Power the commander is pledged to, as the game names it;
-	// given only when pledged and a line gave it.
+	// given only when pledged and a line named it.
 	Power Opt[string]
 	// Rank and Merits are the game's, each given only when a line of the
 	// pledge gave it, with the time of that line.
@@ -220,9 +232,11 @@ type Pledge struct {
 	// NextRankMerits is the total merits the next rank takes, by
 	// gamedata.PowerplayRankMerits; not given at rank 0, without a rank, or
 	// where the rule gives none. MeritsToNextRank is what of them the merits
-	// still lack, never below zero; it also needs the merits.
+	// still lack, never below zero; it also needs the merits. NextRankGap is
+	// why a rank that is given has no NextRankMerits, and zero otherwise.
 	NextRankMerits   Opt[int64]
 	MeritsToNextRank Opt[int64]
+	NextRankGap      NextRankGap
 
 	// CycleStart and CycleEnd are the Powerplay cycle that holds the time the
 	// view was taken at, from gamedata: whether pledged or not.
@@ -261,7 +275,7 @@ func (s *State) Pledge(now time.Time) Pledge {
 	out.Power, out.Since = h.power, h.since
 	out.Rank, out.RankAt = h.rank, h.rankAt
 	out.Merits, out.MeritsAt = h.merits, h.meritsAt
-	out.NextRankMerits, out.MeritsToNextRank = nextRank(h.rank, h.merits)
+	out.NextRankMerits, out.MeritsToNextRank, out.NextRankGap = nextRank(h.rank, h.merits)
 	out.CycleMerits = Some(h.cycleMerits(out.CycleStart, out.CycleEnd))
 	if !s.oldestStart.IsZero() && !s.oldestStart.After(start) {
 		out.CycleMeritsFrom, out.CycleMeritsReason = start, PledgeCountsFromCycleStart
@@ -274,28 +288,49 @@ func (s *State) Pledge(now time.Time) Pledge {
 // walkEndReason says why the journal files applied reach back no further: the
 // look-back cap, or the oldest file on the PC.
 func (s *State) walkEndReason() PledgeCountsFromReason {
-	if s.missing == BeyondLookBack {
+	if s.walkStoppedAtLookBack() {
 		return PledgeCountsFromLookBackLimit
 	}
 	return PledgeCountsFromOldestJournal
 }
 
+// NextRankGap is why a pledge whose rank is given has no NextRankMerits. It is
+// decided here, with the figure, so that no caller works it out from the rank
+// again.
+type NextRankGap int
+
+// The reasons a rank that is given has no merits of the next rank. Zero is
+// none: the figure is given, or the rank is not.
+const (
+	// RankingNotStarted is a rank below 1: the game writes rank 0 before
+	// ranking starts for a newly pledged player, and the rule of merits
+	// starts at rank 1.
+	RankingNotStarted NextRankGap = iota + 1
+	// RankBeyondRule is a rank whose next the rule of merits gives no figure
+	// for: it is above the highest rank the rule holds.
+	RankBeyondRule
+)
+
 // nextRank returns the merits the rank above takes and what of them the
 // merits still lack, never below zero. Neither is given at rank 0, without a
-// rank, or where the rule gives none; the second also needs the merits.
-func nextRank(rank Opt[int], merits Opt[int64]) (next, missing Opt[int64]) {
-	if !rank.Given || rank.Value < 1 {
-		return next, missing
+// rank, or where the rule gives none; the second also needs the merits. For a
+// rank that is given and has no figure, gap says why.
+func nextRank(rank Opt[int], merits Opt[int64]) (next, missing Opt[int64], gap NextRankGap) {
+	if !rank.Given {
+		return next, missing, 0
+	}
+	if rank.Value < 1 {
+		return next, missing, RankingNotStarted
 	}
 	m, ok := gamedata.PowerplayRankMerits(rank.Value + 1)
 	if !ok {
-		return next, missing
+		return next, missing, RankBeyondRule
 	}
 	next = Some(m)
 	if merits.Given {
 		missing = Some(max(m-merits.Value, 0))
 	}
-	return next, missing
+	return next, missing, 0
 }
 
 // pledgeComplete says whether the current commander's pledge answers every

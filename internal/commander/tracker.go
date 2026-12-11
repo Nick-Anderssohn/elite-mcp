@@ -209,7 +209,7 @@ func (t *Tracker) Politics(ctx context.Context) (PoliticsView, error) {
 	return ask(ctx, t, question[PoliticsView]{
 		needs: politicsNeeds,
 		take: func(r reading) PoliticsView {
-			return PoliticsView{Meta: r.meta, Politics: r.state.Politics(r.meta.TakenAt)}
+			return PoliticsView{Meta: r.meta, Politics: r.state.Politics()}
 		},
 	})
 }

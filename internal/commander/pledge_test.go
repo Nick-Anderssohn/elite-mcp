@@ -232,6 +232,46 @@ func TestPledgeRules(t *testing.T) {
 		figuresAre(t, p, Opt[int]{}, time.Time{}, Opt[int64]{}, time.Time{}, Some(at(20)))
 		// With no pledge held, a defect is a pledge to the Power joined.
 		pledgedTo(t, pledgeOf(PledgeDefected{Stamp: st(20), ToPower: Some(powerB)}), Some(powerB), at(20))
+		// A defect from a pledge whose Power no line named keeps nothing of
+		// it either: not its rank, its merits or its gains.
+		s := startedAt(t0, login(0, pilot, pilotFID),
+			PledgeListed{Stamp: st(1), Rank: Some(3), Merits: Some[int64](6000), SecondsPledged: Some[int64](86400)},
+			MeritsGained{Stamp: st(5), Gained: Some[int64](100), Total: Some[int64](6100)},
+			PledgeDefected{Stamp: st(20), ToPower: Some(powerB)})
+		p = s.Pledge(t0.Add(24 * time.Hour))
+		pledgedTo(t, p, Some(powerB), at(20))
+		figuresAre(t, p, Opt[int]{}, time.Time{}, Opt[int64]{}, time.Time{}, Some(at(20)))
+		if p.CycleMerits != Some[int64](0) {
+			t.Errorf("merits of the cycle %+v after a defect, want 0: the gains before it are not the new pledge's", p.CycleMerits)
+		}
+	})
+
+	t.Run("a_power_of_no_name", func(t *testing.T) {
+		// A Power that is an empty text, or one of only spaces, names none:
+		// the line speaks of the Power held, and keeps the pledge.
+		for _, blank := range []string{"", "   "} {
+			p := pledgeOf(pledgeListed(1, powerA, 3, 6000, 86400),
+				MeritsGained{Stamp: st(5), Power: Some(blank), Gained: Some[int64](100), Total: Some[int64](6100)},
+				PowerplayRankChanged{Stamp: st(6), Power: Some(blank), Rank: Some(4)})
+			pledgedTo(t, p, Some(powerA), at(6))
+			figuresAre(t, p, Some(4), at(6), Some[int64](6100), at(5), Some(at(1).Add(-24*time.Hour)))
+			if p.CycleMerits != Some[int64](100) {
+				t.Errorf("Power %q: merits of the cycle %+v, want 100: the gain is the pledge's", blank, p.CycleMerits)
+			}
+			// With no pledge held it is a pledge to a Power not known, which
+			// the next line that names one fills, keeping the rest.
+			p = pledgeOf(PledgeListed{Stamp: st(1), Power: Some(blank), Rank: Some(3), Merits: Some[int64](6000)})
+			pledgedTo(t, p, Opt[string]{}, at(1))
+			p = pledgeOf(PledgeListed{Stamp: st(1), Power: Some(blank), Rank: Some(3), Merits: Some[int64](6000)}, meritsGained(5, powerA, 10, 6010))
+			pledgedTo(t, p, Some(powerA), at(5))
+			figuresAre(t, p, Some(3), at(1), Some[int64](6010), at(5), Opt[time.Time]{})
+			// A defect to it starts anew, with the Power not known.
+			p = pledgeOf(pledgeListed(1, powerA, 3, 6000, 86400), PledgeDefected{Stamp: st(20), FromPower: Some(powerA), ToPower: Some(blank)})
+			pledgedTo(t, p, Opt[string]{}, at(20))
+			figuresAre(t, p, Opt[int]{}, time.Time{}, Opt[int64]{}, time.Time{}, Some(at(20)))
+		}
+		// A Power with spaces around its name is kept as the line writes it.
+		pledgedTo(t, pledgeOf(PledgeJoined{Stamp: st(1), Power: Some(" " + powerA + " ")}), Some(" "+powerA+" "), at(1))
 	})
 
 	t.Run("a_line_with_no_power", func(t *testing.T) {
@@ -632,8 +672,8 @@ func TestPledgeWalksBack(t *testing.T) {
 func TestNextRank(t *testing.T) {
 	t.Run("midway", func(t *testing.T) {
 		p := pledgeOf(pledgeListed(1, powerA, 3, 6000, 86400))
-		if p.NextRankMerits != Some[int64](9000) || p.MeritsToNextRank != Some[int64](3000) {
-			t.Errorf("next rank %+v, missing %+v; want 9000 and 3000", p.NextRankMerits, p.MeritsToNextRank)
+		if p.NextRankMerits != Some[int64](9000) || p.MeritsToNextRank != Some[int64](3000) || p.NextRankGap != 0 {
+			t.Errorf("next rank %+v, missing %+v, gap %v; want 9000, 3000 and no gap", p.NextRankMerits, p.MeritsToNextRank, p.NextRankGap)
 		}
 		// Above rank 5, by the rule.
 		p = pledgeOf(pledgeListed(1, powerA, 100, 700000, 86400))
@@ -652,14 +692,27 @@ func TestNextRank(t *testing.T) {
 	})
 	t.Run("rank_zero", func(t *testing.T) {
 		p := pledgeOf(pledgeListed(1, powerA, 0, 100, 86400))
-		if p.NextRankMerits.Given || p.MeritsToNextRank.Given {
-			t.Errorf("rank 0: next rank %+v, missing %+v; want neither", p.NextRankMerits, p.MeritsToNextRank)
+		if p.NextRankMerits.Given || p.MeritsToNextRank.Given || p.NextRankGap != RankingNotStarted {
+			t.Errorf("rank 0: next rank %+v, missing %+v, gap %v; want neither, and ranking not started", p.NextRankMerits, p.MeritsToNextRank, p.NextRankGap)
 		}
-		// Nor below it, without a rank, or where the rule gives none.
-		for _, rank := range []Opt[int]{Some(-1), {}, Some(1_000_000), Some(5_000_000)} {
-			if next, missing := nextRank(rank, Some[int64](100)); next.Given || missing.Given {
-				t.Errorf("rank %+v: next rank %+v, missing %+v; want neither", rank, next, missing)
+		// Nor below it, without a rank, or where the rule gives none; and the
+		// gap says which, with none for a rank that is not given.
+		for _, tc := range []struct {
+			rank Opt[int]
+			gap  NextRankGap
+		}{
+			{Some(-1), RankingNotStarted},
+			{Opt[int]{}, 0},
+			{Some(1_000_000), RankBeyondRule},
+			{Some(5_000_000), RankBeyondRule},
+		} {
+			if next, missing, gap := nextRank(tc.rank, Some[int64](100)); next.Given || missing.Given || gap != tc.gap {
+				t.Errorf("rank %+v: next rank %+v, missing %+v, gap %v; want neither, and gap %v", tc.rank, next, missing, gap, tc.gap)
 			}
+		}
+		// The highest rank the rule holds a next for has no gap.
+		if next, _, gap := nextRank(Some(999_999), Opt[int64]{}); !next.Given || gap != 0 {
+			t.Errorf("rank 999,999: next rank %+v, gap %v; want a figure and no gap", next, gap)
 		}
 	})
 	t.Run("no_merits", func(t *testing.T) {

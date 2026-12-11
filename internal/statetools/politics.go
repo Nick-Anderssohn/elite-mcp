@@ -176,23 +176,25 @@ func politicsOut(v commander.PoliticsView) currentSystemPoliticsOutput {
 	out.Security, out.ControllingFaction = p.Security.Value, p.ControllingFaction.Value
 
 	var missing []notKnown
-	unreadable := func(pt part, given commander.Part) bool {
-		if given == commander.PartUnreadable {
+	// given says whether the line gave a part, and lists in not_known a part
+	// the line holds in a form the server cannot read.
+	given := func(pt part, state commander.Part) bool {
+		if state == commander.PartUnreadable {
 			missing = append(missing, notKnown{Part: pt.name, Why: unreadablePartWhy, HowToGetIt: pt.how})
 		}
-		return given == commander.PartGiven
+		return state == commander.PartGiven
 	}
-	if unreadable(powerplayPart, p.PowerplayPart) {
+	if given(powerplayPart, p.PowerplayPart) {
 		pp, gaps := powerplayOut(p)
 		out.Powerplay = &pp
 		missing = append(missing, gaps...)
 	}
-	if unreadable(factionsPart, p.FactionsPart) {
+	if given(factionsPart, p.FactionsPart) {
 		for _, f := range p.Factions {
 			out.Factions = append(out.Factions, factionOut(f))
 		}
 	}
-	if unreadable(conflictsPart, p.ConflictsPart) {
+	if given(conflictsPart, p.ConflictsPart) {
 		for _, c := range p.Conflicts {
 			out.Conflicts = append(out.Conflicts, conflictOutput{
 				Type: c.WarType.Value, Status: c.Status.Value,
@@ -211,29 +213,16 @@ func powerplayOut(p commander.SystemPolitics) (systemPowerplayOutput, []notKnown
 	out := systemPowerplayOutput{
 		State: pp.State.Value, ControllingPower: pp.ControllingPower.Value,
 		Powers:           append([]string{}, pp.Powers...),
+		ControlProgress:  optPtr(pp.ControlProgress),
+		Reinforcement:    optPtr(pp.Reinforcement),
+		Undermining:      optPtr(pp.Undermining),
 		ConflictProgress: make([]powerProgressOutput, 0, len(pp.ConflictProgress)),
-	}
-	if pp.ControlProgress.Given {
-		out.ControlProgress = ptr(pp.ControlProgress.Value)
-	}
-	if pp.Reinforcement.Given {
-		out.Reinforcement = ptr(pp.Reinforcement.Value)
-	}
-	if pp.Undermining.Given {
-		out.Undermining = ptr(pp.Undermining.Value)
+
+		ControlledByPledgedPower: optPtr(p.ControlledByPledgedPower),
+		PledgedPowerPresent:      optPtr(p.PledgedPowerPresent),
 	}
 	for _, c := range pp.ConflictProgress {
-		row := powerProgressOutput{Power: c.Power}
-		if c.Progress.Given {
-			row.Progress = ptr(c.Progress.Value)
-		}
-		out.ConflictProgress = append(out.ConflictProgress, row)
-	}
-	if p.ControlledByPledgedPower.Given {
-		out.ControlledByPledgedPower = ptr(p.ControlledByPledgedPower.Value)
-	}
-	if p.PledgedPowerPresent.Given {
-		out.PledgedPowerPresent = ptr(p.PledgedPowerPresent.Value)
+		out.ConflictProgress = append(out.ConflictProgress, powerProgressOutput{Power: c.Power, Progress: optPtr(c.Progress)})
 	}
 	if !p.Pledged {
 		return out, nil
@@ -247,27 +236,17 @@ func powerplayOut(p commander.SystemPolitics) (systemPowerplayOutput, []notKnown
 
 // factionOut maps one faction.
 func factionOut(f commander.SystemFaction) factionOutput {
-	out := factionOutput{
+	return factionOutput{
 		Name: f.Name, State: f.State.Value, Government: f.Government.Value, Allegiance: f.Allegiance.Value,
 		Happiness: f.Happiness.Value, ControlsSystem: f.ControlsSystem,
+		Influence: optPtr(f.Influence), Reputation: optPtr(f.Reputation),
 		ActiveStates:     append([]string{}, f.ActiveStates...),
 		PendingStates:    append([]string{}, f.PendingStates...),
 		RecoveringStates: append([]string{}, f.RecoveringStates...),
 	}
-	if f.Influence.Given {
-		out.Influence = ptr(f.Influence.Value)
-	}
-	if f.Reputation.Given {
-		out.Reputation = ptr(f.Reputation.Value)
-	}
-	return out
 }
 
 // conflictSideOut maps one side of a conflict.
 func conflictSideOut(s commander.ConflictSide) conflictSideOutput {
-	out := conflictSideOutput{Name: s.Name, Stake: s.Stake.Value}
-	if s.WonDays.Given {
-		out.DaysWon = ptr(s.WonDays.Value)
-	}
-	return out
+	return conflictSideOutput{Name: s.Name, Stake: s.Stake.Value, DaysWon: optPtr(s.WonDays)}
 }

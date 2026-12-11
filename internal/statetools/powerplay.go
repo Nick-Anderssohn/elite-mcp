@@ -193,13 +193,9 @@ func pledgeOut(v commander.PledgeView) powerplayStatusOutput {
 	} else {
 		gap("pledged_since", pledgedSinceHow)
 	}
-	if p.NextRankMerits.Given {
-		out.NextRankMerits = ptr(p.NextRankMerits.Value)
-	} else if p.Rank.Given {
-		missing = append(missing, nextRankMeritsMissing(p.Rank.Value))
-	}
-	if p.MeritsToNextRank.Given {
-		out.MeritsToNextRank = ptr(p.MeritsToNextRank.Value)
+	out.NextRankMerits, out.MeritsToNextRank = optPtr(p.NextRankMerits), optPtr(p.MeritsToNextRank)
+	if gap, ok := nextRankMeritsMissing(p.NextRankGap); ok {
+		missing = append(missing, gap)
 	}
 	if p.CycleMerits.Given {
 		out.MeritsThisCycle = ptr(p.CycleMerits.Value)
@@ -212,12 +208,16 @@ func pledgeOut(v commander.PledgeView) powerplayStatusOutput {
 	return out
 }
 
-// nextRankMeritsMissing words next_rank_merits when a rank is given and the
-// rule gives no figure for the rank above: at rank 0, before ranking starts,
-// and above the highest rank the rule holds.
-func nextRankMeritsMissing(rank int) notKnown {
-	if rank < 1 {
-		return notKnown{Part: nextRankMeritsPart, Why: rankZeroWhy, HowToGetIt: rankZeroHow}
+// nextRankMeritsMissing words next_rank_merits for a rank that is given and
+// has no figure of the rank above, by the reason commander gives for it:
+// before ranking starts, or above the highest rank the rule holds. It decides
+// nothing from the rank itself; ok is false when there is nothing to word.
+func nextRankMeritsMissing(gap commander.NextRankGap) (entry notKnown, ok bool) {
+	switch gap {
+	case commander.RankingNotStarted:
+		return notKnown{Part: nextRankMeritsPart, Why: rankZeroWhy, HowToGetIt: rankZeroHow}, true
+	case commander.RankBeyondRule:
+		return notKnown{Part: nextRankMeritsPart, Why: rankBeyondRuleWhy}, true
 	}
-	return notKnown{Part: nextRankMeritsPart, Why: rankBeyondRuleWhy}
+	return notKnown{}, false
 }

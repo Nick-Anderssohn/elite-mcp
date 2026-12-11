@@ -146,13 +146,10 @@ func reputationRows(r commander.Reputation, out *commanderRanksOutput) []notKnow
 	out.ReputationAsOf = timestamp(r.ListedAt)
 	leftOut := false
 	for _, sr := range r.Superpowers {
-		row := reputationOutput{Superpower: string(sr.Superpower), Standing: sr.Band.Value}
-		if sr.Value.Given {
-			row.Value = ptr(sr.Value.Value)
-		} else {
+		if !sr.Value.Given {
 			leftOut = true
 		}
-		out.Reputation = append(out.Reputation, row)
+		out.Reputation = append(out.Reputation, reputationOutput{Superpower: string(sr.Superpower), Value: optPtr(sr.Value), Standing: sr.Band.Value})
 	}
 	if leftOut {
 		return []notKnown{{Part: "reputation.value", Why: reputationLeftOutWhy, HowToGetIt: rankListedAgainHint}}

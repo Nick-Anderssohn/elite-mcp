@@ -427,7 +427,7 @@ func (s *State) Apply(e Event) {
 		c.materials.list(e)
 	case MaterialsChanged:
 		c.materials.change(e)
-	case PowerplaySeen:
+	case PledgeListed, PledgeJoined, MeritsGained:
 		c.materials.powerplay(false)
 	case PowerplayRankChanged:
 		c.materials.powerplay(true)

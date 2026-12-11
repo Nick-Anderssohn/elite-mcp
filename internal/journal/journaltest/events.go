@@ -94,6 +94,7 @@ type Location struct {
 	InSRV         bool
 	Taxi          bool
 	Multicrew     bool
+	Politics      Politics // the zero value writes no key of the politics
 	Omit          []string
 }
 
@@ -112,12 +113,19 @@ func (l Location) Line() string {
 		KeyValue{"StarSystem", or(l.StarSystem, DefaultSystem)},
 		KeyValue{"SystemAddress", or(l.SystemAddress, DefaultSystemAddress)},
 		KeyValue{"StarPos", []float64{0, 0, 0}},
+	)
+	fields = append(fields, l.Politics.systemKeys()...)
+	fields = append(fields,
 		KeyValue{"Body", or(l.Body, DefaultBody)},
 		KeyValue{"BodyID", 3},
 		KeyValue{"BodyType", or(l.BodyType, DefaultBodyType)},
+	)
+	fields = append(fields, l.Politics.powerplayKeys()...)
+	fields = append(fields,
 		KeyValue{"OnFoot", l.OnFoot},
 		KeyValue{"InSRV", l.InSRV},
 	)
+	fields = append(fields, l.Politics.listKeys()...)
 	return build(l.At, "Location", l.Omit, fields...)
 }
 
@@ -131,25 +139,34 @@ type FSDJump struct {
 	BodyType      string // "" means Star
 	Taxi          bool
 	Multicrew     bool
+	Politics      Politics // the zero value writes no key of the politics
 	Omit          []string
 }
 
 // Line returns the line.
 func (j FSDJump) Line() string {
 	system := or(j.StarSystem, DefaultSystem)
-	return build(j.At, "FSDJump", j.Omit,
-		KeyValue{"Taxi", j.Taxi},
-		KeyValue{"Multicrew", j.Multicrew},
-		KeyValue{"StarSystem", system},
-		KeyValue{"SystemAddress", or(j.SystemAddress, DefaultSystemAddress)},
-		KeyValue{"StarPos", []float64{0, 0, 0}},
+	fields := []KeyValue{
+		{"Taxi", j.Taxi},
+		{"Multicrew", j.Multicrew},
+		{"StarSystem", system},
+		{"SystemAddress", or(j.SystemAddress, DefaultSystemAddress)},
+		{"StarPos", []float64{0, 0, 0}},
+	}
+	fields = append(fields, j.Politics.systemKeys()...)
+	fields = append(fields,
 		KeyValue{"Body", or(j.Body, system)},
 		KeyValue{"BodyID", 0},
 		KeyValue{"BodyType", or(j.BodyType, "Star")},
+	)
+	fields = append(fields, j.Politics.powerplayKeys()...)
+	fields = append(fields,
 		KeyValue{"JumpDist", 8.25},
 		KeyValue{"FuelUsed", 0.5},
 		KeyValue{"FuelLevel", 1.5},
 	)
+	fields = append(fields, j.Politics.listKeys()...)
+	return build(j.At, "FSDJump", j.Omit, fields...)
 }
 
 // CarrierJump is the line the game writes when the fleet carrier the player
@@ -162,9 +179,10 @@ type CarrierJump struct {
 	Body          string // "" means DefaultBody
 	BodyType      string // "" means DefaultBodyType
 	Docked        bool
-	StationName   string // "" means DefaultCarrier
-	StationType   string // "" means DefaultCarrierType
-	MarketID      uint64 // 0 means DefaultMarketID
+	StationName   string   // "" means DefaultCarrier
+	StationType   string   // "" means DefaultCarrierType
+	MarketID      uint64   // 0 means DefaultMarketID
+	Politics      Politics // the zero value writes no key of the politics
 	Omit          []string
 }
 
@@ -180,10 +198,15 @@ func (j CarrierJump) Line() string {
 		KeyValue{"StarSystem", or(j.StarSystem, DefaultSystem)},
 		KeyValue{"SystemAddress", or(j.SystemAddress, DefaultSystemAddress)},
 		KeyValue{"StarPos", []float64{0, 0, 0}},
+	)
+	fields = append(fields, j.Politics.systemKeys()...)
+	fields = append(fields,
 		KeyValue{"Body", or(j.Body, DefaultBody)},
 		KeyValue{"BodyID", 3},
 		KeyValue{"BodyType", or(j.BodyType, DefaultBodyType)},
 	)
+	fields = append(fields, j.Politics.powerplayKeys()...)
+	fields = append(fields, j.Politics.listKeys()...)
 	return build(j.At, "CarrierJump", j.Omit, fields...)
 }
 
@@ -456,12 +479,16 @@ func (m Missions) Line() string {
 // builder ranges over it; a new builder gets an entry here.
 func Every() map[string]func(omit ...string) string {
 	return map[string]func(omit ...string) string{
-		"Fileheader":       func(omit ...string) string { return Fileheader{Omit: omit}.Line() },
-		"Commander":        func(omit ...string) string { return Commander{Omit: omit}.Line() },
-		"LoadGame":         func(omit ...string) string { return LoadGame{Omit: omit}.Line() },
-		"Location":         func(omit ...string) string { return Location{Docked: true, Omit: omit}.Line() },
-		"FSDJump":          func(omit ...string) string { return FSDJump{Omit: omit}.Line() },
-		"CarrierJump":      func(omit ...string) string { return CarrierJump{Docked: true, Omit: omit}.Line() },
+		"Fileheader": func(omit ...string) string { return Fileheader{Omit: omit}.Line() },
+		"Commander":  func(omit ...string) string { return Commander{Omit: omit}.Line() },
+		"LoadGame":   func(omit ...string) string { return LoadGame{Omit: omit}.Line() },
+		"Location": func(omit ...string) string {
+			return Location{Docked: true, Politics: everyPolitics(), Omit: omit}.Line()
+		},
+		"FSDJump": func(omit ...string) string { return FSDJump{Politics: everyPolitics(), Omit: omit}.Line() },
+		"CarrierJump": func(omit ...string) string {
+			return CarrierJump{Docked: true, Politics: everyPolitics(), Omit: omit}.Line()
+		},
 		"Docked":           func(omit ...string) string { return Docked{Omit: omit}.Line() },
 		"Undocked":         func(omit ...string) string { return Undocked{Omit: omit}.Line() },
 		"SupercruiseEntry": func(omit ...string) string { return SupercruiseEntry{Omit: omit}.Line() },
@@ -540,8 +567,43 @@ func Every() map[string]func(omit ...string) string {
 
 		"Powerplay":       func(omit ...string) string { return Powerplay{Omit: omit}.Line() },
 		"PowerplayJoin":   func(omit ...string) string { return PowerplayJoin{Omit: omit}.Line() },
+		"PowerplayLeave":  func(omit ...string) string { return PowerplayLeave{Omit: omit}.Line() },
+		"PowerplayDefect": func(omit ...string) string { return PowerplayDefect{Omit: omit}.Line() },
 		"PowerplayMerits": func(omit ...string) string { return PowerplayMerits{Omit: omit}.Line() },
 		"PowerplayRank":   func(omit ...string) string { return PowerplayRank{Omit: omit}.Line() },
+		"Reputation":      func(omit ...string) string { return Reputation{Omit: omit}.Line() },
+	}
+}
+
+// everyPolitics is the politics the place lines of Every write: every key
+// of the politics, each list with an entry, and each Power and faction made
+// up.
+func everyPolitics() Politics {
+	return Politics{
+		Allegiance:              "Independent",
+		Government:              "$government_Democracy;",
+		GovernmentLocalised:     "Democracy",
+		Security:                "$SYSTEM_SECURITY_high;",
+		SecurityLocalised:       "High Security",
+		ControllingFaction:      "Made Up Faction",
+		ControllingFactionState: "Boom",
+		Powerplay: &SystemPowerplay{
+			State:            "Fortified",
+			ControllingPower: DefaultPower,
+			Powers:           []string{DefaultPower, OtherPower},
+			ControlProgress:  0.5,
+			Reinforcement:    1200,
+			Undermining:      300,
+		},
+		Factions: []Faction{
+			{Name: "Made Up Faction", FactionState: "Boom", Influence: 0.6, MyReputation: 25.5,
+				ActiveStates: []string{"Boom"}, PendingStates: []string{"Expansion"}, RecoveringStates: []string{"War"}},
+			{Name: "Another Made Up Faction", Influence: 0.4, MyReputation: -10},
+		},
+		Conflicts: []Conflict{{
+			Faction1: ConflictSide{Name: "Made Up Faction", Stake: "Made Up Port", WonDays: 1},
+			Faction2: ConflictSide{Name: "Another Made Up Faction", WonDays: 2},
+		}},
 	}
 }
 

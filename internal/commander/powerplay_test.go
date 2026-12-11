@@ -8,9 +8,9 @@ import (
 // The tests of the rule for a gain the game does not log: the materials of a
 // Powerplay rank reward. Every value is made up.
 
-// seenPowerplay returns a PowerplaySeen: a Powerplay, PowerplayJoin or
-// PowerplayMerits line.
-func seenPowerplay(minutes int) PowerplaySeen { return PowerplaySeen{Stamp: st(minutes)} }
+// seenPowerplay returns a MeritsGained: a PowerplayMerits line, which does to
+// the materials what a Powerplay and a PowerplayJoin line do.
+func seenPowerplay(minutes int) MeritsGained { return MeritsGained{Stamp: st(minutes)} }
 
 // rankChanged returns a PowerplayRankChanged: a PowerplayRank line.
 func rankChanged(minutes int) PowerplayRankChanged {
@@ -254,3 +254,4 @@ func TestRankRewardRule(t *testing.T) {
 		}
 	})
 }
+

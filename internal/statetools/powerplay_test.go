@@ -193,6 +193,33 @@ func TestPowerplayStatusOutput(t *testing.T) {
 		}
 	})
 
+	// A rank so high that the rule of merits gives no figure for the rank
+	// above: the why says so, and nothing the game writes gives it.
+	t.Run("rank_beyond_the_rule", func(t *testing.T) {
+		v := pledgeView()
+		v.Pledge.Rank = commander.Some(1_000_000)
+		v.Pledge.NextRankMerits, v.Pledge.MeritsToNextRank = commander.Opt[int64]{}, commander.Opt[int64]{}
+		_, got := answerTo(t, &fakeTracker{pledge: v}, powerplayStatus, map[string]any{})
+		if got["rank"] != 1_000_000.0 {
+			t.Errorf("rank = %v, want 1000000: the rank held", got["rank"])
+		}
+		for _, absent := range []string{"next_rank_merits", "merits_to_next_rank"} {
+			if _, ok := got[absent]; ok {
+				t.Errorf("%s is given beyond the rule: %v", absent, got[absent])
+			}
+		}
+		if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"next_rank_merits"}) {
+			t.Errorf("not_known parts = %v, want next_rank_merits", parts)
+		}
+		e := notKnownEntry(t, got, "next_rank_merits")
+		if why, _ := e["why"].(string); !strings.Contains(why, "rule of merits gives no figure for a rank this high") {
+			t.Errorf("next_rank_merits' why = %v, want why the rule gives none", e["why"])
+		}
+		if how, ok := e["how_to_get_it"]; ok {
+			t.Errorf("next_rank_merits' how_to_get_it = %v, want none: no line the game writes gives it", how)
+		}
+	})
+
 	t.Run("a_part_no_line_gave", func(t *testing.T) {
 		v := pledgeView()
 		v.Pledge.Power, v.Pledge.Since = commander.Opt[string]{}, commander.Opt[time.Time]{}

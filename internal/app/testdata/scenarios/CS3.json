@@ -15,7 +15,7 @@
     {
       "how_to_get_it": "Start the game; it writes the legal state while it runs.",
       "part": "legal_state",
-      "why": "The game writes it only while it runs, and it has not written it."
+      "why": "The game writes it only while it runs, and it has not written it, or its Status.json could not be used; the warnings say why when there is a reason."
     }
   ],
   "on_foot": true,

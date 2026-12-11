@@ -1047,6 +1047,28 @@ A chat session of the owner's that used the owner's copy of the server reported 
 
 **Built (2026-12-11).** Cycle 29 merged into `feat/searches` as PR #41 (`a639da5`), with no drift from the plan: all 19 validation steps passed in the first round, and the one review round left two nits, both in test code, which were fixed on the owner's word (`4c833c5`). Every text fixed above is in the code word for word, and the `ship_loadout` description is 3,982 characters. On the build PC the power check now uses the power file, which it did not before, and the new check of the four side files finds each present. The plan is `docs/plans/29-the-power-file.md`.
 
+## 2026-12-11 — The plan set from cycle 30: scope, privacy and sources
+
+The owner asked for plans for every open request of `docs/feature-requests.md`, written the same day, and answered four questions about them. The research behind the plans is in `docs/research/verification/spansh-probes.md` (section 16), `docs/research/table-sources-second-round.md`, `docs/research/powerplay-and-crime-rules.md` and `docs/research/journal-keys-second-round.md`.
+
+1. **Scope and order.** One set of plans, in this order, so that what the day does not reach is the least useful part: small additions to tools that are built (requests 3, 4, 6, 10 and the sentence of F5); another ship's last loadout (1, and 3 for a stored ship); the signals of the current system (7); fines and bounties (8, the journal side); minor factions in the searches (9 (a) to (d)); Powerplay in the searches (P3, P7, P8); Powerplay goods and rare goods (P6, P4); synthesis (the second half of 4).
+2. **Every plan can reach `main` alone, and none needs a later one.** All are launched once they are ready and reviewed. A run still needs the owner's word.
+3. **Privacy.** A search may read the pledged Power from the journal and send its name to Spansh, and the answer then says so, as a search already does with the system the player is in. A faction's name that goes to Spansh is always an argument the caller passed: the server sends no faction it read from the journal. Nothing else read from the journal goes to Spansh.
+4. **Sources.** Spansh stays the only source of the searches; EDSM (request 9 (e)) stays out. A new table is copied only from EDDI, EliteDangerousCore or EDEngineer, as `NOTICE` says. A rule of the game that no source settles is not built: the tool says what is not known.
+5. **Research, decisions and probe records are committed to `feat/searches` as the planning goes.** Nothing goes to `main`.
+
+**Not planned, with why:** EDSM as a second source (the owner's decision of milestone 1, and the faults found in its faction data); a ring filter on `find_systems` (a system record holds no rings, and the systems search ignores a ring filter); the signals of other systems, a system's merit modifiers and a table of the activities a Powerplay role allows (no source holds them; Frontier states the activities only inside the game and has changed them in at least eight updates); a threshold of a system's Powerplay state (every number is the community's, and two are disputed); an estimate of the rolls that raise an engineer's rank (no source has a figure); a page token (it changes every paging tool's arguments); notoriety (the journal of the game's build 4.5.0.0 gives it nowhere); an allocation limit for a rare good (no source has one).
+
+**Defaults the plans take, which the owner has not confirmed yet:**
+
+- The server instructions may be up to 4,000 characters. On 2026-12-10 the owner chose 3,600, with 4,000 put beside it. The text is 3,446 characters, and four new tools and two new kinds of search need up to 540, so 3,600 no longer holds them. The other way is to shorten the words of other tools.
+- The black-market sentence of F5 goes into `find_stations`.
+- Another ship is named by its id, the number `stored_ships` shows. `material_trade` is not given another ship.
+- The signals tool counts fleet carriers and never names them.
+- Factions that must be absent are dropped by the server over a bounded scan, because Spansh cannot exclude.
+- Synthesis is built on EDEngineer's 65 recipes alone. EliteDangerousCore's fuller file is not copied: its upstream could not be read, and the file's own comment names Inara as its origin.
+- Fines and bounties are built although no crime line of the build 4.5.0.0 has been seen on the build PC; the tool says what rests on older builds.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

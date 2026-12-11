@@ -104,7 +104,7 @@ var (
 	legalStatePart = part{
 		name:       "legal_state",
 		how:        "Start the game; it writes the legal state while it runs.",
-		notWritten: "The game writes it only while it runs, and it has not written it.",
+		notWritten: "The game writes it only while it runs, and it has not written it, or its Status.json could not be used; the warnings say why when there is a reason.",
 	}
 )
 

@@ -135,12 +135,20 @@ func warningWhy(w commander.Warning) string {
 		return "A login is still arriving: the game writes a login's lines over up to a minute, so parts of this answer may be from before it. Ask again in a minute."
 	case commander.WarnSideFileNotReady:
 		return sideFileName(w.File) + " was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."
+	case commander.WarnSideFileUnusable:
+		// In no row of warningParts: nothing the player does in the game is
+		// known to change it.
+		return sideFileName(w.File) + " is complete, and this version of the server cannot read it: " +
+			"it lacks something the server requires, or holds a value of a kind the server does not expect. " +
+			"What the file supplies is from the journal, or not known. " +
+			"Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
 	case commander.WarnFiguresOlderThanModules:
 		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again."
 	case commander.WarnPowerDrawStale:
-		return "A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date."
+		return "The power draw may be out of date: a module changed, or the player left the ship for another and came back, after the game last wrote its power figures, " +
+			"or the journals read do not show the player's ship at that time, and then cannot show what changed since or which ship the figures are of."
 	case commander.WarnModuleNotInTable:
 		return fmt.Sprintf("%s a code the server's tables do not know, so %s shown by %s code alone.",
 			plural(w.Count, "module has", "modules have"), isAre(w.Count, "it is", "they are"), isAre(w.Count, "its", "their"))
@@ -298,6 +306,9 @@ func (p part) missing(k commander.Known) notKnown {
 		if p.notLookedFor != "" {
 			n.Why = p.notLookedFor
 		}
+	case commander.PowerFileOfAnotherShip:
+		n.Why = "The journals show that the game's power file, ModulesInfo.json, was last written while the player's ship was another than the one flown now, " +
+			"so its figures are not this ship's and are left out."
 	case commander.PowerPlantNotListed:
 		n.Why = "The game's power file, ModulesInfo.json, does not list this ship's power plant, " +
 			"so it was last written in another vessel, such as the SRV, or there is no loadout to check it against."

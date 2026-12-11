@@ -31,6 +31,11 @@ import (
 // reading is taken again, at most powerTries times in all; after that the
 // check passes, and its line says no stable pair was read.
 //
+// A power file that is whole and that the reader cannot use is the fault of
+// a reader that refuses what the game writes. Any reading the check takes of
+// the power file that is commander.SideUnusable, and any view that warns of
+// it, fails the check, whether or not a pair of one reading was judged.
+//
 // What it compares is fixed by the tuning cycle's plan, and may not change
 // to get a pass.
 
@@ -52,11 +57,19 @@ type powerCount struct {
 	Tries       int  // how many times the pair was taken
 	Used        bool // the first view's draw is known: a power file was used
 	Stale       bool // the first view's draw is stale
+	AnotherShip bool // the first view's draw is left out: the file was written while the player's ship was another
 	Agreed      bool // the two views agree on the draw and on whether it is stale
 	Compared    int  // module draws compared with an engineered power draw, over both views
 	Equal       int  // of those, the ones within powerTolerance
 	WalkedAlone int  // journal files the Tracker asked for the loadout alone read from
 	WalkedDeep  int  // journal files the Tracker asked for the vouchers first read from
+
+	// Unusable is true when a reading of the power file was
+	// commander.SideUnusable, or a view warned that it was, in any pair taken.
+	Unusable bool
+	// WithoutFigure is how many modules the power file of the judged pair
+	// lists with no figure.
+	WithoutFigure int
 
 	// What disagreed.
 	DrawDiffers  bool // the views differ on whether the draw is known, or why not
@@ -65,17 +78,22 @@ type powerCount struct {
 
 // String is the one line the check logs. It holds counts only.
 func (c powerCount) String() string {
-	return fmt.Sprintf("live power: stable=%d tries=%d used=%d stale=%d agreed=%d compared=%d equal=%d walked_alone=%d walked_deep=%d",
-		b2i(c.Stable), c.Tries, b2i(c.Used), b2i(c.Stale), b2i(c.Agreed), c.Compared, c.Equal, c.WalkedAlone, c.WalkedDeep)
+	return fmt.Sprintf("live power: stable=%d tries=%d used=%d stale=%d another_ship=%d agreed=%d compared=%d equal=%d walked_alone=%d walked_deep=%d unusable=%d without_figure=%d",
+		b2i(c.Stable), c.Tries, b2i(c.Used), b2i(c.Stale), b2i(c.AnotherShip), b2i(c.Agreed), c.Compared, c.Equal, c.WalkedAlone, c.WalkedDeep,
+		b2i(c.Unusable), c.WithoutFigure)
 }
 
 // failures returns what is wrong, in words of this test's own and counts;
-// none when it passes. A count of no stable pair has none.
+// none when it passes. A count of no stable pair has none but for a power
+// file the reader cannot use, which fails whether or not a pair was judged.
 func (c powerCount) failures() []string {
-	if !c.Stable {
-		return nil
-	}
 	var out []string
+	if c.Unusable {
+		out = append(out, "the power file is complete and the reader cannot use it")
+	}
+	if !c.Stable {
+		return out
+	}
 	if c.DrawDiffers {
 		out = append(out, "the two answers differ on whether the power draw is known, or why it is not")
 	}
@@ -95,6 +113,7 @@ func judgePower(alone, deep commander.LoadoutView) powerCount {
 	c := powerCount{
 		Used:         alone.Power.Draw == commander.KnownYes,
 		Stale:        alone.Power.DrawIsStale,
+		AnotherShip:  alone.Power.Draw == commander.PowerFileOfAnotherShip,
 		DrawDiffers:  alone.Power.Draw != deep.Power.Draw,
 		StaleDiffers: alone.Power.DrawIsStale != deep.Power.DrawIsStale,
 	}
@@ -151,20 +170,50 @@ func oneReading(p powerPair) bool {
 	return p.alone.AsOf.Equal(p.deep.AsOf) && p.before.State == p.after.State && p.before.At.Equal(p.after.At)
 }
 
-// takePowerPair asks the two Trackers over dir, each with its own reader,
-// and reads the power file's time through a third reader before and after.
-// Its error is the reader's or the Tracker's; word it with folderFailure.
-func takePowerPair(ctx context.Context, dir string, now func() time.Time) (powerPair, error) {
+// unusable says whether a pair saw a power file that is whole and that the
+// reader cannot use: a reading of it through journal, or a view that warns
+// of it.
+func unusable(p powerPair) bool {
+	if p.before.State == commander.SideUnusable || p.after.State == commander.SideUnusable {
+		return true
+	}
+	for _, m := range []commander.Meta{p.alone.Meta, p.vouchers, p.deep.Meta} {
+		for _, w := range m.Warnings {
+			if w.Kind == commander.WarnSideFileUnusable && w.File == commander.ModulePowerSideFile {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withoutFigure counts the modules a power file as read lists with no
+// figure.
+func withoutFigure(f commander.SideFile[commander.ModulePower]) int {
+	n := 0
+	for _, d := range f.Value.Modules {
+		if !d.Power.Given {
+			n++
+		}
+	}
+	return n
+}
+
+// takePowerPair asks the two Trackers over opts' folder, each with a reader
+// of its own made with opts, and reads the power file's time through a third
+// reader before and after. Its error is the reader's or the Tracker's; word
+// it with folderFailure.
+func takePowerPair(ctx context.Context, opts journal.Options, now func() time.Time) (powerPair, error) {
 	var p powerPair
-	files := journal.New(journal.Options{Dir: dir})
+	files := journal.New(opts)
 	var err error
 	if p.before, err = files.ModulePower(ctx); err != nil {
 		return p, err
 	}
-	if p.alone, err = commander.NewTracker(journal.New(journal.Options{Dir: dir}), now).Loadout(ctx); err != nil {
+	if p.alone, err = commander.NewTracker(journal.New(opts), now).Loadout(ctx); err != nil {
 		return p, err
 	}
-	deep := commander.NewTracker(journal.New(journal.Options{Dir: dir}), now)
+	deep := commander.NewTracker(journal.New(opts), now)
 	v, err := deep.Vouchers(ctx)
 	if err != nil {
 		return p, err
@@ -179,35 +228,39 @@ func takePowerPair(ctx context.Context, dir string, now func() time.Time) (power
 	return p, nil
 }
 
-// livePowerFolder takes the pair of views over the journal folder dir until
-// it is one reading, at most powerTries times, and judges it. With no pair
-// of one reading, the count says so and holds no failure.
-func livePowerFolder(ctx context.Context, dir string, now func() time.Time) (powerCount, error) {
+// livePowerFolder takes the pair of views over opts' journal folder until it
+// is one reading, at most powerTries times, and judges it; every reader it
+// makes is made with opts. With no pair of one reading, the count says so,
+// and holds no failure but for a power file the reader cannot use.
+func livePowerFolder(ctx context.Context, opts journal.Options, now func() time.Time) (powerCount, error) {
+	sawUnusable := false
 	for try := 1; try <= powerTries; try++ {
-		p, err := takePowerPair(ctx, dir, now)
+		p, err := takePowerPair(ctx, opts, now)
 		if err != nil {
-			return powerCount{Tries: try}, err
+			return powerCount{Tries: try, Unusable: sawUnusable}, err
 		}
+		sawUnusable = sawUnusable || unusable(p)
 		if !oneReading(p) {
 			continue
 		}
 		c := judgePower(p.alone, p.deep)
-		c.Stable, c.Tries = true, try
+		c.Stable, c.Tries, c.Unusable = true, try, sawUnusable
 		c.WalkedAlone = p.alone.Counts.FilesWalked
 		c.WalkedDeep = p.vouchers.Counts.FilesWalked + p.deep.Counts.FilesWalked
+		c.WithoutFigure = withoutFigure(p.before)
 		return c, nil
 	}
-	return powerCount{Tries: powerTries}, nil
+	return powerCount{Tries: powerTries, Unusable: sawUnusable}, nil
 }
 
 // TestLivePower runs the power comparison over the real journal folder, on
-// the real clock. It passes when the two answers agree and every draw
-// compared is within powerTolerance, when there is no usable power file,
-// and when no pair of one reading could be taken. It logs one line of
-// counts, and on a failure what disagreed, in counts.
+// the real clock. It passes when no reading of the power file is one the
+// reader cannot use, and the two answers agree and every draw compared is
+// within powerTolerance, or no pair of one reading could be taken. It logs
+// one line of counts, and on a failure what disagreed, in counts.
 func TestLivePower(t *testing.T) {
 	dir := journalFolder(t)
-	c, err := livePowerFolder(t.Context(), dir, time.Now)
+	c, err := livePowerFolder(t.Context(), journal.Options{Dir: dir}, time.Now)
 	if err != nil {
 		t.Fatal(folderFailure(err))
 	}

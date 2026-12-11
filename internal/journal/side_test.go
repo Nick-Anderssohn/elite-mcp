@@ -50,10 +50,11 @@ func fifties(n int) []time.Duration {
 	return slices.Repeat([]time.Duration{50 * time.Millisecond}, n)
 }
 
-// TestSideFileRetry checks the one routine that reads a side file: an empty
-// or half-written file is read again after a wait, ten times in all, and is
-// then "not ready", which is not an error; every wait goes through
-// Options.Wait and ends the read when the context ends. No test waits.
+// TestSideFileRetry checks the one routine that reads a side file: an empty,
+// half-written or otherwise not whole file is read again after a wait, ten
+// times in all, and is then "not ready", which is not an error; every wait
+// goes through Options.Wait and ends the read when the context ends. No test
+// waits.
 func TestSideFileRetry(t *testing.T) {
 	at := clock(2026, 12, 1, 18, 0)
 	whole := journaltest.Status{At: at, Balance: 1234}.Line()
@@ -157,18 +158,24 @@ func TestSideFileRetry(t *testing.T) {
 
 	t.Run("ten_tries_of_fifty_milliseconds", func(t *testing.T) {
 		// The routine is generic: it is checked here with a type of its
-		// own, and a decoder that counts the tries and never accepts.
+		// own, and a decoder that never accepts. The content "{" is not
+		// whole, so the routine reads it again without asking the decoder:
+		// a try comes before each wait and one after the last, which the
+		// second half shows is a real read.
 		f := journaltest.New(t)
 		f.WriteSide("Made.json", "{")
-		tries := 0
-		never := func([]byte) (time.Time, int, bool) { tries++; return time.Time{}, 0, false }
+		decoded := 0
+		never := func([]byte) (time.Time, int, bool) { decoded++; return time.Time{}, 0, false }
 		w := &waits{}
 		s, err := readSide(t.Context(), w.wait, f.Path("Made.json"), never)
 		if err != nil || s.State != commander.SideNotReady {
 			t.Errorf("readSide = %+v, %v; want not ready and no error", s, err)
 		}
-		if tries != 10 {
+		if tries := len(w.asked) + 1; tries != 10 {
 			t.Errorf("%d tries, want 10", tries)
+		}
+		if decoded != 0 {
+			t.Errorf("content that is not whole was decoded %d times, want none", decoded)
 		}
 		if !slices.Equal(w.asked, fifties(9)) {
 			t.Errorf("waits %v, want nine of 50ms", w.asked)
@@ -183,19 +190,143 @@ func TestSideFileRetry(t *testing.T) {
 
 		// The tenth try is a real one: a file made whole in the last wait
 		// is read.
-		tries = 0
 		last := &waits{on: func(n int) {
 			if n == 9 {
 				f.WriteSide("Made.json", "7")
 			}
 		}}
+		decoded = 0
 		seven := func(data []byte) (time.Time, int, bool) {
-			tries++
+			decoded++
 			return clock(2026, 12, 1, 18, 0), 7, string(data) == "7\r\n"
 		}
 		got, err := readSide(t.Context(), last.wait, f.Path("Made.json"), seven)
-		if err != nil || got.State != commander.SidePresent || got.Value != 7 || tries != 10 {
-			t.Errorf("readSide = %+v, %v after %d tries; want present with 7 on the tenth", got, err, tries)
+		if err != nil || got.State != commander.SidePresent || got.Value != 7 || decoded != 1 || len(last.asked) != 9 {
+			t.Errorf("readSide = %+v, %v after %d waits and %d decodings; want present with 7 on the tenth try, decoded once",
+				got, err, len(last.asked), decoded)
+		}
+	})
+}
+
+// sideCase is one side file as TestSideFileUnusable reads it: its name, a
+// whole content its decoder accepts, whole contents its decoder refuses, and
+// a read through the Reader's method that reports the state and whether the
+// file gave nothing, no time and a zero value.
+type sideCase struct {
+	name    string
+	whole   string
+	refused map[string]string
+	read    func(r *Reader, ctx context.Context) (state commander.SideState, empty bool, err error)
+}
+
+// sideCases are the four side files, by the Reader's method that reads each.
+func sideCases() map[string]sideCase {
+	return map[string]sideCase{
+		"Status": {journaltest.StatusFile, journaltest.Status{}.Line(), map[string]string{
+			"no timestamp":       journaltest.Status{Omit: []string{"timestamp"}}.Line(),
+			"a balance as text":  `{ "timestamp":"2026-12-01T18:00:00Z", "event":"Status", "Balance":"5" }`,
+			"an empty object":    `{}`,
+			"a list":             `[]`,
+			"null":               `null`,
+			"a number":           `7`,
+			"a timestamp a word": `{ "timestamp":"soon", "event":"Status" }`,
+		}, func(r *Reader, ctx context.Context) (commander.SideState, bool, error) {
+			s, err := r.Status(ctx)
+			return s.State, s.At.IsZero() && s.Value == (commander.Status{}), err
+		}},
+		"ModulePower": {journaltest.ModulesInfoFile, journaltest.ModulesInfo{}.Content(), map[string]string{
+			"no list":         journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
+			"power as text":   `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
+			"a module null":   `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ null ] }`,
+			"an empty object": `{}`,
+		}, func(r *Reader, ctx context.Context) (commander.SideState, bool, error) {
+			s, err := r.ModulePower(ctx)
+			return s.State, s.At.IsZero() && s.Value.Modules == nil, err
+		}},
+		"Route": {journaltest.NavRouteFile, journaltest.NavRoute{}.Content(), map[string]string{
+			"no event":        journaltest.NavRoute{Omit: []string{"event"}}.Content(),
+			"two coordinates": `{ "timestamp":"2026-12-01T18:00:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":1, "StarPos":[0,0], "StarClass":"G" } ] }`,
+			"an empty object": `{}`,
+		}, func(r *Reader, ctx context.Context) (commander.SideState, bool, error) {
+			s, err := r.Route(ctx)
+			return s.State, s.At.IsZero() && s.Value.Event == "" && s.Value.Stops == nil, err
+		}},
+		"Cargo": {journaltest.CargoFile, journaltest.Cargo{}.Content(), map[string]string{
+			"no list":         journaltest.Cargo{Omit: []string{"Inventory"}}.Content(),
+			"stolen as text":  journaltest.Cargo{Inventory: []journaltest.CargoItem{{Name: "gold", Count: 1, Stolen: "1"}}}.Content(),
+			"an empty object": `{}`,
+		}, func(r *Reader, ctx context.Context) (commander.SideState, bool, error) {
+			s, err := r.Cargo(ctx)
+			return s.State, s.At.IsZero() && !s.Value.Vessel.Given && !s.Value.Count.Given && s.Value.Inventory == nil, err
+		}},
+	}
+}
+
+// TestSideFileUnusable checks the routine's third outcome, for each of the
+// four side files: a file that is whole, one well-formed JSON value, and that
+// its decoder refuses is unusable at once, with no wait and no further try,
+// and gives nothing; a file that is not whole is still read ten times and is
+// then not ready; and the next call reads the file anew. No test waits.
+func TestSideFileUnusable(t *testing.T) {
+	cases := sideCases()
+	for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+		c := cases[method]
+		t.Run(method, func(t *testing.T) {
+			for name, content := range c.refused {
+				f := journaltest.New(t)
+				f.WriteSide(c.name, content)
+				w := &waits{}
+				state, empty, err := c.read(sideReader(f, w), t.Context())
+				if err != nil || state != commander.SideUnusable || !empty || len(w.asked) != 0 {
+					t.Errorf("%s: state %v, nothing given %v, error %v, after waits %v; want unusable at once, giving nothing, no error",
+						name, state, empty, err, w.asked)
+				}
+			}
+		})
+	}
+
+	t.Run("not_whole_is_read_again", func(t *testing.T) {
+		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+			c := cases[method]
+			for name, write := range map[string]func(f *journaltest.Folder){
+				"half written": func(f *journaltest.Folder) { f.HalfSide(c.name, c.whole) },
+				"two values":   func(f *journaltest.Folder) { f.WriteSide(c.name, c.whole+journaltest.CRLF+c.whole) },
+				"only spaces":  func(f *journaltest.Folder) { f.WriteSide(c.name, "   ") },
+				"not JSON":     func(f *journaltest.Folder) { f.WriteSide(c.name, journaltest.NotJSON) },
+			} {
+				f := journaltest.New(t)
+				write(f)
+				w := &waits{}
+				state, empty, err := c.read(sideReader(f, w), t.Context())
+				if err != nil || state != commander.SideNotReady || !empty || !slices.Equal(w.asked, fifties(9)) {
+					t.Errorf("%s, %s: state %v, nothing given %v, error %v, after waits %v; want not ready after nine waits of 50ms",
+						method, name, state, empty, err, w.asked)
+				}
+			}
+		}
+	})
+
+	t.Run("read_anew_by_the_next_call", func(t *testing.T) {
+		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+			c := cases[method]
+			f := journaltest.New(t)
+			w := &waits{}
+			r := sideReader(f, w)
+			f.WriteSide(c.name, `{}`)
+			if state, _, err := c.read(r, t.Context()); err != nil || state != commander.SideUnusable {
+				t.Errorf("%s: first call = %v, %v; want unusable", method, state, err)
+			}
+			f.WriteSide(c.name, c.whole)
+			if state, _, err := c.read(r, t.Context()); err != nil || state != commander.SidePresent {
+				t.Errorf("%s: a call after the file was written again = %v, %v; want present", method, state, err)
+			}
+			f.WriteSide(c.name, `{}`)
+			if state, empty, err := c.read(r, t.Context()); err != nil || state != commander.SideUnusable || !empty {
+				t.Errorf("%s: a call after the file was refused again = %v, %v; want unusable, giving nothing", method, state, err)
+			}
+			if len(w.asked) != 0 {
+				t.Errorf("%s: whole files were waited for: %v", method, w.asked)
+			}
 		}
 	})
 }
@@ -251,11 +382,12 @@ func TestStatusFile(t *testing.T) {
 		})
 	}
 
-	t.Run("no_timestamp_is_not_ready", func(t *testing.T) {
+	t.Run("no_timestamp_is_unusable", func(t *testing.T) {
 		f := journaltest.New(t)
 		f.WriteSide(journaltest.StatusFile, journaltest.Status{Omit: []string{"timestamp"}}.Line())
-		if s := status(t, sideReader(f, &waits{})); s.State != commander.SideNotReady {
-			t.Errorf("Status of a file with no timestamp = %+v, want not ready", s)
+		w := &waits{}
+		if s := status(t, sideReader(f, w)); s != (commander.SideFile[commander.Status]{State: commander.SideUnusable}) || len(w.asked) != 0 {
+			t.Errorf("Status of a file with no timestamp = %+v after waits %v, want unusable at once", s, w.asked)
 		}
 	})
 }
@@ -320,8 +452,8 @@ func FuzzStatusFile(f *testing.F) {
 
 // TestModulesInfoFile checks what is kept of ModulesInfo.json: each
 // module's slot, code, power and priority, in the file's order, with the
-// file's own time; a module's priority may be absent, and a file that lacks
-// what is required is not ready.
+// file's own time; a module's power and priority may each be absent, and a
+// whole file that lacks what is required is unusable.
 func TestModulesInfoFile(t *testing.T) {
 	at := clock(2026, 12, 1, 18, 0)
 
@@ -338,9 +470,9 @@ func TestModulesInfoFile(t *testing.T) {
 			t.Fatalf("ModulePower: %v", err)
 		}
 		want := commander.ModulePower{Modules: []commander.ModuleDraw{
-			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88, Priority: commander.Some(0)},
-			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: 0.6, Priority: commander.Some(2)},
-			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: 0},
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: commander.Some(2.88), Priority: commander.Some(0)},
+			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: commander.Some(0.6), Priority: commander.Some(2)},
+			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: commander.Some(0.0)},
 		}}
 		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
 			t.Errorf("ModulePower = %+v, want present at %v with %+v", got, at, want)
@@ -357,20 +489,62 @@ func TestModulesInfoFile(t *testing.T) {
 		}
 	})
 
-	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+	t.Run("a_module_with_no_power", func(t *testing.T) {
+		// The game leaves Power out for some modules, as it has been seen to
+		// for reinforcement packages, which then have no Priority either.
+		// Such a module has no figure, and the file is read; a null counts
+		// as absent.
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.ModulesInfoFile, journaltest.ModulesInfo{At: at, Modules: []journaltest.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88},
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}},
+			{Slot: "Slot04_Size2", Item: "int_modulereinforcement_size2_class2", Omit: []string{"Power"}, Priority: 1},
+		}}.Content())
+		w := &waits{}
+		got, err := sideReader(f, w).ModulePower(t.Context())
+		if err != nil {
+			t.Fatalf("ModulePower: %v", err)
+		}
+		want := commander.ModulePower{Modules: []commander.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: commander.Some(2.88), Priority: commander.Some(0)},
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2"},
+			{Slot: "Slot04_Size2", Item: "int_modulereinforcement_size2_class2", Priority: commander.Some(1)},
+		}}
+		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
+			t.Errorf("ModulePower = %+v, want present at %v with %+v", got, at, want)
+		}
+		if len(w.asked) != 0 {
+			t.Errorf("a whole file was waited for: %v", w.asked)
+		}
+
+		_, null, ok := decodeModulesInfo([]byte(`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":null, "Priority":null } ] }`))
+		if wantNull := []commander.ModuleDraw{{Slot: "MainEngines", Item: "int_engine_size3_class5"}}; !ok || !reflect.DeepEqual(null.Modules, wantNull) {
+			t.Errorf("a module whose Power is null = %+v, %v; want read with no figure", null, ok)
+		}
+
+		// A file whose every module lacks a figure is still read.
+		_, none, ok := decodeModulesInfo([]byte(journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}},
+		}}.Content()))
+		if !ok || len(none.Modules) != 1 || none.Modules[0].Power.Given {
+			t.Errorf("a file with no figure at all = %+v, %v; want read, its module with no figure", none, ok)
+		}
+	})
+
+	t.Run("lacking_what_is_required_is_unusable", func(t *testing.T) {
 		for name, content := range map[string]string{
-			"no timestamp":      journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content(),
-			"no list":           journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
-			"a module no slot":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Item: "int_engine_size3_class5", Power: 1, Omit: []string{"Slot"}}}}.Content(),
-			"a module no code":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Power: 1, Omit: []string{"Item"}}}}.Content(),
-			"a module no power": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Item: "int_engine_size3_class5", Omit: []string{"Power"}}}}.Content(),
-			"power as text":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
+			"no timestamp":     journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content(),
+			"no list":          journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
+			"a module no slot": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Item: "int_engine_size3_class5", Power: 1, Omit: []string{"Slot"}}}}.Content(),
+			"a module no code": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Power: 1, Omit: []string{"Item"}}}}.Content(),
+			"power as text":    `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
 		} {
 			f := journaltest.New(t)
 			f.WriteSide(journaltest.ModulesInfoFile, content)
-			s, err := sideReader(f, &waits{}).ModulePower(t.Context())
-			if err != nil || s.State != commander.SideNotReady {
-				t.Errorf("%s: ModulePower = %+v, %v; want not ready and no error", name, s, err)
+			w := &waits{}
+			s, err := sideReader(f, w).ModulePower(t.Context())
+			if err != nil || s.State != commander.SideUnusable || !s.At.IsZero() || s.Value.Modules != nil || len(w.asked) != 0 {
+				t.Errorf("%s: ModulePower = %+v, %v after waits %v; want unusable at once and no error", name, s, err, w.asked)
 			}
 		}
 	})
@@ -421,7 +595,7 @@ func TestRouteFile(t *testing.T) {
 		}
 	})
 
-	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+	t.Run("lacking_what_is_required_is_unusable", func(t *testing.T) {
 		stop := func(omit ...string) []journaltest.RouteStop {
 			s := journaltest.DefaultRoute[0]
 			s.Omit = omit
@@ -441,9 +615,10 @@ func TestRouteFile(t *testing.T) {
 		} {
 			f := journaltest.New(t)
 			f.WriteSide(journaltest.NavRouteFile, content)
-			s, err := sideReader(f, &waits{}).Route(t.Context())
-			if err != nil || s.State != commander.SideNotReady {
-				t.Errorf("%s: Route = %+v, %v; want not ready and no error", name, s, err)
+			w := &waits{}
+			s, err := sideReader(f, w).Route(t.Context())
+			if err != nil || s.State != commander.SideUnusable || !s.At.IsZero() || s.Value.Event != "" || s.Value.Stops != nil || len(w.asked) != 0 {
+				t.Errorf("%s: Route = %+v, %v after waits %v; want unusable at once and no error", name, s, err, w.asked)
 			}
 		}
 	})
@@ -507,8 +682,9 @@ func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
 }
 
 // FuzzModulesInfoFile checks that no content of ModulesInfo.json, however
-// malformed, makes its decoding panic, and that content that does not
-// decode gives nothing.
+// malformed, makes its decoding panic, that content that does not decode
+// gives nothing, and that a module's power or priority not given holds no
+// value: a module with no figure is never read as having one.
 func FuzzModulesInfoFile(f *testing.F) {
 	whole := journaltest.ModulesInfo{}.Content()
 	for _, seed := range []string{
@@ -518,6 +694,9 @@ func FuzzModulesInfoFile(f *testing.F) {
 		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{}}.Content(),
 		journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
 		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Omit: []string{"Item", "Priority"}}}}.Content(),
+		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}}}}.Content(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":null, "Priority":null } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":true } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ null ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":{ "Slot":"MainEngines" } }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":1e400, "Priority":1.5 } ] }`,
@@ -533,6 +712,11 @@ func FuzzModulesInfoFile(f *testing.F) {
 		}
 		if ok && v.Modules == nil {
 			t.Fatalf("content that decoded gave no list")
+		}
+		for _, m := range v.Modules {
+			if (!m.Power.Given && m.Power.Value != 0) || (!m.Priority.Given && m.Priority.Value != 0) {
+				t.Fatalf("a value not given was kept: %+v", m)
+			}
 		}
 	})
 }
@@ -572,8 +756,8 @@ func FuzzRouteFile(f *testing.F) {
 // TestCargoFile checks what is kept of Cargo.json: the vessel whose hold it
 // lists, the tons, and each kind of goods with its code, display name,
 // count, stolen units and mission, in the file's order, with the file's own
-// time. A Stolen is a count of units, or true or false; a file that lacks
-// what is required is not ready.
+// time. A Stolen is a count of units, or true or false; a whole file that
+// lacks what is required is unusable.
 func TestCargoFile(t *testing.T) {
 	at := clock(2026, 12, 1, 18, 0)
 	read := func(t *testing.T, content string) commander.SideFile[commander.CargoFile] {
@@ -649,7 +833,7 @@ func TestCargoFile(t *testing.T) {
 			}
 		}
 	})
-	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
+	t.Run("lacking_what_is_required_is_unusable", func(t *testing.T) {
 		item := func(c journaltest.CargoItem) []journaltest.CargoItem { return []journaltest.CargoItem{c} }
 		for name, content := range map[string]string{
 			"no timestamp":       journaltest.Cargo{Omit: []string{"timestamp"}}.Content(),
@@ -662,9 +846,10 @@ func TestCargoFile(t *testing.T) {
 		} {
 			f := journaltest.New(t)
 			f.WriteSide(journaltest.CargoFile, content)
-			s, err := sideReader(f, &waits{}).Cargo(t.Context())
-			if err != nil || s.State != commander.SideNotReady {
-				t.Errorf("%s: Cargo = %+v, %v; want not ready and no error", name, s, err)
+			w := &waits{}
+			s, err := sideReader(f, w).Cargo(t.Context())
+			if err != nil || s.State != commander.SideUnusable || !s.At.IsZero() || s.Value.Inventory != nil || len(w.asked) != 0 {
+				t.Errorf("%s: Cargo = %+v, %v after waits %v; want unusable at once and no error", name, s, err, w.asked)
 			}
 		}
 	})

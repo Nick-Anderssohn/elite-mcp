@@ -44,25 +44,29 @@ type Power struct {
 	CapacityMW     float64
 	CapacitySource CapacitySource
 	// Draw says whether the draw figures are known: NotWrittenYet when
-	// ModulesInfo.json is absent, not ready, or another commander's, and
-	// PowerPlantNotListed when a file that is not stale does not list the
-	// ship's power plant, so that it was last written in another vessel.
+	// ModulesInfo.json is absent, not ready, unusable, or another
+	// commander's; PowerFileOfAnotherShip when the journals show it was
+	// written while the player's ship was another than the one flown now;
+	// and PowerPlantNotListed when a file that is not stale does not list
+	// the ship's power plant, so that it was last written in another vessel.
 	Draw Known
-	// DrawMW is the sum of the figures of ModulesInfo.json, which gives
-	// one for each module the right-hand modules panel lists and does not
-	// say which are switched on.
+	// DrawMW is the sum of the figures ModulesInfo.json gives. The file
+	// lists the modules of the right-hand modules panel, not all with a
+	// figure: a module with none adds nothing. It does not say which are
+	// switched on.
 	DrawMW float64
 	// DrawRetractedMW is the same sum without the weapon hardpoints.
 	DrawRetractedMW float64
 	// DrawAsOf is the file's own time.
 	DrawAsOf time.Time
 	// DrawIsStale is true when a module was bought, sold, swapped, stored,
-	// retrieved or engineered, or the ship was switched, after the file was
-	// written, and when the journals held do not reach back to the file's
-	// time, so that such a change cannot be ruled out. The Tracker reads the
-	// journals back to that time while it can. A loadout line alone does
-	// not make it stale. False means that the journals, which show the ship
-	// at or before the file's time, hold no such change since.
+	// retrieved or engineered, or the player left the ship for another and
+	// came back, after the file was written, and when the journals held do
+	// not show the player's ship at the file's time, so that such a change
+	// cannot be ruled out, nor that the file is another ship's. The Tracker
+	// reads the journals back to that time while it can. A loadout line
+	// alone does not make it stale. False means that the journals, which
+	// show the ship at or before the file's time, hold no such change since.
 	DrawIsStale bool
 }
 
@@ -74,22 +78,26 @@ type powerJudgement struct {
 	warnings []Warning
 }
 
-// judgePower judges ModulesInfo.json against the state. A file not ready is
-// a warning; a file of another commander is discarded, with a warning. A
-// file used gives the draw, and is stale when the ship's modules or the ship
-// changed after it was written, or when the journals held do not reach back
-// to its time. A file that is not stale is used only when it lists the
-// ship's power plant: otherwise it was last written in another vessel, such
-// as the SRV, and the draw is not known. The file is judged before any
-// module takes a figure from it.
+// judgePower judges ModulesInfo.json against the state. A file not ready or
+// unusable is a warning (sideFileWarnings); a file of another commander is
+// discarded, with a warning. A file the journals show was written while the
+// player's ship was another than the one flown now is not used, with no
+// warning: this is decided before the stale rule and the check of the power
+// plant. A file used gives the draw, and is stale when the ship's modules
+// changed after it was written, or the player left the ship for another and
+// came back, or when the journals held do not show the player's ship at its
+// time. A file that is not stale is used only when it lists the ship's power
+// plant: otherwise it was last written in another vessel, such as the SRV,
+// and the draw is not known. The file is judged before any module takes a
+// figure from it.
 func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	j := powerJudgement{power: Power{Draw: NotWrittenYet}}
 	switch f.State {
-	case SideNotReady:
-		j.warnings = append(j.warnings, Warning{Kind: WarnSideFileNotReady, File: ModulePowerSideFile})
+	case SideAbsent:
 		return j
 	case SidePresent:
 	default:
+		j.warnings = sideFileWarnings(f.State, ModulePowerSideFile)
 		return j
 	}
 	if s.current == nil {
@@ -97,6 +105,10 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	}
 	if s.ofAnotherCommander(f.At) {
 		j.warnings = append(j.warnings, Warning{Kind: WarnSideFileOfAnotherCommander, File: ModulePowerSideFile})
+		return j
+	}
+	if s.ofAnotherShip(f.At) {
+		j.power.Draw = PowerFileOfAnotherShip
 		return j
 	}
 	stale := s.drawIsStale(f.At)
@@ -108,11 +120,14 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	p.Draw, p.DrawAsOf = KnownYes, f.At
 	j.bySlot = map[string]ModuleDraw{}
 	for _, m := range f.Value.Modules {
-		p.DrawMW += m.Power
-		if gamedata.SlotKindOf(m.Slot) != gamedata.SlotHardpoint {
-			p.DrawRetractedMW += m.Power
-		}
 		j.bySlot[gamedata.Normalize(m.Slot)] = m
+		if !m.Power.Given {
+			continue // no figure: none is invented, and it is not read as 0
+		}
+		p.DrawMW += m.Power.Value
+		if gamedata.SlotKindOf(m.Slot) != gamedata.SlotHardpoint {
+			p.DrawRetractedMW += m.Power.Value
+		}
 	}
 	if stale {
 		p.DrawIsStale = true
@@ -121,11 +136,26 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	return j
 }
 
+// ofAnotherShip says whether a power file of the current commander, written
+// at a time, was written while their ship was another than the one flown
+// now: the ship at that time is known, from the history of the ship flown,
+// and is not the ship flown. The ship stays the player's while they are in
+// its SRV or fighter, so a file written there is judged by the ship. When the
+// journals held do not show the ship at that time, it is not.
+func (s *State) ofAnotherShip(at time.Time) bool {
+	c := s.current
+	then, ok := c.shipAt(at)
+	return ok && !then.is(c.ship.code, c.ship.id)
+}
+
 // drawIsStale says whether a power file of the current commander, written
-// at a time, may be older than a change to their ship or its modules. It is
-// when a module line or a switch of ship is after that time, and when the
-// journals held do not reach back to it: a change before the first ship
-// they show cannot then be ruled out. No comparison of modules decides it.
+// at a time aboard the ship flown now or at a time the journals held do not
+// show their ship, may be older than a change to the ship's modules. It is
+// when a module line or a change of ship is after that time, a change of
+// ship after a file of the ship flown meaning the player left it and came
+// back, and when the journals held do not show the ship at that time: a
+// change before the first ship they show cannot then be ruled out. No
+// comparison of modules decides it.
 func (s *State) drawIsStale(at time.Time) bool {
 	return s.current.outfitChangedAt.After(at) || !s.shipHeldAt(at)
 }
@@ -138,7 +168,7 @@ func (s *State) drawIsStale(at time.Time) bool {
 // is counted only when a ship was already known.
 func (s *State) shipHeldAt(at time.Time) bool {
 	c := s.current
-	return c != nil && !c.firstShipAt.IsZero() && !c.firstShipAt.After(at)
+	return c != nil && !c.firstShipAt().IsZero() && !c.firstShipAt().After(at)
 }
 
 // listsThePowerPlant says whether a power file lists the power plant of the
@@ -229,13 +259,14 @@ const (
 )
 
 // withPower returns a loadout's power, and gives each module held the
-// figure the file lists for its slot when the file names the same module.
+// figure the file lists for its slot when the file names the same module
+// with a figure. A module the file lists with none takes none.
 func withPower(l *Loadout, j powerJudgement) Power {
 	p := j.power
 	p.Capacity, p.CapacityMW, p.CapacitySource = capacityOf(*l)
 	for i, f := range l.Modules {
-		if d, ok := j.bySlot[gamedata.Normalize(f.Slot)]; ok && gamedata.Normalize(d.Item) == f.Code {
-			l.Modules[i].PowerMW = Some(d.Power)
+		if d, ok := j.bySlot[gamedata.Normalize(f.Slot)]; ok && d.Power.Given && gamedata.Normalize(d.Item) == f.Code {
+			l.Modules[i].PowerMW = d.Power
 		}
 	}
 	return p

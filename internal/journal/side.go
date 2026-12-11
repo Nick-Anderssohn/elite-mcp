@@ -15,10 +15,11 @@ import (
 // The game rewrites a side file in place: it truncates the file and writes
 // it again, so a reader can catch it empty, and in principle half written.
 // It was seen empty in about one read in ten of its changes, and whole again
-// 50 ms later in all but two cases.
+// 50 ms later in all but two cases. A part of a JSON value is never a whole
+// one, so a file that is whole was not caught in a write.
 const (
-	// sideTries is how many times in all a side file is read before it is
-	// "not ready".
+	// sideTries is how many times in all a side file that is not whole is
+	// read before it is "not ready".
 	sideTries = 10
 	// sideWait is the wait between two tries. Nine waits between ten tries
 	// keep a side file's read under half a second.
@@ -41,15 +42,28 @@ const (
 
 // sideDecoder turns the whole content of a side file into its own timestamp
 // and its value. ok is false when the content does not parse or lacks what
-// the decoder requires: the file is then not ready. It returns no error, so
-// that nothing of the file can leave the package in one.
+// the decoder requires. Whether such a file is not ready or unusable is
+// readSide's to decide, not the decoder's. It returns no error, so that
+// nothing of the file can leave the package in one.
 type sideDecoder[T any] func(data []byte) (at time.Time, value T, ok bool)
 
 // readSide is the one routine that reads a side file, for every side file:
-// it opens the file, reads it whole and closes it at once. An absent file is
-// commander.SideAbsent. A file that is empty, does not parse, or cannot be
-// read is not ready: it is read again after a wait of sideWait, sideTries
-// times in all, and then is commander.SideNotReady, which is not an error.
+// it opens the file, reads it whole and closes it at once. What it returns
+// for a file, it decides for every side file:
+//
+//   - An absent file is commander.SideAbsent.
+//   - Content that is empty or only white space, that cannot be read, or that
+//     is not whole, one well-formed JSON value as json.Valid reports it, is
+//     not ready: it is read again after a wait of sideWait, sideTries times in
+//     all, and then is commander.SideNotReady.
+//   - Content that is whole and that decode accepts is commander.SidePresent.
+//   - Content that is whole and that decode refuses is commander.SideUnusable
+//     at once, with no wait and no further try: the game truncates a side
+//     file and writes it again, so a further try could only read the same
+//     content, or a new file that the next call reads anyway.
+//
+// Neither SideNotReady nor SideUnusable is an error, and neither has an At or
+// a Value.
 //
 // Every wait goes through wait. The error is the context's when it ends
 // before the file is read, or wait's; nothing else is an error.
@@ -62,10 +76,11 @@ func readSide[T any](ctx context.Context, wait func(context.Context, time.Durati
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			return commander.SideFile[T]{State: commander.SideAbsent}, nil
-		case err == nil && len(bytes.TrimSpace(data)) > 0:
+		case err == nil && len(bytes.TrimSpace(data)) > 0 && json.Valid(data):
 			if at, value, ok := decode(data); ok {
 				return commander.SideFile[T]{State: commander.SidePresent, At: at, Value: value}, nil
 			}
+			return commander.SideFile[T]{State: commander.SideUnusable}, nil
 		}
 		if try == sideTries {
 			return commander.SideFile[T]{State: commander.SideNotReady}, nil
@@ -77,9 +92,9 @@ func readSide[T any](ctx context.Context, wait func(context.Context, time.Durati
 }
 
 // Status returns Status.json, read through the side-file routine. An
-// absent file is commander.SideAbsent, and a file that stayed empty or
-// unparsable through every try is commander.SideNotReady: neither is an
-// error.
+// absent file is commander.SideAbsent, a file that stayed empty or not whole
+// through every try is commander.SideNotReady, and a whole file its decoder
+// refuses is commander.SideUnusable: none is an error.
 //
 // It needs the folder only to exist: a folder with no journal file in it
 // is not an error here. Its error is ctx's, the wait's, or a
@@ -142,8 +157,10 @@ func decodeStatus(data []byte) (time.Time, commander.Status, bool) {
 }
 
 // decodeModulesInfo decodes ModulesInfo.json. It requires the file's
-// timestamp and its list of modules, and each module's slot, code and power;
-// a module's priority may be absent.
+// timestamp and its list of modules, and each module's slot and code. A
+// module's power and its priority may each be absent, as the game leaves the
+// power out for some modules: such a module has no figure, never 0. A power
+// that is not a number still makes the file one the decoder refuses.
 func decodeModulesInfo(data []byte) (time.Time, commander.ModulePower, bool) {
 	var raw struct {
 		stamped
@@ -159,13 +176,13 @@ func decodeModulesInfo(data []byte) (time.Time, commander.ModulePower, bool) {
 	}
 	modules := make([]commander.ModuleDraw, 0, len(raw.Modules.Value))
 	for _, m := range raw.Modules.Value {
-		if !required(m.Slot, m.Item, m.Power) {
+		if !required(m.Slot, m.Item) {
 			return time.Time{}, commander.ModulePower{}, false
 		}
 		modules = append(modules, commander.ModuleDraw{
 			Slot:     m.Slot.Value,
 			Item:     m.Item.Value,
-			Power:    m.Power.Value,
+			Power:    m.Power.opt(),
 			Priority: m.Priority.opt(),
 		})
 	}

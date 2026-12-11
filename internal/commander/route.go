@@ -77,14 +77,15 @@ type PlottedStop struct {
 func (r PlottedStop) Scoopable() bool { return r.InTable && r.Star.Scoopable }
 
 // judgeRoute judges NavRoute.json against the state: the route, and the
-// warnings about it.
+// warnings about it. Only an absent file means that no route is plotted: a
+// file not ready or unusable leaves the route not known, with its warning.
 func (s *State) judgeRoute(f SideFile[Route]) (PlottedRoute, []Warning) {
 	switch f.State {
-	case SideNotReady:
-		return PlottedRoute{Known: NotWrittenYet}, []Warning{{Kind: WarnSideFileNotReady, File: RouteSideFile}}
+	case SideAbsent:
+		return PlottedRoute{Known: KnownYes}, nil
 	case SidePresent:
 	default:
-		return PlottedRoute{Known: KnownYes}, nil
+		return PlottedRoute{Known: NotWrittenYet}, sideFileWarnings(f.State, RouteSideFile)
 	}
 	if s.current == nil {
 		return PlottedRoute{Known: s.reason(nil, false)}, nil

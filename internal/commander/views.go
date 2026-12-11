@@ -52,6 +52,11 @@ const (
 	// power plant, so the file was last written in another vessel, such as
 	// the SRV or a fighter, and is not used.
 	PowerPlantNotListed
+	// PowerFileOfAnotherShip is a power draw from a ModulesInfo.json that the
+	// journals show was written while the player's ship was another than the
+	// one flown now, in that ship or in its SRV or fighter: its figures are
+	// not this ship's, and it is not used.
+	PowerFileOfAnotherShip
 )
 
 // String returns the value's name, for logs and test failures.
@@ -73,6 +78,8 @@ func (k Known) String() string {
 		return "not looked for"
 	case PowerPlantNotListed:
 		return "power plant not listed"
+	case PowerFileOfAnotherShip:
+		return "power file of another ship"
 	}
 	return "unknown Known"
 }
@@ -122,8 +129,9 @@ const (
 	// WarnLoginArriving is a login whose lines are still arriving: parts of
 	// the view are from before it.
 	WarnLoginArriving
-	// WarnSideFileNotReady is a side file that stayed empty or unparsable
-	// through every try: the game was writing it. Warning.File says which.
+	// WarnSideFileNotReady is a side file that stayed empty, unreadable or
+	// not whole through every try: the game was writing it. Warning.File says
+	// which.
 	WarnSideFileNotReady
 	// WarnSideFileOfAnotherCommander is a side file discarded because
 	// another commander was playing when it was written. Warning.File says
@@ -220,6 +228,11 @@ const (
 	// says is newer; a header not known and a file of the Legacy galaxy give
 	// none.
 	WarnGameNewerThanChecked
+	// WarnSideFileUnusable is a side file that was whole and that the server
+	// cannot read: it lacks something the server requires, or holds a value
+	// of a kind it does not expect (SideUnusable). Warning.File says which.
+	// What the file supplies is judged as for a file not ready.
+	WarnSideFileUnusable
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -275,6 +288,8 @@ func (k WarningKind) String() string {
 		return "rank reward not counted"
 	case WarnGameNewerThanChecked:
 		return "game newer than checked"
+	case WarnSideFileUnusable:
+		return "side file unusable"
 	}
 	return "unknown warning kind"
 }

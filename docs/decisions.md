@@ -976,6 +976,19 @@ What follows from it:
 - **One text can grow at run time.** The refusal of a search for names its lists lack gives each list whole while the text stays within the budget, so it can now reach 70,000 characters where it stopped at 45,000.
 - **Not checked:** where the Claude desktop app, which runs the owner's copy of the server, draws its own line for a large result; and how many tokens 70,000 characters of an answer are, against Claude Code's default maximum of 25,000 tokens.
 
+## 2026-12-10 — The weekly check of Spansh's names is turned off
+
+The cloud scheduled task of 2026-12-09 ("The Law & Disorder update: what changes now") watched whether Spansh gives its raw values for the Record Cleaner and the three criminal security levels proper names, and was to open a pull request against `main` with the new mapping. The owner asked: "is the recurring job that checks spansh still necessary? or should we get rid of it?" Claude recommended getting rid of it, and **the owner decided: "Yes, turn it off."** It was disabled the same day, before its first run; it is not deleted, which only the owner can do, on its page in their Claude account.
+
+Why it is no longer needed:
+
+- **The server says so itself since cycle 27.** A search that asks for a value whose string Spansh's list no longer holds is refused with a text of its own (`*search.SourceValueMissingError`): Spansh has probably renamed it, no search was made, and the server must be updated. Other searches go on working.
+- **Its pull request would have saved little.** It would have gone against `main` outside the cycles, and the merged work is checked before the owner merges it, which is about the work of making the fix: one mapped string and the recorded files that hold it.
+- **It had never run,** so its steps were untested, and it carried three connectors it had no use for.
+- **The live tests against Spansh fail on a rename** whenever they are run, in every cycle's validation and every check of a merged branch.
+
+What is given up: early notice. Between a rename and the fix, a row no longer shows the renamed service or security level, and nothing says so: the adapter drops a service it does not know and leaves a security level it does not know empty. Only a search that asks for the value gets the text.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

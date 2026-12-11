@@ -178,16 +178,11 @@ type commanderState struct {
 	// (a module line), or the ship flown changed: a power draw written
 	// before it is stale. Zero when neither happened.
 	outfitChangedAt time.Time
-	// firstShipAt is when the first ship the journals held show was flown.
-	// What changed before it is not in them, so a power draw written before
-	// it is stale: the walk reads the journals back until it is at or before
-	// the power file's time, while it can. Zero while no ship is known.
-	firstShipAt time.Time
-	// shipSince is when the ship flown became the one flown: the first ship
-	// the journals held show, or the latest switch to another. A cargo file
-	// written before it lists another ship's hold. Zero while no ship is
-	// known.
-	shipSince time.Time
+	// flown is the history of the ship flown, oldest first: one entry for
+	// the first ship the journals held show, and one for each change to
+	// another ship after it. It is the one record of which ship was flown
+	// when: firstShipAt and shipSince read it. Empty while no ship is known.
+	flown []flownShip
 
 	// materials are the game's last list of the commander's materials, with
 	// every change since; the rules are those of materials.go.
@@ -252,6 +247,54 @@ type shipState struct {
 	// switched is true when the player switched to this ship in a shipyard
 	// and no line has named it since: its loadout is then not written yet.
 	switched bool
+}
+
+// flownShip is one entry of the history of the ship flown: the ship that
+// became the one flown at a time, by its type and id.
+type flownShip struct {
+	at   time.Time
+	code string // in normal form
+	id   Opt[ShipID]
+}
+
+// is says whether the entry's ship is the ship of a type and id: two ships
+// are the same when they have the same id and the same type, as fly takes
+// them.
+func (f flownShip) is(code string, id Opt[ShipID]) bool {
+	return f.id == id && f.code == code
+}
+
+// firstShipAt is when the first ship the journals held show was flown. What
+// changed before it is not in them. Zero while no ship is known.
+func (c *commanderState) firstShipAt() time.Time {
+	if len(c.flown) == 0 {
+		return time.Time{}
+	}
+	return c.flown[0].at
+}
+
+// shipSince is when the ship flown became the one flown: the first ship the
+// journals held show, or the latest change to another. A cargo file written
+// before it lists another ship's hold. Zero while no ship is known.
+func (c *commanderState) shipSince() time.Time {
+	if len(c.flown) == 0 {
+		return time.Time{}
+	}
+	return c.flown[len(c.flown)-1].at
+}
+
+// shipAt returns the ship flown at a time: that of the last entry of the
+// history at or before it. There is none, and ok is false, when the first
+// entry is after the time, or no ship is known: the journals held do not
+// show which ship was flown then. A time that is the time of a change is
+// the ship changed to's.
+func (c *commanderState) shipAt(at time.Time) (ship flownShip, ok bool) {
+	for i := len(c.flown) - 1; i >= 0; i-- {
+		if !c.flown[i].at.After(at) {
+			return c.flown[i], true
+		}
+	}
+	return flownShip{}, false
 }
 
 // shipNames is what the journal named one ship. A name given and empty means
@@ -542,17 +585,19 @@ func (c *commanderState) gameLoaded(s *State, e GameLoaded) {
 // gives mean what shipNames.with says, and are remembered for the ship's id;
 // what they leave as it was is the one the journal gave that id before, or
 // not known. When another ship was flown before, the
-// ship flown changed then. When no ship was known before, this is the first
-// ship the journals held show, and its time is kept: they do not show what
-// was flown or fitted earlier. When the ship flown changes, the cargo held
-// is the ship left's, and is dropped.
+// ship flown changed then, and the history of the ship flown gains an entry.
+// When no ship was known before, this is the first ship the journals held
+// show, and the history's first entry: they do not show what was flown or
+// fitted earlier. When the ship flown changes, the cargo held is the ship
+// left's, and is dropped.
 func (c *commanderState) fly(at time.Time, code, written string, id Opt[ShipID], name, ident Opt[string]) {
+	entry := flownShip{at: at, code: code, id: id}
 	switch {
 	case !c.ship.known:
-		c.firstShipAt, c.shipSince = at, at
-	case c.ship.id != id || c.ship.code != code:
+		c.flown = append(c.flown, entry)
+	case !entry.is(c.ship.code, c.ship.id):
 		c.outfitChanged(at)
-		c.shipSince = at
+		c.flown = append(c.flown, entry)
 		c.cargo = heldCargo{}
 	}
 	var n shipNames

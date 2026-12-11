@@ -223,7 +223,7 @@ func (s *State) judgeCargo(f SideFile[CargoFile]) (Cargo, []Warning) {
 		}
 		switch vesselOfCargo(f.Value.Vessel) {
 		case cargoOfTheShip:
-			ofAnEarlierShip := c.ship.known && f.At.Before(c.shipSince)
+			ofAnEarlierShip := c.ship.known && f.At.Before(c.shipSince())
 			if !ofAnEarlierShip && !f.At.Before(c.cargo.lineAt) {
 				return cargoOf(CargoFromFile, f.At, f.Value.Inventory), warnings
 			}

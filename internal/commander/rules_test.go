@@ -791,6 +791,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{NotInTable.String(), "not in a table"},
 		{NotLookedFor.String(), "not looked for"},
 		{PowerPlantNotListed.String(), "power plant not listed"},
+		{PowerFileOfAnotherShip.String(), "power file of another ship"},
 		{Known(0).String(), "unknown Known"},
 		{GameIsClosed.String(), "closed"},
 		{GameIsStarting.String(), "starting"},

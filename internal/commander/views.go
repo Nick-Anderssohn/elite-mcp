@@ -52,6 +52,11 @@ const (
 	// power plant, so the file was last written in another vessel, such as
 	// the SRV or a fighter, and is not used.
 	PowerPlantNotListed
+	// PowerFileOfAnotherShip is a power draw from a ModulesInfo.json that the
+	// journals show was written while the player's ship was another than the
+	// one flown now, in that ship or in its SRV or fighter: its figures are
+	// not this ship's, and it is not used.
+	PowerFileOfAnotherShip
 )
 
 // String returns the value's name, for logs and test failures.
@@ -73,6 +78,8 @@ func (k Known) String() string {
 		return "not looked for"
 	case PowerPlantNotListed:
 		return "power plant not listed"
+	case PowerFileOfAnotherShip:
+		return "power file of another ship"
 	}
 	return "unknown Known"
 }

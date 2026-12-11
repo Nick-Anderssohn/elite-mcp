@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and a search that names no system starts from the system the player is in.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status` and `current_system_politics`, added after it; a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -35,9 +35,10 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Materials and cargo the player holds, with caps and stolen flags | 2 | Built: the materials held, with each one's cap and the room left (`materials`); the ship's cargo, with stolen goods, the room left and the legal state (`ship_cargo`) |
 | Engineer progress, with rank progress in percent | 2 | Built: the player's stage and rank with each engineer and the percentage toward the next rank, with where each engineer is, how to unlock them and what they work on to which grade (`engineers`) |
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
-| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks and the progress toward each next rank (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
+| Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks, the progress toward each next rank and the reputation with the superpowers (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
 | Stored ships, stored modules | 2 | Built: the ships in storage and where each is, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
+| Powerplay pledge, rank and merits; the Powerplay and faction state of the current system; reputation with the superpowers and with the factions there | After 2, requests P1, P2 and P5 | Built: the Power the player is pledged to, their rank and merits, the merits the next rank takes and those of the current weekly cycle (`powerplay_status`); the Powerplay state of the system the player is in, its Powers and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each, and its conflicts (`current_system_politics`); the reputation with the four superpowers (`commander_ranks`). The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
 | Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
@@ -174,7 +175,7 @@ It is not a search: it measures between two systems, the first of which may be l
 
 ## Part 2: Player state (milestone 2, built)
 
-This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expected to build them. Every step is built: the tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` answer steps 1 to 6, and their sections follow the list; step 7 is how the searches of Part 1 start.
+This milestone reads the game's journal files, so that the player no longer has to paste screenshots of their inventory. Its plan is [`plan-milestone-2.md`](plan-milestone-2.md). The list below is what the outline and the additions approved on 2026-12-05 commit to, in the order it expected to build them. Every step is built: the tools `commander_status`, `ship_loadout`, `plotted_route`, `materials`, `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`, `missions`, `commander_ranks`, `unclaimed_vouchers`, `stored_ships` and `stored_modules` answer steps 1 to 6, and their sections follow the list; step 7 is how the searches of Part 1 start. `powerplay_status` and `current_system_politics`, which answer the Powerplay requests of `docs/feature-requests.md` (P1, P2 and P5, with the reputation in `commander_ranks`), follow them.
 
 1. **Where the player is, and their current ship.** Current system, body and station; whether docked, landed or on foot; credits; the current ship with its jump range. For each module: its blueprint, grade, progress within the grade and experimental effect. Power used against power available. The route plotted in the galaxy map, with the number of jumps and each star's class.
 2. **Materials and cargo.** Counts of raw, manufactured and encoded materials, with the cap of each and the room left; the ship's cargo, with stolen items marked; the player's legal state.
@@ -386,7 +387,7 @@ It reads the player's missions from the game's journal files on this PC. It chan
 
 ### `commander_ranks` (built)
 
-**Answers:** "What are my ranks, and how far am I to the next combat rank?"
+**Answers:** "What are my ranks, and how far am I to the next combat rank?" "How do I stand with the Federation and the Empire?"
 
 It reads the player's ranks from the game's journal files on this PC, and their names from a table bundled with the server, from EDDI. It changes nothing and calls no outside service.
 
@@ -394,14 +395,16 @@ It reads the player's ranks from the game's journal files on this PC, and their 
 - **Each answer gives:**
   - When the game last wrote the ranks, at a login.
   - One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, CQC, federation, empire: the rank's number and English name; the percentage toward the next rank, with when it was set; the next rank's name; and whether the rank is the top of its ladder.
+  - When the game last wrote the reputation with the superpowers, at a login, and one row for each, in the order federation, empire, alliance, independent: the number the game wrote, on a scale from -100 to 100, and its word: hostile below -90, unfriendly from -90, neutral from -35, cordial from 4, friendly from 35 and allied from 90. The thresholds are from Frontier's journal manual, which gives each to two words; a number on a threshold is given the higher word. A superpower the game's list left out has a row with no number, and that is listed as not known.
   - What every state answer carries.
-- **How it keeps the ranks:** the game writes the rank of every ladder at every login, and the percentage toward each next rank just after. Between logins it writes a line only for a promotion, which raises that ladder's rank and sets its percentage to 0, with the promotion's time; the other ladders are untouched. Each list the game writes at a later login is checked against the ranks the server held, over the owner's real journals, and the names against FDevIDs.
+- **How it keeps the ranks:** the game writes the rank of every ladder at every login, and the percentage toward each next rank just after. Between logins it writes a line only for a promotion, which raises that ladder's rank and sets its percentage to 0, with the promotion's time; the other ladders are untouched. Each list the game writes at a later login is checked against the ranks the server held, over the owner's real journals, and the names against FDevIDs. The game writes the reputation with the superpowers at every login, and the answer is that list; no other line changes it.
 - **Limits:**
   - Progress made since the last login, short of a promotion, is not known until the next login: the game writes no line for it.
   - Mercenary and exobiologist are the on-foot ladders.
   - The Empire's ranks are named in their male form; the game shows a female commander another name for some of them, such as Baroness for Baron, and the journal does not say which it shows.
   - A rank whose number the table does not know is shown by its number, with a warning.
-  - Reputation with the superpowers and with factions, Powerplay and squadron ranks are not shown.
+  - The reputation with the superpowers is as of the last login.
+  - Squadron ranks are not shown. The reputation with a faction is `current_system_politics`'s, for the factions of the system the player is in, and the Powerplay pledge is `powerplay_status`'s.
 
 ### `unclaimed_vouchers` (built)
 
@@ -469,6 +472,51 @@ It reads the player's stored modules from the game's journal files on this PC, a
   - Transfer costs and station names follow the rules of `stored_ships`.
   - On the build PC no stored module is engineered, so the rules for a stored module's engineering are proved by hand-built tests alone.
 
+### `powerplay_status` (built)
+
+**Answers:** "Which Power am I pledged to, what is my rank, and how many merits until the next?" "Am I pledged to a Power?"
+
+It reads the player's Powerplay pledge from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the Power the player is pledged to, with their rank and merits.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - Whether the player is pledged, and the time of the last line that said so. When no journal file read holds a line of the player that says anything of a pledge (`Powerplay`, `PowerplayJoin`, `PowerplayLeave`, `PowerplayDefect`, `PowerplayMerits` or `PowerplayRank`), the player is not pledged, and the answer gives the start of the oldest journal file read and why the server read no further back: the oldest journal file on the PC (`oldest_journal`) or the look-back of 180 days (`look_back_limit`).
+  - When pledged: the Power, as the game names it; the rank and the total merits, the game's own, each with the time of the line that gave it; and since when the player is pledged.
+  - The merits the next rank takes and the merits still missing, never below 0. Neither is given at rank 0, which the game writes before ranking starts for a newly pledged player.
+  - The current weekly cycle, when it started and when it ends, in every answer.
+  - When pledged, the merits earned in the cycle, an estimate, with the time it counts from and why: the cycle's start (`cycle_start`), or the start of the oldest journal file read when the journals do not reach back that far.
+  - A figure of a pledge that no line read gave is listed as not known, with what makes the game write it.
+  - What every state answer carries.
+- **How it keeps the pledge:** the game does not write the pledge at every login: on the build PC one login of a pledged commander of six had no `Powerplay` line. So the server holds a pledge until a line says the player left, and no login ends one. A `Powerplay` line gives the Power, the rank, the merits and how long the player has been pledged; a merits line gives the Power, the gain and the total; a rank line the Power and the new rank; joining a Power, or defecting to one, starts a pledge at its time, and a defection keeps nothing of the pledge before it. A line of the Power held sets what it gives and keeps the rest; a line of another Power starts the pledge anew. A line whose Power is an empty text, or only spaces, names no Power and speaks of the one held; the game is not known to write one. The merits of the cycle are the sum of the gains of the merits lines of the current pledge since the cycle's start. The server reads back through older files until it has the Power, the rank, the merits and the start of the pledge, and until it has read the journal files since the cycle began; with no line of a pledge in reach, it reads every journal file of the look-back, so the answer is the same whatever was asked before. Every `Powerplay` line the game writes is checked against the Power the server held, and its rank against the rule of merits, over the owner's real journals.
+- **Limits:**
+  - The merits a rank takes are a rule bundled with the server, from community sources that agree: 2,000 for rank 2, 5,000 for rank 3, 9,000 for rank 4, 15,000 for rank 5, and 8,000 more for each rank above. Frontier has published none. The merits still missing are 0 when the merits are there and the game has not written the new rank.
+  - The cycle is taken to turn over on Thursdays at 07:00 UTC, when Frontier's weekly maintenance starts, a rule bundled with the server; Frontier gives no minute.
+  - The merits of the cycle are an estimate: merits the game gives without writing a merits line are not in it. Frontier pays some during the maintenance, and no source says whether a line is written for them.
+  - The weekly assignments are not shown, because the journal does not hold them, and what a rank unlocks is not shown.
+  - The Powerplay state of the system the player is in is `current_system_politics`'s.
+  - When no journal file holds a line of a pledge, the first question of a session about the pledge or the system's politics reads every journal file inside the look-back, which takes a moment more.
+
+### `current_system_politics` (built)
+
+**Answers:** "Who controls this system, and is it my Power?" "Which Powers are trying to take this system?" "What is my reputation with the factions here?"
+
+It reads the politics of the system the player is in from the game's journal files on this PC. It changes nothing and calls no outside service. The answer holds the player's reputation with each faction of the system.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The system, and the time of the line the politics come from.
+  - The system's allegiance, government, security and controlling faction.
+  - Its Powerplay: the state (seen: Unoccupied, Exploited, Fortified and Stronghold), the controlling Power, the Powers present, the control progress, reinforcement and undermining, and each Power's progress toward taking an unoccupied system. With them, the Power the player is pledged to and, when the player is pledged to a known Power, whether it controls the system and whether it is one of the Powers present.
+  - Each faction, by influence, highest first: its name, influence (a fraction of 1), state, government, allegiance, happiness, the player's reputation with it (a number, with no word), whether it controls the system, and its active, pending and recovering states.
+  - Each conflict between factions: its type, its status, and for each side the faction, what is at stake and the days it has won.
+  - What every state answer carries.
+- **How it keeps them:** the politics are what the game wrote in its last line that placed the player in the system, which it writes at a jump, at a login and after a death, so they do not change in the answer while the player stays. Each such line replaces them whole. The Powerplay part, the factions and the conflicts are each told apart three ways: given; absent from the game's line, as for a system with no Powerplay state, when the part is left out, or empty, and not listed as not known; and not known, or held in the line in a form this version of the server cannot read, when it is left out and listed as not known with why. No problem in these keys changes where the server says the player is. The decoding is checked over the owner's real journals: every place line that holds a part must give it, and none may be unreadable.
+- **Limits:**
+  - Every word is the game's own, passed on unchanged, and every number the one it wrote. Frontier documents none of the control figures. Community tools read the control progress as a fraction of the control points of the system's state, below 0 when the system is set to fall a state at the cycle's end and above 1 when set to rise, with a value in the thousands a negative number the game wrote wrongly; reinforcement and undermining as the control points of the current cycle; and a conflict progress as a fraction of what taking the system needs, above 1 once passed.
+  - The reputation with a faction is a number community tools read on a scale from -100 to 100, within which every value seen lies; it has no word.
+  - What the game does to a pledged player in another Power's system is not shown.
+  - Other systems, the owners of the stations, the system's economy and population, and its signals are not shown. `find_systems` searches other systems by faction state, allegiance, security and Powerplay.
+
 ### The engineering planner
 
 Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
@@ -504,10 +552,6 @@ The research found that these can be read from the journal or its companion file
 
 | Data | Note |
 |---|---|
-| Reputation with the superpowers | Written at every game start. |
-| Reputation with minor factions | Only for factions in the current system. |
-| Powerplay pledge, rank and merits | Written at game start if the player has pledged. |
-| Powerplay and faction state of the current system | Written at every jump. |
 | Market, outfitting and shipyard of the station the player is docked at | Exact and current, unlike Spansh's copy. |
 | Bodies the player has scanned, with materials and signals | Includes species found with the surface scanner. |
 | Unsold exploration and exobiology data | Has to be worked out from many events; can span many files. |

@@ -145,7 +145,9 @@ Each was put to the owner with a recommendation; all five follow it. The record 
 
 P7 came in a third message, the same day, and P8 after the next restart, with request 10 of the second round.
 
-**How they hang together.** P1, P2 and P5 are journal work of one kind and could be one cycle: the Powerplay and reputation lines, the place line's Powerplay and faction keys, and one or two tools. P3 and P4 start with Spansh probes. P6 follows P2. P7 builds on P3, takes the player's Power from P1, and adds a rule and a table that need a source first, as the tables of group B did. P8 builds on P3 and P7, starts with Spansh probes of its own, and waits for request 7 for its signals. None is decided or ordered yet.
+**How they hang together.** P1, P2 and P5 are journal work of one kind and could be one cycle: the Powerplay and reputation lines, the place line's Powerplay and faction keys, and one or two tools. P3 and P4 start with Spansh probes. P6 follows P2. P7 builds on P3, takes the player's Power from P1, and adds a rule and a table that need a source first, as the tables of group B did. P8 builds on P3 and P7, starts with Spansh probes of its own, and waits for request 7 for its signals.
+
+**Status:** P1, P2 and P5 were built as cycle 28 on 2026-12-10 (`docs/decisions.md`, "Powerplay, the current system's politics and reputation: what is built"): `powerplay_status`, `current_system_politics`, and the reputation with the superpowers in `commander_ranks`. Three things they asked for are not shown, and the tools say so: the weekly assignments, which the journal does not hold; what a rank unlocks; and whether a system is hostile ground, beyond whether the player's Power controls it. The other five, P3, P4, P6, P7 and P8, are not decided or ordered yet.
 
 ## Third round: a bug report from live use (2026-12-06)
 

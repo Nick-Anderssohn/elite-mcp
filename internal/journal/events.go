@@ -8,10 +8,18 @@ import (
 
 // The decoders of the table in decode.go, one for each journal line the
 // reader decodes. Each reads into a struct that names only the keys its
-// event keeps, so every other key of the line, the faction lists and
-// anything naming another player among them, is never decoded. Each
-// requires the timestamp and only the fields commander declares as
-// required; every other field is a field[T] turned into a commander.Opt.
+// event keeps, so every other key of the line, anything naming another
+// player among it, is never decoded. Each requires the timestamp and only
+// the fields commander declares as required; every other field is a
+// field[T] turned into a commander.Opt.
+//
+// The three place lines, Location, FSDJump and CarrierJump, also give the
+// politics of the system, read apart from the place in politics.go: the
+// system's allegiance, government, security and controlling faction, its
+// Powerplay state, its factions and its conflicts. Of a faction, its name,
+// state, government, influence, allegiance, happiness, the player's
+// reputation with it and its lists of states are read, and never its
+// SquadronFaction, HomeSystem or HappiestSystem.
 
 // decodeLoadGame decodes a LoadGame line into a GameLoaded.
 func decodeLoadGame(line []byte) ([]commander.Event, bool) {
@@ -74,6 +82,7 @@ func decodeLocation(line []byte) ([]commander.Event, bool) {
 		InSRV:       raw.InSRV.opt(),
 		Taxi:        raw.Taxi.opt(),
 		Multicrew:   raw.Multicrew.opt(),
+		Politics:    politicsOf(line),
 	}}, true
 }
 
@@ -96,6 +105,7 @@ func decodeFSDJump(line []byte) ([]commander.Event, bool) {
 		BodyType:  raw.BodyType.opt(),
 		Taxi:      raw.Taxi.opt(),
 		Multicrew: raw.Multicrew.opt(),
+		Politics:  politicsOf(line),
 	}}, true
 }
 
@@ -119,6 +129,7 @@ func decodeCarrierJump(line []byte) ([]commander.Event, bool) {
 		StationName: raw.StationName.opt(),
 		StationType: raw.StationType.opt(),
 		MarketID:    raw.MarketID.opt(),
+		Politics:    politicsOf(line),
 	}}, true
 }
 

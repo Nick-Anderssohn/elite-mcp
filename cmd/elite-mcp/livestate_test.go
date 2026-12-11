@@ -395,6 +395,47 @@ func markedAnswer() map[string]any {
 			"system": m("ships.system"), "station": m("ships.station"), "in_transit": false,
 		}},
 		"stored_total": 3,
+		// commander_ranks' reputation: the four superpowers in order, each
+		// with a number and its word, of closed lists.
+		"reputation": []any{
+			map[string]any{"superpower": "federation", "value": 35, "standing": "friendly"},
+			map[string]any{"superpower": "empire", "value": 12.5, "standing": "cordial"},
+			map[string]any{"superpower": "alliance", "value": -50, "standing": "unfriendly"},
+			map[string]any{"superpower": "independent", "value": 0.5, "standing": "neutral"},
+		},
+		"reputation_as_of": m("reputation_as_of"),
+		// powerplay_status': pledged, every figure given. The cycle is a week
+		// from a Thursday at 07:00 UTC, which a check reads as times: the
+		// server's rule, and no value of the journals.
+		"pledged": true, "pledge_as_of": m("pledge_as_of"), "pledged_power": m("pledged_power"),
+		"rank": 4, "rank_as_of": m("rank_as_of"), "merits": 10650, "merits_as_of": m("merits_as_of"),
+		"pledged_since": m("pledged_since"), "next_rank_merits": 15000, "merits_to_next_rank": 4350,
+		"cycle_started": "2026-12-10T07:00:00Z", "cycle_ends": "2026-12-17T07:00:00Z",
+		"merits_this_cycle": 450, "cycle_merits_counted_from": m("cycle_merits_counted_from"),
+		"cycle_merits_counted_from_reason": "cycle_start",
+		// current_system_politics': the system is commander_status' own. The
+		// controlling Power, the one Power and the pledged Power are one
+		// marker, so that the answers about the pledged Power agree with
+		// them.
+		"politics_as_of": m("politics_as_of"), "allegiance": m("allegiance"), "government": m("government"),
+		"security": m("security"), "controlling_faction": m("controlling_faction"),
+		"powerplay": map[string]any{
+			"state": m("powerplay.state"), "controlling_power": m("powerplay.power"), "powers": []any{m("powerplay.power")},
+			"control_progress": 0.5, "reinforcement": 100, "undermining": 50,
+			"conflict_progress": []any{map[string]any{"power": m("powerplay.conflict_progress.power"), "progress": 0.25}},
+			"pledged_power":     m("powerplay.power"), "controlled_by_pledged_power": true, "pledged_power_present": true,
+		},
+		"factions": []any{map[string]any{
+			"name": m("factions.name"), "influence": 0.5, "state": m("factions.state"), "government": m("factions.government"),
+			"allegiance": m("factions.allegiance"), "happiness": m("factions.happiness"), "reputation": 10, "controls_system": true,
+			"active_states": []any{m("factions.active_states")}, "pending_states": []any{m("factions.pending_states")},
+			"recovering_states": []any{m("factions.recovering_states")},
+		}},
+		"conflicts": []any{map[string]any{
+			"type": m("conflicts.type"), "status": m("conflicts.status"),
+			"faction_1": map[string]any{"name": m("conflicts.faction_1.name"), "stake": m("conflicts.faction_1.stake"), "days_won": 2},
+			"faction_2": map[string]any{"name": m("conflicts.faction_2.name"), "days_won": 1},
+		}},
 	}
 }
 

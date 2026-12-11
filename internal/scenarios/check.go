@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 )
 
 // rowRule reports what is wrong with one row, or nil.
@@ -639,4 +640,61 @@ func shortfallIsNeedLessHeld(row map[string]any) error {
 		return fmt.Errorf("shortfall is %v, want %v less %v: %v", short, need, held, want)
 	}
 	return nil
+}
+
+// cycleIsAWeek is a Check that requires an answer of powerplay_status to
+// give its weekly cycle as the server's rule makes it, whatever the day it
+// is asked: cycle_started a Thursday at 07:00:00 UTC, and cycle_ends seven
+// days after it.
+func cycleIsAWeek(result map[string]any) error {
+	if field, ok := cycleWeek(result); !ok {
+		return fmt.Errorf("the result's %s is not of a week from a Thursday at 07:00:00 UTC: %v to %v", field, result["cycle_started"], result["cycle_ends"])
+	}
+	return nil
+}
+
+// cycleWeek reports whether cycle_started is a time, in RFC 3339 and in UTC,
+// on a Thursday at 07:00:00, and cycle_ends one of seven days after it; when
+// not, it names the field that is not.
+func cycleWeek(result map[string]any) (field string, ok bool) {
+	start, ok := utcTime(result["cycle_started"])
+	if !ok || start.Weekday() != time.Thursday || start.Hour() != 7 || start.Minute() != 0 || start.Second() != 0 || start.Nanosecond() != 0 {
+		return "cycle_started", false
+	}
+	end, ok := utcTime(result["cycle_ends"])
+	if !ok || !end.Equal(start.AddDate(0, 0, 7)) {
+		return "cycle_ends", false
+	}
+	return "", true
+}
+
+// utcTime returns v as a time when it is a text in RFC 3339 that names UTC.
+func utcTime(v any) (time.Time, bool) {
+	s, ok := v.(string)
+	if !ok {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil || !strings.HasSuffix(s, "Z") {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
+// notListed returns a Check that requires the result's not_known to be a
+// list of parts that names none of parts: a part absent from the game's line
+// is not one that is not known.
+func notListed(parts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		listed, ok := notKnownParts(result)
+		if !ok {
+			return fmt.Errorf("the result's not_known is %v, want a list of parts", result["not_known"])
+		}
+		for _, p := range parts {
+			if listed[p] {
+				return fmt.Errorf("the result's not_known lists %s", p)
+			}
+		}
+		return nil
+	}
 }

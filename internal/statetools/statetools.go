@@ -41,6 +41,8 @@ type Tracker interface {
 	Vouchers(ctx context.Context) (commander.VouchersView, error)
 	StoredShips(ctx context.Context) (commander.StoredShipsView, error)
 	StoredModules(ctx context.Context) (commander.StoredModulesView, error)
+	Pledge(ctx context.Context) (commander.PledgeView, error)
+	Politics(ctx context.Context) (commander.PoliticsView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -72,6 +74,8 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addUnclaimedVouchers,
 		addStoredShips,
 		addStoredModules,
+		addPowerplayStatus,
+		addCurrentSystemPolitics,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

@@ -33,12 +33,13 @@ import (
 //   - The game writes no line for the materials of a Powerplay rank reward,
 //     so nothing can be applied for one. For the time since the last list,
 //     two facts are kept: whether a Powerplay line was applied (a
-//     PowerplaySeen or a PowerplayRankChanged), which the materials replay
-//     reads, and whether the Powerplay rank changed (a PowerplayRankChanged),
-//     on which the views that show the materials carry a
-//     WarnRankRewardNotCounted. A list clears both; a line that comes while
-//     no list is held changes nothing. Neither line changes a count or
-//     counts as a change.
+//     PledgeListed, PledgeJoined, MeritsGained or PowerplayRankChanged),
+//     which the materials replay reads, and whether the Powerplay rank
+//     changed (a PowerplayRankChanged), on which the views that show the
+//     materials carry a WarnRankRewardNotCounted. A list clears both; a line
+//     that comes while no list is held changes nothing. Neither line changes
+//     a count or counts as a change. A PledgeLeft and a PledgeDefected are
+//     not such lines: they do nothing to the materials.
 //
 // A material's symbol comes in several spellings ("iron", "Iron",
 // "$dataminedwake_name;"): it is stored and compared in its normal form
@@ -113,8 +114,8 @@ func (h *heldMaterials) list(e MaterialsListed) {
 	h.powerplaySince, h.rankChangedSince = false, false
 }
 
-// powerplay applies a Powerplay line: a PowerplaySeen, or with rankChanged a
-// PowerplayRankChanged. It changes no count. With no list held it changes
+// powerplay applies a Powerplay line: a PledgeListed, PledgeJoined or
+// MeritsGained, or with rankChanged a PowerplayRankChanged. It changes no count. With no list held it changes
 // nothing: the next list clears what it would set.
 func (h *heldMaterials) powerplay(rankChanged bool) {
 	if !h.listed {
@@ -281,7 +282,8 @@ type MaterialCountsHeld struct {
 	// ListedAt is the time of the last full list.
 	ListedAt time.Time
 	// PowerplaySinceList is true when a Powerplay line of the commander was
-	// applied after that list: a PowerplaySeen or a PowerplayRankChanged.
+	// applied after that list: a PledgeListed, PledgeJoined, MeritsGained or
+	// PowerplayRankChanged.
 	PowerplaySinceList bool
 }
 

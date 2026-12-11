@@ -137,7 +137,8 @@ func TestReplayMaterialsLogic(t *testing.T) {
 		{
 			// After a Powerplay line, a count the list holds above the one
 			// held is a gain the game did not log: counted, and the list
-			// still matches. A PowerplaySeen does it as a rank line does.
+			// still matches. A Powerplay, PowerplayJoin or PowerplayMerits
+			// line does it as a rank line does.
 			name:  "unlogged_gain_after_a_powerplay_line",
 			lines: afterPowerplay(gained),
 			want: materialsReplayCount{Cases: 1, Matched: 1, SetAside: 1, CountsCompared: compared + 1,

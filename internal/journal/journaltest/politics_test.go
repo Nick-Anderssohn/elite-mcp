@@ -1,0 +1,184 @@
+package journaltest
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// TestNewFieldsAtZeroWriteTheLineOfBefore checks that a place builder whose
+// politics are left at their zero value, and a Powerplay builder whose
+// fields are, writes byte for byte the line it wrote before either was
+// added: the stored journal folders and every test built on these lines
+// stay as they were.
+func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
+	const unread = `"Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }`
+	const head = `{ "timestamp":"2026-12-01T12:00:00Z", "event":`
+	for name, c := range map[string]struct{ got, want string }{
+		"location": {Location{}.Line(), head + `"Location", "DistFromStarLS":500.25, "Docked":false, "Taxi":false, "Multicrew":false, ` +
+			`"StarSystem":"Sol", "SystemAddress":10000000001, "StarPos":[0,0,0], "Body":"Earth", "BodyID":3, "BodyType":"Planet", ` +
+			`"OnFoot":false, "InSRV":false, ` + unread},
+		"location_docked": {Location{Docked: true, OnFoot: true}.Line(), head + `"Location", "DistFromStarLS":500.25, "Docked":true, ` +
+			`"StationName":"Abraham Lincoln", "StationType":"Orbis", "MarketID":3000000001, "StationFaction":{"Name":"Made Up Faction"}, ` +
+			`"Taxi":false, "Multicrew":false, "StarSystem":"Sol", "SystemAddress":10000000001, "StarPos":[0,0,0], "Body":"Earth", "BodyID":3, ` +
+			`"BodyType":"Planet", "OnFoot":true, "InSRV":false, ` + unread},
+		"fsd_jump": {FSDJump{}.Line(), head + `"FSDJump", "Taxi":false, "Multicrew":false, "StarSystem":"Sol", "SystemAddress":10000000001, ` +
+			`"StarPos":[0,0,0], "Body":"Sol", "BodyID":0, "BodyType":"Star", "JumpDist":8.25, "FuelUsed":0.5, "FuelLevel":1.5, ` + unread},
+		"carrier_jump": {CarrierJump{}.Line(), head + `"CarrierJump", "Docked":false, "Taxi":false, "Multicrew":false, "StarSystem":"Sol", ` +
+			`"SystemAddress":10000000001, "StarPos":[0,0,0], "Body":"Earth", "BodyID":3, "BodyType":"Planet", ` + unread},
+		"carrier_jump_docked": {CarrierJump{Docked: true}.Line(), head + `"CarrierJump", "Docked":true, "StationName":"X0X-00X", ` +
+			`"StationType":"FleetCarrier", "MarketID":3000000001, "StationFaction":{"Name":"Made Up Faction"}, "Taxi":false, ` +
+			`"Multicrew":false, "StarSystem":"Sol", "SystemAddress":10000000001, "StarPos":[0,0,0], "Body":"Earth", "BodyID":3, ` +
+			`"BodyType":"Planet", ` + unread},
+		"powerplay":      {Powerplay{}.Line(), head + `"Powerplay", "Power":"Made Up Power", "Rank":3, "Merits":1234, "TimePledged":86400, ` + unread},
+		"powerplay_join": {PowerplayJoin{}.Line(), head + `"PowerplayJoin", "Power":"Made Up Power", ` + unread},
+		"powerplay_merits": {PowerplayMerits{}.Line(), head + `"PowerplayMerits", "Power":"Made Up Power", "MeritsGained":50, ` +
+			`"TotalMerits":1284, ` + unread},
+		"powerplay_rank": {PowerplayRank{}.Line(), head + `"PowerplayRank", "Power":"Made Up Power", "Rank":4, ` + unread},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, c.got, c.want)
+		}
+	}
+}
+
+// TestPowerplayBuildersWriteWhatTheyAreGiven checks that each field of the
+// Powerplay and Reputation builders writes its key, a rank of 0 and an empty
+// Power among them, and that the two made-up Powers differ.
+func TestPowerplayBuildersWriteWhatTheyAreGiven(t *testing.T) {
+	if DefaultPower == OtherPower {
+		t.Fatalf("the two made-up Powers are both %q", DefaultPower)
+	}
+	for name, c := range map[string]struct {
+		line string
+		want map[string]any
+	}{
+		"powerplay": {Powerplay{Power: OtherPower, Rank: 0, Merits: 15000, TimePledged: -1}.Line(),
+			map[string]any{"Power": OtherPower, "Rank": 0.0, "Merits": 15000.0, "TimePledged": -1.0}},
+		"powerplay_wrong_types": {Powerplay{Power: Empty, Rank: "high", Merits: []int{1}}.Line(),
+			map[string]any{"Power": "", "Rank": "high", "Merits": []any{1.0}, "TimePledged": 86400.0}},
+		"join":     {PowerplayJoin{Power: OtherPower}.Line(), map[string]any{"Power": OtherPower}},
+		"leave":    {PowerplayLeave{}.Line(), map[string]any{"Power": DefaultPower}},
+		"leave_of": {PowerplayLeave{Power: OtherPower}.Line(), map[string]any{"Power": OtherPower}},
+		"defect":   {PowerplayDefect{}.Line(), map[string]any{"FromPower": DefaultPower, "ToPower": OtherPower}},
+		"defect_back": {PowerplayDefect{FromPower: OtherPower, ToPower: DefaultPower}.Line(),
+			map[string]any{"FromPower": OtherPower, "ToPower": DefaultPower}},
+		"merits": {PowerplayMerits{Power: OtherPower, MeritsGained: 7, TotalMerits: 0}.Line(),
+			map[string]any{"Power": OtherPower, "MeritsGained": 7.0, "TotalMerits": 0.0}},
+		"rank": {PowerplayRank{Rank: 0}.Line(), map[string]any{"Power": DefaultPower, "Rank": 0.0}},
+		"reputation": {Reputation{Empire: 90, Federation: -90, Alliance: 0, Independent: 100}.Line(),
+			map[string]any{"Empire": 90.0, "Federation": -90.0, "Alliance": 0.0, "Independent": 100.0}},
+		"reputation_defaults": {Reputation{}.Line(),
+			map[string]any{"Empire": 12.5, "Federation": 45.25, "Alliance": -3.75, "Independent": 0.5}},
+	} {
+		got := decodeLine(t, c.line)
+		for k, want := range c.want {
+			if g, _ := json.Marshal(got[k]); string(g) != mustJSON(t, want) {
+				t.Errorf("%s: %s = %s, want %s", name, k, g, mustJSON(t, want))
+			}
+		}
+	}
+}
+
+// TestPlacePoliticsAreWrittenAsTheGameDoes checks that the politics of a
+// place line are written with the game's keys, each where the game writes
+// it, and only when given.
+func TestPlacePoliticsAreWrittenAsTheGameDoes(t *testing.T) {
+	p := everyPolitics()
+	for name, line := range map[string]string{
+		"location":     Location{Politics: p}.Line(),
+		"fsd_jump":     FSDJump{Politics: p}.Line(),
+		"carrier_jump": CarrierJump{Politics: p}.Line(),
+	} {
+		got := decodeLine(t, line)
+		for _, key := range []string{
+			"SystemAllegiance", "SystemGovernment", "SystemGovernment_Localised", "SystemSecurity", "SystemSecurity_Localised",
+			"SystemFaction", "ControllingPower", "Powers", "PowerplayState", "PowerplayStateControlProgress",
+			"PowerplayStateReinforcement", "PowerplayStateUndermining", "Factions", "Conflicts",
+		} {
+			if _, ok := got[key]; !ok {
+				t.Errorf("%s: the line lacks %s: %s", name, key, line)
+			}
+		}
+		// The place's keys come before the politics' and the Unread keys
+		// last, as for every builder.
+		if i, j := strings.Index(line, `"StarPos"`), strings.Index(line, `"SystemAllegiance"`); i < 0 || j < i {
+			t.Errorf("%s: the system's texts are not after StarPos: %s", name, line)
+		}
+		if !strings.HasSuffix(line, `"Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }`) {
+			t.Errorf("%s: the Unread keys are not last: %s", name, line)
+		}
+	}
+
+	t.Run("each_key_of_a_faction_and_a_conflict", func(t *testing.T) {
+		line := FSDJump{Politics: Politics{
+			Factions: []Faction{{Name: "Made Up Faction", Influence: 0.25, MyReputation: 35,
+				ActiveStates: []string{"Boom"}, PendingStates: []string{"War"}, RecoveringStates: []string{}}},
+			Conflicts: []Conflict{{Status: Empty, Faction1: ConflictSide{Name: "A"}, Faction2: ConflictSide{Name: "B", Stake: "Made Up Port", WonDays: 3}}},
+		}}.Line()
+		var raw struct {
+			Factions  []map[string]any
+			Conflicts []map[string]any
+		}
+		if err := json.Unmarshal([]byte(line), &raw); err != nil {
+			t.Fatal(err)
+		}
+		f := raw.Factions[0]
+		for k, want := range map[string]any{
+			"Name": "Made Up Faction", "FactionState": "None", "Government": "Democracy", "Influence": 0.25,
+			"Allegiance": "Independent", "Happiness": "$Faction_HappinessBand2;", "Happiness_Localised": "Happy", "MyReputation": 35.0,
+			"ActiveStates": []any{map[string]any{"State": "Boom"}}, "PendingStates": []any{map[string]any{"State": "War", "Trend": 0.0}},
+			"RecoveringStates": []any{},
+		} {
+			if g, _ := json.Marshal(f[k]); string(g) != mustJSON(t, want) {
+				t.Errorf("the faction's %s = %s, want %s", k, g, mustJSON(t, want))
+			}
+		}
+		c := raw.Conflicts[0]
+		for k, want := range map[string]any{
+			"WarType": "war", "Status": "",
+			"Faction1": map[string]any{"Name": "A", "Stake": "", "WonDays": 0.0},
+			"Faction2": map[string]any{"Name": "B", "Stake": "Made Up Port", "WonDays": 3.0},
+		} {
+			if g, _ := json.Marshal(c[k]); string(g) != mustJSON(t, want) {
+				t.Errorf("the conflict's %s = %s, want %s", k, g, mustJSON(t, want))
+			}
+		}
+	})
+
+	t.Run("unoccupied", func(t *testing.T) {
+		line := FSDJump{Politics: Politics{Powerplay: &SystemPowerplay{
+			State: "Unoccupied", Powers: []string{DefaultPower, OtherPower},
+			ConflictProgress: []ConflictProgress{{Power: DefaultPower, Progress: 0.5}, {Power: OtherPower, Progress: 1.25}},
+		}}}.Line()
+		got := decodeLine(t, line)
+		if _, ok := got["ControllingPower"]; ok {
+			t.Errorf("an unoccupied system has a controlling Power: %s", line)
+		}
+		want := []any{map[string]any{"Power": DefaultPower, "ConflictProgress": 0.5}, map[string]any{"Power": OtherPower, "ConflictProgress": 1.25}}
+		if g, _ := json.Marshal(got["PowerplayConflictProgress"]); string(g) != mustJSON(t, want) {
+			t.Errorf("conflict progress = %s, want %s", g, mustJSON(t, want))
+		}
+	})
+
+	t.Run("empty_texts", func(t *testing.T) {
+		got := decodeLine(t, Location{Politics: Politics{Allegiance: Empty, ControllingFaction: Empty, Powerplay: &SystemPowerplay{State: Empty}}}.Line())
+		for k, want := range map[string]any{
+			"SystemAllegiance": "", "SystemFaction": map[string]any{"Name": ""}, "PowerplayState": "",
+		} {
+			if g, _ := json.Marshal(got[k]); string(g) != mustJSON(t, want) {
+				t.Errorf("%s = %s, want %s", k, g, mustJSON(t, want))
+			}
+		}
+	})
+}
+
+// mustJSON returns v as JSON.
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

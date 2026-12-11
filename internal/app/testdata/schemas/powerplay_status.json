@@ -1,0 +1,169 @@
+{
+  "name": "powerplay_status",
+  "description": "Reports the player's Powerplay pledge in Elite Dangerous: the Power the player is pledged to, with their rank and merits, since when they are pledged, the merits the next rank takes, the merits earned in the current weekly cycle and when the cycle ends. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. pledged is false when the last journal line about the pledge says the player left their Power, or when no journal file the server read holds a line of the player that says anything of a pledge (Powerplay, PowerplayJoin, PowerplayLeave, PowerplayDefect, PowerplayMerits or PowerplayRank); no_powerplay_line_since then says how far back it read. The game does not write the pledge at every login, so the server holds a pledge until a line says the player left. The rank and the merits are the game's own, as of the last line that gave each, which rank_as_of and merits_as_of give. A rank of 0 is what the game writes before ranking starts for a newly pledged player, and the answer then has no next_rank_merits. next_rank_merits is the total merits the next rank takes, by the community's rule, bundled with the server: 2,000 for rank 2, 5,000 for rank 3, 9,000 for rank 4, 15,000 for rank 5, and 8,000 more for each rank above; Frontier has published none. merits_to_next_rank is what the merits still lack, and 0 when the merits are there and the game has not written the new rank. The server takes the weekly cycle to turn over on Thursdays at 07:00 UTC, when Frontier's weekly maintenance starts, a rule bundled with the server; Frontier gives no minute. merits_this_cycle is the sum of the gains of the merits lines of the current pledge since the cycle's start, or since cycle_merits_counted_from when the journals read do not reach back that far, and it is an estimate: merits the game gives without writing a merits line are not in it, and Frontier pays some during the maintenance, where no source says whether a line is written for them. The weekly assignments are not shown, because the journal does not hold them, and what a rank unlocks is not shown. The Powerplay state of the system the player is in is in current_system_politics. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "cycle_ends": {
+        "description": "When the current weekly cycle ends, seven days after cycle_started, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "cycle_merits_counted_from": {
+        "description": "The time merits_this_cycle counts from, in UTC, RFC 3339: the cycle's start, or the start of the oldest journal file read when the journals read do not reach back that far.",
+        "type": "string"
+      },
+      "cycle_merits_counted_from_reason": {
+        "description": "Why merits_this_cycle counts from cycle_merits_counted_from: cycle_start; oldest_journal, the oldest journal file on this PC; or look_back_limit, older files not being read.",
+        "type": "string"
+      },
+      "cycle_started": {
+        "description": "When the current weekly Powerplay cycle started, by the server's rule: the last Thursday 07:00 UTC at or before the call, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "merits": {
+        "description": "The player's total merits with the Power, as the game wrote it.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "merits_as_of": {
+        "description": "The time of the line that gave merits, in UTC, RFC 3339. The game writes the total each time the player gains merits, and in its Powerplay line at some logins.",
+        "type": "string"
+      },
+      "merits_this_cycle": {
+        "description": "An estimate of the merits earned in the current cycle: the gains of the merits lines of the current pledge since cycle_merits_counted_from. Present only when pledged.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "merits_to_next_rank": {
+        "description": "next_rank_merits less merits, never below 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "next_rank_merits": {
+        "description": "The total merits the next rank takes, by the community's rule bundled with the server. Absent at rank 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "no_powerplay_line_since": {
+        "description": "Present only when pledged is false because no journal file the server read holds a line of the player that says anything of a pledge (Powerplay, PowerplayJoin, PowerplayLeave, PowerplayDefect, PowerplayMerits or PowerplayRank): the start of the oldest journal file read, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "no_powerplay_line_since_reason": {
+        "description": "Why the server read no further back than no_powerplay_line_since: oldest_journal, the oldest journal file on this PC, or look_back_limit, older files not being read. Present with no_powerplay_line_since.",
+        "type": "string"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "pledge_as_of": {
+        "description": "The time of the last journal line that said whether the player is pledged, in UTC, RFC 3339. The game writes such a line when the player joins or leaves a Power, gains merits or changes rank, and, for a pledged player, at some logins. Absent when no line did.",
+        "type": "string"
+      },
+      "pledged": {
+        "description": "Whether the player is pledged to a Power. Absent and listed in not_known when not known.",
+        "type": [
+          "null",
+          "boolean"
+        ]
+      },
+      "pledged_power": {
+        "description": "The Power the player is pledged to, as the game names it.",
+        "type": "string"
+      },
+      "pledged_since": {
+        "description": "When the player pledged to the Power, in UTC, RFC 3339.",
+        "type": "string"
+      },
+      "rank": {
+        "description": "The player's Powerplay rank with the Power, as the game wrote it. 0 before ranking starts for a newly pledged player.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "rank_as_of": {
+        "description": "The time of the line that gave rank, in UTC, RFC 3339. The game writes the rank when it changes, and in its Powerplay line at some logins.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

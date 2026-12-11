@@ -641,12 +641,158 @@ func TestChecks(t *testing.T) {
 	}
 	sm1 := drives(2, 4, plainDrive, engineeredDrive)
 
+	// The answers from the stored journal folder powerplay, as PP1 and RK2
+	// ask it, and from the folder ranks, as PP2 does. The cycle is any week
+	// from a Thursday at 07:00 UTC.
+	pp1 := map[string]any{
+		"pledged": true, "pledge_as_of": "2026-12-10T18:20:00Z", "pledged_power": "Made Up Power",
+		"rank": 4.0, "rank_as_of": "2026-12-09T19:00:12Z", "merits": 10650.0, "merits_as_of": "2026-12-10T18:20:00Z",
+		"pledged_since": "2026-11-09T19:00:12Z", "next_rank_merits": 15000.0, "merits_to_next_rank": 4350.0,
+		"cycle_started": "2026-12-10T07:00:00Z", "cycle_ends": "2026-12-17T07:00:00Z", "merits_this_cycle": 450.0,
+		"cycle_merits_counted_from": "2026-12-10T07:00:00Z", "cycle_merits_counted_from_reason": "cycle_start",
+		"not_known": []any{}, "warnings": []any{},
+	}
+	pp2 := map[string]any{
+		"pledged": false, "no_powerplay_line_since": "2026-12-06T20:00:00Z", "no_powerplay_line_since_reason": "oldest_journal",
+		"cycle_started": "2026-12-03T07:00:00Z", "cycle_ends": "2026-12-10T07:00:00Z", "not_known": []any{}, "warnings": []any{},
+	}
+	listed := func(parts ...string) []any {
+		out := make([]any, len(parts))
+		for i, part := range parts {
+			out[i] = map[string]any{"part": part, "why": "A reason."}
+		}
+		return out
+	}
+	standing := func(superpower string, value float64, word string) map[string]any {
+		return map[string]any{"superpower": superpower, "value": value, "standing": word}
+	}
+	federation, empire := standing("federation", 35, "friendly"), standing("empire", 12.5, "cordial")
+	alliance, independent := standing("alliance", -50, "unfriendly"), standing("independent", 0.5, "neutral")
+	reputation := func(rows ...map[string]any) map[string]any {
+		return row(rk1, map[string]any{"reputation": result(rows...)["stations"], "reputation_as_of": "2026-12-10T18:00:06Z"})
+	}
+	rk2 := reputation(federation, empire, alliance, independent)
+
+	// The answers from the stored journal folder powerplay, as PO1 asks it;
+	// from the folder unoccupied, as PO2 does; and from the folder
+	// commander, as PO3 does.
+	systemFaction := func(name string, influence float64, controls bool, pending ...any) map[string]any {
+		if pending == nil {
+			pending = []any{}
+		}
+		return map[string]any{
+			"name": name, "influence": influence, "controls_system": controls,
+			"active_states": []any{}, "pending_states": pending, "recovering_states": []any{},
+		}
+	}
+	gaia := systemFaction("Mother Gaia", 0.55, true)
+	constitution := systemFaction("Sol Constitution Party", 0.3, false, "Boom")
+	workers := systemFaction("Sol Workers' Party", 0.15, false)
+	side := func(name string) map[string]any { return map[string]any{"name": name} }
+	war := map[string]any{"type": "war", "status": "active", "faction_1": side("Mother Gaia"), "faction_2": side("Sol Constitution Party")}
+	controlled := map[string]any{
+		"state": "Fortified", "controlling_power": "Made Up Power", "powers": []any{"Made Up Power", "Another Made Up Power"},
+		"conflict_progress": []any{}, "pledged_power": "Made Up Power", "controlled_by_pledged_power": true, "pledged_power_present": true,
+	}
+	politics := func(powerplay map[string]any, factions []any, conflicts ...any) map[string]any {
+		out := map[string]any{
+			"system": "Sol", "controlling_faction": "Mother Gaia", "factions": factions, "conflicts": append([]any{}, conflicts...),
+			"not_known": []any{}, "warnings": []any{},
+		}
+		if powerplay != nil {
+			out["powerplay"] = powerplay
+		}
+		return out
+	}
+	po1 := politics(controlled, []any{gaia, constitution, workers}, war)
+	progress := func(power string, p float64) map[string]any { return map[string]any{"power": power, "progress": p} }
+	unoccupied := map[string]any{
+		"state": "Unoccupied", "powers": []any{"Another Made Up Power", "Made Up Power"},
+		"conflict_progress":           []any{progress("Another Made Up Power", 0.5), progress("Made Up Power", 0.25)},
+		"pledged_power":               "Made Up Power",
+		"controlled_by_pledged_power": false, "pledged_power_present": true,
+	}
+	po2 := row(politics(unoccupied, []any{systemFaction("Alpha Centauri Inc", 0.6, true)}), map[string]any{"system": "Alpha Centauri"})
+	po3 := map[string]any{"system": "Sol", "factions": []any{}, "conflicts": []any{}, "not_known": []any{}, "warnings": []any{}}
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"PP1", "right", pp1, true},
+		{"PP1", "another_week", row(pp1, map[string]any{"cycle_started": "2026-12-17T07:00:00Z", "cycle_ends": "2026-12-24T07:00:00Z"}), true},
+		{"PP1", "counted_from_the_oldest_journal", row(pp1, map[string]any{"cycle_merits_counted_from_reason": "oldest_journal"}), true},
+		{"PP1", "not_pledged", row(pp1, map[string]any{"pledged": false}), false},
+		{"PP1", "other_power", row(pp1, map[string]any{"pledged_power": "Another Made Up Power"}), false},
+		{"PP1", "no_power", row(pp1, map[string]any{"pledged_power": nil}), false},
+		{"PP1", "rank_not_found", row(pp1, map[string]any{"rank": nil, "rank_as_of": nil, "next_rank_merits": nil, "merits_to_next_rank": nil}), false},
+		{"PP1", "other_rank", row(pp1, map[string]any{"rank": 5.0, "next_rank_merits": 23000.0, "merits_to_next_rank": 12350.0}), false},
+		{"PP1", "merits_of_the_older_file", row(pp1, map[string]any{"merits": 10200.0, "merits_to_next_rank": 4800.0}), false},
+		{"PP1", "other_next_rank", row(pp1, map[string]any{"next_rank_merits": 9000.0, "merits_to_next_rank": 0.0}), false},
+		{"PP1", "missing_not_the_difference", row(pp1, map[string]any{"merits_to_next_rank": 5000.0}), false},
+		{"PP1", "no_start", row(pp1, map[string]any{"pledged_since": nil}), false},
+		{"PP1", "cycle_from_a_wednesday", row(pp1, map[string]any{"cycle_started": "2026-12-09T07:00:00Z", "cycle_ends": "2026-12-16T07:00:00Z"}), false},
+		{"PP1", "cycle_from_midnight", row(pp1, map[string]any{"cycle_started": "2026-12-10T00:00:00Z", "cycle_ends": "2026-12-17T00:00:00Z"}), false},
+		{"PP1", "cycle_of_six_days", row(pp1, map[string]any{"cycle_ends": "2026-12-16T07:00:00Z"}), false},
+		{"PP1", "cycle_in_another_zone", row(pp1, map[string]any{"cycle_started": "2026-12-10T08:00:00+01:00"}), false},
+		{"PP1", "no_cycle", row(pp1, map[string]any{"cycle_started": nil}), false},
+		{"PP1", "other_reason", row(pp1, map[string]any{"cycle_merits_counted_from_reason": "last_death"}), false},
+		{"PP1", "no_reason", row(pp1, map[string]any{"cycle_merits_counted_from_reason": nil}), false},
+
+		{"PP2", "right", pp2, true},
+		{"PP2", "pledged", row(pp2, map[string]any{"pledged": true}), false},
+		{"PP2", "with_a_power", row(pp2, map[string]any{"pledged_power": "Made Up Power"}), false},
+		{"PP2", "said_by_a_line", row(pp2, map[string]any{"pledge_as_of": "2026-12-06T20:00:00Z"}), false},
+		{"PP2", "read_to_the_look_back", row(pp2, map[string]any{"no_powerplay_line_since_reason": "look_back_limit"}), false},
+		{"PP2", "not_said_how_far", row(pp2, map[string]any{"no_powerplay_line_since": nil}), false},
+		{"PP2", "power_listed", row(pp2, map[string]any{"not_known": listed("pledged_power")}), false},
+		{"PP2", "rank_listed", row(pp2, map[string]any{"not_known": listed("rank")}), false},
+		{"PP2", "not_known_left_out", row(pp2, map[string]any{"not_known": nil}), false},
+		{"PP2", "no_cycle", row(pp2, map[string]any{"cycle_ends": nil}), false},
+
+		{"RK2", "right", rk2, true},
+		{"RK2", "other_order", reputation(empire, federation, alliance, independent), false},
+		{"RK2", "threshold_given_the_lower_word", reputation(row(federation, map[string]any{"standing": "cordial"}), empire, alliance, independent), false},
+		{"RK2", "other_value", reputation(row(federation, map[string]any{"value": 34.0}), empire, alliance, independent), false},
+		{"RK2", "value_left_out", reputation(row(federation, map[string]any{"value": nil}), empire, alliance, independent), false},
+		{"RK2", "three_rows", reputation(federation, empire, alliance), false},
+		{"RK2", "no_rows", reputation(), false},
+		{"RK2", "no_time", row(rk2, map[string]any{"reputation_as_of": nil}), false},
+
+		{"PO1", "right", po1, true},
+		{"PO1", "not_controlled_by_the_pledged_power", row(po1, map[string]any{"powerplay": row(controlled, map[string]any{"controlled_by_pledged_power": false})}), false},
+		{"PO1", "other_controlling_power", row(po1, map[string]any{"powerplay": row(controlled, map[string]any{"controlling_power": "Another Made Up Power"})}), false},
+		{"PO1", "other_state", row(po1, map[string]any{"powerplay": row(controlled, map[string]any{"state": "Exploited"})}), false},
+		{"PO1", "no_powerplay", row(po1, map[string]any{"powerplay": nil}), false},
+		{"PO1", "factions_in_the_line_order", politics(controlled, []any{workers, gaia, constitution}, war), false},
+		{"PO1", "other_faction_controls", politics(controlled, []any{row(gaia, map[string]any{"controls_system": false}), row(constitution, map[string]any{"controls_system": true}), workers}, war), false},
+		{"PO1", "pending_state_lost", politics(controlled, []any{gaia, row(constitution, map[string]any{"pending_states": []any{}}), workers}, war), false},
+		{"PO1", "no_war", politics(controlled, []any{gaia, constitution, workers}), false},
+		{"PO1", "sides_swapped", politics(controlled, []any{gaia, constitution, workers},
+			row(war, map[string]any{"faction_1": side("Sol Constitution Party"), "faction_2": side("Mother Gaia")})), false},
+		{"PO1", "other_controlling_faction", row(po1, map[string]any{"controlling_faction": "Sol Workers' Party"}), false},
+		{"PO1", "other_system", row(po1, map[string]any{"system": "Alpha Centauri"}), false},
+
+		{"PO2", "right", po2, true},
+		{"PO2", "controlled", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"controlling_power": "Made Up Power", "controlled_by_pledged_power": true})}), false},
+		{"PO2", "said_controlled_by_the_pledged_power", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"controlled_by_pledged_power": true})}), false},
+		{"PO2", "pledged_power_absent", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"pledged_power_present": false})}), false},
+		{"PO2", "one_progress", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"conflict_progress": []any{progress("Made Up Power", 0.25)}})}), false},
+		{"PO2", "progress_swapped", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"conflict_progress": []any{progress("Another Made Up Power", 0.25), progress("Made Up Power", 0.5)}})}), false},
+		{"PO2", "other_state", row(po2, map[string]any{"powerplay": row(unoccupied, map[string]any{"state": "Exploited"})}), false},
+		{"PO2", "the_login_system", row(po2, map[string]any{"system": "Sol"}), false},
+
+		{"PO3", "right", po3, true},
+		{"PO3", "with_powerplay", row(po3, map[string]any{"powerplay": controlled}), false},
+		{"PO3", "with_factions", row(po3, map[string]any{"factions": []any{gaia}}), false},
+		{"PO3", "with_conflicts", row(po3, map[string]any{"conflicts": []any{war}}), false},
+		{"PO3", "powerplay_listed", row(po3, map[string]any{"not_known": listed("powerplay")}), false},
+		{"PO3", "factions_listed", row(po3, map[string]any{"not_known": listed("factions")}), false},
+		{"PO3", "conflicts_left_out", row(po3, map[string]any{"conflicts": nil}), false},
+		{"PO3", "other_system", row(po3, map[string]any{"system": "Alpha Centauri"}), false},
+
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
 		{"SS1", "swap_not_applied", row(fleet(type6, row(cobra, map[string]any{"type": "Asp Explorer", "type_code": "asp", "id": 3.0})),

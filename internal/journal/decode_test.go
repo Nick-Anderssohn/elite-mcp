@@ -209,11 +209,26 @@ func TestDecodeTable(t *testing.T) {
 		{"Died", "", journaltest.Died{At: at}.Line(), commander.Died{Stamp: stamp}},
 		{"Resurrect", "", journaltest.Resurrect{At: at}.Line(), commander.Resurrected{Stamp: stamp}},
 		{"Shutdown", "", journaltest.Shutdown{At: at}.Line(), commander.GameClosed{Stamp: stamp}},
-		// The Powerplay lines keep their time alone: no Power, rank or merits.
-		{"Powerplay", "", journaltest.Powerplay{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
-		{"PowerplayJoin", "", journaltest.PowerplayJoin{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
-		{"PowerplayMerits", "", journaltest.PowerplayMerits{At: at}.Line(), commander.PowerplaySeen{Stamp: stamp}},
-		{"PowerplayRank", "", journaltest.PowerplayRank{At: at}.Line(), commander.PowerplayRankChanged{Stamp: stamp}},
+		// The Powerplay lines give the Power, the rank and the merits they
+		// hold, and the Reputation line the reputation with each superpower.
+		{"Powerplay", "", journaltest.Powerplay{At: at, Power: journaltest.OtherPower, Rank: 5, Merits: 15000, TimePledged: 604800}.Line(),
+			commander.PledgeListed{Stamp: stamp, Power: str(journaltest.OtherPower), Rank: commander.Some(5),
+				Merits: commander.Some[int64](15000), SecondsPledged: commander.Some[int64](604800)}},
+		{"PowerplayJoin", "", journaltest.PowerplayJoin{At: at}.Line(), commander.PledgeJoined{Stamp: stamp, Power: str(journaltest.DefaultPower)}},
+		{"PowerplayLeave", "", journaltest.PowerplayLeave{At: at}.Line(), commander.PledgeLeft{Stamp: stamp, Power: str(journaltest.DefaultPower)}},
+		{"PowerplayDefect", "", journaltest.PowerplayDefect{At: at}.Line(), commander.PledgeDefected{
+			Stamp: stamp, FromPower: str(journaltest.DefaultPower), ToPower: str(journaltest.OtherPower),
+		}},
+		{"PowerplayMerits", "", journaltest.PowerplayMerits{At: at, MeritsGained: 120, TotalMerits: 2120}.Line(), commander.MeritsGained{
+			Stamp: stamp, Power: str(journaltest.DefaultPower), Gained: commander.Some[int64](120), Total: commander.Some[int64](2120),
+		}},
+		{"PowerplayRank", "", journaltest.PowerplayRank{At: at, Rank: 2}.Line(), commander.PowerplayRankChanged{
+			Stamp: stamp, Power: str(journaltest.DefaultPower), Rank: commander.Some(2),
+		}},
+		{"Reputation", "", journaltest.Reputation{At: at, Empire: 4, Federation: -35.5}.Line(), commander.ReputationListed{
+			Stamp: stamp, Empire: commander.Some(4.0), Federation: commander.Some(-35.5),
+			Alliance: commander.Some(-3.75), Independent: commander.Some(0.5),
+		}},
 		// The Missions line ends a login and lists the player's missions.
 		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
 			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
@@ -1405,6 +1420,16 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"yesterday", "event":"PowerplayRank", "Power":"Made Up Power", "Rank":4 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PowerplayMerits", "MeritsGained":"50", "TotalMerits":[] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Powerplay", "Power":null, "Rank":{}, "TimePledged":-1 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PowerplayDefect", "FromPower":1, "ToPower":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PowerplayLeave", "Power":[ "Made Up Power" ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Reputation", "Empire":"high", "Federation":1e400, "Alliance":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSDJump", "StarSystem":"Sol", "SystemAddress":1, "PowerplayState":7, ` +
+			`"Factions":{}, "Conflicts":[ null ], "SystemFaction":"Made Up Faction", "SystemAllegiance":[] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Location", "StarSystem":"Sol", "SystemAddress":1, "PowerplayState":"Unoccupied", ` +
+			`"Powers":[ null ], "PowerplayConflictProgress":[ { "ConflictProgress":"far" } ], "Factions":[ { "Name":"A", "ActiveStates":[ null, { "State":3 } ] } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CarrierJump", "StarSystem":"Sol", "SystemAddress":1, ` +
+			`"Conflicts":[ { "Faction1":{ "Name":"A", "WonDays":1.5 }, "Faction2":null } ], "PowerplayStateControlProgress":4294967295.5 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSDJump", "StarSystem":7, "SystemAddress":1, "PowerplayState":"Exploited" }`,
 		journaltest.Materials{Raw: []journaltest.Material{}, Manufactured: []journaltest.Material{}, Encoded: []journaltest.Material{}}.Line(),
 		journaltest.EngineerCraft{Ingredients: []journaltest.Material{}}.Line(),
 		journaltest.EngineerContribution{Type: "Credits", Omit: []string{"Material"}}.Line(),

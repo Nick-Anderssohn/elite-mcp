@@ -142,6 +142,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Id | Question | What it exercises |
 |---|---|---|
 | RK1 | What are my ranks, and how far am I to the next combat rank? | The login's lists; a promotion since |
+| RK2 | How do I stand with the Federation and the Empire? | The reputation with the four superpowers, each number with its word; a number on a threshold |
 
 ## `unclaimed_vouchers`
 
@@ -160,3 +161,18 @@ System names are well-known public systems, used as examples. Most search and di
 | Id | Question | What it exercises |
 |---|---|---|
 | SM1 | Do I have a 5A frame shift drive in storage, and where? | A list from an older file; the filters; a station the journal named and one it did not |
+
+## `powerplay_status`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| PP1 | Which Power am I pledged to, what is my rank, and how many merits until the next? | A login with no Powerplay line: the rank found in an older file; the merits of the last merits line; the next rank by the rule; the weekly cycle |
+| PP2 | Am I pledged to a Power? | No Powerplay line in any journal file: not pledged, and since when the journals were read |
+
+## `current_system_politics`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| PO1 | Who controls this system, and is it my Power? | The Powerplay state and controlling Power against the pledge; the factions by influence; the controlling faction; a war |
+| PO2 | Which Powers are trying to take this system? | A system no Power controls: its Powers and their conflict progress |
+| PO3 | What are the politics here? | A place line that gives no politics: each part absent, and none said to be not known |

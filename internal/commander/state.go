@@ -73,6 +73,13 @@ import (
 //     so that the ship flown before is the one stored.
 //   - The name of every station a line names with its market id is kept, by
 //     that id; the rules are those of storage.go.
+//   - The Powerplay pledge is what the last line about it says, with the
+//     gains of merits of the pledge held; a login says nothing of it. The
+//     rules are those of pledge.go.
+//   - The politics of the system are those of the last place line, whole;
+//     the rules are those of politics.go.
+//   - The reputation with the superpowers is the game's last list; the
+//     rules are those of reputation.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -222,6 +229,16 @@ type commanderState struct {
 	// storedShips are the game's last list of the commander's stored ships,
 	// with every line since; the rules are those of stored_ships.go.
 	storedShips heldStoredShips
+
+	// pledge is what the lines held say of the commander's Powerplay pledge;
+	// the rules are those of pledge.go.
+	pledge heldPledge
+	// politics are the politics of the last place line applied; the rules
+	// are those of politics.go.
+	politics heldPolitics
+	// reputation is the game's last list of the commander's reputation with
+	// the superpowers; the rules are those of reputation.go.
+	reputation heldReputation
 }
 
 // shipState is the ship flown.
@@ -366,13 +383,16 @@ func (s *State) Apply(e Event) {
 		c.arriving = false
 	case Located:
 		c.located(e)
+		c.politics.place(e.System, e.At, e.Politics)
 	case Jumped:
+		c.politics.place(e.System, e.At, e.Politics)
 		c.placeIn(e.System, e.At)
 		c.place.Body = ""
 		c.place.Docked, c.place.Landed = false, false
 		c.clearStation()
 	case CarrierJumped:
 		c.carrierJumped(e)
+		c.politics.place(e.System, e.At, e.Politics)
 	case Docked:
 		c.seen(e.System, e.At)
 		c.place.Docked, c.place.Landed = true, false
@@ -427,10 +447,24 @@ func (s *State) Apply(e Event) {
 		c.materials.list(e)
 	case MaterialsChanged:
 		c.materials.change(e)
-	case PowerplaySeen:
+	case PledgeListed:
 		c.materials.powerplay(false)
+		c.pledge.listed(e)
+	case PledgeJoined:
+		c.materials.powerplay(false)
+		c.pledge.joined(e)
+	case MeritsGained:
+		c.materials.powerplay(false)
+		c.pledge.gained(e)
 	case PowerplayRankChanged:
 		c.materials.powerplay(true)
+		c.pledge.ranked(e)
+	case PledgeLeft:
+		c.pledge.left(e)
+	case PledgeDefected:
+		c.pledge.defected(e)
+	case ReputationListed:
+		c.reputation.list(e)
 	case CargoListed:
 		c.cargo.apply(e)
 	case EngineersListed:
@@ -738,6 +772,13 @@ func (s *State) reason(c *commanderState, written bool) Known {
 		return NotWrittenYet
 	}
 	return s.missing
+}
+
+// walkStoppedAtLookBack says whether the walk into older files ended at the
+// look-back cap, and so not at the oldest journal file on the PC. It is the
+// one place that judges it, for every figure that says where it counts from.
+func (s *State) walkStoppedAtLookBack() bool {
+	return s.missing == BeyondLookBack
 }
 
 // statusJudgement is what Status.json adds to the state: the credits and

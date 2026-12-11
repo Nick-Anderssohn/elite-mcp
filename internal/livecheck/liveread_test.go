@@ -123,7 +123,7 @@ func journalBytes(dir string) int64 {
 	}
 	var n int64
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), "Journal.") || !strings.HasSuffix(e.Name(), ".log") {
+		if !readerReads(e.Name()) {
 			continue
 		}
 		if info, err := e.Info(); err == nil {

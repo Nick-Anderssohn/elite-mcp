@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -65,6 +65,21 @@
 // so. Its line holds counts only, and a difference names a list, a position
 // and a field. Its judge is a pure function of the four lists, which
 // TestLiveStationsLogic hands lists built by hand.
+// TestLivePowerplay checks the pledge rules the same way as TestLiveRanks:
+// each Powerplay line the State applied, for a commander it held as pledged
+// to a known Power just before it, must name that Power, and no Powerplay
+// line may give a rank above gamedata.PowerplayRankOf of its merits. It
+// reports, without asserting, how many lines agreed on the rank and on the
+// merits, how many gave a rank below the rule, and how many logins of a
+// pledged commander ended with no Powerplay line, since the game can change a
+// rank or the merits with no line and does not write the pledge at every
+// login. TestLivePolitics checks the decoding of the politics of the place
+// lines: it counts the parts the reader gave, and those it could not read,
+// against the raw place lines that hold the key of each part, counted from
+// the raw bytes with no decoder, before the reader reads the folder and again
+// after it, taken again at most three times while a place line was written in
+// between. No part may be unreadable, and each part must be given on as many
+// place lines as hold its key.
 // TestReplayStoredModules is the stored-module replay: each list of stored
 // modules the game wrote is compared as a whole with the modules the State
 // held for that commander just before it, with transit judged at the list's
@@ -98,7 +113,8 @@
 // a full grade, on a slot whose engineering was not known, or with an
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
-// TestLiveStoredShips, TestLivePower, TestLiveStations, TestReplayMaterials, TestReplayStoredModules and the
+// TestLiveStoredShips, TestLivePower, TestLiveStations, TestLivePowerplay,
+// TestLivePolitics, TestReplayMaterials, TestReplayStoredModules and the
 // recipe and roll replays. Each of these is a function over a journal folder,
 // which the flagged test hands the real folder, and which a test named for
 // it with Logic at the end hands folders built by hand, one matching and one

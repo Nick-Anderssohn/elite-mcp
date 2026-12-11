@@ -38,28 +38,38 @@ const (
 	missionRows  = "missions"
 	rankRows     = "ranks"
 	shipRows     = "ships"
+	factionRows  = "factions"
+)
+
+// The properties of an answer that hold lists beside its rows: the
+// reputation with the superpowers of commander_ranks, and the conflicts of
+// current_system_politics.
+const (
+	reputationRows = "reputation"
+	conflictRows   = "conflicts"
 )
 
 // rowsKeys names, for each tool, the property of its answer that holds the
 // rows.
 var rowsKeys = map[string]string{
-	"find_stations":          stationRows,
-	"find_commodity_markets": stationRows,
-	"find_ships_and_modules": stationRows,
-	"find_bodies":            bodyRows,
-	"find_systems":           systemRows,
-	"find_stars":             starRows,
-	"ship_loadout":           moduleRows,
-	"plotted_route":          stopRows,
-	"materials":              materialRows,
-	"ship_cargo":             cargoRows,
-	"engineers":              engineerRows,
-	"engineering_plan":       planRows,
-	"material_trade":         tradeRows,
-	"missions":               missionRows,
-	"commander_ranks":        rankRows,
-	"stored_ships":           shipRows,
-	"stored_modules":         moduleRows,
+	"find_stations":           stationRows,
+	"find_commodity_markets":  stationRows,
+	"find_ships_and_modules":  stationRows,
+	"find_bodies":             bodyRows,
+	"find_systems":            systemRows,
+	"find_stars":              starRows,
+	"ship_loadout":            moduleRows,
+	"plotted_route":           stopRows,
+	"materials":               materialRows,
+	"ship_cargo":              cargoRows,
+	"engineers":               engineerRows,
+	"engineering_plan":        planRows,
+	"material_trade":          tradeRows,
+	"missions":                missionRows,
+	"commander_ranks":         rankRows,
+	"stored_ships":            shipRows,
+	"stored_modules":          moduleRows,
+	"current_system_politics": factionRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -71,6 +81,7 @@ var rowlessTools = map[string]bool{
 	"system_distance":    true,
 	"commander_status":   true,
 	"unclaimed_vouchers": true,
+	"powerplay_status":   true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -1137,6 +1148,27 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "RK2",
+			Question: "How do I stand with the Federation and the Empire?",
+			Tool:     "commander_ranks",
+			Args:     map[string]any{},
+			Journals: powerplayFolder,
+			WantRows: true,
+			// The newer login's Reputation line: the federation exactly on the
+			// threshold of friendly, which a number on a threshold is given.
+			Check: all(
+				rowFieldsAre(reputationRows, "superpower", superpowers...),
+				rowFieldsAre(reputationRows, "value", powerplayReputation...),
+				rowFieldsAre(reputationRows, "standing", powerplayStandings...),
+				resultGives("reputation_as_of"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				reputationIsSound,
+			),
+		},
+		{
 			ID:       "UV1",
 			Question: "How much do I have in unclaimed bounties and combat bonds, and with which factions?",
 			Tool:     "unclaimed_vouchers",
@@ -1240,8 +1272,151 @@ func All() []Scenario {
 				totalNotAboveStoredTotal("modules"),
 			),
 		},
+		{
+			ID:       "PP1",
+			Question: "Which Power am I pledged to, what is my rank, and how many merits until the next?",
+			Tool:     "powerplay_status",
+			Args:     map[string]any{},
+			Journals: powerplayFolder,
+			// The newer login has no Powerplay line: its merits lines give the
+			// Power and the total, and the rank is found only by the walk into
+			// the older file. Rank 5 takes 15,000 merits by the rule. The cycle
+			// and its sum depend on the day the question is asked, so only
+			// their shape is checked here; PP1's golden output holds them on
+			// a fixed clock.
+			Check: all(
+				resultIs("pledged", true),
+				resultIs("pledged_power", powerplayPower),
+				resultIs("rank", float64(powerplayRank)),
+				resultIs("merits", float64(powerplayMerits)),
+				resultIs("next_rank_merits", float64(powerplayNextRankMerits)),
+				resultIs("merits_to_next_rank", float64(powerplayNextRankMerits-powerplayMerits)),
+				resultGives("pledged_since"),
+				cycleIsAWeek,
+				resultPasses(fieldIsOneOf("cycle_merits_counted_from_reason", pledgeCountsFromReasons...)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("pledged", "pledged", isBool),
+				liveCycleIsAWeek,
+				pledgeIsSound,
+			),
+		},
+		{
+			ID:       "PP2",
+			Question: "Am I pledged to a Power?",
+			Tool:     "powerplay_status",
+			Args:     map[string]any{},
+			Journals: ranksFolder,
+			// The folder holds no Powerplay line, so the server reads to its
+			// oldest file and says the player is not pledged, and since when
+			// it read.
+			Check: all(
+				resultIs("pledged", false),
+				resultLacks("pledged_power"),
+				resultLacks("pledge_as_of"),
+				resultIs("no_powerplay_line_since_reason", "oldest_journal"),
+				resultGives("no_powerplay_line_since"),
+				notListed(pledgeParts...),
+				cycleIsAWeek,
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("pledged", "pledged", isBool),
+				liveCycleIsAWeek,
+				pledgeIsSound,
+			),
+		},
+		{
+			ID:       "PO1",
+			Question: "Who controls this system, and is it my Power?",
+			Tool:     "current_system_politics",
+			Args:     map[string]any{},
+			Journals: powerplayFolder,
+			WantRows: true,
+			// The newer login's place line: the player's own Power controls
+			// the system, the line lists the factions out of the order of
+			// their influence, and two of them are at war.
+			Check: all(
+				resultIs("system", powerplaySystem),
+				resultIs("controlling_faction", politicsControllingFaction),
+				resultHas("powerplay", fieldsAre(map[string]any{
+					"state":                       powerplayState,
+					"controlling_power":           powerplayPower,
+					"pledged_power":               powerplayPower,
+					"controlled_by_pledged_power": true,
+					"pledged_power_present":       true,
+				})),
+				rowFieldsAre(factionRows, "name", politicsFactionsByInfluence...),
+				rowFieldsAre(factionRows, "controls_system", true, false, false),
+				someRowOf(factionRows, fieldIs("name", politicsPendingFaction), listHas("pending_states", politicsPendingState)),
+				rowFieldsAre(conflictRows, "type", "war"),
+				firstRowOf(conflictRows,
+					objectFieldsAre("faction_1", map[string]any{"name": politicsFactionsByInfluence[0]}),
+					objectFieldsAre("faction_2", map[string]any{"name": politicsFactionsByInfluence[1]}),
+				),
+			),
+			LiveCheck: politicsLiveCheck,
+		},
+		{
+			ID:       "PO2",
+			Question: "Which Powers are trying to take this system?",
+			Tool:     "current_system_politics",
+			Args:     map[string]any{},
+			Journals: unoccupiedFolder,
+			WantRows: true,
+			// The jump's line: no Power controls the system, and the two Powers
+			// with conflict progress, the player's among them, are its Powers.
+			Check: all(
+				resultIs("system", unoccupiedSystem),
+				resultHas("powerplay",
+					fieldsAre(map[string]any{
+						"state":                       "Unoccupied",
+						"pledged_power":               powerplayPower,
+						"controlled_by_pledged_power": false,
+						"pledged_power_present":       true,
+					}),
+					entryTest(fieldAbsent("controlling_power")),
+					entryTest(listFieldsAre("conflict_progress", "power", unoccupiedPowers...)),
+					entryTest(listFieldsAre("conflict_progress", "progress", unoccupiedProgress...)),
+				),
+			),
+			LiveCheck: politicsLiveCheck,
+		},
+		{
+			ID:       "PO3",
+			Question: "What are the politics here?",
+			Tool:     "current_system_politics",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The place line gives no politics at all: each part is absent
+			// from the game's line, and none is said to be not known.
+			Check: all(
+				resultIs("system", commanderSystem),
+				resultLacks("powerplay"),
+				rowCount(factionRows, 0),
+				rowCount(conflictRows, 0),
+				notListed("powerplay", "factions", "conflicts"),
+			),
+			LiveCheck: politicsLiveCheck,
+		},
 	}
 }
+
+// politicsLiveCheck is the LiveCheck of PO1 to PO3: what holds of any answer
+// of current_system_politics.
+var politicsLiveCheck = liveChecks(
+	gameStateIsAState,
+	ageIsNotBelowZero,
+	knownOrListed("system", "system", nonEmptyText),
+	isAListOfRows(factionRows),
+	isAListOfRows(conflictRows),
+	factionsAreSound,
+	conflictsAreSound,
+	systemPowerplayIsSound,
+)
 
 // nearestRawTraderWithLargePad is what any correct answer to S1 and to S6
 // must be: raw material traders at stations with a large pad, nearest
@@ -1456,8 +1631,75 @@ const (
 // missionStatuses are the statuses a row of an answer of missions can have.
 var missionStatuses = []any{"active", "ready_to_hand_in", "failed", "expired"}
 
-// The stored journal folder of RK1.
+// The stored journal folder of RK1, which PP2 is asked against too.
 const ranksFolder = "ranks"
+
+// The stored journal folder of PP1, PO1 and RK2, and the made-up values it
+// holds that their checks assert. The Power is one that does not exist in
+// the game; the system and the factions are well-known public ones, with
+// made-up politics. Its builder, in this package's tests, writes the same
+// values.
+const (
+	powerplayFolder = "powerplay"
+	// powerplayPower is the Power the player is pledged to, which controls
+	// the system: journaltest's DefaultPower.
+	powerplayPower = "Made Up Power"
+	// powerplayRival is the other Power present: journaltest's OtherPower.
+	powerplayRival = "Another Made Up Power"
+	// powerplayRank is the rank the older file's Powerplay line gives.
+	powerplayRank = 4
+	// powerplayMerits is the total of the newer file's last merits line.
+	powerplayMerits = 10650
+	// powerplayNextRankMerits is what rank 5 takes by the community's rule.
+	powerplayNextRankMerits = 15000
+	powerplaySystem         = "Sol"
+	powerplayState          = "Fortified"
+	// politicsControllingFaction controls the system.
+	politicsControllingFaction = "Mother Gaia"
+	// politicsPendingFaction has politicsPendingState pending.
+	politicsPendingFaction = "Sol Constitution Party"
+	politicsPendingState   = "Boom"
+)
+
+// politicsFactionsByInfluence are the factions of the folder's place line,
+// highest influence first; the line lists them in another order. The first
+// two are at war, in that order.
+var politicsFactionsByInfluence = []any{politicsControllingFaction, politicsPendingFaction, "Sol Workers' Party"}
+
+// powerplayReputation and powerplayStandings are the reputation with the
+// superpowers of the newer login, in the order of superpowers, and the word
+// of each: 35 is the threshold of friendly.
+var (
+	powerplayReputation = []any{35.0, 12.5, -50.0, 0.5}
+	powerplayStandings  = []any{"friendly", "cordial", "unfriendly", "neutral"}
+)
+
+// superpowers are the superpowers of an answer of commander_ranks, in its
+// order.
+var superpowers = []any{"federation", "empire", "alliance", "independent"}
+
+// The stored journal folder of PO2, and the system its player jumps into,
+// a well-known public one with made-up politics: no Power controls it, and
+// its Powers are the two with conflict progress, in the line's order, with
+// the progress of each.
+const (
+	unoccupiedFolder = "unoccupied"
+	unoccupiedSystem = "Alpha Centauri"
+)
+
+var (
+	unoccupiedPowers   = []any{powerplayRival, powerplayPower}
+	unoccupiedProgress = []any{0.5, 0.25}
+)
+
+// pledgeCountsFromReasons are the reasons an answer of powerplay_status can
+// give for the time a figure counts from.
+var pledgeCountsFromReasons = []any{"cycle_start", "oldest_journal", "look_back_limit"}
+
+// pledgeParts are the parts of an answer of powerplay_status that say
+// something of the pledge, which not_known lists only when the player is
+// pledged, or when the pledge is not known.
+var pledgeParts = []string{"pledged", "pledged_power", "rank", "merits", "pledged_since", "next_rank_merits"}
 
 // The stored journal folder of UV1, its two lists of rows, and the factions
 // it awards vouchers of, well-known public ones.

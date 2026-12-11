@@ -286,6 +286,8 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("unclaimed_vouchers", onlyListedUnclaimedVouchers)
 	t.Run("stored_ships", onlyListedStoredShips)
 	t.Run("stored_modules", onlyListedStoredModules)
+	t.Run("powerplay_status", onlyListedPowerplayStatus)
+	t.Run("current_system_politics", onlyListedCurrentSystemPolitics)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -495,6 +497,8 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
 	t.Run("stored_ships", storedShipsDescriptionRules)
 	t.Run("stored_modules", storedModulesDescriptionRules)
+	t.Run("powerplay_status", powerplayStatusDescriptionRules)
+	t.Run("current_system_politics", currentSystemPoliticsDescriptionRules)
 }
 
 // noLegalStateExample checks that neither the description nor the output
@@ -629,6 +633,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("unclaimed_vouchers", largestUnclaimedVouchers)
 	t.Run("stored_ships", largestStoredShips)
 	t.Run("stored_modules", largestStoredModules)
+	t.Run("powerplay_status", largestPowerplayStatus)
+	t.Run("current_system_politics", largestCurrentSystemPolitics)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

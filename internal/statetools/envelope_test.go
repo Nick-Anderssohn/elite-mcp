@@ -448,10 +448,11 @@ const envelopeText = "In every answer, as_of is the time of the newest journal l
 // description holds once.
 const envelopeStart = "In every answer, as_of is the time of the newest journal line"
 
-// stateTools are the thirteen state tools.
+// stateTools are the fifteen state tools.
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "stored_ships", "stored_modules",
+	"powerplay_status", "current_system_politics",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -561,6 +562,10 @@ var timePropertyWords = map[string]map[string]string{
 	"unclaimed_vouchers": {},
 	"stored_ships":       {"list_as_of": "at a shipyard"},
 	"stored_modules":     {"list_as_of": "in outfitting"},
+	"powerplay_status": {
+		"pledge_as_of": "joins or leaves a Power", "rank_as_of": "when it changes", "merits_as_of": "gains merits",
+	},
+	"current_system_politics": {"politics_as_of": "at a jump, at a login and after a death"},
 }
 
 // eventTimes are the time properties that each give the time of one event,

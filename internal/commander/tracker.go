@@ -15,7 +15,8 @@ import (
 // that no question can skip one. Under the lock:
 //
 //  1. Read what is new: the source's Newer. The first call reads the newest
-//     file from its start. Then read the side files whose time a need
+//     file from its start. A question whose needs depend on the clock adds
+//     them, built from one reading of it. Then read the side files whose time a need
 //     depends on: ModulesInfo.json, for a question that reads it. A file
 //     present adds, for that call, the need of the ship at its time
 //     (powerFileNeeds). Each side file is read once in a call, and always
@@ -174,7 +175,41 @@ func (t *Tracker) Ranks(ctx context.Context) (RanksView, error) {
 			ranks := r.state.Ranks()
 			meta := r.meta
 			meta.Warnings = append(meta.Warnings, rankWarnings(ranks)...)
-			return RanksView{Meta: meta, Ranks: ranks}
+			return RanksView{Meta: meta, Ranks: ranks, Reputation: r.state.Reputation()}
+		},
+	})
+}
+
+// Pledge answers the player's Powerplay pledge: the Power, the rank and the
+// merits as the last lines of the pledge give them, the merits the next rank
+// takes, and the merits of the cycle that holds the Tracker's clock. It needs
+// a login, the pledge with its figures, which with no line of the pledge in
+// reach walks back to the look-back cap or the oldest file, and the journal
+// files since the cycle began, a need built for the call from the clock. The
+// clock is read for the need before the view's TakenAt, so across a
+// turn-over the walk reaches at least as far back as the view needs. It reads
+// no side file. The answer does not depend on what was asked before.
+func (t *Tracker) Pledge(ctx context.Context) (PledgeView, error) {
+	return ask(ctx, t, question[PledgeView]{
+		needs:     pledgeNeeds,
+		callNeeds: pledgeCallNeeds,
+		take: func(r reading) PledgeView {
+			return PledgeView{Meta: r.meta, Pledge: r.state.Pledge(r.meta.TakenAt)}
+		},
+	})
+}
+
+// Politics answers the politics of the system the player is in, as the game
+// wrote them in its last line that placed the player there, with what the
+// Powerplay pledge adds. It needs a login, a place and the pledged Power,
+// which with no line of the pledge in reach walks back to the look-back cap
+// or the oldest file, and reads no side file. The answer does not depend on
+// what was asked before.
+func (t *Tracker) Politics(ctx context.Context) (PoliticsView, error) {
+	return ask(ctx, t, question[PoliticsView]{
+		needs: politicsNeeds,
+		take: func(r reading) PoliticsView {
+			return PoliticsView{Meta: r.meta, Politics: r.state.Politics(r.meta.TakenAt)}
 		},
 	})
 }
@@ -312,6 +347,9 @@ type question[V any] struct {
 	modulePower bool // reads ModulesInfo.json, in step 1: a need depends on its time
 	route       bool // reads NavRoute.json
 	cargo       bool // reads Cargo.json
+	// callNeeds, when set, adds needs built for the call from the Tracker's
+	// clock, read once before the walk.
+	callNeeds func(now time.Time) []Need
 	// take copies the part asked for out of r. It runs under the lock, and
 	// what it returns must share nothing with the state.
 	take func(r reading) V
@@ -348,6 +386,9 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		counts.add(b)
 	}
 	needs := q.needs
+	if q.callNeeds != nil {
+		needs = append(slices.Clip(needs), q.callNeeds(t.now())...)
+	}
 	var power SideFile[ModulePower]
 	if q.modulePower {
 		if power, err = t.src.ModulePower(ctx); err != nil {

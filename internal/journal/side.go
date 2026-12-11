@@ -142,8 +142,10 @@ func decodeStatus(data []byte) (time.Time, commander.Status, bool) {
 }
 
 // decodeModulesInfo decodes ModulesInfo.json. It requires the file's
-// timestamp and its list of modules, and each module's slot, code and power;
-// a module's priority may be absent.
+// timestamp and its list of modules, and each module's slot and code. A
+// module's power and its priority may each be absent, as the game leaves the
+// power out for some modules: such a module has no figure, never 0. A power
+// that is not a number still makes the file one the decoder refuses.
 func decodeModulesInfo(data []byte) (time.Time, commander.ModulePower, bool) {
 	var raw struct {
 		stamped
@@ -159,13 +161,13 @@ func decodeModulesInfo(data []byte) (time.Time, commander.ModulePower, bool) {
 	}
 	modules := make([]commander.ModuleDraw, 0, len(raw.Modules.Value))
 	for _, m := range raw.Modules.Value {
-		if !required(m.Slot, m.Item, m.Power) {
+		if !required(m.Slot, m.Item) {
 			return time.Time{}, commander.ModulePower{}, false
 		}
 		modules = append(modules, commander.ModuleDraw{
 			Slot:     m.Slot.Value,
 			Item:     m.Item.Value,
-			Power:    m.Power.Value,
+			Power:    m.Power.opt(),
 			Priority: m.Priority.opt(),
 		})
 	}

@@ -136,19 +136,21 @@ type Status struct {
 }
 
 // ModulePower is ModulesInfo.json: one entry for each module the cockpit's
-// right-hand modules panel lists, with the power it draws. The game rewrites
-// the file when that panel is opened and a figure has changed. It does not
-// say which modules are switched on.
+// right-hand modules panel lists, with the power it draws when the file gives
+// a figure for it: it has been seen to give none for hull and module
+// reinforcement packages. The game rewrites the file when that panel is
+// opened and a figure has changed. It does not say which modules are
+// switched on.
 type ModulePower struct {
 	Modules []ModuleDraw // in the file's order
 }
 
 // ModuleDraw is one module of ModulesInfo.json.
 type ModuleDraw struct {
-	Slot     string   // the slot, as the file writes it
-	Item     string   // the module's code, as the file writes it; compare its normal form
-	Power    float64  // the power it draws, in megawatts
-	Priority Opt[int] // its power priority as the file gives it, counted from 0
+	Slot     string       // the slot, as the file writes it
+	Item     string       // the module's code, as the file writes it; compare its normal form
+	Power    Opt[float64] // the power it draws, in megawatts; not given when the file gives no figure, never read as 0
+	Priority Opt[int]     // its power priority as the file gives it, counted from 0
 }
 
 // RouteClearEvent is the event NavRoute.json names when the player cleared

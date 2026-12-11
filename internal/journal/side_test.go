@@ -320,8 +320,8 @@ func FuzzStatusFile(f *testing.F) {
 
 // TestModulesInfoFile checks what is kept of ModulesInfo.json: each
 // module's slot, code, power and priority, in the file's order, with the
-// file's own time; a module's priority may be absent, and a file that lacks
-// what is required is not ready.
+// file's own time; a module's power and priority may each be absent, and a
+// file that lacks what is required is not ready.
 func TestModulesInfoFile(t *testing.T) {
 	at := clock(2026, 12, 1, 18, 0)
 
@@ -338,9 +338,9 @@ func TestModulesInfoFile(t *testing.T) {
 			t.Fatalf("ModulePower: %v", err)
 		}
 		want := commander.ModulePower{Modules: []commander.ModuleDraw{
-			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88, Priority: commander.Some(0)},
-			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: 0.6, Priority: commander.Some(2)},
-			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: 0},
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: commander.Some(2.88), Priority: commander.Some(0)},
+			{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: commander.Some(0.6), Priority: commander.Some(2)},
+			{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1", Power: commander.Some(0.0)},
 		}}
 		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
 			t.Errorf("ModulePower = %+v, want present at %v with %+v", got, at, want)
@@ -357,14 +357,55 @@ func TestModulesInfoFile(t *testing.T) {
 		}
 	})
 
+	t.Run("a_module_with_no_power", func(t *testing.T) {
+		// The game leaves Power out for some modules, as it has been seen to
+		// for reinforcement packages, which then have no Priority either.
+		// Such a module has no figure, and the file is read; a null counts
+		// as absent.
+		f := journaltest.New(t)
+		f.WriteSide(journaltest.ModulesInfoFile, journaltest.ModulesInfo{At: at, Modules: []journaltest.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: 2.88},
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}},
+			{Slot: "Slot04_Size2", Item: "int_modulereinforcement_size2_class2", Omit: []string{"Power"}, Priority: 1},
+		}}.Content())
+		w := &waits{}
+		got, err := sideReader(f, w).ModulePower(t.Context())
+		if err != nil {
+			t.Fatalf("ModulePower: %v", err)
+		}
+		want := commander.ModulePower{Modules: []commander.ModuleDraw{
+			{Slot: "MainEngines", Item: "int_engine_size3_class5", Power: commander.Some(2.88), Priority: commander.Some(0)},
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2"},
+			{Slot: "Slot04_Size2", Item: "int_modulereinforcement_size2_class2", Priority: commander.Some(1)},
+		}}
+		if got.State != commander.SidePresent || got.At != at || !reflect.DeepEqual(got.Value, want) {
+			t.Errorf("ModulePower = %+v, want present at %v with %+v", got, at, want)
+		}
+		if len(w.asked) != 0 {
+			t.Errorf("a whole file was waited for: %v", w.asked)
+		}
+
+		_, null, ok := decodeModulesInfo([]byte(`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":null, "Priority":null } ] }`))
+		if wantNull := []commander.ModuleDraw{{Slot: "MainEngines", Item: "int_engine_size3_class5"}}; !ok || !reflect.DeepEqual(null.Modules, wantNull) {
+			t.Errorf("a module whose Power is null = %+v, %v; want read with no figure", null, ok)
+		}
+
+		// A file whose every module lacks a figure is still read.
+		_, none, ok := decodeModulesInfo([]byte(journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{
+			{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}},
+		}}.Content()))
+		if !ok || len(none.Modules) != 1 || none.Modules[0].Power.Given {
+			t.Errorf("a file with no figure at all = %+v, %v; want read, its module with no figure", none, ok)
+		}
+	})
+
 	t.Run("lacking_what_is_required_is_not_ready", func(t *testing.T) {
 		for name, content := range map[string]string{
-			"no timestamp":      journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content(),
-			"no list":           journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
-			"a module no slot":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Item: "int_engine_size3_class5", Power: 1, Omit: []string{"Slot"}}}}.Content(),
-			"a module no code":  journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Power: 1, Omit: []string{"Item"}}}}.Content(),
-			"a module no power": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Item: "int_engine_size3_class5", Omit: []string{"Power"}}}}.Content(),
-			"power as text":     `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
+			"no timestamp":     journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content(),
+			"no list":          journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
+			"a module no slot": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Item: "int_engine_size3_class5", Power: 1, Omit: []string{"Slot"}}}}.Content(),
+			"a module no code": journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Power: 1, Omit: []string{"Item"}}}}.Content(),
+			"power as text":    `{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"MainEngines", "Item":"int_engine_size3_class5", "Power":"2.88" } ] }`,
 		} {
 			f := journaltest.New(t)
 			f.WriteSide(journaltest.ModulesInfoFile, content)
@@ -507,8 +548,9 @@ func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
 }
 
 // FuzzModulesInfoFile checks that no content of ModulesInfo.json, however
-// malformed, makes its decoding panic, and that content that does not
-// decode gives nothing.
+// malformed, makes its decoding panic, that content that does not decode
+// gives nothing, and that a module's power or priority not given holds no
+// value: a module with no figure is never read as having one.
 func FuzzModulesInfoFile(f *testing.F) {
 	whole := journaltest.ModulesInfo{}.Content()
 	for _, seed := range []string{
@@ -518,6 +560,9 @@ func FuzzModulesInfoFile(f *testing.F) {
 		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{}}.Content(),
 		journaltest.ModulesInfo{Omit: []string{"Modules"}}.Content(),
 		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "MainEngines", Omit: []string{"Item", "Priority"}}}}.Content(),
+		journaltest.ModulesInfo{Modules: []journaltest.ModuleDraw{{Slot: "Slot03_Size4", Item: "int_hullreinforcement_size4_class2", Omit: []string{"Power", "Priority"}}}}.Content(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":null, "Priority":null } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":true } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ null ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":{ "Slot":"MainEngines" } }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"ModuleInfo", "Modules":[ { "Slot":"A", "Item":"b", "Power":1e400, "Priority":1.5 } ] }`,
@@ -533,6 +578,11 @@ func FuzzModulesInfoFile(f *testing.F) {
 		}
 		if ok && v.Modules == nil {
 			t.Fatalf("content that decoded gave no list")
+		}
+		for _, m := range v.Modules {
+			if (!m.Power.Given && m.Power.Value != 0) || (!m.Priority.Given && m.Priority.Value != 0) {
+				t.Fatalf("a value not given was kept: %+v", m)
+			}
 		}
 	})
 }

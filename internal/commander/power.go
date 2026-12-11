@@ -48,9 +48,10 @@ type Power struct {
 	// PowerPlantNotListed when a file that is not stale does not list the
 	// ship's power plant, so that it was last written in another vessel.
 	Draw Known
-	// DrawMW is the sum of the figures of ModulesInfo.json, which gives
-	// one for each module the right-hand modules panel lists and does not
-	// say which are switched on.
+	// DrawMW is the sum of the figures ModulesInfo.json gives. The file
+	// lists the modules of the right-hand modules panel, not all with a
+	// figure: a module with none adds nothing. It does not say which are
+	// switched on.
 	DrawMW float64
 	// DrawRetractedMW is the same sum without the weapon hardpoints.
 	DrawRetractedMW float64
@@ -108,11 +109,14 @@ func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	p.Draw, p.DrawAsOf = KnownYes, f.At
 	j.bySlot = map[string]ModuleDraw{}
 	for _, m := range f.Value.Modules {
-		p.DrawMW += m.Power
-		if gamedata.SlotKindOf(m.Slot) != gamedata.SlotHardpoint {
-			p.DrawRetractedMW += m.Power
-		}
 		j.bySlot[gamedata.Normalize(m.Slot)] = m
+		if !m.Power.Given {
+			continue // no figure: none is invented, and it is not read as 0
+		}
+		p.DrawMW += m.Power.Value
+		if gamedata.SlotKindOf(m.Slot) != gamedata.SlotHardpoint {
+			p.DrawRetractedMW += m.Power.Value
+		}
 	}
 	if stale {
 		p.DrawIsStale = true
@@ -229,13 +233,14 @@ const (
 )
 
 // withPower returns a loadout's power, and gives each module held the
-// figure the file lists for its slot when the file names the same module.
+// figure the file lists for its slot when the file names the same module
+// with a figure. A module the file lists with none takes none.
 func withPower(l *Loadout, j powerJudgement) Power {
 	p := j.power
 	p.Capacity, p.CapacityMW, p.CapacitySource = capacityOf(*l)
 	for i, f := range l.Modules {
-		if d, ok := j.bySlot[gamedata.Normalize(f.Slot)]; ok && gamedata.Normalize(d.Item) == f.Code {
-			l.Modules[i].PowerMW = Some(d.Power)
+		if d, ok := j.bySlot[gamedata.Normalize(f.Slot)]; ok && d.Power.Given && gamedata.Normalize(d.Item) == f.Code {
+			l.Modules[i].PowerMW = d.Power
 		}
 	}
 	return p

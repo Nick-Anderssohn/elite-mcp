@@ -11,10 +11,10 @@ import (
 // that add up exactly. The weapon draws 0.75.
 func powerFile(minutes int) SideFile[ModulePower] {
 	return SideFile[ModulePower]{State: SidePresent, At: at(minutes), Value: ModulePower{Modules: []ModuleDraw{
-		{Slot: "PowerPlant", Item: "int_powerplant_size5_class5", Power: 0},
-		{Slot: "FrameShiftDrive", Item: "Int_Hyperdrive_Size5_Class5", Power: 0.5},
-		{Slot: "Slot01_Size4", Item: "$int_shieldgenerator_size4_class5_name;", Power: 1.25, Priority: Some(1)},
-		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: 0.75},
+		{Slot: "PowerPlant", Item: "int_powerplant_size5_class5", Power: Some(0.0)},
+		{Slot: "FrameShiftDrive", Item: "Int_Hyperdrive_Size5_Class5", Power: Some(0.5)},
+		{Slot: "Slot01_Size4", Item: "$int_shieldgenerator_size4_class5_name;", Power: Some(1.25), Priority: Some(1)},
+		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_fixed_medium", Power: Some(0.75)},
 	}}}
 }
 
@@ -62,10 +62,10 @@ func srvThenShip(loggedIn, boarded int, id ShipID) []Event {
 func gamePowerFile(minutes int) SideFile[ModulePower] {
 	f := powerFile(minutes)
 	f.Value.Modules = append(slices.Clone(f.Value.Modules),
-		ModuleDraw{Slot: "CodexScanner", Item: "Int_CodexScanner", Power: 0},
-		ModuleDraw{Slot: "ColonisationSuite", Item: "Int_ColonisationSuite", Power: 0},
-		ModuleDraw{Slot: "DataLinkScanner", Item: "Int_DataLinkScanner", Power: 0},
-		ModuleDraw{Slot: "DiscoveryScanner", Item: "Int_StellarBodyDiscoveryScanner_Standard", Power: 0})
+		ModuleDraw{Slot: "CodexScanner", Item: "Int_CodexScanner", Power: Some(0.0)},
+		ModuleDraw{Slot: "ColonisationSuite", Item: "Int_ColonisationSuite", Power: Some(0.0)},
+		ModuleDraw{Slot: "DataLinkScanner", Item: "Int_DataLinkScanner", Power: Some(0.0)},
+		ModuleDraw{Slot: "DiscoveryScanner", Item: "Int_StellarBodyDiscoveryScanner_Standard", Power: Some(0.0)})
 	return f
 }
 
@@ -85,6 +85,53 @@ func TestPowerDraw(t *testing.T) {
 		}
 		if f := slotIn(t, v.Loadout, "PaintJob"); f.PowerMW.Given {
 			t.Errorf("a slot the file does not list draws %+v", f.PowerMW)
+		}
+		for slot, want := range map[string]float64{"PowerPlant": 0, "Slot01_Size4": 1.25, "MediumHardpoint1": 0.75} {
+			if f := slotIn(t, v.Loadout, slot); f.PowerMW != Some(want) {
+				t.Errorf("%s draws %+v, want the file's figure of %v", slot, f.PowerMW, want)
+			}
+		}
+	})
+	t.Run("a_module_with_no_figure", func(t *testing.T) {
+		// The file lists the shield generator with no figure, as the
+		// game's lists reinforcement packages: the file is used, the draw
+		// is the sum of the figures given, and that module has none.
+		f := powerFile(5)
+		f.Value.Modules = slices.Clone(f.Value.Modules)
+		f.Value.Modules[2].Power = Opt[float64]{}
+		v := withPowerFile(t, f, aboard()...)
+		p := v.Power
+		if p.Draw != KnownYes || p.DrawMW != 1.25 || p.DrawRetractedMW != 0.5 || !p.DrawAsOf.Equal(at(5)) || p.DrawIsStale {
+			t.Errorf("power %+v, want 1.25 drawn, 0.5 retracted, as of minute 5, fresh", p)
+		}
+		if len(v.Warnings) != 0 {
+			t.Errorf("warnings %+v, want none of a file used", v.Warnings)
+		}
+		if m := slotIn(t, v.Loadout, "Slot01_Size4"); m.PowerMW.Given {
+			t.Errorf("the module with no figure draws %+v", m.PowerMW)
+		}
+		if m := slotIn(t, v.Loadout, "FrameShiftDrive"); m.PowerMW != Some(0.5) {
+			t.Errorf("drive draws %+v, want 0.5 from the file", m.PowerMW)
+		}
+		if m := slotIn(t, v.Loadout, "MediumHardpoint1"); m.PowerMW != Some(0.75) {
+			t.Errorf("weapon draws %+v, want 0.75 from the file", m.PowerMW)
+		}
+
+		// A file whose every module lacks a figure is still used: the
+		// sums are 0, and no module takes a figure.
+		none := powerFile(5)
+		none.Value.Modules = slices.Clone(none.Value.Modules)
+		for i := range none.Value.Modules {
+			none.Value.Modules[i].Power = Opt[float64]{}
+		}
+		v = withPowerFile(t, none, aboard()...)
+		if p := v.Power; p.Draw != KnownYes || p.DrawMW != 0 || p.DrawRetractedMW != 0 || !p.DrawAsOf.Equal(at(5)) || p.DrawIsStale {
+			t.Errorf("power %+v of a file with no figure, want used, with sums of 0", p)
+		}
+		for _, m := range v.Loadout.Modules {
+			if m.PowerMW.Given {
+				t.Errorf("%s draws %+v from a file with no figure", m.Slot, m.PowerMW)
+			}
 		}
 	})
 	t.Run("stale_after_a_roll", func(t *testing.T) {
@@ -217,7 +264,7 @@ func TestPowerDraw(t *testing.T) {
 		// After a swap of two slots the file lists, neither module takes
 		// the figure of the other's slot.
 		f := powerFile(5)
-		f.Value.Modules = append(f.Value.Modules, ModuleDraw{Slot: "Slot02_Size4", Item: "int_cargorack_size4_class1", Power: 0})
+		f.Value.Modules = append(f.Value.Modules, ModuleDraw{Slot: "Slot02_Size4", Item: "int_cargorack_size4_class1", Power: Some(0.0)})
 		rack := plain("Slot02_Size4", "int_cargorack_size4_class1")
 		swap := ModulesSwapped{Stamp: st(10), FromSlot: "Slot01_Size4", ToSlot: "Slot02_Size4"}
 		v = withPowerFile(t, f, aboard(seen(2, 1, append(fitted(), rack)...), swap)...)
@@ -370,7 +417,7 @@ func TestPowerOfAnotherVessel(t *testing.T) {
 	t.Run("the_ships_own_file_is_used", func(t *testing.T) {
 		// The power plant's slot and code are compared in normal form.
 		written := changed(func(m *ModulePower) {
-			m.Modules[0] = ModuleDraw{Slot: "powerplant", Item: "$Int_PowerPlant_Size5_Class5_name;", Power: 0}
+			m.Modules[0] = ModuleDraw{Slot: "powerplant", Item: "$Int_PowerPlant_Size5_Class5_name;", Power: Some(0.0)}
 		})
 		for name, f := range map[string]SideFile[ModulePower]{"as_the_loadout": powerFile(5), "other_capitals": written} {
 			v := withPowerFile(t, f, aboard()...)

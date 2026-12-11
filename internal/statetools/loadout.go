@@ -37,14 +37,15 @@ var shipLoadoutDescription = "Reports what is fitted to the ship the player flie
 	"max_jump_range_ly is the game's own MAX figure: the range with no cargo and fuel for one jump only. No laden range is worked out. " +
 	"When modules_changed_at is present, a module changed after the game last wrote the loadout, " +
 	"so the jump range, masses and capacities are the game's figures from before that change. " +
-	"power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which gives one for each module the right-hand modules panel lists " +
+	"power.draw_mw is the sum of the figures in the game's ModulesInfo.json, which lists the modules of the right-hand modules panel, not all with a figure, " +
 	"and does not say which modules are switched on; power.draw_retracted_mw is the same sum without the weapon hardpoints. " +
 	"The power draw is the figure the game last wrote, which it does when the right-hand modules panel is opened and a figure has changed. " +
-	"draw_is_stale means a module changed, or the ship was switched, after that, so the figure may be out of date: " +
-	"the server reads the journals back to the time the file was written to tell whether a module or the ship changed since. " +
-	"draw_is_stale is also true when the journals it can read do not reach back that far, because a change cannot then be ruled out. " +
-	"When the file does not list this ship's power plant, it was last written in another vessel, such as the SRV, " +
-	"so the draw is left out and named in not_known. " +
+	"draw_is_stale means a module changed, or the player left the ship for another and came back, after that, so the figure may be out of date: " +
+	"the server reads the journals back to the time the file was written to tell. " +
+	"draw_is_stale is also true when the journals do not show the ship at that time, because a change cannot then be ruled out. " +
+	"When the journals show the file was written while the player's ship was another, " +
+	"or it is not stale and does not list this ship's power plant and so was last written in another vessel, such as the SRV, " +
+	"the draw is left out and named in not_known. " +
 	"Opening the panel aboard the ship makes the game write a new one if a figure changed. " +
 	"power.capacity_mw is the power plant's engineered figure when it has one, and otherwise the stock figure for its code; capacity_source says which. " +
 	"Every module is listed by default, without its modified values. " +
@@ -94,10 +95,10 @@ type shipLoadoutOutput struct {
 type powerOutput struct {
 	CapacityMW      *float64 `json:"capacity_mw,omitempty" jsonschema:"What the power plant gives, in megawatts."`
 	CapacitySource  string   `json:"capacity_source,omitempty" jsonschema:"Where capacity_mw comes from: engineering, the power plant's own engineered figure; or table, the stock figure for its code."`
-	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts: one for each module the right-hand modules panel lists. The file does not say which modules are switched on."`
+	DrawMW          *float64 `json:"draw_mw,omitempty" jsonschema:"The sum of the figures in the game's ModulesInfo.json, in megawatts. The file lists the modules of the right-hand modules panel and gives no figure for some of them, as it has been seen to give none for hull and module reinforcement packages: such a module adds nothing to the sum. The file does not say which modules are switched on."`
 	DrawRetractedMW *float64 `json:"draw_retracted_mw,omitempty" jsonschema:"draw_mw without the weapon hardpoints, in megawatts."`
 	DrawAsOf        string   `json:"draw_as_of,omitempty" jsonschema:"When the game wrote ModulesInfo.json, in UTC, RFC 3339. It writes it when the right-hand modules panel is opened and a figure has changed."`
-	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the ship was switched, after draw_as_of, so the draw may be out of date: the server reads the journals back to draw_as_of to tell. Also true when the journals it can read do not reach back to draw_as_of, because a change cannot then be ruled out. Opening the right-hand modules panel aboard the ship makes the game write it again if a figure changed."`
+	DrawIsStale     *bool    `json:"draw_is_stale,omitempty" jsonschema:"True when a module changed, or the player left the ship for another and came back, after draw_as_of, so the draw may be out of date: the server reads the journals back to draw_as_of to tell. Also true when the journals it can read do not show the player's ship at draw_as_of, because a change cannot then be ruled out, nor that the file was written while the player's ship was another. Opening the right-hand modules panel aboard the ship makes the game write it again if a figure changed."`
 }
 
 // moduleOutput is one module fitted.
@@ -111,7 +112,7 @@ type moduleOutput struct {
 	Code                   string           `json:"code" jsonschema:"The game's code of the module, in lower case."`
 	On                     *bool            `json:"on,omitempty" jsonschema:"Whether the module is switched on, as the game wrote it with the loadout."`
 	Priority               *int             `json:"priority,omitempty" jsonschema:"The module's power priority, as the journal gives it, counted from 0."`
-	PowerMW                *float64         `json:"power_mw,omitempty" jsonschema:"What the module draws, in megawatts, from the game's ModulesInfo.json when it lists this module in this slot."`
+	PowerMW                *float64         `json:"power_mw,omitempty" jsonschema:"What the module draws, in megawatts, from the game's ModulesInfo.json. Absent when the answer gives no power.draw_mw, when the file does not list this module in this slot, and when it lists it with no figure."`
 	Engineer               string           `json:"engineer,omitempty" jsonschema:"The engineer who last worked on the module. Absent when it has no engineering."`
 	Blueprint              string           `json:"blueprint,omitempty" jsonschema:"The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering."`
 	BlueprintName          string           `json:"blueprint_name,omitempty" jsonschema:"The blueprint's English name on this kind of module, such as Increased FSD Range, from the server's blueprints table. Absent when it has no engineering, and when the table does not know the blueprint; a warning then says so."`

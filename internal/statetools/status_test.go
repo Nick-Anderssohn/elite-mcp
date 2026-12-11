@@ -196,7 +196,7 @@ func TestCommanderStatusBuildsOutput(t *testing.T) {
 			t.Errorf("answer has a legal state that is not known: %v", got["legal_state"])
 		}
 		e := notKnownEntry(t, got, "legal_state")
-		if e["why"] != "The game writes it only while it runs, and it has not written it." {
+		if e["why"] != "The game writes it only while it runs, and it has not written it, or its Status.json could not be used; the warnings say why when there is a reason." {
 			t.Errorf("legal_state's why = %v", e["why"])
 		}
 		if e["how_to_get_it"] != "Start the game; it writes the legal state while it runs." {

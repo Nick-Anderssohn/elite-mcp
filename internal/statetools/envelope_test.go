@@ -245,7 +245,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"power_draw_stale": {
 			{commander.Warning{Kind: commander.WarnPowerDrawStale},
-				"A module changed, or the ship was switched, after the game last wrote its power figures, or the journals read cannot show that neither happened, so the power draw may be out of date. Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed."},
+				"The power draw may be out of date: a module changed, or the player left the ship for another and came back, after the game last wrote its power figures, or the journals read do not show the player's ship at that time, and then cannot show what changed since or which ship the figures are of. Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed."},
 		},
 		"module_not_in_table": {
 			{commander.Warning{Kind: commander.WarnModuleNotInTable, Count: 1},

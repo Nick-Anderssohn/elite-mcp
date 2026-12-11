@@ -1045,6 +1045,8 @@ A chat session of the owner's that used the owner's copy of the server reported 
 
 **The plan is approved (owner, 2026-12-11: "Yes, approve and run").** The approval covers the choices above. The run is `power-file`.
 
+**Built (2026-12-11).** Cycle 29 merged into `feat/searches` as PR #41 (`a639da5`), with no drift from the plan: all 19 validation steps passed in the first round, and the one review round left two nits, both in test code, which were fixed on the owner's word (`4c833c5`). Every text fixed above is in the code word for word, and the `ship_loadout` description is 3,982 characters. On the build PC the power check now uses the power file, which it did not before, and the new check of the four side files finds each present. The plan is `docs/plans/29-the-power-file.md`.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

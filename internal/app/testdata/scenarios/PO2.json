@@ -1,0 +1,64 @@
+{
+  "age_seconds": 1200,
+  "allegiance": "Alliance",
+  "as_of": "2026-12-08T20:10:00Z",
+  "conflicts": [],
+  "controlling_faction": "Alpha Centauri Inc",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "factions": [
+    {
+      "active_states": [],
+      "allegiance": "Alliance",
+      "controls_system": true,
+      "government": "Corporate",
+      "happiness": "Happy",
+      "influence": 0.6,
+      "name": "Alpha Centauri Inc",
+      "pending_states": [],
+      "recovering_states": [],
+      "reputation": 5,
+      "state": "None"
+    },
+    {
+      "active_states": [],
+      "allegiance": "Independent",
+      "controls_system": false,
+      "government": "Cooperative",
+      "happiness": "Happy",
+      "influence": 0.4,
+      "name": "Hutton Orbital Truckers",
+      "pending_states": [],
+      "recovering_states": [],
+      "reputation": 20,
+      "state": "None"
+    }
+  ],
+  "game_state": "open",
+  "government": "Corporate",
+  "login_in_progress": false,
+  "not_known": [],
+  "politics_as_of": "2026-12-08T20:10:00Z",
+  "powerplay": {
+    "conflict_progress": [
+      {
+        "power": "Another Made Up Power",
+        "progress": 0.5
+      },
+      {
+        "power": "Made Up Power",
+        "progress": 0.25
+      }
+    ],
+    "controlled_by_pledged_power": false,
+    "pledged_power": "Made Up Power",
+    "pledged_power_present": true,
+    "powers": [
+      "Another Made Up Power",
+      "Made Up Power"
+    ],
+    "state": "Unoccupied"
+  },
+  "security": "Medium Security",
+  "system": "Alpha Centauri",
+  "warnings": []
+}

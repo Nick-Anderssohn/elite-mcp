@@ -989,6 +989,28 @@ Why it is no longer needed:
 
 What is given up: early notice. Between a rename and the fix, a row no longer shows the renamed service or security level, and nothing says so: the adapter drops a service it does not know and leaves a security level it does not know empty. Only a search that asks for the value gets the text.
 
+## 2026-12-10 — Powerplay, the current system's politics and reputation: what is built
+
+The owner asked for a plan for the Powerplay requests P1, P2 and P5 of `docs/feature-requests.md`: "build out a plan for Powerplay group P1, P2 and P5". The research is `docs/research/powerplay-and-reputation.md`; its spot-check, with a read-only probe of the journal files of the build PC, is `docs/research/verification/powerplay-and-reputation.md`. The plan is `plans/28-powerplay-and-politics.md`.
+
+**The server now reads the Power, the rank and the merits of the Powerplay lines.** The request decides it: P1 cannot be built otherwise. It takes back a rule of cycle 23, that no key of a Powerplay line is read and that no event can hold the Power. What stays: which Power the owner is pledged to, their rank and their merits are never written into the repository, a plan, a fixture or a commit, and a fixture names a Power that does not exist in the game.
+
+Five decisions were put to the owner, one at a time, each with a recommendation. The owner took the recommendation each time.
+
+1. **Two new tools, and reputation in `commander_ranks`.** `powerplay_status` gives the pledge: the Power, the rank, the merits. `current_system_politics` gives the system the player is in: its Powerplay state, the Powers there, each faction and the player's standing with it. The reputation with the superpowers is four rows in `commander_ranks`, beside the navy ranks. Put beside two others: one tool for everything, and the system's part inside `commander_status`.
+2. **The server instructions may be up to 3,600 characters** ("Raise to 3,600"). They were at 2,997 of the project's own 3,000, a figure of cycle 12, and two new tools need about 250. Claude Code cuts instructions at 4,096 characters (`docs/research/stack-and-prior-art.md`). The limit of a tool's own description does not change. Put beside two others: keep 3,000 and shorten the other tools' words, and 4,000.
+3. **`powerplay_status` shows the merits earned in the current weekly cycle, and when the cycle ends.** The journal has no field for either. The cycle is taken to turn over every Thursday at 07:00 UTC, the start of Frontier's weekly maintenance, and the merits are the sum of the journal's merit lines since then. It is an estimate, and the tool says so: Frontier pays some merits during the maintenance, and no source says that a line is written for them. Put beside two others: the end of the cycle alone, and neither.
+4. **`powerplay_status` shows the merits the next rank takes.** Frontier has published no table. The rule is the one community sources and several trackers agree on: 2,000, 5,000, 9,000 and 15,000 merits for ranks 2 to 5, then 8,000 more for each rank. It is written in the server's own code, the tool says whose rule it is, and a check on the journals fails when the game gives a rank the rule says is not earned yet. What a rank unlocks is not shown: no source the project may copy from has that table.
+5. **Reputation with a superpower is shown as the number and as a word; reputation with a faction as the number alone.** The six words and their thresholds are in Frontier's journal manual, for the superpowers. No source says that they hold for a faction. Put beside two others: words for both, and numbers only.
+
+Points the plan holds on Claude's recommendation, which the owner approves with the plan:
+
+- **A login says nothing of the pledge.** The first draft of the plan took a login with no `Powerplay` line to mean that the commander is not pledged, since 5 of 5 logins since the pledge on the build PC had the line. A second probe the same day, after more play, found a login of a pledged commander with no such line. So the server holds a pledge until a `PowerplayLeave` line ends it. `pledged` is false only then, or when no journal file within the look-back holds a line of the commander that says anything of a pledge, and the answer then says how far back the server read. For such a commander, the first call so reads every journal file inside the look-back, as the stored tools do.
+- **The game's words are passed on unchanged:** a Power, a faction, a state, a government. The server holds no list of them and explains none. A faction's happiness is the game's own text, since the one table read disagrees with the game.
+- **A system's control figures are passed on as the game wrote them,** with what community tools take them to mean, said to be their reading. Frontier documents none of them.
+- **Not shown, and said so:** the weekly assignments, which the journal does not hold; what a rank unlocks; and what the game does to a pledged player in another Power's system.
+- **A rule about the game written in the server's code is not copied material.** The cycle's turn-over, the merits of a rank and the reputation bands are facts that Frontier's notes and manual state, or that several community sources agree on. No file, table or wording is copied, which is what the rule of cycle 13 on copied material asks.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

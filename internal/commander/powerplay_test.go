@@ -255,3 +255,65 @@ func TestRankRewardRule(t *testing.T) {
 	})
 }
 
+// TestLeavingAPowerIsNoPowerplayLineForMaterials checks that the materials
+// rule of a gain the game does not log is mapped onto the Powerplay events
+// unchanged: a PledgeListed, a PledgeJoined and a MeritsGained each do what a
+// Powerplay line did, and a PowerplayRankChanged what a rank line did,
+// whatever they hold, while a PledgeLeft, a PledgeDefected and a
+// ReputationListed do nothing to the materials.
+func TestLeavingAPowerIsNoPowerplayLineForMaterials(t *testing.T) {
+	facts := func(t *testing.T, s *State, wantPowerplay, wantRank bool) {
+		t.Helper()
+		if p, r := powerplayFacts(t, s); p != wantPowerplay || r != wantRank {
+			t.Errorf("a Powerplay line since the list %v, the rank changed since %v; want %v and %v", p, r, wantPowerplay, wantRank)
+		}
+	}
+	power := Some("Made Up Power")
+
+	for name, e := range map[string]Event{
+		"left":            PledgeLeft{Stamp: st(2), Power: power},
+		"left_no_power":   PledgeLeft{Stamp: st(2)},
+		"defected":        PledgeDefected{Stamp: st(2), FromPower: power, ToPower: Some("Another Made Up Power")},
+		"reputation_list": ReputationListed{Stamp: st(2), Empire: Some(12.5)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := withMaterials(listed(1, amt("iron", 5)), e)
+			facts(t, s, false, false)
+			src := source(file(0, append(session(0, pilot, pilotFID, "Sol", 1000), listed(2, amt("iron", 5)), e)...))
+			v := askMaterials(t, track(src))
+			if n := rankRewardWarnings(t, v.Warnings); n != 0 || v.Materials.RankChangedSinceList {
+				t.Errorf("%d warnings of a rank reward, rank changed %v, after a %T; want none", n, v.Materials.RankChangedSinceList, e)
+			}
+			// Nor does it clear what a Powerplay line set.
+			facts(t, withMaterials(listed(1, amt("iron", 5)), rankChanged(2), e), true, true)
+			// And the counts stay as they were.
+			before := withMaterials(listed(1, amt("iron", 5)), changed(2, amt("iron", 3)))
+			after := withMaterials(listed(1, amt("iron", 5)), changed(2, amt("iron", 3)), e)
+			if !reflect.DeepEqual(after.Materials(), before.Materials()) {
+				t.Errorf("the materials after a %T\n got %+v\nwant %+v", e, after.Materials(), before.Materials())
+			}
+		})
+	}
+
+	t.Run("each_line_of_a_pledge", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			e        Event
+			wantRank bool
+		}{
+			"pledge_listed":      {PledgeListed{Stamp: st(2), Power: power, Rank: Some(3), Merits: Some[int64](1234), SecondsPledged: Some[int64](86400)}, false},
+			"pledge_listed_bare": {PledgeListed{Stamp: st(2)}, false},
+			"pledge_joined":      {PledgeJoined{Stamp: st(2), Power: power}, false},
+			"merits_gained":      {MeritsGained{Stamp: st(2), Power: power, Gained: Some[int64](50), Total: Some[int64](1284)}, false},
+			"rank_changed":       {PowerplayRankChanged{Stamp: st(2), Power: power, Rank: Some(4)}, true},
+			"rank_changed_bare":  {PowerplayRankChanged{Stamp: st(2)}, true},
+		} {
+			t.Run(name, func(t *testing.T) {
+				facts(t, withMaterials(listed(1, amt("iron", 5)), tc.e), true, tc.wantRank)
+				// A line with no list held still changes nothing.
+				if m := withMaterials(tc.e).current.materials; m.powerplaySince || m.rankChangedSince {
+					t.Errorf("a %T with no list held set a fact: %+v", tc.e, m)
+				}
+			})
+		}
+	})
+}

@@ -1011,6 +1011,40 @@ Points the plan holds on Claude's recommendation, which the owner approves with 
 - **Not shown, and said so:** the weekly assignments, which the journal does not hold; what a rank unlocks; and what the game does to a pledged player in another Power's system.
 - **A rule about the game written in the server's code is not copied material.** The cycle's turn-over, the merits of a rank and the reputation bands are facts that Frontier's notes and manual state, or that several community sources agree on. No file, table or wording is copied, which is what the rule of cycle 13 on copied material asks.
 
+## 2026-12-11 — The power file: no figure, a file the server cannot use, and another ship's file
+
+A chat session of the owner's that used the owner's copy of the server reported that every `ship_loadout` answer said the game's power file "was being rewritten", while the file was hours old and whole. The report and what was checked are in `docs/feature-requests.md`, "Fourth round". What follows was decided the same day, for cycle 29. Its plan is `plans/29-the-power-file.md`.
+
+**What was found** (read-only; counts, key names and yes-or-no answers only):
+
+- **The game leaves the `Power` key out for some modules of `ModulesInfo.json`.** Read three times as the game rewrote it, the file held 31 modules, and 3, 1 and 1 of them had no `Power`: each a hull reinforcement package or a module reinforcement package, none with a `Priority`. The reader required the key on every module, so one such module made it refuse the whole file.
+- **The reader had one word for two things.** A file caught while the game writes it and a file that is whole and that the reader cannot use were both "not ready": read ten times, with nine waits of 50 ms, and then answered as "being rewritten by the game". That was false for a whole file, and each call took about 470 ms.
+- **The live checks did not catch it.** `TestLivePower` passes with no usable power file. It printed `used=0` in the runs of cycles 27 and 28, and Claude read only that it passed.
+- **A power file from before a change of ship was shown as this ship's.** By the tuning cycle's rule such a file is stale and still used. Over the 37 journal files of the build PC there are 16 stretches aboard one ship; at the start of 12 the file on disk had been written aboard another ship, and through 3 of them the game never wrote it again.
+- **The journal says when the game writes the file:** a `ModuleInfo` line, with a time and nothing else, at each write. The reader does not decode it.
+- **`judgeRoute` answers "no route plotted" for any state of its file it does not name,** so a new state must be named there.
+
+**The owner's decisions** ("Yes, write the plan", to the four points, and the approval of the plan):
+
+- **A module the file lists with no figure has no figure.** The file is used, the draw is the sum of the figures it gives, and the module has no `power_mw`. The report proposed reading it as 0 MW; the sum is the same, and no figure is invented. No text says that such a module draws no power, since the server does not know why the game leaves the figure out.
+- **A side file that is whole and that the server cannot use has its own state and its own words, and is not read again,** for all four side files, through the one routine. Whole means well-formed JSON. A file that is empty, cannot be read or is not whole is read again as before.
+- **A power file the journals show was written while the player's ship was another than the one flown now gives no draw,** and the answer says so and how to get this ship's. The ship stays the player's ship while they are in its SRV, so a file written there before the player left that ship for another is such a file too. This takes back one part of the tuning cycle's decision of 2026-12-06, by which a file from before a change of ship was stale and still used. What stands of it: a file of the ship flown now is stale after a module line, and after the player left the ship and came back; a file from a time at which the journals do not show the player's ship is stale and used; and a file that is not stale is used only when it lists the ship's power plant.
+- **The live checks fail on a whole file the reader refuses.** A new check reads all four side files, and the power check fails on such a file too.
+
+**Chosen by Claude in the plan, and confirmed by the owner with its approval:**
+
+- `commander` keeps the history of the ship flown, and the two times it kept before, when the first ship was seen and since when the ship flown is flown, are read from it.
+- The `ModuleInfo` journal line is not decoded: the history says which ship a file was written aboard, and none of the 88 writes was in the second of a change of ship.
+- No property is added to `ship_loadout`. The schema texts say what an absent `power_mw` means.
+- The sentence for a legal state that is not known also says that `Status.json` may not have been usable. It said only that the game had not written the legal state, which was not true of a file the server could not read. The stored answers of three scenarios change by that sentence.
+- A power file from a time at which the journals do not show the player's ship is still used, flagged as possibly out of date, and its words now say that the journals cannot show which ship its figures are of. That is a file older than every journal the server can read, or one written after a login on foot or in the SRV and before the first line that names the ship. Not using it was weighed and set aside: when such a file is this ship's and no figure has changed, opening the panel writes no new file, and the answer could then never give a draw.
+- A sentence of the `ship_loadout` description said that a file which does not list the ship's power plant is left out. That was wrong for a stale file, which is used whatever power plant it lists, and is corrected. So was its sentence that the draw is stale when the journals "do not reach back that far": after a login on foot or in the SRV the journals reach back and still show no ship, and the sentence now says that they do not show the ship. The description is 3,982 characters after the change, of the 3,999 its limit allows, so what a figure means beyond that is said in its schema text.
+- The hint on how to get the draw does not change: the game did write the file when the modules panel was first opened aboard the new ship, as the report's addendum says.
+
+**The review.** One Opus agent at xhigh read the plan against the code, with no trial build. It had two blockers, both sentences the plan fixed word for word that were false in one case: the description's sentence on the power plant, for a stale file, and the words for another ship's file, for a file written in the SRV of the ship left. It had ten smaller points. Each was checked against the code and applied, and the same reviewer read the fixes. That second look found one more sentence false in one case, which Claude's own rewording of the stale warning had made so, and four smaller points; all were applied. The last word fixes were not read a third time.
+
+**The plan is approved (owner, 2026-12-11: "Yes, approve and run").** The approval covers the choices above. The run is `power-file`.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch").

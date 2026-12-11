@@ -190,7 +190,7 @@ The owner logged in again the same day. Read-only probes of the journal folder, 
 
 ## Fourth round: a bug report from live use (2026-12-11)
 
-**Status:** recorded on 2026-12-11, with the addendum the same session sent later that day. Every item is checked; nothing is decided or planned yet.
+**Status:** recorded on 2026-12-11, with the addendum the same session sent later that day. Every item is checked. F1 and what stands of F2 were planned and approved the same day as cycle 29 (`docs/decisions.md`, "The power file: no figure, a file the server cannot use, and another ship's file"). F3 to F8 need nothing; the sentence of F5 is not decided.
 
 **Source:** another chat session of the owner's, which used the owner's copy of the server, built from `main` at `fa76413`, after two days of play in the game's build 4.5.0.0. It reported five things, and in an addendum took one back and added three. They are restated here in general terms; nothing from that play session is recorded.
 

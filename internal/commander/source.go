@@ -99,9 +99,16 @@ const (
 	SideAbsent SideState = iota
 	// SidePresent is a side file that was read whole and parsed.
 	SidePresent
-	// SideNotReady is a side file that stayed empty or unparsable through
-	// every try: the game was writing it. It is not an error.
+	// SideNotReady is a side file that stayed empty, unreadable or not one
+	// whole JSON value through every try: the game was writing it. It is not
+	// an error.
 	SideNotReady
+	// SideUnusable is a side file that was read whole, one well-formed JSON
+	// value, and that its decoder refused: it lacks something the server
+	// requires, or holds a value of a kind the server does not expect. It is
+	// not read again in the same call, since a further try could only read
+	// the same content. It is not an error.
+	SideUnusable
 )
 
 // String returns the state's name, for logs and test failures.
@@ -113,6 +120,8 @@ func (s SideState) String() string {
 		return "present"
 	case SideNotReady:
 		return "not ready"
+	case SideUnusable:
+		return "unusable"
 	}
 	return "unknown side file state"
 }

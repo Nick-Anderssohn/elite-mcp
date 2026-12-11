@@ -44,7 +44,8 @@ type Power struct {
 	CapacityMW     float64
 	CapacitySource CapacitySource
 	// Draw says whether the draw figures are known: NotWrittenYet when
-	// ModulesInfo.json is absent, not ready, or another commander's, and
+	// ModulesInfo.json is absent, not ready, unusable, or another
+	// commander's, and
 	// PowerPlantNotListed when a file that is not stale does not list the
 	// ship's power plant, so that it was last written in another vessel.
 	Draw Known
@@ -75,8 +76,9 @@ type powerJudgement struct {
 	warnings []Warning
 }
 
-// judgePower judges ModulesInfo.json against the state. A file not ready is
-// a warning; a file of another commander is discarded, with a warning. A
+// judgePower judges ModulesInfo.json against the state. A file not ready or
+// unusable is a warning (sideFileWarnings); a file of another commander is
+// discarded, with a warning. A
 // file used gives the draw, and is stale when the ship's modules or the ship
 // changed after it was written, or when the journals held do not reach back
 // to its time. A file that is not stale is used only when it lists the
@@ -86,11 +88,11 @@ type powerJudgement struct {
 func (s *State) judgePower(f SideFile[ModulePower]) powerJudgement {
 	j := powerJudgement{power: Power{Draw: NotWrittenYet}}
 	switch f.State {
-	case SideNotReady:
-		j.warnings = append(j.warnings, Warning{Kind: WarnSideFileNotReady, File: ModulePowerSideFile})
+	case SideAbsent:
 		return j
 	case SidePresent:
 	default:
+		j.warnings = sideFileWarnings(f.State, ModulePowerSideFile)
 		return j
 	}
 	if s.current == nil {

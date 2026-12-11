@@ -182,6 +182,7 @@ var warningKinds = []namedKind{
 	{"legal_state_not_listed", commander.WarnLegalStateNotListed},
 	{"rank_reward_not_counted", commander.WarnRankRewardNotCounted},
 	{"game_newer_than_checked", commander.WarnGameNewerThanChecked},
+	{"side_file_unusable", commander.WarnSideFileUnusable},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -217,6 +218,16 @@ func TestWarningWording(t *testing.T) {
 		"side_file_not_ready": {
 			{commander.Warning{Kind: commander.WarnSideFileNotReady, File: commander.StatusSideFile},
 				"The game's Status.json file was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."},
+		},
+		"side_file_unusable": {
+			{commander.Warning{Kind: commander.WarnSideFileUnusable, File: commander.StatusSideFile},
+				"The game's Status.json file is complete, and this version of the server cannot read it: it lacks something the server requires, or holds a value of a kind the server does not expect. What the file supplies is from the journal, or not known. Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."},
+			{commander.Warning{Kind: commander.WarnSideFileUnusable, File: commander.ModulePowerSideFile},
+				"The game's ModulesInfo.json file is complete, and this version of the server cannot read it: it lacks something the server requires, or holds a value of a kind the server does not expect. What the file supplies is from the journal, or not known. Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."},
+			{commander.Warning{Kind: commander.WarnSideFileUnusable, File: commander.RouteSideFile},
+				"The game's NavRoute.json file is complete, and this version of the server cannot read it: it lacks something the server requires, or holds a value of a kind the server does not expect. What the file supplies is from the journal, or not known. Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."},
+			{commander.Warning{Kind: commander.WarnSideFileUnusable, File: commander.CargoSideFile},
+				"The game's Cargo.json file is complete, and this version of the server cannot read it: it lacks something the server requires, or holds a value of a kind the server does not expect. What the file supplies is from the journal, or not known. Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."},
 		},
 		"side_file_of_another_commander": {
 			{commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.StatusSideFile},

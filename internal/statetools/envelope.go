@@ -135,6 +135,13 @@ func warningWhy(w commander.Warning) string {
 		return "A login is still arriving: the game writes a login's lines over up to a minute, so parts of this answer may be from before it. Ask again in a minute."
 	case commander.WarnSideFileNotReady:
 		return sideFileName(w.File) + " was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."
+	case commander.WarnSideFileUnusable:
+		// In no row of warningParts: nothing the player does in the game is
+		// known to change it.
+		return sideFileName(w.File) + " is complete, and this version of the server cannot read it: " +
+			"it lacks something the server requires, or holds a value of a kind the server does not expect. " +
+			"What the file supplies is from the journal, or not known. " +
+			"Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
 	case commander.WarnFiguresOlderThanModules:

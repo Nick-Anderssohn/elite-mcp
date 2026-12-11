@@ -93,6 +93,7 @@ func TestSideState(t *testing.T) {
 		commander.SideAbsent:    "absent",
 		commander.SidePresent:   "present",
 		commander.SideNotReady:  "not ready",
+		commander.SideUnusable:  "unusable",
 		commander.SideState(99): "unknown side file state",
 	} {
 		if got := state.String(); got != want {

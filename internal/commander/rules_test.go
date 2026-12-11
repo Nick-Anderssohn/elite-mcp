@@ -818,6 +818,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnLegalStateNotListed.String(), "legal state not listed"},
 		{WarnRankRewardNotCounted.String(), "rank reward not counted"},
 		{WarnGameNewerThanChecked.String(), "game newer than checked"},
+		{WarnSideFileUnusable.String(), "side file unusable"},
 		{WarningKind(0).String(), "unknown warning kind"},
 	} {
 		if c.got != c.want {

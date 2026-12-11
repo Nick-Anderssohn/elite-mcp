@@ -137,7 +137,7 @@ func largestWarnings() []commander.Warning {
 var sideFileKinds = []commander.WarningKind{
 	commander.WarnSideFileNotReady, commander.WarnSideFileOfAnotherCommander, commander.WarnFiguresOlderThanModules,
 	commander.WarnPowerDrawStale, commander.WarnRoutePlottedElsewhere, commander.WarnCargoFileOfTheSRV,
-	commander.WarnLegalStateNotListed,
+	commander.WarnLegalStateNotListed, commander.WarnSideFileUnusable,
 }
 
 // largestPlanWarnings is every warning kind an engineering_plan answer can

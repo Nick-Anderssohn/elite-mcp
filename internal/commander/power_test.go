@@ -519,6 +519,7 @@ func TestPowerWalk(t *testing.T) {
 		for name, f := range map[string]SideFile[ModulePower]{
 			"absent":    {},
 			"not_ready": {State: SideNotReady},
+			"unusable":  {State: SideUnusable},
 		} {
 			v, src := withPowerFiles(t, f, file(0, aboard()...), file(1, aboardFrom(1440)...))
 			if src.olderCalls != 0 || v.Counts.FilesWalked != 1 || v.Power.Draw != NotWrittenYet {

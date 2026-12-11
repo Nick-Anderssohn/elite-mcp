@@ -800,12 +800,10 @@ type statusJudgement struct {
 //     WarnLegalStateNotListed. Otherwise it is not written yet: only the
 //     running game writes it.
 //   - A file stamped while another commander was playing is discarded, with
-//     a warning. A file not ready is a warning.
+//     a warning. A file not ready or unusable is a warning (sideFileWarnings).
 func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 	j := statusJudgement{credits: s.Credits(), legal: LegalState{Known: NotWrittenYet}}
 	switch f.State {
-	case SideNotReady:
-		j.warnings = append(j.warnings, Warning{Kind: WarnSideFileNotReady, File: StatusSideFile})
 	case SidePresent:
 		if s.current == nil {
 			break // no commander to serve it to
@@ -827,8 +825,25 @@ func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 				j.warnings = append(j.warnings, Warning{Kind: WarnLegalStateNotListed})
 			}
 		}
+	default:
+		j.warnings = append(j.warnings, sideFileWarnings(f.State, StatusSideFile)...)
 	}
 	return j
+}
+
+// sideFileWarnings returns the warnings a side file's state gives, the one
+// place that decides it for the four judges: a file not ready gives
+// WarnSideFileNotReady and a file unusable WarnSideFileUnusable, each naming
+// the file; a file absent or present gives none. A judge judges what a file
+// not ready or unusable supplies alike, as nothing read from it.
+func sideFileWarnings(state SideState, file SideFileKind) []Warning {
+	switch state {
+	case SideNotReady:
+		return []Warning{{Kind: WarnSideFileNotReady, File: file}}
+	case SideUnusable:
+		return []Warning{{Kind: WarnSideFileUnusable, File: file}}
+	}
+	return nil
 }
 
 // ownerAt returns the commander who was playing at a time: the commander of

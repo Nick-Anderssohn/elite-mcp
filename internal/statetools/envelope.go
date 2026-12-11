@@ -19,7 +19,7 @@ import (
 const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
 
 // envelopeSentences is what every state tool's description says of the
-// envelope. It is written once, here: each of the thirteen descriptions ends
+// envelope. It is written once, here: each of the fifteen descriptions ends
 // with it, before its example call.
 const envelopeSentences = "In every answer, as_of is the time of the newest journal line the server has read, " +
 	"and age_seconds how long ago that was. " +

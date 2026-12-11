@@ -82,6 +82,7 @@ type Located struct {
 	InSRV       Opt[bool]
 	Taxi        Opt[bool]
 	Multicrew   Opt[bool]
+	Politics    Politics // the system's politics, read apart from the place
 }
 
 // Jumped is an FSDJump line: the player's ship arrived in a system.
@@ -93,6 +94,7 @@ type Jumped struct {
 	BodyType  Opt[string]
 	Taxi      Opt[bool]
 	Multicrew Opt[bool]
+	Politics  Politics // the system's politics, read apart from the place
 }
 
 // CarrierJumped is a CarrierJump line: the fleet carrier the player is on
@@ -107,6 +109,7 @@ type CarrierJumped struct {
 	StationName Opt[string]
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
+	Politics    Politics // the system's politics, read apart from the place
 }
 
 // Docked is a Docked line: the player docked at a station.
@@ -222,15 +225,197 @@ type Resurrected struct{ Stamp }
 // GameClosed is a Shutdown line: the game closed. Only its time is kept.
 type GameClosed struct{ Stamp }
 
-// PowerplaySeen is a Powerplay, PowerplayJoin or PowerplayMerits line: a line
-// the game writes only for a commander pledged to a Power. Only its time is
-// kept: the Power, the rank and the merits are never read.
-type PowerplaySeen struct{ Stamp }
+// The Powerplay lines. Each requires its time alone: a key the line lacks,
+// or whose value is not of its type, is not given, and never drops the line.
+// A Power is named as the line writes it.
+
+// PledgeListed is a Powerplay line: the game writes it for a commander
+// pledged to a Power, at many logins and at other times, with the Power, the
+// Powerplay rank, the merits and how long the commander has been pledged.
+type PledgeListed struct {
+	Stamp
+	Power          Opt[string] // Power
+	Rank           Opt[int]    // Rank
+	Merits         Opt[int64]  // Merits: the total merits
+	SecondsPledged Opt[int64]  // TimePledged: seconds
+}
+
+// PledgeJoined is a PowerplayJoin line: the player pledged to a Power.
+type PledgeJoined struct {
+	Stamp
+	Power Opt[string] // Power
+}
+
+// PledgeLeft is a PowerplayLeave line: the player left their Power.
+type PledgeLeft struct {
+	Stamp
+	Power Opt[string] // Power
+}
+
+// PledgeDefected is a PowerplayDefect line: the player left one Power for
+// another.
+type PledgeDefected struct {
+	Stamp
+	FromPower Opt[string] // FromPower: the Power left
+	ToPower   Opt[string] // ToPower: the Power joined
+}
+
+// MeritsGained is a PowerplayMerits line: a pledged player earned merits.
+type MeritsGained struct {
+	Stamp
+	Power  Opt[string] // Power
+	Gained Opt[int64]  // MeritsGained
+	Total  Opt[int64]  // TotalMerits: the total after the gain
+}
 
 // PowerplayRankChanged is a PowerplayRank line: the player's Powerplay rank
-// changed, so a rank reward may have been claimed since. Only its time is
-// kept: the Power and the rank are never read.
-type PowerplayRankChanged struct{ Stamp }
+// changed, so a rank reward may have been claimed since.
+type PowerplayRankChanged struct {
+	Stamp
+	Power Opt[string] // Power
+	Rank  Opt[int]    // Rank: the new rank
+}
+
+// ReputationListed is a Reputation line, written at every login: the
+// player's reputation with each superpower, a number the game writes from
+// -100 to 100. It requires its time alone, as the Powerplay lines do.
+type ReputationListed struct {
+	Stamp
+	Empire      Opt[float64] // Empire
+	Federation  Opt[float64] // Federation
+	Alliance    Opt[float64] // Alliance
+	Independent Opt[float64] // Independent
+}
+
+// The bounds of the lists of a system's politics. A place line whose list is
+// longer than its bound has that part unreadable. No line the game has been
+// seen to write comes near them.
+const (
+	// MaxFactions is the most factions of a system.
+	MaxFactions = 12
+	// MaxFactionStates is the most states in each of a faction's three
+	// lists: active, pending and recovering.
+	MaxFactionStates = 8
+	// MaxPowers is the most Powers of a system, and the most entries of its
+	// conflict progress.
+	MaxPowers = 16
+	// MaxConflicts is the most conflicts of a system.
+	MaxConflicts = 8
+)
+
+// Part says what a place line gave of one part of a system's politics: the
+// Powerplay part, the factions or the conflicts.
+type Part int
+
+const (
+	// PartAbsent is a part the line lacks the key of: PowerplayState,
+	// Factions or Conflicts. It is the zero value, so a place event built
+	// with no politics is the event of a line with none of their keys.
+	PartAbsent Part = iota
+	// PartGiven is a part the line holds, and that was read.
+	PartGiven
+	// PartUnreadable is a part the line holds in a form that could not be
+	// read: a key of the part of the wrong type, a faction or a side of a
+	// conflict with no name, or a list longer than its bound. It holds
+	// nothing.
+	PartUnreadable
+)
+
+// String returns the part's state in words, for a test's message.
+func (p Part) String() string {
+	switch p {
+	case PartAbsent:
+		return "absent"
+	case PartGiven:
+		return "given"
+	case PartUnreadable:
+		return "unreadable"
+	}
+	return "unknown part state"
+}
+
+// Politics is what a place line (Location, FSDJump or CarrierJump) says of
+// the politics of the system it names, read apart from the place: no
+// problem of the politics changes the place or drops the line. Its zero
+// value is the politics of a line with none of their keys.
+//
+// A text that is empty or only spaces is not given. A name, of a faction, of
+// a side of a conflict or of a Power, is kept as the line writes it. Every
+// number is the one the line holds, of any size and sign.
+type Politics struct {
+	Allegiance         Opt[string] // SystemAllegiance
+	Government         Opt[string] // SystemGovernment_Localised, or SystemGovernment when the line has no such text
+	Security           Opt[string] // SystemSecurity_Localised, or SystemSecurity when the line has no such text
+	ControllingFaction Opt[string] // SystemFaction.Name
+
+	// PowerplayPart says whether the line gave the Powerplay part; Powerplay
+	// holds it only when it did.
+	PowerplayPart Part
+	Powerplay     SystemPowerplay
+
+	// FactionsPart says whether the line gave the factions; Factions holds
+	// them, in the line's order, only when it did.
+	FactionsPart Part
+	Factions     []Faction
+
+	// ConflictsPart says whether the line gave the conflicts; Conflicts holds
+	// them, in the line's order, only when it did.
+	ConflictsPart Part
+	Conflicts     []Conflict
+}
+
+// SystemPowerplay is the Powerplay part of a place line.
+type SystemPowerplay struct {
+	State            Opt[string]     // PowerplayState, the game's word
+	ControllingPower Opt[string]     // ControllingPower
+	Powers           []string        // Powers, in the line's order; none when the line gives none
+	ControlProgress  Opt[float64]    // PowerplayStateControlProgress
+	Reinforcement    Opt[int64]      // PowerplayStateReinforcement
+	Undermining      Opt[int64]      // PowerplayStateUndermining
+	ConflictProgress []PowerProgress // PowerplayConflictProgress, in the line's order
+}
+
+// PowerProgress is one entry of a system's conflict progress: a Power and
+// its progress toward taking the system.
+type PowerProgress struct {
+	Power    string       // Power; an entry without one makes the part unreadable
+	Progress Opt[float64] // ConflictProgress
+}
+
+// Faction is one entry of a place line's Factions. Its SquadronFaction,
+// HomeSystem and HappiestSystem are never read.
+type Faction struct {
+	Name       string       // Name; a faction without one makes the part unreadable
+	State      Opt[string]  // FactionState
+	Government Opt[string]  // Government
+	Influence  Opt[float64] // Influence: a fraction of 1
+	Allegiance Opt[string]  // Allegiance
+	Happiness  Opt[string]  // Happiness_Localised: the game's own text
+	Reputation Opt[float64] // MyReputation: the player's reputation with the faction
+
+	// The State of each entry of ActiveStates, PendingStates and
+	// RecoveringStates, in the line's order. An entry with no state, or an
+	// empty one, is left out.
+	ActiveStates     []string
+	PendingStates    []string
+	RecoveringStates []string
+}
+
+// Conflict is one entry of a place line's Conflicts: a war, a civil war or an
+// election between two factions.
+type Conflict struct {
+	WarType  Opt[string] // WarType
+	Status   Opt[string] // Status
+	Faction1 ConflictSide
+	Faction2 ConflictSide
+}
+
+// ConflictSide is one side of a conflict.
+type ConflictSide struct {
+	Name    string      // Name; a side without one makes the part unreadable
+	Stake   Opt[string] // Stake: the asset at stake
+	WonDays Opt[int]    // WonDays
+}
 
 // LoginListsArrived is a Missions line, written at login: the last line of a
 // login block, and the game's list of the player's missions. The line ends

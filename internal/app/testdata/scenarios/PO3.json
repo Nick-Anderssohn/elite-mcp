@@ -1,0 +1,13 @@
+{
+  "age_seconds": 45,
+  "as_of": "2026-12-02T09:00:15Z",
+  "conflicts": [],
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "factions": [],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "politics_as_of": "2026-12-02T09:00:10Z",
+  "system": "Sol",
+  "warnings": []
+}

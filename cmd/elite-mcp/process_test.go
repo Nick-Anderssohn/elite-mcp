@@ -114,7 +114,7 @@ func TestProcess(t *testing.T) {
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL4 each
 		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
-		// and EP2, TR1, MI1, RK1, UV1, SS1 and SM1.
+		// and EP2, TR1, MI1, UV1, SS1 and SM1.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -139,8 +139,17 @@ func TestProcess(t *testing.T) {
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")
 		})
+		// The scenarios of these three tools are asked against several
+		// folders: each is asked of a child process of its own, on its own
+		// folder moved in time, in a subtest named for its id.
 		t.Run("commander_ranks_answers", func(t *testing.T) {
-			askEveryScenarioOf(t, p, "commander_ranks", "RK1")
+			askEachOnItsFolder(t, p, "commander_ranks", "RK1", "RK2")
+		})
+		t.Run("powerplay_status_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "powerplay_status", "PP1", "PP2")
+		})
+		t.Run("current_system_politics_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "current_system_politics", "PO1", "PO2", "PO3")
 		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")
@@ -538,6 +547,38 @@ func askEveryScenarioOf(t *testing.T, p mcptest.Path, tool, first string) {
 	}
 	if err := proc.Stop(); err != nil {
 		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+	}
+}
+
+// askEachOnItsFolder asks each scenario of ids, which must be every scenario
+// of tool, of a program of its own, started on the scenario's journal folder
+// moved in time, on path p, in a subtest named for the scenario's id. Each
+// answer must pass its scenario's check.
+func askEachOnItsFolder(t *testing.T, p mcptest.Path, tool string, ids ...string) {
+	t.Helper()
+	var all []string
+	for _, sc := range scenarios.All() {
+		if sc.Tool == tool {
+			all = append(all, sc.ID)
+		}
+	}
+	if !slices.Equal(all, ids) {
+		t.Fatalf("the scenarios of %s are %v; asked are %v", tool, all, ids)
+	}
+	for _, id := range ids {
+		t.Run(id, func(t *testing.T) {
+			sc := scenarioByID(t, id)
+			if sc.Journals == "" {
+				t.Fatalf("%s has no journal folder", id)
+			}
+			proc := mcptest.Start(t, serverProgram(t, journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
 	}
 }
 

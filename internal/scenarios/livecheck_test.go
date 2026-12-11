@@ -180,6 +180,56 @@ func liveModulesAnswer() map[string]any {
 	return a
 }
 
+// livePledgeAnswer is an answer of powerplay_status as a real folder could
+// give it: pledged, with every figure known.
+func livePledgeAnswer() map[string]any {
+	a := liveAnswer()
+	a["pledged"], a["pledge_as_of"], a["pledged_power"] = true, "2026-12-02T09:00:12Z", "Made Up Power"
+	a["rank"], a["rank_as_of"], a["merits"], a["merits_as_of"] = 4.0, "2026-12-02T09:00:12Z", 10650.0, "2026-12-02T09:00:12Z"
+	a["pledged_since"], a["next_rank_merits"], a["merits_to_next_rank"] = "2026-11-02T09:00:12Z", 15000.0, 4350.0
+	a["cycle_started"], a["cycle_ends"] = "2026-11-26T07:00:00Z", "2026-12-03T07:00:00Z"
+	a["merits_this_cycle"], a["cycle_merits_counted_from"], a["cycle_merits_counted_from_reason"] = 450.0, "2026-11-26T07:00:00Z", "cycle_start"
+	return a
+}
+
+// liveReputationAnswer is an answer of commander_ranks as a real folder
+// could give it, with the reputation with the four superpowers.
+func liveReputationAnswer() map[string]any {
+	a := liveRanksAnswer()
+	a["reputation"] = []any{
+		map[string]any{"superpower": "federation", "value": 35.0, "standing": "friendly"},
+		map[string]any{"superpower": "empire", "value": -100.0, "standing": "hostile"},
+		map[string]any{"superpower": "alliance", "value": 100.0, "standing": "allied"},
+		map[string]any{"superpower": "independent", "value": 0.5, "standing": "neutral"},
+	}
+	a["reputation_as_of"] = "2026-12-02T09:00:06Z"
+	return a
+}
+
+// livePoliticsAnswer is an answer of current_system_politics as a real
+// folder could give it: a system the player's Power controls, two factions
+// and a war between them.
+func livePoliticsAnswer() map[string]any {
+	a := liveAnswer()
+	faction := func(name string, influence float64, controls bool) map[string]any {
+		return map[string]any{
+			"name": name, "influence": influence, "reputation": 12.5, "controls_system": controls,
+			"active_states": []any{"War"}, "pending_states": []any{}, "recovering_states": []any{},
+		}
+	}
+	a["politics_as_of"], a["controlling_faction"] = "2026-12-02T09:00:10Z", "Mother Gaia"
+	a["powerplay"] = map[string]any{
+		"state": "Fortified", "controlling_power": "Made Up Power", "powers": []any{"Made Up Power", "Another Made Up Power"},
+		"conflict_progress": []any{}, "pledged_power": "Made Up Power", "controlled_by_pledged_power": true, "pledged_power_present": true,
+	}
+	a["factions"] = []any{faction("Mother Gaia", 0.6, true), faction("Sol Workers' Party", 0.4, false)}
+	a["conflicts"] = []any{map[string]any{
+		"type": "war", "status": "active",
+		"faction_1": map[string]any{"name": "Mother Gaia", "days_won": 2.0}, "faction_2": map[string]any{"name": "Sol Workers' Party", "days_won": 0.0},
+	}}
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -231,6 +281,34 @@ func TestLiveChecks(t *testing.T) {
 		rows[0] = row(rows[0].(map[string]any), change)
 		return map[string]any{"ships": rows}
 	}
+	reputationRow := func(i int, change map[string]any) []any {
+		rows := append([]any(nil), liveReputationAnswer()["reputation"].([]any)...)
+		rows[i] = row(rows[i].(map[string]any), change)
+		return rows
+	}
+	politicsFaction := func(i int, change map[string]any) []any {
+		rows := append([]any(nil), livePoliticsAnswer()["factions"].([]any)...)
+		rows[i] = row(rows[i].(map[string]any), change)
+		return rows
+	}
+	systemPowerplay := func(change map[string]any) map[string]any {
+		return row(livePoliticsAnswer()["powerplay"].(map[string]any), change)
+	}
+	warSide := func(key string, change map[string]any) []any {
+		war := livePoliticsAnswer()["conflicts"].([]any)[0].(map[string]any)
+		return []any{row(war, map[string]any{key: row(war[key].(map[string]any), change)})}
+	}
+	notPledged := map[string]any{
+		"pledged": false, "pledge_as_of": nil, "pledged_power": nil, "rank": nil, "rank_as_of": nil, "merits": nil, "merits_as_of": nil,
+		"pledged_since": nil, "next_rank_merits": nil, "merits_to_next_rank": nil, "merits_this_cycle": nil,
+		"cycle_merits_counted_from": nil, "cycle_merits_counted_from_reason": nil,
+		"no_powerplay_line_since": "2026-06-05T09:00:00Z", "no_powerplay_line_since_reason": "look_back_limit",
+	}
+	left := map[string]any{
+		"pledged": false, "pledged_power": nil, "rank": nil, "rank_as_of": nil, "merits": nil, "merits_as_of": nil,
+		"pledged_since": nil, "next_rank_merits": nil, "merits_to_next_rank": nil, "merits_this_cycle": nil,
+		"cycle_merits_counted_from": nil, "cycle_merits_counted_from_reason": nil,
+	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
 		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
@@ -241,6 +319,94 @@ func TestLiveChecks(t *testing.T) {
 		change map[string]any // nil removes a key
 		field  string         // the field a finding must name; "" for none
 	}{
+		{"PP1", "right", nil, ""},
+		{"PP1", "left_their_power", left, ""},
+		{"PP1", "no_line", notPledged, ""},
+		{"PP1", "pledge_not_known", map[string]any{"pledged": nil, "pledge_as_of": nil, "not_known": notKnown("pledged")}, ""},
+		{"PP1", "rank_zero", map[string]any{"rank": 0.0, "next_rank_merits": nil, "merits_to_next_rank": nil, "not_known": notKnown("next_rank_merits")}, ""},
+		{"PP1", "figures_no_line_gave", map[string]any{"pledged_power": nil, "rank": nil, "merits": nil, "next_rank_merits": nil,
+			"merits_to_next_rank": nil, "not_known": notKnown("pledged_power", "rank", "merits")}, ""},
+		{"PP1", "merits_there_and_rank_not_written", map[string]any{"merits_to_next_rank": 0.0}, ""},
+		{"PP1", "pledged_as_text", map[string]any{"pledged": "true"}, "pledged"},
+		{"PP1", "pledged_left_out", map[string]any{"pledged": nil}, "pledged"},
+		{"PP1", "cycle_from_a_wednesday", map[string]any{"cycle_started": "2026-11-25T07:00:00Z", "cycle_ends": "2026-12-02T07:00:00Z"}, "cycle_started"},
+		{"PP1", "cycle_at_another_hour", map[string]any{"cycle_started": "2026-11-26T08:00:00Z", "cycle_ends": "2026-12-03T08:00:00Z"}, "cycle_started"},
+		{"PP1", "cycle_of_eight_days", map[string]any{"cycle_ends": "2026-12-04T07:00:00Z"}, "cycle_ends"},
+		{"PP1", "cycle_left_out", map[string]any{"cycle_started": nil}, "cycle_started"},
+		{"PP1", "power_left_out_unlisted", map[string]any{"pledged_power": nil}, "pledged_power"},
+		{"PP1", "rank_below_zero", map[string]any{"rank": -1.0}, "rank"},
+		{"PP1", "merits_as_text", map[string]any{"merits": "10650"}, "merits"},
+		{"PP1", "cycle_merits_left_out", map[string]any{"merits_this_cycle": nil}, "merits_this_cycle"},
+		{"PP1", "reason_not_in_the_list", map[string]any{"cycle_merits_counted_from_reason": "last_death"}, "cycle_merits_counted_from_reason"},
+		{"PP1", "missing_above_next", map[string]any{"merits_to_next_rank": 15001.0}, "merits_to_next_rank"},
+		{"PP1", "missing_below_zero", map[string]any{"merits_to_next_rank": -1.0}, "merits_to_next_rank"},
+		{"PP1", "missing_without_next", map[string]any{"next_rank_merits": nil}, "merits_to_next_rank"},
+		{"PP1", "next_rank_zero", map[string]any{"next_rank_merits": 0.0, "merits_to_next_rank": nil}, "next_rank_merits"},
+		{"PP1", "power_of_one_not_pledged", row(left, map[string]any{"pledged_power": "Made Up Power"}), "pledged_power"},
+		{"PP1", "cycle_merits_of_one_not_pledged", row(left, map[string]any{"merits_this_cycle": 0.0}), "merits_this_cycle"},
+		{"PP1", "not_pledged_with_no_why", row(notPledged, map[string]any{"no_powerplay_line_since_reason": nil}), "no_powerplay_line_since_reason"},
+		{"PP1", "not_pledged_from_the_cycle_start", row(notPledged, map[string]any{"no_powerplay_line_since_reason": "cycle_start"}), "no_powerplay_line_since_reason"},
+
+		{"PP2", "right", notPledged, ""},
+		{"PP2", "pledged", nil, ""},
+		{"PP2", "cycle_ends_as_a_number", row(notPledged, map[string]any{"cycle_ends": 7.0}), "cycle_ends"},
+		{"PP2", "rank_of_one_not_pledged", row(notPledged, map[string]any{"rank": 0.0}), "rank"},
+
+		{"RK2", "right", nil, ""},
+		{"RK2", "reputation_not_known", map[string]any{"reputation": []any{}, "reputation_as_of": nil, "not_known": notKnown("reputation")}, ""},
+		{"RK2", "a_superpower_left_out", map[string]any{"reputation": reputationRow(2, map[string]any{"value": nil, "standing": nil}),
+			"not_known": notKnown("reputation.value")}, ""},
+		{"RK2", "empty_unlisted", map[string]any{"reputation": []any{}}, "reputation"},
+		{"RK2", "reputation_left_out", map[string]any{"reputation": nil}, "reputation"},
+		{"RK2", "reputation_not_a_list", map[string]any{"reputation": "friendly"}, "reputation"},
+		{"RK2", "three_rows", map[string]any{"reputation": liveReputationAnswer()["reputation"].([]any)[1:]}, "reputation"},
+		{"RK2", "other_order", map[string]any{"reputation": reputationRow(0, map[string]any{"superpower": "empire"})}, "reputation[].superpower"},
+		{"RK2", "value_above_100", map[string]any{"reputation": reputationRow(1, map[string]any{"value": 100.5})}, "reputation[].value"},
+		{"RK2", "value_as_text", map[string]any{"reputation": reputationRow(1, map[string]any{"value": "35"})}, "reputation[].value"},
+		{"RK2", "other_word", map[string]any{"reputation": reputationRow(0, map[string]any{"standing": "honoured"})}, "reputation[].standing"},
+		{"RK2", "word_without_value", map[string]any{"reputation": reputationRow(0, map[string]any{"value": nil})}, "reputation[].standing"},
+		{"RK2", "value_left_out_unlisted", map[string]any{"reputation": reputationRow(0, map[string]any{"value": nil, "standing": nil})}, "reputation[].value"},
+
+		{"PO1", "right", nil, ""},
+		{"PO1", "no_politics_in_the_line", map[string]any{"powerplay": nil, "factions": []any{}, "conflicts": []any{}, "controlling_faction": nil}, ""},
+		{"PO1", "politics_not_known", map[string]any{"system": nil, "politics_as_of": nil, "powerplay": nil, "factions": []any{}, "conflicts": []any{},
+			"not_known": notKnown("system", "powerplay", "factions", "conflicts")}, ""},
+		{"PO1", "not_pledged", map[string]any{"powerplay": systemPowerplay(map[string]any{
+			"pledged_power": nil, "controlled_by_pledged_power": nil, "pledged_power_present": nil})}, ""},
+		{"PO1", "unoccupied", map[string]any{"powerplay": systemPowerplay(map[string]any{
+			"state": "Unoccupied", "controlling_power": nil, "controlled_by_pledged_power": false,
+			"conflict_progress": []any{map[string]any{"power": "Made Up Power", "progress": 0.25}}})}, ""},
+		{"PO1", "a_faction_without_influence", map[string]any{"factions": politicsFaction(1, map[string]any{"influence": nil})}, ""},
+		{"PO1", "system_left_out", map[string]any{"system": nil}, "system"},
+		{"PO1", "factions_left_out", map[string]any{"factions": nil}, "factions"},
+		{"PO1", "conflicts_not_a_list", map[string]any{"conflicts": "war"}, "conflicts"},
+		{"PO1", "faction_name_not_text", map[string]any{"factions": politicsFaction(0, map[string]any{"name": 4.0})}, "factions[].name"},
+		{"PO1", "influence_above_1", map[string]any{"factions": politicsFaction(0, map[string]any{"influence": 60.0})}, "factions[].influence"},
+		{"PO1", "lowest_first", map[string]any{"factions": politicsFaction(1, map[string]any{"influence": 0.7})}, "factions[].influence"},
+		{"PO1", "influence_after_none", map[string]any{"factions": politicsFaction(0, map[string]any{"influence": nil})}, "factions[].influence"},
+		{"PO1", "reputation_below_100", map[string]any{"factions": politicsFaction(1, map[string]any{"reputation": -100.5})}, "factions[].reputation"},
+		{"PO1", "two_control", map[string]any{"factions": politicsFaction(1, map[string]any{"controls_system": true})}, "factions[].controls_system"},
+		{"PO1", "controls_left_out", map[string]any{"factions": politicsFaction(1, map[string]any{"controls_system": nil})}, "factions[].controls_system"},
+		{"PO1", "states_left_out", map[string]any{"factions": politicsFaction(1, map[string]any{"pending_states": nil})}, "factions[].pending_states"},
+		{"PO1", "side_left_out", map[string]any{"conflicts": []any{map[string]any{"type": "war", "faction_1": map[string]any{"name": "A"}}}}, "conflicts[].faction_2"},
+		{"PO1", "side_without_a_name", map[string]any{"conflicts": warSide("faction_1", map[string]any{"name": nil})}, "conflicts[].faction_1.name"},
+		{"PO1", "days_below_zero", map[string]any{"conflicts": warSide("faction_2", map[string]any{"days_won": -1.0})}, "conflicts[].faction_2.days_won"},
+		{"PO1", "powerplay_not_an_object", map[string]any{"powerplay": "Fortified"}, "powerplay"},
+		{"PO1", "powers_left_out", map[string]any{"powerplay": systemPowerplay(map[string]any{"powers": nil})}, "powerplay.powers"},
+		{"PO1", "progress_not_a_list", map[string]any{"powerplay": systemPowerplay(map[string]any{"conflict_progress": "A"})}, "powerplay.conflict_progress"},
+		{"PO1", "progress_without_a_power", map[string]any{"powerplay": systemPowerplay(map[string]any{
+			"conflict_progress": []any{map[string]any{"progress": 0.5}}})}, "powerplay.conflict_progress[].power"},
+		{"PO1", "one_answer_about_the_pledge", map[string]any{"powerplay": systemPowerplay(map[string]any{"pledged_power_present": nil})}, "powerplay.controlled_by_pledged_power"},
+		{"PO1", "answers_without_the_power", map[string]any{"powerplay": systemPowerplay(map[string]any{"pledged_power": nil})}, "powerplay.pledged_power"},
+		{"PO1", "controlled_said_false", map[string]any{"powerplay": systemPowerplay(map[string]any{"controlled_by_pledged_power": false})}, "powerplay.controlled_by_pledged_power"},
+		{"PO1", "controlled_by_another", map[string]any{"powerplay": systemPowerplay(map[string]any{"controlling_power": "Another Made Up Power"})}, "powerplay.controlled_by_pledged_power"},
+		{"PO1", "present_said_false", map[string]any{"powerplay": systemPowerplay(map[string]any{"pledged_power_present": false})}, "powerplay.pledged_power_present"},
+
+		{"PO2", "right", nil, ""},
+		{"PO2", "lowest_first", map[string]any{"factions": politicsFaction(1, map[string]any{"influence": 0.7})}, "factions[].influence"},
+		{"PO3", "right", nil, ""},
+		{"PO3", "factions_left_out", map[string]any{"factions": nil}, "factions"},
+
 		{"SS1", "right", nil, ""},
 		{"SS1", "no_ships", map[string]any{"ships": []any{}, "total": 0.0}, ""},
 		{"SS1", "ships_not_known", map[string]any{"ships": []any{}, "total": nil, "list_as_of": nil, "not_known": notKnown("ships")}, ""},
@@ -537,6 +703,12 @@ func TestLiveChecks(t *testing.T) {
 				base = liveRanksAnswer()
 			case "UV1":
 				base = liveVouchersAnswer()
+			case "PP1", "PP2":
+				base = livePledgeAnswer()
+			case "RK2":
+				base = liveReputationAnswer()
+			case "PO1", "PO2", "PO3":
+				base = livePoliticsAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

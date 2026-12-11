@@ -14,11 +14,12 @@ const commanderRanksName = "commander_ranks"
 // commanderRanksDescription is what the model reads to decide when and how
 // to call the tool. What the tool does comes first. It says how old the
 // ranks and the progress are, what cannot be known between two logins, which
-// ladders are on foot, which form the Empire's names take, what is not
-// shown, and ends with one example call.
+// ladders are on foot, which form the Empire's names take, what the
+// reputation is and the words of its standing, where the reputation with a
+// faction and the Powerplay pledge are, and ends with one example call.
 const commanderRanksDescription = "Reports the player's pilot ranks in Elite Dangerous: for each of the eight ladders, " +
 	"combat, trade, exploration, mercenary, exobiologist, cqc, federation and empire, the rank's number and name, " +
-	"how far the player is toward the next rank in percent, and the next rank's name. " +
+	"how far the player is toward the next rank in percent, and the next rank's name; and the player's reputation with the four superpowers. " +
 	"It reads the game's own journal files on this PC, and the names from a table bundled with the server; it changes nothing and calls no outside service. " +
 	"The ranks and the progress toward the next are those of the last login, with every promotion since applied: " +
 	"a promotion sets its ladder's progress_percent to 0, with the promotion's time in progress_as_of. " +
@@ -26,9 +27,20 @@ const commanderRanksDescription = "Reports the player's pilot ranks in Elite Dan
 	"mercenary and exobiologist are the on-foot ladders; federation and empire are the navies of the superpowers. " +
 	"The Empire's ranks are named in their male form, where the game shows a female commander another name for some of them, such as Baroness for Baron. " +
 	"At the top of a ladder at_top is true and there is no next_name. " +
-	"Reputation with the superpowers and with factions, and Powerplay, are not shown. " +
+	"reputation gives the player's reputation with the federation, the empire, the alliance and the independents, " +
+	"each a number on a scale from -100 to 100 as the game wrote it at the last login, with standing, its word. " +
+	reputationBandsSentence +
+	"The reputation with a faction is in current_system_politics, for the factions of the system the player is in, " +
+	"and the Powerplay pledge is in powerplay_status. " +
 	envelopeSentences + "\n" +
 	`Example: {}`
+
+// reputationBandsSentence is what commander_ranks says of the words of a
+// reputation with a superpower: the six words of gamedata.ReputationBand with
+// their thresholds, whose rule they are, and which word a number on a
+// threshold is given. A test holds each threshold to gamedata's rule.
+const reputationBandsSentence = "The words are hostile below -90, unfriendly from -90, neutral from -35, cordial from 4, friendly from 35 and allied from 90, " +
+	"from Frontier's journal manual, which gives each threshold to two words; a number on a threshold is given the higher word. "
 
 // commanderRanksInput is the tool's arguments: none.
 type commanderRanksInput struct{}
@@ -38,7 +50,17 @@ type commanderRanksInput struct{}
 type commanderRanksOutput struct {
 	RanksAsOf string       `json:"ranks_as_of,omitempty" jsonschema:"When the game last wrote the ranks, at a login, in UTC, RFC 3339."`
 	Ranks     []rankOutput `json:"ranks" jsonschema:"One row for each of the eight ladders, in the order combat, trade, exploration, mercenary, exobiologist, cqc, federation, empire. Empty when the ranks are not known."`
+	// The reputation with the superpowers.
+	ReputationAsOf string             `json:"reputation_as_of,omitempty" jsonschema:"When the game last wrote the reputation with the superpowers, which it does at each login, in UTC, RFC 3339."`
+	Reputation     []reputationOutput `json:"reputation" jsonschema:"One row for each superpower, in the order federation, empire, alliance, independent. Empty when the reputation is not known."`
 	envelope
+}
+
+// reputationOutput is the player's reputation with one superpower.
+type reputationOutput struct {
+	Superpower string   `json:"superpower" jsonschema:"The superpower: federation, empire, alliance or independent."`
+	Value      *float64 `json:"value,omitempty" jsonschema:"The reputation, as the game wrote it, on a scale from -100 to 100. Absent when the game's last list did not give it."`
+	Standing   string   `json:"standing,omitempty" jsonschema:"The word for value: hostile, unfriendly, neutral, cordial, friendly or allied, by the thresholds of Frontier's journal manual, a number on a threshold given the higher word. Absent with value."`
 }
 
 // rankOutput is the player's rank on one ladder.
@@ -67,11 +89,21 @@ var rankProgressPart = part{
 	arriving: "The game writes it as the login loads; ask again in a moment.",
 }
 
-// The words of a ladder a list left out, which no Known reason covers.
+// reputationPart is the reputation with the superpowers when it is not
+// known.
+var reputationPart = part{
+	name:     "reputation",
+	how:      "The game writes the player's reputation with the superpowers at each login.",
+	arriving: "The game writes it as the login loads; ask again in a moment.",
+}
+
+// The words of a ladder or a superpower a list left out, which no Known
+// reason covers.
 const (
-	rankLeftOutWhy      = "The game's last list of ranks did not give it for every ladder; the rows without a rank are those ladders."
-	progressLeftOutWhy  = "The game's last list of progress did not give it for every ladder; the rows without a progress_percent are those ladders."
-	rankListedAgainHint = "The game writes them again at the next login."
+	rankLeftOutWhy       = "The game's last list of ranks did not give it for every ladder; the rows without a rank are those ladders."
+	progressLeftOutWhy   = "The game's last list of progress did not give it for every ladder; the rows without a progress_percent are those ladders."
+	rankListedAgainHint  = "The game writes them again at the next login."
+	reputationLeftOutWhy = "The game's last list of reputation did not give it for every superpower; the rows without a value are those superpowers."
 )
 
 // commanderRanksDef returns the tool's Def. It takes no argument. The tool
@@ -95,16 +127,46 @@ func addCommanderRanks(s *mcp.Server, t Tracker, e errorTexts) error {
 }
 
 // ranksOut maps a view to the answer, field by field. Only the fields named
-// here reach the model. Every name is commander's, from the table.
+// here reach the model. Every name is commander's, from the table, and every
+// word of standing commander's, from gamedata's rule.
 func ranksOut(v commander.RanksView) commanderRanksOutput {
-	out := commanderRanksOutput{Ranks: []rankOutput{}}
-	var missing []notKnown
-	r := v.Ranks
+	out := commanderRanksOutput{Ranks: []rankOutput{}, Reputation: []reputationOutput{}}
+	missing := ladderRows(v.Ranks, &out)
+	missing = append(missing, reputationRows(v.Reputation, &out)...)
+	out.envelope = newEnvelope(v.Meta, missing)
+	return out
+}
+
+// reputationRows maps the reputation with the superpowers into out, and
+// returns the parts of it that are not known.
+func reputationRows(r commander.Reputation, out *commanderRanksOutput) []notKnown {
 	if r.Known != commander.KnownYes {
-		missing = append(missing, ranksPart.missing(r.Known))
-		out.envelope = newEnvelope(v.Meta, missing)
-		return out
+		return []notKnown{reputationPart.missing(r.Known)}
 	}
+	out.ReputationAsOf = timestamp(r.ListedAt)
+	leftOut := false
+	for _, sr := range r.Superpowers {
+		row := reputationOutput{Superpower: string(sr.Superpower), Standing: sr.Band.Value}
+		if sr.Value.Given {
+			row.Value = ptr(sr.Value.Value)
+		} else {
+			leftOut = true
+		}
+		out.Reputation = append(out.Reputation, row)
+	}
+	if leftOut {
+		return []notKnown{{Part: "reputation.value", Why: reputationLeftOutWhy, HowToGetIt: rankListedAgainHint}}
+	}
+	return nil
+}
+
+// ladderRows maps the ranks into out, and returns the parts of them that are
+// not known.
+func ladderRows(r commander.Ranks, out *commanderRanksOutput) []notKnown {
+	if r.Known != commander.KnownYes {
+		return []notKnown{ranksPart.missing(r.Known)}
+	}
+	var missing []notKnown
 	out.RanksAsOf = timestamp(r.ListedAt)
 	rankLeftOut, progressLeftOut := false, false
 	for _, lr := range r.Ladders {
@@ -134,6 +196,5 @@ func ranksOut(v commander.RanksView) commanderRanksOutput {
 	case progressLeftOut:
 		missing = append(missing, notKnown{Part: rankProgressPart.name, Why: progressLeftOutWhy, HowToGetIt: rankListedAgainHint})
 	}
-	out.envelope = newEnvelope(v.Meta, missing)
-	return out
+	return missing
 }

@@ -1,6 +1,7 @@
 package scenarios
 
 import (
+	"math"
 	"slices"
 	"strings"
 )
@@ -73,6 +74,19 @@ const (
 	checkPlacedOrMoving   = "is_given_unless_in_transit"
 	checkNotAboveStored   = "is_not_above_stored_total"
 	checkNotBlank         = "is_text_that_is_not_blank"
+	checkWeekFromThursday = "is_a_week_from_a_thursday_at_0700_utc"
+	checkOnlyWhenPledged  = "is_given_only_when_pledged"
+	checkSaysHowFarBack   = "is_given_when_no_line_said_so"
+	checkNotAboveNextRank = "is_not_below_zero_nor_above_next_rank_merits"
+	checkGivenWithNext    = "is_given_only_with_next_rank_merits"
+	checkInOrder          = "is_in_its_order"
+	checkGivenWithValue   = "is_given_only_with_value"
+	checkHighestFirst     = "is_highest_first"
+	checkAtMostOne        = "is_true_of_at_most_one_row"
+	checkIsABool          = "is_true_or_false"
+	checkIsText           = "is_text"
+	checkGivenTogether    = "is_given_with_the_other_answer_about_the_pledged_power"
+	checkAgreesWithPowers = "agrees_with_the_powers_named"
 )
 
 // gameStates are the values game_state can have.
@@ -721,6 +735,265 @@ func tradeOptionsAreSound(result map[string]any) *Finding {
 		if !numberNotBelowZero(row["left_after"]) {
 			return &Finding{Check: checkNotBelowZero, Field: tradeRows + "[].left_after"}
 		}
+	}
+	return nil
+}
+
+// liveCycleIsAWeek requires an answer of powerplay_status to give its weekly
+// cycle as the server's rule makes it: cycle_started a Thursday at 07:00:00
+// UTC, and cycle_ends seven days after it. Every answer gives the cycle.
+func liveCycleIsAWeek(result map[string]any) *Finding {
+	if field, ok := cycleWeek(result); !ok {
+		return &Finding{Check: checkWeekFromThursday, Field: field}
+	}
+	return nil
+}
+
+// pledgeFields are the properties of an answer of powerplay_status that only
+// a pledged player's answer holds.
+var pledgeFields = []string{
+	"pledged_power", "rank", "merits", "pledged_since", "next_rank_merits", "merits_to_next_rank", "merits_this_cycle",
+}
+
+// pledgeIsSound requires, of an answer of powerplay_status that says the
+// player is pledged, the Power, the rank and the merits to be given or listed
+// in not_known, the merits of the cycle to be given with where they count
+// from, and the merits of the next rank to be sound. Of one that says the
+// player is not pledged, it requires none of the pledge's figures, and either
+// the time of the line that said so or why the server read no further back.
+// An answer that does not say is left to the rule that pledged is known or
+// listed.
+func pledgeIsSound(result map[string]any) *Finding {
+	switch result["pledged"] {
+	case true:
+		for _, rule := range []liveRule{
+			knownOrListed("pledged_power", "pledged_power", nonEmptyText),
+			knownOrListed("rank", "rank", numberNotBelowZero),
+			knownOrListed("merits", "merits", numberNotBelowZero),
+			knownOrListed("merits_this_cycle", "merits_this_cycle", numberNotBelowZero),
+			knownOrListed("cycle_merits_counted_from_reason", "merits_this_cycle", isOneOf(pledgeCountsFromReasons...)),
+			nextRankIsSound,
+		} {
+			if f := rule(result); f != nil {
+				return f
+			}
+		}
+	case false:
+		for _, field := range pledgeFields {
+			if _, present := result[field]; present {
+				return &Finding{Check: checkOnlyWhenPledged, Field: field}
+			}
+		}
+		if raw, said := result["pledge_as_of"]; said {
+			if !nonEmptyText(raw) {
+				return &Finding{Check: checkKnownOrListed, Field: "pledge_as_of"}
+			}
+			return nil
+		}
+		if !isOneOf("oldest_journal", "look_back_limit")(result["no_powerplay_line_since_reason"]) {
+			return &Finding{Check: checkSaysHowFarBack, Field: "no_powerplay_line_since_reason"}
+		}
+	}
+	return nil
+}
+
+// nextRankIsSound requires next_rank_merits, when given, to be a number above
+// zero, and merits_to_next_rank to be given only with it, as a number not
+// below zero and not above it.
+func nextRankIsSound(result map[string]any) *Finding {
+	rawNext, nextGiven := result["next_rank_merits"]
+	next, ok := rawNext.(float64)
+	if nextGiven && (!ok || next <= 0) {
+		return &Finding{Check: checkAboveZero, Field: "next_rank_merits"}
+	}
+	raw, given := result["merits_to_next_rank"]
+	if !given {
+		return nil
+	}
+	if !nextGiven {
+		return &Finding{Check: checkGivenWithNext, Field: "merits_to_next_rank"}
+	}
+	if n, ok := raw.(float64); !ok || n < 0 || n > next {
+		return &Finding{Check: checkNotAboveNextRank, Field: "merits_to_next_rank"}
+	}
+	return nil
+}
+
+// standings are the words a row of the reputation with the superpowers can
+// give.
+var standings = []any{"hostile", "unfriendly", "neutral", "cordial", "friendly", "allied"}
+
+// reputationIsSound requires the reputation with the superpowers of an answer
+// of commander_ranks to be a list: empty only when it is listed in not_known,
+// and otherwise one row for each superpower, in order, each with a value from
+// -100 to 100 and one of the six words, or with neither and the values
+// listed in not_known.
+func reputationIsSound(result map[string]any) *Finding {
+	rows, ok := liveRows(result, reputationRows)
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: reputationRows}
+	}
+	listed, isList := notKnownParts(result)
+	if len(rows) == 0 {
+		if !isList {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		if !listed[reputationRows] {
+			return &Finding{Check: checkKnownOrListed, Field: reputationRows}
+		}
+		return nil
+	}
+	if len(rows) != len(superpowers) {
+		return &Finding{Check: checkRowCount, Field: reputationRows}
+	}
+	for i, row := range rows {
+		if row["superpower"] != superpowers[i] {
+			return &Finding{Check: checkInOrder, Field: reputationRows + "[].superpower"}
+		}
+		raw, given := row["value"]
+		if !given {
+			if _, worded := row["standing"]; worded {
+				return &Finding{Check: checkGivenWithValue, Field: reputationRows + "[].standing"}
+			}
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed["reputation.value"] {
+				return &Finding{Check: checkKnownOrListed, Field: reputationRows + "[].value"}
+			}
+			continue
+		}
+		if v, ok := raw.(float64); !ok || v < -100 || v > 100 {
+			return &Finding{Check: checkRowIsWithin, Field: reputationRows + "[].value"}
+		}
+		if !slices.Contains(standings, row["standing"]) {
+			return &Finding{Check: checkRowIsOneOf, Field: reputationRows + "[].standing"}
+		}
+	}
+	return nil
+}
+
+// factionsAreSound requires every faction of an answer of
+// current_system_politics to have a name that is text, an influence from 0 to
+// 1 where given, highest first and those with none last, a reputation from
+// -100 to 100 where given, whether it controls the system, true of one
+// faction at most, and its three lists of states.
+func factionsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, factionRows)
+	controls, last, unweighed := 0, math.Inf(1), false
+	for _, row := range rows {
+		if _, ok := row["name"].(string); !ok {
+			return &Finding{Check: checkIsText, Field: factionRows + "[].name"}
+		}
+		if raw, given := row["influence"]; given {
+			v, ok := raw.(float64)
+			if !ok || v < 0 || v > 1 {
+				return &Finding{Check: checkRowIsWithin, Field: factionRows + "[].influence"}
+			}
+			if unweighed || v > last {
+				return &Finding{Check: checkHighestFirst, Field: factionRows + "[].influence"}
+			}
+			last = v
+		} else {
+			unweighed = true
+		}
+		if raw, given := row["reputation"]; given {
+			if v, ok := raw.(float64); !ok || v < -100 || v > 100 {
+				return &Finding{Check: checkRowIsWithin, Field: factionRows + "[].reputation"}
+			}
+		}
+		c, ok := row["controls_system"].(bool)
+		if !ok {
+			return &Finding{Check: checkIsABool, Field: factionRows + "[].controls_system"}
+		}
+		if c {
+			controls++
+		}
+		for _, list := range []string{"active_states", "pending_states", "recovering_states"} {
+			if !isList(row[list]) {
+				return &Finding{Check: checkIsAList, Field: factionRows + "[]." + list}
+			}
+		}
+	}
+	if controls > 1 {
+		return &Finding{Check: checkAtMostOne, Field: factionRows + "[].controls_system"}
+	}
+	return nil
+}
+
+// conflictsAreSound requires every conflict of an answer of
+// current_system_politics to have its two sides, each an object with a name
+// that is text, and days won, where given, a number not below zero.
+func conflictsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, conflictRows)
+	for _, row := range rows {
+		for _, key := range []string{"faction_1", "faction_2"} {
+			side, ok := row[key].(map[string]any)
+			if !ok {
+				return &Finding{Check: checkIsAnObject, Field: conflictRows + "[]." + key}
+			}
+			if _, ok := side["name"].(string); !ok {
+				return &Finding{Check: checkIsText, Field: conflictRows + "[]." + key + ".name"}
+			}
+			if raw, given := side["days_won"]; given && !numberNotBelowZero(raw) {
+				return &Finding{Check: checkNotBelowZero, Field: conflictRows + "[]." + key + ".days_won"}
+			}
+		}
+	}
+	return nil
+}
+
+// systemPowerplayIsSound requires the Powerplay of an answer of
+// current_system_politics, when given, to be an object with its list of
+// Powers and its list of conflict progress, each naming its Power; and the
+// two answers about the pledged Power to be given together, with the
+// pledged Power, and to agree with the controlling Power and the Powers.
+// Absent, it is either absent from the game's line or listed in not_known,
+// and no rule can tell which.
+func systemPowerplayIsSound(result map[string]any) *Finding {
+	raw, present := result["powerplay"]
+	if !present {
+		return nil
+	}
+	pp, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: "powerplay"}
+	}
+	powersList, ok := pp["powers"].([]any)
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: "powerplay.powers"}
+	}
+	rows, ok := liveRows(pp, "conflict_progress")
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: "powerplay.conflict_progress"}
+	}
+	for _, row := range rows {
+		if _, ok := row["power"].(string); !ok {
+			return &Finding{Check: checkIsText, Field: "powerplay.conflict_progress[].power"}
+		}
+	}
+	rawControlled, controlledGiven := pp["controlled_by_pledged_power"]
+	rawPresent, presentGiven := pp["pledged_power_present"]
+	if controlledGiven != presentGiven {
+		return &Finding{Check: checkGivenTogether, Field: "powerplay.controlled_by_pledged_power"}
+	}
+	if !controlledGiven {
+		return nil
+	}
+	pledged, ok := pp["pledged_power"].(string)
+	if !ok {
+		return &Finding{Check: checkGivenTogether, Field: "powerplay.pledged_power"}
+	}
+	controlled, ok1 := rawControlled.(bool)
+	here, ok2 := rawPresent.(bool)
+	if !ok1 || !ok2 {
+		return &Finding{Check: checkIsABool, Field: "powerplay.controlled_by_pledged_power"}
+	}
+	if controlling, _ := pp["controlling_power"].(string); controlled != (controlling == pledged) {
+		return &Finding{Check: checkAgreesWithPowers, Field: "powerplay.controlled_by_pledged_power"}
+	}
+	if here != slices.Contains(powersList, any(pledged)) {
+		return &Finding{Check: checkAgreesWithPowers, Field: "powerplay.pledged_power_present"}
 	}
 	return nil
 }

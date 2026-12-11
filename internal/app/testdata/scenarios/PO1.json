@@ -1,0 +1,92 @@
+{
+  "age_seconds": 600,
+  "allegiance": "Federation",
+  "as_of": "2026-12-10T18:20:00Z",
+  "conflicts": [
+    {
+      "faction_1": {
+        "days_won": 2,
+        "name": "Mother Gaia",
+        "stake": "Example Port"
+      },
+      "faction_2": {
+        "days_won": 1,
+        "name": "Sol Constitution Party"
+      },
+      "status": "active",
+      "type": "war"
+    }
+  ],
+  "controlling_faction": "Mother Gaia",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "factions": [
+    {
+      "active_states": [
+        "War"
+      ],
+      "allegiance": "Federation",
+      "controls_system": true,
+      "government": "Democracy",
+      "happiness": "Happy",
+      "influence": 0.55,
+      "name": "Mother Gaia",
+      "pending_states": [],
+      "recovering_states": [],
+      "reputation": 40.5,
+      "state": "War"
+    },
+    {
+      "active_states": [
+        "War"
+      ],
+      "allegiance": "Federation",
+      "controls_system": false,
+      "government": "Dictatorship",
+      "happiness": "Happy",
+      "influence": 0.3,
+      "name": "Sol Constitution Party",
+      "pending_states": [
+        "Boom"
+      ],
+      "recovering_states": [],
+      "reputation": -10,
+      "state": "War"
+    },
+    {
+      "active_states": [],
+      "allegiance": "Federation",
+      "controls_system": false,
+      "government": "Democracy",
+      "happiness": "Happy",
+      "influence": 0.15,
+      "name": "Sol Workers' Party",
+      "pending_states": [],
+      "recovering_states": [],
+      "reputation": 0,
+      "state": "None"
+    }
+  ],
+  "game_state": "open",
+  "government": "Democracy",
+  "login_in_progress": false,
+  "not_known": [],
+  "politics_as_of": "2026-12-10T18:00:10Z",
+  "powerplay": {
+    "conflict_progress": [],
+    "control_progress": 0.75,
+    "controlled_by_pledged_power": true,
+    "controlling_power": "Made Up Power",
+    "pledged_power": "Made Up Power",
+    "pledged_power_present": true,
+    "powers": [
+      "Made Up Power",
+      "Another Made Up Power"
+    ],
+    "reinforcement": 1200,
+    "state": "Fortified",
+    "undermining": 300
+  },
+  "security": "High Security",
+  "system": "Sol",
+  "warnings": []
+}

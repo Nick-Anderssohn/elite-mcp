@@ -3,6 +3,8 @@ package commander
 import (
 	"slices"
 	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/gamedata"
 )
 
 // LookBack is how far back the walk reaches: a file whose name time is more
@@ -122,6 +124,43 @@ func needShipAtPowerFile(at time.Time) Need {
 	}}
 }
 
+// needPledge is met when the last line held that says anything of the current
+// commander's pledge says they left, or when the pledge held gives its Power,
+// its rank, its merits and its start. With no such line in reach it is never
+// met, so the walk goes on to the look-back cap or the oldest file, and the
+// answer "not pledged" comes from the same reading whatever was asked before.
+var needPledge = Need{Name: "the pledge and its figures", Found: func(s *State, _ []Batch) bool {
+	return s.pledgeComplete()
+}}
+
+// needPledgedPower is met when the last line held that says anything of the
+// current commander's pledge says they left, or when the pledge held gives
+// its Power. With no such line in reach it is never met, as needPledge.
+var needPledgedPower = Need{Name: "the pledged Power", Found: func(s *State, _ []Batch) bool {
+	return s.pledgedPowerSettled()
+}}
+
+// needSinceCycleStart returns the need of the journal files since the
+// Powerplay cycle that holds now began: it is met when the oldest file held
+// has a known start at or before the cycle's start. A start that is not known
+// does not meet it. Its name does not hold the time.
+func needSinceCycleStart(now time.Time) Need {
+	start := gamedata.PowerplayCycleStart(now)
+	return Need{Name: "the journal files since the cycle began", Found: func(_ *State, held []Batch) bool {
+		if len(held) == 0 {
+			return false
+		}
+		h := held[0].Header
+		return h.Known && !h.Started.IsZero() && !h.Started.After(start)
+	}}
+}
+
+// pledgeCallNeeds returns what the clock adds to the needs of the pledge
+// question: the journal files since the cycle that holds now began.
+func pledgeCallNeeds(now time.Time) []Need {
+	return []Need{needSinceCycleStart(now)}
+}
+
 // powerFileNeeds returns what a power file read adds to the needs of the
 // question that read it: the ship at its time for a file present, and
 // nothing for a file absent or not ready, which no walk can judge.
@@ -170,6 +209,13 @@ var (
 	// and every journal file inside the look-back, for what older lines give
 	// the list.
 	storedShipsNeeds = []Need{needLogin, needStoredShipList, needShip, needWholeLookBack}
+	// pledgeNeeds are a login and the pledge with its figures; the question
+	// adds, for each call, the journal files since the cycle began
+	// (pledgeCallNeeds).
+	pledgeNeeds = []Need{needLogin, needPledge}
+	// politicsNeeds are a login, the place, whose line gives the politics,
+	// and the pledged Power, which the answer compares with the system's.
+	politicsNeeds = []Need{needLogin, needPlace, needPledgedPower}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)

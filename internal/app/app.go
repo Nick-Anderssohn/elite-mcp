@@ -27,8 +27,10 @@ import (
 // instructions is the server-level text a client shows the model. Key words
 // come first. It names each kind of search the tools make, the distance, and
 // the kind of question each state tool answers, the engineering plan, the
-// material trade, the missions, the pilot ranks, the unclaimed vouchers and
-// the ships and modules in storage among them. It says to tell the user
+// material trade, the missions, the pilot ranks and the reputation with the
+// superpowers, the unclaimed vouchers, the ships and modules in storage, the
+// Powerplay pledge and the politics of the system the player is in among
+// them. It says to tell the user
 // what a state answer says the player can do to refresh a value the
 // question needs. It says where a search starts: from the system the user
 // names, or else from the system the player is in.
@@ -53,10 +55,14 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"material_trade, the cheapest material trader trade for more of one material from what the player holds, at the trader's rates, " +
 	"leaving alone what an engineering plan needs; " +
 	"missions, the player's missions, where each sends them and which expires first; " +
-	"commander_ranks, the player's pilot ranks and the progress toward each next rank; " +
+	"commander_ranks, the player's pilot ranks and the progress toward each next rank, and their reputation with the superpowers; " +
 	"unclaimed_vouchers, an estimate of the unclaimed bounties and combat bonds, by faction; " +
 	"stored_ships, the player's ships in storage and where each is; " +
-	"stored_modules, the modules in storage and where, by name, class and rating. " +
+	"stored_modules, the modules in storage and where, by name, class and rating; " +
+	"powerplay_status, the Power the player is pledged to, their Powerplay rank and merits, the merits the next rank takes " +
+	"and the merits earned in the current weekly cycle; " +
+	"current_system_politics, the politics of the system the player is in: its Powerplay state, the Powers there " +
+	"and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each. " +
 	"That state is read from the game's own journal files on this PC, and every answer says how old it is and what it could not find; " +
 	"when it says how to refresh a value the question needs, tell the user. " +
 	"A search starts from the system the user names; when none is named, it starts from the system the player is in, " +

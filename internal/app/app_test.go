@@ -17,7 +17,7 @@ import (
 
 // maxInstructionsChars is the most characters the server instructions may
 // have.
-const maxInstructionsChars = 3000
+const maxInstructionsChars = 3600
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -129,10 +129,15 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
 		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
-		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank"},
+		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank", "reputation with the superpowers"},
 		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
 		"stored_ships":           {"stored_ships", "ships in storage", "where each is"},
 		"stored_modules":         {"stored_modules", "modules in storage", "by name, class and rating"},
+		"powerplay_status":       {"powerplay_status", "the Power the player is pledged to", "Powerplay rank and merits", "the merits the next rank takes", "current weekly cycle"},
+		"current_system_politics": {
+			"current_system_politics", "politics of the system the player is in", "Powerplay state", "whether the player's Power controls it",
+			"factions with their influence", "reputation with each",
+		},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -178,19 +183,21 @@ func TestToolListIsStatic(t *testing.T) {
 // stateTools are the tools that answer from the game's journal files on
 // this PC. Every other tool searches, or measures, through Spansh.
 var stateTools = map[string]bool{
-	"commander_status":   true,
-	"ship_loadout":       true,
-	"plotted_route":      true,
-	"materials":          true,
-	"ship_cargo":         true,
-	"engineers":          true,
-	"engineering_plan":   true,
-	"material_trade":     true,
-	"missions":           true,
-	"commander_ranks":    true,
-	"unclaimed_vouchers": true,
-	"stored_ships":       true,
-	"stored_modules":     true,
+	"commander_status":        true,
+	"ship_loadout":            true,
+	"plotted_route":           true,
+	"materials":               true,
+	"ship_cargo":              true,
+	"engineers":               true,
+	"engineering_plan":        true,
+	"material_trade":          true,
+	"missions":                true,
+	"commander_ranks":         true,
+	"unclaimed_vouchers":      true,
+	"stored_ships":            true,
+	"stored_modules":          true,
+	"powerplay_status":        true,
+	"current_system_politics": true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

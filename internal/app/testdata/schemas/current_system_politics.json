@@ -1,0 +1,370 @@
+{
+  "name": "current_system_politics",
+  "description": "Reports the politics of the star system the player is in, in Elite Dangerous: its allegiance, government, security and controlling faction; its Powerplay state, the Powers there, and whether the controlling Power is the one the player is pledged to; each faction with its influence, its state and the player's reputation with it; and the conflicts between factions. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. The politics are what the game wrote in its last line that placed the player in the system, which it writes at a jump, at a login and after a death, so they do not change in the answer while the player stays; politics_as_of says when that line was written. powerplay is left out, and not listed in not_known, when the game's line gives no Powerplay state: a system can have none. It is left out and listed in not_known, with why, when it is not known or when the game's line holds it in a form this version of the server cannot read. factions and conflicts follow the same three cases, as empty lists when left out. Every word is the game's own, passed on unchanged: a Power, a faction, a state, a government, an allegiance, a happiness; the Powerplay states seen are Unoccupied, Exploited, Fortified and Stronghold. control_progress, reinforcement, undermining and conflict_progress are passed on as the game wrote them, and Frontier documents none of them. Community tools read them so: control_progress is a fraction of the control points of the system's state, below 0 when the system is set to fall a state at the cycle's end and above 1 when set to rise, and a value in the thousands is a negative number the game wrote wrongly; reinforcement and undermining are the control points of the current cycle; and a conflict progress is a fraction of what taking the system needs, above 1 once passed. controlled_by_pledged_power and pledged_power_present are given only when the player is pledged; what the game does to a pledged player in another Power's system is not shown. influence is a fraction of 1, and reputation is a number community tools read on a scale from -100 to 100, within which every value seen lies. Other systems, the stations' owners, the system's economy and its signals are not shown; find_systems searches other systems. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "allegiance": {
+        "description": "The system's allegiance, as the game wrote it. Absent when the line gives none, as for a system with no population.",
+        "type": "string"
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "conflicts": {
+        "description": "The conflicts between the system's factions, in the game's order. Empty when the line gives none; also listed in not_known when they are not known or cannot be read.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "faction_1": {
+              "additionalProperties": false,
+              "description": "One side of the conflict.",
+              "properties": {
+                "days_won": {
+                  "description": "The days of the conflict the faction has won.",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "name": {
+                  "description": "The faction, as the game names it.",
+                  "type": "string"
+                },
+                "stake": {
+                  "description": "The asset at stake for the faction, as the game names it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "faction_2": {
+              "additionalProperties": false,
+              "description": "The other side of the conflict.",
+              "properties": {
+                "days_won": {
+                  "description": "The days of the conflict the faction has won.",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "name": {
+                  "description": "The faction, as the game names it.",
+                  "type": "string"
+                },
+                "stake": {
+                  "description": "The asset at stake for the faction, as the game names it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "status": {
+              "description": "The conflict's status, the game's word, such as active or pending.",
+              "type": "string"
+            },
+            "type": {
+              "description": "The kind of conflict, the game's word, such as war, civilwar or election.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "faction_1",
+            "faction_2"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "controlling_faction": {
+        "description": "The faction that controls the system, as the game names it. Absent when the line gives none.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "factions": {
+        "description": "The system's factions, by influence, highest first. Empty when the line gives none; also listed in not_known when they are not known or cannot be read.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "active_states": {
+              "description": "The faction's active states, the game's words.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "allegiance": {
+              "description": "The faction's allegiance, the game's word.",
+              "type": "string"
+            },
+            "controls_system": {
+              "description": "True for the faction that controls the system.",
+              "type": "boolean"
+            },
+            "government": {
+              "description": "The faction's government, the game's word.",
+              "type": "string"
+            },
+            "happiness": {
+              "description": "The faction's happiness, the game's own text.",
+              "type": "string"
+            },
+            "influence": {
+              "description": "The faction's influence in the system, a fraction of 1.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "name": {
+              "description": "The faction, as the game names it.",
+              "type": "string"
+            },
+            "pending_states": {
+              "description": "The faction's pending states, the game's words.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "recovering_states": {
+              "description": "The faction's recovering states, the game's words.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "reputation": {
+              "description": "The player's reputation with the faction, as the game wrote it: a number community tools read on a scale from -100 to 100, with no word.",
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "state": {
+              "description": "The faction's state, the game's word.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "controls_system",
+            "active_states",
+            "pending_states",
+            "recovering_states"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "government": {
+        "description": "The system's government, as the game wrote it. Absent when the line gives none.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "politics_as_of": {
+        "description": "The time of the line the politics come from, in UTC, RFC 3339. The game writes such a line at a jump, at a login and after a death.",
+        "type": "string"
+      },
+      "powerplay": {
+        "additionalProperties": false,
+        "description": "The system's Powerplay. Absent, and not listed in not_known, when the game's line gives no Powerplay state; absent and listed in not_known when it is not known or cannot be read.",
+        "properties": {
+          "conflict_progress": {
+            "description": "Each Power's progress toward taking the system, as the game wrote it, in its order. Empty when it gives none.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "power": {
+                  "description": "The Power, as the game names it.",
+                  "type": "string"
+                },
+                "progress": {
+                  "description": "Its progress, as the game wrote it. Community tools read it as a fraction of what taking the system needs, above 1 once passed.",
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "power"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "control_progress": {
+            "description": "The game's control progress of the system, as it wrote it. Community tools read it as a fraction of the control points of the system's state.",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "controlled_by_pledged_power": {
+            "description": "Whether controlling_power is the Power the player is pledged to; false in a system no Power controls. Given only when the player is pledged to a known Power.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "controlling_power": {
+            "description": "The Power that controls the system, as the game names it. Absent when no Power controls it.",
+            "type": "string"
+          },
+          "pledged_power": {
+            "description": "The Power the player is pledged to, as the game names it. Absent when the player is not pledged; absent and listed in not_known when they are pledged and no line read names the Power.",
+            "type": "string"
+          },
+          "pledged_power_present": {
+            "description": "Whether the Power the player is pledged to is one of powers. Given only when the player is pledged to a known Power.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "powers": {
+            "description": "The Powers present in the system, as the game lists them.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "reinforcement": {
+            "description": "The game's reinforcement of the system, as it wrote it. Community tools read it as the control points of the current cycle.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "state": {
+            "description": "The system's Powerplay state, the game's word, such as Unoccupied, Exploited, Fortified or Stronghold.",
+            "type": "string"
+          },
+          "undermining": {
+            "description": "The game's undermining of the system, as it wrote it. Community tools read it as the control points of the current cycle.",
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "powers",
+          "conflict_progress"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "security": {
+        "description": "The system's security, as the game wrote it. Absent when the line gives none.",
+        "type": "string"
+      },
+      "system": {
+        "description": "The star system the politics are of: the one the game's line placed the player in.",
+        "type": "string"
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "factions",
+      "conflicts",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

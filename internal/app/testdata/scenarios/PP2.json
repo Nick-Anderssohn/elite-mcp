@@ -1,0 +1,14 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T20:20:00Z",
+  "cycle_ends": "2026-12-10T07:00:00Z",
+  "cycle_started": "2026-12-03T07:00:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "no_powerplay_line_since": "2026-12-06T20:00:00Z",
+  "no_powerplay_line_since_reason": "oldest_journal",
+  "not_known": [],
+  "pledged": false,
+  "warnings": []
+}

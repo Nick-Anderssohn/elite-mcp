@@ -1,6 +1,7 @@
 [
   "commander_ranks",
   "commander_status",
+  "current_system_politics",
   "engineering_plan",
   "engineers",
   "find_bodies",
@@ -13,6 +14,7 @@
   "materials",
   "missions",
   "plotted_route",
+  "powerplay_status",
   "ship_cargo",
   "ship_loadout",
   "stored_modules",

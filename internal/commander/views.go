@@ -496,12 +496,28 @@ type EngineeringInputsView struct {
 	Engineers Engineers
 }
 
-// RanksView answers the player's pilot ranks, and how far they are toward
-// the next rank of each ladder. Its Meta carries a WarnRankNotInTable when a
-// rank shown is a number the rank names table does not hold.
+// RanksView answers the player's pilot ranks, how far they are toward the
+// next rank of each ladder, and their reputation with the superpowers. Its
+// Meta carries a WarnRankNotInTable when a rank shown is a number the rank
+// names table does not hold.
 type RanksView struct {
 	Meta
-	Ranks Ranks
+	Ranks      Ranks
+	Reputation Reputation
+}
+
+// PledgeView answers the player's Powerplay pledge: the Power, the rank, the
+// merits, and the merits of the current cycle.
+type PledgeView struct {
+	Meta
+	Pledge Pledge
+}
+
+// PoliticsView answers the politics of the system the player is in, with
+// what their Powerplay pledge adds.
+type PoliticsView struct {
+	Meta
+	Politics SystemPolitics
 }
 
 // MissionsView answers which missions the player has, where they send the

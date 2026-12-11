@@ -259,14 +259,7 @@ func fileWarnings(got map[string]any, words ...string) []string {
 // powerWarnings returns the warnings of an answer that are about the power
 // draw.
 func powerWarnings(got map[string]any) []string {
-	var out []string
-	list, _ := got["warnings"].([]any)
-	for _, w := range list {
-		if s, _ := w.(string); strings.Contains(s, "power draw") {
-			out = append(out, s)
-		}
-	}
-	return out
+	return fileWarnings(got, "power draw")
 }
 
 // notKnownNames says whether an answer's not_known names part.

@@ -629,8 +629,41 @@ func TestPowerSchemaTexts(t *testing.T) {
 // figure, and that not_known words the reason word for word, with the
 // draw's own action.
 func TestPowerFileOfAnotherShipIsNotKnown(t *testing.T) {
+	e := drawLeftOut(t, commander.PowerFileOfAnotherShip)
+	const why = "The journals show that the game's power file, ModulesInfo.json, was last written while the player's ship was another than the one flown now, " +
+		"so its figures are not this ship's and are left out."
+	if e["why"] != why {
+		t.Errorf("why = %q, want %q", e["why"], why)
+	}
+}
+
+// TestPowerFileOfAnotherVesselIsNotKnown checks that a draw commander holds
+// as not known because the power file does not list the ship's power plant
+// is left out of power, and that not_known words the reason, a file last
+// written in another vessel or no loadout to check it against, with the
+// draw's own action, which says the panel is opened aboard the ship.
+func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
+	e := drawLeftOut(t, commander.PowerPlantNotListed)
+	why, _ := e["why"].(string)
+	for _, want := range []string{"ModulesInfo.json", "does not list this ship's power plant", "another vessel, such as the SRV", "no loadout to check it against"} {
+		if !strings.Contains(why, want) {
+			t.Errorf("why = %q, want it to say %q", why, want)
+		}
+	}
+}
+
+// drawLeftOut asks ship_loadout of a view whose draw commander holds as not
+// known for a reason, with no module's figure, as commander gives such a
+// view, and checks what every such answer shares, whatever the reason: the
+// capacity is kept; no draw field and no module's power_mw is shown;
+// not_known lists the draw alone, with the draw's own action, word for word
+// the one a draw not written yet gives, which says the panel is opened
+// aboard the ship; and there is no warning. It returns the draw's entry of
+// not_known, whose why is the caller's to check.
+func drawLeftOut(t *testing.T, reason commander.Known) map[string]any {
+	t.Helper()
 	v := loadoutView()
-	v.Power.Draw, v.Power.DrawMW, v.Power.DrawRetractedMW, v.Power.DrawAsOf = commander.PowerFileOfAnotherShip, 0, 0, time.Time{}
+	v.Power.Draw, v.Power.DrawMW, v.Power.DrawRetractedMW, v.Power.DrawAsOf = reason, 0, 0, time.Time{}
 	for i := range v.Loadout.Modules {
 		v.Loadout.Modules[i].PowerMW = commander.Opt[float64]{}
 	}
@@ -646,59 +679,16 @@ func TestPowerFileOfAnotherShipIsNotKnown(t *testing.T) {
 	}
 	for _, row := range rowsOf(t, got, "modules") {
 		if _, ok := row["power_mw"]; ok {
-			t.Errorf("the row of %v has a power_mw, and the file is another ship's", row["slot"])
+			t.Errorf("the row of %v has a power_mw, and the draw is not known", row["slot"])
 		}
 	}
 	if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"power.draw_mw"}) {
 		t.Errorf("not_known parts = %v, want the draw alone", parts)
-	}
-	e := notKnownEntry(t, got, "power.draw_mw")
-	const why = "The journals show that the game's power file, ModulesInfo.json, was last written while the player's ship was another than the one flown now, " +
-		"so its figures are not this ship's and are left out."
-	if e["why"] != why {
-		t.Errorf("why = %q, want %q", e["why"], why)
-	}
-	// The action is the draw's own, word for word: the one a draw not
-	// written yet gives.
-	notWrittenView := loadoutView()
-	notWrittenView.Power.Draw = commander.NotWrittenYet
-	_, notWritten := answerTo(t, &fakeTracker{loadout: notWrittenView}, shipLoadout, map[string]any{})
-	if how := notKnownEntry(t, notWritten, "power.draw_mw")["how_to_get_it"]; e["how_to_get_it"] != how {
-		t.Errorf("how_to_get_it = %q, want the draw's own action %q", e["how_to_get_it"], how)
 	}
 	if ws, _ := got["warnings"].([]any); len(ws) != 0 {
 		t.Errorf("warnings = %v, want none", ws)
 	}
-}
-
-// TestPowerFileOfAnotherVesselIsNotKnown checks that a draw commander holds
-// as not known because the power file does not list the ship's power plant
-// is left out of power, and that not_known words the reason, a file last
-// written in another vessel or no loadout to check it against, with the
-// draw's own action, which says the panel is opened aboard the ship.
-func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
-	v := loadoutView()
-	v.Power.Draw, v.Power.DrawMW, v.Power.DrawRetractedMW, v.Power.DrawAsOf = commander.PowerPlantNotListed, 0, 0, time.Time{}
-	_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
-	power, _ := got["power"].(map[string]any)
-	if power["capacity_mw"] != 15.3 {
-		t.Errorf("power = %v, want the capacity, which is known", power)
-	}
-	for _, field := range []string{"draw_mw", "draw_retracted_mw", "draw_as_of", "draw_is_stale"} {
-		if _, ok := power[field]; ok {
-			t.Errorf("power has %s, and the draw is not known: %v", field, power)
-		}
-	}
-	if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"power.draw_mw"}) {
-		t.Errorf("not_known parts = %v, want the draw alone", parts)
-	}
 	e := notKnownEntry(t, got, "power.draw_mw")
-	why := e["why"].(string)
-	for _, want := range []string{"ModulesInfo.json", "does not list this ship's power plant", "another vessel, such as the SRV", "no loadout to check it against"} {
-		if !strings.Contains(why, want) {
-			t.Errorf("why = %q, want it to say %q", why, want)
-		}
-	}
 
 	// The action is the draw's own, word for word: the one a draw not
 	// written yet gives.
@@ -711,4 +701,5 @@ func TestPowerFileOfAnotherVesselIsNotKnown(t *testing.T) {
 	if h, _ := e["how_to_get_it"].(string); !strings.Contains(h, "right-hand modules panel aboard the ship") {
 		t.Errorf("how_to_get_it = %q, want it to say the panel is opened aboard the ship", h)
 	}
+	return e
 }

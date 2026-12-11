@@ -1056,12 +1056,12 @@ The owner asked for plans for every open request of `docs/feature-requests.md`, 
 3. **Privacy.** A search may read the pledged Power from the journal and send its name to Spansh, and the answer then says so, as a search already does with the system the player is in. A faction's name that goes to Spansh is always an argument the caller passed: the server sends no faction it read from the journal. Nothing else read from the journal goes to Spansh.
 4. **Sources.** Spansh stays the only source of the searches; EDSM (request 9 (e)) stays out. A new table is copied only from EDDI, EliteDangerousCore or EDEngineer, as `NOTICE` says. A rule of the game that no source settles is not built: the tool says what is not known.
 5. **Research, decisions and probe records are committed to `feat/searches` as the planning goes.** Nothing goes to `main`.
+6. **The server instructions may be up to 4,000 characters** ("grow to 4,000 characters"). On 2026-12-10 the owner chose 3,600, with 4,000 put beside it. The text is 3,446 characters, and the four new tools and two new kinds of search of this set need up to 540, so 3,600 no longer holds them. Claude Code cuts instructions at 4,096. Put beside one other: keep 3,600 and shorten the words of other tools.
 
 **Not planned, with why:** EDSM as a second source (the owner's decision of milestone 1, and the faults found in its faction data); a ring filter on `find_systems` (a system record holds no rings, and the systems search ignores a ring filter); the signals of other systems, a system's merit modifiers and a table of the activities a Powerplay role allows (no source holds them; Frontier states the activities only inside the game and has changed them in at least eight updates); a threshold of a system's Powerplay state (every number is the community's, and two are disputed); an estimate of the rolls that raise an engineer's rank (no source has a figure); a page token (it changes every paging tool's arguments); notoriety (the journal of the game's build 4.5.0.0 gives it nowhere); an allocation limit for a rare good (no source has one).
 
 **Defaults the plans take, which the owner has not confirmed yet:**
 
-- The server instructions may be up to 4,000 characters. On 2026-12-10 the owner chose 3,600, with 4,000 put beside it. The text is 3,446 characters, and four new tools and two new kinds of search need up to 540, so 3,600 no longer holds them. The other way is to shorten the words of other tools.
 - The black-market sentence of F5 goes into `find_stations`.
 - Another ship is named by its id, the number `stored_ships` shows. `material_trade` is not given another ship.
 - The signals tool counts fleet carriers and never names them.

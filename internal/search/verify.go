@@ -144,8 +144,9 @@ func verifyBody(q BodyQuery, b Body) string {
 
 // VerifySystems reports whether every row satisfies the query and the rows
 // are in order of distance. q must be normalised, with its faction states and
-// Powers in the source's spelling. It checks each row as the source returned
-// it, before Service trims it. A breach is a *SourceContractError naming the
+// Powers in the source's spelling; each faction it names is read through
+// SearchedFactionNames. It checks each row as the source returned it, before
+// Service trims it. A breach is a *SourceContractError naming the
 // first row that broke the query; it proves the source ignored part of the
 // request.
 func VerifySystems(q SystemQuery, p SystemPage) error {
@@ -188,7 +189,27 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
 	}
+	for _, name := range q.FactionsPresent {
+		spellings := q.SearchedFactionNames(name)
+		if !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool { return slices.Contains(spellings, f.Name) }) {
+			return fmt.Sprintf("lists no faction named %s, and that faction was asked to be present", spellingsText(spellings))
+		}
+	}
+	if q.ControllingFaction != "" {
+		if spellings := q.SearchedFactionNames(q.ControllingFaction); !slices.Contains(spellings, s.ControllingFaction) {
+			return fmt.Sprintf("is controlled by the faction %q, and %s was asked for", s.ControllingFaction, spellingsText(spellings))
+		}
+	}
 	return ""
+}
+
+// spellingsText writes the spellings of one named faction for an error: the
+// one name quoted, or "one of" the several.
+func spellingsText(spellings []string) string {
+	if len(spellings) == 1 {
+		return fmt.Sprintf("%q", spellings[0])
+	}
+	return fmt.Sprintf("one of %q", spellings)
 }
 
 // VerifyStars reports whether every row satisfies the query and the rows are
@@ -229,8 +250,9 @@ func verifyStar(q StarQuery, s Star) string {
 }
 
 // VerifyStations reports whether every row satisfies the query and the rows
-// are in the requested order. q must be normalised, with its open names and
-// its station names in the source's spelling, and a query with a market part,
+// are in the requested order. q must be normalised, with its open names, its
+// station names and its controlling faction in the source's spelling, and a
+// query with a market part,
 // ships or modules must carry its freshness window. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
 // the source ignored part of the request.
@@ -294,6 +316,11 @@ func verifyStation(q StationQuery, s Station) string {
 	}
 	if q.Location == LocationPlanetary && !s.Planetary {
 		return "is orbital, and planetary was asked for"
+	}
+	if q.ControllingFaction != "" {
+		if spellings := q.SearchedFactionNames(q.ControllingFaction); !slices.Contains(spellings, s.ControllingFaction) {
+			return fmt.Sprintf("is controlled by %q, and the faction %s was asked for", s.ControllingFaction, spellingsText(spellings))
+		}
 	}
 	if q.Market != nil {
 		if why := verifyMarket(q, s); why != "" {

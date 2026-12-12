@@ -203,6 +203,11 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		if field, ok := vocabFields[search.VocabStation]; ok {
 			t.Errorf("%s names come from %+v; there is no list of every station", search.VocabStation, field)
 		}
+		// Nor have faction names: they are resolved through
+		// FindFactionNames.
+		if field, ok := vocabFields[search.VocabFaction]; ok {
+			t.Errorf("%s names come from %+v; there is no list of every faction", search.VocabFaction, field)
+		}
 	})
 	t.Run("Allegiance", func(t *testing.T) {
 		namesMapped(t, search.AllAllegiances(), allegianceNames, recordedList(t, fieldAllegiance))

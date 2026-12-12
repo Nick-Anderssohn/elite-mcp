@@ -99,7 +99,9 @@ const (
 	// only the factions in a state the query asked for: those whose main state
 	// was asked for first, then those matched only through an active state,
 	// each by influence, largest first. It counts the matching factions it
-	// left out in SystemInfo.FactionsOmitted.
+	// left out in SystemInfo.FactionsOmitted. It is also the most different
+	// factions SystemQuery.FactionsPresent and SystemQuery.ControllingFaction
+	// may name together, so that a row can show each.
 	MaxFactions = 2
 	// MaxActiveStates is the most active states a kept faction keeps. Service
 	// keeps the states the query asked for first, then the rest in the
@@ -267,6 +269,16 @@ type StationQuery struct {
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 
+	// ControllingFaction asks for stations this minor faction controls. A
+	// caller writes it as it likes; Service resolves it to the source's own
+	// spellings before searching (see Service.resolveFactionName), holds the
+	// first in it and every one in FactionSpellings. Empty means any.
+	ControllingFaction string
+	// FactionSpellings holds every spelling of the named faction the search
+	// is for. Service replaces whatever a query brings with its own; a
+	// caller leaves it empty. Read it through SearchedFactionNames.
+	FactionSpellings FactionSpellings
+
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part with ships or modules, and the
 	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
@@ -290,6 +302,14 @@ func (q StationQuery) SearchedStationNames() []string {
 	default:
 		return slices.Clone(q.StationSpellings)
 	}
+}
+
+// SearchedFactionNames returns the spellings of name, a faction q names, that
+// q searches for (see FactionSpellings.Of). A source builds its controlling
+// faction filter from it and VerifyStations checks rows against it. The
+// caller may change the slice.
+func (q StationQuery) SearchedFactionNames(name string) []string {
+	return q.FactionSpellings.Of(name)
 }
 
 // MarketWindow returns the span the market data of q's results must lie in,
@@ -357,7 +377,11 @@ type Station struct {
 	Services       []StationService // the ones the domain knows; others are dropped
 	MaterialTrader MaterialTrader   // empty when the station has none
 	TechBroker     TechBroker       // empty when the station has none
-	UpdatedAt      time.Time
+	// ControllingFaction is what the source names as controlling the
+	// station, in its own spelling: most often a minor faction, though it
+	// need not be one of the system's. Empty when the source gives none.
+	ControllingFaction string
+	UpdatedAt          time.Time
 
 	// Market is the station's offer for the commodity the query asked
 	// about, and nothing else. It is nil when the query has no market part,
@@ -551,10 +575,68 @@ type SystemQuery struct {
 	ControllingPowers []string
 	PowerStates       []PowerState // any of these
 	MinPopulation     int64        // 0 means no limit
+	// FactionsPresent asks for a system where every one of these minor
+	// factions is present, unlike the other lists. ControllingFaction asks
+	// for a system this minor faction controls; empty means any. Together
+	// they name at most MaxFactions different factions. A caller writes each
+	// name as it likes; Service resolves each to the source's own spellings
+	// before searching (see Service.resolveFactionName), holds the first in
+	// the field and every one in FactionSpellings.
+	FactionsPresent    []string
+	ControllingFaction string
+	// FactionSpellings holds every spelling of each named faction the search
+	// is for. Service replaces whatever a query brings with its own; a
+	// caller leaves it empty. Read it through SearchedFactionNames.
+	FactionSpellings FactionSpellings
 	// ReferenceSystemOnly asks only for the reference system's own row.
 	// verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// SearchedFactionNames returns the spellings of name, a faction q names, that
+// q searches for (see FactionSpellings.Of). A source builds its faction
+// filters from it and VerifySystems checks rows against it. The caller may
+// change the slice.
+func (q SystemQuery) SearchedFactionNames(name string) []string {
+	return q.FactionSpellings.Of(name)
+}
+
+// FactionSpellings holds, for each minor faction a query names, every
+// spelling of it the search is for, under the name the query holds, which is
+// the first of them. The source's search matches a faction's name exactly,
+// capitals included, so a named faction is searched for in every spelling
+// the source's name lookup returned that matches it (see
+// Service.resolveFactionName). Only Service fills it in.
+type FactionSpellings map[string][]string
+
+// Of returns the spellings of name that a search is for, in order: those s
+// holds for it when it holds any, and otherwise name alone, as Normalize
+// leaves a query no Service prepared. It returns nil for an empty name. This
+// is the one place the rule is written: a source writes its faction filters
+// from it, and verification reads a row against it. The caller may change
+// the slice.
+func (s FactionSpellings) Of(name string) []string {
+	switch {
+	case name == "":
+		return nil
+	case len(s[name]) == 0:
+		return []string{name}
+	default:
+		return slices.Clone(s[name])
+	}
+}
+
+// clone returns a copy of s that shares nothing with it, nil for none.
+func (s FactionSpellings) clone() FactionSpellings {
+	if len(s) == 0 {
+		return nil
+	}
+	out := make(FactionSpellings, len(s))
+	for name, spellings := range s {
+		out[name] = slices.Clone(spellings)
+	}
+	return out
 }
 
 // SystemInfo is one row of a system search.

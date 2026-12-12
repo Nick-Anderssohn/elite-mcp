@@ -21,10 +21,18 @@ type Source interface {
 	// The lookup may be fuzzy and may give one name twice: an exact match is
 	// not promised. It returns no names, and no error, when it finds none.
 	FindStationNames(ctx context.Context, name string) ([]string, error)
+	// FindFactionNames returns the names of minor factions like name, each
+	// as the source spells it, in the source's order, which is not best
+	// first. The lookup may be fuzzy and may cut its list short: an exact
+	// match is not promised. It returns no names, and no error, when it
+	// finds none.
+	FindFactionNames(ctx context.Context, name string) ([]string, error)
 	// Stations runs a normalised query whose ReferenceSystem is the canonical
 	// name, whose open names are the source's own spellings, and whose
 	// station names, when set, are names FindStationNames returned, read
-	// through SearchedStationNames: a row named any of them answers. A query
+	// through SearchedStationNames: a row named any of them answers. Its
+	// controlling faction, when set, is read through SearchedFactionNames: a
+	// row controlled by any of its spellings answers. A query
 	// with a market part, ships or modules carries its freshness window. It
 	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
 	// Page, Limit and Market. A row holds only the offers that answer the
@@ -42,7 +50,9 @@ type Source interface {
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
 	// canonical name and whose faction states and Powers are the source's
-	// own spellings. It returns the rows, nearest first, with Total and
+	// own spellings. Each faction it names, present or in control, is read
+	// through SearchedFactionNames: a faction of the row named any of its
+	// spellings answers. It returns the rows, nearest first, with Total and
 	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
 	// every faction and every Power the source lists for the system, with
 	// allegiance, security and Power state as the domain's values.
@@ -98,8 +108,9 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // Stations runs a station search: it normalises q, resolves the reference
 // system to its canonical name, resolves every open name to the source's own
 // spelling, then the station name to every spelling of it (see
-// resolveStationName), sets the freshness window from the clock when q has a
-// market part, ships or modules, runs the search through the source,
+// resolveStationName), then the controlling faction to every spelling of it
+// (see resolveFactionName), sets the freshness window from the clock when q
+// has a market part, ships or modules, runs the search through the source,
 // verifies the result, and trims each row's ship and module offers (see
 // trimOffers). Rows reach the caller only when they pass verification; on any
 // error the page is empty.
@@ -125,6 +136,15 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	n.StationName = ""
 	if len(n.StationSpellings) > 0 {
 		n.StationName = n.StationSpellings[0]
+	}
+	// So are the faction's spellings, resolved after every name of a list.
+	n.FactionSpellings = nil
+	if n.ControllingFaction != "" {
+		f := s.factionResolver(ref.Name)
+		if n.ControllingFaction, err = f.resolve(ctx, n.ControllingFaction); err != nil {
+			return StationPage{}, err
+		}
+		n.FactionSpellings = f.spellings
 	}
 	// The window is the service's alone: one a query brought with it, from
 	// an earlier search, is never reused.
@@ -187,10 +207,11 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 
 // Systems runs a system search: it normalises q, resolves the reference
 // system to its canonical name, resolves every faction state and Power to the
-// source's own spelling, runs the search through the source, verifies the
-// result, and trims each row's factions and Powers (see trimSystems). Rows
-// reach the caller only when they pass verification; on any error the page
-// is empty.
+// source's own spelling, then every named faction, present and in control,
+// to every spelling of it (see resolveFactionName), runs the search through
+// the source, verifies the result, and trims each row's factions and Powers
+// (see trimSystems). Rows reach the caller only when they pass verification;
+// on any error the page is empty.
 func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -203,6 +224,9 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	n.ReferenceSystem = ref.Name
 
 	if err := s.resolveSystemNames(ctx, &n); err != nil {
+		return SystemPage{}, err
+	}
+	if err := s.resolveSystemFactions(ctx, &n); err != nil {
 		return SystemPage{}, err
 	}
 

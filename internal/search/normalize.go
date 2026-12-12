@@ -17,7 +17,9 @@ import (
 // Fleet carriers and settlements stay left out unless the query includes
 // them. The station name's surrounding spaces are removed; a blank one means
 // any station and is not an error. StationSpellings is kept, copied, as
-// given: only Service fills it in.
+// given: only Service fills it in. So is the controlling faction: its
+// surrounding spaces are removed, a blank one means any, and
+// FactionSpellings is kept, copied, as given.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -47,6 +49,8 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	}
 	n.StationName = strings.TrimSpace(q.StationName)
 	n.StationSpellings = slices.Clone(q.StationSpellings)
+	n.ControllingFaction = strings.TrimSpace(q.ControllingFaction)
+	n.FactionSpellings = q.FactionSpellings.clone()
 
 	if err := checkRange("MaxDistanceLY", q.MaxDistanceLY); err != nil {
 		return StationQuery{}, err
@@ -299,13 +303,18 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// faction state and Power name are removed; a Limit of 0 is DefaultLimit. A
-// value given twice is asked for once, at its first place.
+// faction state, Power and faction name are removed; a Limit of 0 is
+// DefaultLimit. A value given twice is asked for once, at its first place. A
+// blank ControllingFaction means any. FactionSpellings is kept, copied, as
+// given: only Service fills it in.
 //
-// Rejected: an empty reference system, faction state or Power name; a
-// negative, NaN or infinite distance; a negative population; an allegiance,
-// security level or Power state outside its closed set; a negative page; a
-// limit outside 0 to MaxLimit.
+// Rejected: an empty reference system, faction state, Power name or name in
+// FactionsPresent; FactionsPresent and ControllingFaction naming more than
+// MaxFactions different factions together, names that differ only in case
+// counting once (ProblemAboveJointMax, for FactionsPresent); a negative, NaN
+// or infinite distance; a negative population; an allegiance, security
+// level or Power state outside its closed set; a negative page; a limit
+// outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q SystemQuery) Normalize() (SystemQuery, error) {
@@ -338,10 +347,31 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	if n.PowerStates, err = uniqueInSet("PowerStates", q.PowerStates, AllPowerStates()); err != nil {
 		return SystemQuery{}, err
 	}
+	if n.FactionsPresent, err = uniqueNames("FactionsPresent", q.FactionsPresent); err != nil {
+		return SystemQuery{}, err
+	}
+	n.ControllingFaction = strings.TrimSpace(q.ControllingFaction)
+	if named := countFolded(n.FactionsPresent, n.ControllingFaction); named > MaxFactions {
+		return SystemQuery{}, invalid("FactionsPresent", ProblemAboveJointMax, strconv.Itoa(named))
+	}
+	n.FactionSpellings = q.FactionSpellings.clone()
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return SystemQuery{}, err
 	}
 	return n, nil
+}
+
+// countFolded returns how many different names lists hold together, names
+// that differ only in case counting once and an empty name not at all.
+func countFolded(lists []string, more ...string) int {
+	var seen []string
+	for _, name := range slices.Concat(lists, more) {
+		folded := strings.ToLower(name)
+		if folded != "" && !slices.Contains(seen, folded) {
+			seen = append(seen, folded)
+		}
+	}
+	return len(seen)
 }
 
 // Normalize applies defaults and rejects invalid input. It returns a copy and

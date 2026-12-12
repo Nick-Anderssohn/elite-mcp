@@ -43,6 +43,9 @@ import (
 //   - A transfer price and time are those of the last list, quoted to the
 //     station where that list was written. A ship stored since then has
 //     neither, and nor has one sent for since.
+//   - A ship's rebuy cost is the one the game wrote with the last loadout
+//     line held for its id, with that line's time: the loadout held keeps
+//     it. A ship with no loadout held, or whose line gave none, has none.
 //
 // The lines are applied whether a list is held or not: a list replaces
 // everything, but a transfer before it gives the arrival of a ship it names as
@@ -74,6 +77,13 @@ type StoredShip struct {
 	// Value, in credits, is the last list's; not given for a ship stored
 	// since.
 	Value Opt[int64]
+	// Rebuy is the ship's rebuy cost in credits, as the game wrote it with
+	// the last loadout line held for the ship's id, 0 among them; RebuyAsOf
+	// is that line's time. Neither is given when no loadout is held for the
+	// id, or its line gave no rebuy cost. A module line since does not change
+	// them: they are the line's own figure, never worked out.
+	Rebuy     Opt[int64]
+	RebuyAsOf Opt[time.Time]
 }
 
 // StoredShips is the ships the player has in storage: the game's last list,
@@ -331,6 +341,9 @@ func (s *State) StoredShips(now time.Time) StoredShips {
 		}
 		if v.Place.InTransit {
 			v.TransferCost, v.TransferTime = Opt[int64]{}, Opt[int64]{}
+		}
+		if l := c.loadouts[sh.id]; l != nil && l.figures.Rebuy.Given {
+			v.Rebuy, v.RebuyAsOf = l.figures.Rebuy, Some(l.at)
 		}
 		out.Ships = append(out.Ships, v)
 	}

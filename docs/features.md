@@ -308,22 +308,23 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 
 ### `ship_cargo` (built)
 
-**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?"
+**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?" "Am I carrying any Powerplay goods?"
 
 It reads the game's journal files and its `Cargo.json` on this PC, and changes nothing. It calls no outside service.
 
 - **Inputs:** none.
 - **Each answer gives:**
   - When the cargo was written, and whether it is the game's `Cargo.json` or the last journal line that listed the hold.
-  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; and whether it is for a mission. At most 100 kinds; the answer counts the kinds and tons left out.
+  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; whether it is for a mission; and whether it is a Powerplay good, that is, whether its code is on the list of Powerplay goods the server bundles. At most 100 kinds; the answer counts the kinds and tons left out.
   - The tons in the hold, the hold's capacity from the ship's last loadout, with when the game wrote it, and the room left.
+  - The units of Powerplay goods in the hold, of every kind, those left out included.
   - The stolen units in all, and the player's legal state, the game's own word, passed on unchanged, as in `commander_status`.
   - What every state answer carries.
 - **Limits:**
   - It is the ship's hold, never the SRV's. When the game's file lists the SRV's hold, the ship's cargo is the last journal line that listed it, with a warning.
   - The capacity is as old as the ship's last loadout.
   - The legal state is known only while the game runs. The server explains none of its words, and says only what has been seen of `Allied` and `Hostile`, as `commander_status` does.
-  - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
+  - The one table of commodities bundled is the list of Powerplay goods: the codes of the commodities of the game's Powerplay category in EDDI, a community tool. It names no English name, so goods the game writes no display name for are shown by their code. The list says neither which Power a good belongs to nor what it is for, and may hold goods the game no longer hands out; the tool says so, and does not judge whether carrying such goods is a risk where the player is. A row is marked by its code alone, and the code the game writes in the hold for a Powerplay good has not yet been seen in a journal: if a Powerplay good's row is not marked, its code is the row to add to the table.
 
 ### `engineers` (built)
 

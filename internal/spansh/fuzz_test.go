@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -192,20 +193,62 @@ func FuzzDecodeBodies(f *testing.F) {
 // FuzzDecodeSystems checks that no input makes the system search decoder
 // panic, that a failure is always a contract error, and that a decoded row
 // only ever holds values of the domain's closed sets or none: allegiance,
-// security and Power state. A list Spansh sends empty is no list. It runs
-// decodeSystemSearch, the systems search's decoder, not the name lookup's.
+// security and Power state, and each embedded station's services and class.
+// A list Spansh sends empty is no list. It runs the systems search's
+// decoder, not the name lookup's, both for a search with a station service,
+// which reads the stations, and for one without, which never reads them and
+// so fails on no answer the other decodes.
 func FuzzDecodeSystems(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindSystemSearch) {
 		f.Add(s.data)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
+		withStations, stationsErr := decodeSystems(data, true)
+		if stationsErr != nil {
+			var ce *search.SourceContractError
+			if !errors.As(stationsErr, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", stationsErr, stationsErr)
+			}
+		}
 		page, err := decodeSystemSearch(data)
 		if err != nil {
 			var ce *search.SourceContractError
 			if !errors.As(err, &ce) {
 				t.Fatalf("error %v (%T) is not a contract error", err, err)
 			}
+			if stationsErr == nil {
+				t.Errorf("the answer decodes with its stations and not without them: %v", err)
+			}
 			return
+		}
+		for i, s := range page.Systems {
+			if s.Stations != nil {
+				t.Errorf("row %d holds stations, which were not asked for", i)
+			}
+		}
+		if stationsErr == nil {
+			if len(withStations.Systems) != len(page.Systems) {
+				t.Fatalf("%d rows with the stations, %d without", len(withStations.Systems), len(page.Systems))
+			}
+			for i, s := range withStations.Systems {
+				for _, st := range s.Stations {
+					if st.Class != classOf(st.Type) {
+						t.Errorf("row %d: station %q of type %q has the class %q", i, st.Name, st.Type, st.Class)
+					}
+					if !slices.Contains(search.AllPadSizes(), st.LargestPad) {
+						t.Errorf("row %d: station %q has the pad %q", i, st.Name, st.LargestPad)
+					}
+					for _, svc := range st.Services {
+						if !slices.Contains(search.AllStationServices(), svc) {
+							t.Errorf("row %d: station %q offers %q", i, st.Name, svc)
+						}
+					}
+				}
+				s.Stations = nil
+				if !reflect.DeepEqual(s, page.Systems[i]) {
+					t.Errorf("row %d differs, apart from its stations:\n%+v\n%+v", i, s, page.Systems[i])
+				}
+			}
 		}
 		if page.TotalIsCapped != (page.Total >= countCap) {
 			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)

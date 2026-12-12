@@ -1,0 +1,54 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "power": {
+      "value": [
+        "Jerome Archer"
+      ]
+    },
+    "power_state": {
+      "value": [
+        "Unoccupied"
+      ]
+    },
+    "stations": [
+      {
+        "type": {
+          "value": [
+            "Outpost",
+            "Planetary Outpost",
+            "Planetary Construction Depot",
+            "Space Construction Depot",
+            "Coriolis Starport",
+            "Orbis Starport",
+            "Dodec Starport",
+            "Asteroid base",
+            "Planetary Port",
+            "Ocellus Starport",
+            "Mega ship",
+            "Dockable Planet Station",
+            "Surface Settlement"
+          ]
+        },
+        "services": {
+          "value": [
+            "Market"
+          ]
+        }
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

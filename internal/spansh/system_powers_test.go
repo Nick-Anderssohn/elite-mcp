@@ -2,8 +2,11 @@ package spansh
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -77,6 +80,188 @@ func TestDecodeSystemPowerplay(t *testing.T) {
 			t.Errorf("an empty list decodes as %+v, want none", page.Systems[0].ConflictProgress)
 		}
 	})
+	t.Run("embedded_stations", func(t *testing.T) {
+		page, err := decodeSystems(readFile(t, "responses/system_search/acquisition_with_a_market.json"), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Systems) != 3 {
+			t.Fatalf("%d rows, want 3", len(page.Systems))
+		}
+		// Its services are plain names; those the domain does not know, such
+		// as Dock and System Colonisation, are dropped.
+		want := []search.SystemStation{{
+			MarketID: 4208746755, Name: "Example Terminal", Type: "Outpost", Class: search.ClassStation,
+			ArrivalLS: 6.211252, LargestPad: search.PadMedium,
+			Services: []search.StationService{search.ServiceBlackMarket, search.ServiceMarket, search.ServiceUniversalCartographics,
+				search.ServiceRestock, search.ServiceRefuel, search.ServiceRepair, search.ServiceSearchAndRescue},
+		}}
+		if got := page.Systems[0].Stations; !reflect.DeepEqual(got, want) {
+			t.Errorf("row 0's stations =\n %+v\nwant\n %+v", got, want)
+		}
+		// Every row of the answer has a station with a market.
+		for _, s := range page.Systems {
+			if !slices.ContainsFunc(s.Stations, func(st search.SystemStation) bool {
+				return slices.Contains(st.Services, search.ServiceMarket)
+			}) {
+				t.Errorf("%s: stations %+v, none with a market", s.Name, s.Stations)
+			}
+		}
+
+		// A fleet carrier and a settlement get their classes; a station with
+		// no type, pad counts or services keeps what it has; a service is
+		// kept once; a record with no stations has none.
+		page, err = decodeSystems([]byte(`{"results":[{"name":"A","stations":[`+
+			`{"name":"Example Carrier","market_id":1,"type":"Drake-Class Carrier","has_large_pad":true,"services":["Market","Market"]},`+
+			`{"name":"Example Settlement","type":"Settlement","small_pads":1,"services":["Shipyard"]},`+
+			`{"name":"Example Station","distance_to_arrival":12.5}]},{"name":"B","stations":[]},{"name":"C"}]}`), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantRows := [][]search.SystemStation{
+			{
+				{MarketID: 1, Name: "Example Carrier", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier, LargestPad: search.PadLarge,
+					Services: []search.StationService{search.ServiceMarket}},
+				{Name: "Example Settlement", Type: "Settlement", Class: search.ClassSettlement, LargestPad: search.PadSmall,
+					Services: []search.StationService{search.ServiceShipyard}},
+				{Name: "Example Station", Class: search.ClassStation, ArrivalLS: 12.5, LargestPad: search.PadUnknown},
+			},
+			nil, nil,
+		}
+		for i, want := range wantRows {
+			if got := page.Systems[i].Stations; !reflect.DeepEqual(got, want) {
+				t.Errorf("row %d's stations =\n %+v\nwant\n %+v", i, got, want)
+			}
+		}
+	})
+	t.Run("stations_only_when_asked", func(t *testing.T) {
+		// Without a station service the stations are never read: the
+		// recorded rows hold none, and a row whose stations are of no shape
+		// the package knows still decodes.
+		page := decodeSystemFile(t, "acquisition_with_a_market.json")
+		for _, s := range page.Systems {
+			if s.Stations != nil {
+				t.Errorf("%s: stations %+v, which were not asked for", s.Name, s.Stations)
+			}
+		}
+		broken := []byte(`{"results":[{"name":"A","stations":{"name":7}}]}`)
+		if _, err := decodeSystemSearch(broken); err != nil {
+			t.Errorf("without a station service: %v", err)
+		}
+		// With one, such stations are a contract error that names the row.
+		_, err := decodeSystems(broken, true)
+		wantDetail(t, asContract(t, err), "the stations of row 0 do not decode")
+
+		// Through the adapter: a search that names no service leaves every
+		// row without stations, and one that names one fills them in.
+		r := newReplay(t)
+		ctx := context.Background()
+		q := servicedSystem(t, acquisitionWithAMarketQuery())
+		with, err := r.client.Systems(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range with.Systems {
+			if len(s.Stations) == 0 {
+				t.Errorf("%s: no stations, and a station service was asked for", s.Name)
+			}
+		}
+		without, err := r.client.Systems(ctx, servicedSystem(t, roleUnderminingQuery()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range without.Systems {
+			if s.Stations != nil {
+				t.Errorf("%s: stations %+v, which were not asked for", s.Name, s.Stations)
+			}
+		}
+	})
+}
+
+// TestStationServiceRows checks that the recorded rows of the acquisition
+// search with a market come back, through the service, each with its
+// matching station and their count, and no list of stations.
+func TestStationServiceRows(t *testing.T) {
+	r := newReplay(t)
+	page, err := r.svc.Systems(context.Background(), acquisitionWithAMarketQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Systems) != 3 {
+		t.Fatalf("%d rows, want 3", len(page.Systems))
+	}
+	for _, s := range page.Systems {
+		if s.MatchingStation == nil || s.MatchingStations != 1 || s.Stations != nil {
+			t.Errorf("%s: matching station %+v, %d matching, stations %+v; want one, 1, none", s.Name, s.MatchingStation, s.MatchingStations, s.Stations)
+			continue
+		}
+		if !strings.HasPrefix(s.MatchingStation.Name, "Example ") || !slices.Contains(s.MatchingStation.Services, search.ServiceMarket) {
+			t.Errorf("%s: matching station %+v", s.Name, s.MatchingStation)
+		}
+		if s.PledgeRole != search.RoleAcquisition {
+			t.Errorf("%s: role %q, want acquisition", s.Name, s.PledgeRole)
+		}
+	}
+}
+
+// TestRecordedSystemRowsNameNoPlayersStation walks every recorded answer of
+// the systems search and holds the name of each station a row embeds to a
+// made-up one that starts with "Example", but for Hutton Orbital, the game's
+// own station that boom.json keeps: a system near Sol that no Power controls
+// is often a player's colony, whose stations carry names a player chose.
+func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
+	seen := 0
+	for _, s := range seeds(t, replayDir, kindSystemSearch) {
+		for _, name := range embeddedStationNames(t, s.name, s.data) {
+			seen++
+			if problem := stationNameProblem(name); problem != "" {
+				t.Errorf("%s: %s", s.name, problem)
+			}
+		}
+	}
+	if seen < 4 {
+		t.Errorf("%d embedded stations seen, want at least the 4 recorded", seen)
+	}
+	t.Run("the_check_can_fail", func(t *testing.T) {
+		for _, name := range []string{"Elias Terminal", "Example", "example Terminal", "X-Example Base"} {
+			if stationNameProblem(name) == "" {
+				t.Errorf("%q passes", name)
+			}
+		}
+	})
+}
+
+// embeddedStationNames returns the name of every station the rows of data, a
+// recorded system search answer named name, embed.
+func embeddedStationNames(t *testing.T, name string, data []byte) []string {
+	t.Helper()
+	var answer struct {
+		Results []struct {
+			Stations []struct {
+				Name string `json:"name"`
+			} `json:"stations"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	var out []string
+	for _, r := range answer.Results {
+		for _, st := range r.Stations {
+			out = append(out, st.Name)
+		}
+	}
+	return out
+}
+
+// stationNameProblem says why name, a station a recorded system row embeds,
+// may be a name a player chose, or "" when it is a made-up name that starts
+// with "Example " or the game's own Hutton Orbital.
+func stationNameProblem(name string) string {
+	if name == "Hutton Orbital" || strings.HasPrefix(name, "Example ") {
+		return ""
+	}
+	return fmt.Sprintf("the embedded station %q is neither made up, starting with Example, nor Hutton Orbital", name)
 }
 
 // TestIgnoredSystemPowerplayFilterIsCaught serves, for each Powerplay filter,
@@ -106,6 +291,19 @@ func TestIgnoredSystemPowerplayFilterIsCaught(t *testing.T) {
 		wantDetail(t, ce, `row 1`)
 		wantDetail(t, ce, `has the role reinforcement for "Jerome Archer"`)
 		wantDetail(t, ce, `undermining was asked for`)
+		if len(page.Systems) != 0 {
+			t.Errorf("%d rows returned with the error", len(page.Systems))
+		}
+	})
+	t.Run("station_service", func(t *testing.T) {
+		// A row whose one station offers no market.
+		r := newReplay(t)
+		r.answerSystemSearch(t, "acquisition_with_a_market", file(200, "system_search/station_filter_ignored.json"))
+
+		page, err := r.svc.Systems(context.Background(), acquisitionWithAMarketQuery())
+		ce := asContract(t, err)
+		wantDetail(t, ce, `row 1`)
+		wantDetail(t, ce, `offers the service market`)
 		if len(page.Systems) != 0 {
 			t.Errorf("%d rows returned with the error", len(page.Systems))
 		}

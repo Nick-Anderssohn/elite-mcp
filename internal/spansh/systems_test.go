@@ -57,6 +57,18 @@ var systemCases = []systemCase{
 	{"FactionControls", "faction_controls", factionControlsQuery()},
 	{"PowersOnUnoccupied", "powers_on_unoccupied", powersOnUnoccupiedQuery()},
 	{"RoleUndermining", "role_undermining", roleUnderminingQuery()},
+	{"AcquisitionWithAMarket", "acquisition_with_a_market", acquisitionWithAMarketQuery()},
+}
+
+// acquisitionWithAMarketQuery is a search for the systems within 50 ly of
+// Sol that Jerome Archer could acquire and that have a station with a
+// market, the Power typed as a caller might, with a page of 3.
+func acquisitionWithAMarketQuery() search.SystemQuery {
+	return search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
+		PledgeRole: search.RoleAcquisition, RolePower: "jerome archer",
+		StationService: search.ServiceMarket,
+	}
 }
 
 // roleUnderminingQuery is a search for the systems within 50 ly of Sol that
@@ -264,6 +276,38 @@ func TestSystemFilterBuilders(t *testing.T) {
 		sameJSON(t, b.filter(t, "power"), `{"value":["Jerome Archer"]}`)
 		b.onlyFilters(t, "power_state", "power")
 	})
+	t.Run("StationService", func(t *testing.T) {
+		// One entry, met by one station: every type of the systems search's
+		// own stations list but the fleet carrier's and the settlement's, in
+		// the list's order, and the one service in Spansh's spelling.
+		var types []string
+		for _, typ := range recordedList(t, fieldStationTypes) {
+			if typ != classTypes[search.ClassFleetCarrier] && typ != classTypes[search.ClassSettlement] {
+				types = append(types, typ)
+			}
+		}
+		if len(types) != len(recordedList(t, fieldStationTypes))-2 {
+			t.Fatalf("the recorded stations list %q does not hold both left-out types once", recordedList(t, fieldStationTypes))
+		}
+		value, err := json.Marshal(types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := buildSystem(t, with(func(q *search.SystemQuery) { q.StationService = search.ServiceMarket }))
+		sameJSON(t, b.filter(t, "stations"), `[{"type":{"value":`+string(value)+`},"services":{"value":["Market"]}}]`)
+		b.onlyFilters(t, "stations")
+
+		// The Record Cleaner, by Spansh's raw value, beside a role.
+		b = buildSystem(t, with(func(q *search.SystemQuery) {
+			q.StationService = search.ServiceRecordCleaner
+			q.PledgeRole, q.RolePower = search.RoleAcquisition, "Jerome Archer"
+		}))
+		sameJSON(t, b.filter(t, "stations"), `[{"type":{"value":`+string(value)+`},"services":{"value":["UnderworldContact"]}}]`)
+		b.onlyFilters(t, "power_state", "power", "stations")
+
+		// No service asked for: no filter.
+		buildSystem(t, base).onlyFilters(t)
+	})
 	t.Run("RolePowerAlone", func(t *testing.T) {
 		// A Power with no role filters nothing.
 		buildSystem(t, with(func(q *search.SystemQuery) { q.RolePower = "Jerome Archer" })).onlyFilters(t)
@@ -316,8 +360,9 @@ func TestSystemFilterBuilders(t *testing.T) {
 			Powers:            []string{"Yuri Grom"},
 			PowerStates:       []search.PowerState{search.PowerStateStronghold},
 			MinPopulation:     1,
+			StationService:    search.ServiceShipyard,
 		}).onlyFilters(t, "distance", "allegiance", "security", "minor_faction_presences", "controlling_power",
-			"power", "power_state", "population")
+			"power", "power_state", "population", "stations")
 	})
 	t.Run("EntryKeepsItsOwnStates", func(t *testing.T) {
 		states := []string{"Boom"}
@@ -368,6 +413,8 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 				{fieldControllingPower, len(q.ControllingPowers) > 0 || len(q.Powers) > 0 || q.RolePower != ""},
 				{fieldPower, len(q.Powers) > 0 || q.PledgeRole == search.RoleAcquisition},
 				{fieldPowerState, len(q.PowerStates) > 0 || q.PledgeRole != ""},
+				// The types and the services come from one answer.
+				{fieldStationTypes, q.StationService != ""},
 			} {
 				want := 0
 				if list.used {
@@ -625,7 +672,7 @@ func TestDecodeSystems(t *testing.T) {
 	})
 }
 
-// TestDecodeSystemValueLists checks that the six system value lists decode
+// TestDecodeSystemValueLists checks that the eight system value lists decode
 // from the recorded answers, with Spansh's own spellings, and that Names
 // serves the two open vocabularies read from them.
 func TestDecodeSystemValueLists(t *testing.T) {
@@ -641,8 +688,12 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		{fieldControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldFactionStates, 21, []string{"Boom", "Civil War", "None", "Infrastructure Failure"}},
+		// The two keys of the stations list a search for a station's service
+		// reads: every type the classes name, and every mapped service.
+		{fieldStationTypes, 15, mapValues(classTypes)},
+		{fieldStationServices, 43, mapValues(serviceNames)},
 	} {
-		t.Run(c.field.name, func(t *testing.T) {
+		t.Run(c.field.String(), func(t *testing.T) {
 			list := recordedList(t, c.field)
 			if len(list) != c.count {
 				t.Errorf("%d values, want the %d recorded", len(list), c.count)
@@ -804,6 +855,15 @@ func TestMissingSystemMappedValueStopsSearch(t *testing.T) {
 		{"PowerStateBesideARole", fieldPowerState, "power_state_without_stronghold", `"Stronghold" is not in Spansh's power_state list`, "stronghold",
 			search.SystemQuery{ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3, PledgeRole: search.RoleReinforcement, RolePower: "Jerome Archer",
 				PowerStates: []search.PowerState{search.PowerStateStronghold}}},
+		// The service's string, from the services of the systems search's
+		// stations list, names the service.
+		{"StationService", fieldStationServices, "stations_without_market", `"Market" is not in Spansh's stations services list`, "market",
+			acquisitionWithAMarketQuery()},
+		// A type of a class left out is checked for the adapter's own sake,
+		// so it names no value; its list is the systems search's, not the
+		// station search's.
+		{"StationType", fieldStationTypes, "stations_without_drake_class_carrier", `"Drake-Class Carrier" is not in Spansh's stations type list`, "",
+			acquisitionWithAMarketQuery()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
@@ -867,6 +927,8 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnmappedAllegiance": every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
 		"UnmappedSecurity":   every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
 		"UnmappedPowerState": every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),
+		// Interstellar Factors has no mapping, as the update removed it.
+		"UnmappedStationService": every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.systemSearch(ctx, q)

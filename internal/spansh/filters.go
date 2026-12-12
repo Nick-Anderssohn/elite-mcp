@@ -294,6 +294,29 @@ func (e factionEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[factionKey]groupFilter{e.key: e.values})
 }
 
+// stationEntry is one entry of a system search's stations filter:
+// {"type": {"value": [...]}, "services": {"value": ["<service>"]}}. The
+// subfields of one entry must be met by one station; two entries could be
+// met by two stations. Its services are a group of one value: what two
+// values in one entry mean was not settled.
+type stationEntry struct {
+	types   groupFilter
+	service string
+}
+
+// stationOffering builds the stations filter of a system search: one entry,
+// so that one station must be of one of types and offer service.
+func stationOffering(types []string, service string) []stationEntry {
+	return []stationEntry{{types: groupFilter{values: append([]string{}, types...)}, service: service}}
+}
+
+func (e stationEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Type     groupFilter `json:"type"`
+		Services groupFilter `json:"services"`
+	}{e.types, groupFilter{values: []string{e.service}}})
+}
+
 // controlledBy builds the controlling_minor_faction filter of a system or a
 // station search: {"value": [...]}, holding every spelling of the faction's
 // name, so a system or station controlled by a faction named any of them
@@ -448,6 +471,9 @@ type systemFilters struct {
 	Power      *groupFilter          `json:"power,omitempty"`
 	PowerState *groupFilter          `json:"power_state,omitempty"`
 	Population *rangeFilter[float64] `json:"population,omitempty"`
+	// Stations asks for a system with a station of an allowed type that
+	// offers a service: one entry, met by one station.
+	Stations []stationEntry `json:"stations,omitempty"`
 	// Name is the system's own name: a system row has no system_name.
 	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }

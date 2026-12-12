@@ -326,8 +326,10 @@ func TestLiveBodySearches(t *testing.T) {
 
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the allegiance, security and Power state mappings give.
-// Junk values in the security list are logged, not required.
+// and every string the allegiance, security and Power state mappings give,
+// and, in the stations list, every service the service mapping gives and the
+// types of fleet carriers and settlements. Junk values in the security list
+// are logged, not required.
 func TestLiveSystemLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -351,6 +353,11 @@ func TestLiveSystemLists(t *testing.T) {
 		t.Errorf("power: %q", problems)
 	}
 	check(fieldFactionStates, []string{"Boom", "Civil War"})
+	// A search for a station's service sends a mapped service from the
+	// stations list's services, and every type of its types but the two the
+	// classes name, both of which must be there.
+	check(fieldStationServices, mapValues(serviceNames))
+	check(fieldStationTypes, mapValues(classTypes))
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))
 	for _, v := range check(fieldSecurity, mapValues(securityNames)) {

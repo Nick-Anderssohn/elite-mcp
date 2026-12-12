@@ -456,7 +456,10 @@ type systemSearchResponse struct {
 // name a controlling Power and give its three figures.
 //
 // Each record also embeds the system's bodies and stations, tens of
-// kilobytes of it. They are not declared here, so they are never decoded.
+// kilobytes of it, and up to hundreds of stations. The bodies are not
+// declared here, so they are never decoded; the stations are held raw and
+// read only for a search that asks about them (see decodeSystems), so no
+// other search fails on them.
 type systemRow struct {
 	ID64                      uint64       `json:"id64"`
 	Name                      string       `json:"name"`
@@ -479,6 +482,46 @@ type systemRow struct {
 	// state.
 	PowerConflictProgress []conflictProgressRow `json:"power_conflict_progress"`
 	UpdatedAt             time.Time             `json:"updated_at"`
+	// Stations are the stations the record embeds, read only for a search
+	// with a station service.
+	Stations json.RawMessage `json:"stations"`
+}
+
+// embeddedStationRow is one station a system record embeds. It holds fewer
+// keys than a station search's row: its name, market_id,
+// distance_to_arrival and has_large_pad have been seen on every one, its
+// type, services and pad counts on most, a missing key decoding as a zero
+// value. Its services are a list of plain names, where a station search's
+// row holds objects.
+type embeddedStationRow struct {
+	MarketID          uint64   `json:"market_id"`
+	Name              string   `json:"name"`
+	Type              string   `json:"type"`
+	DistanceToArrival float64  `json:"distance_to_arrival"` // light seconds
+	HasLargePad       bool     `json:"has_large_pad"`
+	MediumPads        int      `json:"medium_pads"`
+	SmallPads         int      `json:"small_pads"`
+	Services          []string `json:"services"`
+}
+
+// station converts an embedded station into the domain's SystemStation. A
+// service the domain does not know is dropped.
+func (r embeddedStationRow) station() search.SystemStation {
+	var services []search.StationService
+	for _, name := range r.Services {
+		if svc, ok := servicesByName[name]; ok && !slices.Contains(services, svc) {
+			services = append(services, svc)
+		}
+	}
+	return search.SystemStation{
+		MarketID:   r.MarketID,
+		Name:       r.Name,
+		Type:       r.Type,
+		Class:      classOf(r.Type),
+		ArrivalLS:  r.DistanceToArrival,
+		LargestPad: largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:   services,
+	}
 }
 
 // conflictProgressRow is one entry of a system row's power_conflict_progress:
@@ -508,8 +551,20 @@ type factionRow struct {
 // every Power and every entry of conflict progress the answer lists; an allegiance, a faction's included, a
 // security level or a Power state the domain does not know, such as the junk
 // security values, decodes as empty.
-// An answer that does not decode is a *search.SourceContractError.
+// An answer that does not decode is a *search.SourceContractError. It is the
+// answer of a search that asked about no station: the stations each record
+// embeds are not read (see decodeSystems).
 func decodeSystemSearch(data []byte) (search.SystemPage, error) {
+	return decodeSystems(data, false)
+}
+
+// decodeSystems decodes a system search's answer as decodeSystemSearch does,
+// and, when stations is set, also each row's embedded stations, every one,
+// in the record's order; when it is not, they are never read, whatever their
+// shape. stations is set for a search with a station service alone. An
+// answer, or a row's stations, that does not decode is a
+// *search.SourceContractError.
+func decodeSystems(data []byte, stations bool) (search.SystemPage, error) {
 	var resp systemSearchResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.SystemPage{}, contractError("the system search answer does not decode", err)
@@ -519,10 +574,33 @@ func decodeSystemSearch(data []byte) (search.SystemPage, error) {
 		TotalIsCapped: resp.Count >= countCap,
 		Systems:       make([]search.SystemInfo, 0, len(resp.Results)),
 	}
-	for _, r := range resp.Results {
-		page.Systems = append(page.Systems, r.system())
+	for i, r := range resp.Results {
+		s := r.system()
+		if stations {
+			var err error
+			if s.Stations, err = r.stations(); err != nil {
+				return search.SystemPage{}, contractError(fmt.Sprintf("the stations of row %d do not decode", i), err)
+			}
+		}
+		page.Systems = append(page.Systems, s)
 	}
 	return page, nil
+}
+
+// stations decodes the stations the row embeds, nil when it embeds none.
+func (r systemRow) stations() ([]search.SystemStation, error) {
+	if isNull(r.Stations) {
+		return nil, nil
+	}
+	var rows []embeddedStationRow
+	if err := json.Unmarshal(r.Stations, &rows); err != nil {
+		return nil, err
+	}
+	var out []search.SystemStation
+	for _, st := range rows {
+		out = append(out, st.station())
+	}
+	return out, nil
 }
 
 // system converts a row into the domain's SystemInfo.

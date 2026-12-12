@@ -98,7 +98,11 @@ var (
 // minor_faction_presences is a combined list; its name key is empty, so only
 // its states are read. power is the list of the field that holds a system's
 // whole list of Powers; it has held the same twelve names as
-// controlling_power, which the Power vocabulary is read from.
+// controlling_power, which the Power vocabulary is read from. stations is a
+// combined list of the stations a system record embeds: its type key has
+// held the same types as the station search's type list, and its services
+// key the services spelled as the station search's services list; its other
+// keys are not read.
 var (
 	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
 	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
@@ -106,6 +110,8 @@ var (
 	fieldControllingPower = listField{dir: systemFieldValuesPath, name: "controlling_power"}                     // the Power names
 	fieldPower            = listField{dir: systemFieldValuesPath, name: "power"}                                 // the Power names of a system's list
 	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
+	fieldStationTypes     = listField{dir: systemFieldValuesPath, name: "stations", key: "type"}                 // the types of a system's stations
+	fieldStationServices  = listField{dir: systemFieldValuesPath, name: "stations", key: "services"}             // the services of a system's stations
 )
 
 // listFields is every value list this package reads. The lists that share a
@@ -116,6 +122,7 @@ var listFields = []listField{
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
+	fieldStationTypes, fieldStationServices,
 }
 
 // path is where the list is fetched from, below the base URL. It is also
@@ -281,10 +288,14 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // the error's value is the role. A query no system can match, undermining
 // when Spansh's list holds no other Power, sends no search and answers with
 // an empty page. A RolePower with no role filters nothing.
+// A station service is asked for with one entry of the stations filter,
+// holding the service and every type of Spansh's stations list but those of
+// fleet carriers and settlements (see stationFilter).
 // The rows hold every faction, every Power and every entry of conflict
 // progress Spansh lists, with allegiance, security and Power state as the
-// domain's values; the bodies and stations each record embeds are not
-// decoded.
+// domain's values. The stations each record embeds are decoded only for a
+// query with a station service, so no other search fails on them; the
+// bodies are never decoded.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	body, err := c.systemSearch(ctx, q)
 	if errors.Is(err, errNoSystemCanMatch) {
@@ -297,7 +308,7 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 	if err := c.http.PostJSON(ctx, c.base+systemSearchPath, body, &raw); err != nil {
 		return search.SystemPage{}, failure("the system search", err)
 	}
-	return decodeSystemSearch(raw)
+	return decodeSystems(raw, q.StationService != "")
 }
 
 // Stars runs a star search, which is a body search for stars only. q must be
@@ -422,6 +433,11 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	if q.MinPopulation > 0 {
 		f.Population = populationAtLeast(q.MinPopulation)
 	}
+	if q.StationService != "" {
+		if f.Stations, err = c.stationFilter(ctx, q.StationService); err != nil {
+			return systemSearch{}, err
+		}
+	}
 	// A system row is the system itself, so its own name is filtered on.
 	f.Name = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return systemSearch{
@@ -431,6 +447,32 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, nil
+}
+
+// stationFilter builds the stations filter of a system search for a station
+// that offers service: one entry, so that one station must be of an allowed
+// type and offer the service. The types are those of Spansh's stations list
+// of the systems search less the types of the classes a station search
+// leaves out by default, fleet carriers and settlements, by the rule
+// search.SystemQuery.MatchesStation reads (see allowedTypes, which requires
+// both of those types to be in the list). One service, because what two
+// values in one services entry mean was not settled. A type or the service's
+// string missing from the list is a *search.SourceValueMissingError, the
+// service's naming the service.
+func (c *Client) stationFilter(ctx context.Context, service search.StationService) ([]stationEntry, error) {
+	types, err := c.list(ctx, fieldStationTypes)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := allowedTypes(fieldStationTypes, types, search.StationQuery{})
+	if err != nil {
+		return nil, err
+	}
+	names, err := mapped(ctx, c, fieldStationServices, []search.StationService{service}, serviceNames)
+	if err != nil {
+		return nil, err
+	}
+	return stationOffering(allowed, names[0]), nil
 }
 
 // errNoSystemCanMatch is systemSearch's error for a query no system can
@@ -596,7 +638,7 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 	if err != nil {
 		return stationSearch{}, err
 	}
-	allowed, err := allowedTypes(types, q)
+	allowed, err := allowedTypes(fieldType, types, q)
 	if err != nil {
 		return stationSearch{}, err
 	}
@@ -818,16 +860,20 @@ func wholeSeconds(w search.TimeWindow) (from, to rangeTime) {
 	return rangeTime(start), rangeTime(w.To.Truncate(time.Second))
 }
 
-// allowedTypes is Spansh's type list minus the types of the classes q leaves
-// out, in the list's order. Spansh has no "not" filter, so the search sends
-// this allow-list, and a type a game update adds is included rather than
-// silently dropped. Each class's type must be in the list even when it is
-// not excluded: if one were renamed, its stations would pass as ordinary
-// stations and the exclusion would silently stop working.
-func allowedTypes(types []string, q search.StationQuery) ([]string, error) {
+// allowedTypes is types, Spansh's list for field, minus the types of the
+// classes q leaves out, in the list's order: the station search's type list,
+// or the type key of the systems search's stations list, which a system
+// search for a station's service reads with a query that includes neither
+// fleet carriers nor settlements. Spansh has no "not" filter, so the search
+// sends this allow-list, and a type a game update adds is included rather
+// than silently dropped. Each class's type must be in the list even when it
+// is not excluded: if one were renamed, its stations would pass as ordinary
+// stations and the exclusion would silently stop working. A missing type's
+// error names field, the list it is missing from.
+func allowedTypes(field listField, types []string, q search.StationQuery) ([]string, error) {
 	for _, class := range search.AllStationClasses() {
 		if typ, ok := classTypes[class]; ok && !slices.Contains(types, typ) {
-			return nil, missingValue(fieldType, typ, "")
+			return nil, missingValue(field, typ, "")
 		}
 	}
 	var allowed []string

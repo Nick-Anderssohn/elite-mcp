@@ -10,8 +10,11 @@
 // default in a tool's schema comes from package search; none is typed here.
 //
 // A search that names no system starts from the system the player is in,
-// which a plain function handed to Register gives (start.go). This package
-// imports nothing of the state side.
+// which a plain function handed to Register gives (start.go); a
+// find_systems call that asks for a Powerplay role and names no Power
+// searches for the Power the player is pledged to, which another such
+// function gives (pledge.go). This package imports nothing of the state
+// side.
 package searchtools
 
 import (
@@ -66,10 +69,14 @@ const dataSource = sourceName + " (spansh.co.uk). The data is reported by player
 // player gives the system the player is in, for a search that names no
 // system; it is called for no other search. A nil player means the server
 // cannot give it, and such a search gets the error that asks for a system.
+// pledge gives the Power the player is pledged to, for a find_systems call
+// that asks for a pledge_role and names no role_power; it is called for no
+// other call. A nil pledge means the server cannot give it, and such a call
+// gets the error that asks for a Power.
 // journalDirFlag is the name of the flag that sets the journal folder, as
 // config exports it, without its dashes; the text of a folder problem names
 // it.
-func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSystem, journalDirFlag string) error {
+func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSystem, pledge PlayerPledge, journalDirFlag string) error {
 	if s == nil {
 		return errors.New("searchtools: no server")
 	}
@@ -79,7 +86,7 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSy
 	if now == nil {
 		now = time.Now
 	}
-	st := starts{player: player, flag: "--" + journalDirFlag}
+	st := starts{player: player, pledge: pledge, flag: "--" + journalDirFlag}
 	if err := addFindStations(s, svc, now, st); err != nil {
 		return err
 	}

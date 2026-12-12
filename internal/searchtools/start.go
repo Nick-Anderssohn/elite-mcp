@@ -78,6 +78,7 @@ type PlayerSystem func(ctx context.Context) (CurrentSystem, error)
 // starts is what every tool needs to know where a search starts.
 type starts struct {
 	player PlayerSystem // nil: the server cannot give the player's system
+	pledge PlayerPledge // nil: the server cannot give the pledged Power
 	flag   string       // the journal folder flag, with its two dashes
 }
 
@@ -157,43 +158,70 @@ func noSystemText(arg startArg, why string) string {
 }
 
 // toolError turns an error of the search, or of the mapping of its answer,
-// into the error the model reads, and decides what the log gets. A search
-// from a named system is worded and logged as it always was. A search from
-// the player's system logs no text that can carry the system's name: a
-// system Spansh does not know is worded as the player's; a value missing
-// from Spansh's list is worded as for a named search, and logs its list and
-// its string, which are of the adapter's mapping, and not its detail; any
-// other contract breach logs its kind and not its detail; and an error the
-// tools would pass on unchanged is replaced by one that names its kind only.
+// into the error the model reads, and decides what the log gets, for a
+// search that read nothing from the journal but, perhaps, the player's
+// system. A search from a named system is worded and logged as it always
+// was; one from the player's system as journalToolError says.
 func (s start) toolError(err error, props map[string]string) error {
-	if !s.fromPlayer {
+	return s.journalToolError(err, props, false)
+}
+
+// journalToolError is toolError for a search whose role's Power came from
+// the journal when pledged is true. A search that read nothing from the
+// journal, from a named system and with no Power from the journal, is
+// worded and logged as it always was. Any other logs no text that can carry
+// what was read, the system's name or the Power's, whichever was read: a
+// system Spansh does not know is worded as the player's when the search
+// started from the player's system; a value missing from Spansh's list is
+// worded as for a named search, and logs its list and its string, which are
+// of the adapter's mapping, and not its detail; any other contract breach
+// logs its kind and not its detail; and an error the tools would pass on
+// unchanged is replaced by one that names its kind only. This one rule
+// serves both ways into such a search, so neither can log what the other
+// keeps out.
+func (s start) journalToolError(err error, props map[string]string, pledged bool) error {
+	if !s.fromPlayer && !pledged {
 		return toolError(err, props)
 	}
+	on, quotes := journalReadWords(s.fromPlayer, pledged)
 	var (
 		unknown  *search.UnknownSystemError
 		missing  *search.SourceValueMissingError
 		contract *search.SourceContractError
 	)
 	switch {
-	case errors.As(err, &unknown) && unknown.Field == s.arg.field:
+	case s.fromPlayer && errors.As(err, &unknown) && unknown.Field == s.arg.field:
 		return toolkit.UserError(unknownPlayerSystemText(unknown, s.arg))
 	case errors.As(err, &missing):
 		// The list and the string are of the adapter's own mapping, and
-		// cannot carry the system's name; the detail is the adapter's
-		// prose, and is left out as any contract breach's is.
+		// cannot carry what was read; the detail is the adapter's prose,
+		// and is left out as any contract breach's is.
 		return toolkit.UserErrorWithCause(valueMissingText(missing), fmt.Errorf(
-			"%s's %s list no longer holds %q, which the search maps a value to, on a search from the player's system; "+
-				"the detail is left out", missing.Source, missing.List, missing.Missing))
+			"%s's %s list no longer holds %q, which the search maps a value to, %s; "+
+				"the detail is left out", missing.Source, missing.List, missing.Missing, on))
 	case errors.As(err, &contract):
-		return toolkit.UserErrorWithCause(contractText, errors.New(
-			"the source's answer broke its contract, on a search from the player's system; "+
-				"the detail is left out, as it can quote the system"))
+		return toolkit.UserErrorWithCause(contractText, fmt.Errorf(
+			"the source's answer broke its contract, %s; "+
+				"the detail is left out, as it can quote %s", on, quotes))
 	}
 	if out, ok := domainError(err, props); ok {
 		return out
 	}
-	return fmt.Errorf("an unexpected error (%T), on a search from the player's system; "+
-		"the detail is left out, as it can name the system", err)
+	return fmt.Errorf("an unexpected error (%T), %s; "+
+		"the detail is left out, as it can name %s", err, on, quotes)
+}
+
+// journalReadWords returns, for the log of a search that read the player's
+// system, the pledged Power or both from the journal, the words that say
+// which search it was and what its detail could quote.
+func journalReadWords(system, pledge bool) (on, quotes string) {
+	switch {
+	case system && pledge:
+		return "on a search from the player's system by the Power the player is pledged to", "the system or the Power"
+	case pledge:
+		return "on a search by the Power the player is pledged to", "the Power"
+	}
+	return "on a search from the player's system", "the system"
 }
 
 // unknownPlayerSystemText is the text the model reads when the source knows

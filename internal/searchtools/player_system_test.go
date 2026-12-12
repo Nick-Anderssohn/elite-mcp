@@ -593,7 +593,7 @@ func TestPlayerSystemNeverReachesTheLog(t *testing.T) {
 // the text that asks for one.
 func TestRegisterWithNoPlayerSystem(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, answering("Sol"), nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, answering("Sol"), nil, nil, nil, journalDirFlag); err != nil {
 		t.Fatalf("Register with no player's system: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

@@ -286,7 +286,7 @@ func connectStub(t *testing.T, svc searchtools.Searcher, dir string, now time.Ti
 	toolkit.Protect(s, toolkit.Options{Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))})
 	clock := func() time.Time { return now }
 	tracker := commander.NewTracker(journal.New(journal.Options{Dir: dir, Wait: noWait{}.Sleep}), clock)
-	if err := searchtools.Register(s, svc, clock, playerSystem(tracker), config.JournalDirFlag); err != nil {
+	if err := searchtools.Register(s, svc, clock, playerSystem(tracker), nil, config.JournalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	return mcptest.Connect(t, s, mcptest.Newest), logs

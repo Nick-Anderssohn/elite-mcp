@@ -102,12 +102,40 @@ func TestFindSystemsPowerplayOutput(t *testing.T) {
 			}
 		}
 	})
+	t.Run("role_on_each_row", func(t *testing.T) {
+		// As search.Service marks them: each row with its own role for the
+		// Power, and a row with none without one; the answer names the
+		// Power in Spansh's spelling.
+		p := emptySystemPage()
+		p.RolePower = "Made Up Power"
+		for i, role := range []search.PledgeRole{search.RoleReinforcement, search.RoleUndermining, search.RoleAcquisition, ""} {
+			s := unoccupied()
+			s.ID, s.DistanceLY, s.PledgeRole = uint64(i+1), float64(i+1), role
+			p.Systems = append(p.Systems, s)
+		}
+		p.Total = len(p.Systems)
+		cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+		_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "role_power": "made up power"}))
+		if got["role_power"] != "Made Up Power" {
+			t.Errorf("role_power = %v, want Made Up Power", got["role_power"])
+		}
+		rows, _ := got["systems"].([]any)
+		if len(rows) != 4 {
+			t.Fatalf("the answer has %d rows, want 4", len(rows))
+		}
+		for i, want := range []any{"reinforcement", "undermining", "acquisition", nil} {
+			v, ok := rows[i].(map[string]any)["pledge_role"]
+			if want == nil && ok || want != nil && v != want {
+				t.Errorf("row %d's pledge_role = %v (given %t), want %v", i, v, ok, want)
+			}
+		}
+	})
 	t.Run("absent_when_not_asked", func(t *testing.T) {
 		// A controlled system: no conflict progress, and nothing left out.
 		s := unoccupied()
 		s.ControllingPower, s.PowerState, s.Powers = "Made Up Power", search.PowerStateFortified, []string{"Made Up Power"}
 		row := answer(t, s, nil)
-		for _, key := range []string{"conflict_progress", "conflict_progress_omitted", "powers_omitted"} {
+		for _, key := range []string{"conflict_progress", "conflict_progress_omitted", "powers_omitted", "pledge_role"} {
 			if v, ok := row[key]; ok {
 				t.Errorf("%s = %v, want it absent", key, v)
 			}

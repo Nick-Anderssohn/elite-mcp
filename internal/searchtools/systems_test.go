@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/searchtools"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 )
 
@@ -69,6 +70,21 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("ControllingPowers = %q, want none: a Power of the list is not a controlling Power", q.ControllingPowers)
 			}
 		}},
+		{"pledge_role", map[string]any{"pledge_role": "undermining", "role_power": "jerome archer"}, func(t *testing.T, q search.SystemQuery) {
+			// The tool passes the caller's Power on; the service resolves it.
+			if q.PledgeRole != search.RoleUndermining || q.RolePower != "jerome archer" {
+				t.Errorf("PledgeRole, RolePower = %q, %q; want undermining, jerome archer", q.PledgeRole, q.RolePower)
+			}
+			if q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil {
+				t.Errorf("the role is passed on as other filters too: %+v", q)
+			}
+		}},
+		{"role_power", map[string]any{"role_power": " jerome archer "}, func(t *testing.T, q search.SystemQuery) {
+			// A Power with no role marks the rows and filters nothing.
+			if q.RolePower != " jerome archer " || q.PledgeRole != "" {
+				t.Errorf("RolePower, PledgeRole = %q, %q; want the text as typed and no role", q.RolePower, q.PledgeRole)
+			}
+		}},
 		{"power_state", map[string]any{"power_state": []string{"stronghold", "unoccupied"}}, func(t *testing.T, q search.SystemQuery) {
 			if want := []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}; !reflect.DeepEqual(q.PowerStates, want) {
 				t.Errorf("PowerStates = %v, want %v", q.PowerStates, want)
@@ -105,7 +121,8 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
-			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 {
+			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 ||
+				q.PledgeRole != "" || q.RolePower != "" {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -435,6 +452,24 @@ func TestFindSystemsZeroResults(t *testing.T) {
 			notHint: []string{"station", "body"},
 		},
 		{
+			name: "role",
+			args: map[string]any{
+				"reference_system": "Sol", "max_distance_ly": 10,
+				"pledge_role": "undermining", "role_power": "Jerome Archer",
+			},
+			page:     emptySystemPage(),
+			wantHint: []string{"No system matched", "max_distance_ly", "ask for another pledge_role or leave it out"},
+			notHint:  []string{"role_power", "controlling_power"},
+		},
+		{
+			// A Power with no role leaves no row out: nothing to widen.
+			name:     "role_power_alone",
+			args:     map[string]any{"reference_system": "Sol", "max_distance_ly": 10, "role_power": "Jerome Archer"},
+			page:     emptySystemPage(),
+			wantHint: []string{"No system matched", "max_distance_ly"},
+			notHint:  []string{"pledge_role", "role_power"},
+		},
+		{
 			name: "every_value_allowed",
 			args: map[string]any{
 				"reference_system": "Sol",
@@ -565,6 +600,33 @@ func TestSystemsErrorWording(t *testing.T) {
 				`A faction cannot be asked for both ways: name it in one place, and call again.`,
 		},
 		{
+			// The role says who controls the system.
+			name: "role_with_controlling_power",
+			args: map[string]any{"reference_system": "Sol", "pledge_role": "reinforcement", "role_power": "Jerome Archer", "controlling_power": []string{"Jerome Archer"}},
+			want: `The argument controlling_power has the value "Jerome Archer", which cannot be given together with the pledge_role asked for. ` +
+				`Leave one of the two out and call again.`,
+		},
+		{
+			// Acquisition is the unoccupied systems that list the Power.
+			name: "acquisition_with_power_state",
+			args: map[string]any{"reference_system": "Sol", "pledge_role": "acquisition", "role_power": "Jerome Archer", "power_state": []string{"unoccupied"}},
+			want: `The argument power_state has the value "unoccupied", which cannot be given together with the pledge_role asked for. ` +
+				`Leave one of the two out and call again.`,
+		},
+		{
+			name: "acquisition_with_powers",
+			args: map[string]any{"reference_system": "Sol", "pledge_role": "acquisition", "role_power": "Jerome Archer", "powers": []string{"Aisling Duval"}},
+			want: `The argument powers has the value "Aisling Duval", which cannot be given together with the pledge_role asked for. ` +
+				`Leave one of the two out and call again.`,
+		},
+		{
+			// A Power controls every system of these two roles.
+			name: "controlled_role_with_unoccupied",
+			args: map[string]any{"reference_system": "Sol", "pledge_role": "undermining", "role_power": "Jerome Archer", "power_state": []string{"fortified", "unoccupied"}},
+			want: `The argument power_state has the value "unoccupied", which cannot be given together with the pledge_role asked for. ` +
+				`Leave one of the two out and call again.`,
+		},
+		{
 			name: "blank_faction_absent",
 			args: map[string]any{"reference_system": "Sol", "factions_absent": []string{""}},
 			want: `The argument factions_absent has the value "", which is empty, and a value is required. Give it a value and call again.`,
@@ -599,6 +661,9 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", ControllingPowers: []string{""}},
 		{ReferenceSystem: "Sol", Powers: []string{""}},
 		{ReferenceSystem: "Sol", PowerStates: []search.PowerState{"x"}},
+		{ReferenceSystem: "Sol", PledgeRole: "x", RolePower: "A"},
+		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement},
+		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement, RolePower: "A", ControllingPowers: []string{"A"}},
 		{ReferenceSystem: "Sol", FactionsPresent: []string{""}},
 		{ReferenceSystem: "Sol", FactionsPresent: []string{"A", "B"}, ControllingFaction: "C"},
 		{ReferenceSystem: "Sol", FactionsAbsent: []string{""}},
@@ -641,6 +706,14 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
 		}
 	}
+	// One role, from the domain's closed set, with no default: absent is
+	// no role.
+	if r := props["pledge_role"]; r.Type != "string" || !reflect.DeepEqual(r.Enum, anyStrings(search.AllPledgeRoles())) || r.Default != nil {
+		t.Errorf("pledge_role = %+v, want a string of the enum %v with no default", r, search.AllPledgeRoles())
+	}
+	if r := props["role_power"]; r.Type != "string" || r.Enum != nil || r.Default != nil {
+		t.Errorf("role_power = %+v, want a free string with no default", r)
+	}
 	for _, name := range []string{"faction_states", "controlling_power", "powers", "factions_present", "factions_absent"} {
 		if p := props[name]; p.Items == nil || p.Items.Type != "string" || p.Items.Enum != nil {
 			t.Errorf("%s items = %+v, want free strings", name, p.Items)
@@ -675,7 +748,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		}
 	}
 	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "powers", "power_state", "min_population",
-		"factions_present", "controlling_faction", "factions_absent")
+		"pledge_role", "role_power", "factions_present", "controlling_faction", "factions_absent")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -709,6 +782,9 @@ func testSystemsDescriptionRules(t *testing.T) {
 		"matched against each faction's main state",                            // what Spansh's filter matches
 		"several values in one list mean any of them",                          // a list is "any of"
 		"systems that list a given Power",                                      // the filter on a system's Powers
+		"systems by their role for a Powerplay pledge",                         // the role
+		"pledge_role finds the systems of one role for a pledge to role_power", // what the role finds
+		"the server works the role out from the row",                           // whose working it is
 		"power_state is the system's Powerplay state", "not a faction's state", // the two kinds of state
 		fmt.Sprintf("at most %d factions", search.MaxFactions), "factions_omitted", // the trims
 		fmt.Sprintf("at most %d of its active states", search.MaxActiveStates),
@@ -863,15 +939,17 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 // asked for, so that factions are present; in every row Powerplay with a
 // Power in control, the most Powers a row keeps, each with a name at
 // search.MaxPowerNameChars, the longest a row keeps, the most entries of
-// conflict progress a row keeps, each with such a name, and the most
-// factions, each named, with the most active states, a government as long as
+// conflict progress a row keeps, each with such a name, the widest role
+// for a pledge, and the most factions, each named, with the most active states, a government as long as
 // a name, the widest allegiance and controls_system true; every omitted count,
 // population, Powerplay figure and conflict progress at its widest; the
 // widest closed-set values; and every other name, states included, longer
 // than any in the game. Both factions carry the controlling faction's name,
 // which no real row does, so that each shows controls_system. No real row
 // has both a Power in control and conflict progress; the largest page has
-// both.
+// both. The call asks for a role and names no Power, so the answer holds the
+// three properties of a Power read from the journal, the Power's name at 60
+// characters, as a name outside a row's lists is.
 // absentNames returns search.MaxFactionsAbsent different names, each as
 // long as long, none of them long itself.
 func absentNames(long string) []string {
@@ -889,7 +967,14 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
 		// A search with factions_absent that left nothing out of a full
 		// page: every row shown, both counts and the longer of its hints.
-		Absent: &search.AbsentScan{Scanned: search.MaxLimit, Dropped: 0},
+		Absent:    &search.AbsentScan{Scanned: search.MaxLimit, Dropped: 0},
+		RolePower: long,
+	}
+	var widestRole search.PledgeRole
+	for _, r := range search.AllPledgeRoles() {
+		if len(r) > len(widestRole) {
+			widestRole = r
+		}
 	}
 	var states []string
 	for i := range search.MaxActiveStates {
@@ -926,14 +1011,16 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 			PowerReinforcement:   math.MinInt64,
 			PowerUndermining:     math.MinInt64,
 			ConflictProgress:     conflict, ConflictProgressOmitted: 999999,
-			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+			PledgeRole: widestRole,
+			UpdatedAt:  fixedNow.Add(-99999 * time.Hour),
 		})
 	}
-	cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+	pledge := &fakePledge{power: searchtools.PledgedPower{Name: long, AsOf: fixedNow.Add(-99999 * time.Hour)}}
+	cs, _ := connectWithJournal(t, &fakeSearcher{systemPage: p}, fixedNow, nil, pledge.get)
 	text, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
 		"reference_system": long, "faction_states": []string{long}, "limit": search.MaxLimit,
 		"factions_present": []string{long}, "controlling_faction": long,
-		"factions_absent": absentNames(long),
+		"factions_absent": absentNames(long), "pledge_role": string(widestRole),
 	}))
 	rows, _ := got["systems"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -962,12 +1049,12 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		t.Fatalf("a row has %d entries of conflict progress, want %d", len(cp), search.MaxConflictPowers)
 	}
 	for _, key := range []string{"factions_omitted", "powers_omitted", "conflict_progress_omitted",
-		"power_control_percent", "power_reinforcement", "power_undermining"} {
+		"power_control_percent", "power_reinforcement", "power_undermining", "pledge_role"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("a row has no %s: %v", key, row)
 		}
 	}
-	for _, key := range []string{"systems_scanned", "systems_dropped", "next_page"} {
+	for _, key := range []string{"systems_scanned", "systems_dropped", "next_page", "role_power", "role_power_is_pledged_power", "pledge_as_of"} {
 		if _, ok := got[key]; !ok {
 			t.Fatalf("the answer has no %s", key)
 		}

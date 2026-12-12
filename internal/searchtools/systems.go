@@ -21,7 +21,7 @@ const findSystemsName = "find_systems"
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
 	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
-	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, and systems with at least a given population. " +
+	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
@@ -31,6 +31,8 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ", search.MaxFactions, search.MaxActiveStates) +
 	fmt.Sprintf("powers lists the Powers %s lists for the system, at most %d. ", sourceName, search.MaxPowers) +
+	pledgeRoleSentence +
+	pledgedPowerSentence +
 	referenceSystemOnlySentence +
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
 	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
@@ -39,6 +41,19 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 30, "faction_states": ["Boom"]}` + "\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 40, "controlling_power": ["Jerome Archer"], "power_state": ["fortified", "stronghold"]}`
+
+// pledgeRoleSentence is what find_systems says of a search by role: what
+// pledge_role finds, and that the role is the server's own working, which
+// says nothing of what a role allows. The rule and what Frontier says of the
+// range of acquisition are in the text of the argument.
+const pledgeRoleSentence = "pledge_role finds the systems of one role for a pledge to role_power; " +
+	"the server works the role out from the row, and no data it reads says what a role allows in a system. "
+
+// pledgedPowerSentence is what find_systems says of a search by role that
+// names no Power: where the Power comes from, that the answer says so, and
+// that its name goes to the source.
+const pledgedPowerSentence = "With pledge_role and no role_power, the Power is the one the game's journal says the player is pledged to: " +
+	"the answer says so, and its name is sent to " + sourceName + ". "
 
 // securityAfterTheUpdate is what find_systems says of the security levels
 // since the game's update 4.5.0.0.
@@ -63,7 +78,12 @@ type findSystemsInput struct {
 	Powers           []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
 	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
-	FactionsPresent  []string            `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// PledgeRole and RolePower: the rule of a role is search.SystemInfo's
+	// RoleFor, and the texts say it in words. A RolePower that is blank once
+	// trimmed is none: with a role, the Power is then the pledged one.
+	PledgeRole      search.PledgeRole `json:"pledge_role,omitempty" jsonschema:"Only systems of this role for a pilot pledged to role_power. The server works the role out from Spansh's row by one rule; no data it reads gives the role. reinforcement: a system role_power controls. undermining: a system another Power controls. acquisition: a system in the unoccupied state whose list of Powers holds role_power. A system in the unoccupied state is never of the first two, whatever controlling Power Spansh names for it, as it does for some. Frontier's in-game manual, as players quote it, lets a Power acquire an unoccupied system only inside the control range of one of its Fortified or Stronghold systems, and gives no distance; on 2026-12-11 Spansh's lists fitted the community's figures for that range, 20 ly from a Fortified system and 30 ly from a Stronghold, in every case checked; that is what was seen that day, not a rule the server holds. pledge_role cannot be given with controlling_power, since the role says who controls the system; acquisition cannot be given with power_state or powers; reinforcement and undermining cannot be given with the unoccupied power_state, and power_state and powers narrow them. Without role_power, the Power is the one the game's journal says the player is pledged to."`
+	RolePower       string            `json:"role_power,omitempty" jsonschema:"The Power each row's role is for, by its name. The name is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. With pledge_role and no role_power, it is the Power the game's journal says the player is pledged to, and that Power's name is then sent to Spansh: for undermining, as the one Power the search leaves out of the Powers it asks for. Given without pledge_role, it marks every row with its role for the Power and leaves no row out."`
+	FactionsPresent []string          `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	// ControllingFaction is blank or absent for none, as Normalize reads it.
 	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the system, by its name. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	// FactionsAbsent is never handed to Spansh as a filter: search.Service
@@ -79,6 +99,7 @@ var systemKind = searchKind{one: "system", many: "systems"}
 type findSystemsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
+	pledgeOut
 	Systems []systemRow `json:"systems" jsonschema:"The systems found, nearest first. Empty when nothing matched."`
 	systemPageInfo
 }
@@ -122,6 +143,7 @@ type systemRow struct {
 	// seen to do for a system in the unoccupied state alone.
 	ConflictProgress        []conflictProgressOut `json:"conflict_progress,omitempty" jsonschema:"Spansh's conflict progress of the system's Powers, which it has been seen to give for a system in the unoccupied state alone; at most 5 entries: those of the Powers of the input's powers first, then those of the highest progress, ordered highest first. Absent when Spansh gives none."`
 	ConflictProgressOmitted int                   `json:"conflict_progress_omitted,omitempty" jsonschema:"How many more Powers have an entry of conflict progress, left out to keep the answer short. Absent when none was left out."`
+	PledgeRole              search.PledgeRole     `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
 	UpdatedAt               string                `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
 	AgeHours                int64                 `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
@@ -153,6 +175,8 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"ControllingPowers":  "controlling_power",
 	"Powers":             "powers",
 	"PowerStates":        "power_state",
+	"PledgeRole":         "pledge_role",
+	"RolePower":          rolePowerArg,
 	"MinPopulation":      "min_population",
 	"FactionsPresent":    "factions_present",
 	"ControllingFaction": "controlling_faction",
@@ -181,6 +205,7 @@ func findSystemsDef() toolkit.Def {
 			"allegiance":       {Enum: strs(search.AllAllegiances())},
 			"security":         {Enum: strs(search.AllSecurities())},
 			"power_state":      {Enum: strs(search.AllPowerStates())},
+			"pledge_role":      {Enum: strs(search.AllPledgeRoles())},
 			"min_population":   {Min: &floorPopulation},
 			"factions_present": {MaxItems: &maxFactionsPresent},
 			"factions_absent":  {MaxItems: &maxFactionsAbsent},
@@ -195,16 +220,22 @@ func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts
 			return findSystemsOutput{}, err
 		}
 		in.ReferenceSystem = ref
+		power, role, err := st.resolveRolePower(ctx, in.PledgeRole, in.RolePower)
+		if err != nil {
+			return findSystemsOutput{}, err
+		}
+		in.RolePower = power
 		p, err := svc.Systems(ctx, systemQuery(in))
 		if err != nil {
-			return findSystemsOutput{}, from.toolError(err, systemQueryFields)
+			return findSystemsOutput{}, role.toolError(from, err, systemQueryFields)
 		}
 		at := now()
 		out, err := systemsOutput(in, p, at)
 		if err != nil {
-			return findSystemsOutput{}, from.toolError(err, systemQueryFields)
+			return findSystemsOutput{}, role.toolError(from, err, systemQueryFields)
 		}
 		out.playerLocation = from.reference(at)
+		out.pledgeOut = role.out(p.RolePower)
 		return out, nil
 	})
 }
@@ -223,6 +254,8 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		Powers:              slices.Clone(in.Powers),
 		PowerStates:         slices.Clone(in.PowerState),
 		MinPopulation:       in.MinPopulation,
+		PledgeRole:          in.PledgeRole,
+		RolePower:           in.RolePower,
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
 		ControllingFaction:  in.ControllingFaction,
 		FactionsAbsent:      slices.Clone(in.FactionsAbsent),
@@ -307,6 +340,7 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 		Powers:             slices.Clone(s.Powers),
 		PowersOmitted:      s.PowersOmitted,
 		PowerState:         s.PowerState,
+		PledgeRole:         s.PledgeRole,
 		UpdatedAt:          timestamp(s.UpdatedAt),
 		AgeHours:           ageHours(s.UpdatedAt, now),
 	}
@@ -369,6 +403,9 @@ func widenSystems(in findSystemsInput) []string {
 	}
 	if narrows(in.PowerState, search.AllPowerStates()) {
 		widen = append(widen, "allow more power_state values")
+	}
+	if in.PledgeRole != "" {
+		widen = append(widen, "ask for another pledge_role or leave it out")
 	}
 	return widen
 }

@@ -148,7 +148,7 @@ func New(opts Options) (*mcp.Server, error) {
 	}
 	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
 	tracker := commander.NewTracker(reader, now)
-	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), config.JournalDirFlag); err != nil {
+	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), nil, config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {

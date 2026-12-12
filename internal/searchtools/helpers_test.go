@@ -208,15 +208,23 @@ func connect(t *testing.T, svc searchtools.Searcher, now time.Time) (*mcp.Client
 const journalDirFlag = "journal-dir"
 
 // connectWithPlayer is connect with player as the function that gives the
-// player's system.
+// player's system. The server is given no way to read the player's pledge.
 func connectWithPlayer(t *testing.T, svc searchtools.Searcher, now time.Time, player searchtools.PlayerSystem) (*mcp.ClientSession, *mcptest.LogBuffer) {
+	t.Helper()
+	return connectWithJournal(t, svc, now, player, nil)
+}
+
+// connectWithJournal is connect with player as the function that gives the
+// player's system and pledge as the one that gives the Power the player is
+// pledged to.
+func connectWithJournal(t *testing.T, svc searchtools.Searcher, now time.Time, player searchtools.PlayerSystem, pledge searchtools.PlayerPledge) (*mcp.ClientSession, *mcptest.LogBuffer) {
 	t.Helper()
 	logs := &mcptest.LogBuffer{}
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, &mcp.ServerOptions{
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 	})
 	toolkit.Protect(s, toolkit.Options{Logger: slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))})
-	if err := searchtools.Register(s, svc, func() time.Time { return now }, player, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, svc, func() time.Time { return now }, player, pledge, journalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	return mcptest.Connect(t, s, mcptest.Newest), logs

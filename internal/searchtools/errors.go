@@ -31,6 +31,13 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		"names a faction the same call asks to be present or in control",
 		"A faction cannot be asked for both ways: name it in one place, and call again.",
 	},
+	// Only find_systems reports it, for controlling_power, power_state and
+	// powers, whose first value that cannot go with the role asked for is
+	// then the value.
+	search.ProblemNotWithRole: {
+		"cannot be given together with the pledge_role asked for",
+		"Leave one of the two out and call again.",
+	},
 }
 
 // toolError turns an error from the search domain into the error the model

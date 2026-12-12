@@ -52,7 +52,8 @@ type Source interface {
 	// canonical name and whose faction states and Powers are the source's
 	// own spellings. Each faction it names, present or in control, is read
 	// through SearchedFactionNames: a faction of the row named any of its
-	// spellings answers. It returns the rows, nearest first, with Total and
+	// spellings answers. Service never hands it an absent faction. It
+	// returns the rows, nearest first, with Total and
 	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
 	// every faction and every Power the source lists for the system, each
 	// faction with every state of its three lists, its government and its
@@ -209,11 +210,20 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 
 // Systems runs a system search: it normalises q, resolves the reference
 // system to its canonical name, resolves every faction state and Power to the
-// source's own spelling, then every named faction, present and in control,
-// to every spelling of it (see resolveFactionName), runs the search through
-// the source, verifies the result, and trims each row's factions and Powers
-// (see trimSystems). Rows reach the caller only when they pass verification;
-// on any error the page is empty.
+// source's own spelling, then every named faction, present, in control and
+// absent, to every spelling of it (see resolveFactionName), runs the search
+// through the source, verifies the result, and trims each row's factions and
+// Powers (see trimSystems). Rows reach the caller only when they pass
+// verification; on any error the page is empty.
+//
+// The source is never asked for an absent faction: it is handed the query
+// without them (see withoutAbsent), the one search a call makes is the one
+// it would make without them, and once the whole page is verified every row
+// that lists an absent faction is left out (see dropAbsent). Page and Limit
+// keep their meaning, so a page can then hold fewer rows than Limit, or
+// none, while Spansh's answer goes on; Scanned and Dropped say how many rows
+// the page looked at and left out, and Total is the source's count, before
+// any was left out.
 func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -232,16 +242,23 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 		return SystemPage{}, err
 	}
 
-	p, err := s.src.Systems(ctx, n)
+	sent := n.withoutAbsent()
+	p, err := s.src.Systems(ctx, sent)
 	if err != nil {
 		return SystemPage{}, err
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	if err := VerifySystems(n, p); err != nil {
+	p.Scanned, p.Dropped = 0, 0
+	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
-	// Rows are trimmed only after the whole of every row passed verification.
-	p.Systems = n.trimSystems(p.Systems)
+	// Rows are left out, and trimmed, only after the whole of every row
+	// passed verification.
+	if len(n.FactionsAbsent) > 0 {
+		p.Scanned = len(p.Systems)
+		p.Systems, p.Dropped = n.dropAbsent(p.Systems)
+	}
+	p.Systems = sent.trimSystems(p.Systems)
 	return p, nil
 }
 

@@ -103,6 +103,11 @@ const (
 	// factions SystemQuery.FactionsPresent and SystemQuery.ControllingFaction
 	// may name together, so that a row can show each.
 	MaxFactions = 2
+	// MaxFactionsAbsent is the most minor factions SystemQuery.FactionsAbsent
+	// names. Each absent faction's name may take a name lookup and a search
+	// of its own before the one search of the call, so the bound keeps a call
+	// well inside its deadline.
+	MaxFactionsAbsent = 3
 	// MaxActiveStates is the most active states a kept faction keeps. Service
 	// keeps the states the query asked for first, then the rest in the
 	// source's order. No count is kept of the states left out.
@@ -584,6 +589,13 @@ type SystemQuery struct {
 	// the field and every one in FactionSpellings.
 	FactionsPresent    []string
 	ControllingFaction string
+	// FactionsAbsent asks for a system where none of these minor factions is
+	// present: at most MaxFactionsAbsent of them, none of them also named in
+	// FactionsPresent or ControllingFaction. The source has no such filter,
+	// so Service never hands it one: it runs the search without them and
+	// leaves out of the page every row that lists one (see
+	// Service.Systems). Each name is resolved as the other two are.
+	FactionsAbsent []string
 	// FactionSpellings holds every spelling of each named faction the search
 	// is for. Service replaces whatever a query brings with its own; a
 	// caller leaves it empty. Read it through SearchedFactionNames.
@@ -743,11 +755,20 @@ func (s SystemFactions) ControlledBy(f FactionPresence) bool {
 
 // SystemPage is one page of a system search.
 type SystemPage struct {
-	Reference     System
-	Systems       []SystemInfo
+	Reference System
+	Systems   []SystemInfo
+	// Total is how many systems matched the filters the source applied: with
+	// absent factions it is counted before Service left any system out.
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// Scanned and Dropped are set only for a query that names absent
+	// factions, and are 0 otherwise. Scanned is how many rows the source
+	// returned for the page, every one of them verified; Dropped is how many
+	// of those Service left out because they list an absent faction. Systems
+	// holds the other Scanned - Dropped rows. A page that follows this one
+	// starts after the rows the source returned, not after the rows kept.
+	Scanned, Dropped int
 }
 
 // StarQuery is a search for stars near a system. A zero number or an empty

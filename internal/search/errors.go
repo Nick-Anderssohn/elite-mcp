@@ -25,6 +25,14 @@ const (
 	// SystemQuery.FactionsPresent, which with ControllingFaction may name at
 	// most MaxFactions different factions; Value is how many they name.
 	ProblemAboveJointMax Problem = "above_joint_max"
+	// ProblemContradicts: a value asks for the opposite of what another
+	// field of the same query asks for. It is reported for
+	// SystemQuery.FactionsAbsent, for a faction that, once resolved, is also
+	// one FactionsPresent or ControllingFaction names; Value is the name as
+	// the caller wrote it in FactionsAbsent. Service reports it after
+	// resolving the names, so a search for a name typed as is may have been
+	// made, but never the search the query asks for.
+	ProblemContradicts Problem = "contradicts"
 )
 
 // InvalidQueryError reports that the query itself is wrong.

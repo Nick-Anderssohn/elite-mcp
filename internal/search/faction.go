@@ -10,15 +10,18 @@ import (
 // resolveSystemFactions replaces every faction n, a normalised system query
 // whose reference system and list names are resolved, names with the name
 // the search holds for it, and sets n's FactionSpellings to every spelling
-// of each: the factions present, in order, then the controlling faction (see
-// resolveFactionName). Two typed names that resolve to one faction are asked
-// for once. The first unknown name ends the call with its
-// *UnknownNameError alone, before any later name is looked up. A query that
-// names no faction makes no lookup, and the spellings a query brought with
-// it are never searched for.
+// of each: the factions present, in order, then the controlling faction,
+// then the absent factions, in order (see resolveFactionName). Two typed
+// names that resolve to one faction are asked for once. The first unknown
+// name ends the call with its *UnknownNameError alone, before any later name
+// is looked up. An absent faction that resolves to a faction present or in
+// control is an *InvalidQueryError for FactionsAbsent with
+// ProblemContradicts and the name as typed. A query that names no faction
+// makes no lookup, and the spellings a query brought with it are never
+// searched for.
 func (s *Service) resolveSystemFactions(ctx context.Context, n *SystemQuery) error {
 	n.FactionSpellings = nil
-	if len(n.FactionsPresent) == 0 && n.ControllingFaction == "" {
+	if len(n.FactionsPresent) == 0 && n.ControllingFaction == "" && len(n.FactionsAbsent) == 0 {
 		return nil
 	}
 	f := s.factionResolver(n.ReferenceSystem)
@@ -40,8 +43,67 @@ func (s *Service) resolveSystemFactions(ctx context.Context, n *SystemQuery) err
 		}
 		n.ControllingFaction = name
 	}
+	var absent []string
+	for _, given := range n.FactionsAbsent {
+		name, err := f.resolve(ctx, given)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(present, name) || name == n.ControllingFaction {
+			return invalid("FactionsAbsent", ProblemContradicts, given)
+		}
+		if !slices.Contains(absent, name) {
+			absent = append(absent, name)
+		}
+	}
+	n.FactionsAbsent = absent
 	n.FactionSpellings = f.spellings
 	return nil
+}
+
+// withoutAbsent returns q, a query whose factions are resolved, as it is
+// handed to the source: with no absent faction, and with the spellings of
+// the factions present and in control alone, nil when it names none. It is
+// the very query a search that names no absent faction hands on. The source
+// has no filter for a faction that must be absent, and a wrong shape of one
+// would be read as the opposite, so none is ever asked of it (see
+// dropAbsent).
+func (q SystemQuery) withoutAbsent() SystemQuery {
+	out := q
+	out.FactionsAbsent = nil
+	out.FactionSpellings = nil
+	for _, name := range slices.Concat(q.FactionsPresent, []string{q.ControllingFaction}) {
+		if spellings, ok := q.FactionSpellings[name]; ok {
+			if out.FactionSpellings == nil {
+				out.FactionSpellings = FactionSpellings{}
+			}
+			out.FactionSpellings[name] = slices.Clone(spellings)
+		}
+	}
+	return out
+}
+
+// dropAbsent returns the rows that list no absent faction of q, in their
+// order, and how many it left out. A row lists an absent faction when one of
+// its factions is named a spelling of it (see SearchedFactionNames), the one
+// rule the adapter and verification read too. A system with no faction is
+// kept. rows have passed verification, and are not changed.
+func (q SystemQuery) dropAbsent(rows []SystemInfo) ([]SystemInfo, int) {
+	var kept []SystemInfo
+	for _, row := range rows {
+		if !q.listsAbsent(row) {
+			kept = append(kept, row)
+		}
+	}
+	return kept, len(rows) - len(kept)
+}
+
+// listsAbsent reports whether row lists a faction q asks to be absent.
+func (q SystemQuery) listsAbsent(row SystemInfo) bool {
+	return slices.ContainsFunc(q.FactionsAbsent, func(name string) bool {
+		spellings := q.SearchedFactionNames(name)
+		return slices.ContainsFunc(row.Factions, func(f FactionPresence) bool { return slices.Contains(spellings, f.Name) })
+	})
 }
 
 // factionResolver resolves the faction names of one call, one after

@@ -309,9 +309,11 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // given: only Service fills it in.
 //
 // Rejected: an empty reference system, faction state, Power name or name in
-// FactionsPresent; FactionsPresent and ControllingFaction naming more than
-// MaxFactions different factions together, names that differ only in case
-// counting once (ProblemAboveJointMax, for FactionsPresent); a negative, NaN
+// FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
+// naming more than MaxFactions different factions together, names that
+// differ only in case counting once (ProblemAboveJointMax, for
+// FactionsPresent); more than MaxFactionsAbsent names in FactionsAbsent
+// (ProblemAboveMax, its value the number of names given); a negative, NaN
 // or infinite distance; a negative population; an allegiance, security
 // level or Power state outside its closed set; a negative page; a limit
 // outside 0 to MaxLimit.
@@ -353,6 +355,12 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	n.ControllingFaction = strings.TrimSpace(q.ControllingFaction)
 	if named := countFolded(n.FactionsPresent, n.ControllingFaction); named > MaxFactions {
 		return SystemQuery{}, invalid("FactionsPresent", ProblemAboveJointMax, strconv.Itoa(named))
+	}
+	if len(q.FactionsAbsent) > MaxFactionsAbsent {
+		return SystemQuery{}, invalid("FactionsAbsent", ProblemAboveMax, strconv.Itoa(len(q.FactionsAbsent)))
+	}
+	if n.FactionsAbsent, err = uniqueNames("FactionsAbsent", q.FactionsAbsent); err != nil {
+		return SystemQuery{}, err
 	}
 	n.FactionSpellings = q.FactionSpellings.clone()
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {

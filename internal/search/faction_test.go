@@ -434,6 +434,23 @@ func TestSystemsByFaction(t *testing.T) {
 			t.Errorf("query handed on = %+v, want no faction", q)
 		}
 	})
+	t.Run("four_absent_is_refused", func(t *testing.T) {
+		src, err := run(t, search.SystemQuery{ReferenceSystem: "Sol",
+			FactionsAbsent: []string{"Mother Gaia", "Sol Workers' Party", "Sol Constitution Party", "Example Union"}})
+		refused(t, src, err, "FactionsAbsent", search.ProblemAboveMax, "4")
+		if search.MaxFactionsAbsent != 3 {
+			t.Errorf("MaxFactionsAbsent = %d, want 3", search.MaxFactionsAbsent)
+		}
+		// Three are within the limit, and a blank one is refused.
+		lookups["Example Union"] = []string{"Example Union"}
+		defer delete(lookups, "Example Union")
+		if _, err := run(t, search.SystemQuery{ReferenceSystem: "Sol",
+			FactionsAbsent: []string{"Sol Workers' Party", "Sol Constitution Party", "Example Union"}}); err != nil {
+			t.Errorf("three absent factions: %v", err)
+		}
+		src, err = run(t, search.SystemQuery{ReferenceSystem: "Sol", FactionsAbsent: []string{" "}})
+		refused(t, src, err, "FactionsAbsent", search.ProblemMissing, " ")
+	})
 	t.Run("handed_to_the_source_in_spanshs_spelling", func(t *testing.T) {
 		q := search.SystemQuery{ReferenceSystem: "Sol", FactionsPresent: []string{"mother gaia"}, ControllingFaction: "MOTHER GAIA",
 			// Spellings a query brings with it are never searched for.

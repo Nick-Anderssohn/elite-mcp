@@ -36,7 +36,8 @@ import (
 // player is in among them. It says to tell the user
 // what a state answer says the player can do to refresh a value the
 // question needs. It says where a search starts: from the system the user
-// names, or else from the system the player is in.
+// names, or else from the system the player is in; and where a search by
+// Powerplay role takes its Power from when none is named.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
 	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
@@ -76,7 +77,13 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"when it says how to refresh a value the question needs, tell the user. " +
 	"A search starts from the system the user names; when none is named, it starts from the system the player is in, " +
 	"read from those journal files, and the answer says so. " +
+	rolePowerSentence +
 	"The server only reads data, and changes nothing in the game or on any website."
+
+// rolePowerSentence is the sentence of the instructions on a search by
+// Powerplay role that names no Power: it takes the pledged Power from the
+// journal files the sentence before names.
+const rolePowerSentence = "A search by Powerplay role takes the pledged Power from those files when no Power is named. "
 
 // Options is what New needs.
 type Options struct {
@@ -103,7 +110,8 @@ type Options struct {
 // abbreviations in a module's name by gamedata's rule; the journal reader on
 // Config.JournalDir and the Tracker on that reader; then the search tools,
 // which get the player's system from the Tracker for a search that names
-// none, and the state tools. The server
+// none and the pledged Power for a search by role that names none, and the
+// state tools. The server
 // reports the name and version from buildinfo, sends the server
 // instructions, and advertises a tools capability with a static list (no
 // list-changed notifications). Every request goes through toolkit.Protect.
@@ -148,7 +156,7 @@ func New(opts Options) (*mcp.Server, error) {
 	}
 	reader := journal.New(journal.Options{Dir: opts.Config.JournalDir, Wait: wait})
 	tracker := commander.NewTracker(reader, now)
-	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), config.JournalDirFlag); err != nil {
+	if err := searchtools.Register(s, service, opts.Now, playerSystem(tracker), pledgedPower(tracker), config.JournalDirFlag); err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
 	if err := statetools.Register(s, tracker, config.JournalDirFlag); err != nil {
@@ -182,5 +190,45 @@ func playerSystem(t *commander.Tracker) searchtools.PlayerSystem {
 			return searchtools.CurrentSystem{}, &searchtools.NoCurrentSystemError{Reason: searchtools.NoLocation}
 		}
 		return searchtools.CurrentSystem{Name: v.Place.System, SeenAt: v.Place.SeenAt}, nil
+	}
+}
+
+// pledgedPower returns the function that gives the search tools the Power
+// the player is pledged to, for a search by Powerplay role that names none,
+// from the Tracker's pledge: the question powerplay_status asks, so the two
+// tools cannot disagree. The search side and the state side meet only here:
+// searchtools gets a plain function and knows nothing of the Tracker. Pledge
+// returns a copy, so the Tracker's lock is released before the search goes
+// to Spansh.
+//
+// A pledge that is known, pledged and with a Power a line named gives that
+// Power as the game names it, with the time of the last line about the
+// pledge. A folder problem is NoPledgeJournalFolder; a commander who is not
+// pledged, whether a line says they left or no line says anything, is
+// NotPledged; a pledge that is not known, or one whose Power no line named,
+// is PledgedPowerNotKnown; any other error, the end of the call's time among
+// them, is PledgeCouldNotBeRead. The view's read counts go to the call's log
+// line, as a state call's do, and no journal value does.
+func pledgedPower(t *commander.Tracker) searchtools.PlayerPledge {
+	return func(ctx context.Context) (searchtools.PledgedPower, error) {
+		v, err := t.Pledge(ctx)
+		if err != nil {
+			var fe *commander.FolderError
+			if errors.As(err, &fe) {
+				return searchtools.PledgedPower{}, &searchtools.NoPledgedPowerError{Reason: searchtools.NoPledgeJournalFolder, Cause: err}
+			}
+			return searchtools.PledgedPower{}, &searchtools.NoPledgedPowerError{Reason: searchtools.PledgeCouldNotBeRead, Cause: err}
+		}
+		statetools.CountReads(ctx, v.Counts)
+		pl := v.Pledge
+		switch {
+		case pl.Known != commander.KnownYes:
+			return searchtools.PledgedPower{}, &searchtools.NoPledgedPowerError{Reason: searchtools.PledgedPowerNotKnown}
+		case !pl.Pledged:
+			return searchtools.PledgedPower{}, &searchtools.NoPledgedPowerError{Reason: searchtools.NotPledged}
+		case !pl.Power.Given:
+			return searchtools.PledgedPower{}, &searchtools.NoPledgedPowerError{Reason: searchtools.PledgedPowerNotKnown}
+		}
+		return searchtools.PledgedPower{Name: pl.Power.Value, AsOf: pl.At}, nil
 	}
 }

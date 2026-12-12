@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-05T04:21:20Z",
+  "note": "Made by hand, not recorded: nothing was sent to Spansh to make it. It is a copy of scenario Y3's set, edited so that scenario Y12, asked against the stored journal folder powerplay, whose player is in Sol and pledged to Made Up Power, a Power that does not exist in the game, finds that Power's systems. responses/systems.json is Y3's answer with every Jerome Archer, in each row's controlling_power and power, written Made Up Power, and nothing else changed. requests/systems.json is Y3's body with Jerome Archer written Made Up Power in controlling_power, and with the power_state filter of every state but Unoccupied that a reinforcement search sends; it holds the player's system, Sol, and the pledged Power, and nothing else of the folder. responses/controlling_power.json is Y3's copy of the systems value list with Made Up Power added in its place in Spansh's order, its count that of Jerome Archer. responses/system_lookup.json is a copy of Y3's, and responses/power_state.json a copy of scenario Y9's. recorded_at is Y3's.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/controlling_power",
+      "answers": [{"file": "responses/controlling_power.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/power_state",
+      "answers": [{"file": "responses/power_state.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

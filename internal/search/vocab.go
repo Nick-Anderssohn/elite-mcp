@@ -299,6 +299,26 @@ func AllPowerStates() []PowerState {
 	return []PowerState{PowerStateExploited, PowerStateFortified, PowerStateStronghold, PowerStateUnoccupied}
 }
 
+// PledgeRole is what a star system is to a pilot pledged to a Power:
+// a system the Power controls, one another Power controls, or an unoccupied
+// one the Power may take. The server works it out from a system's row by one
+// rule, SystemInfo.RoleFor; no source gives it, and it says nothing of what a
+// pilot can do in the system.
+type PledgeRole string
+
+// The roles, in the order AllPledgeRoles returns them.
+const (
+	RoleReinforcement PledgeRole = "reinforcement"
+	RoleUndermining   PledgeRole = "undermining"
+	RoleAcquisition   PledgeRole = "acquisition"
+)
+
+// AllPledgeRoles returns every PledgeRole in a fixed order. Each call returns
+// a new slice.
+func AllPledgeRoles() []PledgeRole {
+	return []PledgeRole{RoleReinforcement, RoleUndermining, RoleAcquisition}
+}
+
 // StarKind is a family of stars: a spectral class with its giants and
 // supergiants, or a kind of star that has no spectral class of its own. A
 // source maps each of its subtypes to one kind.

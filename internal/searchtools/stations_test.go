@@ -931,10 +931,10 @@ func TestFindStationsDescriptionNamesAStation(t *testing.T) {
 
 func TestRegisterChecksItsArguments(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil server")
 	}
-	if err := searchtools.Register(s, nil, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(s, nil, nil, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil searcher")
 	}
 }
@@ -943,7 +943,7 @@ func TestNilClockIsTimeNow(t *testing.T) {
 	p := solPage()
 	p.Stations[0].UpdatedAt = time.Now().Add(-5*time.Hour - 30*time.Minute)
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, nil, journalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

@@ -8,7 +8,7 @@ These are the questions the tools must answer: the searches, the minor factions 
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -46,6 +46,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
 | B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
 | B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
+| B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
+| B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 
 ## `find_systems`
 
@@ -59,6 +61,11 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
 | Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
 | Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
+| Y9 | Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers? | The filter on a system's list of Powers; every Power of a row; conflict progress |
+| Y10 | Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine? | A role for a named Power |
+| Y11 | Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market? | Acquisition with a station's service |
+| Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
+| Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
 
 ## `find_stars`
 

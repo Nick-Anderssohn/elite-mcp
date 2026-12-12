@@ -18,9 +18,10 @@
       "power_undermining": 19567,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
       ],
-      "powers_omitted": 2,
       "primary_economy": "Refinery",
       "security": "high",
       "updated_at": "2026-12-05T08:10:00Z"

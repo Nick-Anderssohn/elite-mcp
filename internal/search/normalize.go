@@ -236,16 +236,18 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // so Service may write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// subtype, material, mineral, volcanism and atmosphere name are removed; a
-// Limit of 0 is DefaultLimit; a signal or hotspot filter's MinCount of 0 is
-// DefaultMinCount. A value given twice is asked for once, at its first
-// place: a repeated subtype, ring type, volcanism or atmosphere is dropped,
-// and a repeated material, signal kind or mineral keeps the larger minimum.
+// subtype, material, mineral, volcanism, atmosphere and controlling Power
+// name are removed; a Limit of 0 is DefaultLimit; a signal or hotspot
+// filter's MinCount of 0 is DefaultMinCount. A value given twice is asked
+// for once, at its first place: a repeated subtype, ring type, volcanism,
+// atmosphere, system Powerplay state or controlling Power is dropped, and a
+// repeated material, signal kind or mineral keeps the larger minimum.
 //
 // Rejected: an empty reference system, subtype, material, mineral,
-// volcanism or atmosphere; a negative, NaN or infinite distance, gravity or
-// arrival limit; a share that is not a number from 0 to MaxMaterialPercent;
-// a negative count; a signal kind or ring type outside its closed set; more
+// volcanism, atmosphere or controlling Power; a negative, NaN or infinite
+// distance, gravity or arrival limit; a share that is not a number from 0 to
+// MaxMaterialPercent; a negative count; a signal kind, ring type or system
+// Powerplay state outside its closed set; more
 // than MaxMaterials material filters or MaxHotspots hotspot filters; a
 // negative page; a limit outside 0 to MaxLimit.
 //
@@ -292,6 +294,12 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 	if n.Atmospheres, err = uniqueNames("Atmospheres", q.Atmospheres); err != nil {
 		return BodyQuery{}, err
 	}
+	if n.SystemPowerStates, err = uniqueInSet("SystemPowerStates", q.SystemPowerStates, AllPowerStates()); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.SystemControllingPowers, err = uniqueNames("SystemControllingPowers", q.SystemControllingPowers); err != nil {
+		return BodyQuery{}, err
+	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return BodyQuery{}, err
 	}
@@ -303,20 +311,21 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// faction state, Power and faction name are removed; a Limit of 0 is
-// DefaultLimit. A value given twice is asked for once, at its first place. A
-// blank ControllingFaction means any. FactionSpellings is kept, copied, as
-// given: only Service fills it in.
+// faction state, Power and faction name, RolePower among them, are removed; a
+// Limit of 0 is DefaultLimit. A value given twice is asked for once, at its
+// first place. A blank ControllingFaction means any, and a blank RolePower
+// none. FactionSpellings is kept, copied, as given: only Service fills it in.
 //
-// Rejected: an empty reference system, faction state, Power name or name in
-// FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
+// Rejected: a role and what it cannot be given with (see checkRole); an
+// empty reference system, faction state, Power name in
+// ControllingPowers or Powers, or name in FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
 // naming more than MaxFactions different factions together, names that
 // differ only in case counting once (ProblemAboveJointMax, for
 // FactionsPresent); more than MaxFactionsAbsent names in FactionsAbsent
 // (ProblemAboveMax, its value the number of names given); a negative, NaN
 // or infinite distance; a negative population; an allegiance, security
-// level or Power state outside its closed set; a negative page; a limit
-// outside 0 to MaxLimit.
+// level, Power state or station service outside its closed set; a negative
+// page; a limit outside 0 to MaxLimit. An empty StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q SystemQuery) Normalize() (SystemQuery, error) {
@@ -346,8 +355,14 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 	if n.ControllingPowers, err = uniqueNames("ControllingPowers", q.ControllingPowers); err != nil {
 		return SystemQuery{}, err
 	}
+	if n.Powers, err = uniqueNames("Powers", q.Powers); err != nil {
+		return SystemQuery{}, err
+	}
 	if n.PowerStates, err = uniqueInSet("PowerStates", q.PowerStates, AllPowerStates()); err != nil {
 		return SystemQuery{}, err
+	}
+	if q.StationService != "" && !slices.Contains(AllStationServices(), q.StationService) {
+		return SystemQuery{}, invalid("StationService", ProblemNotInSet, string(q.StationService))
 	}
 	if n.FactionsPresent, err = uniqueNames("FactionsPresent", q.FactionsPresent); err != nil {
 		return SystemQuery{}, err
@@ -363,10 +378,51 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 		return SystemQuery{}, err
 	}
 	n.FactionSpellings = q.FactionSpellings.clone()
+	n.RolePower = strings.TrimSpace(q.RolePower)
+	if err := n.checkRole(); err != nil {
+		return SystemQuery{}, err
+	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return SystemQuery{}, err
 	}
 	return n, nil
+}
+
+// checkRole returns the first problem of n's role, n being normalised in
+// every other field: a role outside AllPledgeRoles (ProblemNotInSet); a role
+// with no RolePower (ProblemMissing, for RolePower); and, with
+// ProblemNotWithRole and the first such value, ControllingPowers with any
+// role, since the role says who controls the system; PowerStates or Powers
+// with acquisition, which is the unoccupied systems that list the role's
+// Power, and the source has no way to ask for two Powers both; and the
+// unoccupied state with reinforcement or undermining, since a Power controls
+// every such system (see SystemInfo.RoleFor). It returns nil for no role.
+func (n SystemQuery) checkRole() error {
+	if n.PledgeRole == "" {
+		return nil
+	}
+	if !slices.Contains(AllPledgeRoles(), n.PledgeRole) {
+		return invalid("PledgeRole", ProblemNotInSet, string(n.PledgeRole))
+	}
+	if n.RolePower == "" {
+		return invalid("RolePower", ProblemMissing, n.RolePower)
+	}
+	if len(n.ControllingPowers) > 0 {
+		return invalid("ControllingPowers", ProblemNotWithRole, n.ControllingPowers[0])
+	}
+	if n.PledgeRole == RoleAcquisition {
+		if len(n.PowerStates) > 0 {
+			return invalid("PowerStates", ProblemNotWithRole, string(n.PowerStates[0]))
+		}
+		if len(n.Powers) > 0 {
+			return invalid("Powers", ProblemNotWithRole, n.Powers[0])
+		}
+		return nil
+	}
+	if slices.Contains(n.PowerStates, PowerStateUnoccupied) {
+		return invalid("PowerStates", ProblemNotWithRole, string(PowerStateUnoccupied))
+	}
+	return nil
 }
 
 // countFolded returns how many different names lists hold together, names

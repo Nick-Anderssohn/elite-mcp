@@ -894,3 +894,92 @@ func oneControllingFaction(result map[string]any) error {
 	}
 	return nil
 }
+
+// roleByTheRule returns a system row's role for a pilot pledged to power, by
+// the rule search.SystemInfo.RoleFor holds, stated here again because this
+// package imports no project package; TestScenarios, which holds the real
+// server's answers to the checks, keeps the two together. A system in the
+// unoccupied state is acquisition when its list of Powers holds power, and
+// has no role otherwise, whatever controlling Power Spansh names for it; any
+// other system is reinforcement when power controls it and undermining when
+// another Power does; a system no Power controls has none. Powers are
+// compared exactly. It returns "" for no role.
+func roleByTheRule(row map[string]any, power string) string {
+	state, _ := row["power_state"].(string)
+	controller, _ := row["controlling_power"].(string)
+	switch {
+	case state == "unoccupied":
+		powers, _ := row["powers"].([]any)
+		if slices.Contains(powers, any(power)) {
+			return "acquisition"
+		}
+		return ""
+	case controller == power:
+		return "reinforcement"
+	case controller != "":
+		return "undermining"
+	}
+	return ""
+}
+
+// roleFollowsTheRule requires the row's pledge_role to be the role the rule
+// gives the row's own properties for power, and to be absent when the rule
+// gives none.
+func roleFollowsTheRule(power string) rowRule {
+	return func(row map[string]any) error {
+		want := roleByTheRule(row, power)
+		got, ok := row["pledge_role"]
+		switch {
+		case want == "" && ok:
+			return fmt.Errorf("has pledge_role %v, and the rule gives it none for %s", got, power)
+		case want != "" && got != want:
+			return fmt.Errorf("pledge_role is %v, and the rule gives %s for %s", got, want, power)
+		}
+		return nil
+	}
+}
+
+// pledgedPowerGiven requires the answer to say that its role's Power is the
+// one the game's journal says the player is pledged to, name it power, and
+// give the time the journal last said anything of the pledge.
+func pledgedPowerGiven(power string) func(map[string]any) error {
+	return all(
+		resultIs("role_power", power),
+		resultIs("role_power_is_pledged_power", true),
+		resultPasses(fieldHasText("pledge_as_of")),
+	)
+}
+
+// rolePowerNamed requires the answer to name its role's Power power, and to
+// say nothing of the journal: the call named it.
+func rolePowerNamed(power string) func(map[string]any) error {
+	return all(
+		resultIs("role_power", power),
+		resultLacks("role_power_is_pledged_power"),
+		resultLacks("pledge_as_of"),
+	)
+}
+
+// matchingStationGiven requires a row of a search with station_service to
+// name the station that offers the service, nearest the arrival star: an
+// object with a name, a distance from the arrival star of at least 0 and a
+// largest pad of the four values the server writes, and a count of matching
+// stations of at least 1.
+func matchingStationGiven(row map[string]any) error {
+	raw, ok := row["matching_station"]
+	if !ok {
+		return fmt.Errorf("has no matching_station")
+	}
+	station, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("matching_station is %T, want an object", raw)
+	}
+	if err := passes(station, asEntryTests([]rowRule{
+		fieldHasText("name"),
+		atLeast("arrival_ls", 0),
+		fieldIsOneOf("largest_pad", "small", "medium", "large", "unknown"),
+	})); err != nil {
+		return fmt.Errorf("matching_station %v: %w", station, err)
+	}
+	return atLeast("matching_stations", 1)(row)
+}

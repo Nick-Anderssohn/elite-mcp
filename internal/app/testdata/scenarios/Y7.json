@@ -29,9 +29,12 @@
       "power_undermining": 73740,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "high",
       "updated_at": "2026-12-12T08:14:50Z"
@@ -64,9 +67,9 @@
       "power_undermining": 0,
       "powers": [
         "Li Yong-Rui",
+        "Pranav Antal",
         "Jerome Archer"
       ],
-      "powers_omitted": 1,
       "primary_economy": "Military",
       "security": "high",
       "updated_at": "2026-12-05T10:43:14Z"

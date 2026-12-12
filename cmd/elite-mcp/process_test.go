@@ -521,6 +521,28 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// Y12 names neither its system nor its Power: the search starts from
+		// the player's system and is for the Power they are pledged to, both
+		// read from the folder powerplay, written moved in time so that its
+		// questions are asked now. Its player is in Sol and pledged to a
+		// Power that does not exist in the game, and Y12's own set, edited
+		// by hand for that Power, answers the one system search, whose body
+		// the replay server checks against the golden one.
+		t.Run("find_systems_from_the_pledge", func(t *testing.T) {
+			sc := scenarioByID(t, "Y12")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// D3 names no first system, so the distance is measured from the
 		// player's system, Sol, in the same folder: the program makes D1's
 		// two system lookups, which D1's set answers, served a year earlier

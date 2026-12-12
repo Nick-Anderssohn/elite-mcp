@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-12T11:49:07Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:49 UTC on 2026-12-12, by sending the body search the program builds for scenario B5, the bodies within 100 ly of Sol with an icy ring in a system in the unoccupied Powerplay state, then trimmed by hand: the body search keeps all ten rows of its first page, of 262, and each row keeps only the fields the adapter reads, system_power_state and system_controlling_power among them, plus a few it does not (id, body_id, system_id64, signal_count, signals_updated_at, and each ring's other keys); the rest, including the stations and landmarks a row embeds and its orbital and physical figures, is removed. The first three rows are of Lopu Maris, a system in the unoccupied state for which Spansh names Zemina Torval as the controlling Power. Body and ring names are the game's own; no body name in these rows was chosen by a player. requests/bodies.json is the body the program sends. A body search has no freshness window, so nothing reads its times against the clock. recorded_at is when the body search was answered. responses/system_power_state.json is the bodies search's system_power_state value list, recorded at 11:48 UTC on the same day with the same User-Agent, whole and as sent, and the same as internal/spansh/testdata/replay/responses/body_field_values/system_power_state.json; responses/rings.json is a copy of the whole bodies rings value list recorded at 03:09 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/body_field_values, and responses/system_lookup.json a copy of scenario B4's system lookup for Sol. None of them changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/rings",
+      "answers": [{"file": "responses/rings.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/system_power_state",
+      "answers": [{"file": "responses/system_power_state.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [{"file": "responses/bodies.json"}]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "recorded_at": "2026-12-12T10:37:21Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 10:37 UTC on 2026-12-12, by sending the system search the program builds for scenario Y9, the unoccupied systems within 50 ly of Sol that list Jerome Archer among their Powers, then trimmed by hand: the system search keeps all ten of its rows, and each row keeps only the fields the adapter reads, power_conflict_progress among them, plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations a row embeds, is removed. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. requests/systems.json is the body the program sends. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/power.json is the systems search's power value list, recorded 8 seconds before the search with the same User-Agent, whole and as sent, and the same as internal/spansh/testdata/replay/responses/system_field_values/power.json. responses/system_lookup.json and responses/controlling_power.json are copies of scenario Y3's, and responses/power_state.json a copy of the systems power_state list recorded at 04:10 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/system_field_values; none of them changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/controlling_power",
+      "answers": [{"file": "responses/controlling_power.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/power",
+      "answers": [{"file": "responses/power.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/power_state",
+      "answers": [{"file": "responses/power_state.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

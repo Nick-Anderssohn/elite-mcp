@@ -84,17 +84,37 @@ const (
 	// filter keeps its ring.
 	MaxRings = 2
 
-	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
-	// row's lists can be, so that a full page of answers stays small. A
-	// system can hold every Power and many factions, and a faction can be in
-	// many states at once; the query does not bound any of them. They keep a
-	// full page inside the tools' result budget with every name at 60
-	// characters (searchtools' TestLargestAnswerFitsBudget).
+	// MaxPowers, MaxConflictPowers, MaxFactions and MaxActiveStates bound how
+	// long a system row's lists can be, so that a full page of answers stays
+	// small. A system can hold every Power and many factions, and a faction
+	// can be in many states at once; the query does not bound any of them.
+	// They keep a full page inside the tools' result budget with every name
+	// at 60 characters, but a Power's name in a list, which is at
+	// MaxPowerNameChars (searchtools' TestLargestAnswerFitsBudget).
 	//
-	// MaxPowers is the most Powers a system row keeps. Service keeps the
-	// controlling Power first, then the rest in the source's order, and counts
-	// the Powers it left out in SystemInfo.PowersOmitted.
-	MaxPowers = 2
+	// MaxPowers is the most Powers a system row keeps: 12, the number of
+	// Powers the game has, so that a row can show every Power the source
+	// lists for it. Service keeps the controlling Power first, then the
+	// Powers the query asked for (see SystemQuery.askedPowers), then the rest,
+	// the kept ones in the source's order, none with a name longer than
+	// MaxPowerNameChars, and counts the Powers it left out in
+	// SystemInfo.PowersOmitted (see keptPowers).
+	MaxPowers = 12
+	// MaxPowerNameChars is the most characters a Power's name in a row's list
+	// of Powers, or in an entry of its conflict progress, may have to be kept.
+	// The longest name of Spansh's closed list of Powers has 16; the bound is
+	// what lets MaxPowers names fit a full page. A longer name is left out and
+	// counted with the others left out. spansh's
+	// TestRecordedPowerListFitsTheBounds and TestLiveSystemLists hold
+	// Spansh's list inside MaxPowers names of at most this many characters,
+	// so that a Power the game adds is seen before a row loses it.
+	MaxPowerNameChars = 24
+	// MaxConflictPowers is the most entries of conflict progress a system row
+	// keeps. Service keeps the entries of the Powers the query asked for
+	// first, then those of the highest progress, orders the kept ones highest
+	// first, and counts the entries it left out in
+	// SystemInfo.ConflictProgressOmitted (see keptConflictProgress).
+	MaxConflictPowers = 5
 	// MaxFactions is the most factions a system row keeps. Service keeps
 	// only the factions in a state the query asked for: those whose main state
 	// was asked for first, then those matched only through an active state,
@@ -476,6 +496,16 @@ type BodyQuery struct {
 	// writes each as it likes; Service replaces it with the source's exact
 	// spelling before searching.
 	Atmospheres []string
+	// SystemPowerStates asks for a body in a system in any of these
+	// Powerplay states.
+	SystemPowerStates []PowerState
+	// SystemControllingPowers asks for a body in a system controlled by any
+	// of these Powers. A caller writes each as it likes; Service replaces it
+	// with the source's exact spelling, after the query's other names,
+	// before searching. A body's row carries no list of a system's Powers, so
+	// a Power that is present without control is asked for with
+	// SystemQuery.Powers, never here.
+	SystemControllingPowers []string
 	// ReferenceSystemOnly asks only for bodies in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
@@ -495,6 +525,12 @@ type Body struct {
 	GravityG   float64 // 0 when the source gives none
 	Volcanism  string  // the source's own name; empty when the source has none recorded
 	Atmosphere string  // the source's own name; empty when the source gives none
+	// SystemPowerState is the Powerplay state of the body's system; empty
+	// when the source gives none, or one the domain does not know.
+	SystemPowerState PowerState
+	// SystemControllingPower is the source's own name for the Power that
+	// controls the body's system; empty when the source gives none.
+	SystemControllingPower string
 	// Materials are the body's shares of the materials the query asked for,
 	// in the source's order, which is alphabetical. Nil when the query asked
 	// for none. A source returns every material it lists for the body;
@@ -578,8 +614,32 @@ type SystemQuery struct {
 	// A caller writes each as it likes; Service replaces it with the source's
 	// exact spelling before searching.
 	ControllingPowers []string
-	PowerStates       []PowerState // any of these
-	MinPopulation     int64        // 0 means no limit
+	// Powers asks for a system whose list of Powers holds any of these,
+	// whoever controls it. A caller writes each as it likes; Service replaces
+	// it with the source's exact spelling before searching. The source's
+	// list has been seen to leave out the Power that controls a system, so
+	// a Power's own systems are asked for with ControllingPowers, never
+	// with Powers.
+	Powers        []string
+	PowerStates   []PowerState // any of these
+	MinPopulation int64        // 0 means no limit
+	// PledgeRole asks for the systems of one role for a pledge to RolePower,
+	// by the rule SystemInfo.RoleFor holds; empty means any. A role needs a
+	// RolePower, and cannot be given with ControllingPowers; acquisition
+	// cannot be given with PowerStates or Powers, and the other two roles not
+	// with PowerStateUnoccupied (see Normalize). A source asks for it through
+	// SearchedControllingPowers, SearchedPowers and SearchedPowerStates.
+	PledgeRole PledgeRole
+	// RolePower is the Power a role is for. A caller writes it as it likes;
+	// Service replaces it with the source's exact spelling, resolving it with
+	// the call's other names, before searching. Given without PledgeRole it
+	// leaves no row out: Service marks every row with its role for it.
+	RolePower string
+	// StationService asks for a system with a station that offers this
+	// service and is of a class a station search includes by default, by the
+	// rule MatchesStation holds; empty means any. One service, because what
+	// several mean in one entry of the source's filter is not settled.
+	StationService StationService
 	// FactionsPresent asks for a system where every one of these minor
 	// factions is present, unlike the other lists. ControllingFaction asks
 	// for a system this minor faction controls; empty means any. Together
@@ -612,6 +672,20 @@ type SystemQuery struct {
 // change the slice.
 func (q SystemQuery) SearchedFactionNames(name string) []string {
 	return q.FactionSpellings.Of(name)
+}
+
+// MatchesStation reports whether st, a station a system row embeds, answers
+// q's StationService: q asks for a service, st has a type, is of a class a
+// station search includes by default (StationQuery.IncludesClass of a query
+// that includes neither fleet carriers nor settlements), and offers the
+// service. A station with no type never answers: the source's filter on a
+// station's type cannot match it. This is the one place the rule is written:
+// VerifySystems checks rows with it, Service keeps a row's matching station
+// by it, and a source builds its request from the same class rule.
+func (q SystemQuery) MatchesStation(st SystemStation) bool {
+	return q.StationService != "" && st.Type != "" &&
+		StationQuery{}.IncludesClass(st.Class) &&
+		slices.Contains(st.Services, q.StationService)
 }
 
 // FactionSpellings holds, for each minor faction a query names, every
@@ -679,16 +753,67 @@ type SystemInfo struct {
 	// ControllingPower is the source's own name; empty without Powerplay.
 	ControllingPower string
 	// Powers are the Powers the source lists for the system, in its own
-	// spelling. A source returns every one; Service keeps at most MaxPowers.
+	// spelling. A source returns every one; Service keeps at most MaxPowers,
+	// none with a name longer than MaxPowerNameChars (see keptPowers).
 	Powers []string
 	// PowersOmitted is how many Powers Service left out of Powers to keep
-	// within MaxPowers.
+	// within MaxPowers and MaxPowerNameChars.
 	PowersOmitted        int
 	PowerState           PowerState // empty without Powerplay, or one the domain does not know
-	PowerControlProgress float64    // a fraction of 1
+	PowerControlProgress float64    // as the source gives it; community tools read it as a fraction of the state's control points
 	PowerReinforcement   int64
 	PowerUndermining     int64
-	UpdatedAt            time.Time
+	// ConflictProgress is the source's figure of each Power's progress toward
+	// taking the system, nil when it gives none; Spansh has been seen to give
+	// it for a system in the unoccupied state alone, some of which also name
+	// a controlling Power. A source returns every entry, in its own order;
+	// Service keeps at most MaxConflictPowers, none with a name longer than
+	// MaxPowerNameChars (see keptConflictProgress).
+	ConflictProgress []PowerProgress
+	// ConflictProgressOmitted is how many entries Service left out of
+	// ConflictProgress to keep within MaxConflictPowers and
+	// MaxPowerNameChars.
+	ConflictProgressOmitted int
+	// PledgeRole is the system's role for a pledge to the query's
+	// RolePower, by RoleFor, worked out by Service after verification from
+	// the row as the source returned it; empty when the row has none, or
+	// when the query has no RolePower. A source leaves it empty.
+	PledgeRole PledgeRole
+	// Stations are the stations the source embeds in the system's record,
+	// returned only for a query with a StationService and nil otherwise, so
+	// that no other search reads them. Service drops them once the row is
+	// verified, keeping MatchingStation and MatchingStations.
+	Stations []SystemStation
+	// MatchingStation is the station nearest the arrival star of those that
+	// answer the query's StationService (see SystemQuery.MatchesStation), and
+	// MatchingStations how many answer it. Service sets both after
+	// verification; both are nil and 0 for a query with no StationService. A
+	// source leaves them empty.
+	MatchingStation  *SystemStation
+	MatchingStations int
+	UpdatedAt        time.Time
+}
+
+// SystemStation is a station a system row embeds: fewer facts than a row of a
+// station search holds.
+type SystemStation struct {
+	MarketID uint64
+	Name     string
+	// Type is the source's own type name; empty when it gives none, and such
+	// a station never answers a StationService.
+	Type       string
+	Class      StationClass
+	ArrivalLS  float64
+	LargestPad PadSize
+	Services   []StationService // the ones the domain knows; others are dropped
+}
+
+// PowerProgress is one Power's conflict progress in a system: the Power in
+// the source's spelling, and the figure as the source gives it, which
+// community tools read as a fraction of what taking the system needs.
+type PowerProgress struct {
+	Power    string
+	Progress float64
 }
 
 // ControlledBy reports whether f is the minor faction that controls s: f has
@@ -762,6 +887,10 @@ type SystemPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// RolePower is the Power each row's PledgeRole is for, in the source's
+	// spelling, set by Service from the query; empty when the query has no
+	// RolePower, whatever the source set.
+	RolePower string
 	// Absent is set by Service only for a query that names absent factions,
 	// and is nil otherwise, whatever the source set: a caller reads whether
 	// absent factions were applied from it, never from the query. Systems

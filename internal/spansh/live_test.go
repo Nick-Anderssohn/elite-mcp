@@ -279,7 +279,9 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 
 // TestLiveBodyLists checks that Spansh's body value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the body signal and ring type mappings give.
+// every string the body signal, ring type and Power state mappings give,
+// and, in the list of the Powers that control a body's system, every name of
+// the Power vocabulary's list, the systems search's controlling_power.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) {
@@ -300,6 +302,12 @@ func TestLiveBodyLists(t *testing.T) {
 	check(fieldSubtype, []string{"Earth-like world"})
 	check(fieldRings, mapValues(ringTypeNames))
 	check(fieldSignals, mapValues(signalNames))
+	check(fieldSystemPowerState, mapValues(powerStateNames))
+	powers, err := c.Names(ctx, search.VocabPower)
+	if err != nil {
+		t.Fatalf("%s: %v", search.VocabPower, err)
+	}
+	check(fieldSystemControllingPower, powers)
 }
 
 // TestLiveBodySearches runs each body search of the golden set against the
@@ -326,8 +334,10 @@ func TestLiveBodySearches(t *testing.T) {
 
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the allegiance, security and Power state mappings give.
-// Junk values in the security list are logged, not required.
+// and every string the allegiance, security and Power state mappings give,
+// and, in the stations list, every service the service mapping gives and the
+// types of fleet carriers and settlements. Junk values in the security list
+// are logged, not required.
 func TestLiveSystemLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -344,8 +354,18 @@ func TestLiveSystemLists(t *testing.T) {
 		t.Logf("%s: %d values", field, len(list))
 		return list
 	}
-	check(fieldControllingPower, []string{"Jerome Archer"})
+	controlling := check(fieldControllingPower, []string{"Jerome Archer"})
+	// A row can show every Power of the power list only while the list fits
+	// the bounds: a Power the game adds is seen here before a row loses it.
+	if problems := powerListProblems(check(fieldPower, []string{"Jerome Archer"}), controlling); len(problems) > 0 {
+		t.Errorf("power: %q", problems)
+	}
 	check(fieldFactionStates, []string{"Boom", "Civil War"})
+	// A search for a station's service sends a mapped service from the
+	// stations list's services, and every type of its types but the two the
+	// classes name, both of which must be there.
+	check(fieldStationServices, mapValues(serviceNames))
+	check(fieldStationTypes, mapValues(classTypes))
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))
 	for _, v := range check(fieldSecurity, mapValues(securityNames)) {

@@ -553,6 +553,46 @@ func All() []Scenario {
 			),
 		},
 		{
+			// A ring type with the Powerplay state of the body's system. A
+			// body's row has no list of the system's Powers, and Spansh names
+			// a controlling Power for some unoccupied systems, so the check
+			// asks nothing of system_controlling_power.
+			ID:       "B5",
+			Question: "Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":   "Sol",
+				"max_distance_ly":    100,
+				"ring_types":         []string{"icy"},
+				"system_power_state": []string{"unoccupied"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 100),
+				fieldIs("system_power_state", "unoccupied"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
+			// A ring type with the controlling Power of the body's system,
+			// whatever its Powerplay state.
+			ID:       "B6",
+			Question: "Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":         "Sol",
+				"max_distance_ly":          20,
+				"ring_types":               []string{"icy"},
+				"system_controlling_power": []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 20),
+				fieldIs("system_controlling_power", "Jerome Archer"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",
@@ -679,6 +719,123 @@ func All() []Scenario {
 					fieldIsNot("name", "Sol"),
 				),
 				scannedIsShownPlusDropped(10),
+			),
+		},
+		{
+			// A system's whole list of Powers, whoever controls it. Spansh
+			// names a controlling Power for some unoccupied systems, so the
+			// check asks nothing of controlling_power.
+			ID:       "Y9",
+			Question: "Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"power_state":      []string{"unoccupied"},
+				"powers":           []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 50),
+				fieldIs("power_state", "unoccupied"),
+				listHas("powers", "Jerome Archer"),
+			),
+		},
+		{
+			// A role for a named Power: every other Power's systems, in a
+			// state a Power controls. The check states the rule itself.
+			ID:       "Y10",
+			Question: "Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"pledge_role":      "undermining",
+				"role_power":       "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIs("pledge_role", "undermining"),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// Acquisition with a station's service: the unoccupied systems
+			// that list the Power, each with a station that offers a market
+			// and counts for it, which the row names. The check states the
+			// rule of a role itself.
+			ID:       "Y11",
+			Question: "Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"pledge_role":      "acquisition",
+				"role_power":       "Jerome Archer",
+				"station_service":  "market",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 50),
+					fieldIs("power_state", "unoccupied"),
+					listHas("powers", "Jerome Archer"),
+					fieldIs("pledge_role", "acquisition"),
+					roleFollowsTheRule("Jerome Archer"),
+					matchingStationGiven,
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// No system and no Power named: the search starts from the
+			// player's system and is for the Power they are pledged to, both
+			// read from the folder powerplay, whose player is in Sol and
+			// pledged to a Power that does not exist in the game. Its set is
+			// Y3's, edited by hand for that Power; nothing was recorded.
+			ID:       "Y12",
+			Question: "Which systems within 40 ly does my Power control?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"max_distance_ly": 40,
+				"pledge_role":     "reinforcement",
+			},
+			WantRows: true,
+			Journals: powerplayFolder,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 40),
+					fieldIs("controlling_power", powerplayPower),
+					fieldIs("pledge_role", "reinforcement"),
+					roleFollowsTheRule(powerplayPower),
+				),
+				startedFromThePlayersSystem("find_systems"),
+				pledgedPowerGiven(powerplayPower),
+			),
+		},
+		{
+			// One system's row, marked with its role for a named Power,
+			// which leaves no row out.
+			ID:       "Y13",
+			Question: "What role does Sol have for a pilot pledged to Jerome Archer?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"role_power":            "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(anyOrder,
+					fieldIs("name", "Sol"),
+					atMost("distance_ly", 0),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
 			),
 		},
 		{

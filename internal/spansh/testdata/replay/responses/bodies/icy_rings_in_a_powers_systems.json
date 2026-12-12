@@ -1,0 +1,149 @@
+{
+  "count": 61,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 468374371723905387,
+      "id": "468374371723905387",
+      "body_id": 13,
+      "name": "Saturn",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 4709.24893,
+      "is_landable": false,
+      "gravity": 1.11101315386969,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-28T01:06:05Z",
+      "rings": [
+        {
+          "inner_radius": 74500000.0,
+          "mass": 58071.0,
+          "name": "D Ring",
+          "outer_radius": 140180000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "id64": 792633544894581099,
+      "id": "792633544894581099",
+      "body_id": 22,
+      "name": "Uranus",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 9143.623399,
+      "is_landable": false,
+      "gravity": 0.9045670439482,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "rings": [
+        {
+          "inner_radius": 30890000.0,
+          "mass": 171570.0,
+          "name": "ZetaCC Ring",
+          "outer_radius": 103000000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "id64": 1008806327008364907,
+      "id": "1008806327008364907",
+      "body_id": 28,
+      "name": "Neptune",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 14921.40826,
+      "is_landable": false,
+      "gravity": 1.13654491689609,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-20T11:49:03Z",
+      "rings": [
+        {
+          "inner_radius": 40900000.0,
+          "mass": 29009.0,
+          "name": "Galle Ring",
+          "outer_radius": 57200000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "rings": [
+        {
+          "type": [
+            "Icy"
+          ]
+        }
+      ],
+      "system_controlling_power": {
+        "value": [
+          "Jerome Archer"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "056EFC9C-F622-11F1-BCE6-A0479700BE6A",
+  "size": 3
+}

@@ -139,6 +139,12 @@ func verifyBody(q BodyQuery, b Body) string {
 	if len(q.Atmospheres) > 0 && !slices.Contains(q.Atmospheres, b.Atmosphere) {
 		return fmt.Sprintf("atmosphere %q is not one of %q", b.Atmosphere, q.Atmospheres)
 	}
+	if len(q.SystemPowerStates) > 0 && !slices.Contains(q.SystemPowerStates, b.SystemPowerState) {
+		return fmt.Sprintf("system Power state %q is not one of %v", b.SystemPowerState, q.SystemPowerStates)
+	}
+	if len(q.SystemControllingPowers) > 0 && !slices.Contains(q.SystemControllingPowers, b.SystemControllingPower) {
+		return fmt.Sprintf("system controlling Power %q is not one of %q", b.SystemControllingPower, q.SystemControllingPowers)
+	}
 	return ""
 }
 
@@ -183,11 +189,23 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if len(q.ControllingPowers) > 0 && !slices.Contains(q.ControllingPowers, s.ControllingPower) {
 		return fmt.Sprintf("controlling Power %q is not one of %q", s.ControllingPower, q.ControllingPowers)
 	}
+	if len(q.Powers) > 0 && !slices.ContainsFunc(s.Powers, func(p string) bool { return slices.Contains(q.Powers, p) }) {
+		return fmt.Sprintf("lists the Powers %q, none of %q", s.Powers, q.Powers)
+	}
 	if len(q.PowerStates) > 0 && !slices.Contains(q.PowerStates, s.PowerState) {
 		return fmt.Sprintf("Power state %q is not one of %v", s.PowerState, q.PowerStates)
 	}
+	if q.PledgeRole != "" {
+		if role := s.RoleFor(q.RolePower); role != q.PledgeRole {
+			return roleBreach(role, q, s)
+		}
+	}
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
+	}
+	if q.StationService != "" && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
+		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement offers the service %s",
+			len(s.Stations), q.StationService)
 	}
 	for _, name := range q.FactionsPresent {
 		spellings := q.SearchedFactionNames(name)
@@ -201,6 +219,19 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 		}
 	}
 	return ""
+}
+
+// roleBreach says why a row whose role is role does not answer q's role
+// search: the role the row has for q's Power, or that it has none, and the
+// row's controlling Power and Powerplay state, from which RoleFor worked it
+// out.
+func roleBreach(role PledgeRole, q SystemQuery, s SystemInfo) string {
+	has := "has no role"
+	if role != "" {
+		has = fmt.Sprintf("has the role %s", role)
+	}
+	return fmt.Sprintf("%s for %q (controlled by %q, Power state %q), and %s was asked for",
+		has, q.RolePower, s.ControllingPower, s.PowerState, q.PledgeRole)
 }
 
 // spellingsText writes the spellings of one named faction for an error: the

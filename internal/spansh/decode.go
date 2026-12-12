@@ -291,6 +291,11 @@ type bodyRow struct {
 	Signals           []signalRow `json:"signals"`        // surface signals
 	Rings             []ringRow   `json:"rings"`
 	UpdatedAt         time.Time   `json:"updated_at"`
+
+	// The Powerplay of the body's system, as the systems search writes it:
+	// its state, and the Power that controls it.
+	SystemPowerState       string `json:"system_power_state"`
+	SystemControllingPower string `json:"system_controlling_power"`
 }
 
 // shareRow is one material of a body's surface, its share in percent.
@@ -336,7 +341,8 @@ func decodeBodies(data []byte) (search.BodyPage, error) {
 
 // body converts a row into the domain's Body. A signal of a kind the domain
 // does not know is dropped; a ring of a type it does not know keeps its
-// hotspots and has no type.
+// hotspots and has no type; a system Power state it does not know decodes
+// as empty.
 func (r bodyRow) body() search.Body {
 	b := search.Body{
 		ID:         r.ID64,
@@ -351,6 +357,9 @@ func (r bodyRow) body() search.Body {
 		Volcanism:  r.VolcanismType,
 		Atmosphere: r.Atmosphere,
 		UpdatedAt:  r.UpdatedAt,
+
+		SystemPowerState:       powerStatesByName[r.SystemPowerState],
+		SystemControllingPower: r.SystemControllingPower,
 	}
 	for _, m := range r.Materials {
 		b.Materials = append(b.Materials, search.MaterialShare{Name: m.Name, Percent: m.Share})
@@ -451,10 +460,15 @@ type systemSearchResponse struct {
 // systemRow is one system in a system search's answer. A field Spansh has no
 // value for is a missing key, never null, and decodes as a zero value: an
 // empty system has no allegiance, government, security, economy or factions,
-// and a system without Powerplay has none of the six Powerplay keys.
+// and a system without Powerplay has none of the six Powerplay keys. A system
+// in the Unoccupied state has power_conflict_progress, and some such rows also
+// name a controlling Power and give its three figures.
 //
 // Each record also embeds the system's bodies and stations, tens of
-// kilobytes of it. They are not declared here, so they are never decoded.
+// kilobytes of it, and up to hundreds of stations. The bodies are not
+// declared here, so they are never decoded; the stations are held raw and
+// read only for a search that asks about them (see decodeSystems), so no
+// other search fails on them.
 type systemRow struct {
 	ID64                      uint64       `json:"id64"`
 	Name                      string       `json:"name"`
@@ -472,7 +486,58 @@ type systemRow struct {
 	PowerStateControlProgress float64      `json:"power_state_control_progress"` // a fraction of 1
 	PowerStateReinforcement   int64        `json:"power_state_reinforcement"`
 	PowerStateUndermining     int64        `json:"power_state_undermining"`
-	UpdatedAt                 time.Time    `json:"updated_at"`
+	// PowerConflictProgress has been seen on every row in the Unoccupied
+	// state, one entry for each Power of its list, and on no row in another
+	// state.
+	PowerConflictProgress []conflictProgressRow `json:"power_conflict_progress"`
+	UpdatedAt             time.Time             `json:"updated_at"`
+	// Stations are the stations the record embeds, read only for a search
+	// with a station service.
+	Stations json.RawMessage `json:"stations"`
+}
+
+// embeddedStationRow is one station a system record embeds. It holds fewer
+// keys than a station search's row: its name, market_id,
+// distance_to_arrival and has_large_pad have been seen on every one, its
+// type, services and pad counts on most, a missing key decoding as a zero
+// value. Its services are a list of plain names, where a station search's
+// row holds objects.
+type embeddedStationRow struct {
+	MarketID          uint64   `json:"market_id"`
+	Name              string   `json:"name"`
+	Type              string   `json:"type"`
+	DistanceToArrival float64  `json:"distance_to_arrival"` // light seconds
+	HasLargePad       bool     `json:"has_large_pad"`
+	MediumPads        int      `json:"medium_pads"`
+	SmallPads         int      `json:"small_pads"`
+	Services          []string `json:"services"`
+}
+
+// station converts an embedded station into the domain's SystemStation. A
+// service the domain does not know is dropped.
+func (r embeddedStationRow) station() search.SystemStation {
+	var services []search.StationService
+	for _, name := range r.Services {
+		if svc, ok := servicesByName[name]; ok && !slices.Contains(services, svc) {
+			services = append(services, svc)
+		}
+	}
+	return search.SystemStation{
+		MarketID:   r.MarketID,
+		Name:       r.Name,
+		Type:       r.Type,
+		Class:      classOf(r.Type),
+		ArrivalLS:  r.DistanceToArrival,
+		LargestPad: largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:   services,
+	}
+}
+
+// conflictProgressRow is one entry of a system row's power_conflict_progress:
+// a Power and its progress, a fraction as Spansh gives it.
+type conflictProgressRow struct {
+	Power    string  `json:"power"`
+	Progress float64 `json:"progress"`
 }
 
 // factionRow is one minor faction of a system, read whole. Each of its three
@@ -491,12 +556,24 @@ type factionRow struct {
 }
 
 // decodeSystemSearch decodes a system search's answer into a page holding
-// the rows, Total and TotalIsCapped. Each row holds every faction, whole, and
-// every Power the answer lists; an allegiance, a faction's included, a
+// the rows, Total and TotalIsCapped. Each row holds every faction, whole,
+// every Power and every entry of conflict progress the answer lists; an allegiance, a faction's included, a
 // security level or a Power state the domain does not know, such as the junk
 // security values, decodes as empty.
-// An answer that does not decode is a *search.SourceContractError.
+// An answer that does not decode is a *search.SourceContractError. It is the
+// answer of a search that asked about no station: the stations each record
+// embeds are not read (see decodeSystems).
 func decodeSystemSearch(data []byte) (search.SystemPage, error) {
+	return decodeSystems(data, false)
+}
+
+// decodeSystems decodes a system search's answer as decodeSystemSearch does,
+// and, when stations is set, also each row's embedded stations, every one,
+// in the record's order; when it is not, they are never read, whatever their
+// shape. stations is set for a search with a station service alone. An
+// answer, or a row's stations, that does not decode is a
+// *search.SourceContractError.
+func decodeSystems(data []byte, stations bool) (search.SystemPage, error) {
 	var resp systemSearchResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.SystemPage{}, contractError("the system search answer does not decode", err)
@@ -506,10 +583,33 @@ func decodeSystemSearch(data []byte) (search.SystemPage, error) {
 		TotalIsCapped: resp.Count >= countCap,
 		Systems:       make([]search.SystemInfo, 0, len(resp.Results)),
 	}
-	for _, r := range resp.Results {
-		page.Systems = append(page.Systems, r.system())
+	for i, r := range resp.Results {
+		s := r.system()
+		if stations {
+			var err error
+			if s.Stations, err = r.stations(); err != nil {
+				return search.SystemPage{}, contractError(fmt.Sprintf("the stations of row %d do not decode", i), err)
+			}
+		}
+		page.Systems = append(page.Systems, s)
 	}
 	return page, nil
+}
+
+// stations decodes the stations the row embeds, nil when it embeds none.
+func (r systemRow) stations() ([]search.SystemStation, error) {
+	if isNull(r.Stations) {
+		return nil, nil
+	}
+	var rows []embeddedStationRow
+	if err := json.Unmarshal(r.Stations, &rows); err != nil {
+		return nil, err
+	}
+	var out []search.SystemStation
+	for _, st := range rows {
+		out = append(out, st.station())
+	}
+	return out, nil
 }
 
 // system converts a row into the domain's SystemInfo.
@@ -532,6 +632,9 @@ func (r systemRow) system() search.SystemInfo {
 		UpdatedAt:            r.UpdatedAt,
 	}
 	s.Powers = nonEmpty(r.Power)
+	for _, e := range r.PowerConflictProgress {
+		s.ConflictProgress = append(s.ConflictProgress, search.PowerProgress{Power: e.Power, Progress: e.Progress})
+	}
 	for _, f := range r.MinorFactionPresences {
 		s.Factions = append(s.Factions, f.presence())
 	}

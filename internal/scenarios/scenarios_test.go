@@ -2,10 +2,12 @@ package scenarios_test
 
 import (
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -404,6 +406,11 @@ func TestChecks(t *testing.T) {
 	s4 := map[string]any{"name": "A", "system": "Sol", "distance_ly": 0.0, "services": []any{"dock", "shipyard"}}
 	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
 	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
+	icyRing := map[string]any{"name": "A Ring", "type": "icy"}
+	b5 := map[string]any{"name": "A", "distance_ly": 32.11, "system_power_state": "unoccupied", "system_controlling_power": "Zemina Torval",
+		"rings": []any{map[string]any{"name": "B Ring", "type": "metal_rich"}, icyRing}}
+	b6 := map[string]any{"name": "A", "distance_ly": 0.0, "system_power_state": "stronghold", "system_controlling_power": "Jerome Archer",
+		"rings": []any{icyRing}}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
@@ -418,6 +425,37 @@ func TestChecks(t *testing.T) {
 	// A search with Mother Gaia absent: a row, and an answer that says how
 	// many systems its page looked at and left out.
 	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
+	// An unoccupied system that lists Jerome Archer among its Powers.
+	y9 := map[string]any{"name": "A", "distance_ly": 26.1, "power_state": "unoccupied",
+		"powers":            []any{"Aisling Duval", "Jerome Archer"},
+		"conflict_progress": []any{map[string]any{"power": "Jerome Archer", "percent": 65.9}}}
+	// A system Jerome Archer does not control, for a pilot pledged to him:
+	// undermining, in an answer whose Power the call named.
+	y10 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_power": "Aisling Duval",
+		"power_state": "stronghold", "pledge_role": "undermining"}
+	byJerome := func(rows ...map[string]any) map[string]any {
+		return row(systems(rows...), map[string]any{"role_power": "Jerome Archer"})
+	}
+	// An unoccupied system that lists Jerome Archer, with a station that
+	// offers a market: acquisition, with the station named.
+	y11 := map[string]any{"name": "LHS 3558", "distance_ly": 26.1, "power_state": "unoccupied",
+		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "acquisition",
+		"matching_station":  map[string]any{"name": "Example Terminal", "arrival_ls": 6.0, "largest_pad": "medium"},
+		"matching_stations": 1.0}
+	// Sol, controlled by the Power the folder's player is pledged to, in an
+	// answer that read the system and the Power from the journal.
+	y12 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Made Up Power",
+		"power_state": "stronghold", "pledge_role": "reinforcement"}
+	pledgedAnswer := func(rows ...map[string]any) map[string]any {
+		return row(systems(rows...), map[string]any{
+			"reference_system": "Sol", "reference_is_player_location": true,
+			"player_location_seen_at": "2026-12-05T04:11:20Z", "player_location_age_seconds": 600.0,
+			"role_power": "Made Up Power", "role_power_is_pledged_power": true, "pledge_as_of": "2026-12-05T04:11:20Z",
+		})
+	}
+	// Sol's own row, marked with its role for Jerome Archer.
+	y13 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Jerome Archer", "power_state": "stronghold",
+		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "reinforcement"}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -1531,6 +1569,26 @@ func TestChecks(t *testing.T) {
 		{"B4", "volcanism_not_a_string", bodies(row(b4, map[string]any{"volcanism": []any{"Water Geysers"}})), false},
 		{"B4", "out_of_order", bodies(row(b4, map[string]any{"distance_ly": 7.0}), b4), false},
 
+		// A system in the unoccupied state, whether Spansh names a Power for
+		// it or not.
+		{"B5", "right", bodies(b5, row(b5, map[string]any{"distance_ly": 100.0, "system_controlling_power": nil})), true},
+		{"B5", "empty", bodies(), true},
+		{"B5", "controlled", bodies(row(b5, map[string]any{"system_power_state": "fortified"})), false},
+		{"B5", "no_state", bodies(row(b5, map[string]any{"system_power_state": nil})), false},
+		{"B5", "no_icy_ring", bodies(row(b5, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "rocky"}}})), false},
+		{"B5", "no_rings", bodies(row(b5, map[string]any{"rings": nil})), false},
+		{"B5", "too_far", bodies(row(b5, map[string]any{"distance_ly": 100.01})), false},
+		{"B5", "out_of_order", bodies(row(b5, map[string]any{"distance_ly": 50.0}), b5), false},
+
+		// Any Powerplay state, so long as the Power controls the system.
+		{"B6", "right", bodies(b6, row(b6, map[string]any{"distance_ly": 20.0, "system_power_state": "fortified"})), true},
+		{"B6", "empty", bodies(), true},
+		{"B6", "another_power", bodies(row(b6, map[string]any{"system_controlling_power": "Yuri Grom"})), false},
+		{"B6", "no_power", bodies(row(b6, map[string]any{"system_controlling_power": nil})), false},
+		{"B6", "no_icy_ring", bodies(row(b6, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "metallic"}}})), false},
+		{"B6", "too_far", bodies(row(b6, map[string]any{"distance_ly": 20.01})), false},
+		{"B6", "out_of_order", bodies(row(b6, map[string]any{"distance_ly": 9.88}), b6), false},
+
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
 		{"Y1", "main_state_only", systems(row(y1, map[string]any{"factions": []any{faction("Boom")}})), true},
@@ -1619,6 +1677,70 @@ func TestChecks(t *testing.T) {
 		{"Y8", "no_systems_scanned", counted(nil, 0.0, y8), false},
 		{"Y8", "no_systems_dropped", counted(1.0, nil, y8), false},
 		{"Y8", "count_as_text", counted("1", 0.0, y8), false},
+
+		{"Y9", "right", systems(y9, row(y9, map[string]any{"distance_ly": 50.0, "powers": []any{"Jerome Archer"}})), true},
+		{"Y9", "empty", systems(), true},
+		{"Y9", "power_not_listed", systems(row(y9, map[string]any{"powers": []any{"Aisling Duval"}})), false},
+		{"Y9", "no_powers", systems(row(y9, map[string]any{"powers": nil})), false},
+		{"Y9", "other_state", systems(row(y9, map[string]any{"power_state": "fortified"})), false},
+		{"Y9", "too_far", systems(row(y9, map[string]any{"distance_ly": 50.01})), false},
+		{"Y9", "out_of_order", systems(row(y9, map[string]any{"distance_ly": 30.0}), y9), false},
+
+		{"Y10", "right", byJerome(y10, row(y10, map[string]any{"distance_ly": 15.0, "controlling_power": "Yuri Grom", "power_state": "exploited"})), true},
+		{"Y10", "empty", byJerome(), true},
+		{"Y10", "his_own_system", byJerome(row(y10, map[string]any{"controlling_power": "Jerome Archer", "pledge_role": "reinforcement"})), false},
+		{"Y10", "role_against_the_rule", byJerome(row(y10, map[string]any{"controlling_power": "Jerome Archer"})), false},
+		{"Y10", "unoccupied", byJerome(row(y10, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y10", "no_role", byJerome(row(y10, map[string]any{"pledge_role": nil})), false},
+		{"Y10", "too_far", byJerome(row(y10, map[string]any{"distance_ly": 15.01})), false},
+		{"Y10", "out_of_order", byJerome(row(y10, map[string]any{"distance_ly": 9.0}), y10), false},
+		{"Y10", "no_role_power", systems(y10), false},
+		{"Y10", "other_role_power", row(byJerome(y10), map[string]any{"role_power": "Aisling Duval"}), false},
+		{"Y10", "said_to_be_pledged", row(byJerome(y10), map[string]any{"role_power_is_pledged_power": true, "pledge_as_of": "2026-12-12T11:00:00Z"}), false},
+
+		{"Y11", "right", byJerome(y11, row(y11, map[string]any{"name": "LHS 183", "distance_ly": 50.0, "controlling_power": "Jerome Archer", "matching_stations": 3.0})), true},
+		{"Y11", "empty", byJerome(), true},
+		{"Y11", "no_matching_station", byJerome(row(y11, map[string]any{"matching_station": nil})), false},
+		{"Y11", "no_count", byJerome(row(y11, map[string]any{"matching_stations": nil})), false},
+		{"Y11", "count_of_none", byJerome(row(y11, map[string]any{"matching_stations": 0.0})), false},
+		{"Y11", "station_without_a_name", byJerome(row(y11, map[string]any{"matching_station": map[string]any{"name": "", "arrival_ls": 6.0, "largest_pad": "medium"}})), false},
+		{"Y11", "station_without_a_pad", byJerome(row(y11, map[string]any{"matching_station": map[string]any{"name": "Example Terminal", "arrival_ls": 6.0}})), false},
+		{"Y11", "station_not_an_object", byJerome(row(y11, map[string]any{"matching_station": "Example Terminal"})), false},
+		{"Y11", "not_listed", byJerome(row(y11, map[string]any{"powers": []any{"Aisling Duval"}})), false},
+		{"Y11", "controlled", byJerome(row(y11, map[string]any{"power_state": "fortified", "controlling_power": "Aisling Duval"})), false},
+		{"Y11", "no_role", byJerome(row(y11, map[string]any{"pledge_role": nil})), false},
+		{"Y11", "too_far", byJerome(row(y11, map[string]any{"distance_ly": 50.01})), false},
+		{"Y11", "out_of_order", byJerome(row(y11, map[string]any{"distance_ly": 30.0}), y11), false},
+		{"Y11", "no_role_power", systems(y11), false},
+		{"Y11", "said_to_be_pledged", row(byJerome(y11), map[string]any{"role_power_is_pledged_power": true, "pledge_as_of": "2026-12-12T11:00:00Z"}), false},
+
+		{"Y12", "right", pledgedAnswer(y12, row(y12, map[string]any{"name": "Ross 248", "distance_ly": 40.0, "power_state": "exploited"})), true},
+		{"Y12", "empty", pledgedAnswer(), true},
+		{"Y12", "another_power", pledgedAnswer(row(y12, map[string]any{"controlling_power": "Jerome Archer"})), false},
+		{"Y12", "undermining", pledgedAnswer(row(y12, map[string]any{"controlling_power": "Jerome Archer", "pledge_role": "undermining"})), false},
+		{"Y12", "unoccupied", pledgedAnswer(row(y12, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y12", "too_far", pledgedAnswer(row(y12, map[string]any{"distance_ly": 40.01})), false},
+		{"Y12", "out_of_order", pledgedAnswer(row(y12, map[string]any{"distance_ly": 9.0}), y12), false},
+		{"Y12", "named_system", row(pledgedAnswer(y12), map[string]any{"reference_is_player_location": nil}), false},
+		{"Y12", "named_power", row(pledgedAnswer(y12), map[string]any{"role_power_is_pledged_power": nil}), false},
+		{"Y12", "no_pledge_time", row(pledgedAnswer(y12), map[string]any{"pledge_as_of": nil}), false},
+		{"Y12", "other_role_power", row(pledgedAnswer(y12), map[string]any{"role_power": "Jerome Archer"}), false},
+		{"Y12", "from_another_system", row(pledgedAnswer(y12), map[string]any{"reference_system": "Achenar"}), false},
+
+		{"Y13", "right", byJerome(y13), true},
+		{"Y13", "another_controller", byJerome(row(y13, map[string]any{"controlling_power": "Aisling Duval", "pledge_role": "undermining"})), true},
+		{"Y13", "unoccupied_and_listed", byJerome(row(y13, map[string]any{"power_state": "unoccupied", "pledge_role": "acquisition"})), true},
+		// Spansh names a controlling Power for some unoccupied systems: the
+		// state decides.
+		{"Y13", "unoccupied_and_not_listed", byJerome(row(y13, map[string]any{"power_state": "unoccupied", "powers": []any{"Aisling Duval"}, "pledge_role": nil})), true},
+		{"Y13", "no_powerplay", byJerome(row(y13, map[string]any{"controlling_power": nil, "power_state": nil, "powers": nil, "pledge_role": nil})), true},
+		{"Y13", "role_against_the_rule", byJerome(row(y13, map[string]any{"pledge_role": "undermining"})), false},
+		{"Y13", "unoccupied_marked_reinforcement", byJerome(row(y13, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y13", "role_missing", byJerome(row(y13, map[string]any{"pledge_role": nil})), false},
+		{"Y13", "role_without_powerplay", byJerome(row(y13, map[string]any{"controlling_power": nil, "power_state": nil, "powers": nil})), false},
+		{"Y13", "other_system", byJerome(row(y13, map[string]any{"name": "Achenar"})), false},
+		{"Y13", "no_role_power", systems(y13), false},
+		{"Y13", "said_to_be_pledged", row(byJerome(y13), map[string]any{"role_power_is_pledged_power": true}), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},
@@ -1755,4 +1877,96 @@ func TestChecks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRecordedSystemRowsNameNoPlayersStation walks every recorded answer of
+// the systems search in every scenario's set and holds the name of each
+// station a row embeds to a made-up one that starts with "Example ": a
+// system near Sol that no Power controls is often a player's colony, whose
+// stations carry names a player chose. It fails when no set holds an
+// embedded station, so that it cannot pass by reading nothing.
+func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
+	seen := 0
+	sets := map[string]bool{}
+	for _, s := range scenarios.All() {
+		if !s.HasSet() || sets[s.SetID()] {
+			continue
+		}
+		sets[s.SetID()] = true
+		set, err := scenarios.Set(s.SetID())
+		if err != nil {
+			t.Fatalf("%s: %v", s.SetID(), err)
+		}
+		for _, file := range systemSearchAnswers(t, set) {
+			data, err := fs.ReadFile(set, file)
+			if err != nil {
+				t.Fatalf("%s: %v", s.SetID(), err)
+			}
+			for _, name := range embeddedStationNames(t, data) {
+				seen++
+				if !strings.HasPrefix(name, "Example ") {
+					t.Errorf("%s/%s: the embedded station %q does not have a made-up name that starts with Example", s.SetID(), file, name)
+				}
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded system row embeds a station; the test proves nothing")
+	}
+}
+
+// systemSearchAnswers returns every answer file set's manifest serves to a
+// systems search.
+func systemSearchAnswers(t *testing.T, set fs.FS) []string {
+	t.Helper()
+	data, err := fs.ReadFile(set, "replay.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Routes []struct {
+			Path    string `json:"path"`
+			Answers []struct {
+				File string `json:"file"`
+			} `json:"answers"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, r := range manifest.Routes {
+		if r.Path != "/api/systems/search" {
+			continue
+		}
+		for _, a := range r.Answers {
+			if a.File != "" {
+				files = append(files, a.File)
+			}
+		}
+	}
+	return files
+}
+
+// embeddedStationNames returns the name of every station the rows of data, a
+// recorded systems search answer, embed.
+func embeddedStationNames(t *testing.T, data []byte) []string {
+	t.Helper()
+	var answer struct {
+		Results []struct {
+			Stations []struct {
+				Name string `json:"name"`
+			} `json:"stations"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, r := range answer.Results {
+		for _, st := range r.Stations {
+			out = append(out, st.Name)
+		}
+	}
+	return out
 }

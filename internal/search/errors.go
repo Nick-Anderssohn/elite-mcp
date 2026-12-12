@@ -33,6 +33,13 @@ const (
 	// resolving the names, so a search for a name typed as is may have been
 	// made, but never the search the query asks for.
 	ProblemContradicts Problem = "contradicts"
+	// ProblemNotWithRole: a field has a value that cannot be given together
+	// with the SystemQuery.PledgeRole asked for. It is reported for
+	// ControllingPowers with any role, for PowerStates and Powers with
+	// acquisition, and for PowerStates holding the unoccupied state with
+	// reinforcement or undermining; Value is the field's first such value, as
+	// normalised.
+	ProblemNotWithRole Problem = "not_with_role"
 )
 
 // InvalidQueryError reports that the query itself is wrong.

@@ -265,6 +265,36 @@ func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
 	}
 }
 
+// maxRolePowerSentenceChars is the most characters the sentence of the
+// instructions on a search by Powerplay role may have.
+const maxRolePowerSentenceChars = 100
+
+// TestInstructionsSayWhereTheRolePowerComesFrom checks the sentence of the
+// instructions on a search by Powerplay role that names no Power: it is
+// word for word the one sentence planned, once, right after the sentence
+// that says where a search starts, at most maxRolePowerSentenceChars long;
+// and the instructions stay under maxInstructionsChars.
+func TestInstructionsSayWhereTheRolePowerComesFrom(t *testing.T) {
+	const want = "A search by Powerplay role takes the pledged Power from those files when no Power is named."
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the sentence %d times, want once: %q", n, instructions)
+	}
+	if got := strings.TrimSpace(rolePowerSentence); got != want {
+		t.Errorf("rolePowerSentence is %q, want %q", got, want)
+	}
+	if n := utf8.RuneCountInString(want); n > maxRolePowerSentenceChars {
+		t.Errorf("the sentence has %d characters, want at most %d", n, maxRolePowerSentenceChars)
+	}
+	const before = "A search starts from the system the user names; when none is named, it starts from the system the player is in, " +
+		"read from those journal files, and the answer says so. "
+	if !strings.Contains(instructions, before+want) {
+		t.Errorf("the sentence does not come right after the one that says where a search starts: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
 // TestToolListIsStatic checks that the server advertises a tools capability
 // without list-changed notifications and serves the same list each time.
 // It replaces cycle 1's TestListsNoToolsWithStaticList, whose other half,

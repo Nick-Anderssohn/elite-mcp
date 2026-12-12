@@ -294,6 +294,29 @@ func (e factionEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[factionKey]groupFilter{e.key: e.values})
 }
 
+// stationEntry is one entry of a system search's stations filter:
+// {"type": {"value": [...]}, "services": {"value": ["<service>"]}}. The
+// subfields of one entry must be met by one station; two entries could be
+// met by two stations. Its services are a group of one value: what two
+// values in one entry mean was not settled.
+type stationEntry struct {
+	types   groupFilter
+	service string
+}
+
+// stationOffering builds the stations filter of a system search: one entry,
+// so that one station must be of one of types and offer service.
+func stationOffering(types []string, service string) []stationEntry {
+	return []stationEntry{{types: groupFilter{values: append([]string{}, types...)}, service: service}}
+}
+
+func (e stationEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Type     groupFilter `json:"type"`
+		Services groupFilter `json:"services"`
+	}{e.types, groupFilter{values: []string{e.service}}})
+}
+
 // controlledBy builds the controlling_minor_faction filter of a system or a
 // station search: {"value": [...]}, holding every spelling of the faction's
 // name, so a system or station controlled by a faction named any of them
@@ -395,7 +418,11 @@ type bodyFilters struct {
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
 	VolcanismType     *groupFilter          `json:"volcanism_type,omitempty"`
 	Atmosphere        *groupFilter          `json:"atmosphere,omitempty"`
-	SystemName        *groupFilter          `json:"system_name,omitempty"` // the reference system's exact name
+	// The Powerplay of the body's system: its state, and the Power that
+	// controls it, each any of its values.
+	SystemPowerState       *groupFilter `json:"system_power_state,omitempty"`
+	SystemControllingPower *groupFilter `json:"system_controlling_power,omitempty"`
+	SystemName             *groupFilter `json:"system_name,omitempty"` // the reference system's exact name
 }
 
 // bodySearch is the body of a body search request. Its envelope is the
@@ -441,10 +468,16 @@ type systemFilters struct {
 	MinorFactionPresences []factionEntry  `json:"minor_faction_presences,omitempty"`
 	// ControllingMinorFaction is the faction that controls the system, by
 	// every spelling of its exact name.
-	ControllingMinorFaction *groupFilter          `json:"controlling_minor_faction,omitempty"`
-	ControllingPower        *groupFilter          `json:"controlling_power,omitempty"`
-	PowerState              *groupFilter          `json:"power_state,omitempty"`
-	Population              *rangeFilter[float64] `json:"population,omitempty"`
+	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
+	ControllingPower        *groupFilter `json:"controlling_power,omitempty"`
+	// Power is the system's whole list of Powers: a system listing any of
+	// the values matches, whoever controls it.
+	Power      *groupFilter          `json:"power,omitempty"`
+	PowerState *groupFilter          `json:"power_state,omitempty"`
+	Population *rangeFilter[float64] `json:"population,omitempty"`
+	// Stations asks for a system with a station of an allowed type that
+	// offers a service: one entry, met by one station.
+	Stations []stationEntry `json:"stations,omitempty"`
 	// Name is the system's own name: a system row has no system_name.
 	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }

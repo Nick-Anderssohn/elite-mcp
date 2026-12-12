@@ -55,9 +55,12 @@ func TestTextsOfTheBlindTest(t *testing.T) {
 		}
 	})
 
-	// TestFlyingHoldsNoValue holds the server to it.
+	// TestFlyingHoldsNoValue holds the server to it, and
+	// TestShipLoadoutBuildsOutput/rebuy_cost holds ship_loadout to what the
+	// sentence points at.
 	t.Run("stored_ships_flying", func(t *testing.T) {
-		says(t, listedTool(t, cs, storedShips).Description, "flying says which ship it is and gives no value for it", "a ship's rebuy cost is not shown")
+		says(t, listedTool(t, cs, storedShips).Description, "flying says which ship it is and gives no value for it",
+			"a ship's rebuy cost is not shown; ship_loadout gives that of the ship the player flies.")
 	})
 
 	// TestCommanderStatusShowsNoBounty holds the server to it. The sentence

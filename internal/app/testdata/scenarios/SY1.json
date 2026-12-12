@@ -1,0 +1,171 @@
+{
+  "age_seconds": 300,
+  "as_of": "2026-12-07T18:05:00Z",
+  "changes_since_list": 1,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "holdings_as_of": "2026-12-07T18:00:05Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "recipes": [
+    {
+      "effect": "+25% Jump Range",
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 20,
+          "name": "Carbon",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Vanadium",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Germanium",
+          "needed": 1
+        }
+      ],
+      "kind": "FSD Injection",
+      "times_possible": 12
+    },
+    {
+      "effect": "+50% Jump Range",
+      "grade": "standard",
+      "ingredients": [
+        {
+          "held": 20,
+          "name": "Carbon",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Vanadium",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Germanium",
+          "needed": 1
+        },
+        {
+          "held": 4,
+          "name": "Cadmium",
+          "needed": 1
+        },
+        {
+          "held": 4,
+          "name": "Niobium",
+          "needed": 1
+        }
+      ],
+      "kind": "FSD Injection",
+      "times_possible": 4
+    },
+    {
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 7,
+          "name": "Manganese",
+          "needed": 3
+        },
+        {
+          "held": 5,
+          "name": "Focus Crystals",
+          "needed": 2
+        },
+        {
+          "held": 6,
+          "name": "Guardian Power Conduit",
+          "needed": 3
+        },
+        {
+          "held": 9,
+          "name": "Guardian Sentinel Wreckage Components",
+          "needed": 4
+        }
+      ],
+      "kind": "Guardian Gauss Cannon Munitions",
+      "times_possible": 2,
+      "unsure": "The sources disagree on the recipe: EDEngineer gives 3 Guardian Power Conduit, which the row follows; EliteDangerousCore and the community wiki give 2."
+    },
+    {
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 47,
+          "name": "Iron",
+          "needed": 2
+        },
+        {
+          "held": 12,
+          "name": "Vanadium",
+          "needed": 1
+        }
+      ],
+      "kind": "High Velocity Munitions",
+      "times_possible": 12
+    },
+    {
+      "effect": "100% Refill",
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 47,
+          "name": "Iron",
+          "needed": 2
+        },
+        {
+          "held": 30,
+          "name": "Nickel",
+          "needed": 1
+        }
+      ],
+      "kind": "Life Support",
+      "times_possible": 23
+    },
+    {
+      "effect": "4 Limpets, Cargo Hold Required",
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 47,
+          "name": "Iron",
+          "needed": 10
+        },
+        {
+          "held": 30,
+          "name": "Nickel",
+          "needed": 10
+        }
+      ],
+      "kind": "Limpets",
+      "times_possible": 3
+    },
+    {
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 47,
+          "name": "Iron",
+          "needed": 2
+        },
+        {
+          "held": 30,
+          "name": "Nickel",
+          "needed": 1
+        }
+      ],
+      "kind": "SRV Repair",
+      "times_possible": 23
+    }
+  ],
+  "recipes_note": "The recipes come from the synthesis list of EDEngineer, a community tool, as it stood in March 2024, so the server's list may lack recipes the game has added since: that the server's list holds no recipe for something does not mean that the game has none.",
+  "times_possible_note": "Each times_possible counts its recipe alone, from everything the player holds, so recipes that share a material cannot all be made that many times.",
+  "warnings": [
+    "The server's synthesis table marks the basic recipe of Guardian Gauss Cannon Munitions as in doubt: it is counted from the ingredients listed, so its times_possible may be wrong. The sources disagree on the recipe: EDEngineer gives 3 Guardian Power Conduit, which the row follows; EliteDangerousCore and the community wiki give 2."
+  ]
+}

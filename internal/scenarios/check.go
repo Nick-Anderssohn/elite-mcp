@@ -1004,3 +1004,95 @@ func matchingStationGiven(row map[string]any) error {
 	}
 	return atLeast("matching_stations", 1)(row)
 }
+
+// rowOf returns a Check that requires the result's list of rows under key to
+// have a row at place i, counted from 0, and that row to pass every rule:
+// the premium recipe of a kind of synthesis.
+func rowOf(key string, i int, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if i < 0 || i >= len(rows) {
+			return fmt.Errorf("the result's %s has %d rows, want a row %d", key, len(rows), i)
+		}
+		if err := passes(rows[i], asEntryTests(rules)); err != nil {
+			return fmt.Errorf("row %d of the result's %s: %w", i, key, err)
+		}
+		return nil
+	}
+}
+
+// textOnlyInRows returns a Check that requires field to be a text that is
+// not empty in the rows of the result's list under key at the places at,
+// counted from 0, and absent from every other row: a recipe in doubt gives
+// why, and no other recipe does.
+func textOnlyInRows(key, field string, at ...int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			if slices.Contains(at, i) {
+				if err := fieldHasText(field)(row); err != nil {
+					return fmt.Errorf("row %d of the result's %s %w", i, key, err)
+				}
+				continue
+			}
+			if v, ok := row[field]; ok {
+				return fmt.Errorf("row %d of the result's %s has %s %v, want none", i, key, field, v)
+			}
+		}
+		for _, i := range at {
+			if i < 0 || i >= len(rows) {
+				return fmt.Errorf("the result's %s has %d rows, want a row %d with %s", key, len(rows), i, field)
+			}
+		}
+		return nil
+	}
+}
+
+// onlyIngredientsMissing returns a Check that requires no ingredient of any
+// recipe of an answer of synthesis to have missing but one named one of
+// names: what one making lacks is only what the player does not hold enough
+// of.
+func onlyIngredientsMissing(names ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, recipeRows)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			ingredients, err := rowsUnder(row, "ingredients")
+			if err != nil {
+				return fmt.Errorf("row %d of the result's %s: %w", i, recipeRows, err)
+			}
+			for _, in := range ingredients {
+				if _, missing := in["missing"]; missing && !slices.Contains(names, fmt.Sprint(in["name"])) {
+					return fmt.Errorf("row %d of the result's %s has missing for %v, want it only for %v", i, recipeRows, in["name"], names)
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// warningNames returns a Check that requires the result's warnings to be a
+// list of texts of which at least one holds name: a warning on a row names
+// what the row is of.
+func warningNames(name string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		warnings, ok := result["warnings"].([]any)
+		if !ok {
+			return fmt.Errorf("the result's warnings are %v, want a list of texts", result["warnings"])
+		}
+		for _, w := range warnings {
+			if s, ok := w.(string); ok && strings.Contains(s, name) {
+				return nil
+			}
+		}
+		return fmt.Errorf("no warning of the result names %s: %v", name, warnings)
+	}
+}

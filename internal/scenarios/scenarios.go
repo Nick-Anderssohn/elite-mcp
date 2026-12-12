@@ -44,6 +44,7 @@ const (
 	shipRows     = "ships"
 	factionRows  = "factions"
 	signalRows   = "signals"
+	recipeRows   = "recipes"
 )
 
 // The properties of an answer that hold lists beside its rows: the
@@ -75,6 +76,7 @@ var rowsKeys = map[string]string{
 	"engineers":               engineerRows,
 	"engineering_plan":        planRows,
 	"material_trade":          tradeRows,
+	"synthesis":               recipeRows,
 	"missions":                missionRows,
 	"commander_ranks":         rankRows,
 	"stored_ships":            shipRows,
@@ -1662,6 +1664,88 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "SY1",
+			Question: "What can I synthesise right now, and how many times each?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"can_make_only": true},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// After the synthesis the player holds 20 Carbon, 12 Vanadium, 12
+			// Germanium, 4 Cadmium, 4 Niobium, 47 Iron, 30 Nickel, 7
+			// Manganese, 5 Focus Crystals, 6 Guardian Power Conduit and 9
+			// Guardian Sentinel Wreckage Components, and no Polonium: seven
+			// recipes of the table can be made, each counted alone, by kind
+			// and then grade. The Guardian recipe is one the table holds in
+			// doubt.
+			Check: all(
+				rowsExactly(recipeRows, []string{"kind", "grade", "times_possible"},
+					map[string]any{"kind": synthesisFSD, "grade": "basic", "times_possible": 12.0},
+					map[string]any{"kind": synthesisFSD, "grade": "standard", "times_possible": 4.0},
+					map[string]any{"kind": synthesisGauss, "grade": "basic", "times_possible": 2.0},
+					map[string]any{"kind": synthesisVelocity, "grade": "basic", "times_possible": 12.0},
+					map[string]any{"kind": synthesisLife, "grade": "basic", "times_possible": 23.0},
+					map[string]any{"kind": synthesisLimpets, "grade": "basic", "times_possible": 3.0},
+					map[string]any{"kind": synthesisSRV, "grade": "basic", "times_possible": 23.0},
+				),
+				textOnlyInRows(recipeRows, "unsure", 2),
+				resultIs("changes_since_list", 1.0),
+				resultPasses(fieldHasText("times_possible_note")),
+				resultPasses(fieldHasText("recipes_note")),
+				resultLacks("recipes_left_out"),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsTimesAtLeastOne),
+		},
+		{
+			ID:       "SY2",
+			Question: "How many FSD injections can I make?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"kinds": []string{"FSD Injection"}},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// The three recipes of FSD Injection, with EDEngineer's effects.
+			// The basic one is limited by the 12 Vanadium and Germanium left
+			// after the synthesis, the standard one by the 4 Cadmium and
+			// Niobium, and the premium one needs the Polonium the player does
+			// not hold.
+			Check: all(
+				rowsExactly(recipeRows, synthesisRecipeFields,
+					map[string]any{"kind": synthesisFSD, "grade": "basic", "effect": "+25% Jump Range", "times_possible": 12.0},
+					map[string]any{"kind": synthesisFSD, "grade": "standard", "effect": "+50% Jump Range", "times_possible": 4.0},
+					map[string]any{"kind": synthesisFSD, "grade": "premium", "effect": "+100% Jump Range", "times_possible": 0.0},
+				),
+				rowOf(recipeRows, 2, listHasEntry("ingredients", map[string]any{"name": "Polonium", "needed": 1.0, "held": 0.0, "missing": 1.0})),
+				onlyIngredientsMissing("Polonium"),
+				resultIs("changes_since_list", 1.0),
+				resultPasses(fieldHasText("recipes_note")),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsShareAKind),
+		},
+		{
+			ID:       "SY3",
+			Question: "Can I synthesise ammunition for a Guardian gauss cannon?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"kinds": []string{"gauss cannon"}},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// Two words of its name find Guardian Gauss Cannon Munitions. Its
+			// basic recipe, which names no effect and which the table holds in
+			// doubt, can be made twice from 7 Manganese, 5 Focus Crystals, 6
+			// Guardian Power Conduit and 9 Guardian Sentinel Wreckage
+			// Components; the other two need materials the player does not
+			// hold. The warning on the recipe in doubt names the kind.
+			Check: all(
+				rowsExactly(recipeRows, synthesisRecipeFields,
+					map[string]any{"kind": synthesisGauss, "grade": "basic", "times_possible": 2.0},
+					map[string]any{"kind": synthesisGauss, "grade": "standard", "effect": "+15% Damage Boost", "times_possible": 0.0},
+					map[string]any{"kind": synthesisGauss, "grade": "premium", "effect": "+30% Damage Boost", "times_possible": 0.0},
+				),
+				textOnlyInRows(recipeRows, "unsure", 0),
+				warningNames(synthesisGauss),
+				resultPasses(fieldHasText("recipes_note")),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsShareAKind),
+		},
+		{
 			ID:       "MI1",
 			Question: "Which missions do I have, where do they send me, and which expires first?",
 			Tool:     "missions",
@@ -2230,6 +2314,27 @@ func signalsLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
 	return liveChecks(append(rules, extra...)...)
 }
 
+// synthesisLiveCheckWith returns the LiveCheck of SY1 to SY3, what holds of
+// any answer of synthesis, with the rules of extra after it: the recipes a
+// list; every recipe with a kind, a grade of the three and one ingredient or
+// more, each needed once or more; a recipe's times_possible, where given,
+// the times its own needed and held give, and absent only when the holdings
+// are listed in not_known; times_possible_note given exactly when a recipe
+// has times_possible; and recipes_note given.
+func synthesisLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		isAListOfRows(recipeRows),
+		rowsHaveText(recipeRows, "kind"),
+		rowsFieldIsOneOf(recipeRows, "grade", synthesisGrades...),
+		synthesisRowsAreSound,
+		noteExactlyWhen("times_possible_note", checkNoteWithTimes, aRecipeHasTimes),
+		givenText("recipes_note"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
 // storedShipsLiveCheck is the LiveCheck of SS1 and SS2: what holds of any
 // answer of stored_ships, its rebuy costs among it.
 var storedShipsLiveCheck = liveChecks(
@@ -2752,6 +2857,32 @@ var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiolo
 // pay with: the grade 1 of the target's group, too few to pay for one unit,
 // and a raw material.
 var tradeLeftOut = []any{"disruptedwakeechoes", "iron"}
+
+// The stored journal folder of SY1 to SY3. Its builder, in this package's
+// tests, writes a login with a list of materials and one synthesis that
+// spends 1 Carbon, 1 Vanadium and 1 Germanium.
+const synthesisFolder = "synthesis"
+
+// The names of the kinds of synthesis the checks of SY1 to SY3 assert, as
+// the bundled synthesis table of gamedata gives them, which copies
+// EDEngineer's. This package imports no project package, so they are
+// written out here.
+const (
+	synthesisFSD      = "FSD Injection"
+	synthesisGauss    = "Guardian Gauss Cannon Munitions"
+	synthesisVelocity = "High Velocity Munitions"
+	synthesisLife     = "Life Support"
+	synthesisLimpets  = "Limpets"
+	synthesisSRV      = "SRV Repair"
+)
+
+// synthesisGrades are the grades of a synthesis recipe, lowest first, as an
+// answer of synthesis names them.
+var synthesisGrades = []any{"basic", "standard", "premium"}
+
+// synthesisRecipeFields are the fields of a recipe of an answer of synthesis
+// that the checks of SY1 to SY3 assert.
+var synthesisRecipeFields = []string{"kind", "grade", "effect", "times_possible"}
 
 // recorded holds one replay set per scenario that has its own,
 // testdata/<id>/,

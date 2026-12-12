@@ -57,6 +57,8 @@ var journalBuilders = map[string]func() storedFolder{
 	crimesNewFormFolder: buildCrimesNewFormFolder,
 
 	powerplayCargoFolder: buildPowerplayCargoFolder,
+
+	synthesisFolder: buildSynthesisFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -571,6 +573,49 @@ func buildTradeFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildSynthesisFolder writes the folder of SY1 to SY3. The commander logs
+// in with a list of materials and later synthesises once, spending 1
+// Carbon, 1 Vanadium and 1 Germanium, the basic FSD Injection's recipe; the
+// line's Name, which the reader does not decode, is the builder's own. After
+// it the player holds 20 Carbon, 12 Vanadium, 12 Germanium, 4 Cadmium, 4
+// Niobium, 9 Arsenic, 2 Yttrium, 47 Iron, 30 Nickel, 7 Manganese, 5 Focus
+// Crystals, 6 Guardian Power Conduit and 9 Guardian Sentinel Wreckage
+// Components, and no Polonium, each under its cap; no other line after the
+// list changes a material. Exactly seven recipes of the synthesis table can
+// then be made. Every count is made up.
+func buildSynthesisFolder() storedFolder {
+	at := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At: at.Add(5 * time.Second),
+			Raw: []journaltest.Material{
+				m("carbon", 21), m("vanadium", 13), m("germanium", 13), m("cadmium", 4), m("niobium", 4),
+				m("arsenic", 9), m("yttrium", 2), m("iron", 47), m("nickel", 30), m("manganese", 7),
+			},
+			Manufactured: []journaltest.Material{
+				m("focuscrystals", 5), m("guardian_powerconduit", 6), m("guardian_sentinel_wreckagecomponents", 9),
+			},
+			Encoded: []journaltest.Material{},
+		}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Synthesis{At: at.Add(5 * time.Minute), Materials: []journaltest.Material{
+			m("carbon", 1), m("vanadium", 1), m("germanium", 1),
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(10 * time.Minute),
 	}
 }
 

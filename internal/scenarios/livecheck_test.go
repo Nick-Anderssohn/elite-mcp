@@ -184,6 +184,32 @@ func liveTradeAnswer() map[string]any {
 	return a
 }
 
+// liveSynthesisAnswer is an answer of synthesis as a real folder could give
+// it: two recipes of one kind, one that can be made twice and one that
+// lacks a material.
+func liveSynthesisAnswer() map[string]any {
+	a := liveAnswer()
+	a["recipes"] = []any{
+		map[string]any{"kind": "FSD Injection", "grade": "basic", "effect": "+25% Jump Range", "times_possible": 2.0, "ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 1.0, "held": 5.0},
+			map[string]any{"name": "Vanadium", "needed": 1.0, "held": 2.0},
+		}},
+		map[string]any{"kind": "FSD Injection", "grade": "standard", "times_possible": 0.0, "ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 1.0, "held": 5.0},
+			map[string]any{"name": "Cadmium", "needed": 2.0, "held": 1.0, "missing": 1.0},
+		}},
+	}
+	a["holdings_as_of"], a["changes_since_list"] = "2026-12-02T09:00:05Z", 0.0
+	a["times_possible_note"], a["recipes_note"] = "A note.", "A note."
+	return a
+}
+
+// liveSynthesisRecipe returns the first recipe of liveSynthesisAnswer with a
+// change, as the one recipe of an answer.
+func liveSynthesisRecipe(change map[string]any) []any {
+	return []any{row(liveSynthesisAnswer()["recipes"].([]any)[0].(map[string]any), change)}
+}
+
 // liveMissionsAnswer is an answer of missions as a real folder could give
 // it: two missions, one with its details and one without.
 func liveMissionsAnswer() map[string]any {
@@ -969,6 +995,47 @@ func TestLiveChecks(t *testing.T) {
 		{"TR1", "left_out", map[string]any{"options": tradeOption(map[string]any{"left_after": nil})}, "options[].left_after"},
 		{"TR1", "note_without_a_plan", map[string]any{"kept_for_plan_note": "A note."}, "kept_for_plan_note"},
 
+		{"SY1", "right", map[string]any{"recipes": liveSynthesisRecipe(nil)}, ""},
+		{"SY1", "nothing_can_be_made", map[string]any{"recipes": []any{}, "times_possible_note": nil}, ""},
+		{"SY1", "holdings_not_known", map[string]any{"recipes": []any{}, "times_possible_note": nil, "holdings_as_of": nil,
+			"changes_since_list": nil, "not_known": notKnown("holdings")}, ""},
+		{"SY1", "a_recipe_that_cannot_be_made", nil, "recipes[].times_possible"},
+		{"SY1", "times_left_out", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"times_possible": nil}), "times_possible_note": nil},
+			"recipes[].times_possible"},
+
+		{"SY2", "right", nil, ""},
+		{"SY2", "one_recipe", map[string]any{"recipes": liveSynthesisRecipe(nil)}, ""},
+		{"SY2", "holdings_not_known", map[string]any{"recipes": []any{map[string]any{"kind": "FSD Injection", "grade": "basic", "ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 1.0}}}}, "times_possible_note": nil, "not_known": notKnown("holdings")}, ""},
+		{"SY2", "times_without_holdings_listed", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"times_possible": nil}), "times_possible_note": nil},
+			"recipes[].times_possible"},
+		{"SY2", "recipes_not_a_list", map[string]any{"recipes": "FSD Injection", "times_possible_note": nil}, "recipes"},
+		{"SY2", "recipes_left_out", map[string]any{"recipes": nil, "times_possible_note": nil}, "recipes"},
+		{"SY2", "no_kind", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"kind": ""})}, "recipes[].kind"},
+		{"SY2", "other_grade", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"grade": "grade 1"})}, "recipes[].grade"},
+		{"SY2", "no_ingredient", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"ingredients": []any{}})}, "recipes[].ingredients"},
+		{"SY2", "needed_zero", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 0.0, "held": 5.0}}})}, "recipes[].ingredients[].needed"},
+		{"SY2", "held_left_out", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 1.0}}})}, "recipes[].ingredients[].held"},
+		{"SY2", "times_not_by_the_rule", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"times_possible": 5.0})}, "recipes[].times_possible"},
+		{"SY2", "times_added_up", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"times_possible": 7.0})}, "recipes[].times_possible"},
+		{"SY2", "missing_left_out", map[string]any{"recipes": []any{map[string]any{"kind": "FSD Injection", "grade": "standard", "times_possible": 0.0,
+			"ingredients": []any{map[string]any{"name": "Cadmium", "needed": 2.0, "held": 1.0}}}}}, "recipes[].ingredients[].missing"},
+		{"SY2", "missing_where_enough_is_held", map[string]any{"recipes": liveSynthesisRecipe(map[string]any{"ingredients": []any{
+			map[string]any{"name": "Carbon", "needed": 1.0, "held": 5.0, "missing": 0.0}}, "times_possible": 5.0})}, "recipes[].ingredients[].missing"},
+		{"SY2", "two_kinds", map[string]any{"recipes": append(liveSynthesisRecipe(nil), liveSynthesisRecipe(map[string]any{"kind": "Life Support"})...)},
+			"recipes[].kind"},
+		{"SY2", "note_without_times", map[string]any{"recipes": []any{}}, "times_possible_note"},
+		{"SY2", "times_without_a_note", map[string]any{"times_possible_note": nil}, "times_possible_note"},
+		{"SY2", "no_recipes_note", map[string]any{"recipes_note": nil}, "recipes_note"},
+		{"SY2", "blank_recipes_note", map[string]any{"recipes_note": " "}, "recipes_note"},
+
+		{"SY3", "right", nil, ""},
+		{"SY3", "two_kinds", map[string]any{"recipes": append(liveSynthesisRecipe(nil), liveSynthesisRecipe(map[string]any{"kind": "Life Support"})...)},
+			"recipes[].kind"},
+		{"SY3", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
 		{"CG1", "right", nil, ""},
 		{"CG1", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "cargo_source": nil, "not_known": notKnown("cargo")}, ""},
 		{"CG1", "capacity_not_known", map[string]any{"capacity_t": nil, "room_t": nil, "not_known": notKnown("capacity_t")}, ""},
@@ -1060,6 +1127,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveStoredPlanAnswer()
 			case "TR1":
 				base = liveTradeAnswer()
+			case "SY1", "SY2", "SY3":
+				base = liveSynthesisAnswer()
 			case "MI1":
 				base = liveMissionsAnswer()
 			case "SS1", "SS2":

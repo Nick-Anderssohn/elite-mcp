@@ -115,6 +115,19 @@ const (
 	checkGivenIsTypedObject = "is_an_object_with_a_type_when_given"
 )
 
+// The names of the live checks of an answer of synthesis, as a finding
+// carries them.
+const (
+	checkHasAnIngredient = "is_a_list_of_one_ingredient_or_more"
+	checkNeededOnce      = "is_a_whole_number_of_1_or_more"
+	checkGivenWithTimes  = "is_given_with_times_possible"
+	checkTimesByTheRule  = "is_the_times_its_scarcest_ingredient_allows"
+	checkMissingIsShort  = "is_needed_less_held_given_only_when_held_is_below_needed"
+	checkNoteWithTimes   = "is_given_exactly_when_a_recipe_has_times_possible"
+	checkTimesAtLeastOne = "is_1_or_more_in_every_row"
+	checkSameKind        = "is_the_same_in_every_row"
+)
+
 // The fields those checks look at, as an answer names them.
 const (
 	shipInStorageField       = "ship_in_storage"
@@ -1367,6 +1380,108 @@ func systemPowerplayIsSound(result map[string]any) *Finding {
 	}
 	if here != slices.Contains(powersList, any(pledged)) {
 		return &Finding{Check: checkAgreesWithPowers, Field: "powerplay.pledged_power_present"}
+	}
+	return nil
+}
+
+// givenText requires the result's field to be a text that is not blank,
+// whatever else the answer holds: a note every answer carries.
+func givenText(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if s, ok := result[field].(string); !ok || strings.TrimSpace(s) == "" {
+			return &Finding{Check: checkNotBlank, Field: field}
+		}
+		return nil
+	}
+}
+
+// synthesisRowsAreSound requires, of every recipe of an answer of synthesis,
+// a list of one ingredient or more, each needed a whole number of 1 or more
+// times. A recipe with times_possible has a held count of 0 or more for each
+// ingredient, missing exactly where held is below needed, and that needed
+// less held, and times_possible the smallest of held divided by needed,
+// rounded down. A recipe without times_possible has it only when the
+// holdings are listed in not_known.
+func synthesisRowsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		ingredients, ok := liveRows(row, "ingredients")
+		if !ok || len(ingredients) == 0 {
+			return &Finding{Check: checkHasAnIngredient, Field: recipeRows + "[].ingredients"}
+		}
+		for _, in := range ingredients {
+			if n, ok := in["needed"].(float64); !ok || n < 1 || !wholeNumberNotBelowZero(n) {
+				return &Finding{Check: checkNeededOnce, Field: recipeRows + "[].ingredients[].needed"}
+			}
+		}
+		raw, given := row["times_possible"]
+		if !given {
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed["holdings"] {
+				return &Finding{Check: checkKnownOrListed, Field: recipeRows + "[].times_possible"}
+			}
+			continue
+		}
+		times := math.Inf(1)
+		for _, in := range ingredients {
+			needed := in["needed"].(float64)
+			held, ok := in["held"].(float64)
+			if !ok || !wholeNumberNotBelowZero(held) {
+				return &Finding{Check: checkGivenWithTimes, Field: recipeRows + "[].ingredients[].held"}
+			}
+			missing, short := in["missing"]
+			if held < needed {
+				if m, ok := missing.(float64); !ok || m != needed-held {
+					return &Finding{Check: checkMissingIsShort, Field: recipeRows + "[].ingredients[].missing"}
+				}
+			} else if short {
+				return &Finding{Check: checkMissingIsShort, Field: recipeRows + "[].ingredients[].missing"}
+			}
+			times = math.Min(times, math.Floor(held/needed))
+		}
+		if n, ok := raw.(float64); !ok || n != times {
+			return &Finding{Check: checkTimesByTheRule, Field: recipeRows + "[].times_possible"}
+		}
+	}
+	return nil
+}
+
+// aRecipeHasTimes reports whether a recipe of an answer of synthesis has
+// times_possible.
+func aRecipeHasTimes(result map[string]any) bool {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		if _, ok := row["times_possible"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// rowsTimesAtLeastOne requires every recipe of an answer of synthesis to
+// have times_possible of 1 or more: the recipes kept that can be made.
+func rowsTimesAtLeastOne(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		if n, ok := row["times_possible"].(float64); !ok || n < 1 {
+			return &Finding{Check: checkTimesAtLeastOne, Field: recipeRows + "[].times_possible"}
+		}
+	}
+	return nil
+}
+
+// rowsShareAKind requires every recipe of an answer of synthesis to be of
+// one kind: the kind one name names.
+func rowsShareAKind(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		kind, ok := row["kind"].(string)
+		if first, _ := rows[0]["kind"].(string); !ok || kind != first {
+			return &Finding{Check: checkSameKind, Field: recipeRows + "[].kind"}
+		}
 	}
 	return nil
 }

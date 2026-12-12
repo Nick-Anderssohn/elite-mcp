@@ -291,6 +291,11 @@ type bodyRow struct {
 	Signals           []signalRow `json:"signals"`        // surface signals
 	Rings             []ringRow   `json:"rings"`
 	UpdatedAt         time.Time   `json:"updated_at"`
+
+	// The Powerplay of the body's system, as the systems search writes it:
+	// its state, and the Power that controls it.
+	SystemPowerState       string `json:"system_power_state"`
+	SystemControllingPower string `json:"system_controlling_power"`
 }
 
 // shareRow is one material of a body's surface, its share in percent.
@@ -336,7 +341,8 @@ func decodeBodies(data []byte) (search.BodyPage, error) {
 
 // body converts a row into the domain's Body. A signal of a kind the domain
 // does not know is dropped; a ring of a type it does not know keeps its
-// hotspots and has no type.
+// hotspots and has no type; a system Power state it does not know decodes
+// as empty.
 func (r bodyRow) body() search.Body {
 	b := search.Body{
 		ID:         r.ID64,
@@ -351,6 +357,9 @@ func (r bodyRow) body() search.Body {
 		Volcanism:  r.VolcanismType,
 		Atmosphere: r.Atmosphere,
 		UpdatedAt:  r.UpdatedAt,
+
+		SystemPowerState:       powerStatesByName[r.SystemPowerState],
+		SystemControllingPower: r.SystemControllingPower,
 	}
 	for _, m := range r.Materials {
 		b.Materials = append(b.Materials, search.MaterialShare{Name: m.Name, Percent: m.Share})

@@ -81,7 +81,11 @@ var (
 // come from. The subtype list holds the star subtypes as well as the planet
 // ones; the type list holds Planet and Star. The volcanism list names each
 // strength of a kind on its own, and holds No volcanism; the atmosphere list
-// holds No atmosphere, which is every star's.
+// holds No atmosphere, which is every star's. system_power_state and
+// system_controlling_power are the lists of the two keys a body record
+// carries of its system's Powerplay: the states, and the Powers, which
+// have been the same twelve names as the systems search's
+// controlling_power list, the one the Power vocabulary is read from.
 var (
 	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}      // the raw material names
 	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}        // the surface signal kinds
@@ -91,6 +95,9 @@ var (
 	fieldBodyType    = listField{dir: bodyFieldValuesPath, name: "type"}           // the body types
 	fieldVolcanism   = listField{dir: bodyFieldValuesPath, name: "volcanism_type"} // the kinds of volcanism
 	fieldAtmosphere  = listField{dir: bodyFieldValuesPath, name: "atmosphere"}     // the kinds of atmosphere
+
+	fieldSystemPowerState       = listField{dir: bodyFieldValuesPath, name: "system_power_state"}       // the Powerplay states of a body's system
+	fieldSystemControllingPower = listField{dir: bodyFieldValuesPath, name: "system_controlling_power"} // the Powers that control a body's system
 )
 
 // The value lists a system search needs. Spansh's security list also holds
@@ -120,7 +127,7 @@ var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
-	fieldVolcanism, fieldAtmosphere,
+	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
 	fieldStationTypes, fieldStationServices,
 }
@@ -254,10 +261,14 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 // every value the request would carry is checked against Spansh's list for
 // its field; a mapped value missing from its list is a
 // *search.SourceValueMissingError, a contract error, and no search is sent.
-// The rows hold every
+// A controlling Power of the body's system that the Power vocabulary's list,
+// Spansh's systems controlling_power list, holds and its bodies
+// system_controlling_power list lacks is a contract error too, and no search
+// is sent. The rows hold every
 // material, ring and ring hotspot Spansh lists, with signal kinds and ring
-// types as the domain's values, and the volcanism and atmosphere as Spansh
-// names them.
+// types as the domain's values, the volcanism and atmosphere as Spansh
+// names them, and the system's Powerplay state as the domain's value and its
+// controlling Power as Spansh names it.
 func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPage, error) {
 	body, err := c.bodySearch(ctx, q)
 	if err != nil {
@@ -418,7 +429,7 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		return systemSearch{}, err
 	}
 	if powers := q.SearchedPowers(); len(powers) > 0 {
-		if err := c.powersListed(ctx, powers); err != nil {
+		if err := c.powersListed(ctx, fieldPower, powers); err != nil {
 			return systemSearch{}, err
 		}
 		f.Power = anyOf(powers...)
@@ -530,24 +541,24 @@ func roleValueMissing(err error, q search.SystemQuery) error {
 }
 
 // powersListed checks that each of powers, Power names the service resolved
-// through the Power vocabulary, Spansh's controlling_power list, is in
-// Spansh's power list too, the list of the field the filter on a system's
-// Powers is written to. One the controlling_power list lacks did not come
-// through Names: the caller's bug. One the power list lacks while the
-// controlling_power list holds it is a contract error: the two lists
-// disagree, and a filter on a name Spansh's field does not hold would find
-// nothing.
-func (c *Client) powersListed(ctx context.Context, powers []string) error {
+// through the Power vocabulary, Spansh's systems controlling_power list, is
+// in field too, the list of the field a filter on them is written to: the
+// systems search's power, or the bodies search's system_controlling_power.
+// One the controlling_power list lacks did not come through Names: the
+// caller's bug. One field lacks while the controlling_power list holds it is
+// a contract error: the two lists disagree, and a filter on a name Spansh's
+// field does not hold would find nothing.
+func (c *Client) powersListed(ctx context.Context, field listField, powers []string) error {
 	if err := c.resolved(ctx, fieldControllingPower, powers...); err != nil {
 		return err
 	}
-	listed, err := c.list(ctx, fieldPower)
+	listed, err := c.list(ctx, field)
 	if err != nil {
 		return err
 	}
 	for _, p := range powers {
 		if !slices.Contains(listed, p) {
-			return contractError(fmt.Sprintf("%q is in Spansh's %s list and not in its %s list", p, fieldControllingPower, fieldPower), nil)
+			return contractError(fmt.Sprintf("%q is in Spansh's %s list and not in its %s list", p, fieldControllingPower, field), nil)
 		}
 	}
 	return nil
@@ -620,6 +631,19 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 			return bodySearch{}, err
 		}
 		f.Atmosphere = anyOf(q.Atmospheres...)
+	}
+	if len(q.SystemPowerStates) > 0 {
+		names, err := mapped(ctx, c, fieldSystemPowerState, q.SystemPowerStates, powerStateNames)
+		if err != nil {
+			return bodySearch{}, err
+		}
+		f.SystemPowerState = anyOf(names...)
+	}
+	if len(q.SystemControllingPowers) > 0 {
+		if err := c.powersListed(ctx, fieldSystemControllingPower, q.SystemControllingPowers); err != nil {
+			return bodySearch{}, err
+		}
+		f.SystemControllingPower = anyOf(q.SystemControllingPowers...)
 	}
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	return bodySearch{

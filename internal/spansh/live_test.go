@@ -279,7 +279,9 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 
 // TestLiveBodyLists checks that Spansh's body value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the body signal and ring type mappings give.
+// every string the body signal, ring type and Power state mappings give,
+// and, in the list of the Powers that control a body's system, every name of
+// the Power vocabulary's list, the systems search's controlling_power.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) {
@@ -300,6 +302,12 @@ func TestLiveBodyLists(t *testing.T) {
 	check(fieldSubtype, []string{"Earth-like world"})
 	check(fieldRings, mapValues(ringTypeNames))
 	check(fieldSignals, mapValues(signalNames))
+	check(fieldSystemPowerState, mapValues(powerStateNames))
+	powers, err := c.Names(ctx, search.VocabPower)
+	if err != nil {
+		t.Fatalf("%s: %v", search.VocabPower, err)
+	}
+	check(fieldSystemControllingPower, powers)
 }
 
 // TestLiveBodySearches runs each body search of the golden set against the

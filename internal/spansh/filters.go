@@ -418,7 +418,11 @@ type bodyFilters struct {
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
 	VolcanismType     *groupFilter          `json:"volcanism_type,omitempty"`
 	Atmosphere        *groupFilter          `json:"atmosphere,omitempty"`
-	SystemName        *groupFilter          `json:"system_name,omitempty"` // the reference system's exact name
+	// The Powerplay of the body's system: its state, and the Power that
+	// controls it, each any of its values.
+	SystemPowerState       *groupFilter `json:"system_power_state,omitempty"`
+	SystemControllingPower *groupFilter `json:"system_controlling_power,omitempty"`
+	SystemName             *groupFilter `json:"system_name,omitempty"` // the reference system's exact name
 }
 
 // bodySearch is the body of a body search request. Its envelope is the

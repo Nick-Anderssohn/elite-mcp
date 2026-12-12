@@ -155,7 +155,8 @@ var seedSelections = []seedSelection{
 // FuzzDecodeBodies checks that no input makes the body decoder panic, that
 // a failure is always a contract error, and that a decoded row only ever
 // holds values of the domain's closed sets: every signal of a kind the
-// domain knows, and every ring of a known type or of none.
+// domain knows, every ring of a known type or of none, and a system Power
+// state the domain knows or none.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
 		f.Add(s.data)
@@ -185,6 +186,9 @@ func FuzzDecodeBodies(f *testing.F) {
 				if r.Type != "" && !slices.Contains(search.AllRingTypes(), r.Type) {
 					t.Errorf("ring type %q", r.Type)
 				}
+			}
+			if b.SystemPowerState != "" && !slices.Contains(search.AllPowerStates(), b.SystemPowerState) {
+				t.Errorf("system Power state %q", b.SystemPowerState)
 			}
 		}
 	})
@@ -454,7 +458,8 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		for _, f := range []string{"materials_filter_ignored.json", "stars_subtype_filter_ignored.json",
 			"planets_in_star_answer.json", "stars_unknown_subtype.json",
-			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json"} {
+			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json",
+			"system_power_state_filter_ignored.json", "system_controlling_power_filter_ignored.json"} {
 			if !slices.Contains(bodies, "responses/bodies/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

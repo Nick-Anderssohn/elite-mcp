@@ -682,6 +682,26 @@ func All() []Scenario {
 			),
 		},
 		{
+			// A system's whole list of Powers, whoever controls it. Spansh
+			// names a controlling Power for some unoccupied systems, so the
+			// check asks nothing of controlling_power.
+			ID:       "Y9",
+			Question: "Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"power_state":      []string{"unoccupied"},
+				"powers":           []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 50),
+				fieldIs("power_state", "unoccupied"),
+				listHas("powers", "Jerome Archer"),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",

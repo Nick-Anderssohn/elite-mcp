@@ -59,6 +59,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
 | Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
 | Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
+| Y9 | Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers? | The filter on a system's list of Powers; every Power of a row; conflict progress |
 
 ## `find_stars`
 

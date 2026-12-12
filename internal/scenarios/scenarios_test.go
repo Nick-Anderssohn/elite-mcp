@@ -418,6 +418,10 @@ func TestChecks(t *testing.T) {
 	// A search with Mother Gaia absent: a row, and an answer that says how
 	// many systems its page looked at and left out.
 	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
+	// An unoccupied system that lists Jerome Archer among its Powers.
+	y9 := map[string]any{"name": "A", "distance_ly": 26.1, "power_state": "unoccupied",
+		"powers":            []any{"Aisling Duval", "Jerome Archer"},
+		"conflict_progress": []any{map[string]any{"power": "Jerome Archer", "percent": 65.9}}}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -1619,6 +1623,14 @@ func TestChecks(t *testing.T) {
 		{"Y8", "no_systems_scanned", counted(nil, 0.0, y8), false},
 		{"Y8", "no_systems_dropped", counted(1.0, nil, y8), false},
 		{"Y8", "count_as_text", counted("1", 0.0, y8), false},
+
+		{"Y9", "right", systems(y9, row(y9, map[string]any{"distance_ly": 50.0, "powers": []any{"Jerome Archer"}})), true},
+		{"Y9", "empty", systems(), true},
+		{"Y9", "power_not_listed", systems(row(y9, map[string]any{"powers": []any{"Aisling Duval"}})), false},
+		{"Y9", "no_powers", systems(row(y9, map[string]any{"powers": nil})), false},
+		{"Y9", "other_state", systems(row(y9, map[string]any{"power_state": "fortified"})), false},
+		{"Y9", "too_far", systems(row(y9, map[string]any{"distance_ly": 50.01})), false},
+		{"Y9", "out_of_order", systems(row(y9, map[string]any{"distance_ly": 30.0}), y9), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

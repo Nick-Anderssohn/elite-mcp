@@ -8,7 +8,7 @@
 // flag a test reports as skipped:
 //
 //	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes)$' -v -args -journal
-//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 //
@@ -219,13 +219,25 @@
 // the State held with the roll's engineer, within
 // engineering.ProgressTolerance, setting aside only an effect roll, a roll on
 // a full grade, on a slot whose engineering was not known, or with an
-// engineer whose rank was not held. TestLiveVessels and TestLivePlace are
+// engineer whose rank was not held. TestReplaySynthesis is the synthesis
+// replay: it compares what every synthesis spent, by material symbol in
+// normal form with the counts of one symbol added up, with the ingredients
+// of the recipes of gamedata's synthesis table, which holds no journal names,
+// and counts each line in exactly one of four: matched, when the spend
+// equals a recipe's ingredients, once however many recipes it equals;
+// not_in_table, when no recipe has its materials together; in_doubt, when
+// recipes have its materials in other counts and one of them is in doubt;
+// and differing, when they do and none is. It fails when a line is
+// differing, and for nothing else: the table is known to be incomplete, so a
+// line it lacks is counted, never a failure. It passes with no synthesis,
+// and its line, which starts "replay synthesis:", holds counts only.
+// TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
 // TestLiveStoredShips, TestLivePower, TestLiveStations, TestLiveShipLoadouts,
 // TestLivePowerplay, TestLivePolitics, TestLiveSideFiles,
 // TestLiveRebuyAndAmmunition, TestLiveSignals, TestLiveCrimes,
-// TestReplayMaterials, TestReplayStoredModules and the recipe and roll
-// replays. Each of these is a function over a journal folder, which the flagged test hands the real
+// TestReplayMaterials, TestReplayStoredModules and the recipe, roll and
+// synthesis replays. Each of these is a function over a journal folder, which the flagged test hands the real
 // folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one
 // with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot
 // pass its Logic test.

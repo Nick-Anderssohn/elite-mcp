@@ -871,19 +871,19 @@ func TestLiveFactions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Systems: %v", err)
 		}
-		if page.Scanned == 0 {
-			t.Fatal("no rows looked at")
+		if page.Absent == nil || page.Absent.Scanned == 0 {
+			t.Fatalf("absent %+v: no rows looked at", page.Absent)
 		}
 		for i, s := range page.Systems {
 			if s.Name == "Sol" {
 				t.Errorf("row %d is Sol, where %s is present", i, faction)
 			}
 		}
-		if len(page.Systems)+page.Dropped != page.Scanned {
-			t.Errorf("%d rows shown and %d left out, but %d looked at", len(page.Systems), page.Dropped, page.Scanned)
+		if len(page.Systems)+page.Absent.Dropped != page.Absent.Scanned {
+			t.Errorf("%d rows shown and %d left out, but %d looked at", len(page.Systems), page.Absent.Dropped, page.Absent.Scanned)
 		}
-		t.Logf("%d shown, %d left out, %d looked at, of %d (capped %t)", len(page.Systems), page.Dropped,
-			page.Scanned, page.Total, page.TotalIsCapped)
+		t.Logf("%d shown, %d left out, %d looked at, of %d (capped %t)", len(page.Systems), page.Absent.Dropped,
+			page.Absent.Scanned, page.Total, page.TotalIsCapped)
 	})
 	t.Run("system_factions", func(t *testing.T) {
 		_, svc, ctx := liveClient(t)

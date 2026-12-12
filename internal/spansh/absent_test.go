@@ -79,8 +79,8 @@ func TestAbsentFactionsNeverReachSpansh(t *testing.T) {
 		if n := r.srv.RequestsTo(systemSearchPath); n != 1 {
 			t.Errorf("%d searches sent, want the one search of the call", n)
 		}
-		if len(page.Systems) == 0 || page.Scanned != len(page.Systems)+page.Dropped || page.Dropped != 0 {
-			t.Errorf("%d rows, scanned %d, dropped %d; want every recorded row kept and counted", len(page.Systems), page.Scanned, page.Dropped)
+		if len(page.Systems) == 0 || page.Absent == nil || *page.Absent != (search.AbsentScan{Scanned: len(page.Systems)}) {
+			t.Errorf("%d rows, absent %+v; want every recorded row kept and counted", len(page.Systems), page.Absent)
 		}
 	})
 }

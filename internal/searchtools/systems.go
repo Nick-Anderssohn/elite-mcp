@@ -219,14 +219,14 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 }
 
 // systemsOutput maps a page to the answer. now is the time ages are measured
-// from. With factions_absent, the page envelope follows the rows Spansh
+// from. Which rules apply is the domain's to say: the query's
+// AsksAboutFactions and EveryRowListsAFaction, and the page's Absent. With
+// absent factions applied, the page envelope follows the rows Spansh
 // returned, not the rows shown: next_page is given when Spansh's answer goes
 // on, however many rows were left out, and the answer says how many systems
-// the page looked at and left out (see absentFacts). A row without a faction when faction states or factions present were
-// asked for cannot come from search.Service, which verifies every row and
-// keeps every named faction; it is an error. A row of a search for a
-// controlling faction alone may have none: the service checks the row's
-// controlling faction, not its list.
+// the page looked at and left out (see absentHint). A row without a faction
+// of a query whose every row lists one cannot come from search.Service,
+// which verifies every row and keeps every named faction; it is an error.
 func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (findSystemsOutput, error) {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -234,24 +234,23 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Systems),
 	}
-	absent := len(in.FactionsAbsent) > 0
-	if absent {
-		f.rows = p.Scanned
+	if p.Absent != nil {
+		f.rows = p.Absent.Scanned
 	}
 	out := findSystemsOutput{
 		ReferenceSystem: p.Reference.Name,
 		Systems:         make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
 		systemPageInfo:  systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
 	}
-	if absent {
-		scanned, dropped := p.Scanned, p.Dropped
+	if p.Absent != nil {
+		scanned, dropped := p.Absent.Scanned, p.Absent.Dropped
 		out.SystemsScanned, out.SystemsDropped = &scanned, &dropped
 		if scanned > 0 {
 			out.Hint = absentHint(scanned, dropped, out.NextPage != nil)
 		}
 	}
-	factions := in.asksAboutFactions()
-	mustHave := len(in.FactionStates) > 0 || len(in.FactionsPresent) > 0
+	q := systemQuery(in)
+	factions, mustHave := q.AsksAboutFactions(), q.EveryRowListsAFaction()
 	for i, s := range p.Systems {
 		if mustHave && len(s.Factions) == 0 {
 			return findSystemsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a faction search has no faction", i, s.Name)
@@ -274,14 +273,6 @@ func absentHint(scanned, dropped int, more bool) string {
 		return hint + "The scan stopped at the end of this page and says nothing of the systems after it: ask for next_page to go on."
 	}
 	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
-}
-
-// asksAboutFactions reports whether the search asks about factions: their
-// states, factions present, or a controlling faction. Only then does a row
-// show factions. A blank controlling_faction means none, as Normalize reads
-// it.
-func (in findSystemsInput) asksAboutFactions() bool {
-	return len(in.FactionStates) > 0 || len(in.FactionsPresent) > 0 || strings.TrimSpace(in.ControllingFaction) != ""
 }
 
 // systemRowOf maps one system to a row, with its factions when the search

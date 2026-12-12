@@ -221,9 +221,9 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // it would make without them, and once the whole page is verified every row
 // that lists an absent faction is left out (see dropAbsent). Page and Limit
 // keep their meaning, so a page can then hold fewer rows than Limit, or
-// none, while Spansh's answer goes on; Scanned and Dropped say how many rows
-// the page looked at and left out, and Total is the source's count, before
-// any was left out.
+// none, while Spansh's answer goes on; Absent says how many rows the page
+// looked at and left out, and Total is the source's count, before any was
+// left out.
 func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -248,15 +248,16 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 		return SystemPage{}, err
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	p.Scanned, p.Dropped = 0, 0
+	p.Absent = nil
 	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
 	// Rows are left out, and trimmed, only after the whole of every row
 	// passed verification.
 	if len(n.FactionsAbsent) > 0 {
-		p.Scanned = len(p.Systems)
-		p.Systems, p.Dropped = n.dropAbsent(p.Systems)
+		scan := AbsentScan{Scanned: len(p.Systems)}
+		p.Systems, scan.Dropped = n.dropAbsent(p.Systems)
+		p.Absent = &scan
 	}
 	p.Systems = sent.trimSystems(p.Systems)
 	return p, nil
@@ -406,7 +407,7 @@ func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 // active states (see keptActiveStates). It returns nil when q asks about no
 // faction.
 func (q SystemQuery) keptFactions(row SystemInfo) ([]FactionPresence, int) {
-	if len(q.FactionStates) == 0 && len(q.FactionsPresent) == 0 && q.ControllingFaction == "" {
+	if !q.AsksAboutFactions() {
 		return nil, 0
 	}
 	named := func(f FactionPresence) bool { return q.namesFaction(row, f) }

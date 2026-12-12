@@ -70,8 +70,8 @@ func TestFactionsAbsent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Scanned != 3 || got.Dropped != 2 {
-			t.Errorf("scanned %d, dropped %d; want 3, 2", got.Scanned, got.Dropped)
+		if got.Absent == nil || *got.Absent != (search.AbsentScan{Scanned: 3, Dropped: 2}) {
+			t.Errorf("absent %+v; want scanned 3, dropped 2", got.Absent)
 		}
 		if got.Total != 51 || got.Page != 2 || got.Limit != 3 {
 			t.Errorf("total %d, page %d, limit %d; want the source's total 51, page 2, limit 3", got.Total, got.Page, got.Limit)
@@ -81,14 +81,18 @@ func TestFactionsAbsent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Scanned != 0 || got.Dropped != 0 || len(got.Systems) != 3 {
-			t.Errorf("scanned %d, dropped %d, %d rows; want 0, 0 and every row", got.Scanned, got.Dropped, len(got.Systems))
+		if got.Absent != nil || len(got.Systems) != 3 {
+			t.Errorf("absent %+v, %d rows; want none and every row", got.Absent, len(got.Systems))
 		}
 		// Counts a source sets are not taken.
 		p := page()
-		p.Scanned, p.Dropped = 9, 9
-		if _, got, err = run(t, p, search.SystemQuery{}); err != nil || got.Scanned != 0 || got.Dropped != 0 {
-			t.Errorf("scanned %d, dropped %d, error %v; want the service's own counts", got.Scanned, got.Dropped, err)
+		p.Absent = &search.AbsentScan{Scanned: 9, Dropped: 9}
+		if _, got, err = run(t, p, search.SystemQuery{}); err != nil || got.Absent != nil {
+			t.Errorf("absent %+v, error %v; want the service's own: none", got.Absent, err)
+		}
+		if _, got, err = run(t, p, search.SystemQuery{FactionsAbsent: []string{"Mother Gaia"}}); err != nil ||
+			got.Absent == nil || *got.Absent != (search.AbsentScan{Scanned: 3, Dropped: 2}) {
+			t.Errorf("absent %+v, error %v; want the service's own: scanned 3, dropped 2", got.Absent, err)
 		}
 	})
 
@@ -99,8 +103,8 @@ func TestFactionsAbsent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got.Systems) != 0 || got.Scanned != 2 || got.Dropped != 2 || got.Total != 51 {
-			t.Errorf("rows %v, scanned %d, dropped %d, total %d; want none, 2, 2, 51", ids(got), got.Scanned, got.Dropped, got.Total)
+		if len(got.Systems) != 0 || got.Absent == nil || *got.Absent != (search.AbsentScan{Scanned: 2, Dropped: 2}) || got.Total != 51 {
+			t.Errorf("rows %v, absent %+v, total %d; want none, scanned 2, dropped 2, 51", ids(got), got.Absent, got.Total)
 		}
 	})
 

@@ -219,10 +219,12 @@ func TestFindSystemsByFaction(t *testing.T) {
 		absentFieldsAre(t, got, map[string]any{"next_page": nil}, 2)
 	})
 	t.Run("no_counts_without_factions_absent", func(t *testing.T) {
-		// A page with counts, which the service sets only for a search with
-		// absent factions: a call without factions_absent shows neither,
-		// and its page follows the rows shown.
+		// The service gives a page counts only for a search with absent
+		// factions (TestFactionsAbsent holds it), and the tool reads that
+		// from the page: a page of a call without factions_absent has none,
+		// shows neither count, and its page follows the rows shown.
 		p := absentPage(3, true, 0, 3, 3, 2)
+		p.Absent = nil
 		for name, args := range map[string]map[string]any{
 			"no_faction":  {"reference_system": "Sol"},
 			"controlling": {"reference_system": "Sol", "controlling_faction": "Mother Gaia"},
@@ -288,7 +290,7 @@ func absentPage(total int, capped bool, page, limit, scanned, dropped int) searc
 	p := search.SystemPage{
 		Reference: search.System{Name: "Sol"},
 		Total:     total, TotalIsCapped: capped, Page: page, Limit: limit,
-		Scanned: scanned, Dropped: dropped,
+		Absent: &search.AbsentScan{Scanned: scanned, Dropped: dropped},
 	}
 	for i := range scanned - dropped {
 		p.Systems = append(p.Systems, search.SystemInfo{Name: fmt.Sprintf("Example %d", i+1), DistanceLY: float64(i + 1), UpdatedAt: fixedNow})

@@ -727,3 +727,56 @@ func TestControlledBy(t *testing.T) {
 		}
 	}
 }
+
+// TestWhatAQueryAsksOfFactions holds the two rules a tool reads from a
+// system query, AsksAboutFactions and EveryRowListsAFaction, to the same
+// answer before and after Normalize, and AsksAboutFactions to whether the
+// service's rows keep factions.
+func TestWhatAQueryAsksOfFactions(t *testing.T) {
+	lookups := map[string][]string{"Mother Gaia": {"Mother Gaia"}, "Sol Workers' Party": {"Sol Workers' Party"}}
+	for _, c := range []struct {
+		name           string
+		q              search.SystemQuery
+		asks, everyRow bool
+	}{
+		{"none", search.SystemQuery{}, false, false},
+		{"states", search.SystemQuery{FactionStates: []string{"None"}}, true, true},
+		{"present", search.SystemQuery{FactionsPresent: []string{"Mother Gaia"}}, true, true},
+		{"controlling", search.SystemQuery{ControllingFaction: "Mother Gaia"}, true, false},
+		{"controlling_padded", search.SystemQuery{ControllingFaction: "  Mother Gaia "}, true, false},
+		{"blank_controlling", search.SystemQuery{ControllingFaction: " \t"}, false, false},
+		{"absent", search.SystemQuery{FactionsAbsent: []string{"Sol Workers' Party"}}, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.q.ReferenceSystem = "Sol"
+			n, err := c.q.Normalize()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, q := range []struct {
+				which string
+				q     search.SystemQuery
+			}{{"as given", c.q}, {"normalised", n}} {
+				if got := q.q.AsksAboutFactions(); got != c.asks {
+					t.Errorf("%s: AsksAboutFactions = %t, want %t", q.which, got, c.asks)
+				}
+				if got := q.q.EveryRowListsAFaction(); got != c.everyRow {
+					t.Errorf("%s: EveryRowListsAFaction = %t, want %t", q.which, got, c.everyRow)
+				}
+			}
+			// A row the service gives keeps factions only when the query
+			// asks about them.
+			p := factionPage(factionRow(1, 0, "Mother Gaia", "Mother Gaia"))
+			got, err := search.NewService(factionSource(p, lookups), fixedNow).Systems(context.Background(), c.q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Systems) != 1 {
+				t.Fatalf("%d rows, want 1", len(got.Systems))
+			}
+			if kept := got.Systems[0].Factions != nil; kept != c.asks {
+				t.Errorf("the row keeps factions %+v, want kept %t", got.Systems[0].Factions, c.asks)
+			}
+		})
+	}
+}

@@ -762,12 +762,20 @@ type SystemPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
-	// Scanned and Dropped are set only for a query that names absent
-	// factions, and are 0 otherwise. Scanned is how many rows the source
-	// returned for the page, every one of them verified; Dropped is how many
-	// of those Service left out because they list an absent faction. Systems
-	// holds the other Scanned - Dropped rows. A page that follows this one
+	// Absent is set by Service only for a query that names absent factions,
+	// and is nil otherwise, whatever the source set: a caller reads whether
+	// absent factions were applied from it, never from the query. Systems
+	// holds the Scanned - Dropped rows it kept. A page that follows this one
 	// starts after the rows the source returned, not after the rows kept.
+	Absent *AbsentScan
+}
+
+// AbsentScan counts what one page of a search with absent factions looked
+// at and left out.
+type AbsentScan struct {
+	// Scanned is how many rows the source returned for the page, every one
+	// of them verified; Dropped is how many of those Service left out
+	// because they list an absent faction.
 	Scanned, Dropped int
 }
 

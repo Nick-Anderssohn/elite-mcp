@@ -3,9 +3,30 @@ package search
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
+
+// AsksAboutFactions reports whether q asks about factions: their states,
+// factions present, or a controlling faction. Only then does a row of q keep
+// factions (see keptFactions), and only then does a tool show them. Absent
+// factions are not asked about: a row that lists one is left out, and no
+// row shows them. A blank ControllingFaction asks for none, as Normalize
+// reads it, so the answer is the same before and after Normalize.
+func (q SystemQuery) AsksAboutFactions() bool {
+	return len(q.FactionStates) > 0 || len(q.FactionsPresent) > 0 || strings.TrimSpace(q.ControllingFaction) != ""
+}
+
+// EveryRowListsAFaction reports whether every row of a page Service gives
+// for q lists at least one faction: q asks for faction states or factions
+// present, which verification checks against a row's factions (see
+// verifySystem) and keptFactions keeps. A controlling faction alone is
+// checked against the row's ControllingFaction, not its list, so a row of
+// such a search may list none.
+func (q SystemQuery) EveryRowListsAFaction() bool {
+	return len(q.FactionStates) > 0 || len(q.FactionsPresent) > 0
+}
 
 // resolveSystemFactions replaces every faction n, a normalised system query
 // whose reference system and list names are resolved, names with the name

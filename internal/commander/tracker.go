@@ -113,12 +113,47 @@ func (t *Tracker) Loadout(ctx context.Context) (LoadoutView, error) {
 	return ask(ctx, t, question[LoadoutView]{
 		needs:       loadoutNeeds,
 		modulePower: true,
+		take:        loadoutOfTheShipFlown,
+	})
+}
+
+// loadoutOfTheShipFlown copies out the view of Loadout: the ship flown, its
+// loadout and its power, with the warnings of the loadout.
+func loadoutOfTheShipFlown(r reading) LoadoutView {
+	l := r.state.CurrentLoadout()
+	p := withPower(&l, r.power)
+	meta := r.meta
+	meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
+	return LoadoutView{Meta: meta, Whose: TheShipFlown, Ship: r.state.Ship(), Loadout: l, Power: p}
+}
+
+// LoadoutOfShip answers what is fitted to one of the player's ships, named by
+// its id, and what its power plant gives. Which of the four cases of
+// whoseShip the id is of is decided after the walk: for the ship flown the
+// view is what Loadout gives; for a ship in storage it is the stored ship, the
+// loadout held under its id and its capacity, with a draw of NotTheShipFlown
+// and no warning of ModulesInfo.json; for the other two it holds no ship, no
+// loadout and no power. Its needs are those of Loadout joined with those of
+// StoredShips, so the walk reads every journal file inside the look-back, and
+// the answer does not depend on what was asked before. It reads
+// ModulesInfo.json, as Loadout does, since the id may be the ship flown's.
+func (t *Tracker) LoadoutOfShip(ctx context.Context, id ShipID) (LoadoutView, error) {
+	return ask(ctx, t, question[LoadoutView]{
+		needs:       loadoutOfShipNeeds,
+		modulePower: true,
 		take: func(r reading) LoadoutView {
-			l := r.state.CurrentLoadout()
-			p := withPower(&l, r.power)
-			meta := r.meta
-			meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
-			return LoadoutView{Meta: meta, Ship: r.state.Ship(), Loadout: l, Power: p}
+			whose, stored := r.state.whoseShip(id, r.meta.TakenAt)
+			switch whose {
+			case TheShipFlown:
+				return loadoutOfTheShipFlown(r)
+			case ShipInStorage:
+				ship, l := r.state.storedShipLoadout(stored)
+				p := storedShipPower(&l)
+				meta := r.metaOfNoSideFile()
+				meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
+				return LoadoutView{Meta: meta, Whose: whose, Ship: ship, Loadout: l, Power: p}
+			}
+			return LoadoutView{Meta: r.metaOfNoSideFile(), Whose: whose}
 		},
 	})
 }
@@ -262,18 +297,52 @@ func (t *Tracker) EngineeringInputs(ctx context.Context) (EngineeringInputsView,
 	return ask(ctx, t, question[EngineeringInputsView]{
 		needs: engineeringInputsNeeds,
 		take: func(r reading) EngineeringInputsView {
-			m := r.state.Materials()
-			meta := r.meta
-			meta.Warnings = append(meta.Warnings, materialsWarnings(m)...)
-			return EngineeringInputsView{
-				Meta:      meta,
-				Ship:      r.state.Ship(),
-				Loadout:   r.state.CurrentLoadout(),
-				Materials: m,
-				Engineers: r.state.Engineers(),
-			}
+			return engineeringInputsOf(r, TheShipFlown, r.state.Ship(), r.state.CurrentLoadout())
 		},
 	})
+}
+
+// EngineeringInputsOfShip answers what an engineering plan for one of the
+// player's ships, named by its id, starts from: that ship's loadout, the
+// materials held and the progress with the engineers, from one snapshot, as
+// EngineeringInputs. The ship and the loadout are those of LoadoutOfShip for
+// the same id; the materials and the engineers, with their warnings, are what
+// EngineeringInputs gives whatever the ship. Its needs are those of
+// EngineeringInputs joined with those of StoredShips, so the walk reads every
+// journal file inside the look-back, and the answer does not depend on what
+// was asked before. It reads no side file.
+func (t *Tracker) EngineeringInputsOfShip(ctx context.Context, id ShipID) (EngineeringInputsView, error) {
+	return ask(ctx, t, question[EngineeringInputsView]{
+		needs: engineeringInputsOfShipNeeds,
+		take: func(r reading) EngineeringInputsView {
+			whose, stored := r.state.whoseShip(id, r.meta.TakenAt)
+			switch whose {
+			case TheShipFlown:
+				return engineeringInputsOf(r, whose, r.state.Ship(), r.state.CurrentLoadout())
+			case ShipInStorage:
+				ship, l := r.state.storedShipLoadout(stored)
+				return engineeringInputsOf(r, whose, ship, l)
+			}
+			return engineeringInputsOf(r, whose, ShipIdentity{}, Loadout{})
+		},
+	})
+}
+
+// engineeringInputsOf copies out a view of what an engineering plan starts
+// from, for a ship and its loadout: the materials and the engineers are the
+// player's, with the warnings of the materials.
+func engineeringInputsOf(r reading, whose WhoseShip, ship ShipIdentity, l Loadout) EngineeringInputsView {
+	m := r.state.Materials()
+	meta := r.meta
+	meta.Warnings = append(meta.Warnings, materialsWarnings(m)...)
+	return EngineeringInputsView{
+		Meta:      meta,
+		Whose:     whose,
+		Ship:      ship,
+		Loadout:   l,
+		Materials: m,
+		Engineers: r.state.Engineers(),
+	}
 }
 
 // Cargo answers what the ship's hold holds, how much room is left in it,
@@ -363,6 +432,18 @@ type reading struct {
 	route  PlottedRoute    // zero unless the question reads NavRoute.json
 	cargo  Cargo           // zero unless the question reads Cargo.json
 	meta   Meta
+	// ofNoSideFile are the warnings of meta that come of no side file: those
+	// of the state and of the game's version.
+	ofNoSideFile []Warning
+}
+
+// metaOfNoSideFile returns the view's Meta without the warnings of the side
+// files the question read: that of a view that uses none of them, such as a
+// view of a ship in storage, for which ModulesInfo.json is not used.
+func (r reading) metaOfNoSideFile() Meta {
+	m := r.meta
+	m.Warnings = slices.Clone(r.ofNoSideFile)
+	return m
 }
 
 // ask runs the five steps for one question. It is the only path through
@@ -436,12 +517,13 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		sideWarnings = append(sideWarnings, w...)
 	}
 	// 5. Copy out the part asked for.
+	r.ofNoSideFile = slices.Concat(t.state.Warnings(), gameVersionWarnings(t.held))
 	r.meta = Meta{
 		AsOf:          t.state.AsOf(),
 		TakenAt:       t.now(),
 		Game:          t.state.Game(),
 		LoginArriving: t.state.LoginArriving(),
-		Warnings:      slices.Concat(t.state.Warnings(), gameVersionWarnings(t.held), sideWarnings),
+		Warnings:      slices.Concat(r.ofNoSideFile, sideWarnings),
 		Counts:        counts,
 	}
 	return q.take(r), nil

@@ -100,6 +100,145 @@ const (
 	checkAbsentWithoutPlan  = "is_absent_when_no_plan_is_passed"
 )
 
+// The names of the live checks of a ship named by its id and of a stored
+// ship's rebuy cost, as a finding carries them.
+const (
+	checkTrueWhenGiven      = "is_true_when_given"
+	checkNoDrawInStorage    = "is_absent_for_a_ship_in_storage"
+	checkListedInStorage    = "is_listed_in_not_known_for_a_ship_in_storage"
+	checkGivenWithRebuy     = "is_given_exactly_with_rebuy_cost_cr"
+	checkListedWhenRowLacks = "is_listed_in_not_known_exactly_when_a_row_lacks_it"
+	checkNoteWithRowZero    = "is_given_exactly_when_a_row_has_rebuy_cost_cr_0"
+	checkGivenIsTypedObject = "is_an_object_with_a_type_when_given"
+)
+
+// The fields those checks look at, as an answer names them.
+const (
+	shipInStorageField       = "ship_in_storage"
+	storedDrawNotKnownPart   = "power.draw_mw"
+	moduleFigureOfStoredShip = moduleRows + "[].power_mw"
+	storedRebuyPart          = shipRows + "[].rebuy_cost_cr"
+	storedRebuyAsOfField     = shipRows + "[].rebuy_as_of"
+)
+
+// drawFields are the properties of power that only a draw read from the
+// power file gives.
+var drawFields = []string{"draw_mw", "draw_retracted_mw", "draw_as_of", "draw_is_stale"}
+
+// storageFlagIsTrue requires ship_in_storage, when given, to be true: it is
+// present only for a ship in storage.
+func storageFlagIsTrue(result map[string]any) *Finding {
+	if raw, present := result[shipInStorageField]; present && raw != true {
+		return &Finding{Check: checkTrueWhenGiven, Field: shipInStorageField}
+	}
+	return nil
+}
+
+// noDrawForAShipInStorage requires, of an answer of ship_loadout about a
+// ship in storage, power to give no draw, no row of modules to give a
+// power_mw, and not_known to list power.draw_mw: the game keeps one power
+// file, written for the ship the player is aboard. An answer about the ship
+// flown passes.
+func noDrawForAShipInStorage(result map[string]any) *Finding {
+	if result[shipInStorageField] != true {
+		return nil
+	}
+	if power, ok := result["power"].(map[string]any); ok {
+		for _, f := range drawFields {
+			if _, given := power[f]; given {
+				return &Finding{Check: checkNoDrawInStorage, Field: "power." + f}
+			}
+		}
+	}
+	rows, _ := liveRows(result, moduleRows)
+	for _, row := range rows {
+		if _, given := row["power_mw"]; given {
+			return &Finding{Check: checkNoDrawInStorage, Field: moduleFigureOfStoredShip}
+		}
+	}
+	listed, isList := notKnownParts(result)
+	if !isList {
+		return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+	}
+	if !listed[storedDrawNotKnownPart] {
+		return &Finding{Check: checkListedInStorage, Field: storedDrawNotKnownPart}
+	}
+	return nil
+}
+
+// givenObjectWithType returns a rule that requires the result's field, when
+// given, to be an object whose type is a text that is not empty: a ship an
+// answer gives only when it was named by its id.
+func givenObjectWithType(field string) liveRule {
+	ok := objectWithText("type")
+	return func(result map[string]any) *Finding {
+		if raw, present := result[field]; present && !ok(raw) {
+			return &Finding{Check: checkGivenIsTypedObject, Field: field}
+		}
+		return nil
+	}
+}
+
+// storedRebuyIsSound requires, of every row of ships, its rebuy_cost_cr,
+// when given, to be a whole number not below zero, and its rebuy_as_of, a
+// text that is not empty, to be given exactly when rebuy_cost_cr is.
+func storedRebuyIsSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, shipRows)
+	for _, row := range rows {
+		raw, given := row["rebuy_cost_cr"]
+		asOf, dated := row["rebuy_as_of"]
+		if !given {
+			if dated {
+				return &Finding{Check: checkGivenWithRebuy, Field: storedRebuyAsOfField}
+			}
+			continue
+		}
+		if !wholeNumberNotBelowZero(raw) {
+			return &Finding{Check: checkWholeNotBelowZero, Field: storedRebuyPart}
+		}
+		if !nonEmptyText(asOf) {
+			return &Finding{Check: checkGivenWithRebuy, Field: storedRebuyAsOfField}
+		}
+	}
+	return nil
+}
+
+// storedRebuyListedWhenARowLacksIt requires not_known to list
+// ships[].rebuy_cost_cr when a row of ships lacks its rebuy cost, and only
+// then.
+func storedRebuyListedWhenARowLacksIt(result map[string]any) *Finding {
+	rows, _ := liveRows(result, shipRows)
+	lacking := false
+	for _, row := range rows {
+		if _, given := row["rebuy_cost_cr"]; !given {
+			lacking = true
+		}
+	}
+	listed, isList := notKnownParts(result)
+	if !isList {
+		if lacking {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		return nil
+	}
+	if listed[storedRebuyPart] != lacking {
+		return &Finding{Check: checkListedWhenRowLacks, Field: storedRebuyPart}
+	}
+	return nil
+}
+
+// aStoredRebuyIsZero reports whether a row of ships has a rebuy_cost_cr of
+// the number 0.
+func aStoredRebuyIsZero(result map[string]any) bool {
+	rows, _ := liveRows(result, shipRows)
+	for _, row := range rows {
+		if n, ok := row["rebuy_cost_cr"].(float64); ok && n == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // gameStates are the values game_state can have.
 var gameStates = []string{"closed", "starting", "open"}
 

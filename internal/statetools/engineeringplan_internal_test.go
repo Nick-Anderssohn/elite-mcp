@@ -106,7 +106,7 @@ func TestEngineeringPlanErrorWording(t *testing.T) {
 	t.Run("not_fitted", func(t *testing.T) {
 		in := fsdEntry()
 		in.FittedModule = "shield generator"
-		says(t, planErrorOf(t, in), "Entry 1", `no module fitted to the ship the player flies is "shield generator"`, "module_kind")
+		says(t, planErrorOf(t, in), "Entry 1", `no module fitted to the ship the plan is for is "shield generator"`, "with the plan's ship_id if it has one", "module_kind")
 	})
 	t.Run("several_fitted", func(t *testing.T) {
 		in := planEntryInput{Blueprint: "Efficient", TargetGrade: 5, FittedModule: "pulse laser"}

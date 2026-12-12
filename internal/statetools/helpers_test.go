@@ -15,27 +15,33 @@ import (
 )
 
 // fakeTracker answers each question with its view (view for Status), or
-// err. It needs no source: the tools see only views.
+// err. It needs no source: the tools see only views. The two questions that
+// name a ship by its id answer with shipLoadout and shipInputs, whatever the
+// id, and record it in ids.
 type fakeTracker struct {
-	mu        sync.Mutex
-	view      commander.StatusView
-	loadout   commander.LoadoutView
-	route     commander.RouteView
-	materials commander.MaterialsView
-	cargo     commander.CargoView
-	engineers commander.EngineersView
-	inputs    commander.EngineeringInputsView
-	ranks     commander.RanksView
-	missions  commander.MissionsView
-	vouchers  commander.VouchersView
-	ships     commander.StoredShipsView
-	modules   commander.StoredModulesView
-	pledge    commander.PledgeView
-	politics  commander.PoliticsView
-	err       error
-	calls     int
+	mu          sync.Mutex
+	view        commander.StatusView
+	loadout     commander.LoadoutView
+	shipLoadout commander.LoadoutView
+	shipInputs  commander.EngineeringInputsView
+	route       commander.RouteView
+	materials   commander.MaterialsView
+	cargo       commander.CargoView
+	engineers   commander.EngineersView
+	inputs      commander.EngineeringInputsView
+	ranks       commander.RanksView
+	missions    commander.MissionsView
+	vouchers    commander.VouchersView
+	ships       commander.StoredShipsView
+	modules     commander.StoredModulesView
+	pledge      commander.PledgeView
+	politics    commander.PoliticsView
+	err         error
+	calls       int
 	// asked names each question asked, in order.
 	asked []string
+	// ids are the ids the questions that name a ship were asked, in order.
+	ids []commander.ShipID
 }
 
 func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
@@ -44,6 +50,23 @@ func (f *fakeTracker) Status(context.Context) (commander.StatusView, error) {
 
 func (f *fakeTracker) Loadout(context.Context) (commander.LoadoutView, error) {
 	return answer(f, "loadout", f.loadout)
+}
+
+func (f *fakeTracker) LoadoutOfShip(_ context.Context, id commander.ShipID) (commander.LoadoutView, error) {
+	f.recordID(id)
+	return answer(f, "loadout_of_ship", f.shipLoadout)
+}
+
+func (f *fakeTracker) EngineeringInputsOfShip(_ context.Context, id commander.ShipID) (commander.EngineeringInputsView, error) {
+	f.recordID(id)
+	return answer(f, "engineering_inputs_of_ship", f.shipInputs)
+}
+
+// recordID records the id a question that names a ship was asked.
+func (f *fakeTracker) recordID(id commander.ShipID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ids = append(f.ids, id)
 }
 
 func (f *fakeTracker) Route(context.Context) (commander.RouteView, error) {

@@ -45,6 +45,7 @@ var journalBuilders = map[string]func() storedFolder{
 	ranksFolder:     buildRanksFolder,
 	vouchersFolder:  buildVouchersFolder,
 	fleetFolder:     buildFleetFolder,
+	hangarFolder:    buildHangarFolder,
 
 	currentSystemFolder: buildCurrentSystemFolder,
 	powerplayFolder:     buildPowerplayFolder,
@@ -770,6 +771,177 @@ func buildFleetFolder() storedFolder {
 		files: map[string]string{
 			journaltest.Name(older, 1):  olderFile,
 			journaltest.Name(newest, 1): newestFile,
+		},
+		askedAt: newest.Add(10 * time.Minute),
+	}
+}
+
+// buildHangarFolder writes the folder of SL7, EP4 and SS2. In the older file
+// the commander logs in aboard the first ship, an Asp Explorer of a made-up
+// name and ident, docked at Hutton Orbital in Alpha Centauri, and the game
+// writes its loadout, with a made-up rebuy cost: a frame shift drive with
+// FSD_LongRange at grade 3, done, and a stock power plant among eight
+// modules. A roll then takes the drive to grade 4, one of the four rolls
+// that grade takes at rank 5 done, and no loadout follows it. The commander
+// jumps to Sol and docks at Abraham Lincoln, where the game writes the list
+// of stored ships: the second ship, a Python, here, and the third, a Type-6
+// Transporter, at Hutton Orbital, with a transfer price. The commander swaps
+// into the Python, which stores the Asp Explorer, and the game writes the
+// Python's loadout, of its own name, ident and rebuy cost, with a drive that
+// has no engineering. The game is closed. In the newest file the commander
+// logs in aboard the Python, docked at Abraham Lincoln, with the list of
+// materials and the progress with the engineers: Felicity Farseer, who
+// offers the frame shift drive to grade 5, unlocked at rank 5; and the game
+// writes the Python's loadout. ModulesInfo.json is written aboard the Python
+// after it, listing its power plant. So the Asp Explorer is in storage with
+// a loadout only the older file holds, patched by a roll no loadout line
+// states; the Type-6 is in storage with no loadout line; and the power file
+// is the ship flown's. Module codes, the blueprint and its ids, and the
+// engineer's name and id are the game's own; every name, ident, id, count,
+// price and figure is made up.
+func buildHangarFolder() storedFolder {
+	older := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	rolled := older.Add(10 * time.Minute)
+	newest := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	panel := newest.Add(5 * time.Minute)
+	const (
+		// fsdLongRangeGrade3 is the game's id of FSD_LongRange at grade 3.
+		fsdLongRangeGrade3 = 128673692
+		felicity           = "Felicity Farseer"
+		felicityID         = 300100
+		storedPlant        = "int_powerplant_size5_class2"
+		storedDrive        = "int_hyperdrive_size5_class5"
+		flownPlant         = "int_powerplant_size7_class2"
+		flownDrive         = "int_hyperdrive_size5_class5"
+		homeMarket         = journaltest.DefaultMarketID
+		huttonMarket       = journaltest.DefaultRemoteMarketID
+		huttonStation      = "Hutton Orbital"
+		huttonSystem       = journaltest.DefaultRemoteSystem
+		huttonAddress      = journaltest.DefaultSystemAddress + 1
+	)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	drive := journaltest.Engineering{
+		Engineer: felicity, EngineerID: felicityID,
+		BlueprintID: fsdLongRangeGrade3, BlueprintName: hangarDriveBlueprint, Level: 3, Quality: 1,
+		Modifiers: []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1250.5, OriginalValue: 1050}},
+	}
+	roll := drive
+	roll.BlueprintID, roll.Level, roll.Quality = journaltest.FSDLongRangeGrade4, 4, hangarDriveProgress/100
+	roll.Modifiers = []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1310.25, OriginalValue: 1050}}
+
+	storedModules := []journaltest.Module{
+		{Slot: "Armour", Item: "asp_armour_grade1"},
+		{Slot: "PowerPlant", Item: storedPlant, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5"},
+		{Slot: "FrameShiftDrive", Item: storedDrive, Engineering: &drive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5"},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	flownModules := []journaltest.Module{
+		{Slot: "Armour", Item: "python_armour_grade1"},
+		{Slot: "PowerPlant", Item: flownPlant, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size6_class5"},
+		{Slot: "FrameShiftDrive", Item: flownDrive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size5_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size7_class5"},
+		{Slot: "Radar", Item: "int_sensors_size6_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	flownLoadout := func(at time.Time) string {
+		return journaltest.Loadout{
+			At: at, Ship: hangarFlownCode, ShipID: hangarFlownID, ShipName: hangarFlownName, ShipIdent: hangarFlownIdent,
+			MaxJumpRange: 21.5, UnladenMass: 610.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.83,
+			Rebuy: hangarFlownRebuy, Modules: flownModules,
+		}.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: older.Add(5 * time.Second), Ship: "Asp", ShipLocalised: hangarStoredType,
+			ShipID: hangarStoredID, ShipName: hangarStoredName, ShipIdent: hangarStoredIdent,
+		}.Line(),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: huttonSystem, SystemAddress: huttonAddress, Docked: true,
+			StationName: huttonStation, StationType: "Orbis", MarketID: huttonMarket, Body: huttonStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: older.Add(16 * time.Second), Ship: hangarStoredCode, ShipID: hangarStoredID,
+			ShipName: hangarStoredName, ShipIdent: hangarStoredIdent,
+			MaxJumpRange: 30.25, UnladenMass: 380.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
+			Rebuy: hangarStoredRebuy, Modules: storedModules,
+		}.Line(),
+		journaltest.EngineerCraft{
+			At: rolled, Slot: "FrameShiftDrive", Module: storedDrive, Engineering: roll,
+			Ingredients: []journaltest.Material{m("manganese", 1), m("chemicaldistillery", 1), m("hyperspacetrajectories", 1)},
+		}.Line(),
+		journaltest.Undocked{At: older.Add(12 * time.Minute), StationName: huttonStation, MarketID: huttonMarket}.Line(),
+		journaltest.FSDJump{At: older.Add(20 * time.Minute), StarSystem: journaltest.DefaultSystem}.Line(),
+		journaltest.Docked{
+			At: older.Add(30 * time.Minute), StationName: journaltest.DefaultStation, StarSystem: journaltest.DefaultSystem, MarketID: homeMarket,
+		}.Line(),
+		journaltest.StoredShips{
+			At: older.Add(32 * time.Minute), StationName: journaltest.DefaultStation, MarketID: homeMarket, StarSystem: journaltest.DefaultSystem,
+			ShipsHere: []journaltest.ListedShip{{ShipID: hangarFlownID, ShipType: hangarFlownCode, ShipTypeLocalised: hangarFlownType, Value: 56000000}},
+			ShipsRemote: []journaltest.ListedShip{{
+				ShipID: hangarRemoteID, ShipType: hangarRemoteCode, ShipTypeLocalised: hangarRemoteType, Value: 1000000,
+				StarSystem: huttonSystem, ShipMarketID: huttonMarket, TransferPrice: hangarTransferPrice, TransferTime: 900,
+			}},
+		}.Line(),
+		journaltest.ShipyardSwap{
+			At: older.Add(35 * time.Minute), ShipType: hangarFlownCode, ShipTypeLocalised: hangarFlownType, ShipID: hangarFlownID,
+			OldShip: "Asp", OldShipID: hangarStoredID, MarketID: homeMarket,
+		}.Line(),
+		flownLoadout(older.Add(35*time.Minute+2*time.Second)),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           newest.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m("arsenic", 4), m("manganese", 6)},
+			Manufactured: []journaltest.Material{m("chemicaldistillery", 5), m("chemicalmanipulators", 2)},
+			Encoded:      []journaltest.Material{m("hyperspacetrajectories", 3), m("dataminedwake", 1)},
+		}.Line(),
+		journaltest.LoadGame{
+			At: newest.Add(5 * time.Second), Ship: "Python", ShipLocalised: hangarFlownType,
+			ShipID: hangarFlownID, ShipName: hangarFlownName, ShipIdent: hangarFlownIdent,
+		}.Line(),
+		journaltest.EngineerProgress{At: newest.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: felicity, EngineerID: felicityID, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+		}}.Line(),
+		journaltest.Location{
+			At: newest.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Docked: true,
+			StationName: journaltest.DefaultStation, MarketID: homeMarket, Body: journaltest.DefaultStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		flownLoadout(newest.Add(16*time.Second)),
+	)
+
+	// The Python's draws; every figure is a sum of halves and quarters. The
+	// file lists the ship's power plant with a draw of 0, as the game's does.
+	draws := journaltest.ModulesInfo{At: panel, Modules: []journaltest.ModuleDraw{
+		{Slot: "PowerPlant", Item: flownPlant, Power: 0, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size6_class5", Power: 5.5},
+		{Slot: "FrameShiftDrive", Item: flownDrive, Power: 0.5},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size7_class5", Power: 0.75},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size5_class1", Power: 0.5},
+		{Slot: "Radar", Item: "int_sensors_size6_class5", Power: 0.5, Priority: 2},
+	}}
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+			journaltest.ModulesInfoFile: stored(draws.Content()),
 		},
 		askedAt: newest.Add(10 * time.Minute),
 	}

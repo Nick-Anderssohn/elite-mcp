@@ -39,6 +39,7 @@ var materialTradeDescription = "Works out the cheapest trade at a material trade
 	"Options that give only part of the count follow, the one that gives most first. " +
 	"At most " + strconv.Itoa(engineering.MaxTradeOptions) + " options are listed, and options_left_out counts the rest. " +
 	"An engineering plan passed in plan, in the form engineering_plan takes, is left what it needs: no option spends a material below what the plan needs, and kept_for_plan says how many are kept. " +
+	"That plan is for the ship the player flies: this tool takes no ship_id. " +
 	"When there is no option, no_trade_reason says why. " +
 	envelopeSentences + "\n" +
 	`Example: {"material": "Datamined Wake Exceptions", "count": 10}`
@@ -49,7 +50,7 @@ var materialTradeDescription = "Works out the cheapest trade at a material trade
 type materialTradeInput struct {
 	Material string           `json:"material" jsonschema:"The material wanted, by its English name (Datamined Wake Exceptions) or the game's symbol (dataminedwake), matched loosely."`
 	Count    int              `json:"count" jsonschema:"How many more units of it are wanted."`
-	Plan     []planEntryInput `json:"plan,omitempty" jsonschema:"An engineering plan, its entries as engineering_plan takes them. No option then spends a material below what the plan needs. Left out, every material held may be spent."`
+	Plan     []planEntryInput `json:"plan,omitempty" jsonschema:"An engineering plan for the ship the player flies, its entries as engineering_plan takes them: a fitted_module of it is a module of that ship, and this tool takes no ship_id. No option then spends a material below what the plan needs. Left out, every material held may be spent."`
 }
 
 // materialTradeOutput is the tool's answer. When the trade cannot be worked

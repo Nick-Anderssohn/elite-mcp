@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -90,6 +90,29 @@
 // so. Its line holds counts only, and a difference names a list, a position
 // and a field. Its judge is a pure function of the four lists, which
 // TestLiveStationsLogic hands lists built by hand.
+// TestLiveShipLoadouts is the ship loadout comparison. It asks one Tracker
+// over the folder for the stored ships, then, for each stored ship it
+// answers, a Tracker of its own, with a reader of its own, LoadoutOfShip
+// with that ship's id as its first question, one more Tracker Loadout, and,
+// when that answer knows the ship flown and its id, another LoadoutOfShip
+// with that id. It replays every journal file the walk's cap admits through
+// one commander.State, and checks, for every stored ship, that the view is of
+// a ship in storage, with the stored ship of the full read by id, type code,
+// name and ident, the loadout the State holds under the id, whole, or none
+// where the State holds none, and a draw of commander.NotTheShipFlown, and
+// that the stored row's rebuy cost and its time are the full read's; and that
+// the ship flown asked by its id has the same ship, the same loadout but for
+// each module's PowerMW, and the same capacity as the view of Loadout, its
+// draw being TestLivePower's to judge. A question by an id reads every
+// journal file inside the look-back, so its answer must not depend on how far
+// a walk went. It judges only a taking of one reading, in which every view
+// and the State read the same newest journal line, taken again at most three
+// times; it passes with no list of stored ships, with nothing stored and with
+// no sale. Its line, which starts "live ship loadouts:", holds counts only,
+// and a difference names a list, a position and a field, never an id, a type
+// or a name. Its readers are made with the journal.Options it is given, and
+// TestLiveShipLoadoutsLogic, on views built by hand and on a folder built by
+// hand, passes Options whose Wait returns at once.
 // TestLivePowerplay checks the pledge rules the same way as TestLiveRanks:
 // each Powerplay line the State applied, for a commander it held as pledged
 // to a known Power just before it, must name that Power, and no Powerplay
@@ -151,8 +174,9 @@
 // a full grade, on a slot whose engineering was not known, or with an
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
-// TestLiveStoredShips, TestLivePower, TestLiveStations, TestLivePowerplay,
-// TestLivePolitics, TestLiveSideFiles, TestLiveRebuyAndAmmunition,
+// TestLiveStoredShips, TestLivePower, TestLiveStations, TestLiveShipLoadouts,
+// TestLivePowerplay, TestLivePolitics, TestLiveSideFiles,
+// TestLiveRebuyAndAmmunition,
 // TestReplayMaterials, TestReplayStoredModules and the recipe and roll
 // replays. Each of these is a function over a journal folder, which the flagged test hands the real
 // folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one

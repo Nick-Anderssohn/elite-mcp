@@ -599,7 +599,12 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 	const marker = "FMARKERACCOUNT"
 	f := file(0, append(session(0, pilot, marker, "Sol", 1000),
 		MaterialsListed{Stamp: st(2), Materials: []MaterialAmount{{Name: "iron", Count: 3}}},
-		activeList(3, listEntry(7, 60)), acceptance(4, 1, 600))...)
+		activeList(3, listEntry(7, 60)), acceptance(4, 1, 600),
+		// Ship 3 is listed, flown with a loadout line and stored again, so
+		// that the questions by a ship's id have a ship in storage to show.
+		shipList(4, []ListedShip{aspHere()}), swapTo(4, "asp", 3),
+		ShipSeen{Stamp: st(4), TypeCode: "asp", ShipID: 3, ShipName: Some("Made Up Three"), ShipIdent: Some("TP-03"), Rebuy: Some(int64(9000))},
+		ShipSwitched{Stamp: st(4), TypeCode: "sidewinder", ShipID: 1, StoreShipID: Some(ShipID(3)), StoreOldShip: Some("Asp"), MarketID: Some(lincolnMarket)})...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -634,6 +639,20 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, m)
 	} else {
 		t.Fatalf("Missions: %+v, %v; want two missions", m.Missions, err)
+	}
+	// A view of each case of a ship named by its id.
+	for _, id := range []ShipID{1, 3, 99} {
+		l := loadoutOfShip(t, tr, id)
+		e := engineeringInputsOfShip(t, tr, id)
+		views = append(views, l, e)
+	}
+	if l := loadoutOfShip(t, tr, 3); l.Whose != ShipInStorage || l.Loadout.Known != KnownYes {
+		t.Fatalf("ship 3: whose %v, loadout %v; want a ship in storage with its loadout", l.Whose, l.Loadout.Known)
+	}
+	if s, err := tr.StoredShips(t.Context()); err == nil && shipOf(t, s.StoredShips, 3).Rebuy.Given {
+		views = append(views, s)
+	} else {
+		t.Fatalf("StoredShips: %+v, %v; want ship 3 with its rebuy cost", s.StoredShips, err)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

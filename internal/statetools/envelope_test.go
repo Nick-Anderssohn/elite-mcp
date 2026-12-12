@@ -564,14 +564,14 @@ var timePropertyWords = map[string]map[string]string{
 		"progress_as_of": "at every login", "engineers[].status_as_of": "at each login",
 		"engineers[].rank_progress_as_of": "last login",
 	},
-	"engineering_plan": {"holdings_as_of": "at every login"},
+	"engineering_plan": {"holdings_as_of": "at every login", "loadout_as_of": "leaves outfitting"},
 	"material_trade":   {"holdings_as_of": "at every login"},
 	"missions":         {"list_as_of": "at a login"},
 	"commander_ranks": {
 		"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion", "reputation_as_of": "at each login",
 	},
 	"unclaimed_vouchers": {},
-	"stored_ships":       {"list_as_of": "at a shipyard"},
+	"stored_ships":       {"list_as_of": "at a shipyard", "ships[].rebuy_as_of": "leaves outfitting"},
 	"stored_modules":     {"list_as_of": "in outfitting"},
 	"powerplay_status": {
 		"pledge_as_of": "joins or leaves a Power", "rank_as_of": "when it changes", "merits_as_of": "gains merits",

@@ -15,9 +15,13 @@ package scenarios
 
 import (
 	"embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -122,6 +126,95 @@ type Scenario struct {
 	// has none: it is never asked against the real journal folder, whose
 	// player's system would then be sent to Spansh.
 	LiveCheck func(result map[string]any) []Finding
+	// ShipFromFolder says that the call names a ship of its hand-built
+	// folder by its id, in ship_id, and that, asked of a real journal
+	// folder, it takes its ship from that folder instead: the live test
+	// first calls ShipListTool with no argument, of the same program, and
+	// makes the call with the arguments LiveArgs gives from that answer. An
+	// id of a hand-built folder is no ship of the real player's.
+	ShipFromFolder bool
+}
+
+// ShipListTool is the tool a live call that takes its ship from the real
+// journal folder asks first, with no argument: its answer gives the ids of
+// the player's ships, in ships and in flying. It is a state tool, never a
+// search.
+const ShipListTool = "stored_ships"
+
+// shipIDArg is the argument that names a ship by its id.
+const shipIDArg = "ship_id"
+
+// ErrNoLiveShipID is LiveArgs' error when the answer it is given names a
+// ship by an id that is not a whole number of 0 or more. Its text holds no
+// value of the answer.
+var ErrNoLiveShipID = errors.New("scenarios: the answer of " + ShipListTool + " gives a ship id that is not a whole number of 0 or more")
+
+// LiveArgs returns the arguments of s's call as it is asked of a real
+// journal folder, given the answer of ShipListTool asked of the same program
+// first, decoded from its JSON text, with numbers as float64 or as
+// json.Number. For a scenario that takes its ship from the folder, ship_id
+// is the id of the first row of ships; with no row, the id of flying; and
+// with neither, ship_id is left out. The id is passed on as the whole number
+// the answer gave, without loss, as a uint64, and 0 as 0; the hand-built
+// folder's id is never passed on. Every other argument is s's own. For
+// another scenario, the arguments are s's own, whatever the answer. It
+// returns ErrNoLiveShipID when the id it would pass on is not a whole number
+// of 0 or more.
+func (s Scenario) LiveArgs(shipList map[string]any) (map[string]any, error) {
+	if !s.ShipFromFolder {
+		return maps.Clone(s.Args), nil
+	}
+	args := make(map[string]any, len(s.Args))
+	for k, v := range s.Args {
+		if k != shipIDArg {
+			args[k] = v
+		}
+	}
+	raw, named := liveShipID(shipList)
+	if !named {
+		return args, nil
+	}
+	id, ok := wholeID(raw)
+	if !ok {
+		return nil, ErrNoLiveShipID
+	}
+	args[shipIDArg] = id
+	return args, nil
+}
+
+// liveShipID returns the id an answer of ShipListTool names a ship by: that
+// of the first row of ships, or, with no row, that of flying; false when it
+// has neither.
+func liveShipID(answer map[string]any) (any, bool) {
+	if rows, ok := answer[shipRows].([]any); ok && len(rows) > 0 {
+		row, _ := rows[0].(map[string]any)
+		return row["id"], true
+	}
+	if flying, ok := answer["flying"].(map[string]any); ok {
+		return flying["id"], true
+	}
+	return nil, false
+}
+
+// maxExactFloat is the largest whole number a float64 holds with every whole
+// number below it: 2^53.
+const maxExactFloat = 1 << 53
+
+// wholeID returns raw as a ship's id: a json.Number that is a whole number
+// of 0 or more that fits a uint64, or a float64 that is a whole number from
+// 0 to 2^53, below which a float64 loses none. It is false for anything
+// else.
+func wholeID(raw any) (uint64, bool) {
+	switch v := raw.(type) {
+	case json.Number:
+		n, err := strconv.ParseUint(string(v), 10, 64)
+		return n, err == nil
+	case float64:
+		if v >= 0 && v <= maxExactFloat && v == math.Trunc(v) {
+			return uint64(v), true
+		}
+	}
+	return 0, false
 }
 
 // SetID returns the id under which the scenario's recorded set is kept, for
@@ -823,6 +916,52 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "SL7",
+			Question: "What is fitted to my ship in storage, and how old is that?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{shipIDArg: hangarStoredID},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The stored ship's loadout is only in the older file: the game's
+			// line has its drive at grade 3, and the roll after it, which no
+			// loadout line states, takes it to grade 4, one roll of four done.
+			// Its plant is a stock one, so its capacity is the table's; the
+			// power file is the ship flown's, so no draw is given.
+			Check: all(
+				resultHas("ship", fieldsAre(map[string]any{
+					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
+				})),
+				resultIs("ship_in_storage", true),
+				someRowOf(moduleRows,
+					fieldIs("slot", "FrameShiftDrive"), fieldIs("blueprint", hangarDriveBlueprint),
+					fieldIs("grade", 4.0), fieldIs("grade_progress_percent", hangarDriveProgress),
+				),
+				eachRowOf(moduleRows, anyOrder, fieldAbsent("power_mw")),
+				resultGives("modules_changed_at"),
+				resultGives("loadout_as_of"),
+				resultHas("power",
+					fieldsAre(map[string]any{"capacity_mw": hangarPlantCapacity, "capacity_source": "table"}),
+					entryTest(fieldAbsent("draw_mw")),
+					entryTest(fieldAbsent("draw_retracted_mw")),
+					entryTest(fieldAbsent("draw_as_of")),
+					entryTest(fieldAbsent("draw_is_stale")),
+				),
+				listedInNotKnown("power.draw_mw"),
+				resultIs("rebuy_cost_cr", float64(hangarStoredRebuy)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("ship", "ship", objectWithText("type")),
+				shipNamesNotBlank("ship"),
+				knownOrListed(moduleRows, "loadout", isList),
+				powerIsSound,
+				storageFlagIsTrue,
+				noDrawForAShipInStorage,
+			),
+			ShipFromFolder: true,
+		},
+		{
 			ID:       "PR1",
 			Question: "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?",
 			Tool:     "plotted_route",
@@ -1139,6 +1278,46 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "EP4",
+			Question: "What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{shipIDArg: hangarStoredID, "entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive",
+			}}},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The stored ship's drive is at grade 4, one roll of four done, so
+			// three are left, then five for grade 5 at rank 5: 8. On the ship
+			// flown, whose drive has no engineering, the same entry would
+			// start from nothing. Felicity Farseer is the one unlocked
+			// engineer, and she offers the drive to grade 5.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					objectFieldsAre("starts_at", map[string]any{"grade": 4.0, "from": "loadout"}),
+					listFieldsAre("grades", "rolls", 3.0, 5.0),
+				),
+				resultIs("rolls_total", 8.0),
+				resultHas("ship", fieldsAre(map[string]any{
+					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
+				})),
+				resultIs("ship_in_storage", true),
+				resultGives("loadout_as_of"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(planRows, "loadout", isList),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
+				givenObjectWithType("ship"),
+				shipNamesNotBlank("ship"),
+				storageFlagIsTrue,
+			),
+			ShipFromFolder: true,
+		},
+		{
 			ID:       "TR1",
 			Question: "I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold?",
 			Tool:     "material_trade",
@@ -1320,16 +1499,38 @@ func All() []Scenario {
 				resultHas("transfers_quoted_to", fieldsAre(map[string]any{"station": fleetHomeStation})),
 				resultPasses(above("changes_since_list", 0)),
 			),
-			LiveCheck: liveChecks(
-				gameStateIsAState,
-				ageIsNotBelowZero,
-				knownOrListed(shipRows, "ships", isList),
-				rowsHaveText(shipRows, "type"),
-				rowsPlacedOrInTransit(shipRows),
-				totalCoversRows(shipRows, "ships"),
-				shipNamesNotBlank("flying"),
-				rowShipNamesNotBlank(shipRows),
+			LiveCheck: storedShipsLiveCheck,
+		},
+		{
+			ID:       "SS2",
+			Question: "What would it cost to rebuy each of my stored ships?",
+			Tool:     "stored_ships",
+			Args:     map[string]any{},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The ship stored by the swap has the rebuy cost of its loadout
+			// line in the older file; the ship at the other station has no
+			// loadout line, so it has none, and not_known says so once. No
+			// rebuy cost listed is 0, so there is no note; the ship flown's
+			// rebuy cost is ship_loadout's, never flying's.
+			Check: all(
+				resultHas("flying",
+					fieldsAre(map[string]any{"type": hangarFlownType, "name": hangarFlownName, "id": float64(hangarFlownID)}),
+					entryTest(fieldAbsent("rebuy_cost_cr")),
+				),
+				rowCount(shipRows, 2),
+				someRowOf(shipRows,
+					fieldIs("id", float64(hangarStoredID)), fieldIs("type", hangarStoredType),
+					fieldIs("rebuy_cost_cr", float64(hangarStoredRebuy)), fieldHasText("rebuy_as_of"),
+				),
+				someRowOf(shipRows,
+					fieldIs("id", float64(hangarRemoteID)), fieldIs("type", hangarRemoteType),
+					fieldAbsent("rebuy_cost_cr"), fieldAbsent("rebuy_as_of"),
+				),
+				listedInNotKnown("ships[].rebuy_cost_cr"),
+				resultLacks("rebuy_cost_note"),
 			),
+			LiveCheck: storedShipsLiveCheck,
 		},
 		{
 			ID:       "SM1",
@@ -1508,6 +1709,22 @@ var politicsLiveCheck = liveChecks(
 	factionsAreSound,
 	conflictsAreSound,
 	systemPowerplayIsSound,
+)
+
+// storedShipsLiveCheck is the LiveCheck of SS1 and SS2: what holds of any
+// answer of stored_ships, its rebuy costs among it.
+var storedShipsLiveCheck = liveChecks(
+	gameStateIsAState,
+	ageIsNotBelowZero,
+	knownOrListed(shipRows, "ships", isList),
+	rowsHaveText(shipRows, "type"),
+	rowsPlacedOrInTransit(shipRows),
+	totalCoversRows(shipRows, "ships"),
+	shipNamesNotBlank("flying"),
+	rowShipNamesNotBlank(shipRows),
+	storedRebuyIsSound,
+	storedRebuyListedWhenARowLacksIt,
+	noteExactlyWhen("rebuy_cost_note", checkNoteWithRowZero, aStoredRebuyIsZero),
 )
 
 // nearestRawTraderWithLargePad is what any correct answer to S1 and to S6
@@ -1831,6 +2048,42 @@ const (
 	// fleetDriveBlueprint is the blueprint of the engineered drive the
 	// list names.
 	fleetDriveBlueprint = "FSD_LongRange"
+)
+
+// The stored journal folder of SL7, EP4 and SS2, and the made-up values and
+// the well-known public places it holds that their checks assert. The first
+// ship is in storage, with a loadout only the older file holds; the second
+// is flown; the third is in storage at another station, with no loadout
+// line. No ship has the id 0. Its builder, in this package's tests, writes
+// the same values.
+const (
+	hangarFolder = "hangar"
+	// The first ship, stored by the swap into the second.
+	hangarStoredID    = 21
+	hangarStoredCode  = "asp"
+	hangarStoredType  = "Asp Explorer"
+	hangarStoredName  = "Example Stowaway"
+	hangarStoredIdent = "EX-21"
+	hangarStoredRebuy = 1765000
+	// The second ship, flown.
+	hangarFlownID    = 22
+	hangarFlownCode  = "python"
+	hangarFlownType  = "Python"
+	hangarFlownName  = "Example Flagship"
+	hangarFlownIdent = "EX-22"
+	hangarFlownRebuy = 2860000
+	// The third ship, at another station.
+	hangarRemoteID       = 23
+	hangarRemoteCode     = "type6"
+	hangarRemoteType     = "Type-6 Transporter"
+	hangarTransferPrice  = 23456
+	hangarDriveBlueprint = "FSD_LongRange"
+	// hangarDriveProgress is the progress, in percent, of the first ship's
+	// drive through grade 4: one roll of the four it takes at rank 5.
+	hangarDriveProgress = 25.0
+	// hangarPlantCapacity is the stock power plant table's figure for the
+	// first ship's plant, int_powerplant_size5_class2.
+	hangarPlantCapacity = 15.3
 )
 
 // countsFromReasons are the reasons an answer of unclaimed_vouchers can give

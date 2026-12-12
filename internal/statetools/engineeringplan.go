@@ -29,13 +29,15 @@ const maxPlanLabelChars = 40
 // is assumed, how a grade above the player's rank is counted and that the
 // totals leave out the rolls that raise the rank, what is said of Merc Coin, that it plans ship modules only, that a kind of module the game
 // has removed is refused, and so is one whose engineering is not known, each
-// named from gamedata's list, and ends with one example call.
+// named from gamedata's list, and ends with one example call. One sentence
+// names ship_id, and says that the ship's name and ident then leave the PC.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
 	"for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; " +
 	"and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. " +
 	"The plan is passed with each call, up to " + strconv.Itoa(engineering.MaxPlanEntries) + " entries, and nothing is stored between calls. " +
 	"It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's own journal files on this PC, " +
 	"and the recipes from a table bundled with the server; it changes nothing and calls no outside service. " +
+	"With ship_id it plans for that ship; the ship's name and ident then leave the PC with the answer. " +
 	unloggedGainSentences +
 	"An entry on a fitted module starts from the engineering the module has: from its grade and progress when it has the same blueprint, and from nothing when another blueprint is replaced. " +
 	"The rolls a grade takes are 5 - rank + grade, with rank the player's rank with the engineer, so at rank 5 grade 1 takes one roll and grade 5 five; " +
@@ -52,15 +54,21 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	envelopeSentences + "\n" +
 	`Example: {"entries": [{"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager"}]}`
 
-// engineeringPlanInput is the tool's arguments.
+// engineeringPlanInput is the tool's arguments. ShipID is nil when ship_id
+// is left out or null; 0 is a ship's id.
 type engineeringPlanInput struct {
+	ShipID  *uint64          `json:"ship_id,omitempty" jsonschema:"The id of one of the player's ships, as stored_ships gives it in id and in flying.id, to plan for that ship in place of the ship the player flies: every fitted_module of the plan is then a module of that ship, as the game last wrote its loadout, with every change the journal logged while it was flown since. The answer then gives ship and, when that loadout is known, loadout_as_of, and ship_in_storage for a ship in storage. The materials and the ranks with the engineers are the player's, whatever the ship. An id that is not one of the player's ships, such as that of a ship that was sold, is refused, and so is an id the server cannot place for want of the game's list of stored ships. Leave it out for the ship flown: 0 is a ship's id."`
 	Entries []planEntryInput `json:"entries" jsonschema:"The plan: one entry for each blueprint to apply to one module, at least one. Each gives blueprint, target_grade, and exactly one of fitted_module and module_kind."`
 }
 
 // engineeringPlanOutput is the tool's answer. When an entry names a fitted
 // module and the loadout is not known, it holds no plan: entries and the
-// totals are absent, and not_known names the loadout.
+// totals are absent, and not_known names the loadout. ship, loadout_as_of
+// and ship_in_storage are given only when ship_id was.
 type engineeringPlanOutput struct {
+	Ship             *shipOutput          `json:"ship,omitempty" jsonschema:"The ship the plan is for. Present only when ship_id was given."`
+	LoadoutAsOf      string               `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote that ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it. A fitted_module entry starts from the engineering of that loadout, with every change the journal logged since. Present only when ship_id was given; absent and listed in not_known as loadout when the loadout is not known."`
+	ShipInStorage    *bool                `json:"ship_in_storage,omitempty" jsonschema:"Present, and true, only when the plan is for a ship in storage, named by ship_id."`
 	Entries          []planEntryOutput    `json:"entries,omitempty" jsonschema:"One for each entry of the plan, in order. Absent when the plan could not be worked out; not_known then says why."`
 	Materials        []planMaterialOutput `json:"materials,omitempty" jsonschema:"One row for each material the plan needs, the largest shortfall first, then the largest need. Absent with entries."`
 	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path. The rolls that raise a rank with an engineer are not among them, which rank_rise_note says when a grade is marked rank_must_rise_first. Absent with entries."`
@@ -161,8 +169,16 @@ func engineeringPlanDef() toolkit.Def {
 		Name:        engineeringPlanName,
 		Description: engineeringPlanDescription,
 		OpenWorld:   false,
-		Props:       planEntryProps("entries"),
+		Props:       planProps(),
 	}
+}
+
+// planProps are the limits of the tool's arguments: those of every typed
+// plan, and ship_id's.
+func planProps() map[string]toolkit.Prop {
+	props := planEntryProps("entries")
+	props["ship_id"] = shipIDProp()
+	return props
 }
 
 func addEngineeringPlan(s *mcp.Server, t Tracker, e errorTexts) error {
@@ -170,8 +186,18 @@ func addEngineeringPlan(s *mcp.Server, t Tracker, e errorTexts) error {
 		if err := checkPlanInput(in); err != nil {
 			return engineeringPlanOutput{}, err
 		}
-		v, err := ask(ctx, e, t.EngineeringInputs, func(v commander.EngineeringInputsView) commander.Meta { return v.Meta })
+		question := t.EngineeringInputs
+		if in.ShipID != nil {
+			id := commander.ShipID(*in.ShipID)
+			question = func(ctx context.Context) (commander.EngineeringInputsView, error) {
+				return t.EngineeringInputsOfShip(ctx, id)
+			}
+		}
+		v, err := ask(ctx, e, question, func(v commander.EngineeringInputsView) commander.Meta { return v.Meta })
 		if err != nil {
+			return engineeringPlanOutput{}, err
+		}
+		if err := refuseShip(in.ShipID, v.Whose); err != nil {
 			return engineeringPlanOutput{}, err
 		}
 		return planOutput(v, in)
@@ -201,16 +227,23 @@ func checkPlanLabels(entries []planEntryInput) error {
 
 // planOutput resolves the typed entries against the view, asks engineering
 // for the plan, and maps it to the answer. Only the fields named here reach
-// the model. Every count is engineering's.
+// the model. Every count is engineering's. The entries are resolved against
+// the loadout of the view, whatever ship it is of.
 func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (engineeringPlanOutput, error) {
 	var out engineeringPlanOutput
 	var missing []notKnown
+	if in.ShipID != nil {
+		missing = planShipOut(&out, v)
+	}
 
 	entries, err := resolvePlanEntries(in.Entries, v.Loadout)
 	if err != nil {
 		var nk *loadoutNotKnownError
 		if errors.As(err, &nk) {
-			out.envelope = newEnvelope(v.Meta, []notKnown{loadoutPart.missing(nk.Known)})
+			if in.ShipID == nil { // with ship_id, planShipOut has listed it
+				missing = append(missing, loadoutPart.missing(nk.Known))
+			}
+			out.envelope = newEnvelope(v.Meta, missing)
 			return out, nil
 		}
 		return engineeringPlanOutput{}, planErrorText(err, in.Entries)
@@ -264,6 +297,28 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	out.envelope = newEnvelope(v.Meta, missing)
 	out.Warnings = append(out.Warnings, planWarnings(r, entries, labels)...)
 	return out, nil
+}
+
+// planShipOut fills the parts of the answer that only a plan asked with
+// ship_id gives: the ship, when its loadout was written, and whether it is in
+// storage. It lists the loadout as not known when it is, whether or not an
+// entry names a fitted module, and the parts of the ship not known.
+func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) []notKnown {
+	var missing []notKnown
+	if sh := v.Ship; sh.Known == commander.KnownYes {
+		ship, gaps := shipOutOf("ship", sh, v.Whose)
+		out.Ship = &ship
+		missing = append(missing, gaps...)
+	} else {
+		missing = append(missing, shipPart.missing(sh.Known))
+	}
+	out.ShipInStorage = inStorage(v.Whose)
+	if l := v.Loadout; l.Known == commander.KnownYes {
+		out.LoadoutAsOf = timestamp(l.AsOf)
+	} else {
+		missing = append(missing, loadoutPart.missing(l.Known))
+	}
+	return missing
 }
 
 // earlyMoveNote is the note of a plan with a grade of four or five rolls.
@@ -542,21 +597,21 @@ func entryErrorText(entry string, pe *planEntryError) string {
 	switch {
 	case errors.As(pe, &choice):
 		if choice.Both {
-			return entry + " gives both fitted_module and module_kind. Give fitted_module for a module fitted to the ship the player flies, " +
+			return entry + " gives both fitted_module and module_kind. Give fitted_module for a module fitted to the ship the plan is for, " +
 				"or module_kind for a kind of module that is not fitted, not both."
 		}
-		return entry + " gives neither fitted_module nor module_kind. Give fitted_module for a module fitted to the ship the player flies, " +
+		return entry + " gives neither fitted_module nor module_kind. Give fitted_module for a module fitted to the ship the plan is for, " +
 			"or module_kind for a kind of module that is not fitted."
 	case errors.As(pe, &none):
 		if len(none.suggestions) == 0 {
-			return fmt.Sprintf("%s: no slot, module or kind of module is named %q. Call ship_loadout to see every module fitted, and name one as its row does.", entry, none.word)
+			return fmt.Sprintf("%s: no slot, module or kind of module is named %q. Call ship_loadout, with the plan's ship_id if it has one, to see every module fitted, and name one as its row does.", entry, none.word)
 		}
 		return fmt.Sprintf("%s: no slot, module or kind of module is named %q. The closest names are: %s. "+
-			"If one of them is what the user meant, call again with it in fitted_module; otherwise call ship_loadout to see every module fitted.",
+			"If one of them is what the user meant, call again with it in fitted_module; otherwise call ship_loadout, with the plan's ship_id if it has one, to see every module fitted.",
 			entry, none.word, quoteAll(none.suggestions))
 	case errors.As(pe, &notFit):
-		return fmt.Sprintf("%s: no module fitted to the ship the player flies is %q. "+
-			"Call ship_loadout to see every module fitted, or give the kind of module in module_kind to plan from nothing.", entry, notFit.word)
+		return fmt.Sprintf("%s: no module fitted to the ship the plan is for is %q. "+
+			"Call ship_loadout, with the plan's ship_id if it has one, to see every module fitted, or give the kind of module in module_kind to plan from nothing.", entry, notFit.word)
 	case errors.As(pe, &several):
 		return fmt.Sprintf("%s: %q finds more than one fitted module, in the slots %s. Call again with one of those slots in fitted_module.",
 			entry, several.Word, strings.Join(several.Slots, ", "))

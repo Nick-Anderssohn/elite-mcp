@@ -8,7 +8,7 @@ These are the questions the tools must answer: the searches, the distance betwee
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol.
+System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -90,6 +90,7 @@ System names are well-known public systems, used as examples. Most search and di
 | SL4 | What is my ship's jump range? | The game's own figure, and how old it is |
 | SL5 | What would it cost to rebuy my ship? | The rebuy cost the game wrote with its last loadout, and how old it is |
 | SL6 | How much ammunition do my weapons have? | The ammunition the game wrote with its last loadout, not the count now; a weapon with none |
+| SL7 | What is fitted to my ship in storage, and how old is that? | A stored ship named by its id; a loadout only an older file holds, with a roll after it; no power draw |
 
 ## `plotted_route`
 
@@ -127,6 +128,7 @@ System names are well-known public systems, used as examples. Most search and di
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
 | EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; grades above the player's rank, and the note that the totals leave out the rolls that raise it |
+| EP4 | What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range? | A plan for a stored ship named by its id; a start from that ship's half-finished grade |
 
 ## `material_trade`
 
@@ -158,6 +160,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Id | Question | What it exercises |
 |---|---|---|
 | SS1 | Where are my ships stored? | A list from an older file; a swap since; a remote ship |
+| SS2 | What would it cost to rebuy each of my stored ships? | Each stored ship's rebuy cost from its last loadout line; a ship with none, said once |
 
 ## `stored_modules`
 

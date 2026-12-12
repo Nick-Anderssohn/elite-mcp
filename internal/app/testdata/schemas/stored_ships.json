@@ -1,6 +1,6 @@
 {
   "name": "stored_ships",
-  "description": "Lists the ships the player has in storage in Elite Dangerous, and where each is: its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, and what a transfer of it costs and how long it takes. It also gives, in flying, the ship the player flies, which is never in the list; flying says which ship it is and gives no value for it. A ship's rebuy cost is not shown; ship_loadout gives that of the ship the player flies. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ships' names and idents, and these leave the PC with the answer. A ship the player has not named has no name in the answer. The game writes its list of stored ships only when the player opens a shipyard, so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a ship stored since the list, or in transit, has neither. For this answer the server reads every journal file inside its look-back, the last 180 days, so a station is named whenever one of those files names it, and the answer does not depend on what was asked before; a station none of them names is shown by its system alone, with a warning. ships is one page of the stored ships, limit at a time; total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
+  "description": "Lists the ships the player has in storage in Elite Dangerous, and where each is: its type, name and ident, the system and station it is stored at, or that it is in transit and when it arrives, its value, and what a transfer of it costs and how long it takes. It also gives, in flying, the ship the player flies, which is never in the list; flying says which ship it is and gives no value for it. rebuy_cost_cr is a stored ship's rebuy cost as the game wrote it with that ship's last loadout, and rebuy_as_of says when; a ship with no loadout in the journal files read has neither, and not_known says so once. The rebuy cost of the ship the player flies is in ship_loadout. A ship's id is what ship_loadout and engineering_plan take in ship_id to answer for that ship. It reads the game's own journal files on this PC and changes nothing; it calls no outside service. The answer holds the ships' names and idents, and these leave the PC with the answer. A ship the player has not named has no name in the answer. The game writes its list of stored ships only when the player opens a shipyard, so the list is as old as the player's last visit to a shipyard, with every later swap, purchase, sale and transfer applied: list_as_of says when the game wrote it, and changes_since_list how many later lines are applied. A transfer cost and time are what the game quoted for a transfer to the station in transfers_quoted_to, where it wrote the list, not to where the player is now; a ship stored since the list, or in transit, has neither. For this answer the server reads every journal file inside its look-back, the last 180 days, so a station is named whenever one of those files names it, and the answer does not depend on what was asked before; a station none of them names is shown by its system alone, with a warning. ships is one page of the stored ships, limit at a time; total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -141,6 +141,10 @@
         "description": "This page, from 0.",
         "type": "integer"
       },
+      "rebuy_cost_note": {
+        "description": "Present only when a ship listed has a rebuy_cost_cr of 0: what is known of a 0 the game writes, and what makes it write the ship's next loadout.",
+        "type": "string"
+      },
       "ships": {
         "description": "One page of the stored ships: those at a station first, by system, station and type; then those in transit. Empty when there are none, or when they are not known.",
         "items": {
@@ -151,7 +155,7 @@
               "type": "string"
             },
             "id": {
-              "description": "The game's id of the ship among the player's ships.",
+              "description": "The game's id of the ship among the player's ships. ship_loadout and engineering_plan take it in ship_id.",
               "minimum": 0,
               "type": "integer"
             },
@@ -171,6 +175,17 @@
               "type": [
                 "null",
                 "string"
+              ]
+            },
+            "rebuy_as_of": {
+              "description": "When the game wrote that loadout, in UTC, RFC 3339. It writes a ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it. Absent with rebuy_cost_cr.",
+              "type": "string"
+            },
+            "rebuy_cost_cr": {
+              "description": "The ship's rebuy cost in credits, as the game wrote it with the last loadout of the ship that the journal files read hold. Absent when they hold no loadout of the ship, or one that gives no rebuy cost; not_known then says so once for the page. A 0 is the game's own figure, passed on as written; rebuy_cost_note then says what is known of it.",
+              "type": [
+                "null",
+                "integer"
               ]
             },
             "station": {

@@ -312,6 +312,9 @@ func (p part) missing(k commander.Known) notKnown {
 	case commander.PowerPlantNotListed:
 		n.Why = "The game's power file, ModulesInfo.json, does not list this ship's power plant, " +
 			"so it was last written in another vessel, such as the SRV, or there is no loadout to check it against."
+	case commander.NotTheShipFlown:
+		n.Why = "This ship is in storage, and the game keeps one power file, ModulesInfo.json, which it writes for the ship the player is aboard, " +
+			"so the server gives no draw for a ship in storage."
 	default:
 		n.Why = "It was not found in the journal files."
 	}

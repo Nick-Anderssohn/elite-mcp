@@ -219,6 +219,15 @@ var (
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)
+	// loadoutOfShipNeeds and engineeringInputsOfShipNeeds, the needs of the
+	// two questions that name a ship by its id, are those of the question each
+	// extends joined with those of the stored ships, which hold the whole
+	// look-back: whether an id is the player's is decided by the stored ships
+	// held, and a stored ship's loadout line, its name and its ident can lie
+	// anywhere inside the look-back, so the answer is of every journal file
+	// inside it, whatever was asked before.
+	loadoutOfShipNeeds           = joinNeeds(loadoutNeeds, storedShipsNeeds)
+	engineeringInputsOfShipNeeds = joinNeeds(engineeringInputsNeeds, storedShipsNeeds)
 )
 
 // joinNeeds returns every need of the lists, each once by its name, in the

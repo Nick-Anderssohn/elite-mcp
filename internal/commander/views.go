@@ -57,6 +57,11 @@ const (
 	// one flown now, in that ship or in its SRV or fighter: its figures are
 	// not this ship's, and it is not used.
 	PowerFileOfAnotherShip
+	// NotTheShipFlown is a power draw of a ship in storage, named by its id:
+	// the game keeps one ModulesInfo.json, written for the ship the player is
+	// aboard, so the draw is the ship flown's alone, and none is given for
+	// another ship.
+	NotTheShipFlown
 )
 
 // String returns the value's name, for logs and test failures.
@@ -80,6 +85,8 @@ func (k Known) String() string {
 		return "power plant not listed"
 	case PowerFileOfAnotherShip:
 		return "power file of another ship"
+	case NotTheShipFlown:
+		return "not the ship flown"
 	}
 	return "unknown Known"
 }
@@ -458,10 +465,17 @@ type StatusView struct {
 	LegalState LegalState
 }
 
-// LoadoutView answers what is fitted to the ship the player flies, what its
-// modules draw and what its power plant gives.
+// LoadoutView answers what is fitted to a ship, what its modules draw and
+// what its power plant gives: the ship the player flies, or the ship a
+// question names by its id. Whose says which of the four cases of whoseShip
+// the view is of; a view of Tracker.Loadout is of TheShipFlown. A view of a
+// ship in storage has the stored ship, its loadout and its capacity, and a
+// draw of NotTheShipFlown, with no figure and no module's PowerMW. A view of
+// NotThePlayersShip or ShipCannotBeTold holds no ship, no loadout and no
+// power: its parts are the zero value, and only its Meta is set.
 type LoadoutView struct {
 	Meta
+	Whose   WhoseShip
 	Ship    ShipIdentity
 	Loadout Loadout
 	Power   Power
@@ -503,8 +517,14 @@ type EngineersView struct {
 // an answer adds the warnings of what it shows, through MaterialWarnings and
 // EngineerWarnings. It carries a WarnRankRewardNotCounted as MaterialsView
 // does.
+//
+// Whose says whose ship the ship and the loadout are, as in LoadoutView: a
+// view of Tracker.EngineeringInputs is of TheShipFlown. The materials and the
+// engineers are the player's whatever the ship. A view of NotThePlayersShip or
+// ShipCannotBeTold holds no ship and no loadout.
 type EngineeringInputsView struct {
 	Meta
+	Whose     WhoseShip
 	Ship      ShipIdentity
 	Loadout   Loadout
 	Materials Materials

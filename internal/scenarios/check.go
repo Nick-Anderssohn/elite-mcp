@@ -696,6 +696,23 @@ func utcTime(v any) (time.Time, bool) {
 	return t, true
 }
 
+// listedInNotKnown returns a Check that requires the result's not_known to
+// be a list of parts that names each of parts.
+func listedInNotKnown(parts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		listed, ok := notKnownParts(result)
+		if !ok {
+			return fmt.Errorf("the result's not_known is %v, want a list of parts", result["not_known"])
+		}
+		for _, p := range parts {
+			if !listed[p] {
+				return fmt.Errorf("the result's not_known does not list %s", p)
+			}
+		}
+		return nil
+	}
+}
+
 // notListed returns a Check that requires the result's not_known to be a
 // list of parts that names none of parts: a part absent from the game's line
 // is not one that is not known.

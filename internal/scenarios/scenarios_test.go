@@ -734,12 +734,92 @@ func TestChecks(t *testing.T) {
 	po2 := row(politics(unoccupied, []any{systemFaction("Alpha Centauri Inc", 0.6, true)}), map[string]any{"system": "Alpha Centauri"})
 	po3 := map[string]any{"system": "Sol", "factions": []any{}, "conflicts": []any{}, "not_known": []any{}, "warnings": []any{}}
 
+	// The answers from the stored journal folder hangar: the Asp Explorer in
+	// storage, as SL7 asks ship_loadout of it and EP4 engineering_plan; and
+	// stored_ships, as SS2 asks it.
+	storedAsp := map[string]any{"type": "Asp Explorer", "type_code": "asp", "name": "Example Stowaway", "ident": "EX-21", "id": 21.0}
+	flownPython := map[string]any{"type": "Python", "type_code": "python", "name": "Example Flagship", "ident": "EX-22", "id": 22.0}
+	hangarDrive := map[string]any{
+		"slot": "FrameShiftDrive", "code": "int_hyperdrive_size5_class5", "blueprint": "FSD_LongRange", "blueprint_name": "Increased FSD Range",
+		"grade": 4.0, "grade_progress_percent": 25.0,
+	}
+	sl7 := map[string]any{
+		"ship": storedAsp, "ship_in_storage": true, "modules": []any{plain("PowerPlant"), hangarDrive},
+		"loadout_as_of": "2026-12-08T18:00:16Z", "modules_changed_at": "2026-12-08T18:10:00Z",
+		"power": map[string]any{"capacity_mw": 15.3, "capacity_source": "table"}, "rebuy_cost_cr": 1765000.0,
+		"not_known": listed("power.draw_mw"),
+	}
+	storedEntry := map[string]any{
+		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"starts_at": map[string]any{"grade": 4.0, "progress_percent": 25.0, "from": "loadout"},
+		"grades": []any{
+			map[string]any{"grade": 4.0, "rolls": 3.0},
+			map[string]any{"grade": 5.0, "rolls": 5.0},
+		},
+	}
+	ep4 := row(plan([]any{storedEntry}, need("arsenic", 5, 4, 1)), map[string]any{
+		"rolls_total": 8.0, "ship": storedAsp, "ship_in_storage": true, "loadout_as_of": "2026-12-08T18:00:16Z",
+	})
+	hangarAsp := row(storedAsp, map[string]any{
+		"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
+		"rebuy_cost_cr": 1765000.0, "rebuy_as_of": "2026-12-08T18:00:16Z",
+	})
+	hangarType6 := map[string]any{
+		"type": "Type-6 Transporter", "type_code": "type6", "id": 23.0, "system": "Alpha Centauri", "station": "Hutton Orbital",
+		"in_transit": false, "transfer_cost_cr": 23456.0, "transfer_time_s": 900.0, "value_cr": 1000000.0,
+	}
+	hangar := func(rows ...map[string]any) map[string]any {
+		return map[string]any{
+			"ships": result(rows...)["stations"], "flying": flownPython, "total": float64(len(rows)), "page": 0.0,
+			"not_known": listed("ships[].rebuy_cost_cr"),
+		}
+	}
+	ss2 := hangar(hangarType6, hangarAsp)
+
 	cases := []struct {
 		id     string
 		name   string
 		result map[string]any
 		ok     bool
 	}{
+		{"SL7", "right", sl7, true},
+		{"SL7", "the_ship_flown", row(sl7, map[string]any{"ship": flownPython}), false},
+		{"SL7", "not_said_to_be_in_storage", row(sl7, map[string]any{"ship_in_storage": nil}), false},
+		{"SL7", "storage_said_false", row(sl7, map[string]any{"ship_in_storage": false}), false},
+		{"SL7", "roll_not_applied", row(sl7, map[string]any{"modules": []any{row(hangarDrive, map[string]any{"grade": 3.0, "grade_progress_percent": 100.0})}}), false},
+		{"SL7", "other_blueprint", row(sl7, map[string]any{"modules": []any{row(hangarDrive, map[string]any{"blueprint": "FSD_FastBoot"})}}), false},
+		{"SL7", "a_module_figure", row(sl7, map[string]any{"modules": []any{row(hangarDrive, map[string]any{"power_mw": 0.5})}}), false},
+		{"SL7", "no_change_said", row(sl7, map[string]any{"modules_changed_at": nil}), false},
+		{"SL7", "no_loadout_time", row(sl7, map[string]any{"loadout_as_of": nil}), false},
+		{"SL7", "a_draw", row(sl7, map[string]any{"power": map[string]any{"capacity_mw": 15.3, "capacity_source": "table", "draw_mw": 9.75}}), false},
+		{"SL7", "a_stale_flag", row(sl7, map[string]any{"power": map[string]any{"capacity_mw": 15.3, "capacity_source": "table", "draw_is_stale": false}}), false},
+		{"SL7", "the_flown_ships_capacity", row(sl7, map[string]any{"power": map[string]any{"capacity_mw": 22.5, "capacity_source": "table"}}), false},
+		{"SL7", "draw_not_listed", row(sl7, map[string]any{"not_known": []any{}}), false},
+		{"SL7", "the_flown_ships_rebuy", row(sl7, map[string]any{"rebuy_cost_cr": 2860000.0}), false},
+
+		{"EP4", "right", ep4, true},
+		{"EP4", "from_nothing", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{
+			"starts_at": map[string]any{"grade": 1.0, "from": "nothing"}, "grades": grades(1, 2, 3, 4, 5)})}}), false},
+		{"EP4", "grade_4_in_full", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{
+			"grades": []any{map[string]any{"grade": 4.0, "rolls": 4.0}, map[string]any{"grade": 5.0, "rolls": 5.0}}})}}), false},
+		{"EP4", "other_total", row(ep4, map[string]any{"rolls_total": 9.0}), false},
+		{"EP4", "the_ship_flown", row(ep4, map[string]any{"ship": flownPython}), false},
+		{"EP4", "no_ship", row(ep4, map[string]any{"ship": nil}), false},
+		{"EP4", "not_said_to_be_in_storage", row(ep4, map[string]any{"ship_in_storage": nil}), false},
+		{"EP4", "no_loadout_time", row(ep4, map[string]any{"loadout_as_of": nil}), false},
+		{"EP4", "other_engineer", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
+
+		{"SS2", "right", ss2, true},
+		{"SS2", "in_another_order", hangar(hangarAsp, hangarType6), true},
+		{"SS2", "flying_with_a_rebuy", row(ss2, map[string]any{"flying": row(flownPython, map[string]any{"rebuy_cost_cr": 2860000.0})}), false},
+		{"SS2", "the_flown_ship_listed", hangar(hangarType6, hangarAsp, row(flownPython, map[string]any{"system": "Sol"})), false},
+		{"SS2", "one_row", hangar(hangarAsp), false},
+		{"SS2", "stored_ship_without_rebuy", hangar(hangarType6, row(hangarAsp, map[string]any{"rebuy_cost_cr": nil, "rebuy_as_of": nil})), false},
+		{"SS2", "stored_ship_without_its_time", hangar(hangarType6, row(hangarAsp, map[string]any{"rebuy_as_of": nil})), false},
+		{"SS2", "other_rebuy", hangar(hangarType6, row(hangarAsp, map[string]any{"rebuy_cost_cr": 2860000.0})), false},
+		{"SS2", "remote_ship_with_a_rebuy", hangar(row(hangarType6, map[string]any{"rebuy_cost_cr": 0.0, "rebuy_as_of": "2026-12-08T18:00:16Z"}), hangarAsp), false},
+		{"SS2", "not_listed", row(ss2, map[string]any{"not_known": []any{}}), false},
+		{"SS2", "with_a_note", row(ss2, map[string]any{"rebuy_cost_note": "A note."}), false},
 		{"PP1", "right", pp1, true},
 		{"PP1", "another_week", row(pp1, map[string]any{"cycle_started": "2026-12-17T07:00:00Z", "cycle_ends": "2026-12-24T07:00:00Z"}), true},
 		{"PP1", "counted_from_the_oldest_journal", row(pp1, map[string]any{"cycle_merits_counted_from_reason": "oldest_journal"}), true},

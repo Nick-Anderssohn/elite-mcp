@@ -60,7 +60,7 @@ func TestTextsOfTheBlindTest(t *testing.T) {
 	// sentence points at.
 	t.Run("stored_ships_flying", func(t *testing.T) {
 		says(t, listedTool(t, cs, storedShips).Description, "flying says which ship it is and gives no value for it",
-			"a ship's rebuy cost is not shown; ship_loadout gives that of the ship the player flies.")
+			"the rebuy cost of the ship the player flies is in ship_loadout")
 	})
 
 	// TestCommanderStatusShowsNoBounty holds the server to it. The sentence
@@ -206,8 +206,9 @@ func namedFor(paths []string, words ...string) []string {
 }
 
 // TestFlyingHoldsNoValue checks that flying of stored_ships names the ship
-// the player flies and gives no value for it, and that no property of the
-// answer is named for a ship's rebuy cost.
+// the player flies and gives no value for it and no rebuy cost, and that a
+// row of ships has its rebuy cost, rebuy_cost_cr, and its time,
+// rebuy_as_of.
 func TestFlyingHoldsNoValue(t *testing.T) {
 	fake := &fakeTracker{ships: storedShipsView(listedShip(7, "python", "Made Up One", storedAt(station("Sol", "Abraham Lincoln", solMarket))))}
 	cs, _ := connect(t, fake)
@@ -225,8 +226,10 @@ func TestFlyingHoldsNoValue(t *testing.T) {
 	if named := namedFor(flying, "value", "rebuy", "cost", "price", "credit", "_cr"); len(named) != 0 {
 		t.Errorf("flying has properties named for a value: %v", named)
 	}
-	if named := namedFor(props, "rebuy"); len(named) != 0 {
-		t.Errorf("the answer has properties named for a rebuy: %v", named)
+	for _, want := range []string{"ships.[].rebuy_cost_cr", "ships.[].rebuy_as_of"} {
+		if !slices.Contains(props, want) {
+			t.Errorf("the answer has no property %s: %v", want, props)
+		}
 	}
 
 	_, got := answerTo(t, fake, storedShips, map[string]any{})

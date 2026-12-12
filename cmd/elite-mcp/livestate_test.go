@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,14 +30,19 @@ const folderNotFound = "journal folder not found"
 
 // TestLiveState asks every scenario that has a LiveCheck of the built
 // program, started with its default settings so that it reads the real
-// journal folder, on the newest protocol path, from one process.
+// journal folder, on the newest protocol path, from one process. A scenario
+// that takes its ship from the folder is asked in two calls: first
+// scenarios.ShipListTool with no argument, then its own call with the
+// arguments LiveArgs gives from that answer, so that it never asks about
+// the hand-built folder's ship.
 //
 // The journals are private. The test never prints an answer, any part of
-// one, an error text or the program's stderr: for each scenario it logs the
-// id, the tool, how long the call took and pass or fail, and on a failure
-// the name of each failed check and field. When a call comes back as an
-// error result that names the journal folder flag, which only a folder
-// problem's text does, it stops and fails with the words of folderNotFound.
+// one, the id the first call gives, an error text or the program's stderr:
+// for each scenario it logs the id, the tool, how long its calls took and
+// pass or fail, and on a failure the name of each failed check and field, or
+// a word of its own. When a call comes back as an error result that names
+// the journal folder flag, which only a folder problem's text does, it stops
+// and fails with the words of folderNotFound.
 func TestLiveState(t *testing.T) {
 	if !*readJournal || *exe == "" {
 		t.Skip("reads the real journal folder through a built program; run with -args -journal -exe=bin/elite-mcp.exe")
@@ -80,7 +87,9 @@ func liveStateScenarios() []scenarios.Scenario {
 // none that has a recorded set, as S6 and D3 do, and none whose tool is a
 // search's, the tool of a scenario that has one. Each scenario it asks has a
 // journal folder; and scenarios with both a recorded set and a journal
-// folder exist, so the check looks at something.
+// folder exist, so the check looks at something. The first call of a
+// scenario that takes its ship from the folder is to a state tool, never a
+// search's.
 func TestLiveStateNeverRunsASearch(t *testing.T) {
 	searchTools := map[string]bool{}
 	both := 0
@@ -96,11 +105,18 @@ func TestLiveStateNeverRunsASearch(t *testing.T) {
 	if both == 0 {
 		t.Error("no scenario has both a recorded set and a journal folder, so this check looks at nothing")
 	}
+	if searchTools[scenarios.ShipListTool] {
+		t.Errorf("the first call of a scenario that takes its ship from the folder is to %s, a search tool", scenarios.ShipListTool)
+	}
 	scs := liveStateScenarios()
 	if len(scs) == 0 {
 		t.Fatal("no scenario has a LiveCheck")
 	}
+	firstCalls := 0
 	for _, sc := range scs {
+		if sc.ShipFromFolder {
+			firstCalls++
+		}
 		if sc.HasSet() {
 			t.Errorf("%s has a recorded set and is asked by the state live test, which would send the real player's system to Spansh", sc.ID)
 		}
@@ -111,15 +127,39 @@ func TestLiveStateNeverRunsASearch(t *testing.T) {
 			t.Errorf("%s has no journal folder and is asked by the state live test", sc.ID)
 		}
 	}
+	// The first call is to a tool some state scenario asks: a state tool.
+	if firstCalls == 0 {
+		t.Error("no scenario takes its ship from the folder, so the first call is not looked at")
+	}
+	if !slices.ContainsFunc(scs, func(sc scenarios.Scenario) bool { return sc.Tool == scenarios.ShipListTool }) {
+		t.Errorf("no scenario the state live test asks calls %s, the tool of the first call", scenarios.ShipListTool)
+	}
 }
 
-// askLiveState makes sc's call and reports it as judgeLive words it. It
-// sets stop when the journal folder could not be used, after which no other
-// scenario is asked.
+// askLiveState makes sc's call and reports it as judgeLive words it. For a
+// scenario that takes its ship from the folder, it first calls
+// scenarios.ShipListTool, and makes sc's call with the arguments liveArgs
+// gives from that answer; a first call that fails is reported in its place.
+// It sets stop when the journal folder could not be used, after which no
+// other scenario is asked.
 func askLiveState(t *testing.T, cs *mcp.ClientSession, sc scenarios.Scenario, stop *bool) {
 	start := time.Now()
-	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: sc.Args})
-	v := judgeLive(sc, res, err, time.Since(start))
+	args := sc.Args
+	if sc.ShipFromFolder {
+		res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: scenarios.ShipListTool, Arguments: map[string]any{}})
+		var failed *liveVerdict
+		if args, failed = liveArgs(sc, res, err, time.Since(start)); failed != nil {
+			reportLive(t, *failed, stop)
+			return
+		}
+	}
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: args})
+	reportLive(t, judgeLive(sc, res, err, time.Since(start)), stop)
+}
+
+// reportLive logs v's line and fails the test as v says. It sets stop when
+// the journal folder could not be used.
+func reportLive(t *testing.T, v liveVerdict, stop *bool) {
 	t.Log(v.line)
 	if v.folderUnusable {
 		*stop = true
@@ -128,6 +168,49 @@ func askLiveState(t *testing.T, cs *mcp.ClientSession, sc scenarios.Scenario, st
 	for _, f := range v.failures {
 		t.Error(f)
 	}
+}
+
+// liveArgs judges the result of the first call of sc, a scenario that takes
+// its ship from the folder, or the error of that call, and returns the
+// arguments of sc's own call, as sc.LiveArgs gives them from the answer,
+// decoded with its numbers whole so that an id is passed on without loss.
+// When the first call fails, it returns instead what TestLiveState prints of
+// sc, worded as judgeLive words a failed call: a folder problem with the
+// words of folderNotFound, anything else with a word of this test's own.
+// Nothing of the answer, of the id or of an error's text reaches the words.
+func liveArgs(sc scenarios.Scenario, res *mcp.CallToolResult, callErr error, took time.Duration) (map[string]any, *liveVerdict) {
+	fail := func(reason, failure string) (map[string]any, *liveVerdict) {
+		return nil, &liveVerdict{line: liveHead(sc, took) + " fail: " + reason, failures: []string{failure}}
+	}
+	if callErr != nil {
+		return fail("first_call_protocol_error", "the first call, to "+scenarios.ShipListTool+", failed with a protocol error")
+	}
+	text, isText := oneText(res)
+	if res.IsError {
+		if isText && strings.Contains(text, journalDirFlag) {
+			_, v := fail("journal_folder", folderNotFound)
+			v.folderUnusable = true
+			return nil, v
+		}
+		return fail("first_call_error_result", "the first call, to "+scenarios.ShipListTool+", returned an error result")
+	}
+	var answer map[string]any
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	if !isText || dec.Decode(&answer) != nil || answer == nil {
+		return fail("first_call_not_a_json_object", "the first call's answer is not one text block holding a JSON object")
+	}
+	args, err := sc.LiveArgs(answer)
+	if err != nil {
+		return fail("first_call_gives_no_usable_ship_id", "the first call's answer names a ship by an id that is not a whole number of 0 or more")
+	}
+	return args, nil
+}
+
+// liveHead is how TestLiveState's line about sc begins: the scenario's id
+// and tool, and how long its calls took.
+func liveHead(sc scenarios.Scenario, took time.Duration) string {
+	return fmt.Sprintf("live state: %s %s %v", sc.ID, sc.Tool, took.Round(time.Millisecond))
 }
 
 // liveVerdict is everything TestLiveState prints of one call, and whether
@@ -144,7 +227,7 @@ type liveVerdict struct {
 // the scenarios chose reach the words: the scenario's id and tool, the time
 // the call took, and the check and field of each finding.
 func judgeLive(sc scenarios.Scenario, res *mcp.CallToolResult, callErr error, took time.Duration) liveVerdict {
-	head := fmt.Sprintf("live state: %s %s %v", sc.ID, sc.Tool, took.Round(time.Millisecond))
+	head := liveHead(sc, took)
 	fail := func(reason string, failures ...string) liveVerdict {
 		return liveVerdict{line: head + " fail: " + reason, failures: failures}
 	}
@@ -199,6 +282,10 @@ const printedMarker = "MARKER"
 //     each check in turn; no marker is in anything printed.
 //   - error_results: an error result, a protocol error and an answer that
 //     is not JSON, each carrying a marker, print no marker; an error result
+//     that names the flag prints folderNotFound and nothing of its text.
+//   - first_call: for each scenario that takes its ship from the folder, the
+//     first call's answer gives the id the call is made with, whole, and a
+//     first call that fails, carrying a marker or the id, prints neither; one
 //     that names the flag prints folderNotFound and nothing of its text.
 //   - child_that_fails: a child started as TestLiveState starts its child,
 //     which writes a marker to its stderr and fails, prints no marker.
@@ -264,6 +351,88 @@ func TestLiveStatePrintsNoValue(t *testing.T) {
 				}
 				if tc.unusable && (len(v.failures) != 1 || v.failures[0] != folderNotFound) {
 					t.Errorf("failures = %q, want only %q", v.failures, folderNotFound)
+				}
+			})
+		}
+	})
+
+	t.Run("first_call", func(t *testing.T) {
+		var firsts []scenarios.Scenario
+		for _, sc := range scs {
+			if sc.ShipFromFolder {
+				firsts = append(firsts, sc)
+			}
+		}
+		if len(firsts) == 0 {
+			t.Fatal("no scenario takes its ship from the folder, so this test shows nothing")
+		}
+		// shipID is the id the marked answer of the first call gives: it is
+		// passed on, and printed nowhere.
+		const shipID = 987654321
+		text := func(s string, isError bool) *mcp.CallToolResult {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}, IsError: isError}
+		}
+		for _, sc := range firsts {
+			t.Run(sc.ID, func(t *testing.T) {
+				// A first call that answers: its id is passed on, whole, and
+				// the scenario's line holds nothing of it.
+				answer := markedAnswer()
+				answer["ships"] = []any{map[string]any{"type": printedMarker + "-ships.type", "id": shipID}}
+				args, failed := liveArgs(sc, answerOf(t, answer), nil, time.Second)
+				if failed != nil {
+					t.Fatalf("the first call's marked answer fails: %q %q", failed.line, failed.failures)
+				}
+				if args["ship_id"] != uint64(shipID) {
+					t.Errorf("ship_id = %#v, want the uint64 %d the first call gave", args["ship_id"], shipID)
+				}
+				if v := judgeLive(sc, answerOf(t, markedAnswer()), nil, time.Second); v.line != "live state: "+sc.ID+" "+sc.Tool+" 1s pass" || len(v.failures) != 0 {
+					t.Errorf("the marked answer of the call does not pass alone: %q %q", v.line, v.failures)
+				}
+				// An id beyond what a float64 holds is passed on whole.
+				answer["ships"] = []any{map[string]any{"type": printedMarker, "id": uint64(18446744073709551615)}}
+				if args, failed := liveArgs(sc, answerOf(t, answer), nil, time.Second); failed != nil || args["ship_id"] != uint64(18446744073709551615) {
+					t.Errorf("the largest id is passed on as %#v, failure %v", args["ship_id"], failed)
+				}
+
+				// A first call that fails prints no value, nor the id.
+				brokenID := markedAnswer()
+				brokenID["ships"] = []any{map[string]any{"type": printedMarker, "id": printedMarker + "-id"}}
+				negative := markedAnswer()
+				negative["ships"] = []any{map[string]any{"type": printedMarker, "id": -shipID}}
+				cases := []struct {
+					name     string
+					res      *mcp.CallToolResult
+					err      error
+					unusable bool
+				}{
+					{name: "folder_problem", res: text(printedMarker+" folder; start with "+journalDirFlag+" "+printedMarker, true), unusable: true},
+					{name: "other_error_result", res: text(printedMarker+" went wrong", true)},
+					{name: "protocol_error", err: fmt.Errorf("%s in the output schema", printedMarker)},
+					{name: "not_json", res: text(printedMarker, false)},
+					{name: "two_blocks", res: &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: printedMarker}, &mcp.TextContent{Text: printedMarker}}}},
+					{name: "id_as_text", res: answerOf(t, brokenID)},
+					{name: "id_below_zero", res: answerOf(t, negative)},
+				}
+				for _, tc := range cases {
+					t.Run(tc.name, func(t *testing.T) {
+						args, v := liveArgs(sc, tc.res, tc.err, time.Second)
+						if v == nil {
+							t.Fatalf("the first call passes, giving %v", args)
+						}
+						printed := v.line + "\n" + strings.Join(v.failures, "\n")
+						if strings.Contains(printed, printedMarker) || strings.Contains(printed, strconv.Itoa(shipID)) {
+							t.Errorf("a value of the first call is printed: %s", printed)
+						}
+						if !strings.HasPrefix(v.line, "live state: "+sc.ID+" "+sc.Tool+" 1s fail: ") || len(v.failures) == 0 {
+							t.Errorf("the line %q and failures %q are not of a failed scenario", v.line, v.failures)
+						}
+						if v.folderUnusable != tc.unusable {
+							t.Errorf("folder unusable = %v, want %v", v.folderUnusable, tc.unusable)
+						}
+						if tc.unusable && (len(v.failures) != 1 || v.failures[0] != folderNotFound) {
+							t.Errorf("failures = %q, want only %q", v.failures, folderNotFound)
+						}
+					})
 				}
 			})
 		}

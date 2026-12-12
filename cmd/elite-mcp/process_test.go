@@ -115,7 +115,9 @@ func TestProcess(t *testing.T) {
 		// they share moved in time, of one child process: SL1 to SL6 each
 		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
 		// and EP2, TR1, MI1, UV1, SS1 and SM1. EP3 is asked against the
-		// folder of EN1 to EN3, so it is asked of a child of its own.
+		// folder of EN1 to EN3, so it is asked of a child of its own; SL7,
+		// EP4 and SS2 are asked against the folder hangar, in
+		// another_ship_answers.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -163,6 +165,13 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("stored_modules_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "stored_modules", "SM1")
+		})
+		// The scenarios of a ship named by its id, and of a stored ship's
+		// rebuy cost, share the folder hangar: each is asked of one child
+		// process started on it, moved in time, in a subtest named for its
+		// id. A ship's id does not move with the folder's times.
+		t.Run("another_ship_answers", func(t *testing.T) {
+			askEachOfOneFolder(t, p, "SL7", "EP4", "SS2")
 		})
 
 		// A folder that does not exist keeps nothing from starting: the
@@ -583,6 +592,31 @@ func askEachOnItsFolder(t *testing.T, p mcptest.Path, tool string, ids ...string
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
 			}
 		})
+	}
+}
+
+// askEachOfOneFolder starts the program on the journal folder that every
+// scenario of ids shares, moved in time, and asks it each of them on path p,
+// in a subtest named for its id. Each answer must pass its scenario's check.
+func askEachOfOneFolder(t *testing.T, p mcptest.Path, ids ...string) {
+	t.Helper()
+	first := scenarioByID(t, ids[0])
+	for _, id := range ids {
+		if sc := scenarioByID(t, id); sc.Journals == "" || sc.Journals != first.Journals {
+			t.Fatalf("%s is not asked against the folder of %s", id, first.ID)
+		}
+	}
+	proc := mcptest.Start(t, serverProgram(t, journalDirArg(movedJournals(t, first))))
+	cs := proc.Connect(p)
+	for _, id := range ids {
+		t.Run(id, func(t *testing.T) {
+			sc := scenarioByID(t, id)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+		})
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
 	}
 }
 

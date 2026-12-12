@@ -42,6 +42,17 @@ func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
 			`"Modules":[{"Health":1,"Item":"int_powerplant_size2_class1","On":true,"Priority":1,"Slot":"PowerPlant"}], ` + unread},
 		"module": {Module{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 2}.Object(),
 			`{ "Slot":"MediumHardpoint2", "Item":"hpt_multicannon_gimbal_medium", "On":true, "Priority":2, "Health":1, "Value":1000 }`},
+		"docked": {Docked{}.Line(), head + `"Docked", "StationName":"Abraham Lincoln", "StationType":"Orbis", "Taxi":false, ` +
+			`"Multicrew":false, "StarSystem":"Sol", "SystemAddress":10000000001, "MarketID":3000000001, "StationServices":["dock","refuel"], ` +
+			`"DistFromStarLS":500.25, ` + unread},
+		"undocked": {Undocked{}.Line(), head + `"Undocked", "StationName":"Abraham Lincoln", "StationType":"Orbis", ` +
+			`"MarketID":3000000001, "Taxi":false, "Multicrew":false, ` + unread},
+		"listed_mission": {Missions{Active: []ListedMission{{MissionID: 5, Expires: 60}}}.Line(), head + `"Missions", ` +
+			`"Active":[ { "MissionID":5, "Name":"Mission_Delivery", "PassengerMission":false, "Expires":60 } ], "Failed":[], "Complete":[], ` + unread},
+		"conflict_side": {ConflictSide{Name: "A", Stake: "Made Up Port", WonDays: 1}.object(),
+			`{ "Name":"A", "Stake":"Made Up Port", "WonDays":1 }`},
+		"modified_value_as_text": {Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;"}.object(),
+			`{ "Label":"WeaponMode", "ValueStr":"$MADE_UP_Mode;", "ValueStr_Localised":"Made Up" }`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.got != c.want {
@@ -89,6 +100,54 @@ func TestLoadoutBuildersWriteWhatTheyAreGiven(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDisplayTextBuildersWriteWhatTheyAreGiven checks that each of the four
+// display texts a builder can write, the twin of a station's name, of a
+// listed mission's name, of a stake and of a modified value given as text,
+// is written as given, a value of a type the game never writes among them,
+// directly after the key it is the twin of.
+func TestDisplayTextBuildersWriteWhatTheyAreGiven(t *testing.T) {
+	for name, value := range map[string]any{
+		"text": "Made Up Text", "empty": "", "spaces": "  ", "number": 7, "object": map[string]any{"a": 1.0}, "boolean": true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for line, c := range map[string]struct {
+				object       string
+				key, twinKey string
+			}{
+				"docked":         {Docked{StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"undocked":       {Undocked{StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"location":       {Location{Docked: true, StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"listed_mission": {onlyItem(listedMissions([]ListedMission{{NameLocalised: value}})), "Name", "Name_Localised"},
+				"conflict_side":  {ConflictSide{Name: "A", Stake: "B", StakeLocalised: value}.object(), "Stake", "Stake_Localised"},
+				"modified_value": {Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;", ValueStrLocalised: value}.object(),
+					"ValueStr", "ValueStr_Localised"},
+			} {
+				var got map[string]any
+				if err := json.Unmarshal([]byte(c.object), &got); err != nil {
+					t.Fatalf("%s: %v: %s", line, err, c.object)
+				}
+				if g, _ := json.Marshal(got[c.twinKey]); string(g) != mustJSON(t, value) {
+					t.Errorf("%s: %s = %s, want %s", line, c.twinKey, g, mustJSON(t, value))
+				}
+				if i, j := strings.Index(c.object, `"`+c.key+`":`), strings.Index(c.object, `"`+c.twinKey+`":`); i < 0 || j < i ||
+					!strings.HasPrefix(c.object[i:], `"`+c.key+`":`+encode(got[c.key])+`, "`+c.twinKey+`":`) {
+					t.Errorf("%s: %s is not directly after %s: %s", line, c.twinKey, c.key, c.object)
+				}
+			}
+		})
+	}
+	// Omit leaves out a modified value's display text, which is written
+	// otherwise even when given none.
+	if got := (Modifier{Label: "WeaponMode", ValueStr: "x", Omit: []string{"ValueStr_Localised"}}).object(); strings.Contains(got, "_Localised") {
+		t.Errorf("a modified value with its display text left out: %s", got)
+	}
+}
+
+// onlyItem returns the one object of a list a builder wrote.
+func onlyItem(l any) string {
+	return strings.TrimSuffix(strings.TrimPrefix(string(l.(verbatim)), "[ "), " ]")
 }
 
 // TestPowerplayBuildersWriteWhatTheyAreGiven checks that each field of the

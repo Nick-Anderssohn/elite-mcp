@@ -33,9 +33,12 @@ const (
 type ListedMission struct {
 	MissionID uint64 // 0 means DefaultMissionID
 	Name      string // "" means DefaultMissionName
-	Passenger bool
-	Expires   int64 // the seconds left; written as given
-	Omit      []string
+	// NameLocalised is the mission's title, written after Name as given; nil
+	// writes no key, as the line of before.
+	NameLocalised any
+	Passenger     bool
+	Expires       int64 // the seconds left; written as given
+	Omit          []string
 }
 
 // listedMissions writes a list of the Missions line: empty, as the game
@@ -46,12 +49,18 @@ func listedMissions(ms []ListedMission) any {
 	}
 	items := make([]string, len(ms))
 	for i, m := range ms {
-		items[i] = object(m.Omit,
-			KeyValue{"MissionID", or(m.MissionID, DefaultMissionID)},
-			KeyValue{"Name", or(m.Name, DefaultMissionName)},
+		fields := []KeyValue{
+			{"MissionID", or(m.MissionID, DefaultMissionID)},
+			{"Name", or(m.Name, DefaultMissionName)},
+		}
+		if m.NameLocalised != nil {
+			fields = append(fields, KeyValue{"Name_Localised", m.NameLocalised})
+		}
+		fields = append(fields,
 			KeyValue{"PassengerMission", m.Passenger},
 			KeyValue{"Expires", m.Expires},
 		)
+		items[i] = object(m.Omit, fields...)
 	}
 	return list(items)
 }
@@ -59,9 +68,9 @@ func listedMissions(ms []ListedMission) any {
 // everyMissions is the Missions line Every writes: one mission in each list.
 func everyMissions(omit []string) Missions {
 	return Missions{
-		Active:   []ListedMission{{MissionID: 1, Expires: 86400}},
-		Failed:   []ListedMission{{MissionID: 2}},
-		Complete: []ListedMission{{MissionID: 3}},
+		Active:   []ListedMission{{MissionID: 1, NameLocalised: "Made Up Title", Expires: 86400}},
+		Failed:   []ListedMission{{MissionID: 2, NameLocalised: "Made Up Failed Title"}},
+		Complete: []ListedMission{{MissionID: 3, NameLocalised: "Made Up Complete Title"}},
 		Omit:     omit,
 	}
 }

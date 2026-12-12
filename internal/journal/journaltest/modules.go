@@ -154,15 +154,18 @@ func (e Engineering) keys(apply string) []KeyValue {
 
 // Modifier is one modified value. With ValueStr set it is written as the
 // game writes a value given as text: its label and ValueStr, with the text's
-// display form, and no number. Otherwise its label, Value, OriginalValue and
-// LessIsGood, which the game writes as 1 or 0.
+// display form, ValueStr_Localised, and no number. Otherwise its label,
+// Value, OriginalValue and LessIsGood, which the game writes as 1 or 0.
 type Modifier struct {
 	Label         string
 	Value         float64
 	OriginalValue float64
 	LessIsGood    bool
 	ValueStr      string
-	Omit          []string
+	// ValueStrLocalised is the display text of ValueStr, written as given;
+	// nil writes "Made Up", as the line of before. Omit leaves it out.
+	ValueStrLocalised any
+	Omit              []string
 }
 
 // object returns the modifier as the game writes it.
@@ -171,7 +174,7 @@ func (m Modifier) object() string {
 		return object(m.Omit,
 			KeyValue{"Label", m.Label},
 			KeyValue{"ValueStr", m.ValueStr},
-			KeyValue{"ValueStr_Localised", "Made Up"},
+			KeyValue{"ValueStr_Localised", orAny(m.ValueStrLocalised, "Made Up")},
 		)
 	}
 	less := 0

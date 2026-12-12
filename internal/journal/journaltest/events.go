@@ -1,6 +1,7 @@
 package journaltest
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -88,14 +89,17 @@ type Location struct {
 	BodyType      string // "" means DefaultBodyType
 	Docked        bool
 	StationName   string // "" means DefaultStation
-	StationType   string // "" means DefaultStationType
-	MarketID      uint64 // 0 means DefaultMarketID
-	OnFoot        bool
-	InSRV         bool
-	Taxi          bool
-	Multicrew     bool
-	Politics      Politics // the zero value writes no key of the politics
-	Omit          []string
+	// StationNameLocalised is the station's display text, written after
+	// StationName as given; nil writes no key, as the line of before.
+	StationNameLocalised any
+	StationType          string // "" means DefaultStationType
+	MarketID             uint64 // 0 means DefaultMarketID
+	OnFoot               bool
+	InSRV                bool
+	Taxi                 bool
+	Multicrew            bool
+	Politics             Politics // the zero value writes no key of the politics
+	Omit                 []string
 }
 
 // Line returns the line.
@@ -105,7 +109,7 @@ func (l Location) Line() string {
 		{"Docked", l.Docked},
 	}
 	if l.Docked {
-		fields = append(fields, stationKeys(l.StationName, l.StationType, l.MarketID, DefaultStation, DefaultStationType)...)
+		fields = append(fields, withStationText(stationKeys(l.StationName, l.StationType, l.MarketID, DefaultStation, DefaultStationType), l.StationNameLocalised)...)
 	}
 	fields = append(fields,
 		KeyValue{"Taxi", l.Taxi},
@@ -212,21 +216,24 @@ func (j CarrierJump) Line() string {
 
 // Docked is the line the game writes when the player docks at a station.
 type Docked struct {
-	At            time.Time
-	StationName   string // "" means DefaultStation
-	StationType   string // "" means DefaultStationType
-	Taxi          bool
-	Multicrew     bool
-	StarSystem    string // "" means DefaultSystem
-	SystemAddress uint64 // 0 means DefaultSystemAddress
-	MarketID      uint64 // 0 means DefaultMarketID
-	Omit          []string
+	At          time.Time
+	StationName string // "" means DefaultStation
+	// StationNameLocalised is the station's display text, written after
+	// StationName as given; nil writes no key, as the line of before.
+	StationNameLocalised any
+	StationType          string // "" means DefaultStationType
+	Taxi                 bool
+	Multicrew            bool
+	StarSystem           string // "" means DefaultSystem
+	SystemAddress        uint64 // 0 means DefaultSystemAddress
+	MarketID             uint64 // 0 means DefaultMarketID
+	Omit                 []string
 }
 
 // Line returns the line.
 func (d Docked) Line() string {
-	return build(d.At, "Docked", d.Omit,
-		KeyValue{"StationName", or(d.StationName, DefaultStation)},
+	fields := withStationText([]KeyValue{{"StationName", or(d.StationName, DefaultStation)}}, d.StationNameLocalised)
+	fields = append(fields,
 		KeyValue{"StationType", or(d.StationType, DefaultStationType)},
 		KeyValue{"Taxi", d.Taxi},
 		KeyValue{"Multicrew", d.Multicrew},
@@ -236,25 +243,30 @@ func (d Docked) Line() string {
 		KeyValue{"StationServices", []string{"dock", "refuel"}},
 		KeyValue{"DistFromStarLS", 500.25},
 	)
+	return build(d.At, "Docked", d.Omit, fields...)
 }
 
 // Undocked is the line the game writes when the player leaves a station.
 type Undocked struct {
 	At          time.Time
 	StationName string // "" means DefaultStation
-	MarketID    uint64 // 0 means DefaultMarketID
-	Omit        []string
+	// StationNameLocalised is the station's display text, written after
+	// StationName as given; nil writes no key, as the line of before.
+	StationNameLocalised any
+	MarketID             uint64 // 0 means DefaultMarketID
+	Omit                 []string
 }
 
 // Line returns the line.
 func (u Undocked) Line() string {
-	return build(u.At, "Undocked", u.Omit,
-		KeyValue{"StationName", or(u.StationName, DefaultStation)},
+	fields := withStationText([]KeyValue{{"StationName", or(u.StationName, DefaultStation)}}, u.StationNameLocalised)
+	fields = append(fields,
 		KeyValue{"StationType", DefaultStationType},
 		KeyValue{"MarketID", or(u.MarketID, DefaultMarketID)},
 		KeyValue{"Taxi", false},
 		KeyValue{"Multicrew", false},
 	)
+	return build(u.At, "Undocked", u.Omit, fields...)
 }
 
 // SupercruiseEntry is the line the game writes when the player's ship
@@ -483,14 +495,18 @@ func Every() map[string]func(omit ...string) string {
 		"Commander":  func(omit ...string) string { return Commander{Omit: omit}.Line() },
 		"LoadGame":   func(omit ...string) string { return LoadGame{Omit: omit}.Line() },
 		"Location": func(omit ...string) string {
-			return Location{Docked: true, Politics: everyPolitics(), Omit: omit}.Line()
+			return Location{Docked: true, StationNameLocalised: EveryStationText, Politics: everyPolitics(), Omit: omit}.Line()
 		},
 		"FSDJump": func(omit ...string) string { return FSDJump{Politics: everyPolitics(), Omit: omit}.Line() },
 		"CarrierJump": func(omit ...string) string {
 			return CarrierJump{Docked: true, Politics: everyPolitics(), Omit: omit}.Line()
 		},
-		"Docked":           func(omit ...string) string { return Docked{Omit: omit}.Line() },
-		"Undocked":         func(omit ...string) string { return Undocked{Omit: omit}.Line() },
+		"Docked": func(omit ...string) string {
+			return Docked{StationNameLocalised: EveryStationText, Omit: omit}.Line()
+		},
+		"Undocked": func(omit ...string) string {
+			return Undocked{StationNameLocalised: EveryStationText, Omit: omit}.Line()
+		},
 		"SupercruiseEntry": func(omit ...string) string { return SupercruiseEntry{Omit: omit}.Line() },
 		"SupercruiseExit":  func(omit ...string) string { return SupercruiseExit{Omit: omit}.Line() },
 		"ApproachBody":     func(omit ...string) string { return ApproachBody{Omit: omit}.Line() },
@@ -601,7 +617,7 @@ func everyPolitics() Politics {
 			{Name: "Another Made Up Faction", Influence: 0.4, MyReputation: -10},
 		},
 		Conflicts: []Conflict{{
-			Faction1: ConflictSide{Name: "Made Up Faction", Stake: "Made Up Port", WonDays: 1},
+			Faction1: ConflictSide{Name: "Made Up Faction", Stake: "$MADE_UP_Stake;", StakeLocalised: "Made Up Port", WonDays: 1},
 			Faction2: ConflictSide{Name: "Another Made Up Faction", WonDays: 2},
 		}},
 	}
@@ -634,10 +650,26 @@ func everyCraft(omit []string) EngineerCraft {
 			Quality:                     0.2,
 			ExperimentalEffect:          "special_fsd_heavy",
 			ExperimentalEffectLocalised: "Mass Manager",
+			Modifiers: append(slices.Clone(DefaultModifiers),
+				Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;", ValueStrLocalised: "Made Up Mode"}),
 		},
 		ApplyExperimentalEffect: "special_fsd_heavy",
 		Omit:                    omit,
 	}
+}
+
+// EveryStationText is the made-up display text of the station's name that
+// the Location, Docked and Undocked lines of Every write.
+const EveryStationText = "Made Up Station Text"
+
+// withStationText returns the keys of a station, whose first is its
+// StationName, with StationName_Localised after it when text is given: nil
+// writes no key.
+func withStationText(keys []KeyValue, text any) []KeyValue {
+	if text == nil {
+		return keys
+	}
+	return append([]KeyValue{keys[0], {"StationName_Localised", text}}, keys[1:]...)
 }
 
 // stationKeys are the keys of the station a Location or CarrierJump line

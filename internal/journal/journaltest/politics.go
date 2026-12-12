@@ -78,10 +78,13 @@ type Conflict struct {
 
 // ConflictSide is one side of a conflict.
 type ConflictSide struct {
-	Name    string // written as given
-	Stake   string // written as given, an empty stake among them
-	WonDays int
-	Omit    []string
+	Name  string // written as given
+	Stake string // written as given, an empty stake among them
+	// StakeLocalised is the stake's display text, written after Stake as
+	// given; nil writes no key, as the line of before.
+	StakeLocalised any
+	WonDays        int
+	Omit           []string
 }
 
 // systemKeys are the keys of the texts of the system, which the game writes
@@ -205,7 +208,11 @@ func (c Conflict) object() string {
 
 // object returns the side as the game writes it.
 func (s ConflictSide) object() string {
-	return object(s.Omit, KeyValue{"Name", s.Name}, KeyValue{"Stake", s.Stake}, KeyValue{"WonDays", s.WonDays})
+	fields := []KeyValue{{"Name", s.Name}, {"Stake", s.Stake}}
+	if s.StakeLocalised != nil {
+		fields = append(fields, KeyValue{"Stake_Localised", s.StakeLocalised})
+	}
+	return object(s.Omit, append(fields, KeyValue{"WonDays", s.WonDays})...)
 }
 
 // appendText appends a text key when its value is given: Empty writes an

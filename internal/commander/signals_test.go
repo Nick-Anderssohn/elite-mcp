@@ -96,6 +96,12 @@ func jumpedTo(when time.Time, system string, address SystemAddress) Jumped {
 	return j
 }
 
+// carrierJumpedTo returns a CarrierJumped to a system of an address, at a
+// time.
+func carrierJumpedTo(when time.Time, system string, address SystemAddress) CarrierJumped {
+	return CarrierJumped{Stamp: Stamp{At: when}, System: system, Address: address}
+}
+
 // signalLine returns a SignalDiscovered of a system, a type and a name; an
 // empty name gives none, as the decoder gives none for a carrier.
 func signalLine(when time.Time, address SystemAddress, kind, name string) SignalDiscovered {
@@ -240,6 +246,31 @@ func TestSignalRules(t *testing.T) {
 			jumpedTo(at(5), "Lave", laveAddress),
 		)...)
 		wantRows(t, got)
+	})
+
+	t.Run("a_carrier_jump_is_a_place_line", func(t *testing.T) {
+		got := signalsOf(append(loggedIn(at(0)),
+			placedIn(at(1), "Sol", solAddress),
+			signalLine(at(2), solAddress, "NavBeacon", "Nav Beacon"),
+			signalLine(sec(5, 0), laveAddress, "NavBeacon", "Nav Beacon"),
+			signalLine(sec(5, 0), laveAddress, "Combat", madeUpCombat),
+			carrierJumpedTo(sec(5, 0), "Lave", laveAddress),
+		)...)
+		wantRows(t, got, "NavBeacon/Nav Beacon/1", "Combat/"+madeUpCombat+"/1")
+		if got.System != "Lave" || !got.Since.Equal(sec(5, 0)) || got.NewestLine != Some(sec(5, 0)) {
+			t.Errorf("system %q since %v, newest %+v; want Lave since the carrier jump, the newest line the batch's", got.System, got.Since, got.NewestLine)
+		}
+		// A carrier jump within the system held keeps the list and takes the
+		// name it gives.
+		got = signalsOf(append(loggedIn(at(0)),
+			placedIn(at(1), "Sol", solAddress),
+			signalLine(at(2), solAddress, "NavBeacon", "Nav Beacon"),
+			carrierJumpedTo(at(4), "Sol A", solAddress),
+		)...)
+		wantRows(t, got, "NavBeacon/Nav Beacon/1")
+		if got.System != "Sol A" || !got.Since.Equal(at(0)) {
+			t.Errorf("system %q since %v; want the name the carrier jump gives, since the login", got.System, got.Since)
+		}
 	})
 
 	t.Run("a_login_starts_anew", func(t *testing.T) {

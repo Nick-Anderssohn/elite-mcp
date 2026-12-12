@@ -47,8 +47,9 @@ type Power struct {
 	// ModulesInfo.json is absent, not ready, unusable, or another
 	// commander's; PowerFileOfAnotherShip when the journals show it was
 	// written while the player's ship was another than the one flown now;
-	// and PowerPlantNotListed when a file that is not stale does not list
-	// the ship's power plant, so that it was last written in another vessel.
+	// PowerPlantNotListed when a file that is not stale does not list the
+	// ship's power plant, so that it was last written in another vessel; and
+	// NotTheShipFlown for a ship in storage, whatever state the file is in.
 	Draw Known
 	// DrawMW is the sum of the figures ModulesInfo.json gives. The file
 	// lists the modules of the right-hand modules panel, not all with a
@@ -257,6 +258,15 @@ const (
 	powerPlantSlot     = "powerplant"
 	powerCapacityLabel = "powercapacity"
 )
+
+// storedShipPower returns the power of a ship in storage, named by its id:
+// the capacity of its loadout, as for the ship flown, and a draw of
+// NotTheShipFlown, with no figure, no time and no stale flag. The game keeps
+// one ModulesInfo.json, written for the ship the player is aboard, so no
+// module of the loadout takes a figure from it, whatever state it is in.
+func storedShipPower(l *Loadout) Power {
+	return withPower(l, powerJudgement{power: Power{Draw: NotTheShipFlown}})
+}
 
 // withPower returns a loadout's power, and gives each module held the
 // figure the file lists for its slot when the file names the same module

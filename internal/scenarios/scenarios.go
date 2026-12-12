@@ -1554,11 +1554,12 @@ const (
 	commanderShipIdent = "EX-01"
 )
 
-// The stored journal folder of SL1 to SL4, and the made-up values it holds
+// The stored journal folder of SL1 to SL6, and the made-up values it holds
 // that their checks assert. The plant's capacity is the stock power plant
 // table's figure for the folder's plant, and the draw the sum of the
-// folder's ModulesInfo.json. Its builder, in this package's tests, writes
-// the same values.
+// folder's ModulesInfo.json. The rebuy cost is the loadout line's, and the
+// two counts of ammunition those of its multi-cannon. Its builder, in this
+// package's tests, writes the same values.
 const (
 	loadoutFolder         = "loadout"
 	loadoutDriveBlueprint = "FSD_LongRange"
@@ -1569,6 +1570,16 @@ const (
 	loadoutMaxJumpRange       = 38.75
 	loadoutPlantCapacity      = 15.3
 	loadoutDraw               = 9.75
+	loadoutRebuy              = 1234500
+	loadoutCannonClip         = 90
+	loadoutCannonHopper       = 2100
+)
+
+// The slots of the folder's two weapons: the multi-cannon, with ammunition,
+// and the pulse laser, with none.
+const (
+	loadoutCannonSlot = "MediumHardpoint2"
+	loadoutLaserSlot  = "MediumHardpoint1"
 )
 
 // loadoutPlainSlots are the slots of the folder's three modules with no

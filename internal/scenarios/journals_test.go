@@ -156,14 +156,16 @@ func buildCommanderFolder() storedFolder {
 	}
 }
 
-// buildLoadoutFolder writes the folder of SL1 to SL4. The commander logs in
+// buildLoadoutFolder writes the folder of SL1 to SL6. The commander logs in
 // aboard an Asp Explorer of a made-up name and ident, docked at an
-// engineer's base, and the game writes the ship's loadout: twelve modules,
-// a frame shift drive with FSD_LongRange at grade 4, progress 0.5 and the
-// experimental effect Mass Manager, eight other modules engineered, and
-// three with none, among them a stock power plant. Then one roll takes the
-// drive to grade 5 at progress 0.2, and no loadout follows it, as in the
-// game. ModulesInfo.json is written after the roll.
+// engineer's base, and the game writes the ship's loadout, with a made-up
+// rebuy cost: twelve modules, a frame shift drive with FSD_LongRange at
+// grade 4, progress 0.5 and the experimental effect Mass Manager, eight
+// other modules engineered, and three with none, among them a stock power
+// plant. The multi-cannon has made-up ammunition in its clip and its
+// hopper; the pulse laser beside it has none. Then one roll takes the drive
+// to grade 5 at progress 0.2, and no loadout follows it, as in the game.
+// ModulesInfo.json is written after the roll.
 func buildLoadoutFolder() storedFolder {
 	at := time.Date(2026, 12, 3, 19, 0, 0, 0, time.UTC)
 	rolled := at.Add(10 * time.Minute)
@@ -203,8 +205,9 @@ func buildLoadoutFolder() storedFolder {
 			journaltest.Modifier{Label: "ShieldGenStrength", Value: 115.5, OriginalValue: 100})},
 		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Efficient", 3, 1,
 			journaltest.Modifier{Label: "PowerDraw", Value: 0.5, OriginalValue: 0.6, LessIsGood: true})},
-		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
-			journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3,
+			AmmoInClip: loadoutCannonClip, AmmoInHopper: loadoutCannonHopper, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
+				journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
 		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Engineering: engineering("ShieldBooster_Resistive", 1, 1,
 			journaltest.Modifier{Label: "KineticResistance", Value: 3.5, OriginalValue: 0})},
 		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
@@ -235,7 +238,7 @@ func buildLoadoutFolder() storedFolder {
 		journaltest.Loadout{
 			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 			MaxJumpRange: loadoutMaxJumpRange, UnladenMass: 412.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
-			Modules: modules,
+			Rebuy: loadoutRebuy, Modules: modules,
 		}.Line(),
 		journaltest.EngineerCraft{
 			At: rolled, Slot: "FrameShiftDrive", Module: "int_hyperdrive_size5_class5", Engineering: roll,

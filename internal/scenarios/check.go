@@ -3,6 +3,7 @@ package scenarios
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -773,4 +774,55 @@ func textsHoldNone(v any, unwanted []string) error {
 		}
 	}
 	return nil
+}
+
+// rowsExactly returns a Check that requires the result's list of rows under
+// key to hold exactly as many rows as want, in order, and each row to hold,
+// of fields, exactly the fields its want names, each with the value it
+// gives: a field of fields its want does not name is absent from the row.
+// A field outside fields, such as a time, is not looked at.
+func rowsExactly(key string, fields []string, want ...map[string]any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) != len(want) {
+			return fmt.Errorf("the result's %s has %d rows, want %d: %v", key, len(rows), len(want), rows)
+		}
+		for i, row := range rows {
+			for _, f := range fields {
+				w, wanted := want[i][f]
+				got, given := row[f]
+				switch {
+				case wanted && !given:
+					return fmt.Errorf("row %d of the result's %s has no %s, want %v", i, key, f, w)
+				case !wanted && given:
+					return fmt.Errorf("row %d of the result's %s has %s %v, want none", i, key, f, got)
+				case wanted && !reflect.DeepEqual(got, w):
+					return fmt.Errorf("row %d of the result's %s has %s %v, want %v", i, key, f, got, w)
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// notKnownIsExactly returns a Check that requires the result's not_known to
+// be a list of parts that names each of parts and no other.
+func notKnownIsExactly(parts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		listed, ok := notKnownParts(result)
+		if !ok {
+			return fmt.Errorf("the result's not_known is %v, want a list of parts", result["not_known"])
+		}
+		want := map[string]bool{}
+		for _, p := range parts {
+			want[p] = true
+		}
+		if !reflect.DeepEqual(listed, want) {
+			return fmt.Errorf("the result's not_known lists %v, want exactly %v", slices.Sorted(maps.Keys(listed)), parts)
+		}
+		return nil
+	}
 }

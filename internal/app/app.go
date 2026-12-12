@@ -28,7 +28,8 @@ import (
 // come first. It names each kind of search the tools make, the distance, and
 // the kind of question each state tool answers, the engineering plan, the
 // material trade, the missions, the pilot ranks and the reputation with the
-// superpowers, the unclaimed vouchers, the ships and modules in storage, the
+// superpowers, the unclaimed vouchers, the fines and bounties on the player,
+// the ships and modules in storage, the
 // Powerplay pledge, and the politics and the signals of the system the
 // player is in among them. It says to tell the user
 // what a state answer says the player can do to refresh a value the
@@ -57,6 +58,7 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"missions, the player's missions, where each sends them and which expires first; " +
 	"commander_ranks, the player's pilot ranks and the progress toward each next rank, and their reputation with the superpowers; " +
 	"unclaimed_vouchers, an estimate of the unclaimed bounties and combat bonds, by faction; " +
+	"fines_and_bounties, the fines and bounties on the player as the journal recorded them, by faction or Power and system; " +
 	"stored_ships, the player's ships in storage and where each is; " +
 	"stored_modules, the modules in storage and where, by name, class and rating; " +
 	"powerplay_status, the Power the player is pledged to, their Powerplay rank and merits, the merits the next rank takes " +

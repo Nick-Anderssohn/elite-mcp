@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status`, `current_system_politics` and `current_system_signals`, added after it; a search that names no system starts from the system the player is in.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status`, `current_system_politics`, `current_system_signals` and `fines_and_bounties`, added after it; a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -40,6 +40,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Powerplay pledge, rank and merits; the Powerplay and faction state of the current system; reputation with the superpowers and with the factions there | After 2, requests P1, P2 and P5 | Built: the Power the player is pledged to, their rank and merits, the merits the next rank takes and those of the current weekly cycle (`powerplay_status`); the Powerplay state of the system the player is in, its Powers and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each, and its conflicts (`current_system_politics`); the reputation with the four superpowers (`commander_ranks`). The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
 | The signals of the current system: stations, carriers, conflict zones, extraction sites and signal sources | After 2, request 7 of the second round | Built: the signals the game has listed in the system the player is in, each by the game's type and name with how many of it the game listed at one time, the carriers counted by type with no name, and each unidentified signal source with its kind, threat level, expiry and what spawned it (`current_system_signals`) |
+| The fines and bounties on the player, by faction and system | After 2, request 8 of the second round | Built: the fines and bounties on the player as the journal recorded them (`fines_and_bounties`): for the crime lines of the builds before update 4.5.0.0 an estimate by faction and system, less what the payment lines cleared, with its sums; for those of update 4.5.0.0 what each line wrote, jurisdiction by jurisdiction, with no sum, since no source says what those figures mean. Notoriety, crime tiers and where the player is wanted are not shown |
 | Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
@@ -209,7 +210,7 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
   - `open` can also be a game that crashed, because a crash writes no closing line.
   - It looks back at most 180 days of journal files. What is not found is left out of the answer and listed as not known, never shown as empty.
   - Only the live galaxy is read, and only the commander who logged in last is shown.
-  - The amount of a bounty or a fine on the player is not shown.
+  - A bounty or a fine on the player is not shown here; `fines_and_bounties` reports what the journal recorded of them.
   - The ship's modules, jump range and power are `ship_loadout`'s.
 
 ### `ship_loadout` (built)
@@ -436,6 +437,29 @@ It estimates the player's unclaimed vouchers from the game's journal files on th
   - Vouchers of other kinds, such as trade, exploration data, codex, settlement and scan data, are not counted.
   - Where to redeem a voucher is `find_stations`'s.
   - The rule for a broker's redemption rests on its unit test: the one broker line on the build PC named no faction, so nothing was ever taken from an entry under it.
+
+### `fines_and_bounties` (built)
+
+**Answers:** "What fines and bounties do I have on me, with which factions and in which systems?" "Do I have any fines or bounties on me?"
+
+It reads the fines and bounties issued against the player from the game's journal files on this PC, every one inside the look-back of 180 days. It changes nothing and calls no outside service. They are not the vouchers the player earned, which are `unclaimed_vouchers`'.
+
+- **Inputs:** none.
+- **Each answer gives:**
+  - The time it counts from, and why: the start of the oldest journal file read, which is the oldest on the PC (`oldest_journal`) or the oldest of the look-back (`look_back_limit`).
+  - One row for each faction and system with fines (`fines`), and one for each with bounties on the player (`bounties_on_player`), the largest first: the faction, the system the journal last placed the player in before the row's crime lines, since a crime line names none, the estimate in credits, how many crime lines it adds up, the time of the latest and the game build of the file that holds it.
+  - The fines added up, the bounties added up, and the two together, those of the rows left out included. All three are left out once a crime line read gave a record or could not be read, and `not_known` then says why.
+  - How many rows are left out past the limit of 50 of each kind, and their estimate added up.
+  - The records (`crime_records`), the newest line first, at most 40, with how many are left out: one for each entry of the `Jurisdictions` list of a `CommitCrime`, `CrimeConfirm`, `CrimeBountyPayoff` or `Surrender` line, with the line, its time, the system, the game build, and the entry's `Type`, its name and its `Fine`, `Bounty`, `Confirmed`, `ConfirmedFine` and `ConfirmedBounty` as the game wrote them; and one for each payment line that cleared no row, with the faction it names and its `AllFines`.
+  - Three counts, each with a warning in the answer: the crime lines of which nothing could be read, the payment lines that cleared no row, and the deaths after the earliest crime line of the rows and records.
+  - What every state answer carries.
+- **How it estimates:** the game has written a crime in two forms. The builds before update 4.5.0.0 wrote a `CommitCrime` line with a `Faction` and a `Fine` or a `Bounty`, which the journal's documentation describes; such a line adds its fine or bounty to the row of that faction and system. A `PayFines` line clears the fines of the faction it names, in every system, or every fine when it says it paid all; a `PayBounties` line does the same for bounties. A payment never adds to a row or makes one, and one that cleared none is counted and recorded. Nothing else ends a row. Update 4.5.0.0 writes a crime as a list of jurisdictions, by the community's documentation of the journal (`jixxed/ed-journal-schemas`, at commit `128c100`, of 2026-12-11), not Frontier's, which has documented no journal change for it; the reading of that form was written with no real line of it at hand. No source says whether a jurisdiction's fine or bounty is what one crime added or a total, what `Confirmed` marks, or what the figures of a `CrimeBountyPayoff` line are, so each entry is listed as a record and never added up, no record clears a row, and nothing changes a record. The server reads every journal file of the look-back, so the answer is the same whatever was asked before. The decoding is checked over the owner's real journals: every crime and payment line must give an event and every list of jurisdictions must be read, and the check names a key of those lines that the community's schemas do not list.
+- **Limits:**
+  - The rows are an estimate. The game has been seen to fine the player without writing a crime line, so the true figure can be higher. The fine of a failed or abandoned mission, which the journal's documentation gives on the mission's own line, is not read.
+  - The rules of the estimate are those of the builds before update 4.5.0.0. By Frontier's notes on that update, the player can since pay off just the local crime debt or all the crime debt of the tier that can be paid off; the server does not know how far its rules hold since the update, nor whether a fine or a bounty from before it still stands. What the figures of the new form mean is to be settled against the game's own screens after the owner's first crime in the current build; until then the answer gives no sum while it holds such a line.
+  - A death is not followed. By Frontier's notes on update 4.5.0.0, a commander destroyed by system security or bounty hunters must pay off their crime debt at a prison ship, but the server never reads who destroyed a ship, a key that can name a pilot; the deaths are counted, after any of which what is shown may be paid already. No expiry is followed, and a payment line's ship, amount and broker's share are not read.
+  - Notoriety is not shown: since update 4.5.0.0 it belongs to a ship, and no journal line of that update the server knows gives it. Nor are crime tiers, the kind of crime, where the player is wanted or where a debt can be cleared.
+  - A crime's victim is never read, nor the name of a jurisdiction whose `Type` is neither `Faction` nor `Power`, since it could be a pilot's; `CrimeVictim`, a crime against the player, is not read.
 
 ### `stored_ships` (built)
 

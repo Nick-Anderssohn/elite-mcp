@@ -184,6 +184,9 @@ var warningKinds = []namedKind{
 	{"game_newer_than_checked", commander.WarnGameNewerThanChecked},
 	{"side_file_unusable", commander.WarnSideFileUnusable},
 	{"signal_type_not_listed", commander.WarnSignalTypeNotListed},
+	{"crime_lines_not_read", commander.WarnCrimeLinesNotRead},
+	{"payments_matching_nothing", commander.WarnPaymentsMatchingNothing},
+	{"deaths_not_followed", commander.WarnDeathsNotFollowed},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -359,6 +362,25 @@ func TestWarningWording(t *testing.T) {
 			{commander.Warning{Kind: commander.WarnSignalTypeNotListed, Count: 2},
 				"2 signal rows of this answer are of a type that is not on the server's list, so each is shown by the game's word for its type, with no name."},
 		},
+		"crime_lines_not_read": {
+			// The three kinds of fines_and_bounties name no action.
+			{commander.Warning{Kind: commander.WarnCrimeLinesNotRead, Count: 1},
+				"1 crime line gave nothing this server reads: neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. Nothing of such a line is in this answer."},
+			{commander.Warning{Kind: commander.WarnCrimeLinesNotRead, Count: 3},
+				"3 crime lines gave nothing this server reads: neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. Nothing of such a line is in this answer."},
+		},
+		"payments_matching_nothing": {
+			{commander.Warning{Kind: commander.WarnPaymentsMatchingNothing, Count: 1},
+				"1 payment line cleared no row: the estimate did not hold what such a line paid, holds it under another name, or the line named no faction and did not say it paid all."},
+			{commander.Warning{Kind: commander.WarnPaymentsMatchingNothing, Count: 3},
+				"3 payment lines cleared no row: the estimate did not hold what such a line paid, holds it under another name, or the line named no faction and did not say it paid all."},
+		},
+		"deaths_not_followed": {
+			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 1},
+				"1 death came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
+			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 3},
+				"3 deaths came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
+		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
 				"The server's materials table marks Phasing Membrane Residue (tg_abrasion02) as in doubt, so no cap is given for it. The sources disagree on its grade."},
@@ -467,10 +489,10 @@ const envelopeText = "In every answer, as_of is the time of the newest journal l
 // description holds once.
 const envelopeStart = "In every answer, as_of is the time of the newest journal line"
 
-// stateTools are the sixteen state tools.
+// stateTools are the state tools, every one Register adds.
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
-	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "stored_ships", "stored_modules",
+	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
 	"powerplay_status", "current_system_politics", "current_system_signals",
 }
 
@@ -579,6 +601,7 @@ var timePropertyWords = map[string]map[string]string{
 		"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion", "reputation_as_of": "at each login",
 	},
 	"unclaimed_vouchers": {},
+	"fines_and_bounties": {},
 	"stored_ships":       {"list_as_of": "at a shipyard", "ships[].rebuy_as_of": "leaves outfitting"},
 	"stored_modules":     {"list_as_of": "in outfitting"},
 	"powerplay_status": {
@@ -590,7 +613,7 @@ var timePropertyWords = map[string]map[string]string{
 
 // eventTimes are the time properties that each give the time of one event,
 // not of a part the game writes again.
-var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from"}
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at"}
 
 // TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
 // time property of a state answer that dates a part says what makes the game

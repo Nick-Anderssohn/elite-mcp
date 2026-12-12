@@ -1,0 +1,55 @@
+{
+  "age_seconds": 1784,
+  "as_of": "2026-12-10T18:00:16Z",
+  "bounties_on_player": [
+    {
+      "crimes": 1,
+      "estimated_cr": 4000,
+      "faction": "Sol Workers' Party",
+      "game_version": "4.4.2.1",
+      "latest_crime_at": "2026-12-09T18:20:00Z",
+      "system": "Alpha Centauri"
+    },
+    {
+      "crimes": 2,
+      "estimated_cr": 3000,
+      "faction": "Sol Workers' Party",
+      "game_version": "4.4.2.1",
+      "latest_crime_at": "2026-12-09T18:10:00Z",
+      "system": "Sol"
+    }
+  ],
+  "counts_from": "2026-12-09T18:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "crime_records": [
+    {
+      "all_fines": false,
+      "game_version": "4.4.2.1",
+      "jurisdiction": "Alpha Centauri Inc",
+      "line": "PayFines",
+      "system": "Alpha Centauri",
+      "written_at": "2026-12-09T18:35:00Z"
+    }
+  ],
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "estimated_bounties_on_player_cr": 7000,
+  "estimated_fines_cr": 500,
+  "estimated_owed_cr": 7500,
+  "fines": [
+    {
+      "crimes": 1,
+      "estimated_cr": 500,
+      "faction": "Mother Gaia",
+      "game_version": "4.4.2.1",
+      "latest_crime_at": "2026-12-09T18:05:00Z",
+      "system": "Sol"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "payments_matching_nothing": 1,
+  "warnings": [
+    "1 payment line cleared no row: the estimate did not hold what such a line paid, holds it under another name, or the line named no faction and did not say it paid all."
+  ]
+}

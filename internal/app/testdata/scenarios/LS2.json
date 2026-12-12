@@ -1,0 +1,73 @@
+{
+  "age_seconds": 1800,
+  "as_of": "2026-12-10T20:30:00Z",
+  "bounties_on_player": [],
+  "counts_from": "2026-12-10T20:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "crime_records": [
+    {
+      "bounty": 1000,
+      "fine": 0,
+      "game_version": "4.5.0.0",
+      "jurisdiction": "Made Up Syndicate",
+      "jurisdiction_type": "Faction",
+      "line": "CrimeBountyPayoff",
+      "system": "Alpha Centauri",
+      "written_at": "2026-12-10T20:30:00Z"
+    },
+    {
+      "bounty": 0,
+      "confirmed": true,
+      "fine": 300,
+      "game_version": "4.5.0.0",
+      "jurisdiction": "Made Up Cartel",
+      "jurisdiction_type": "Faction",
+      "line": "CommitCrime",
+      "system": "Alpha Centauri",
+      "written_at": "2026-12-10T20:20:00Z"
+    },
+    {
+      "confirmed_bounty": 1000,
+      "confirmed_fine": 0,
+      "game_version": "4.5.0.0",
+      "jurisdiction": "Made Up Syndicate",
+      "jurisdiction_type": "Faction",
+      "line": "CrimeConfirm",
+      "system": "Sol",
+      "written_at": "2026-12-10T20:08:00Z"
+    },
+    {
+      "bounty": 1000,
+      "confirmed": false,
+      "fine": 0,
+      "game_version": "4.5.0.0",
+      "jurisdiction": "Made Up Syndicate",
+      "jurisdiction_type": "Faction",
+      "line": "CommitCrime",
+      "system": "Sol",
+      "written_at": "2026-12-10T20:05:00Z"
+    },
+    {
+      "bounty": 500,
+      "confirmed": false,
+      "fine": 0,
+      "game_version": "4.5.0.0",
+      "jurisdiction": "Made Up Power",
+      "jurisdiction_type": "Power",
+      "line": "CommitCrime",
+      "system": "Sol",
+      "written_at": "2026-12-10T20:05:00Z"
+    }
+  ],
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "fines": [],
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [
+    {
+      "part": "estimated_owed_cr",
+      "why": "The journal files read hold crime lines the server cannot add up: lines in the form the community's documentation gives for the game's update 4.5.0.0, which are in crime_records, or lines of which it could read nothing, which crime_lines_not_read counts. So it gives no sum of what the player owes."
+    }
+  ],
+  "warnings": []
+}

@@ -63,11 +63,16 @@ func TestTextsOfTheBlindTest(t *testing.T) {
 			"the rebuy cost of the ship the player flies is in ship_loadout")
 	})
 
-	// TestCommanderStatusShowsNoBounty holds the server to it. The sentence
-	// stands apart from the words on the legal state, which do not change.
+	// TestCommanderStatusShowsNoBounty holds the server to it, and
+	// fines_and_bounties is the tool it names. The sentence stands apart from
+	// the words on the legal state, which do not change.
 	t.Run("commander_status_bounty", func(t *testing.T) {
 		d := listedTool(t, cs, commanderStatus).Description
-		says(t, d, "the amount of a bounty or a fine on the player is not shown")
+		says(t, d, "a bounty or a fine on the player is not shown here; fines_and_bounties reports what the journal recorded of them.")
+		if strings.Contains(d, "The amount of a bounty or a fine on the player is not shown") {
+			t.Errorf("the description still says only that the amount is not shown: %s", d)
+		}
+		listedTool(t, cs, "fines_and_bounties")
 		if _, legal, ok := strings.Cut(d, "legal_state is the game's own word"); !ok || strings.Contains(legal, "bounty") {
 			t.Errorf("the sentence on a bounty stands among the words on the legal state: %s", d)
 		}

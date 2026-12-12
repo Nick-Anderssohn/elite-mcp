@@ -190,3 +190,10 @@ System names are well-known public systems, used as examples. Most search and di
 | SG1 | Which signals has the game listed in this system, and is there a Power conflict zone? | The list written before the jump's line, and written again: a row a type and name with the most lines of one second, never a sum; the Power conflict zone; the carriers counted by type with no name; the signal sources in the order they expire, an expired one marked; nothing of the systems before |
 | SG2 | Are there unidentified signal sources here, and how long do they last? | A filter by type: the signal sources alone, with when each expires and what spawned it, a Power with the Power opposing it among them |
 | SG3 | Has the game listed any signals where I am? | A system the game has written no signal of since the login: an empty list, known, and from when it counts |
+
+## `fines_and_bounties`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| LS1 | What fines and bounties do I have on me, with which factions and in which systems? | Crime lines of the form of the builds before update 4.5.0.0, found only by the walk into an older file: a row by faction and system, the largest first; a payment by a faction's name that clears its rows and no other; a payment of fines that cleared no row, a record; the sums |
+| LS2 | Do I have any fines or bounties on me? | Crime lines of the form the community's documentation of the journal gives for update 4.5.0.0: a record for each entry of each list, newest line first, with the figures the line wrote; no row and no sum, and not_known says why |

@@ -246,6 +246,22 @@ const (
 	// holds no word. commander never puts it in a Meta: an answer gives it for
 	// the rows it shows, through SignalWarnings.
 	WarnSignalTypeNotListed
+	// WarnCrimeLinesNotRead is crime lines, since the fines and bounties count
+	// from, that gave nothing the server reads: neither a faction with a fine
+	// or a bounty above zero, nor an entry of a Jurisdictions list.
+	// Warning.Count says how many. commander puts it in the Meta of
+	// FinesAndBountiesView alone, when the view is known.
+	WarnCrimeLinesNotRead
+	// WarnPaymentsMatchingNothing is payment lines, since the fines and
+	// bounties count from, that cleared no row of the estimate. Warning.Count
+	// says how many. commander puts it in the Meta of FinesAndBountiesView
+	// alone, when the view is known.
+	WarnPaymentsMatchingNothing
+	// WarnDeathsNotFollowed is deaths after the earliest crime line of the
+	// rows and records of the fines and bounties: the server does not follow
+	// what a death clears. Warning.Count says how many. commander puts it in
+	// the Meta of FinesAndBountiesView alone, when the view is known.
+	WarnDeathsNotFollowed
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -305,6 +321,12 @@ func (k WarningKind) String() string {
 		return "side file unusable"
 	case WarnSignalTypeNotListed:
 		return "signal type not listed"
+	case WarnCrimeLinesNotRead:
+		return "crime lines not read"
+	case WarnPaymentsMatchingNothing:
+		return "payments matching nothing"
+	case WarnDeathsNotFollowed:
+		return "deaths not followed"
 	}
 	return "unknown warning kind"
 }
@@ -333,8 +355,9 @@ type Warning struct {
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
 	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
 	// WarnMissionWithoutDetails, WarnRedemptionsNamingNoFaction,
-	// WarnStationNotNamed, WarnStoredEngineeringNotKnown and
-	// WarnSignalTypeNotListed.
+	// WarnStationNotNamed, WarnStoredEngineeringNotKnown,
+	// WarnSignalTypeNotListed, WarnCrimeLinesNotRead,
+	// WarnPaymentsMatchingNothing and WarnDeathsNotFollowed.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -587,6 +610,16 @@ type MissionsView struct {
 type VouchersView struct {
 	Meta
 	Vouchers Vouchers
+}
+
+// FinesAndBountiesView answers what fines and bounties are on the player: an
+// estimate from the lines of the old form, and the records of the lines of
+// the new form. Its Meta carries a WarnCrimeLinesNotRead, a
+// WarnPaymentsMatchingNothing and a WarnDeathsNotFollowed, each when the view
+// is known and its count is above zero.
+type FinesAndBountiesView struct {
+	Meta
+	FinesAndBounties FinesAndBounties
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

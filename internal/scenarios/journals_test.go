@@ -53,6 +53,8 @@ var journalBuilders = map[string]func() storedFolder{
 	powerplayFolder:     buildPowerplayFolder,
 	unoccupiedFolder:    buildUnoccupiedFolder,
 	signalsFolder:       buildSignalsFolder,
+	crimesFolder:        buildCrimesFolder,
+	crimesNewFormFolder: buildCrimesNewFormFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -1103,6 +1105,118 @@ func TestPowerplayFoldersNameMadeUpPowers(t *testing.T) {
 	if powerplayPower != journaltest.DefaultPower || powerplayRival != journaltest.OtherPower {
 		t.Errorf("the folders name %q and %q, want journaltest's made-up %q and %q",
 			powerplayPower, powerplayRival, journaltest.DefaultPower, journaltest.OtherPower)
+	}
+}
+
+// buildCrimesFolder writes the folder of LS1: two files of game version
+// crimesOldGameVersion, a build before update 4.5.0.0, whose crime and
+// payment lines are of the old form. In the older file the commander logs
+// in in crimesFirstSystem; crimesFirstFaction fines them 500, and
+// crimesSecondFaction puts two bounties on them, of 1,000 and 2,000. They
+// jump to crimesSecondSystem, where crimesSecondFaction puts a bounty of
+// 4,000 on them and crimesThirdFaction two more. They pay the bounties of
+// crimesThirdFaction by its name, and pay fines to crimesFourthFaction,
+// which fined nothing, on a line whose AllFines is false. The game is
+// closed. In the newer file the commander logs in, and nothing else
+// happens, so every row is found only by the walk into the older file.
+// Every amount is made up; the systems and factions are well-known public
+// ones.
+func buildCrimesFolder() storedFolder {
+	older := time.Date(2026, 12, 9, 18, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
+	const secondAddress = journaltest.DefaultSystemAddress + 1
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older, GameVersion: crimesOldGameVersion}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: older.Add(10 * time.Second), StarSystem: crimesFirstSystem, Body: crimesFirstSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: older.Add(16 * time.Second)}.Line(),
+		journaltest.CommitCrime{At: older.Add(5 * time.Minute), Faction: crimesFirstFaction, Fine: 500}.Line(),
+		journaltest.CommitCrime{At: older.Add(8 * time.Minute), Faction: crimesSecondFaction, Bounty: 1000}.Line(),
+		journaltest.CommitCrime{At: older.Add(10 * time.Minute), Faction: crimesSecondFaction, Bounty: 2000}.Line(),
+		journaltest.FSDJump{
+			At: older.Add(15 * time.Minute), StarSystem: crimesSecondSystem, SystemAddress: secondAddress, Body: crimesSecondSystem,
+		}.Line(),
+		journaltest.CommitCrime{At: older.Add(20 * time.Minute), Faction: crimesSecondFaction, Bounty: 4000}.Line(),
+		journaltest.CommitCrime{At: older.Add(22 * time.Minute), Faction: crimesThirdFaction, Bounty: 1500}.Line(),
+		journaltest.CommitCrime{At: older.Add(24 * time.Minute), Faction: crimesThirdFaction, Bounty: 2500}.Line(),
+		journaltest.PayBounties{At: older.Add(30 * time.Minute), Amount: 4000, AllFines: false, Faction: crimesThirdFaction}.Line(),
+		journaltest.PayFines{At: older.Add(35 * time.Minute), Amount: 250, AllFines: false, Faction: crimesFourthFaction}.Line(),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+	newerFile := lines(
+		journaltest.Fileheader{At: newer, GameVersion: crimesOldGameVersion}.Line(),
+		journaltest.Commander{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.Location{
+			At: newer.Add(10 * time.Second), StarSystem: crimesSecondSystem, SystemAddress: secondAddress, Body: crimesSecondSystem, BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: newer.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: newer.Add(16 * time.Second)}.Line(),
+	)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): olderFile,
+			journaltest.Name(newer, 1): newerFile,
+		},
+		askedAt: newer.Add(30 * time.Minute),
+	}
+}
+
+// buildCrimesNewFormFolder writes the folder of LS2: one file of game
+// version crimesNewGameVersion, update 4.5.0.0, whose crime lines are of the
+// new form, a Jurisdictions list, with the keys the community's journal
+// schemas (jixxed/ed-journal-schemas, commit 128c100, 2026-12-11) give them.
+// The commander logs in in crimesFirstSystem. A CommitCrime lists
+// crimesSyndicate, a faction, with a Fine of 0, a Bounty of 1,000 and
+// Confirmed false, and crimesPower, a Power, with a Fine of 0, a Bounty of
+// 500 and Confirmed false; a CrimeConfirm lists crimesSyndicate with a
+// ConfirmedBounty of 1,000 and a ConfirmedFine of 0. The commander jumps to
+// crimesSecondSystem. A CommitCrime lists crimesCartel, a faction, with a
+// Fine of 300, a Bounty of 0 and Confirmed true; a CrimeBountyPayoff lists
+// crimesSyndicate with a Bounty of 1,000 and a Fine of 0. Every value is
+// made up and shows no rule of the game: no such line had been seen in a
+// real journal when this folder was written.
+func buildCrimesNewFormFolder() storedFolder {
+	at := time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at, GameVersion: crimesNewGameVersion}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: crimesFirstSystem, Body: crimesFirstSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.CommitCrime{At: at.Add(5 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, Fine: 0, Bounty: 1000, Confirmed: false, Hostile: false},
+			{Type: "Power", Name: crimesPower, Fine: 0, Bounty: 500, Confirmed: false, Hostile: false},
+		}}.Line(),
+		journaltest.CrimeConfirm{At: at.Add(8 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, ConfirmedBounty: 1000, ConfirmedFine: 0},
+		}}.Line(),
+		journaltest.FSDJump{
+			At: at.Add(15 * time.Minute), StarSystem: crimesSecondSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, Body: crimesSecondSystem,
+		}.Line(),
+		journaltest.CommitCrime{At: at.Add(20 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesCartel, ID: journaltest.DefaultFactionID + 1, Fine: 300, Bounty: 0, Confirmed: true, Hostile: false},
+		}}.Line(),
+		journaltest.CrimeBountyPayoff{At: at.Add(30 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, CrimeTier: 1, Bounty: 1000, Fine: 0},
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Hour),
+	}
+}
+
+// TestCrimesFolderNamesAMadeUpPower checks that the Power the folder
+// crimes_new_form names, which LS2's check writes out, is journaltest's
+// made-up one, which does not exist in the game.
+func TestCrimesFolderNamesAMadeUpPower(t *testing.T) {
+	if crimesPower != journaltest.DefaultPower {
+		t.Errorf("the folder names the Power %q, want journaltest's made-up %q", crimesPower, journaltest.DefaultPower)
 	}
 }
 

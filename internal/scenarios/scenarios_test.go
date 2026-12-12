@@ -782,6 +782,56 @@ func TestChecks(t *testing.T) {
 		"not_known": []any{}, "warnings": []any{},
 	}
 
+	// The answers from the stored journal folders crimes, as LS1 asks it,
+	// and crimes_new_form, as LS2 does.
+	crimeRow := func(faction, system string, cr, crimes float64, latest string) map[string]any {
+		return map[string]any{
+			"faction": faction, "system": system, "estimated_cr": cr, "crimes": crimes,
+			"latest_crime_at": latest, "game_version": "4.4.2.1",
+		}
+	}
+	gaiaFine := crimeRow("Mother Gaia", "Sol", 500, 1, "2026-12-09T18:05:00Z")
+	workersThere := crimeRow("Sol Workers' Party", "Alpha Centauri", 4000, 1, "2026-12-09T18:20:00Z")
+	workersHere := crimeRow("Sol Workers' Party", "Sol", 3000, 2, "2026-12-09T18:10:00Z")
+	constitutionBounties := crimeRow("Sol Constitution Party", "Alpha Centauri", 4000, 2, "2026-12-09T18:24:00Z")
+	payment := map[string]any{
+		"line": "PayFines", "written_at": "2026-12-09T18:35:00Z", "system": "Alpha Centauri", "game_version": "4.4.2.1",
+		"jurisdiction": "Alpha Centauri Inc", "all_fines": false,
+	}
+	crimes := func(fines, bounties, records []map[string]any) map[string]any {
+		return map[string]any{
+			"counts_from": "2026-12-09T18:00:00Z", "counts_from_reason": "oldest_journal",
+			"fines": result(fines...)["stations"], "bounties_on_player": result(bounties...)["stations"],
+			"crime_records": result(records...)["stations"], "not_known": []any{}, "warnings": []any{},
+		}
+	}
+	withSums := func(answer map[string]any, fines, bounties float64) map[string]any {
+		return row(answer, map[string]any{
+			"estimated_fines_cr": fines, "estimated_bounties_on_player_cr": bounties, "estimated_owed_cr": fines + bounties,
+		})
+	}
+	ls1 := row(withSums(crimes([]map[string]any{gaiaFine}, []map[string]any{workersThere, workersHere}, []map[string]any{payment}), 500, 7000),
+		map[string]any{"payments_matching_nothing": 1.0})
+	record := func(line, written, system, kind, name string, figures map[string]any) map[string]any {
+		return row(map[string]any{
+			"line": line, "written_at": written, "system": system, "game_version": "4.5.0.0",
+			"jurisdiction_type": kind, "jurisdiction": name,
+		}, figures)
+	}
+	payoff := record("CrimeBountyPayoff", "2026-12-10T20:30:00Z", "Alpha Centauri", "Faction", "Made Up Syndicate", map[string]any{"bounty": 1000.0, "fine": 0.0})
+	cartel := record("CommitCrime", "2026-12-10T20:20:00Z", "Alpha Centauri", "Faction", "Made Up Cartel",
+		map[string]any{"fine": 300.0, "bounty": 0.0, "confirmed": true})
+	confirm := record("CrimeConfirm", "2026-12-10T20:08:00Z", "Sol", "Faction", "Made Up Syndicate",
+		map[string]any{"confirmed_bounty": 1000.0, "confirmed_fine": 0.0})
+	syndicate := record("CommitCrime", "2026-12-10T20:05:00Z", "Sol", "Faction", "Made Up Syndicate",
+		map[string]any{"fine": 0.0, "bounty": 1000.0, "confirmed": false})
+	powerRecord := record("CommitCrime", "2026-12-10T20:05:00Z", "Sol", "Power", "Made Up Power",
+		map[string]any{"fine": 0.0, "bounty": 500.0, "confirmed": false})
+	newForm := func(records ...map[string]any) map[string]any {
+		return row(crimes(nil, nil, records), map[string]any{"counts_from": "2026-12-10T20:00:00Z", "not_known": listed("estimated_owed_cr")})
+	}
+	ls2 := newForm(payoff, cartel, confirm, syndicate, powerRecord)
+
 	// The answers from the stored journal folder hangar: the Asp Explorer in
 	// storage, as SL7 asks ship_loadout of it and EP4 engineering_plan; and
 	// stored_ships, as SS2 asks it.
@@ -991,6 +1041,62 @@ func TestChecks(t *testing.T) {
 		{"SG3", "with_signals_as_of", row(sg3, map[string]any{"signals_as_of": "2026-12-02T09:00:10Z"}), false},
 		{"SG3", "signals_listed", row(sg3, map[string]any{"not_known": listed("signals")}), false},
 		{"SG3", "system_listed", row(sg3, map[string]any{"not_known": listed("system")}), false},
+
+		{"LS1", "right", ls1, true},
+		{"LS1", "bounties_of_one_faction_in_one_row", row(ls1, map[string]any{
+			"bounties_on_player": result(row(workersThere, map[string]any{"estimated_cr": 7000.0, "crimes": 3.0}))["stations"],
+		}), false},
+		{"LS1", "smallest_first", row(ls1, map[string]any{"bounties_on_player": result(workersHere, workersThere)["stations"]}), false},
+		{"LS1", "every_row_in_sol", row(ls1, map[string]any{
+			"bounties_on_player": result(row(workersThere, map[string]any{"system": "Sol"}), workersHere)["stations"],
+		}), false},
+		{"LS1", "payment_by_name_not_applied", withSums(row(ls1, map[string]any{
+			"bounties_on_player": result(workersThere, workersHere, constitutionBounties)["stations"],
+		}), 500, 11000), false},
+		{"LS1", "payment_cleared_every_bounty", withSums(row(ls1, map[string]any{"bounties_on_player": []any{}}), 500, 0), false},
+		{"LS1", "payment_of_fines_cleared_another_faction", withSums(row(ls1, map[string]any{"fines": []any{}}), 0, 7000), false},
+		{"LS1", "a_row_for_the_payment", row(ls1, map[string]any{
+			"fines": result(gaiaFine, crimeRow("Alpha Centauri Inc", "Alpha Centauri", 250, 1, "2026-12-09T18:35:00Z"))["stations"],
+		}), false},
+		{"LS1", "no_system", row(ls1, map[string]any{"fines": result(row(gaiaFine, map[string]any{"system": nil}))["stations"]}), false},
+		{"LS1", "no_game_version", row(ls1, map[string]any{"fines": result(row(gaiaFine, map[string]any{"game_version": nil}))["stations"]}), false},
+		{"LS1", "no_time_of_the_latest_crime", row(ls1, map[string]any{"fines": result(row(gaiaFine, map[string]any{"latest_crime_at": nil}))["stations"]}), false},
+		{"LS1", "other_total", row(ls1, map[string]any{"estimated_owed_cr": 7000.0}), false},
+		{"LS1", "no_sums", row(ls1, map[string]any{"estimated_fines_cr": nil, "estimated_bounties_on_player_cr": nil, "estimated_owed_cr": nil}), false},
+		{"LS1", "no_record", row(ls1, map[string]any{"crime_records": []any{}}), false},
+		{"LS1", "record_with_a_figure", row(ls1, map[string]any{"crime_records": result(row(payment, map[string]any{"fine": 250.0}))["stations"]}), false},
+		{"LS1", "record_said_to_pay_all", row(ls1, map[string]any{"crime_records": result(row(payment, map[string]any{"all_fines": true}))["stations"]}), false},
+		{"LS1", "record_in_sol", row(ls1, map[string]any{"crime_records": result(row(payment, map[string]any{"system": "Sol"}))["stations"]}), false},
+		{"LS1", "record_of_a_faction_type", row(ls1, map[string]any{
+			"crime_records": result(row(payment, map[string]any{"jurisdiction_type": "Faction"}))["stations"],
+		}), false},
+		{"LS1", "no_payment_counted", row(ls1, map[string]any{"payments_matching_nothing": nil}), false},
+		{"LS1", "a_line_not_read", row(ls1, map[string]any{"crime_lines_not_read": 1.0}), false},
+		{"LS1", "a_death", row(ls1, map[string]any{"deaths_not_followed": 1.0}), false},
+		{"LS1", "from_the_look_back", row(ls1, map[string]any{"counts_from_reason": "look_back_limit"}), false},
+		{"LS1", "no_time_it_counts_from", row(ls1, map[string]any{"counts_from": nil}), false},
+		{"LS1", "sums_said_not_known", row(ls1, map[string]any{"not_known": listed("estimated_owed_cr")}), false},
+
+		{"LS2", "right", ls2, true},
+		{"LS2", "a_row_from_a_record", row(ls2, map[string]any{
+			"bounties_on_player": result(crimeRow("Made Up Syndicate", "Sol", 1000, 1, "2026-12-10T20:05:00Z"))["stations"],
+		}), false},
+		{"LS2", "with_sums", withSums(ls2, 300, 1500), false},
+		{"LS2", "sums_of_zero", withSums(ls2, 0, 0), false},
+		{"LS2", "sums_not_said_to_be_not_known", row(ls2, map[string]any{"not_known": []any{}}), false},
+		{"LS2", "another_part_not_known", row(ls2, map[string]any{"not_known": listed("estimated_owed_cr", "fines_and_bounties")}), false},
+		{"LS2", "oldest_first", newForm(powerRecord, syndicate, confirm, cartel, payoff), false},
+		{"LS2", "entries_of_a_line_out_of_order", newForm(payoff, cartel, confirm, powerRecord, syndicate), false},
+		{"LS2", "payoff_cleared_the_syndicate", newForm(payoff, cartel, powerRecord), false},
+		{"LS2", "a_figure_summed", newForm(payoff, cartel, row(confirm, map[string]any{"confirmed_bounty": 2000.0}), syndicate, powerRecord), false},
+		{"LS2", "the_power_unnamed", newForm(payoff, cartel, confirm, syndicate, row(powerRecord, map[string]any{"jurisdiction": nil})), false},
+		{"LS2", "a_fine_of_zero_left_out", newForm(row(payoff, map[string]any{"fine": nil}), cartel, confirm, syndicate, powerRecord), false},
+		{"LS2", "confirmed_left_out", newForm(payoff, row(cartel, map[string]any{"confirmed": nil}), confirm, syndicate, powerRecord), false},
+		{"LS2", "record_in_sol", newForm(row(payoff, map[string]any{"system": "Sol"}), cartel, confirm, syndicate, powerRecord), false},
+		{"LS2", "game_version_of_the_older_build", newForm(row(payoff, map[string]any{"game_version": "4.4.2.1"}), cartel, confirm, syndicate, powerRecord), false},
+		{"LS2", "a_line_not_read", row(ls2, map[string]any{"crime_lines_not_read": 1.0}), false},
+		{"LS2", "a_payment_counted", row(ls2, map[string]any{"payments_matching_nothing": 1.0}), false},
+		{"LS2", "records_left_out", row(ls2, map[string]any{"records_left_out": 1.0}), false},
 
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},

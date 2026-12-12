@@ -236,6 +236,34 @@ func TestDecodeTable(t *testing.T) {
 			SignalNameLocalised: "Nav Beacon", SignalType: "NavBeacon"}.Line(), commander.SignalDiscovered{
 			Stamp: stamp, Address: commander.Some(sol), Type: str("NavBeacon"), Name: str("Nav Beacon"),
 		}},
+		// The crime and payment lines: a crime of the old form, a payment of
+		// each kind, and the three lines of the new form, each with its list.
+		{"CommitCrime", "", journaltest.CommitCrime{At: at, Faction: "Mother Gaia", Fine: 500}.Line(), commander.CrimeCommitted{
+			Stamp: stamp, Faction: str("Mother Gaia"), Fine: commander.Some[int64](500),
+		}},
+		{"PayFines", "", journaltest.PayFines{At: at, Faction: "Mother Gaia"}.Line(), commander.CrimePaid{
+			Stamp: stamp, Kind: commander.CrimeFine, AllFines: no, Faction: str("Mother Gaia"),
+		}},
+		{"PayBounties", "", journaltest.PayBounties{At: at, AllFines: true}.Line(), commander.CrimePaid{
+			Stamp: stamp, Kind: commander.CrimeBounty, AllFines: yes,
+		}},
+		{"CrimeConfirm", "", journaltest.CrimeConfirm{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.CrimeConfirmLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+				ConfirmedBounty: commander.Some[int64](journaltest.DefaultCrimeBounty), ConfirmedFine: commander.Some[int64](0),
+			}}),
+		}},
+		{"CrimeBountyPayoff", "", journaltest.CrimeBountyPayoff{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.CrimeBountyPayoffLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+				Fine: commander.Some[int64](0), Bounty: commander.Some[int64](journaltest.DefaultCrimeBounty),
+			}}),
+		}},
+		{"Surrender", "", journaltest.Surrender{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.SurrenderLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+			}}),
+		}},
 		// The Missions line ends a login and lists the player's missions.
 		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
 			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
@@ -964,6 +992,17 @@ var requiredKeys = map[string][]string{
 	"CapShipBond":                     {"Reward"},
 	journaltest.EveryRedeemFactions:   {"Type", "Amount"},
 	journaltest.EveryRedeemOneFaction: {"Type", "Amount"},
+
+	// A crime or payment line requires its time alone: the ledger must see
+	// every one, to count those it can read nothing of.
+	journaltest.EveryCommitCrimeFine:          nil,
+	journaltest.EveryCommitCrimeBounty:        nil,
+	journaltest.EveryCommitCrimeJurisdictions: nil,
+	"CrimeConfirm":      nil,
+	"CrimeBountyPayoff": nil,
+	"Surrender":         nil,
+	"PayFines":          nil,
+	"PayBounties":       nil,
 }
 
 // isRequired reports whether a line of the kind event, a key of
@@ -1325,6 +1364,8 @@ func TestChatAndSocialLinesHaveNoDecoder(t *testing.T) {
 		"CrewMemberJoins", "CrewMemberQuits", "CrewMemberRoleChange", "CrewLaunchFighter",
 		"JoinACrew", "QuitACrew", "KickCrewMember", "EndCrewSession", "ChangeCrewRole",
 		"PVPKill", "Interdicted", "Interdiction", "EscapeInterdiction",
+		// A crime against the player, which can name another player.
+		"CrimeVictim",
 	} {
 		if _, ok := decoders[event]; ok {
 			t.Errorf("%s has a decoder", event)
@@ -1580,6 +1621,29 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSSSignalDiscovered", "SignalType":"Combat", "SignalName":"$Warzone_PointRace_Low:#index=1;" }`,
 		`{ "timestamp":"yesterday", "event":"FSSSignalDiscovered", "SignalType":"USS" }`,
 		`{ "event":"FSSSignalDiscovered", "SignalType":"USS", "SignalName":"x" }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.CommitCrime{Fine: math.MaxInt64, Bounty: math.MinInt64}.Line(),
+		journaltest.CommitCrime{Faction: journaltest.Empty, Jurisdictions: []journaltest.Jurisdiction{}}.Line(),
+		journaltest.CommitCrime{Faction: "$faction_;", Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "MadeUpType", Name: "Made Up", Fine: "1", Bounty: 1.5, Confirmed: 0},
+			{Type: "power", Name: journaltest.Empty, NameLocalised: " ", ConfirmedFine: []int{}},
+		}}.Line(),
+		journaltest.CrimeConfirm{Jurisdictions: []journaltest.Jurisdiction{{Omit: []string{"Type", "Name"}}}}.Line(),
+		journaltest.CrimeBountyPayoff{WasGlobalPayoff: true, MaxTierPaidOff: "high", Omit: []string{"Jurisdictions"}}.Line(),
+		journaltest.Surrender{Jurisdictions: []journaltest.Jurisdiction{{Type: journaltest.Empty}}}.Line(),
+		journaltest.PayFines{AllFines: "yes", Faction: journaltest.Empty, BrokerPercentage: -1}.Line(),
+		journaltest.PayBounties{Omit: []string{"AllFines", "Amount"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CommitCrime", "Faction":7, "Fine":"500", "Bounty":1.5, "Jurisdictions":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CommitCrime", "Jurisdictions":[ null, 1, "x", [], { "Type":"Faction", "Name":[], "Name_Localised":3 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CrimeConfirm", "Jurisdictions":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CrimeBountyPayoff", "Jurisdictions":[ { "Type":"Power", "Bounty":1e400 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PayBounties", "AllFines":null, "Faction":{} }`,
+		`{ "timestamp":"yesterday", "event":"Surrender", "Jurisdictions":[] }`,
+		`{ "event":"PayFines", "AllFines":true }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":{ "Notoriety":3 } }`,
 	} {
 		f.Add(seed)
 	}

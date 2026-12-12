@@ -63,6 +63,11 @@ import (
 //     redemptions take what they name, a death clears; it counts from the
 //     last death or the oldest file applied. The rules are those of
 //     vouchers.go.
+//   - The fines and bounties on the player are an estimate by kind, faction
+//     and system from the crime lines of the old form, less what the payment
+//     lines cleared, beside the records of the lines of the new form, which
+//     are never added up; a death clears nothing. The rules are those of
+//     crimes.go.
 //   - The stored modules are the game's last list, with every store,
 //     retrieval, purchase, sale and fetch since applied; the rules are those
 //     of stored_modules.go. A line that also patches the loadout changes
@@ -116,6 +121,9 @@ type State struct {
 	// first line of the first batch applied whose header was read. The
 	// vouchers count from it when no death is held.
 	oldestStart time.Time
+	// version is the game version of the file of the latest batch applied, as
+	// its header gives it; not given when that header is not known.
+	version Opt[string]
 
 	// missing is the reason given for a part that was not found, outside
 	// a login that is still arriving.
@@ -220,6 +228,10 @@ type commanderState struct {
 	// vouchers is the ledger of the commander's unclaimed vouchers since
 	// their last death; the rules are those of vouchers.go.
 	vouchers heldVouchers
+
+	// crimes are the fines and bounties on the commander and the records of
+	// the crime lines; the rules are those of crimes.go.
+	crimes heldCrimes
 
 	// storedModules are the game's last list of the commander's stored
 	// modules, with every line since; the rules are those of
@@ -373,6 +385,7 @@ func (s *State) ApplyBatch(b Batch) {
 	if s.oldestStart.IsZero() && b.Header.Known {
 		s.oldestStart = b.Header.Started
 	}
+	s.version = versionOf(b.Header)
 	k := keyOf(b.File)
 	another := !s.file.started || k != s.file.key
 	if another && b.File.Part <= 1 && s.current != nil {
@@ -395,6 +408,15 @@ func (s *State) ApplyBatch(b Batch) {
 	for _, e := range b.Events {
 		s.Apply(e)
 	}
+}
+
+// versionOf returns the game version a file's header gives: not given when
+// the header is not known, or gives a version that is empty or only spaces.
+func versionOf(h Header) Opt[string] {
+	if !h.Known || blank(h.GameVersion) {
+		return Opt[string]{}
+	}
+	return Some(h.GameVersion)
 }
 
 // isLegacy says whether a file's header names a game version below 4.0.0,
@@ -495,6 +517,7 @@ func (s *State) Apply(e Event) {
 		c.place.Docked, c.place.Landed, c.place.OnFoot = false, false, false
 		c.clearStation()
 		c.vouchers.die(e.At)
+		c.crimes.die()
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
 		c.firstLoadout(e)
@@ -554,6 +577,12 @@ func (s *State) Apply(e Event) {
 		c.vouchers.award(e)
 	case VouchersRedeemed:
 		c.vouchers.redeem(e)
+	case CrimeCommitted:
+		c.crimes.committed(e, s.crimeHere(c))
+	case CrimeRecorded:
+		c.crimes.recorded(e, s.crimeHere(c))
+	case CrimePaid:
+		c.crimes.paid(e, s.crimeHere(c))
 	case StoredModulesListed, StoredModuleSold, StoredModuleFetched, ModuleBoughtIntoStorage:
 		c.storedModulesEvent(e)
 	case ShipRedeemed:

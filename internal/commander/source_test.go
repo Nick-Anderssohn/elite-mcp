@@ -62,6 +62,9 @@ func TestEveryEventCarriesItsTime(t *testing.T) {
 		commander.MaterialsChanged{Stamp: s},
 		commander.CargoListed{Stamp: s},
 		commander.SignalDiscovered{Stamp: s},
+		commander.CrimeCommitted{Stamp: s},
+		commander.CrimePaid{Stamp: s},
+		commander.CrimeRecorded{Stamp: s},
 	}
 	for _, e := range events {
 		if !e.When().Equal(at) {

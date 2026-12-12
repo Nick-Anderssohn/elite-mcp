@@ -81,13 +81,15 @@ var rowsKeys = map[string]string{
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
 // figure, or figures and lists of which none is the answer's rows, as
 // unclaimed_vouchers' two lists of bounties and combat bonds beside their
-// sums. Rows returns nil for each of them. A tool is in this set or in
-// rowsKeys, never in both.
+// sums, and fines_and_bounties' two lists of rows and its records. Rows
+// returns nil for each of them. A tool is in this set or in rowsKeys, never
+// in both.
 var rowlessTools = map[string]bool{
 	"system_distance":    true,
 	"commander_status":   true,
 	"unclaimed_vouchers": true,
 	"powerplay_status":   true,
+	"fines_and_bounties": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -1764,8 +1766,134 @@ func All() []Scenario {
 			),
 			LiveCheck: signalsLiveCheckWith(),
 		},
+		{
+			ID:       "LS1",
+			Question: "What fines and bounties do I have on me, with which factions and in which systems?",
+			Tool:     "fines_and_bounties",
+			Args:     map[string]any{},
+			Journals: crimesFolder,
+			// Every crime line is in the older file, so every row is found
+			// only by the walk. The first faction's fine is in Sol; the
+			// second faction's two bounties in Sol are one row, and its
+			// bounty after the jump a row of Alpha Centauri, the largest
+			// first. The third faction's bounties were paid by its name, so
+			// it has no row. The fines paid to the fourth faction, which
+			// fined nothing, cleared no row: a record with no figure, and the
+			// sums are still given.
+			Check: all(
+				rowsExactly(fineRows, crimeRowFields, map[string]any{
+					"faction": crimesFirstFaction, "system": crimesFirstSystem, "estimated_cr": 500.0, "crimes": 1.0,
+					"game_version": crimesOldGameVersion,
+				}),
+				rowsExactly(bountyOnPlayerRows, crimeRowFields,
+					map[string]any{
+						"faction": crimesSecondFaction, "system": crimesSecondSystem, "estimated_cr": 4000.0, "crimes": 1.0,
+						"game_version": crimesOldGameVersion,
+					},
+					map[string]any{
+						"faction": crimesSecondFaction, "system": crimesFirstSystem, "estimated_cr": 3000.0, "crimes": 2.0,
+						"game_version": crimesOldGameVersion,
+					},
+				),
+				eachRowOf(fineRows, anyOrder, fieldHasText("latest_crime_at")),
+				eachRowOf(bountyOnPlayerRows, anyOrder, fieldHasText("latest_crime_at")),
+				resultIs("estimated_fines_cr", 500.0),
+				resultIs("estimated_bounties_on_player_cr", 7000.0),
+				resultIs("estimated_owed_cr", 7500.0),
+				rowsExactly(crimeRecordRows, crimeRecordFields, map[string]any{
+					"line": "PayFines", "system": crimesSecondSystem, "game_version": crimesOldGameVersion,
+					"jurisdiction": crimesFourthFaction, "all_fines": false,
+				}),
+				eachRowOf(crimeRecordRows, anyOrder, fieldHasText("written_at")),
+				resultIs("payments_matching_nothing", 1.0),
+				resultLacks("crime_lines_not_read"),
+				resultLacks("deaths_not_followed"),
+				resultLacks("rows_left_out"),
+				resultLacks("records_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(crimeSumsPart, crimesPart),
+			),
+			LiveCheck: finesAndBountiesLiveCheck,
+		},
+		{
+			ID:       "LS2",
+			Question: "Do I have any fines or bounties on me?",
+			Tool:     "fines_and_bounties",
+			Args:     map[string]any{},
+			Journals: crimesNewFormFolder,
+			// Every crime line of the folder is of the new form: each entry
+			// of its list is a record, the newest line first and a line's
+			// entries in its order, with the figures the line wrote. No
+			// record is added up, so there is no row and no sum, and
+			// not_known says why.
+			Check: all(
+				rowCount(fineRows, 0),
+				rowCount(bountyOnPlayerRows, 0),
+				resultLacks("estimated_fines_cr"),
+				resultLacks("estimated_bounties_on_player_cr"),
+				resultLacks("estimated_owed_cr"),
+				notKnownIsExactly(crimeSumsPart),
+				rowsExactly(crimeRecordRows, crimeRecordFields,
+					map[string]any{
+						"line": "CrimeBountyPayoff", "system": crimesSecondSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "bounty": 1000.0, "fine": 0.0,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesSecondSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesCartel, "fine": 300.0, "bounty": 0.0, "confirmed": true,
+					},
+					map[string]any{
+						"line": "CrimeConfirm", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "confirmed_bounty": 1000.0, "confirmed_fine": 0.0,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "fine": 0.0, "bounty": 1000.0, "confirmed": false,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Power", "jurisdiction": crimesPower, "fine": 0.0, "bounty": 500.0, "confirmed": false,
+					},
+				),
+				eachRowOf(crimeRecordRows, anyOrder, fieldHasText("written_at")),
+				resultLacks("crime_lines_not_read"),
+				resultLacks("payments_matching_nothing"),
+				resultLacks("deaths_not_followed"),
+				resultLacks("records_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+			),
+			LiveCheck: finesAndBountiesLiveCheck,
+		},
 	}
 }
+
+// finesAndBountiesLiveCheck is the LiveCheck of LS1 and LS2: what holds of
+// any answer of fines_and_bounties. Its three lists are lists; every row has
+// a faction, and an estimate and a number of crime lines above zero; every
+// record is of one of the six lines; where it counts from is one of its
+// reasons, or the whole is listed in not_known; the sums, where given, add up
+// and are left out once a listed record is of a crime line or a crime line
+// could not be read; and where they are left out, not_known says so. It
+// requires no number of rows or records.
+var finesAndBountiesLiveCheck = liveChecks(
+	gameStateIsAState,
+	ageIsNotBelowZero,
+	isAListOfRows(fineRows),
+	isAListOfRows(bountyOnPlayerRows),
+	isAListOfRows(crimeRecordRows),
+	rowsHaveText(fineRows, "faction"),
+	rowsHaveText(bountyOnPlayerRows, "faction"),
+	rowsAboveZero(fineRows, "estimated_cr"),
+	rowsAboveZero(fineRows, "crimes"),
+	rowsAboveZero(bountyOnPlayerRows, "estimated_cr"),
+	rowsAboveZero(bountyOnPlayerRows, "crimes"),
+	rowsFieldIsOneOf(crimeRecordRows, "line", crimeLines...),
+	knownOrListed("counts_from_reason", crimesPart, isOneOf(crimeCountsFromReasons...)),
+	knownOrAnyListed("estimated_owed_cr", []string{crimeSumsPart, crimesPart}, numberNotBelowZero),
+	crimeSumsAreSound,
+	crimeSumsLeftOutAfterACrimeRecord,
+)
 
 // politicsLiveCheck is the LiveCheck of PO1 to PO3: what holds of any answer
 // of current_system_politics.
@@ -2167,6 +2295,70 @@ var pledgeCountsFromReasons = []any{"cycle_start", "oldest_journal", "look_back_
 // something of the pledge, which not_known lists only when the player is
 // pledged, or when the pledge is not known.
 var pledgeParts = []string{"pledged", "pledged_power", "rank", "merits", "pledged_since", "next_rank_merits"}
+
+// The stored journal folders of LS1 and LS2, the lists of an answer of
+// fines_and_bounties, and the values its folders hold that their checks
+// assert. The systems and the factions of crimes are well-known public ones,
+// the three the folder vouchers names and one more; the factions of
+// crimes_new_form are made up, and its Power is journaltest's DefaultPower.
+// Every amount is made up and shows no rule of the game. Their builders, in
+// this package's tests, write the same values.
+const (
+	crimesFolder        = "crimes"
+	crimesNewFormFolder = "crimes_new_form"
+	fineRows            = "fines"
+	bountyOnPlayerRows  = "bounties_on_player"
+	crimeRecordRows     = "crime_records"
+	// crimesPart is the part not_known lists when the fines and bounties are
+	// not known, and crimeSumsPart the part it lists when the sums are not
+	// given.
+	crimesPart    = "fines_and_bounties"
+	crimeSumsPart = "estimated_owed_cr"
+	// crimesOldGameVersion is the game version of the two files of crimes,
+	// a build before update 4.5.0.0; crimesNewGameVersion that of the one
+	// file of crimes_new_form.
+	crimesOldGameVersion = "4.4.2.1"
+	crimesNewGameVersion = "4.5.0.0"
+	// The commander logs in in crimesFirstSystem and jumps to
+	// crimesSecondSystem.
+	crimesFirstSystem  = "Sol"
+	crimesSecondSystem = "Alpha Centauri"
+	// crimesFirstFaction fines the player; crimesSecondFaction puts
+	// bounties on them in both systems; crimesThirdFaction's bounties are
+	// paid by its name; and crimesFourthFaction, which fined nothing, is
+	// paid fines.
+	crimesFirstFaction  = voucherGaia
+	crimesSecondFaction = voucherWorkers
+	crimesThirdFaction  = voucherConstitution
+	crimesFourthFaction = "Alpha Centauri Inc"
+	// The jurisdictions of crimes_new_form: two made-up factions and a
+	// made-up Power.
+	crimesSyndicate = "Made Up Syndicate"
+	crimesCartel    = "Made Up Cartel"
+	crimesPower     = "Made Up Power"
+)
+
+// crimeRowFields are the fields of a row of fines_and_bounties that are no
+// time; crimeRecordFields those of a record.
+var (
+	crimeRowFields    = []string{"faction", "system", "estimated_cr", "crimes", "game_version"}
+	crimeRecordFields = []string{
+		"line", "system", "game_version", "jurisdiction_type", "jurisdiction",
+		"fine", "bounty", "confirmed", "confirmed_fine", "confirmed_bounty", "all_fines",
+	}
+)
+
+// crimeLines are the lines a record of fines_and_bounties can be of, by the
+// journal's own names; crimeLinesOfACrime are those of them that are crime
+// lines, the others being payment lines.
+var (
+	crimeLines         = []any{"CommitCrime", "CrimeConfirm", "CrimeBountyPayoff", "Surrender", "PayFines", "PayBounties"}
+	crimeLinesOfACrime = crimeLines[:4]
+)
+
+// crimeCountsFromReasons are the reasons an answer of fines_and_bounties can
+// give for the time it counts from.
+var crimeCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
 
 // The stored journal folder of UV1, its two lists of rows, and the factions
 // it awards vouchers of, well-known public ones.

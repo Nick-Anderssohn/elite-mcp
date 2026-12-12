@@ -827,7 +827,13 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnGameNewerThanChecked.String(), "game newer than checked"},
 		{WarnSideFileUnusable.String(), "side file unusable"},
 		{WarnSignalTypeNotListed.String(), "signal type not listed"},
+		{WarnCrimeLinesNotRead.String(), "crime lines not read"},
+		{WarnPaymentsMatchingNothing.String(), "payments matching nothing"},
+		{WarnDeathsNotFollowed.String(), "deaths not followed"},
 		{WarningKind(0).String(), "unknown warning kind"},
+		{CrimeFine.String(), "fines"},
+		{CrimeBounty.String(), "bounties"},
+		{CrimeKind(0).String(), "unknown crime kind"},
 	} {
 		if c.got != c.want {
 			t.Errorf("String() = %q, want %q", c.got, c.want)

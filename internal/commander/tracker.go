@@ -301,6 +301,25 @@ func (t *Tracker) Vouchers(ctx context.Context) (VouchersView, error) {
 	})
 }
 
+// FinesAndBounties answers what fines and bounties are on the player: an
+// estimate by faction and system from the crime and payment lines of the old
+// form, and the records of what the crime lines of the new form wrote. It
+// needs a login and every journal file inside the look-back, so the walk goes
+// on to the look-back cap or the oldest file, and reads no side file. The
+// answer does not depend on what was asked before. Its Meta warns of crime
+// lines not read, payments that matched nothing and deaths not followed.
+func (t *Tracker) FinesAndBounties(ctx context.Context) (FinesAndBountiesView, error) {
+	return ask(ctx, t, question[FinesAndBountiesView]{
+		needs: finesAndBountiesNeeds,
+		take: func(r reading) FinesAndBountiesView {
+			v := r.state.FinesAndBounties()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, crimeWarnings(v)...)
+			return FinesAndBountiesView{Meta: meta, FinesAndBounties: v}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

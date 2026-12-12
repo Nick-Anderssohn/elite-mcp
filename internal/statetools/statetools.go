@@ -41,6 +41,7 @@ type Tracker interface {
 	Ranks(ctx context.Context) (commander.RanksView, error)
 	Missions(ctx context.Context) (commander.MissionsView, error)
 	Vouchers(ctx context.Context) (commander.VouchersView, error)
+	FinesAndBounties(ctx context.Context) (commander.FinesAndBountiesView, error)
 	StoredShips(ctx context.Context) (commander.StoredShipsView, error)
 	StoredModules(ctx context.Context) (commander.StoredModulesView, error)
 	Pledge(ctx context.Context) (commander.PledgeView, error)
@@ -75,6 +76,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addCommanderRanks,
 		addMissions,
 		addUnclaimedVouchers,
+		addFinesAndBounties,
 		addStoredShips,
 		addStoredModules,
 		addPowerplayStatus,

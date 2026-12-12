@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -158,6 +158,33 @@
 // lines not of type USS that hold a key of a signal source, which say that a
 // person must look. Its line, which starts "live signals:", holds counts
 // only.
+// TestLiveCrimes checks the decoding of the crime and payment lines the same
+// way: it counts the CrimeCommitted, CrimePaid and CrimeRecorded events the
+// reader gave, the lists of jurisdictions they give and the entries of those
+// lists, against the raw CommitCrime, PayFines and PayBounties lines, the raw
+// CrimeConfirm, CrimeBountyPayoff and Surrender lines, and the crime lines
+// whose Jurisdictions holds a JSON array and its entries, counted from the
+// raw bytes with no decoder, before the reader reads the folder and again
+// after it, taken again at most three times while such a line was written in
+// between. Each of those five figures must equal its raw figure, so a line
+// the reader drops, and a list or an entry it does not give, fail it; it
+// passes with no such line, and with lines of older builds alone. Everything
+// else it only reports: the values the events give of the keys the reader
+// reads against the raw lines that hold those keys, the lists of another
+// shape, the entries of a type other than Faction or Power, the lines of a
+// file of gamedata.CheckedGameVersion or later, and, from a replay through
+// commander.State one event at a time, the crime lines that added to a row,
+// gave a record or were not read, those whose own fine or bounty is in no
+// row, the payments that cleared a row or matched nothing, and the rows,
+// records and deaths not followed at the end; for the game can fine the
+// player with no crime line, and a line of the current build that differs
+// from the community's journal schemas is news for the owner. It also counts
+// the keys of those raw lines that its own list, the keys the community's
+// journal schemas (jixxed/ed-journal-schemas, commit 128c100) give the six
+// lines, lacks. Its line starts "live crimes:" and holds counts only; when a
+// key is unknown, a second line, "live crimes: unknown keys:", names each one
+// that is at most 40 characters of ASCII letters, digits and underscores, as
+// Event.Key or Event.Jurisdictions[].Key, and never a value.
 // TestReplayStoredModules is the stored-module replay: each list of stored
 // modules the game wrote is compared as a whole with the modules the State
 // held for that commander just before it, with transit judged at the list's
@@ -196,7 +223,7 @@
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
 // TestLiveStoredShips, TestLivePower, TestLiveStations, TestLiveShipLoadouts,
 // TestLivePowerplay, TestLivePolitics, TestLiveSideFiles,
-// TestLiveRebuyAndAmmunition, TestLiveSignals,
+// TestLiveRebuyAndAmmunition, TestLiveSignals, TestLiveCrimes,
 // TestReplayMaterials, TestReplayStoredModules and the recipe and roll
 // replays. Each of these is a function over a journal folder, which the flagged test hands the real
 // folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one
@@ -207,7 +234,9 @@
 // name, no line and no value from a journal, in a log line or in a failure.
 // The one exception, approved by the owner on 2026-12-05 (docs/decisions.md),
 // is a check that finds a game code its table lacks, which may print that
-// code and nothing else of its line. No test prints the path of the real
+// code and nothing else of its line. One more, by the plan of cycle 33, is
+// the name of a key of a crime or payment line that TestLiveCrimes's list of
+// keys lacks, never its value. No test prints the path of the real
 // journal folder, which holds the Windows account name: a failure about the
 // folder names its problem, never its path.
 //

@@ -627,6 +627,24 @@ func markedAnswer() map[string]any {
 			"uss_type": m("signals.uss_type"), "threat_level": 2, "expires_at": m("signals.expires_at"), "expired": false,
 			"spawning_faction": m("signals.spawning_faction"), "spawning_state": m("signals.spawning_state"),
 		}},
+		// fines_and_bounties': a row of each kind, a record of a payment
+		// line, which withholds no sum, and the three sums, the last the
+		// other two added up. counts_from and counts_from_reason are
+		// unclaimed_vouchers' own, above.
+		"fines": []any{map[string]any{
+			"faction": m("fines.faction"), "system": m("fines.system"), "estimated_cr": 500, "crimes": 1,
+			"latest_crime_at": m("fines.latest_crime_at"), "game_version": m("fines.game_version"),
+		}},
+		"bounties_on_player": []any{map[string]any{
+			"faction": m("bounties_on_player.faction"), "system": m("bounties_on_player.system"), "estimated_cr": 7000, "crimes": 3,
+			"latest_crime_at": m("bounties_on_player.latest_crime_at"), "game_version": m("bounties_on_player.game_version"),
+		}},
+		"estimated_fines_cr": 500, "estimated_bounties_on_player_cr": 7000, "estimated_owed_cr": 7500,
+		"crime_records": []any{map[string]any{
+			"line": "PayFines", "written_at": m("crime_records.written_at"), "system": m("crime_records.system"),
+			"game_version": m("crime_records.game_version"), "jurisdiction": m("crime_records.jurisdiction"), "all_fines": false,
+		}},
+		"payments_matching_nothing": 1,
 	}
 }
 

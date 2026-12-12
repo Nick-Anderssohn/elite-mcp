@@ -51,7 +51,9 @@ func twinPlaces() map[string]twinPlace {
 	}
 	return map[string]twinPlace{
 		"docked": {
-			line: func(twin any) string { return journaltest.Docked{StationName: symbol, StationNameLocalised: twin}.Line() },
+			line: func(twin any) string {
+				return journaltest.Docked{StationName: symbol, StationNameLocalised: twin}.Line()
+			},
 			with: func(events []commander.Event, text commander.Opt[string]) []commander.Event {
 				e := events[0].(commander.Docked)
 				e.StationText = text
@@ -59,7 +61,9 @@ func twinPlaces() map[string]twinPlace {
 			},
 		},
 		"undocked": {
-			line: func(twin any) string { return journaltest.Undocked{StationName: symbol, StationNameLocalised: twin}.Line() },
+			line: func(twin any) string {
+				return journaltest.Undocked{StationName: symbol, StationNameLocalised: twin}.Line()
+			},
 			with: func(events []commander.Event, text commander.Opt[string]) []commander.Event {
 				e := events[0].(commander.Undocked)
 				e.StationText = text

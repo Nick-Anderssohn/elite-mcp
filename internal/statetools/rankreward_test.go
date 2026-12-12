@@ -18,7 +18,7 @@ const rankRewardWarning = "The player's Powerplay rank changed after the game la
 // which commander gives a WarnRankRewardNotCounted, is answered with that
 // warning once; and that a view whose rank did not change is answered with
 // none. material_trade is asked without a plan, from Materials, and with one,
-// from EngineeringInputs.
+// from EngineeringInputs; synthesis is asked from Materials.
 func TestRankRewardWarningReachesTheAnswer(t *testing.T) {
 	// marked gives a view's materials and Meta what commander gives them when
 	// the rank changed since the list.
@@ -59,6 +59,9 @@ func TestRankRewardWarningReachesTheAnswer(t *testing.T) {
 				{&fakeTracker{materials: materialsOf(changed)}, materialTrade, tr1Args()},
 				{&fakeTracker{inputs: inputsOf(changed)}, materialTrade, withPlan(tr1Args(), rangeEntry())},
 			}
+		}},
+		{"synthesis", func(changed bool) []call {
+			return []call{{&fakeTracker{materials: materialsOf(changed)}, synthesis, map[string]any{}}}
 		}},
 	}
 	for _, tool := range tools {

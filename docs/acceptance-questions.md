@@ -64,6 +64,12 @@ System names are well-known public systems, used as examples. Most search and di
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
 
+## `system_factions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SF1 | Which minor factions are in Sol, and which of them controls it? | Every faction of one system, none left out; the one that controls it |
+
 ## `system_distance`
 
 | Id | Question | What it exercises |

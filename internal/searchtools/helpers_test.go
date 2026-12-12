@@ -17,9 +17,9 @@ import (
 )
 
 // fakeSearcher records the queries it is given and answers with page,
-// bodyPage, systemPage, starPage or distance, or err. Like search.Service, it
-// normalises a query first and returns the domain's error for one that is
-// invalid.
+// bodyPage, systemPage, starPage, distance or factions, or err. Like
+// search.Service, it normalises a query first and returns the domain's error
+// for one that is invalid, and refuses a blank system's factions.
 type fakeSearcher struct {
 	mu          sync.Mutex
 	queries     []search.StationQuery
@@ -32,7 +32,11 @@ type fakeSearcher struct {
 	starPage    search.StarPage
 	distQueries []search.DistanceQuery
 	distance    search.SystemDistance
-	err         error
+	// factionsAsked are the systems whose factions the fake was asked for,
+	// as the tool passed them on.
+	factionsAsked []string
+	factions      search.SystemFactions
+	err           error
 }
 
 func (f *fakeSearcher) Stations(_ context.Context, q search.StationQuery) (search.StationPage, error) {
@@ -100,15 +104,41 @@ func (f *fakeSearcher) Distance(_ context.Context, q search.DistanceQuery) (sear
 	return f.distance, nil
 }
 
+func (f *fakeSearcher) SystemFactions(_ context.Context, system string) (search.SystemFactions, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.factionsAsked = append(f.factionsAsked, system)
+	if strings.TrimSpace(system) == "" {
+		return search.SystemFactions{}, &search.InvalidQueryError{Field: "System", Problem: search.ProblemMissing, Value: system}
+	}
+	if f.err != nil {
+		return search.SystemFactions{}, f.err
+	}
+	return f.factions, nil
+}
+
+// lastFactionsSystem returns the one system whose factions the fake was
+// asked for, failing the test when it was also given any query.
+func (f *fakeSearcher) lastFactionsSystem(t *testing.T) string {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.distQueries)
+	if len(f.factionsAsked) != 1 || others != 0 {
+		t.Fatalf("the searcher was asked for the factions of %d systems and got %d queries, want 1 and 0", len(f.factionsAsked), others)
+	}
+	return f.factionsAsked[0]
+}
+
 // lastDistanceQuery returns the one distance query the fake was given,
 // failing the test when it was also given any search query.
 func (f *fakeSearcher) lastDistanceQuery(t *testing.T) search.DistanceQuery {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.distQueries) != 1 || len(f.queries)+len(f.bodyQueries)+len(f.sysQueries)+len(f.starQueries) != 0 {
-		t.Fatalf("the searcher got %d distance queries and %d search queries, want 1 and 0",
-			len(f.distQueries), len(f.queries)+len(f.bodyQueries)+len(f.sysQueries)+len(f.starQueries))
+	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.factionsAsked)
+	if len(f.distQueries) != 1 || others != 0 {
+		t.Fatalf("the searcher got %d distance queries and %d other queries, want 1 and 0", len(f.distQueries), others)
 	}
 	return f.distQueries[0]
 }

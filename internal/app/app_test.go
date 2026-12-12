@@ -121,6 +121,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
 		"system_distance":        {"distance between two systems", "least number of jumps"},
+		"system_factions":        {"every minor faction of one system"},
 		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
 		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},

@@ -1,0 +1,137 @@
+{
+  "name": "system_factions",
+  "description": "Lists every minor faction of one Elite Dangerous star system, the faction of most influence first: each faction's name, its influence, its main state, its active, pending and recovering states, its government and allegiance, and whether it controls the system. No faction is left out and no list is cut short, as find_systems cuts a row's factions to keep a page small. A system nobody lives in has no factions, and the answer then lists none. The data comes from Spansh and is reported by players, so it can be hours or days old. updated_at and age_hours are those of Spansh's whole record of the system: Spansh gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is, and an answer should say so. system may be left out: the factions are then those of the system the player is in, read from the game's journal files on this PC, and the answer says so in system_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To find the systems a faction is in, is absent from or controls, use find_systems; the player's own reputation with the factions of the system they are in is current_system_politics's.\nExample: {\"system\": \"Sol\"}\nExample: {}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "system": {
+        "description": "The star system whose factions to list, by its exact name, for example Sol. Left out, it is the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_hours": {
+        "description": "Whole hours since updated_at.",
+        "type": "integer"
+      },
+      "controlling_faction": {
+        "description": "Spansh's name for the minor faction that controls the system. Absent when Spansh gives none.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "factions": {
+        "description": "Every minor faction Spansh lists for the system, the one of most influence first, each with every state of its lists. Empty when Spansh lists none.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "active_states": {
+              "description": "Spansh's names for the faction's active states, every one. Absent when it has none.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "allegiance": {
+              "description": "The faction's allegiance, as the allegiance argument of find_systems names it. Absent when Spansh gives none, or one this server does not know.",
+              "type": "string"
+            },
+            "controls_system": {
+              "description": "True when this faction is the system's controlling faction. Absent when it is not.",
+              "type": "boolean"
+            },
+            "government": {
+              "description": "Spansh's name for the faction's government. Absent when Spansh gives none.",
+              "type": "string"
+            },
+            "influence_percent": {
+              "description": "The faction's influence in the system, in percent, to one decimal.",
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pending_states": {
+              "description": "Spansh's names for the faction's pending states. Absent when the faction has none.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "recovering_states": {
+              "description": "Spansh's names for the faction's recovering states. Absent when the faction has none.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "state": {
+              "description": "Spansh's name for the faction's main state.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "influence_percent",
+            "state"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "hint": {
+        "description": "Advice on the answer: present only when Spansh lists no faction for the system.",
+        "type": "string"
+      },
+      "player_location_age_seconds": {
+        "description": "Whole seconds since player_location_seen_at. Present only when the system was not named.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "player_location_seen_at": {
+        "description": "When the game's journal last placed the player in that system, in UTC (RFC 3339). Present only when the system was not named.",
+        "type": "string"
+      },
+      "system": {
+        "description": "The canonical name of the system whose factions are listed.",
+        "type": "string"
+      },
+      "system_is_player_location": {
+        "description": "True when system was not named in the call: it is the system the game's journal last placed the player in. Absent when it was named.",
+        "type": "boolean"
+      },
+      "updated_at": {
+        "description": "When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "system",
+      "factions",
+      "updated_at",
+      "age_hours",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

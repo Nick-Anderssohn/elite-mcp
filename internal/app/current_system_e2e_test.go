@@ -268,6 +268,10 @@ func (f failingSearcher) Distance(context.Context, search.DistanceQuery) (search
 	return search.SystemDistance{}, f.err
 }
 
+func (f failingSearcher) SystemFactions(context.Context, string) (search.SystemFactions, error) {
+	return search.SystemFactions{}, f.err
+}
+
 // connectStub builds a server with the search tools over svc and the
 // player's system from a Tracker on the journal folder dir, wired as New
 // wires them, on a clock fixed at now and a protected server logging at
@@ -339,7 +343,7 @@ func TestNamedSearchReadsNoJournalFile(t *testing.T) {
 	}
 }
 
-// TestEverySearchToolStartsFromThePlayersSystem asks each of the seven
+// TestEverySearchToolStartsFromThePlayersSystem asks each of the eight
 // tools that start from a system its scenario that starts from Sol, with
 // that system left out, on the stored folder current_system, whose player
 // is in Sol, moved to the time the scenario's set was recorded. The server
@@ -355,7 +359,7 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 	slices.Sort(tools)
 	want := []string{
 		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
-		"find_stations", "find_systems", "system_distance",
+		"find_stations", "find_systems", "system_distance", "system_factions",
 	}
 	if !slices.Equal(tools, want) {
 		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)
@@ -385,8 +389,11 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 func checkPlayersLocation(t *testing.T, tool string, got map[string]any, now time.Time) {
 	t.Helper()
 	flag := "reference_is_player_location"
-	if tool == "system_distance" {
+	switch tool {
+	case "system_distance":
 		flag = "from_is_player_location"
+	case "system_factions":
+		flag = "system_is_player_location"
 	}
 	if got[flag] != true {
 		t.Errorf("the answer's %s is %v, want true", flag, got[flag])

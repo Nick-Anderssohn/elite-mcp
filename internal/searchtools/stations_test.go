@@ -644,6 +644,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("find_systems", testSystemsSchemaComesFromDomain)
 	t.Run("find_stars", testStarsSchemaComesFromDomain)
 	t.Run("system_distance", testDistanceSchemaComesFromDomain)
+	t.Run("system_factions", testSystemFactionsSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -701,6 +702,7 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("find_systems", testSystemsDescriptionRules)
 	t.Run("find_stars", testStarsDescriptionRules)
 	t.Run("system_distance", testDistanceDescriptionRules)
+	t.Run("system_factions", testSystemFactionsDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -736,6 +738,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)
 	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
 	t.Run("system_distance", testDistanceLargestAnswerFitsBudget)
+	t.Run("system_factions", testSystemFactionsLargestAnswerFitsBudget)
 }
 
 // TestFindStationsByName checks station_name: it reaches the query as the

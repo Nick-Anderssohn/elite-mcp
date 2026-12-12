@@ -826,3 +826,42 @@ func notKnownIsExactly(parts ...string) func(map[string]any) error {
 		return nil
 	}
 }
+
+// everyFactionOf returns a Check that requires an answer of system_factions
+// to list the factions of system: the answer names it; it lists at least one
+// faction, each with a name and an influence_percent from 0 to 100; exactly
+// one is marked controls_system, and its name is the answer's
+// controlling_faction; and updated_at has text. It asserts no name, count or
+// share, which change from day to day.
+func everyFactionOf(system string) func(map[string]any) error {
+	return all(
+		resultIs("system", system),
+		resultPasses(listNotEmpty(factionRows)),
+		eachRowOf(factionRows, anyOrder, fieldHasText("name"), atLeast("influence_percent", 0), atMost("influence_percent", 100)),
+		oneControllingFaction,
+		resultPasses(fieldHasText("updated_at")),
+	)
+}
+
+// oneControllingFaction requires exactly one faction of an answer of
+// system_factions to be marked controls_system, and its name to be the
+// answer's controlling_faction.
+func oneControllingFaction(result map[string]any) error {
+	rows, err := rowsUnder(result, factionRows)
+	if err != nil {
+		return err
+	}
+	var controls []any
+	for _, row := range rows {
+		if row["controls_system"] == true {
+			controls = append(controls, row["name"])
+		}
+	}
+	if len(controls) != 1 {
+		return fmt.Errorf("%d factions are marked controls_system, want exactly one: %v", len(controls), controls)
+	}
+	if want, ok := result["controlling_faction"].(string); !ok || controls[0] != want {
+		return fmt.Errorf("the faction marked controls_system is %v, and the result's controlling_faction is %v", controls[0], result["controlling_faction"])
+	}
+	return nil
+}

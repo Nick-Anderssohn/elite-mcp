@@ -63,6 +63,7 @@ var rowsKeys = map[string]string{
 	"find_bodies":             bodyRows,
 	"find_systems":            systemRows,
 	"find_stars":              starRows,
+	"system_factions":         factionRows,
 	"ship_loadout":            moduleRows,
 	"plotted_route":           stopRows,
 	"materials":               materialRows,
@@ -663,6 +664,16 @@ func All() []Scenario {
 				fieldIs("main_star", true),
 				atMost("distance_ly", 15),
 			),
+		},
+		{
+			ID:       "SF1",
+			Question: "Which minor factions are in Sol, and which of them controls it?",
+			Tool:     "system_factions",
+			Args: map[string]any{
+				"system": "Sol",
+			},
+			WantRows: true,
+			Check:    everyFactionOf("Sol"),
 		},
 		{
 			ID:       "D1",
@@ -1976,7 +1987,8 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the six searches and the distance between two systems.
+// from one: the six searches, the distance between two systems and the
+// factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
@@ -1985,6 +1997,7 @@ var startingSystems = map[string]startingSystem{
 	"find_systems":           {"reference_system", "reference_is_player_location"},
 	"find_stars":             {"reference_system", "reference_is_player_location"},
 	"system_distance":        {"from_system", "from_is_player_location"},
+	"system_factions":        {"system", "system_is_player_location"},
 }
 
 // startedFromThePlayersSystem returns a Check that requires an answer of
@@ -2047,8 +2060,9 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // FromThePlayersSystem returns, for each tool whose call starts from a
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
-// AskedFromThePlayersSystem gives it: one for each of the six searches and
-// one for the distance between two systems.
+// AskedFromThePlayersSystem gives it: one for each of the six searches, one
+// for the distance between two systems and one for the factions of one
+// system.
 func FromThePlayersSystem() []Scenario {
 	var out []Scenario
 	done := map[string]bool{}

@@ -114,8 +114,8 @@ func TestProcess(t *testing.T) {
 		// Each of these asks every scenario of its tool, from the folder
 		// they share moved in time, of one child process: SL1 to SL6 each
 		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
-		// and EP2, TR1, MI1, UV1, SS1 and SM1. EP3 is asked against the
-		// folder of EN1 to EN3, and CG3 against its own folder,
+		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 is asked
+		// against the folder of EN1 to EN3, and CG3 against its own folder,
 		// powerplay_cargo, so each is asked of a child of its own; SL7,
 		// EP4 and SS2 are asked against the folder hangar, in
 		// another_ship_answers.
@@ -145,6 +145,9 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("material_trade_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "material_trade", "TR1")
+		})
+		t.Run("synthesis_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "synthesis", "SY1")
 		})
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")

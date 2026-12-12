@@ -555,3 +555,204 @@ func TestLoadoutViewIsACopy(t *testing.T) {
 		t.Error("changing a loadout view changed the Tracker")
 	}
 }
+
+// TestRebuyAndAmmunitionOfTheLoadoutLine checks that the rebuy cost a
+// loadout line gave is held with the loadout of its ship, at its time, for
+// every ship, and changes only with that ship's next loadout line; and that
+// a module's ammunition is known exactly when its on and priority are, and
+// is never held for a passenger cabin.
+func TestRebuyAndAmmunitionOfTheLoadoutLine(t *testing.T) {
+	const cannonCode = "hpt_multicannon_gimbal_medium"
+	// cannon is a multi-cannon in MediumHardpoint2 with its ammunition.
+	cannon := func(clip, hopper int) FittedModule {
+		m := plain("MediumHardpoint2", cannonCode)
+		m.AmmoInClip, m.AmmoInHopper = Some(clip), Some(hopper)
+		return m
+	}
+	// armed is a loadout line of a ship with the made-up modules, the
+	// multi-cannon and a rebuy cost.
+	armed := func(minutes int, id ShipID, rebuy int64, clip, hopper int) ShipSeen {
+		e := seen(minutes, id, append(fitted(), cannon(clip, hopper))...)
+		e.Rebuy = Some(rebuy)
+		return e
+	}
+	line := armed(2, 1, 1234500, 90, 2100)
+	// ammunitionOf returns what a slot holds of ammunition.
+	ammunitionOf := func(t *testing.T, l Loadout, slot string) (Opt[int], Opt[int], Known) {
+		t.Helper()
+		f := slotIn(t, l, slot)
+		return f.AmmoInClip, f.AmmoInHopper, f.OnKnown
+	}
+	// wantNone fails the test when a slot holds ammunition or its on is
+	// known: the module entered its slot after the loadout line.
+	wantNone := func(t *testing.T, l Loadout, slot string) {
+		t.Helper()
+		if clip, hopper, known := ammunitionOf(t, l, slot); clip.Given || hopper.Given || known != NotKnownSinceAChange {
+			t.Errorf("%s: ammunition %+v and %+v, on %v; want none, not known since a change", slot, clip, hopper, known)
+		}
+	}
+
+	t.Run("held_with_the_line", func(t *testing.T) {
+		l := current(t, aboard(line)...)
+		if l.Figures.Rebuy != Some[int64](1234500) || !l.AsOf.Equal(at(2)) {
+			t.Errorf("rebuy %+v as of %v, want 1234500 as of minute 2", l.Figures.Rebuy, l.AsOf)
+		}
+		if clip, hopper, known := ammunitionOf(t, l, "MediumHardpoint2"); clip != Some(90) || hopper != Some(2100) || known != KnownYes {
+			t.Errorf("multi-cannon %+v and %+v, on %v; want 90 and 2100, known", clip, hopper, known)
+		}
+		if clip, hopper, _ := ammunitionOf(t, l, "MediumHardpoint1"); clip.Given || hopper.Given {
+			t.Errorf("the laser holds ammunition %+v and %+v; the line gave none", clip, hopper)
+		}
+		// The Tracker's views carry the same.
+		tr := track(source(file(0, aboard(line)...)))
+		v := loadout(t, tr)
+		if v.Loadout.Figures.Rebuy != Some[int64](1234500) || slotIn(t, v.Loadout, "MediumHardpoint2").AmmoInClip != Some(90) {
+			t.Errorf("Loadout view: rebuy %+v, modules %+v", v.Loadout.Figures.Rebuy, v.Loadout.Modules)
+		}
+		in, err := tr.EngineeringInputs(t.Context())
+		if err != nil {
+			t.Fatalf("EngineeringInputs: %v", err)
+		}
+		if in.Loadout.Figures.Rebuy != Some[int64](1234500) || slotIn(t, in.Loadout, "MediumHardpoint2").AmmoInHopper != Some(2100) {
+			t.Errorf("EngineeringInputs view: rebuy %+v, modules %+v", in.Loadout.Figures.Rebuy, in.Loadout.Modules)
+		}
+	})
+	t.Run("held_for_every_ship", func(t *testing.T) {
+		s := applied(aboard(line, ShipSwitched{Stamp: st(10), TypeCode: "Eagle", ShipID: 2}, armed(11, 2, 50000, 5, 6))...)
+		one, ok := s.LoadoutOf(1)
+		if !ok || one.Figures.Rebuy != Some[int64](1234500) || !one.AsOf.Equal(at(2)) || slotIn(t, one, "MediumHardpoint2").AmmoInClip != Some(90) {
+			t.Errorf("ship 1 not flown: rebuy %+v as of %v, want 1234500 as of minute 2", one.Figures.Rebuy, one.AsOf)
+		}
+		two, ok := s.LoadoutOf(2)
+		if !ok || two.Figures.Rebuy != Some[int64](50000) || !two.AsOf.Equal(at(11)) || slotIn(t, two, "MediumHardpoint2").AmmoInClip != Some(5) {
+			t.Errorf("ship 2 flown: rebuy %+v as of %v, want 50000 as of minute 11", two.Figures.Rebuy, two.AsOf)
+		}
+	})
+	t.Run("a_module_line_does_not_change_the_rebuy_cost", func(t *testing.T) {
+		l := current(t, aboard(line,
+			ModuleBought{Stamp: st(10), Slot: "Slot02_Size2", BuyItem: "$int_cargorack_size2_class1_name;"},
+			roll(11, Engineering{Quality: Some(0.9)}),
+			ModuleSold{Stamp: st(12), Slot: "MediumHardpoint1"},
+		)...)
+		if l.Figures.Rebuy != Some[int64](1234500) || !l.AsOf.Equal(at(2)) || !l.ModulesChangedAt.Equal(at(12)) {
+			t.Errorf("rebuy %+v as of %v, modules changed %v; want the line's, from minute 2, modules of minute 12", l.Figures.Rebuy, l.AsOf, l.ModulesChangedAt)
+		}
+		if clip, hopper, known := ammunitionOf(t, l, "MediumHardpoint2"); clip != Some(90) || hopper != Some(2100) || known != KnownYes {
+			t.Errorf("a module that stayed in its slot lost its ammunition: %+v and %+v, on %v", clip, hopper, known)
+		}
+	})
+	t.Run("the_next_line_replaces_both", func(t *testing.T) {
+		l := current(t, aboard(line, armed(5, 1, 2000, 10, 20))...)
+		if l.Figures.Rebuy != Some[int64](2000) || !l.AsOf.Equal(at(5)) {
+			t.Errorf("rebuy %+v as of %v, want the next line's 2000", l.Figures.Rebuy, l.AsOf)
+		}
+		if clip, hopper, _ := ammunitionOf(t, l, "MediumHardpoint2"); clip != Some(10) || hopper != Some(20) {
+			t.Errorf("ammunition %+v and %+v, want the next line's 10 and 20", clip, hopper)
+		}
+		// A next line that gives neither leaves neither given.
+		l = current(t, aboard(line, seen(5, 1, append(fitted(), plain("MediumHardpoint2", cannonCode))...))...)
+		if l.Figures.Rebuy.Given {
+			t.Errorf("rebuy %+v after a line that gives none", l.Figures.Rebuy)
+		}
+		if clip, hopper, known := ammunitionOf(t, l, "MediumHardpoint2"); clip.Given || hopper.Given || known != KnownYes {
+			t.Errorf("ammunition %+v and %+v, on %v, after a line that gives none", clip, hopper, known)
+		}
+	})
+	t.Run("a_line_without_the_keys", func(t *testing.T) {
+		l := current(t, aboard()...)
+		if l.Figures.Rebuy.Given {
+			t.Errorf("rebuy %+v of a line that gives none", l.Figures.Rebuy)
+		}
+		for _, f := range l.Modules {
+			if f.AmmoInClip.Given || f.AmmoInHopper.Given || f.OnKnown != KnownYes {
+				t.Errorf("%s: ammunition %+v and %+v, on %v; want none, and its on known", f.Slot, f.AmmoInClip, f.AmmoInHopper, f.OnKnown)
+			}
+		}
+	})
+	t.Run("a_rebuy_cost_of_zero_is_kept", func(t *testing.T) {
+		l := current(t, aboard(armed(2, 1, 0, 0, 0))...)
+		if l.Figures.Rebuy != Some[int64](0) {
+			t.Errorf("rebuy %+v, want 0, given", l.Figures.Rebuy)
+		}
+		if clip, hopper, _ := ammunitionOf(t, l, "MediumHardpoint2"); clip != Some(0) || hopper != Some(0) {
+			t.Errorf("ammunition %+v and %+v, want 0 and 0, given", clip, hopper)
+		}
+	})
+	t.Run("a_roll_keeps_the_ammunition", func(t *testing.T) {
+		l := current(t, aboard(line, ModuleEngineered{Stamp: st(10), Slot: "mediumhardpoint2", Module: "Hpt_MultiCannon_Gimbal_Medium",
+			Engineering: Engineering{BlueprintName: Some("Weapon_HighCapacity"), Level: Some(1), Quality: Some(0.5)}})...)
+		if clip, hopper, known := ammunitionOf(t, l, "mediumhardpoint2"); clip != Some(90) || hopper != Some(2100) || known != KnownYes {
+			t.Errorf("after a roll on the module in place: %+v and %+v, on %v; want 90 and 2100, known", clip, hopper, known)
+		}
+		if l.Figures.Rebuy != Some[int64](1234500) {
+			t.Errorf("rebuy %+v after a roll, want the line's", l.Figures.Rebuy)
+		}
+	})
+	t.Run("bought", func(t *testing.T) {
+		wantNone(t, current(t, aboard(line, ModuleBought{Stamp: st(10), Slot: "MediumHardpoint2", BuyItem: "$" + cannonCode + "_name;",
+			SellItem: Some("$" + cannonCode + "_name;")})...), "MediumHardpoint2")
+	})
+	t.Run("retrieved", func(t *testing.T) {
+		wantNone(t, current(t, aboard(line, ModuleRetrieved{Stamp: st(10), Slot: "MediumHardpoint2", RetrievedItem: "$" + cannonCode + "_name;",
+			SwapOutItem: Some("$" + cannonCode + "_name;")})...), "MediumHardpoint2")
+	})
+	t.Run("swapped", func(t *testing.T) {
+		l := current(t, aboard(line, ModulesSwapped{Stamp: st(10), FromSlot: "MediumHardpoint1", ToSlot: "MediumHardpoint2"})...)
+		if slotIn(t, l, "MediumHardpoint1").Code != cannonCode {
+			t.Fatalf("slots %v: the multi-cannon did not move", slotNames(l))
+		}
+		wantNone(t, l, "MediumHardpoint1")
+		wantNone(t, l, "MediumHardpoint2")
+		// A swap into an empty slot moves it there with none.
+		l = current(t, aboard(line, ModulesSwapped{Stamp: st(10), FromSlot: "MediumHardpoint2", ToSlot: "MediumHardpoint3", ToItem: Some(EmptyItem)})...)
+		wantNone(t, l, "MediumHardpoint3")
+	})
+	t.Run("stored_with_a_replacement", func(t *testing.T) {
+		wantNone(t, current(t, aboard(line, ModuleStored{Stamp: st(10), Slot: "MediumHardpoint2", StoredItem: "$" + cannonCode + "_name;",
+			ReplacementItem: Some("$" + cannonCode + "_name;")})...), "MediumHardpoint2")
+	})
+	t.Run("a_roll_naming_another_module", func(t *testing.T) {
+		l := current(t, aboard(line, ModuleEngineered{Stamp: st(10), Slot: "MediumHardpoint2", Module: "hpt_multicannon_fixed_medium",
+			Engineering: Engineering{BlueprintName: Some("Weapon_HighCapacity"), Level: Some(1), Quality: Some(0.5)}})...)
+		wantNone(t, l, "MediumHardpoint2")
+	})
+	t.Run("a_passenger_cabin_holds_no_ammunition", func(t *testing.T) {
+		if !passengerCabin.Valid() {
+			t.Fatalf("%q is no kind of module of gamedata's", passengerCabin)
+		}
+		cabins := []string{"int_passengercabin_size4_class1", "$Int_PassengerCabin_Size6_Class3_name;", "int_mkii_passengercabin_size4_class2"}
+		for _, code := range cabins {
+			if !TakesNoAmmunition(code) {
+				t.Errorf("%s: not taken for a passenger cabin", code)
+			}
+		}
+		for _, code := range []string{cannonCode, "int_madeup_size4_class5", ""} {
+			if TakesNoAmmunition(code) {
+				t.Errorf("%s: taken for a passenger cabin", code)
+			}
+		}
+		// A line that gives a cabin both figures holds neither, whatever its
+		// on; the multi-cannon beside it keeps its own.
+		slots := []string{"Slot03_Size4", "Slot04_Size4", "Slot05_Size4"}
+		modules := append(fitted(), cannon(90, 2100))
+		for i, code := range cabins {
+			m := plain(slots[i], code)
+			m.AmmoInClip, m.AmmoInHopper = Some(8), Some(1)
+			modules = append(modules, m)
+		}
+		l := current(t, aboard(seen(2, 1, modules...))...)
+		for _, slot := range slots {
+			if clip, hopper, known := ammunitionOf(t, l, slot); clip.Given || hopper.Given || known != KnownYes {
+				t.Errorf("cabin in %s: ammunition %+v and %+v, on %v; want none, its on known", slot, clip, hopper, known)
+			}
+		}
+		if clip, _, _ := ammunitionOf(t, l, "MediumHardpoint2"); clip != Some(90) {
+			t.Errorf("the multi-cannon beside the cabins holds %+v, want 90", clip)
+		}
+		// A roll on a cabin in place gives it none either.
+		l = current(t, aboard(seen(2, 1, modules...), ModuleEngineered{Stamp: st(10), Slot: "Slot03_Size4", Module: cabins[0]})...)
+		if clip, hopper, _ := ammunitionOf(t, l, "Slot03_Size4"); clip.Given || hopper.Given {
+			t.Errorf("cabin after a roll: ammunition %+v and %+v, want none", clip, hopper)
+		}
+	})
+}

@@ -717,6 +717,30 @@ func (f FactionPresence) InAnyState(states []string) bool {
 	})
 }
 
+// SystemFactions is the answer to Service.SystemFactions: every minor faction
+// of one system, none left out and none of a faction's lists cut.
+type SystemFactions struct {
+	System System // as resolved, with the source's own spelling
+	// ControllingFaction is the source's own name for the minor faction that
+	// controls the system; empty when it gives none. ControlledBy reads a
+	// faction against it.
+	ControllingFaction string
+	// Factions are every faction the source lists for the system, each with
+	// every state of its three lists, in order of influence, the highest
+	// first, and in the source's order between equals. Nil when it lists none.
+	Factions []FactionPresence
+	// UpdatedAt is when the source's record of the system was last updated:
+	// one time for the whole record. The source gives none for the factions
+	// alone.
+	UpdatedAt time.Time
+}
+
+// ControlledBy reports whether f is the minor faction that controls s's
+// system, by the one rule SystemInfo.ControlledBy holds.
+func (s SystemFactions) ControlledBy(f FactionPresence) bool {
+	return SystemInfo{ControllingFaction: s.ControllingFaction}.ControlledBy(f)
+}
+
 // SystemPage is one page of a system search.
 type SystemPage struct {
 	Reference     System

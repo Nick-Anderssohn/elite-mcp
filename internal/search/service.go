@@ -300,6 +300,56 @@ func (s *Service) Distance(ctx context.Context, q DistanceQuery) (SystemDistance
 	}, nil
 }
 
+// SystemFactions lists every minor faction of the system named name: it
+// resolves name as a search resolves its reference system, with the field
+// name System, runs the system search kept inside that system with a page of
+// one row, verifies it, and requires exactly one row; any other count is a
+// *SourceContractError. It returns the system, its controlling faction, every
+// faction the row lists, by influence, the highest first and the source's
+// order between equals, each with every state of its three lists, and the
+// record's updated_at. Nothing is cut. A blank name is ProblemMissing for
+// System, and makes no lookup.
+func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactions, error) {
+	given := strings.TrimSpace(name)
+	if given == "" {
+		return SystemFactions{}, invalid("System", ProblemMissing, name)
+	}
+	sys, err := s.resolveSystem(ctx, "System", given)
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	q, err := SystemQuery{ReferenceSystem: sys.Name, ReferenceSystemOnly: true, Limit: 1}.Normalize()
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	p, err := s.src.Systems(ctx, q)
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	p.Reference, p.Page, p.Limit = sys, q.Page, q.Limit
+	if err := VerifySystems(q, p); err != nil {
+		return SystemFactions{}, err
+	}
+	if len(p.Systems) != 1 {
+		return SystemFactions{}, breach("%d rows for the system %q itself, want exactly one", len(p.Systems), sys.Name)
+	}
+	row := p.Systems[0]
+	var factions []FactionPresence
+	for _, f := range row.Factions {
+		f.ActiveStates = slices.Clone(f.ActiveStates)
+		f.PendingStates = slices.Clone(f.PendingStates)
+		f.RecoveringStates = slices.Clone(f.RecoveringStates)
+		factions = append(factions, f)
+	}
+	slices.SortStableFunc(factions, func(a, b FactionPresence) int { return cmp.Compare(b.Influence, a.Influence) })
+	return SystemFactions{
+		System:             sys,
+		ControllingFaction: row.ControllingFaction,
+		Factions:           factions,
+		UpdatedAt:          row.UpdatedAt,
+	}, nil
+}
+
 // resolveSystemNames replaces every open name in n, a normalised system
 // query, with the source's own spelling: each faction state, then each Power,
 // fetching each list only when n uses it. Two names that resolve to one are

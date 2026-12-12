@@ -39,11 +39,13 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 // the argument and the property of a row: a search for the stations a named
 // minor faction controls sends the name to Spansh; a row names what Spansh
 // says controls the station, which need not be a faction of its system; and
-// Spansh cannot search stations by the factions present in their system.
+// Spansh cannot search stations by the factions present in their system, so
+// the way to leave out the systems a faction is in goes through find_systems.
 const controllingFactionSentences = "controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to " + sourceName + ". " +
 	"A row gives controlling_faction when " + sourceName + " names what controls the station: most often a minor faction, " +
 	"and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. " +
-	sourceName + " cannot search stations by the factions present in their system. "
+	sourceName + " cannot search stations by the factions present in their system: " +
+	"to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. "
 
 // servicesAfterTheUpdate is what find_stations says of the services the
 // game's update 4.5.0.0 removed and added. It names the removed service in

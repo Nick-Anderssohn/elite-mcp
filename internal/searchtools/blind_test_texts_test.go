@@ -42,7 +42,7 @@ var matchedNameProps = map[string][]string{
 // faction's, which are matched against the names a lookup offers, ignoring
 // case. TestStationNameTextSaysEverySpelling and TestFactionNameTexts hold
 // their words.
-var ownMatchProps = []string{"station_name", "factions_present", "controlling_faction"}
+var ownMatchProps = []string{"station_name", "factions_present", "controlling_faction", "factions_absent"}
 
 // TestSearchTextsSayHowANameIsRead checks that every text of a search tool
 // that says how a name is matched against a list of Spansh's says, in the

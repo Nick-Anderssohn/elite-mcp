@@ -25,6 +25,12 @@ var problemText = map[search.Problem]struct{ what, try string }{
 		fmt.Sprintf("is the number of different minor factions factions_present and controlling_faction name together, above the %d they may name together", search.MaxFactions),
 		fmt.Sprintf("Name at most %d different factions in factions_present and controlling_faction together, and call again.", search.MaxFactions),
 	},
+	// Only find_systems reports it, for factions_absent, whose value is then
+	// the name as the caller wrote it there.
+	search.ProblemContradicts: {
+		"names a faction the same call asks to be present or in control",
+		"A faction cannot be asked for both ways: name it in one place, and call again.",
+	},
 }
 
 // toolError turns an error from the search domain into the error the model

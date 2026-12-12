@@ -31,6 +31,11 @@ var factionArgs = []struct{ tool, prop, start string }{
 	{findSystems, "factions_present", fmt.Sprintf("Minor factions that must all be present in the system, each by its name, for example Mother Gaia. "+
 		"With controlling_faction they may name at most %d different factions together. Each name is ", search.MaxFactions)},
 	{findSystems, "controlling_faction", "The minor faction that must control the system, by its name. The name is "},
+	{findSystems, "factions_absent", "Minor factions none of which may be present in the system, each by its name. " +
+		"Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: " +
+		"a page can then hold fewer rows than limit, or none, while next_page says the search goes on, " +
+		"and total counts the systems before any was left out. " +
+		"A faction named here may not be named in factions_present or controlling_faction too. Each name is "},
 	{findStations, "controlling_faction", "The minor faction that must control the station, by its name, for example Mother Gaia. The name is "},
 }
 
@@ -70,8 +75,12 @@ func TestFindSystemsByFaction(t *testing.T) {
 		cs, _ := connect(t, fake, fixedNow)
 		mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
 			"reference_system": "Sol", "factions_present": []string{"mother gaia"}, "controlling_faction": " Sol Workers' Party ",
+			"factions_absent": []string{"example union", "Federal Congress"},
 		}))
 		q := fake.lastSystemQuery(t)
+		if !reflect.DeepEqual(q.FactionsAbsent, []string{"example union", "Federal Congress"}) {
+			t.Errorf("FactionsAbsent = %q, want the names as typed", q.FactionsAbsent)
+		}
 		if !reflect.DeepEqual(q.FactionsPresent, []string{"mother gaia"}) {
 			t.Errorf("FactionsPresent = %q, want the name as typed", q.FactionsPresent)
 		}
@@ -85,8 +94,9 @@ func TestFindSystemsByFaction(t *testing.T) {
 		fake = &fakeSearcher{systemPage: emptySystemPage()}
 		cs, _ = connect(t, fake, fixedNow)
 		mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol"}))
-		if q := fake.lastSystemQuery(t); q.FactionsPresent != nil || q.ControllingFaction != "" {
-			t.Errorf("a call that names no faction gives FactionsPresent %q and ControllingFaction %q, want none", q.FactionsPresent, q.ControllingFaction)
+		if q := fake.lastSystemQuery(t); q.FactionsPresent != nil || q.ControllingFaction != "" || q.FactionsAbsent != nil {
+			t.Errorf("a call that names no faction gives FactionsPresent %q, ControllingFaction %q and FactionsAbsent %q, want none",
+				q.FactionsPresent, q.ControllingFaction, q.FactionsAbsent)
 		}
 	})
 
@@ -165,6 +175,73 @@ func TestFindSystemsByFaction(t *testing.T) {
 		}
 	})
 
+	// The answer of a search with factions_absent: the counts, total as
+	// Spansh gave it, next_page following the rows Spansh returned, and the
+	// hint that says what the page looked at and whether Spansh's answer goes
+	// on.
+	t.Run("absent_counts_and_hint", func(t *testing.T) {
+		got := absentAnswer(t, absentPage(51, false, 0, 3, 3, 1))
+		want := map[string]any{"systems_scanned": 3.0, "systems_dropped": 1.0, "total": 51.0, "next_page": 1.0, "hint": absentNextText(3, 1)}
+		absentFieldsAre(t, got, want, 2)
+		// Spansh returned no row: the hint is an empty page's, and the
+		// counts are still shown, as 0.
+		got = absentAnswer(t, absentPage(0, false, 0, 3, 0, 0))
+		absentFieldsAre(t, got, map[string]any{"systems_scanned": 0.0, "systems_dropped": 0.0, "total": 0.0, "next_page": nil}, 0)
+		hint, _ := got["hint"].(string)
+		if !strings.HasPrefix(hint, "No system matched this search from Sol.") || strings.Contains(hint, "factions_absent") {
+			t.Errorf("hint %q, want an empty page's, which suggests nothing for factions_absent", hint)
+		}
+	})
+	t.Run("absent_whole_page_left_out", func(t *testing.T) {
+		// Every row of the page was left out: no row, and still the page
+		// to ask for next, and no word of a search that found nothing.
+		got := absentAnswer(t, absentPage(51, false, 0, 3, 3, 3))
+		absentFieldsAre(t, got, map[string]any{"systems_scanned": 3.0, "systems_dropped": 3.0, "total": 51.0, "next_page": 1.0, "hint": absentNextText(3, 3)}, 0)
+		if rows, ok := got["systems"].([]any); !ok || len(rows) != 0 {
+			t.Errorf("systems = %v, want an empty list", got["systems"])
+		}
+	})
+	t.Run("absent_last_page", func(t *testing.T) {
+		got := absentAnswer(t, absentPage(5, false, 1, 3, 2, 1))
+		want := map[string]any{"systems_scanned": 2.0, "systems_dropped": 1.0, "total": 5.0, "next_page": nil,
+			"hint": "This page looked at 2 systems of Spansh's answer and left out 1 that hold a faction named in factions_absent. " +
+				"total counts the systems before any was left out. The scan reached the end of Spansh's answer for this search."}
+		absentFieldsAre(t, got, want, 1)
+	})
+	t.Run("absent_next_page_follows_the_scan", func(t *testing.T) {
+		// Spansh stopped counting at 3, and its page was full: the page
+		// shows one row, and next_page follows the three Spansh returned.
+		got := absentAnswer(t, absentPage(3, true, 0, 3, 3, 2))
+		absentFieldsAre(t, got, map[string]any{"systems_scanned": 3.0, "systems_dropped": 2.0, "next_page": 1.0, "hint": absentNextText(3, 2)}, 1)
+		// Spansh's page was not full: its answer ends here, whatever the
+		// rows shown.
+		got = absentAnswer(t, absentPage(3, true, 0, 3, 2, 0))
+		absentFieldsAre(t, got, map[string]any{"next_page": nil}, 2)
+	})
+	t.Run("no_counts_without_factions_absent", func(t *testing.T) {
+		// A page with counts, which the service sets only for a search with
+		// absent factions: a call without factions_absent shows neither,
+		// and its page follows the rows shown.
+		p := absentPage(3, true, 0, 3, 3, 2)
+		for name, args := range map[string]map[string]any{
+			"no_faction":  {"reference_system": "Sol"},
+			"controlling": {"reference_system": "Sol", "controlling_faction": "Mother Gaia"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+				_, got := mcptest.Answer(t, callTool(t, cs, findSystems, args))
+				for _, key := range []string{"systems_scanned", "systems_dropped", "next_page"} {
+					if v, ok := got[key]; ok {
+						t.Errorf("the answer gives %s %v, want it absent", key, v)
+					}
+				}
+				if hint, _ := got["hint"].(string); strings.Contains(hint, "factions_absent") {
+					t.Errorf("hint %q speaks of factions_absent", hint)
+				}
+			})
+		}
+	})
+
 	t.Run("zero_results_hint", func(t *testing.T) {
 		for _, c := range []struct {
 			name             string
@@ -179,6 +256,10 @@ func TestFindSystemsByFaction(t *testing.T) {
 				[]string{"leave factions_present out", "leave controlling_faction out"}, nil},
 			{"blank_controlling", map[string]any{"controlling_faction": " "},
 				nil, []string{"controlling_faction"}},
+			// When Spansh returned no row, the absent factions are not the
+			// cause: the hint suggests nothing for them.
+			{"absent", map[string]any{"factions_absent": []string{"Mother Gaia"}, "factions_present": []string{"Sol Workers' Party"}},
+				[]string{"leave factions_present out"}, []string{"factions_absent"}},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				c.args["reference_system"] = "Sol"
@@ -198,6 +279,58 @@ func TestFindSystemsByFaction(t *testing.T) {
 			})
 		}
 	})
+}
+
+// absentPage is a page of a search with absent factions from Sol: page of
+// limit rows, of which Spansh returned scanned and the service left out
+// dropped, and Spansh's total.
+func absentPage(total int, capped bool, page, limit, scanned, dropped int) search.SystemPage {
+	p := search.SystemPage{
+		Reference: search.System{Name: "Sol"},
+		Total:     total, TotalIsCapped: capped, Page: page, Limit: limit,
+		Scanned: scanned, Dropped: dropped,
+	}
+	for i := range scanned - dropped {
+		p.Systems = append(p.Systems, search.SystemInfo{Name: fmt.Sprintf("Example %d", i+1), DistanceLY: float64(i + 1), UpdatedAt: fixedNow})
+	}
+	return p
+}
+
+// absentAnswer asks find_systems from Sol, with Mother Gaia absent, for
+// the page p's page and limit, and returns the answer.
+func absentAnswer(t *testing.T, p search.SystemPage) map[string]any {
+	t.Helper()
+	cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+	_, got := mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{
+		"reference_system": "Sol", "factions_absent": []string{"Mother Gaia"}, "page": p.Page, "limit": p.Limit,
+	}))
+	return got
+}
+
+// absentFieldsAre checks the answer's own fields named in want, nil for a
+// field that must be absent, and that it shows rows rows.
+func absentFieldsAre(t *testing.T, got, want map[string]any, rows int) {
+	t.Helper()
+	for key, w := range want {
+		v, ok := got[key]
+		switch {
+		case w == nil && ok:
+			t.Errorf("the answer gives %s %v, want it absent", key, v)
+		case w != nil && !reflect.DeepEqual(v, w):
+			t.Errorf("the answer gives %s %#v, want %#v", key, v, w)
+		}
+	}
+	if list, _ := got["systems"].([]any); len(list) != rows {
+		t.Errorf("the answer shows %d rows, want %d", len(list), rows)
+	}
+}
+
+// absentNextText is the hint of a page of a search with factions_absent
+// after which Spansh's answer goes on.
+func absentNextText(scanned, dropped int) string {
+	return fmt.Sprintf("This page looked at %d systems of Spansh's answer and left out %d that hold a faction named in factions_absent. "+
+		"total counts the systems before any was left out. "+
+		"The scan stopped at the end of this page and says nothing of the systems after it: ask for next_page to go on.", scanned, dropped)
 }
 
 // firstRowFactions returns the factions of the first row of an answer of
@@ -365,8 +498,8 @@ func TestUnknownFactionWording(t *testing.T) {
 // find_systems and find_stations, word for word.
 var (
 	findSystemsFactionSentences = []string{
-		"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in or controls, systems of a given allegiance",
-		"Several values in one list mean any of them, apart from factions_present; different properties must all hold. ",
+		"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance",
+		"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. ",
 		fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, "+
 			"each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ",
 			search.MaxFactions, search.MaxActiveStates),
@@ -375,7 +508,8 @@ var (
 	findStationsFactionSentences = "controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. " +
 		"A row gives controlling_faction when Spansh names what controls the station: most often a minor faction, " +
 		"and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. " +
-		"Spansh cannot search stations by the factions present in their system. "
+		"Spansh cannot search stations by the factions present in their system: " +
+		"to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. "
 )
 
 // testFindSystemsFactionTexts is TestFactionTextsOfTheTools for
@@ -398,6 +532,9 @@ func testFindSystemsFactionTexts(t *testing.T, cs *mcp.ClientSession) {
 		"systems.factions.allegiance":      "The faction's allegiance, as the allegiance argument of find_systems names it. Absent when Spansh gives none, or one this server does not know.",
 		"systems.factions.controls_system": "True when this faction is the system's controlling faction. Absent when it is not.",
 		"systems.factions_omitted":         "How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out.",
+		"total":                            "How many systems matched the filters Spansh applied. With factions_absent it is counted before the server left any system out.",
+		"systems_scanned":                  "Present only with factions_absent: how many systems of Spansh's answer this page looked at.",
+		"systems_dropped":                  "Present only with factions_absent: how many of the systems this page looked at hold a faction named there and were left out.",
 	} {
 		if texts[prop] != want {
 			t.Errorf("the text of %s is %q, want %q", prop, texts[prop], want)

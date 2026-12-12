@@ -20,9 +20,9 @@ const findSystemsName = "find_systems"
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
-	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in or controls, systems of a given allegiance and security level, " +
+	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
 	"systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. " +
-	"Several values in one list mean any of them, apart from factions_present; different properties must all hold. " +
+	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
 	"None is a state too: asking for it finds systems with a faction in no state. " +
@@ -48,9 +48,9 @@ const securityAfterTheUpdate = "anarchy is the security level of a system with n
 	sourceName + "'s data gives a system its new level when a player next visits it, " +
 	"so an inhabited system nobody has visited since may still be listed as anarchy. "
 
-// findSystemsInput is the tool's arguments. The texts of factions_present and
-// controlling_faction end with the words every argument that names a minor
-// faction shares, which promise "ignoring case" and no more: a faction's name
+// findSystemsInput is the tool's arguments. The texts of factions_present,
+// controlling_faction and factions_absent end with the words every argument
+// that names a minor faction shares, which promise "ignoring case" and no more: a faction's name
 // is matched against the names Spansh's lookup offers, not against a whole
 // list (search.Service holds the rule). A struct tag takes no constant, so
 // TestFactionNameTexts holds the texts to the same words, and the 2 of
@@ -66,6 +66,9 @@ type findSystemsInput struct {
 	FactionsPresent  []string            `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	// ControllingFaction is blank or absent for none, as Normalize reads it.
 	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the system, by its name. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// FactionsAbsent is never handed to Spansh as a filter: search.Service
+	// leaves the systems that hold one out of each page itself.
+	FactionsAbsent []string `json:"factions_absent,omitempty" jsonschema:"Minor factions none of which may be present in the system, each by its name. Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: a page can then hold fewer rows than limit, or none, while next_page says the search goes on, and total counts the systems before any was left out. A faction named here may not be named in factions_present or controlling_faction too. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	pageArgs
 }
 
@@ -81,9 +84,13 @@ type findSystemsOutput struct {
 }
 
 // systemPageInfo is the envelope of a system search: pageInfo, worded for
-// systems.
+// systems, and, for a search with factions_absent alone, how many systems
+// the page looked at and left out. The two counts are pointers, so that a
+// true 0 is shown and a search without factions_absent shows neither.
 type systemPageInfo struct {
-	Total int `json:"total" jsonschema:"How many systems matched."`
+	Total          int  `json:"total" jsonschema:"How many systems matched the filters Spansh applied. With factions_absent it is counted before the server left any system out."`
+	SystemsScanned *int `json:"systems_scanned,omitempty" jsonschema:"Present only with factions_absent: how many systems of Spansh's answer this page looked at."`
+	SystemsDropped *int `json:"systems_dropped,omitempty" jsonschema:"Present only with factions_absent: how many of the systems this page looked at hold a faction named there and were left out."`
 	pageNav
 }
 
@@ -137,11 +144,15 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"MinPopulation":      "min_population",
 	"FactionsPresent":    "factions_present",
 	"ControllingFaction": "controlling_faction",
+	"FactionsAbsent":     "factions_absent",
 })
 
 // maxFactionsPresent is the most names factions_present holds: with
 // controlling_faction it may name at most search.MaxFactions factions.
 var maxFactionsPresent = search.MaxFactions
+
+// maxFactionsAbsent is the most names factions_absent holds.
+var maxFactionsAbsent = search.MaxFactionsAbsent
 
 // floorPopulation is the floor of min_population: Normalize reads 0 as no
 // limit and rejects a negative, so the least limit worth giving is 1.
@@ -160,6 +171,7 @@ func findSystemsDef() toolkit.Def {
 			"power_state":      {Enum: strs(search.AllPowerStates())},
 			"min_population":   {Min: &floorPopulation},
 			"factions_present": {MaxItems: &maxFactionsPresent},
+			"factions_absent":  {MaxItems: &maxFactionsAbsent},
 		}),
 	}
 }
@@ -200,13 +212,17 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		MinPopulation:       in.MinPopulation,
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
 		ControllingFaction:  in.ControllingFaction,
+		FactionsAbsent:      slices.Clone(in.FactionsAbsent),
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
 }
 
 // systemsOutput maps a page to the answer. now is the time ages are measured
-// from. A row without a faction when faction states or factions present were
+// from. With factions_absent, the page envelope follows the rows Spansh
+// returned, not the rows shown: next_page is given when Spansh's answer goes
+// on, however many rows were left out, and the answer says how many systems
+// the page looked at and left out (see absentFacts). A row without a faction when faction states or factions present were
 // asked for cannot come from search.Service, which verifies every row and
 // keeps every named faction; it is an error. A row of a search for a
 // controlling faction alone may have none: the service checks the row's
@@ -218,10 +234,21 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Systems),
 	}
+	absent := len(in.FactionsAbsent) > 0
+	if absent {
+		f.rows = p.Scanned
+	}
 	out := findSystemsOutput{
 		ReferenceSystem: p.Reference.Name,
 		Systems:         make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
 		systemPageInfo:  systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
+	}
+	if absent {
+		scanned, dropped := p.Scanned, p.Dropped
+		out.SystemsScanned, out.SystemsDropped = &scanned, &dropped
+		if scanned > 0 {
+			out.Hint = absentHint(scanned, dropped, out.NextPage != nil)
+		}
 	}
 	factions := in.asksAboutFactions()
 	mustHave := len(in.FactionStates) > 0 || len(in.FactionsPresent) > 0
@@ -232,6 +259,21 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		out.Systems = append(out.Systems, systemRowOf(s, factions, now))
 	}
 	return out, nil
+}
+
+// absentHint is the hint of a page of a search with factions_absent that
+// looked at scanned systems of Spansh's answer and left out dropped of them:
+// what it looked at and left out, what total counts, and whether Spansh's
+// answer goes on after the page, which more says. It claims nothing of a
+// system the page did not look at. A page that looked at none has the hint
+// of an empty page instead.
+func absentHint(scanned, dropped int, more bool) string {
+	hint := fmt.Sprintf("This page looked at %d systems of %s's answer and left out %d that hold a faction named in factions_absent. "+
+		"total counts the systems before any was left out. ", scanned, sourceName, dropped)
+	if more {
+		return hint + "The scan stopped at the end of this page and says nothing of the systems after it: ask for next_page to go on."
+	}
+	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
 }
 
 // asksAboutFactions reports whether the search asks about factions: their

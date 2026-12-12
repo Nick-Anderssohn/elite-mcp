@@ -60,6 +60,7 @@ func TestEveryEventCarriesItsTime(t *testing.T) {
 		commander.ModuleBoughtIntoStorage{Stamp: s},
 		commander.MaterialsListed{Stamp: s},
 		commander.MaterialsChanged{Stamp: s},
+		commander.Synthesised{Stamp: s},
 		commander.CargoListed{Stamp: s},
 		commander.SignalDiscovered{Stamp: s},
 		commander.CrimeCommitted{Stamp: s},

@@ -2,6 +2,7 @@ package statetools_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -269,6 +270,78 @@ func TestMaterialTradeBuildsOutput(t *testing.T) {
 		}
 	})
 
+	// atRank3 is the trade's inputs with Felicity Farseer alone unlocked, at
+	// rank 3, so a frame shift drive's grades 4 and 5 are above the rank.
+	atRank3 := func() commander.EngineeringInputsView {
+		v := tradeInputsView()
+		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
+		return v
+	}
+
+	t.Run("kept_for_plan_note", func(t *testing.T) {
+		// Increased Range to grade 5 at rank 3: engineering_plan marks two
+		// grades, and the trade's note counts the same two.
+		entry := rangeEntry()
+		entry["target_grade"] = 5
+		_, plan := planAnswer(t, atRank3(), entry)
+		if plan["rank_rise_note"] != rankRiseNoteOf(2) {
+			t.Fatalf("engineering_plan's note = %v, want that of 2 grades", plan["rank_rise_note"])
+		}
+		_, got := answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), entry))
+		if got["kept_for_plan_note"] != keptForPlanNoteOf(2) {
+			t.Errorf("kept_for_plan_note = %q, want the note of 2 grades", got["kept_for_plan_note"])
+		}
+		if len(rowsOf(t, got, "options")) == 0 {
+			t.Errorf("the answer = %v, want a trade beside the note", got)
+		}
+		// One grade above the rank: grade 4 alone.
+		_, got = answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
+		if got["kept_for_plan_note"] != keptForPlanNoteOf(1) {
+			t.Errorf("kept_for_plan_note = %q, want the note of 1 grade", got["kept_for_plan_note"])
+		}
+		// With the progress with the engineers not known, every grade is
+		// marked, and the note counts them all.
+		v := tradeInputsView()
+		v.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		_, got = answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), rangeEntry()))
+		if got["kept_for_plan_note"] != keptForPlanNoteOf(4) {
+			t.Errorf("kept_for_plan_note = %q, want the note of 4 grades", got["kept_for_plan_note"])
+		}
+	})
+
+	t.Run("no_note_without_a_plan", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{materials: tradeView(tradeHoldings()...)}, materialTrade, tr1Args())
+		if note, ok := got["kept_for_plan_note"]; ok {
+			t.Errorf("kept_for_plan_note = %q with no plan", note)
+		}
+		// A plan whose needs could not be worked out keeps nothing, so it
+		// has no note either.
+		v := atRank3()
+		v.Loadout = commander.Loadout{Known: commander.NotWrittenYet}
+		_, got = answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), ep1Entry()))
+		if note, ok := got["kept_for_plan_note"]; ok {
+			t.Errorf("kept_for_plan_note = %q for a plan whose needs are not known", note)
+		}
+	})
+
+	t.Run("no_note_when_no_grade_is_above_the_rank", func(t *testing.T) {
+		// Every engineer at rank 5.
+		_, got := answerTo(t, &fakeTracker{inputs: tradeInputsView()}, materialTrade, withPlan(tr1Args(), rangeEntry()))
+		if note, ok := got["kept_for_plan_note"]; ok {
+			t.Errorf("kept_for_plan_note = %q with every grade at the rank", note)
+		}
+		if !strings.Contains(fmt.Sprint(got["options"]), "kept_for_plan") {
+			t.Errorf("the answer = %v, want options that keep for the plan", got)
+		}
+		// Grades at or below rank 3.
+		entry := rangeEntry()
+		entry["target_grade"] = 3
+		_, got = answerTo(t, &fakeTracker{inputs: atRank3()}, materialTrade, withPlan(tr1Args(), entry))
+		if note, ok := got["kept_for_plan_note"]; ok {
+			t.Errorf("kept_for_plan_note = %q with every grade at or below the rank", note)
+		}
+	})
+
 	t.Run("plan_with_loadout_not_known", func(t *testing.T) {
 		v := tradeInputsView()
 		v.Loadout = commander.Loadout{Known: commander.NotWrittenYet}
@@ -492,7 +565,8 @@ func TestMaterialTradeDescriptionSaysItsRules(t *testing.T) {
 }
 
 // longestName is the length every name and symbol of the largest answer is
-// counted at: longer than any in the game.
+// counted at: longer than any in the game. The answer is also counted with
+// kept_for_plan_note, at the largest count a plan can give.
 const longestName = 60
 
 // largestMaterialTrade is the largest answer: a full list of options, some
@@ -537,6 +611,11 @@ func largestMaterialTrade(t *testing.T) {
 	if full == 0 {
 		t.Fatalf("no target has %d options", engineering.MaxTradeOptions)
 	}
+	note, err := json.Marshal(keptForPlanNoteOf(engineering.MaxPlanEntries * engineering.MaxGrade))
+	if err != nil {
+		t.Fatal(err)
+	}
+	size += len(`"kept_for_plan_note":,`) + len(note)
 	t.Logf("largest answer, its names and symbols counted at %d characters: %d characters of a budget of %d", longestName, size, toolkit.ResultBudgetChars)
 	if size > toolkit.ResultBudgetChars {
 		t.Errorf("largest answer is %d characters, over the budget of %d", size, toolkit.ResultBudgetChars)
@@ -550,7 +629,7 @@ var materialTradeFields = append([]string{
 	"options", "options[]", "options[].pay", "options[].pay.name", "options[].pay.symbol", "options[].pay.grade",
 	"options[].pay_count", "options[].receive_count", "options[].gives_whole_count", "options[].batch_pay", "options[].batch_receive",
 	"options[].held", "options[].kept_for_plan", "options[].left_after",
-	"options_left_out", "no_trade_reason", "holdings_as_of", "changes_since_list",
+	"options_left_out", "no_trade_reason", "kept_for_plan_note", "holdings_as_of", "changes_since_list",
 }, envelopeFields...)
 
 // onlyListedMaterialTrade fills the views with a marker in every text the
@@ -589,6 +668,9 @@ func onlyListedMaterialTrade(t *testing.T) {
 			Known: commander.KnownYes, TypeCode: "M-shiptypecode", TypeName: "M-shiptypename",
 			ID: commander.Some(commander.ShipID(9301)), Name: commander.Some("M-shipname"), Ident: commander.Some("M-shipident"),
 		}
+		// At rank 3 with the one engineer, grade 4 is above the rank, so the
+		// answer has its note.
+		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
 		for i := range v.Engineers.Named {
 			v.Engineers.Named[i].Name = commander.Some("M-journalname")
 		}
@@ -601,8 +683,8 @@ func onlyListedMaterialTrade(t *testing.T) {
 				t.Errorf("the answer holds %s, which no field shows", h)
 			}
 		}
-		if !strings.Contains(text, `"kept_for_plan"`) {
-			t.Error("the answer has no kept_for_plan: the test no longer reaches it")
+		if !strings.Contains(text, `"kept_for_plan"`) || !strings.Contains(text, `"kept_for_plan_note"`) {
+			t.Error("the answer has no kept_for_plan or kept_for_plan_note: the test no longer reaches them")
 		}
 	})
 }

@@ -160,7 +160,7 @@ func addMaterialTrade(s *mcp.Server, t Tracker, e errorTexts) error {
 		if !progressKnown {
 			q.missing = append(q.missing, engineerProgressPart.missing(v.Engineers.Known))
 		}
-		if q.reserved, err = engineering.Needs(entries, standings); err != nil {
+		if q.reserved, _, err = engineering.Needs(entries, standings); err != nil {
 			return materialTradeOutput{}, planErrorText(err, in.Plan)
 		}
 		return tradeOut(q), nil

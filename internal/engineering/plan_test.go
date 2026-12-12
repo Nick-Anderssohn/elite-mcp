@@ -355,6 +355,72 @@ func TestGradeAboveTheRank(t *testing.T) {
 	})
 }
 
+func TestGradesAboveTheRankAreCounted(t *testing.T) {
+	fsdTo5 := func(f *Fitted, named *gamedata.Engineer) Entry {
+		return Entry{Group: fsd, Blueprint: blueprint(t, fsd, "fsdlongrange"), TargetGrade: 5, Fitted: f, Engineer: named}
+	}
+	// countRise counts the marks of a result's grades, so each case checks
+	// the count against the marks it counts.
+	countRise := func(r Result) int {
+		n := 0
+		for _, e := range r.Entries {
+			for _, g := range e.Grades {
+				if g.RankMustRiseFirst {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	cases := []struct {
+		name      string
+		entries   []Entry
+		standings map[gamedata.EngineerID]Standing
+		want      int
+	}{
+		{"none", []Entry{fsdTo5(nil, nil)}, at(map[gamedata.EngineerID]int{felicityFarseer: 5}), 0},
+		// Rank 3 with the engineer assumed: grades 4 and 5 are above it.
+		{"some", []Entry{fsdTo5(nil, nil)}, at(map[gamedata.EngineerID]int{felicityFarseer: 3}), 2},
+		// A named engineer not unlocked: every grade is above the rank.
+		{"engineer_not_unlocked", []Entry{fsdTo5(nil, engineer(t, elviraMartuuk))},
+			map[gamedata.EngineerID]Standing{elviraMartuuk: {Unlocked: false, Rank: 4}}, 5},
+		// The count is over every entry: two at rank 3, and grade 5 of the
+		// thrusters at rank 4.
+		{"two_entries", []Entry{
+			fsdTo5(nil, engineer(t, felicityFarseer)),
+			{Group: thrusters, Blueprint: blueprint(t, thrusters, "enginedirty"), TargetGrade: 5, Engineer: engineer(t, professorPalin)},
+		}, at(map[gamedata.EngineerID]int{felicityFarseer: 3, professorPalin: 4}), 3},
+		// Grade 4 is finished, so it takes no roll and is no grade step:
+		// only grade 5 is counted.
+		{"a_grade_with_no_roll_left_is_not_counted", []Entry{fsdTo5(&Fitted{
+			Slot: "FrameShiftDrive", BlueprintKey: "fsdlongrange", Grade: 4, Progress: 1, EffectKnown: true, Known: true,
+		}, nil)}, at(map[gamedata.EngineerID]int{felicityFarseer: 3}), 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := mustPlan(t, c.entries, c.standings, nil)
+			if r.GradesAboveRank != c.want {
+				t.Errorf("GradesAboveRank = %d; want %d", r.GradesAboveRank, c.want)
+			}
+			if marked := countRise(r); marked != r.GradesAboveRank {
+				t.Errorf("GradesAboveRank = %d; the grades marked rank_must_rise_first are %d", r.GradesAboveRank, marked)
+			}
+		})
+	}
+	t.Run("needs_gives_the_same_count", func(t *testing.T) {
+		for _, c := range cases {
+			r := mustPlan(t, c.entries, c.standings, nil)
+			_, above, err := Needs(c.entries, c.standings)
+			if err != nil {
+				t.Fatalf("%s: Needs: %v", c.name, err)
+			}
+			if above != r.GradesAboveRank {
+				t.Errorf("%s: Needs counts %d; Plan counts %d", c.name, above, r.GradesAboveRank)
+			}
+		}
+	})
+}
+
 func TestTargetAboveTheTopGrade(t *testing.T) {
 	entries := []Entry{
 		{Group: fsd, Blueprint: blueprint(t, fsd, "fsdlongrange"), TargetGrade: 5},
@@ -441,7 +507,7 @@ func TestExperimentalEffectIsOneRoll(t *testing.T) {
 		if !reflect.DeepEqual(r.NoRecipe, want) {
 			t.Errorf("NoRecipe = %+v; want %+v", r.NoRecipe, want)
 		}
-		needs, err := Needs(entries, everyoneAt5())
+		needs, _, err := Needs(entries, everyoneAt5())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -850,9 +916,12 @@ func TestNeedsAgreesWithPlan(t *testing.T) {
 			for _, m := range r.Materials {
 				fromPlan[m.Material.Symbol] = m.Need
 			}
-			needs, err := Needs(entries, everyoneAt5())
+			needs, above, err := Needs(entries, everyoneAt5())
 			if err != nil {
 				t.Fatal(err)
+			}
+			if above != r.GradesAboveRank {
+				t.Errorf("Needs counts %d grades above the rank; Plan counts %d", above, r.GradesAboveRank)
 			}
 			if !reflect.DeepEqual(needs, fromPlan) {
 				t.Errorf("Needs = %v; Plan's needs = %v", needs, fromPlan)
@@ -865,9 +934,9 @@ func TestNeedsAgreesWithPlan(t *testing.T) {
 	t.Run("same_error", func(t *testing.T) {
 		bad := []Entry{{Group: cellBank, Blueprint: blueprint(t, cellBank, "shieldcellbankrapid"), TargetGrade: 5}}
 		_, planErr := Plan(bad, nil, nil)
-		needs, needsErr := Needs(bad, nil)
-		if planErr == nil || needsErr == nil || planErr.Error() != needsErr.Error() || needs != nil {
-			t.Errorf("Plan err %v, Needs err %v and %v; want the same error and no needs", planErr, needsErr, needs)
+		needs, above, needsErr := Needs(bad, nil)
+		if planErr == nil || needsErr == nil || planErr.Error() != needsErr.Error() || needs != nil || above != 0 {
+			t.Errorf("Plan err %v, Needs err %v, %v and %d; want the same error, no needs and no count", planErr, needsErr, needs, above)
 		}
 	})
 }
@@ -900,7 +969,7 @@ func TestPlanChangesNoArgument(t *testing.T) {
 	if !reflect.DeepEqual(first, second) {
 		t.Error("two calls with the same arguments gave different results")
 	}
-	if _, err := Needs(entries, standings); err != nil {
+	if _, _, err := Needs(entries, standings); err != nil {
 		t.Fatal(err)
 	}
 

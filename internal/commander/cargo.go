@@ -34,7 +34,13 @@ import (
 //     loadout line, with that line's time, and not known without one. A
 //     module line after it makes it older than the modules, a warning.
 //   - Every sum and difference is worked out here: the tons in the hold, the
-//     stolen units, the room left, and what the row limit leaves out.
+//     stolen units, the units of Powerplay goods, the room left, and what the
+//     row limit leaves out.
+//   - A row is marked as Powerplay goods when its code is on gamedata's
+//     Powerplay goods table, EDDI's list of the commodities of the game's
+//     Powerplay category, joined here as a route stop takes its star class.
+//     The game marks no Powerplay good in its cargo lists; the mark is the
+//     code's alone, never the display name's.
 
 // MaxCargoRows is the most kinds of goods one view lists, the largest first.
 const MaxCargoRows = 100
@@ -124,6 +130,10 @@ type Cargo struct {
 	UsedT int
 	// StolenTotal is the stolen units in the hold, of every kind.
 	StolenTotal int
+	// PowerplayTotal is the units in the hold of goods whose code is on
+	// gamedata's Powerplay goods table, of every kind, those left out
+	// included.
+	PowerplayTotal int
 }
 
 // CargoRow is one kind of goods in the hold.
@@ -141,6 +151,10 @@ type CargoRow struct {
 	// MissionID is the mission the goods are for, given for goods a mission
 	// gave or asks for.
 	MissionID Opt[MissionID]
+	// PowerplayGood says whether Code is on gamedata's Powerplay goods
+	// table, EDDI's list of the commodities of the game's Powerplay
+	// category. It says nothing of a Power or of what the goods are for.
+	PowerplayGood bool
 }
 
 // ForAMission says whether the goods are for a mission.
@@ -163,15 +177,21 @@ func cargoOf(source CargoSource, at time.Time, items []CargoItem) Cargo {
 	for _, it := range items {
 		n := max(it.Count, 0)
 		stolen := min(max(it.Stolen, 0), n)
+		code := gamedata.Normalize(it.Name)
+		powerplay := gamedata.IsPowerplayGood(code)
 		rows = append(rows, CargoRow{
-			Code:        gamedata.Normalize(it.Name),
-			DisplayName: it.DisplayName,
-			Count:       n,
-			Stolen:      stolen,
-			MissionID:   it.MissionID,
+			Code:          code,
+			DisplayName:   it.DisplayName,
+			Count:         n,
+			Stolen:        stolen,
+			MissionID:     it.MissionID,
+			PowerplayGood: powerplay,
 		})
 		out.UsedT += n
 		out.StolenTotal += stolen
+		if powerplay {
+			out.PowerplayTotal += n
+		}
 	}
 	slices.SortStableFunc(rows, compareCargoRows)
 	if len(rows) > MaxCargoRows {

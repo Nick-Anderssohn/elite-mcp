@@ -32,6 +32,7 @@ type fakeTracker struct {
 	ranks       commander.RanksView
 	missions    commander.MissionsView
 	vouchers    commander.VouchersView
+	fines       commander.FinesAndBountiesView
 	ships       commander.StoredShipsView
 	modules     commander.StoredModulesView
 	pledge      commander.PledgeView
@@ -100,6 +101,10 @@ func (f *fakeTracker) Missions(context.Context) (commander.MissionsView, error) 
 
 func (f *fakeTracker) Vouchers(context.Context) (commander.VouchersView, error) {
 	return answer(f, "vouchers", f.vouchers)
+}
+
+func (f *fakeTracker) FinesAndBounties(context.Context) (commander.FinesAndBountiesView, error) {
+	return answer(f, "fines_and_bounties", f.fines)
 }
 
 func (f *fakeTracker) StoredShips(context.Context) (commander.StoredShipsView, error) {

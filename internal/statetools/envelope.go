@@ -19,7 +19,7 @@ import (
 const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
 
 // envelopeSentences is what every state tool's description says of the
-// envelope. It is written once, here: each of the sixteen descriptions ends
+// envelope. It is written once, here: every state tool's description ends
 // with it, before its example call.
 const envelopeSentences = "In every answer, as_of is the time of the newest journal line the server has read, " +
 	"and age_seconds how long ago that was. " +
@@ -208,6 +208,19 @@ func warningWhy(w commander.Warning) string {
 		// the game changes the type the game writes.
 		return fmt.Sprintf("%s of a type that is not on the server's list, so %s shown by the game's word for its type, with no name.",
 			plural(w.Count, "signal row of this answer is", "signal rows of this answer are"), isAre(w.Count, "it is", "each is"))
+	case commander.WarnCrimeLinesNotRead:
+		// The three kinds of fines_and_bounties are in no row of
+		// warningParts: nothing the player does in the game refreshes them.
+		return plural(w.Count, "crime line", "crime lines") + " gave nothing this server reads: " +
+			"neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. " +
+			"Nothing of such a line is in this answer."
+	case commander.WarnPaymentsMatchingNothing:
+		return plural(w.Count, "payment line", "payment lines") + " cleared no row: " +
+			"the estimate did not hold what such a line paid, holds it under another name, " +
+			"or the line named no faction and did not say it paid all."
+	case commander.WarnDeathsNotFollowed:
+		return plural(w.Count, "death", "deaths") + " came after the earliest crime line of the rows and records, " +
+			"and the server does not follow what a death clears: what is shown may be paid already."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

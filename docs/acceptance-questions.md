@@ -182,3 +182,11 @@ System names are well-known public systems, used as examples. Most search and di
 | PO1 | Who controls this system, and is it my Power? | The Powerplay state and controlling Power against the pledge; the factions by influence; the controlling faction; a war |
 | PO2 | Which Powers are trying to take this system? | A system no Power controls: its Powers and their conflict progress |
 | PO3 | What are the politics here? | A place line that gives no politics: each part absent, and none said to be not known |
+
+## `current_system_signals`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SG1 | Which signals has the game listed in this system, and is there a Power conflict zone? | The list written before the jump's line, and written again: a row a type and name with the most lines of one second, never a sum; the Power conflict zone; the carriers counted by type with no name; the signal sources in the order they expire, an expired one marked; nothing of the systems before |
+| SG2 | Are there unidentified signal sources here, and how long do they last? | A filter by type: the signal sources alone, with when each expires and what spawned it, a Power with the Power opposing it among them |
+| SG3 | Has the game listed any signals where I am? | A system the game has written no signal of since the login: an empty list, known, and from when it counts |

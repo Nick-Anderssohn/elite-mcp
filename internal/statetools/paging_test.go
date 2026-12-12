@@ -11,19 +11,20 @@ import (
 )
 
 // keepLimitSentence is what the text of page says after its first words, in
-// each of the three state tools that page.
+// each of the state tools that page.
 const keepLimitSentence = "Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."
 
 // TestEveryPagingToolSaysToKeepTheLimit checks that the text of page of
-// plotted_route, stored_ships and stored_modules says to keep limit the same
-// from page to page, once, after its own first words, and that no other tool
-// has both limit and page.
+// plotted_route, stored_ships, stored_modules and current_system_signals says
+// to keep limit the same from page to page, once, after its own first words,
+// and that no other tool has both limit and page.
 func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{})
 	paging := map[string]string{
-		plottedRoute:     "Which page of stops, from 0. ",
-		"stored_ships":   "Which page of ships, from 0. ",
-		"stored_modules": "Which page of modules, from 0. ",
+		plottedRoute:         "Which page of stops, from 0. ",
+		"stored_ships":       "Which page of ships, from 0. ",
+		"stored_modules":     "Which page of modules, from 0. ",
+		currentSystemSignals: "Which page of signals, from 0. ",
 	}
 	for name, first := range paging {
 		t.Run(name, func(t *testing.T) {
@@ -56,7 +57,7 @@ func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 			_, hasLimit := props["limit"]
 			_, hasPage := props["page"]
 			if (hasLimit && hasPage) != slices.Contains(names, tool.Name) {
-				t.Errorf("%s has limit %t and page %t; the three paging tools alone have both", tool.Name, hasLimit, hasPage)
+				t.Errorf("%s has limit %t and page %t; the paging tools alone have both", tool.Name, hasLimit, hasPage)
 			}
 		}
 	})

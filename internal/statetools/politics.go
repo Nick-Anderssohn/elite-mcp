@@ -33,7 +33,7 @@ const currentSystemPoliticsDescription = "Reports the politics of the star syste
 	"controlled_by_pledged_power and pledged_power_present are given only when the player is pledged; " +
 	"what the game does to a pledged player in another Power's system is not shown. " +
 	"influence is a fraction of 1, and reputation is a number community tools read on a scale from -100 to 100, within which every value seen lies. " +
-	"Other systems, the stations' owners, the system's economy and its signals are not shown; find_systems searches other systems. " +
+	"Other systems, the stations' owners and the system's economy are not shown; find_systems searches other systems, and current_system_signals lists the signals of this one. " +
 	envelopeSentences + "\n" +
 	`Example: {}`
 

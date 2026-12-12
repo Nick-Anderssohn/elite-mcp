@@ -28,6 +28,8 @@ const (
 	madeUpEffect      = "special_made_up"
 	// madeUpLegalState is a legal state word the list lacks.
 	madeUpLegalState = "Pardoned"
+	// madeUpSignalType is a signal type word the list lacks.
+	madeUpSignalType = "MadeUpSignalType"
 )
 
 // tableMaterial returns a material of a list, named by its symbol, with the
@@ -56,7 +58,9 @@ func startJump(at time.Time, class string) string {
 // lacks is reported as the game wrote it, and a listed one, in any case, is
 // not. A material whose display name in a full list is not the table's name
 // is reported by its symbol, and a list whose names agree with the table's
-// is not.
+// is not. A signal type the list lacks, or that differs from a listed one in
+// case alone, is reported as the game wrote it, and a listed one, a
+// carrier's among them, is not.
 func TestLiveSymbolsLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	header := journaltest.Fileheader{At: at}.Line()
@@ -269,6 +273,35 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			seen:   map[string]int{tableLegal: 0},
 		},
 		{
+			// A type the list lacks, and a listed one written in another
+			// case, are each reported once, as written: the server compares
+			// a type as written. A carrier's name is never read.
+			name: "signal_type_not_listed",
+			lines: []string{header,
+				journaltest.FSSSignalDiscovered{At: at, SignalType: madeUpSignalType, SignalName: "Made Up Name"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at.Add(time.Second), SignalType: madeUpSignalType}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "combat", SignalName: "Made Up Conflict Zone"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "Combat", SignalName: "Made Up Conflict Zone"}.Line(),
+			},
+			unknown: map[string][]string{tableSignalTypes: {madeUpSignalType, "combat"}},
+			seen:    map[string]int{tableSignalTypes: 3},
+		},
+		{
+			// Every listed type passes, the two carrier types among them; a
+			// line with no type, or an empty one, is not seen.
+			name: "signal_types_listed",
+			lines: []string{header,
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "StationCoriolis", SignalName: "Made Up Station"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "USS", SignalName: "$USS_Distress;",
+					SignalNameLocalised: "Unidentified signal source", TimeRemaining: 600}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.FleetCarrierSignal, SignalName: journaltest.MadeUpFleetCarrier, IsStation: true}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.SquadronCarrierSignal, SignalName: journaltest.MadeUpSquadronCarrier}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, Omit: []string{"SignalType"}}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.Empty}.Line(),
+			},
+			seen: map[string]int{tableSignalTypes: 4},
+		},
+		{
 			// A display name that differs from the table's, by an "s" or by
 			// case, is reported by the material's symbol, once, even when
 			// another list gives the table's name. A material the table
@@ -400,7 +433,7 @@ func TestLiveSymbolsLogic(t *testing.T) {
 	})
 
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}

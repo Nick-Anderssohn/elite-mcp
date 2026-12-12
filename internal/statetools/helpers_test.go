@@ -36,6 +36,7 @@ type fakeTracker struct {
 	modules     commander.StoredModulesView
 	pledge      commander.PledgeView
 	politics    commander.PoliticsView
+	signals     commander.SignalsView
 	err         error
 	calls       int
 	// asked names each question asked, in order.
@@ -115,6 +116,10 @@ func (f *fakeTracker) Pledge(context.Context) (commander.PledgeView, error) {
 
 func (f *fakeTracker) Politics(context.Context) (commander.PoliticsView, error) {
 	return answer(f, "politics", f.politics)
+}
+
+func (f *fakeTracker) Signals(context.Context) (commander.SignalsView, error) {
+	return answer(f, "signals", f.signals)
 }
 
 // answer counts the question named question to f and gives v, or f's

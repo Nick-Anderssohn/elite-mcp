@@ -240,6 +240,12 @@ const (
 	// of a kind it does not expect (SideUnusable). Warning.File says which.
 	// What the file supplies is judged as for a file not ready.
 	WarnSideFileUnusable
+	// WarnSignalTypeNotListed is rows of the signals of the system whose type,
+	// as the game wrote it, is not one of AllSignalTypes: each is shown by the
+	// game's word for its type, with no name. Warning.Count says how many. It
+	// holds no word. commander never puts it in a Meta: an answer gives it for
+	// the rows it shows, through SignalWarnings.
+	WarnSignalTypeNotListed
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -297,6 +303,8 @@ func (k WarningKind) String() string {
 		return "game newer than checked"
 	case WarnSideFileUnusable:
 		return "side file unusable"
+	case WarnSignalTypeNotListed:
+		return "signal type not listed"
 	}
 	return "unknown warning kind"
 }
@@ -325,7 +333,8 @@ type Warning struct {
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
 	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
 	// WarnMissionWithoutDetails, WarnRedemptionsNamingNoFaction,
-	// WarnStationNotNamed and WarnStoredEngineeringNotKnown.
+	// WarnStationNotNamed, WarnStoredEngineeringNotKnown and
+	// WarnSignalTypeNotListed.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -553,6 +562,14 @@ type PledgeView struct {
 type PoliticsView struct {
 	Meta
 	Politics SystemPolitics
+}
+
+// SignalsView answers which signals the game has listed for the system the
+// player is in. Its Meta carries no warning about a row: an answer adds
+// SignalWarnings of the rows it shows.
+type SignalsView struct {
+	Meta
+	Signals Signals
 }
 
 // MissionsView answers which missions the player has, where they send the

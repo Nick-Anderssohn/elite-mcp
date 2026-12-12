@@ -288,6 +288,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("stored_modules", onlyListedStoredModules)
 	t.Run("powerplay_status", onlyListedPowerplayStatus)
 	t.Run("current_system_politics", onlyListedCurrentSystemPolitics)
+	t.Run("current_system_signals", onlyListedCurrentSystemSignals)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -502,6 +503,7 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("stored_modules", storedModulesDescriptionRules)
 	t.Run("powerplay_status", powerplayStatusDescriptionRules)
 	t.Run("current_system_politics", currentSystemPoliticsDescriptionRules)
+	t.Run("current_system_signals", currentSystemSignalsDescriptionRules)
 }
 
 // noLegalStateExample checks that neither the description nor the output
@@ -647,6 +649,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("stored_modules", largestStoredModules)
 	t.Run("powerplay_status", largestPowerplayStatus)
 	t.Run("current_system_politics", largestCurrentSystemPolitics)
+	t.Run("current_system_signals", largestCurrentSystemSignals)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

@@ -183,6 +183,7 @@ var warningKinds = []namedKind{
 	{"rank_reward_not_counted", commander.WarnRankRewardNotCounted},
 	{"game_newer_than_checked", commander.WarnGameNewerThanChecked},
 	{"side_file_unusable", commander.WarnSideFileUnusable},
+	{"signal_type_not_listed", commander.WarnSignalTypeNotListed},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -351,6 +352,13 @@ func TestWarningWording(t *testing.T) {
 					", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
 					"What this answer read from the journal is as the game wrote it."},
 		},
+		"signal_type_not_listed": {
+			// It holds no word and names no action.
+			{commander.Warning{Kind: commander.WarnSignalTypeNotListed, Count: 1},
+				"1 signal row of this answer is of a type that is not on the server's list, so it is shown by the game's word for its type, with no name."},
+			{commander.Warning{Kind: commander.WarnSignalTypeNotListed, Count: 2},
+				"2 signal rows of this answer are of a type that is not on the server's list, so each is shown by the game's word for its type, with no name."},
+		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
 				"The server's materials table marks Phasing Membrane Residue (tg_abrasion02) as in doubt, so no cap is given for it. The sources disagree on its grade."},
@@ -459,11 +467,11 @@ const envelopeText = "In every answer, as_of is the time of the newest journal l
 // description holds once.
 const envelopeStart = "In every answer, as_of is the time of the newest journal line"
 
-// stateTools are the fifteen state tools.
+// stateTools are the sixteen state tools.
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "stored_ships", "stored_modules",
-	"powerplay_status", "current_system_politics",
+	"powerplay_status", "current_system_politics", "current_system_signals",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -577,6 +585,7 @@ var timePropertyWords = map[string]map[string]string{
 		"pledge_as_of": "joins or leaves a Power", "rank_as_of": "when it changes", "merits_as_of": "gains merits",
 	},
 	"current_system_politics": {"politics_as_of": "at a jump, at a login and after a death"},
+	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
 }
 
 // eventTimes are the time properties that each give the time of one event,

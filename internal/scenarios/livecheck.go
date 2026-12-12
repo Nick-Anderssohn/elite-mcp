@@ -87,6 +87,8 @@ const (
 	checkIsText           = "is_text"
 	checkGivenTogether    = "is_given_with_the_other_answer_about_the_pledged_power"
 	checkAgreesWithPowers = "agrees_with_the_powers_named"
+	checkNotAboveSignals  = "is_not_above_signals_total"
+	checkNoCarrierName    = "is_absent_from_every_carrier_row"
 )
 
 // The names of the live checks of the rebuy cost, the ammunition and the
@@ -766,22 +768,47 @@ func rowsPlacedOrInTransit(key string) liveRule {
 // total not above stored_total: the modules the filters keep are among
 // those stored. Both are absent only when part is listed in not_known.
 func totalNotAboveStoredTotal(part string) liveRule {
+	return totalNotAbove("stored_total", checkNotAboveStored, part)
+}
+
+// totalNotAbove requires total and the result's field all to be numbers,
+// total not above all: the rows a filter keeps are among every row there is.
+// Both are absent only when part is listed in not_known. Its finding is
+// named check.
+func totalNotAbove(all, check, part string) liveRule {
 	return func(result map[string]any) *Finding {
 		rawTotal, hasTotal := result["total"]
-		rawStored, hasStored := result["stored_total"]
-		if !hasTotal && !hasStored {
+		rawAll, hasAll := result[all]
+		if !hasTotal && !hasAll {
 			if listed, isList := notKnownParts(result); isList && listed[part] {
 				return nil
 			}
-			return &Finding{Check: checkNotAboveStored, Field: "total"}
+			return &Finding{Check: check, Field: "total"}
 		}
 		total, ok1 := rawTotal.(float64)
-		stored, ok2 := rawStored.(float64)
-		if !ok1 || !ok2 || total < 0 || total > stored {
-			return &Finding{Check: checkNotAboveStored, Field: "total"}
+		every, ok2 := rawAll.(float64)
+		if !ok1 || !ok2 || total < 0 || total > every {
+			return &Finding{Check: check, Field: "total"}
 		}
 		return nil
 	}
+}
+
+// carrierSignalTypes are the game's two types of a carrier's signal, whose
+// name is another player's. This package imports no project package, so it
+// writes the words itself.
+var carrierSignalTypes = []any{"FleetCarrier", "SquadronCarrier"}
+
+// carrierRowsHaveNoName requires no row of current_system_signals of a
+// carrier's type to have a name: the server never reads one.
+func carrierRowsHaveNoName(result map[string]any) *Finding {
+	rows, _ := liveRows(result, signalRows)
+	for _, row := range rows {
+		if _, named := row["name"]; named && slices.Contains(carrierSignalTypes, row["type"]) {
+			return &Finding{Check: checkNoCarrierName, Field: signalRows + "[].name"}
+		}
+	}
+	return nil
 }
 
 // shipNamesFields are the fields of a ship that hold its name and ident.

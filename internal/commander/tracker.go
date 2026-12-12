@@ -249,6 +249,21 @@ func (t *Tracker) Politics(ctx context.Context) (PoliticsView, error) {
 	})
 }
 
+// Signals answers which signals the game has listed for the system the
+// player is in, since the commander's last login. It needs a login alone,
+// because a login empties the signals, and reads no side file. A signal
+// source's expiry is judged by the Tracker's clock. The answer does not
+// depend on what was asked before. Its Meta carries no warning about a row:
+// an answer adds SignalWarnings of the rows it shows.
+func (t *Tracker) Signals(ctx context.Context) (SignalsView, error) {
+	return ask(ctx, t, question[SignalsView]{
+		needs: signalsNeeds,
+		take: func(r reading) SignalsView {
+			return SignalsView{Meta: r.meta, Signals: r.state.Signals(r.meta.TakenAt)}
+		},
+	})
+}
+
 // Missions answers which missions the player has: the game's last list, with
 // every line since applied, each with the details of its acceptance. It
 // needs a login, the login's mission list and the acceptance of each mission

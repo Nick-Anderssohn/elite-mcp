@@ -16,8 +16,9 @@ import (
 )
 
 // maxInstructionsChars is the most characters the server instructions may
-// have.
-const maxInstructionsChars = 3600
+// have. Claude Code cuts instructions at 4,096 characters, and each new tool
+// is named in them.
+const maxInstructionsChars = 4000
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -138,6 +139,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 			"current_system_politics", "politics of the system the player is in", "Powerplay state", "whether the player's Power controls it",
 			"factions with their influence", "reputation with each",
 		},
+		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -151,6 +153,40 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		if _, ok := words[name]; !ok {
 			t.Errorf("the server offers %s, which this test does not know the words for", name)
 		}
+	}
+}
+
+// maxToolClauseChars is the most characters the clause of the instructions
+// that names current_system_signals may have, counted from the first letter
+// of the tool's name up to the "; " or ". " that ends it.
+const maxToolClauseChars = 120
+
+// TestSignalsClauseOfTheInstructions checks the clause of the instructions
+// that names current_system_signals: it comes after that of
+// current_system_politics, starts with the tool's name, says what it lists,
+// and is at most maxToolClauseChars long.
+func TestSignalsClauseOfTheInstructions(t *testing.T) {
+	const name = "current_system_signals"
+	start := strings.Index(instructions, name+", ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
+	}
+	if politics := strings.Index(instructions, "current_system_politics, "); politics < 0 || politics > start {
+		t.Errorf("the clause of %s does not come after that of current_system_politics: %q", name, instructions)
+	}
+	clause := instructions[start:]
+	end := len(clause)
+	for _, sep := range []string{"; ", ". "} {
+		if i := strings.Index(clause, sep); i >= 0 && i < end {
+			end = i
+		}
+	}
+	clause = clause[:end]
+	if want := "the signals the game has listed in the system the player is in"; !strings.Contains(clause, want) {
+		t.Errorf("the clause lacks %q: %q", want, clause)
+	}
+	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
+		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
 	}
 }
 
@@ -198,6 +234,7 @@ var stateTools = map[string]bool{
 	"stored_modules":          true,
 	"powerplay_status":        true,
 	"current_system_politics": true,
+	"current_system_signals":  true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

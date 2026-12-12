@@ -79,7 +79,7 @@ type stationRow struct {
 	Services         []search.StationService `json:"services"`
 	MaterialTrader   search.MaterialTrader   `json:"material_trader,omitempty" jsonschema:"The kind of material trader. Absent when the station has none."`
 	TechnologyBroker search.TechBroker       `json:"technology_broker,omitempty" jsonschema:"The kind of technology broker. Absent when the station has none."`
-	UpdatedAt        string                  `json:"updated_at" jsonschema:"When the data was last reported, in UTC (RFC 3339)."`
+	UpdatedAt        string                  `json:"updated_at" jsonschema:"When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
 	AgeHours         int64                   `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
 

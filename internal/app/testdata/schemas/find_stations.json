@@ -224,7 +224,7 @@
               "type": "string"
             },
             "updated_at": {
-              "description": "When the data was last reported, in UTC (RFC 3339).",
+              "description": "When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record.",
               "type": "string"
             }
           },

@@ -101,7 +101,7 @@ type systemRow struct {
 	PowerControlPercent *float64 `json:"power_control_percent,omitempty" jsonschema:"The controlling Power's progress in its Powerplay state, in percent, to one decimal. Absent when no Power controls the system."`
 	PowerReinforcement  *int64   `json:"power_reinforcement,omitempty" jsonschema:"Reinforcement of the controlling Power in this cycle. Absent when no Power controls the system."`
 	PowerUndermining    *int64   `json:"power_undermining,omitempty" jsonschema:"Undermining of the controlling Power in this cycle. Absent when no Power controls the system."`
-	UpdatedAt           string   `json:"updated_at" jsonschema:"When the system's data was last reported, in UTC (RFC 3339)."`
+	UpdatedAt           string   `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
 	AgeHours            int64    `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
 

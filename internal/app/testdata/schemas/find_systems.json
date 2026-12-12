@@ -280,7 +280,7 @@
               "type": "string"
             },
             "updated_at": {
-              "description": "When the system's data was last reported, in UTC (RFC 3339).",
+              "description": "When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone.",
               "type": "string"
             }
           },

@@ -1,6 +1,7 @@
 package statetools_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -48,16 +49,16 @@ func TestShipCargoBuildsOutput(t *testing.T) {
 		for field, want := range map[string]any{
 			"cargo_as_of": timestamp(cargoAt), "cargo_source": "cargo_file",
 			"used_t": 13.0, "capacity_t": 64.0, "capacity_as_of": timestamp(capacityAt), "room_t": 51.0,
-			"stolen_total": 2.0, "legal_state": "Clean",
+			"stolen_total": 2.0, "powerplay_total": 0.0, "legal_state": "Clean",
 		} {
 			if got[field] != want {
 				t.Errorf("%s = %v, want %v", field, got[field], want)
 			}
 		}
 		want := []any{
-			map[string]any{"name": "gold", "code": "gold", "count": 8.0, "stolen_count": 0.0, "for_a_mission": false},
-			map[string]any{"name": "Made Up Goods", "code": "missiongoods", "count": 3.0, "stolen_count": 0.0, "for_a_mission": true},
-			map[string]any{"name": "Painite", "code": "painite", "count": 2.0, "stolen_count": 2.0, "for_a_mission": false},
+			map[string]any{"name": "gold", "code": "gold", "count": 8.0, "stolen_count": 0.0, "for_a_mission": false, "powerplay_good": false},
+			map[string]any{"name": "Made Up Goods", "code": "missiongoods", "count": 3.0, "stolen_count": 0.0, "for_a_mission": true, "powerplay_good": false},
+			map[string]any{"name": "Painite", "code": "painite", "count": 2.0, "stolen_count": 2.0, "for_a_mission": false, "powerplay_good": false},
 		}
 		if !reflect.DeepEqual(got["items"], want) {
 			t.Errorf("items =\n%v\nwant\n%v", got["items"], want)
@@ -69,6 +70,37 @@ func TestShipCargoBuildsOutput(t *testing.T) {
 		}
 		if nk := notKnownEntries(t, got); len(nk) != 0 {
 			t.Errorf("not_known = %v, want none", nk)
+		}
+	})
+
+	t.Run("powerplay_goods", func(t *testing.T) {
+		// A row commander marked, and the total it worked out, which counts
+		// a kind left out: the tool shows both and sums nothing.
+		v := cargoView()
+		v.Cargo.Items = append(v.Cargo.Items, commander.CargoRow{Code: "restrictedpackage", Count: 1, PowerplayGood: true})
+		v.Cargo.Kinds, v.Cargo.KindsLeftOut, v.Cargo.TonsLeftOut = 5, 1, 4
+		v.Cargo.UsedT, v.Cargo.PowerplayTotal = 18, 5
+		v.RoomT = commander.Some(46)
+		_, got := answerTo(t, &fakeTracker{cargo: v}, shipCargo, map[string]any{})
+		if got["powerplay_total"] != 5.0 {
+			t.Errorf("powerplay_total = %v, want commander's 5", got["powerplay_total"])
+		}
+		rows := rowsOf(t, got, "items")
+		if row := rowWith(t, rows, "code", "restrictedpackage"); row["powerplay_good"] != true {
+			t.Errorf("the marked row = %v, want powerplay_good true", row)
+		}
+		for _, code := range []string{"gold", "missiongoods", "painite"} {
+			if row := rowWith(t, rows, "code", code); row["powerplay_good"] != false {
+				t.Errorf("the %s row = %v, want powerplay_good false", code, row)
+			}
+		}
+
+		// An empty hold has a total of 0, given with its empty list.
+		v = cargoView()
+		v.Cargo.Items, v.Cargo.Kinds, v.Cargo.UsedT, v.Cargo.StolenTotal = nil, 0, 0, 0
+		_, got = answerTo(t, &fakeTracker{cargo: v}, shipCargo, map[string]any{})
+		if got["powerplay_total"] != 0.0 {
+			t.Errorf("an empty hold: powerplay_total = %v, want 0", got["powerplay_total"])
 		}
 	})
 
@@ -90,7 +122,7 @@ func TestShipCargoBuildsOutput(t *testing.T) {
 		v.Cargo = commander.Cargo{Known: commander.NotWrittenYet}
 		v.RoomT = commander.Opt[int]{}
 		_, got := answerTo(t, &fakeTracker{cargo: v}, shipCargo, map[string]any{})
-		for _, field := range []string{"cargo_as_of", "cargo_source", "used_t", "room_t", "items", "stolen_total"} {
+		for _, field := range []string{"cargo_as_of", "cargo_source", "used_t", "room_t", "items", "stolen_total", "powerplay_total"} {
 			if _, ok := got[field]; ok {
 				t.Errorf("the answer has %s, and the cargo is not known", field)
 			}
@@ -196,11 +228,11 @@ func largestShipCargo(t *testing.T) {
 	for i := range commander.MaxCargoRows {
 		v.Cargo.Items = append(v.Cargo.Items, commander.CargoRow{
 			Code: fmt.Sprintf("%s%03d", longText(57), i), DisplayName: commander.Some(longText(60)),
-			Count: 999999, Stolen: 999999, MissionID: commander.Some(commander.MissionID(1<<63 + 1)),
+			Count: 999999, Stolen: 999999, MissionID: commander.Some(commander.MissionID(1<<63 + 1)), PowerplayGood: true,
 		})
 	}
 	v.Cargo.Kinds, v.Cargo.KindsLeftOut, v.Cargo.TonsLeftOut = 999999, 999999, 999999999
-	v.Cargo.UsedT, v.Cargo.StolenTotal = 999999999, 999999999
+	v.Cargo.UsedT, v.Cargo.StolenTotal, v.Cargo.PowerplayTotal = 999999999, 999999999, 999999999
 	v.Capacity.Tons, v.RoomT = 999999999, commander.Some(999999999)
 	v.LegalState.Value = longText(60)
 	v.LoginArriving = true
@@ -216,18 +248,18 @@ func largestShipCargo(t *testing.T) {
 var shipCargoFields = append([]string{
 	"cargo_as_of", "cargo_source", "used_t", "capacity_t", "capacity_as_of", "room_t",
 	"items", "items[]", "items[].name", "items[].code", "items[].count", "items[].stolen_count", "items[].for_a_mission",
-	"kinds_left_out", "tons_left_out", "stolen_total", "legal_state",
+	"items[].powerplay_good", "kinds_left_out", "tons_left_out", "stolen_total", "powerplay_total", "legal_state",
 }, envelopeFields...)
 
 // onlyListedShipCargo is onlyListedShipLoadout for ship_cargo.
 func onlyListedShipCargo(t *testing.T) {
 	v := cargoView()
 	v.Cargo.Items = []commander.CargoRow{
-		{Code: "M-code", DisplayName: commander.Some("M-displayname"), Count: 9901, Stolen: 9902, MissionID: commander.Some(commander.MissionID(9903))},
+		{Code: "M-code", DisplayName: commander.Some("M-displayname"), Count: 9901, Stolen: 9902, MissionID: commander.Some(commander.MissionID(9903)), PowerplayGood: true},
 		// A display name not given is not shown, whatever it holds.
 		{Code: "M-othercode", DisplayName: commander.Opt[string]{Value: "M-notgiven"}, Count: 9904},
 	}
-	v.Cargo.KindsLeftOut, v.Cargo.TonsLeftOut = 9905, 9906
+	v.Cargo.KindsLeftOut, v.Cargo.TonsLeftOut, v.Cargo.PowerplayTotal = 9905, 9906, 9907
 	v.LegalState.Value = "M-legal"
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
@@ -252,4 +284,119 @@ func onlyListedShipCargo(t *testing.T) {
 	if strings.Contains(text, "9903") {
 		t.Errorf("the answer holds the mission's id, which no field shows: %s", text)
 	}
+	if got["powerplay_total"] != 9907.0 {
+		t.Errorf("powerplay_total = %v, want the view's 9907", got["powerplay_total"])
+	}
+}
+
+// The words ship_cargo says of the Powerplay goods, held here apart from the
+// code so that a change to either is seen.
+const (
+	powerplayGoodsWords = "powerplay_good is true for goods whose code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles, " +
+		"and powerplay_total is the units of such goods in the hold, kinds left out included. " +
+		"EDDI is a community tool: its list says neither which Power a good belongs to nor what it is for, and it may hold goods the game no longer hands out. " +
+		"The server does not judge whether carrying such goods is a risk where the player is; who controls the system the player is in is in current_system_politics. "
+	powerplayGoodText  = "True when the goods' code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles. False means only that the code is not on that list."
+	powerplayTotalText = "The units in the hold of goods whose code is on EDDI's list of the commodities of the game's Powerplay category, of every kind of goods, those left out included. Absent when the cargo is not known."
+)
+
+// TestShipCargoSaysWhatAPowerplayGoodIs checks that ship_cargo says of a
+// Powerplay good only what the list that marks it is, whose it is and what it
+// does not say, in its description and in the two schema texts, and in no
+// other text: no text names a Power for a good, says what a good is for, or
+// says that carrying it is or is not a risk.
+func TestShipCargoSaysWhatAPowerplayGoodIs(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{cargo: cargoView()})
+	tool := listedTool(t, cs, shipCargo)
+	d := tool.Description
+
+	// The sentences, word for word, between the row limit and the legal
+	// state.
+	at := strings.Index(d, powerplayGoodsWords)
+	limit := strings.Index(d, "At most ")
+	legal := strings.Index(d, "legal_state is the game's own word")
+	switch {
+	case at < 0:
+		t.Fatalf("the description does not hold the sentences on Powerplay goods word for word: %q", d)
+	case limit < 0 || legal < 0 || !(limit < at && at < legal):
+		t.Errorf("the sentences on Powerplay goods are at %d, want between the row limit (%d) and the legal state (%d)", at, limit, legal)
+	}
+	// No other sentence speaks of Powerplay goods. The sentences on the legal
+	// state speak of Powerplay powers, and of no goods.
+	rest := strings.ToLower(strings.Replace(d, powerplayGoodsWords, "", 1))
+	for _, never := range []string{"powerplay_", "powerplay good", "powerplay categor", "eddi"} {
+		if strings.Contains(rest, never) {
+			t.Errorf("another sentence of the description says %q: %q", never, rest)
+		}
+	}
+
+	// The two schema texts, word for word.
+	if got := schemaTextAt(t, tool.OutputSchema, "items", "[]", "powerplay_good"); got != powerplayGoodText {
+		t.Errorf("items[].powerplay_good's text =\n%q\nwant\n%q", got, powerplayGoodText)
+	}
+	if got := schemaTextAt(t, tool.OutputSchema, "powerplay_total"); got != powerplayTotalText {
+		t.Errorf("powerplay_total's text =\n%q\nwant\n%q", got, powerplayTotalText)
+	}
+
+	// No other text of the schemas speaks of Powerplay or of a Power.
+	for _, schema := range []any{tool.InputSchema, tool.OutputSchema} {
+		for _, text := range schemaDescriptionsOf(t, schema) {
+			if text == powerplayGoodText || text == powerplayTotalText {
+				continue
+			}
+			if l := strings.ToLower(text); strings.Contains(l, "powerplay") || strings.Contains(l, "power ") {
+				t.Errorf("a schema text speaks of Powerplay: %q", text)
+			}
+		}
+	}
+
+	// What the words say and do not say: the list is a category of EDDI's,
+	// a community tool, and the risk is not judged.
+	lower := strings.ToLower(powerplayGoodsWords)
+	for _, want := range []string{"eddi's list", "powerplay category", "community tool", "neither which power", "nor what it is for", "does not judge", "current_system_politics"} {
+		if !strings.Contains(lower, want) {
+			t.Errorf("the sentences on Powerplay goods do not say %q", want)
+		}
+	}
+	for _, never := range []string{"is risky", "is safe", "illegal", "wanted", "will be", "belongs to the"} {
+		for _, text := range []string{lower, strings.ToLower(powerplayGoodText), strings.ToLower(powerplayTotalText)} {
+			if strings.Contains(text, never) {
+				t.Errorf("a text on Powerplay goods says %q: %q", never, text)
+			}
+		}
+	}
+}
+
+// schemaDescriptionsOf returns every description text of a schema, at any
+// depth.
+func schemaDescriptionsOf(t *testing.T, schema any) []string {
+	t.Helper()
+	b, err := json.Marshal(schema)
+	if err != nil {
+		t.Fatalf("marshal schema: %v", err)
+	}
+	var root any
+	if err := json.Unmarshal(b, &root); err != nil {
+		t.Fatalf("decode schema: %v", err)
+	}
+	var out []string
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, e := range v {
+				if s, ok := e.(string); ok && k == "description" {
+					out = append(out, s)
+					continue
+				}
+				walk(e)
+			}
+		case []any:
+			for _, e := range v {
+				walk(e)
+			}
+		}
+	}
+	walk(root)
+	return out
 }

@@ -101,7 +101,9 @@ func text(t commander.Opt[string]) commander.Opt[string] {
 // no value of it drops the line or the part of it the twin sits in.
 //
 // Besides the twins of a system's government and security, which localised
-// reads, four twins are read through it, each given beside the plain value
+// reads, and the Name_Localised of an entry of a crime line's Jurisdictions
+// list, which jurisdictionName reads in place of its Name in the same way,
+// four twins are read through it, each given beside the plain value
 // and never in its place: StationName_Localised of Docked, Location and
 // Undocked; Name_Localised of each mission of the three lists of Missions;
 // Stake_Localised of both sides of each conflict of a place line; and

@@ -55,7 +55,9 @@ func factionAmounts(entries []field[rawFactionAmount], amount func(rawFactionAmo
 
 // voucherFaction returns a faction's name as a voucher line gives it, with
 // the game's symbol form taken off: "$faction_X;" is "X". Any other name is
-// kept as it is.
+// kept as it is. It is the one place that takes the symbol form off: the
+// crime and payment lines, in crimes.go, read a faction's name through it
+// too.
 func voucherFaction(name string) string {
 	if inner, ok := strings.CutPrefix(name, "$faction_"); ok {
 		if inner, ok = strings.CutSuffix(inner, ";"); ok && inner != "" {

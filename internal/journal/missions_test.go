@@ -136,6 +136,13 @@ func TestNamesOfPilotsAreNeverDecoded(t *testing.T) {
 		{"bounty_target", journaltest.Bounty{Target: marker}.Line()},
 		{"bounty_pilot_name", journaltest.Bounty{PilotName: marker}.Line()},
 		{"bounty_target_of_its_other_shape", journaltest.FactionBounty{Target: marker}.Line()},
+		{"commit_crime_victim", journaltest.CommitCrime{Victim: marker, VictimLocalised: marker, Bounty: 200,
+			Faction: journaltest.DefaultCrimeFaction, Jurisdictions: []journaltest.Jurisdiction{{Bounty: 200}}}.Line()},
+		{"a_jurisdiction_of_another_type", journaltest.CommitCrime{Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "MadeUpType", Name: marker, NameLocalised: marker, Bounty: 200},
+			{Type: journaltest.Empty, Name: marker, Fine: 100},
+			{Name: "$faction_" + marker + ";", Omit: []string{"Type"}},
+		}}.Line()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(tc.line, marker) {

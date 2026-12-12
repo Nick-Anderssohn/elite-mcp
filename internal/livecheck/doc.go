@@ -20,8 +20,14 @@
 // list material_names, that every display name the game's full lists of
 // materials give a material the table holds is the table's name for it,
 // character for character, with no "s" dropped; it prints the symbol of a
-// material whose name differs, never the display name. Its check is a
-// function over a journal folder, with a Logic test of its own. TestLiveEngineers checks the merge rule of
+// material whose name differs, never the display name. It also logs one line,
+// live symbols display_texts:, which no test asserts: for each of the four
+// display texts the reader gives beside a plain value (a station's name, a
+// listed mission's name, a conflict's stake and a modified value given as
+// text), the twins of the raw lines that hold a text, counted with no
+// decoder of journal, and the display texts in the events the reader gave.
+// Its check is a function over a journal folder, with a Logic test of its
+// own. TestLiveEngineers checks the merge rule of
 // engineer progress: it replays every journal file through commander.State,
 // one event at a time, and compares each login's engineer list with the
 // progress the State held for that commander just before it, rank for rank
@@ -120,7 +126,9 @@
 // through commander.State, one event at a time, and compares each loadout
 // line the game wrote with the loadout the State held for that ship just
 // before it, slot by slot, leaving out only what the State holds as not
-// known since a change, the cosmetic slots, and each ship's first line.
+// known since a change, the cosmetic slots, and each ship's first line. It
+// compares a modified value given as text by its plain text, and no display
+// text.
 // TestReplayRecipes is the recipe replay: it compares what every engineering
 // roll spent, the whole list, with the recipe gamedata's tables give its
 // blueprint and grade or its experimental effect, setting aside only a roll

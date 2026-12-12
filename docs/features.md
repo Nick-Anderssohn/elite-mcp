@@ -27,6 +27,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Find where a ship or a module is sold | 1 | Built |
 | Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
 | Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
+| Minor factions in the searches: every faction of one system; systems a named faction is in, is absent from or controls; stations a named faction controls | 1, request 9 of the second round | Built: every minor faction of one system with its influence, states, government and allegiance and whether it controls the system (`system_factions`); systems by factions that must be present (`factions_present`), absent (`factions_absent`) or in control (`controlling_faction`) in `find_systems`; stations by the faction that controls them (`controlling_faction`) in `find_stations`, every row naming what controls the station. EDSM is not used |
 | Find stars by kind, scoopable stars, main stars | 1 | Built |
 | Volcanism and atmosphere filters for bodies | 1, additions | Built |
 | Look up a station by name; keep a search inside one system | 1, additions | Built |
@@ -56,6 +57,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **Page size:** 10 results by default, 25 at most. An answer gives the total number of matches and the next page to ask for. Spansh stops counting at 10,000. The page size must stay the same from page to page: a page starts at the page number times the page size, so a later page asked with another size skips or repeats rows, and the text of `page` says so. The server keeps nothing between two calls, so it cannot tell that the size changed.
 - **Names are read as typed.** Commodity, ship, module, material, mineral, kind-of-body, faction-state, Power, volcanism and atmosphere names are matched against Spansh's lists ignoring case, spaces and punctuation, and in no other way: "python mk ii" finds Spansh's "Python MkII" and "multicannon" its "Multi-Cannon", but "Void Opals" does not find "Void Opal", "M-type Star" does not find "M (Red dwarf) Star", and "FSD" does not find "Frame Shift Drive". The server never searches for a name the call did not give. A name Spansh lists that holds an abbreviation, such as "Guardian FSD Booster", is found as typed. A station name is matched ignoring case, and never by a final `s` or an abbreviation, so "Smith Port" does not find "Smiths Port"; when stations carry the name in more than one spelling, every spelling is searched. A system's name is never read by a final `s` either.
 - **A name a list lacks is refused, with the names to choose from.** No search is made, and the refusal names every unknown name of the call at once, each as typed. Each has its closest names first: a name that differs from it only by a final `s`, so "Void Opal" comes first for "Void Opals" and "MS-type Star" for "M-type Star"; in a module's name, the name its abbreviation writes out to, so "Frame Shift Drive" comes first for "FSD" and "Frame Shift Drive (SCO)" for "FSD (SCO)"; then the names close in spelling; then the names that share a word with it, so "SCO drive" is offered the drives with "(SCO)" in their names. After the closest names the refusal gives every name of the list, each list once. A list of more than 200 names, which today is the commodity list alone, is held back when between 1 and 25 of its names share a word with the typed name or differ from it only by a final `s`: the refusal then gives exactly those and says how many names the list holds; when none does, or more than 25 do, it gives the whole list, so "LTD" gets every commodity. A refusal stays within the size of one answer: a list that would pass it is left out, with its count of names, and the closest names are still given. An unknown station name gets the closest names Spansh's lookup offers, and an unknown system the names Spansh offers for it.
+- **A minor faction's name is read through Spansh's name lookup.** Spansh's search matches a faction's name exactly, capitals included, and its lookup returns up to 1,000 names that start like the words typed, the right one not always first. So the server searches for the names of the lookup that equal the typed name once case, spaces and punctuation are set aside, every spelling of them, and never takes the lookup's first name on trust; no final `s` is dropped and no abbreviation written out. When the lookup offers no such name, the name is searched as typed if some system lists a faction named exactly so, so a name written as Spansh has it is never refused because the lookup's list was cut short. Otherwise it is refused with the lookup's closest names, by spelling and then by shared words, and the search asked for is not made. The first unknown faction ends the call. A faction's name given to a search is sent to Spansh, to its lookup and in the search, an absent faction's too; no faction read from the journal is ever sent.
 - **One system only:** any search can be kept inside its reference system. It then returns the stations, bodies or stars of that one system, and the system search returns the system's own facts: security, allegiance, population, controlling faction and Powerplay.
 - **A value Spansh no longer lists stops the search with its own text.** Before a search is sent, every value it would carry is checked against Spansh's own list for its field. When a value the server maps, such as a service, is missing from that list, Spansh has probably renamed it: no search is made, and the answer names the value asked for, when the call gave one, and the string Spansh no longer lists, says that the server must be updated before it can ask for this again, and, when it names a value, that the other values are not affected, or, when it names none, that the string is checked on every search of that kind, so none can be made and another value is no way round it. A search from the player's system gives the same text.
 - **An empty result is a normal answer.** It comes with a hint that says which limit to relax.
@@ -74,10 +76,11 @@ The tool names below are provisional. They may change after the owner's hands-on
   - In space, on a planet's surface, or either.
   - Greatest distance from the arrival star, in light seconds.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
-- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, and the data's age.
+  - The minor faction that controls the station, by its name (`controlling_faction`).
+- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, what controls it as Spansh names it, and the data's age. What controls a station is most often a minor faction, and can be a name that is no faction of its system, such as the word `FleetCarrier` on a fleet carrier.
 - **Limits:**
   - There is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
-  - No row names the faction that owns a station.
+  - Spansh cannot search stations by the factions present in their system: it ignores that filter. To leave out the systems a faction is in, search `find_systems` with `factions_absent`, then `find_stations` inside a system it returns. What controls a fleet carrier cannot be asked for.
   - Interstellar Factors cannot be asked for: the game's update 4.5.0.0 removed the service. Spansh still lists it on many stations whose data was reported before the update, and a result leaves it out.
   - Since the game's update 4.5.0.0, where a black market is depends on the system's security level and on the criminal factions in it, so a row last updated before the update can list a black market the station no longer has. The description says so; it says nothing of which security levels or factions, nor of a station that gained one.
 
@@ -137,15 +140,18 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 - **Filters:**
   - State of a minor faction in the system, such as Boom, Civil War or Outbreak.
+  - Minor factions that must all be present (`factions_present`), the minor faction that must control the system (`controlling_faction`), at most 2 different factions between them, and minor factions none of which may be present (`factions_absent`), at most 3. A faction cannot be named both as absent and as present or in control. "Every system a named faction is in" is the search with `factions_present`, page by page.
   - Allegiance: Alliance, Empire, Federation, independent, Pilots' Federation, Thargoid, Guardian.
   - Security: anarchy, low, medium, high, low criminal, medium criminal, high criminal. The three criminal levels came with the game's update 4.5.0.0 of December 2026, which gave them to inhabited anarchy systems; anarchy is now a system with no police, which the game calls un-policed. Spansh gives a system its new level when a player next visits it, so an inhabited system nobody has visited since may still be listed as anarchy.
   - The Power that controls the system. Asked alone, it finds the systems the Power controls in any Powerplay state.
   - Powerplay state: exploited, fortified, stronghold, unoccupied. With a Power, it narrows the Power's systems to those states.
   - Least population.
-- **Each result gives:** system name, distance, allegiance, government, primary economy, security, population, controlling faction, the factions in a state asked for with their influence, the controlling Power, the other Powers present, the Powerplay state with its control, reinforcement and undermining figures, and the data's age.
+- **Each result gives:** system name, distance, allegiance, government, primary economy, security, population, controlling faction, at most 2 factions: those named in `factions_present`, the one `controlling_faction` names, then those in a state asked for, each with its influence, state, active states, government, allegiance and whether it controls the system, the controlling Power, the other Powers present, the Powerplay state with its control, reinforcement and undermining figures, and the data's age.
 - **Limits:**
   - The faction-state filter matches a faction's main state, not its other active states. Spansh has no filter for the others, so they cannot be searched; a result shows them. The state `None` is a valid state to ask for: it finds systems with a faction in no state.
-  - There is no filter by a named minor faction, by government, by economy, or by a Power that is present without being in control. Results show these, but a search cannot ask for them.
+  - There is no filter by government, by economy, or by a Power that is present without being in control. Results show these, but a search cannot ask for them. Nor is there one for a named faction in a given state, or for a faction's government, allegiance or influence.
+  - Spansh has no filter for a faction that must be absent, so the server never asks it for one: it makes the search without `factions_absent` and leaves out of the page the systems that list such a faction. A page means what it always means, the rows from page times limit in Spansh's answer, so it can hold fewer rows than the limit, or none, while `next_page` says the search goes on. The answer then gives `systems_scanned` and `systems_dropped`, how many systems of Spansh's answer the page looked at and how many it left out, and `total` counts the systems before any was left out; the hint says whether the scan reached the end of Spansh's answer, and the answer says nothing of the systems after the page.
+  - A row shows no pending or recovering states; `system_factions` shows them.
 
 ### `find_stars` (built)
 
@@ -160,6 +166,18 @@ The tool names below are provisional. They may change after the owner's hands-on
   - No filter for one exact subtype or spectral class. Results show both.
   - Star mass, radius, temperature and age are not shown.
   - Stars with rings or hotspots are searched through `find_bodies`.
+
+### `system_factions` (built)
+
+**Answers:** "Which minor factions are in Sol, and which of them controls it?" "Which factions are in the system I am in, and what states are they in?"
+
+It is not a paged search: it lists the factions of one system, named or, when left out, the system the player is in, read from the game's journal files as for a search; that system's name is then sent to Spansh, and no faction's.
+
+- **Each answer gives:** the system, its controlling faction, and every minor faction Spansh lists for it, the faction of most influence first: its name, influence in percent, main state, active, pending and recovering states, government, allegiance, and whether it controls the system. No faction is left out and no list is cut short. A system nobody lives in has no factions, and the answer says so.
+- **Data age:** `updated_at` and `age_hours` are those of Spansh's whole record of the system. Spansh gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is. The same holds for the factions in a row of `find_systems`.
+- **Limits:**
+  - The data comes from Spansh alone; EDSM is not used.
+  - The player's own reputation with the factions is `current_system_politics`'s, for the system the player is in.
 
 ### `system_distance` (built)
 
@@ -548,7 +566,7 @@ It reads the politics of the system the player is in from the game's journal fil
   - Every word is the game's own, passed on unchanged, and every number the one it wrote. Frontier documents none of the control figures. Community tools read the control progress as a fraction of the control points of the system's state, below 0 when the system is set to fall a state at the cycle's end and above 1 when set to rise, with a value in the thousands a negative number the game wrote wrongly; reinforcement and undermining as the control points of the current cycle; and a conflict progress as a fraction of what taking the system needs, above 1 once passed.
   - The reputation with a faction is a number community tools read on a scale from -100 to 100, within which every value seen lies; it has no word.
   - What the game does to a pledged player in another Power's system is not shown.
-  - Other systems, the owners of the stations, and the system's economy and population are not shown. `find_systems` searches other systems by faction state, allegiance, security and Powerplay, and `current_system_signals` lists the signals of the system the player is in.
+  - Other systems, the owners of the stations, and the system's economy and population are not shown. `find_systems` searches other systems by faction state, a named minor faction, allegiance, security and Powerplay, `system_factions` lists the factions of any system, and `current_system_signals` lists the signals of the system the player is in.
 
 ### `current_system_signals` (built)
 

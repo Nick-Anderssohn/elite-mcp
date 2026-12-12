@@ -26,7 +26,7 @@
       },
       "page": {
         "default": 0,
-        "description": "Which page of modules, from 0.",
+        "description": "Which page of modules, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows.",
         "minimum": 0,
         "type": "integer"
       },

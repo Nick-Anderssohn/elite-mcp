@@ -26,8 +26,8 @@ const maxPlanLabelChars = 40
 // plan is passed with each call and nothing is stored, where each part comes
 // from, what unloggedGainSentences says of a gain of materials the game does
 // not log, how rolls are counted and the note on moving up early, which engineer
-// is assumed, how a grade above the player's rank is counted, what is said of
-// Merc Coin, that it plans ship modules only, that a kind of module the game
+// is assumed, how a grade above the player's rank is counted and that the
+// totals leave out the rolls that raise the rank, what is said of Merc Coin, that it plans ship modules only, that a kind of module the game
 // has removed is refused, and so is one whose engineering is not known, each
 // named from gamedata's list, and ends with one example call.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
@@ -43,7 +43,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"The rolls are counted as the full path, every grade finished before the next is started; the game may let the player move up one roll early on a grade of four or five rolls, which early_move_note says when it applies. " +
 	"When no engineer is named, the highest-ranked unlocked engineer who offers the kind of module to the target grade is assumed, the first by name between two of one rank, and engineer_assumed says so; " +
 	"when none of them is unlocked, the entry is still planned and engineers_who_offer_it lists who to unlock. " +
-	"A grade above the player's rank with the engineer is counted at the lowest rank that allows it, the grade's own number, and rank_must_rise_first says the rank must rise first. " +
+	"A grade above the player's rank with the engineer is counted at the lowest rank that allows it, the grade's own number, and rank_must_rise_first says the rank must rise first; the totals leave out the rolls that raise it, as rank_rise_note then says. " +
 	"A need above a material's cap is said, not refused: the player must gather and spend it in parts. " +
 	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
 	"It plans ship modules only, not suits or hand weapons. " +
@@ -63,12 +63,13 @@ type engineeringPlanInput struct {
 type engineeringPlanOutput struct {
 	Entries          []planEntryOutput    `json:"entries,omitempty" jsonschema:"One for each entry of the plan, in order. Absent when the plan could not be worked out; not_known then says why."`
 	Materials        []planMaterialOutput `json:"materials,omitempty" jsonschema:"One row for each material the plan needs, the largest shortfall first, then the largest need. Absent with entries."`
-	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path. Absent with entries."`
+	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path. The rolls that raise a rank with an engineer are not among them, which rank_rise_note says when a grade is marked rank_must_rise_first. Absent with entries."`
 	MercCoinTotal    *int                 `json:"merc_coin_total,omitempty" jsonschema:"The Merc Coin every grade planned costs, in all. Present only when above 0. It is not compared with what the player holds, which the server cannot read."`
 	KindsShort       *int                 `json:"kinds_short,omitempty" jsonschema:"How many materials have a shortfall. Absent when the materials the player holds are not known."`
 	HoldingsAsOf     string               `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied."`
 	ChangesSinceList *int                 `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes."`
 	EarlyMoveNote    string               `json:"early_move_note,omitempty" jsonschema:"Present when a grade of the plan takes four or five rolls: the game may then let the player move up one roll early, which rolls_total does not count on."`
+	RankRiseNote     string               `json:"rank_rise_note,omitempty" jsonschema:"Present when a grade of the plan is marked rank_must_rise_first: rolls_total and materials then leave out the rolls that raise the player's rank with the engineer, and no estimate of them is given."`
 	envelope
 }
 
@@ -256,6 +257,9 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	if r.EarlyMoveNote {
 		out.EarlyMoveNote = earlyMoveNote
 	}
+	if r.GradesAboveRank > 0 {
+		out.RankRiseNote = rankRiseNote(r.GradesAboveRank)
+	}
 
 	out.envelope = newEnvelope(v.Meta, missing)
 	out.Warnings = append(out.Warnings, planWarnings(r, entries, labels)...)
@@ -265,6 +269,18 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 // earlyMoveNote is the note of a plan with a grade of four or five rolls.
 const earlyMoveNote = "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, " +
 	"so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full."
+
+// rankRiseNote is the note of a plan with n grades counted above the
+// player's rank with the engineer: what the totals leave out, and that no
+// estimate of it is given. It says that the plan can take more, never that
+// it does, so it is true whatever the reason for the mark.
+func rankRiseNote(n int) string {
+	return plural(n, "grade of this plan is", "grades of this plan are") +
+		" marked rank_must_rise_first and counted at the grade's own rank: " +
+		"rolls_total and materials leave out the rolls that raise the player's rank with the engineer to it. " +
+		"The server has no rule for how a rank rises, so it gives no estimate of them: " +
+		"the plan can take more rolls, and more materials, than the totals say."
+}
 
 // planModule names an entry's module: a fitted module by its English name,
 // with its slot; a kind of module by the kind's name.

@@ -111,6 +111,18 @@ func TestMissionsBuildsOutput(t *testing.T) {
 		}
 	})
 
+	t.Run("stub_with_a_title", func(t *testing.T) {
+		stub := commander.Mission{
+			ID: 103, Name: commander.Some("Mission_Courier"), Title: commander.Some("Made Up Courier Title"),
+			Status: commander.MissionIsActive, Details: commander.NotInJournals,
+		}
+		_, got := answerTo(t, &fakeTracker{missions: missionsView(stub)}, missions, map[string]any{})
+		row := rowsOf(t, got, "missions")[0]
+		if row["name"] != "Made Up Courier Title" || row["details_known"] != false {
+			t.Errorf("stub with a title = %v, want the title as its name and details_known false", row)
+		}
+	})
+
 	t.Run("stub_without_details", func(t *testing.T) {
 		expires := fixedNow.Add(24 * time.Hour)
 		for _, k := range []commander.Known{commander.NotInJournals, commander.BeyondLookBack} {

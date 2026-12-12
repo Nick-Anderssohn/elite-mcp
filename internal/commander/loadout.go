@@ -34,10 +34,16 @@ import (
 //     effect: its blueprint, grade and progress come from the retrieval
 //     line, and a line that names no blueprint means the module has no
 //     engineering at all;
-//     after any module enters a slot, whether it is on, and its priority.
-//   - Jump range, masses and capacities are the figures of the last loadout
-//     line, never recomputed. After any patch the loadout says when its
-//     modules changed, so that its figures are known to be older.
+//     after any module enters a slot, whether it is on, its priority and its
+//     ammunition.
+//   - Jump range, masses, capacities and the rebuy cost are the figures of
+//     the last loadout line, never recomputed. After any patch the loadout
+//     says when its modules changed, so that its figures are known to be
+//     older.
+//   - A module's ammunition is the last loadout line's figure, never
+//     recomputed: the game writes no loadout line when ammunition is used or
+//     bought. It is held for no passenger cabin, whose AmmoInClip the
+//     journal's documentation gives as the number of places in the cabin.
 //
 // Module codes, slot names, blueprint names and effect codes are compared in
 // their normal form (gamedata.Normalize): a purchase or a retrieval writes a
@@ -79,6 +85,9 @@ type ShipFigures struct {
 	CargoCapacity Opt[int]     // tonnes
 	FuelMain      Opt[float64] // tonnes, the main tank
 	FuelReserve   Opt[float64] // tonnes, the reserve tank
+	// Rebuy is the ship's rebuy cost in credits, as the game wrote it with
+	// the loadout line, 0 among them.
+	Rebuy Opt[int64]
 }
 
 // Fitted is one slot of a loadout held and the module in it, as patched.
@@ -93,12 +102,18 @@ type Fitted struct {
 	// when no table holds it, and Module then holds only the code.
 	Module  gamedata.Module
 	InTable bool
-	// OnKnown says whether On and Priority are known: NotKnownSinceAChange
-	// after the module entered the slot. On and Priority are then not
-	// given.
+	// OnKnown says whether On, Priority and the ammunition are known:
+	// NotKnownSinceAChange after the module entered the slot. On, Priority,
+	// AmmoInClip and AmmoInHopper are then not given.
 	OnKnown  Known
 	On       Opt[bool]
 	Priority Opt[int] // its power priority, counted from 0
+	// AmmoInClip and AmmoInHopper are the ammunition in the module's clip
+	// and in its hopper, as the loadout line gave them: not given for a
+	// module the line gave none for, and never for a passenger cabin
+	// (TakesNoAmmunition).
+	AmmoInClip   Opt[int]
+	AmmoInHopper Opt[int]
 	// PowerMW is the power the module draws, from ModulesInfo.json, when
 	// the file was used and lists this slot with this module. Only a view
 	// of the Tracker sets it.
@@ -161,18 +176,38 @@ func loadoutOf(e ShipSeen) *heldLoadout {
 		CargoCapacity: e.CargoCapacity,
 		FuelMain:      e.FuelMain,
 		FuelReserve:   e.FuelReserve,
+		Rebuy:         e.Rebuy,
 	}}
 	for _, m := range e.Modules.Value {
-		l.slots = append(l.slots, Fitted{
+		f := Fitted{
 			Slot:        m.Slot,
 			Code:        gamedata.Normalize(m.Item),
 			OnKnown:     KnownYes,
 			On:          m.On,
 			Priority:    m.Priority,
 			Engineering: engineeringOf(m.Engineering),
-		})
+		}
+		if !TakesNoAmmunition(f.Code) {
+			f.AmmoInClip, f.AmmoInHopper = m.AmmoInClip, m.AmmoInHopper
+		}
+		l.slots = append(l.slots, f)
 	}
 	return l
+}
+
+// passengerCabin is the kind of module of every passenger cabin in
+// gamedata's module table.
+const passengerCabin gamedata.ModuleGroup = "passenger_cabin"
+
+// TakesNoAmmunition says whether a module code is one whose ammunition is
+// never held, whatever a loadout line gives: a module whose kind in
+// gamedata's module table is the passenger cabin. The journal's
+// documentation says that for a passenger cabin AmmoInClip holds the number
+// of places in the cabin, which is no ammunition. It is the one place of
+// the rule.
+func TakesNoAmmunition(code string) bool {
+	m, ok := gamedata.ModuleByCode(code)
+	return ok && m.Group == passengerCabin
 }
 
 // engineeringOf returns the engineering a loadout line gives a module.
@@ -212,8 +247,8 @@ func (l *heldLoadout) remove(slot string) {
 	}
 }
 
-// entered returns a module that entered a slot: its on and priority are not
-// known. Its engineering is none.
+// entered returns a module that entered a slot: its on, its priority and its
+// ammunition are not known. Its engineering is none.
 func entered(slot, code string) Fitted {
 	return Fitted{Slot: slot, Code: gamedata.Normalize(code), OnKnown: NotKnownSinceAChange, Engineering: noEngineering()}
 }
@@ -222,6 +257,7 @@ func entered(slot, code string) Fitted {
 func (l *heldLoadout) moved(i int) {
 	l.slots[i].OnKnown = NotKnownSinceAChange
 	l.slots[i].On, l.slots[i].Priority = Opt[bool]{}, Opt[int]{}
+	l.slots[i].AmmoInClip, l.slots[i].AmmoInHopper = Opt[int]{}, Opt[int]{}
 }
 
 // engineered applies an engineering roll.

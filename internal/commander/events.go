@@ -76,6 +76,7 @@ type Located struct {
 	BodyType    Opt[string]
 	Docked      Opt[bool]
 	StationName Opt[string]
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
 	OnFoot      Opt[bool]
@@ -118,6 +119,7 @@ type Docked struct {
 	System      Opt[string]        // StarSystem
 	Address     Opt[SystemAddress] // SystemAddress
 	StationName string
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
 	Taxi        Opt[bool]
@@ -128,6 +130,7 @@ type Docked struct {
 type Undocked struct {
 	Stamp
 	StationName Opt[string]
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	MarketID    Opt[MarketID]
 }
 
@@ -412,9 +415,10 @@ type Conflict struct {
 
 // ConflictSide is one side of a conflict.
 type ConflictSide struct {
-	Name    string      // Name; a side without one makes the part unreadable
-	Stake   Opt[string] // Stake: the asset at stake
-	WonDays Opt[int]    // WonDays
+	Name      string      // Name; a side without one makes the part unreadable
+	Stake     Opt[string] // Stake: the asset at stake
+	StakeText Opt[string] // Stake_Localised: the stake's display text, beside it
+	WonDays   Opt[int]    // WonDays
 }
 
 // LoginListsArrived is a Missions line, written at login: the last line of a
@@ -433,8 +437,8 @@ type LoginListsArrived struct {
 // with its figures and every module fitted. The line never gives the type's
 // display name. The game writes none after an engineering roll.
 //
-// HullValue, ModulesValue, each module's Health and Value, and the
-// ammunition counts are not read.
+// HullValue, ModulesValue, HullHealth, and each module's Health and Value
+// are not read.
 type ShipSeen struct {
 	Stamp
 	TypeCode  string      // Ship: the game's code of the ship's type, in lower case
@@ -448,6 +452,10 @@ type ShipSeen struct {
 	CargoCapacity Opt[int]     // CargoCapacity: tonnes
 	FuelMain      Opt[float64] // FuelCapacity.Main: tonnes
 	FuelReserve   Opt[float64] // FuelCapacity.Reserve: tonnes
+	// Rebuy is the ship's rebuy cost in credits, as the game wrote it with
+	// this loadout: a whole number not below 0, 0 among them; not given when
+	// the line holds no such number.
+	Rebuy Opt[int64]
 
 	// Modules is every slot the line lists, cosmetic ones among them, in
 	// the line's order.

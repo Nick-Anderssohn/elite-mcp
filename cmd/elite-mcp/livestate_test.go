@@ -321,13 +321,17 @@ func markedAnswer() map[string]any {
 		"not_known": []any{map[string]any{"part": m("part"), "why": m("why"), "how_to_get_it": m("how")}},
 		"warnings":  []any{m("warning")}, "data_source": m("data_source"),
 		// ship_loadout's: a row with no blueprint, so that SL2 passes too;
-		// of class 5 and rating A, so that stored_modules' SM1 passes too.
+		// of class 5 and rating A, so that stored_modules' SM1 passes too;
+		// with ammunition, and the note on it, so that SL6 passes too. The
+		// rebuy cost is above 0, so it has no note.
 		"modules": []any{map[string]any{
 			"slot": m("modules.slot"), "code": m("modules.code"), "name": m("modules.name"),
 			"grade": 5, "grade_progress_percent": 20, "class": 5, "rating": "A",
+			"ammo_in_clip": 90, "ammo_in_hopper": 2100,
 		}},
 		"power":             map[string]any{"capacity_mw": 15.3, "capacity_source": m("power.capacity_source"), "draw_mw": 9.75, "draw_retracted_mw": 9},
 		"max_jump_range_ly": 38.75, "loadout_as_of": m("loadout_as_of"),
+		"rebuy_cost_cr": 1234500, "ammunition_note": m("ammunition_note"),
 		// plotted_route's.
 		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
 		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
@@ -352,12 +356,16 @@ func markedAnswer() map[string]any {
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
 		}},
 		"progress_as_of": m("progress_as_of"), "total": 1,
-		// engineering_plan's: two entries, so that EP2 passes too.
+		// engineering_plan's: two entries, so that EP2 passes too; a grade
+		// of the first marked rank_must_rise_first, with the note on it, so
+		// that EP3 passes too.
 		"entries": []any{
-			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16},
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16,
+				"grades": []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}}},
 			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
 		},
 		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
+		"rank_rise_note": m("rank_rise_note"),
 		// material_trade's: the target, and one option.
 		"target": map[string]any{
 			"name": m("target.name"), "symbol": m("target.symbol"), "category": m("target.category"),

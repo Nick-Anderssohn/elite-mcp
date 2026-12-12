@@ -315,7 +315,7 @@ func (s *State) StoredShips(now time.Time) StoredShips {
 	out := StoredShips{
 		Known:            KnownYes,
 		ListedAt:         h.listAt,
-		QuotedTo:         h.quotedTo.view(),
+		QuotedTo:         h.quotedTo.view(s),
 		ChangesSinceList: h.changes,
 		Ships:            make([]StoredShip, 0, len(h.ships)),
 	}

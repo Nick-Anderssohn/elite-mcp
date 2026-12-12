@@ -79,14 +79,17 @@ type shipLoadoutInput struct {
 type shipLoadoutOutput struct {
 	Ship                 *shipOutput     `json:"ship,omitempty" jsonschema:"The ship the player flies. It stays the ship while the player is on foot, in the SRV, in a taxi or in a fighter."`
 	LoadoutAsOf          string          `json:"loadout_as_of,omitempty" jsonschema:"When the game last wrote this ship's loadout, in UTC, RFC 3339. It writes the next one when the player leaves outfitting, boards the ship or logs in aboard it."`
-	ModulesChangedAt     string          `json:"modules_changed_at,omitempty" jsonschema:"When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed."`
+	ModulesChangedAt     string          `json:"modules_changed_at,omitempty" jsonschema:"When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses, capacities and rebuy cost are then older than the modules listed."`
 	MaxJumpRangeLY       *float64        `json:"max_jump_range_ly,omitempty" jsonschema:"The game's MAX jump range, in light years: with no cargo and fuel for one jump only. As the game wrote it with the loadout."`
 	UnladenMassT         *float64        `json:"unladen_mass_t,omitempty" jsonschema:"The ship's mass with no cargo and no fuel, in tonnes, as the game wrote it with the loadout."`
 	CargoCapacityT       *int            `json:"cargo_capacity_t,omitempty" jsonschema:"The ship's cargo capacity, in tonnes, as the game wrote it with the loadout."`
 	FuelCapacityT        *float64        `json:"fuel_capacity_t,omitempty" jsonschema:"The capacity of the ship's main fuel tank, in tonnes, as the game wrote it with the loadout."`
 	FuelReserveT         *float64        `json:"fuel_reserve_t,omitempty" jsonschema:"The capacity of the ship's reserve fuel tank, in tonnes, as the game wrote it with the loadout."`
+	RebuyCostCR          *int64          `json:"rebuy_cost_cr,omitempty" jsonschema:"The ship's rebuy cost in credits, as the game wrote it with the loadout at loadout_as_of. The server works out no rebuy cost: a module that changed after loadout_as_of, which modules_changed_at then marks, is not in it. A 0 is the game's own figure, passed on as written; rebuy_cost_note then says what is known of it."`
+	RebuyCostNote        string          `json:"rebuy_cost_note,omitempty" jsonschema:"Present only when rebuy_cost_cr is 0: what is known of a 0 the game writes, and what makes it write the next loadout."`
 	Power                *powerOutput    `json:"power,omitempty" jsonschema:"What the ship's modules draw and what its power plant gives. Absent when neither is known."`
 	Modules              *[]moduleOutput `json:"modules,omitempty" jsonschema:"The modules listed, one row each, in the order of the game's loadout. Empty when none passes the filter. Absent when the loadout is not known."`
+	AmmunitionNote       string          `json:"ammunition_note,omitempty" jsonschema:"Present when a module listed has ammo_in_clip or ammo_in_hopper: how old those figures are, and what makes the game write the next loadout."`
 	CosmeticSlotsLeftOut *int            `json:"cosmetic_slots_left_out,omitempty" jsonschema:"How many cosmetic slots, such as paint jobs, decals and bobbleheads, the loadout holds and the answer does not list."`
 	envelope
 }
@@ -112,6 +115,8 @@ type moduleOutput struct {
 	Code                   string           `json:"code" jsonschema:"The game's code of the module, in lower case."`
 	On                     *bool            `json:"on,omitempty" jsonschema:"Whether the module is switched on, as the game wrote it with the loadout."`
 	Priority               *int             `json:"priority,omitempty" jsonschema:"The module's power priority, as the journal gives it, counted from 0."`
+	AmmoInClip             *int             `json:"ammo_in_clip,omitempty" jsonschema:"The ammunition in the module's clip, as the game wrote it with the loadout at loadout_as_of, not the count now: the game writes no loadout when ammunition is used or bought. Absent for a module the loadout gave none for, as for one that takes no ammunition, and for a module that entered its slot after loadout_as_of, which not_known then lists unless it is a passenger cabin."`
+	AmmoInHopper           *int             `json:"ammo_in_hopper,omitempty" jsonschema:"The ammunition in the module's hopper, as the game wrote it with the loadout at loadout_as_of, not the count now. Absent as ammo_in_clip is."`
 	PowerMW                *float64         `json:"power_mw,omitempty" jsonschema:"What the module draws, in megawatts, from the game's ModulesInfo.json. Absent when the answer gives no power.draw_mw, when the file does not list this module in this slot, and when it lists it with no figure."`
 	Engineer               string           `json:"engineer,omitempty" jsonschema:"The engineer who last worked on the module. Absent when it has no engineering."`
 	Blueprint              string           `json:"blueprint,omitempty" jsonschema:"The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering."`
@@ -152,6 +157,23 @@ var (
 // gives and at the end of the warning that the figures are older than the
 // modules.
 const loadoutHow = "The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
+
+// rebuyCostNote is rebuy_cost_note: what is known of a rebuy cost of 0 the
+// game wrote with the loadout, and what makes it write the next one. The
+// game has been seen to write 0 with the first loadout of a ship and a cost
+// above 0 with the next, so the answer passes a 0 on as written and never
+// calls it no rebuy cost.
+const rebuyCostNote = "The game wrote a rebuy cost of 0 with this ship's last loadout. " +
+	"It has been seen to write 0 with the first loadout of a ship and a cost above 0 with the next, " +
+	"so a 0 is not known to be what a rebuy would cost. " + loadoutHow
+
+// ammunitionNote is ammunition_note: the ammunition of the modules listed is
+// as old as the loadout, since the game writes no loadout when ammunition is
+// used or bought, and what makes it write the next one. It says nothing of
+// what a clip or a hopper holds beyond the two words, gives no sum of them,
+// and calls no module a weapon: utility mounts carry the figures too.
+const ammunitionNote = "ammo_in_clip and ammo_in_hopper are what the game wrote with this ship's loadout, at loadout_as_of, not the counts now: " +
+	"the game writes no loadout when ammunition is used or bought. " + loadoutHow
 
 // shipLoadoutDef returns the tool's Def. The most modules one call may name
 // comes from commander. The tool reads files on this PC only, so it is not
@@ -250,6 +272,14 @@ func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput
 	} else {
 		missing = append(missing, notGiven("cargo_capacity_t"))
 	}
+	if r := l.Figures.Rebuy; r.Given {
+		out.RebuyCostCR = ptr(r.Value)
+		if r.Value == 0 {
+			out.RebuyCostNote = rebuyCostNote
+		}
+	} else {
+		missing = append(missing, notGiven("rebuy_cost_cr"))
+	}
 
 	var fitted []commander.Fitted
 	cosmetic := 0
@@ -293,6 +323,9 @@ func loadoutOut(out *shipLoadoutOutput, l commander.Loadout, in shipLoadoutInput
 		}
 		rows = append(rows, row)
 		gaps.note(f, detailed)
+		if row.AmmoInClip != nil || row.AmmoInHopper != nil {
+			out.AmmunitionNote = ammunitionNote
+		}
 	}
 	out.Modules = &rows
 	return append(missing, gaps.missing()...), unknownBlueprints, nil
@@ -329,6 +362,14 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 		if f.Priority.Given {
 			row.Priority = ptr(f.Priority.Value)
 		}
+		// commander holds no ammunition for a passenger cabin, nor for a
+		// module whose on and priority are not known.
+		if f.AmmoInClip.Given {
+			row.AmmoInClip = ptr(f.AmmoInClip.Value)
+		}
+		if f.AmmoInHopper.Given {
+			row.AmmoInHopper = ptr(f.AmmoInHopper.Value)
+		}
 	}
 	if f.PowerMW.Given {
 		row.PowerMW = ptr(f.PowerMW.Value)
@@ -363,9 +404,7 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 			if m.LessIsGood.Given {
 				mv.LessIsGood = ptr(m.LessIsGood.Value)
 			}
-			if m.ValueStr.Given {
-				mv.ValueText = m.ValueStr.Value
-			}
+			mv.ValueText = nameOrCode(m.ValueStrText, m.ValueStr.Value) // the display text first
 			values[i] = mv
 		}
 		row.ModifiedValues = &values
@@ -440,13 +479,19 @@ func blueprintName(e commander.FittedEngineering, m gamedata.Module, inTable boo
 // change since the game's last loadout line leaves not known. Each part is
 // one entry of not_known, which names the slots.
 type moduleGaps struct {
-	onAndPriority, engineering, effect, values []string
+	onAndPriority, ammunition, engineering, effect, values []string
 }
 
-// note adds a module listed.
+// note adds a module listed. The ammunition of a module is not known when
+// its on and priority are not, but for a passenger cabin, of which no
+// ammunition is ever held: commander.TakesNoAmmunition is the one place of
+// that rule.
 func (g *moduleGaps) note(f commander.Fitted, detailed bool) {
 	if f.OnKnown != commander.KnownYes {
 		g.onAndPriority = append(g.onAndPriority, f.Slot)
+		if !commander.TakesNoAmmunition(f.Code) {
+			g.ammunition = append(g.ammunition, f.Slot)
+		}
 	}
 	e := f.Engineering
 	if e.Known != commander.KnownYes {
@@ -481,6 +526,8 @@ func (g moduleGaps) missing() []notKnown {
 	entered := "each entered its slot after the game last wrote this ship's loadout, and the line that put it there does not say."
 	add("modules[].on", g.onAndPriority, entered)
 	add("modules[].priority", g.onAndPriority, entered)
+	add("modules[].ammo_in_clip", g.ammunition, entered)
+	add("modules[].ammo_in_hopper", g.ammunition, entered)
 	add("modules[].engineering", g.engineering,
 		"each was bought after the game last wrote this ship's loadout, and a module can be sold already engineered. "+
 			"Its engineer, blueprint, grade, experimental effect and modified values are left out, and a filter on engineering leaves it out.")

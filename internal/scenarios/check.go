@@ -289,6 +289,21 @@ func fieldHasText(field string) rowRule {
 	}
 }
 
+// fieldStartsWith requires the row's field to be a text that starts with
+// prefix, as a note whose first words carry a count.
+func fieldStartsWith(field, prefix string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want a text that starts %q", field, prefix)
+		}
+		if s, ok := raw.(string); !ok || !strings.HasPrefix(s, prefix) {
+			return fmt.Errorf("%s is %v, want a text that starts %q", field, raw, prefix)
+		}
+		return nil
+	}
+}
+
 // atLeast requires the row's numeric field to be no less than limit.
 func atLeast(field string, limit float64) rowRule {
 	return func(row map[string]any) error {

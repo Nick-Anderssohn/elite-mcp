@@ -38,6 +38,10 @@
           "integer"
         ]
       },
+      "ammunition_note": {
+        "description": "Present when a module listed has ammo_in_clip or ammo_in_hopper: how old those figures are, and what makes the game write the next loadout.",
+        "type": "string"
+      },
       "as_of": {
         "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
         "type": "string"
@@ -98,6 +102,20 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "ammo_in_clip": {
+              "description": "The ammunition in the module's clip, as the game wrote it with the loadout at loadout_as_of, not the count now: the game writes no loadout when ammunition is used or bought. Absent for a module the loadout gave none for, as for one that takes no ammunition, and for a module that entered its slot after loadout_as_of, which not_known then lists unless it is a passenger cabin.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "ammo_in_hopper": {
+              "description": "The ammunition in the module's hopper, as the game wrote it with the loadout at loadout_as_of, not the count now. Absent as ammo_in_clip is.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
             "blueprint": {
               "description": "The blueprint on the module, by the journal's own name, such as FSD_LongRange. Absent when it has no engineering.",
               "type": "string"
@@ -243,7 +261,7 @@
         ]
       },
       "modules_changed_at": {
-        "description": "When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses and capacities are then older than the modules listed.",
+        "description": "When a module last changed after loadout_as_of, in UTC, RFC 3339. Present only then: the jump range, masses, capacities and rebuy cost are then older than the modules listed.",
         "type": "string"
       },
       "not_known": {
@@ -320,6 +338,17 @@
           "null",
           "object"
         ]
+      },
+      "rebuy_cost_cr": {
+        "description": "The ship's rebuy cost in credits, as the game wrote it with the loadout at loadout_as_of. The server works out no rebuy cost: a module that changed after loadout_as_of, which modules_changed_at then marks, is not in it. A 0 is the game's own figure, passed on as written; rebuy_cost_note then says what is known of it.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "rebuy_cost_note": {
+        "description": "Present only when rebuy_cost_cr is 0: what is known of a 0 the game writes, and what makes it write the next loadout.",
+        "type": "string"
       },
       "ship": {
         "additionalProperties": false,

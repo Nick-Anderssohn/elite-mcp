@@ -186,8 +186,8 @@ func modifier(label string, value, original float64, lessIsGood bool) commander.
 // loadoutView is a view of a known ship and loadout, with made-up values:
 // a frame shift drive engineered to grade 5 with an experimental effect, a
 // stock power plant, a pulse laser engineered and one not, a module whose
-// code no table holds, and two cosmetic slots. Its power is known and
-// fresh.
+// code no table holds, and two cosmetic slots, with a rebuy cost above 0 and
+// no module with ammunition. Its power is known and fresh.
 func loadoutView() commander.LoadoutView {
 	fsd := engineered("FSD_LongRange", 5, 0.2,
 		modifier("Mass", 26, 20, true),
@@ -211,7 +211,7 @@ func loadoutView() commander.LoadoutView {
 			Known: commander.KnownYes, ShipID: 3, AsOf: loadoutAt,
 			Figures: commander.ShipFigures{
 				MaxJumpRange: commander.Some(41.25), UnladenMass: commander.Some(350.5), CargoCapacity: commander.Some(16),
-				FuelMain: commander.Some(32.0), FuelReserve: commander.Some(0.63),
+				FuelMain: commander.Some(32.0), FuelReserve: commander.Some(0.63), Rebuy: commander.Some(int64(2345678)),
 			},
 			Modules: []commander.Fitted{
 				fitted("PaintJob", "paintjob_asp_default_01", plain()),
@@ -228,6 +228,20 @@ func loadoutView() commander.LoadoutView {
 			Draw: commander.KnownYes, DrawMW: 0.1 + 0.2 + 9.4, DrawRetractedMW: 0.1 + 0.2, DrawAsOf: drawAt,
 		},
 	}
+}
+
+// ammunitionView is loadoutView with two more modules, each with the
+// ammunition the loadout gave it, with made-up figures: a multi-cannon in a
+// hardpoint, with 90 in its clip and 2100 in its hopper, and a chaff
+// launcher in a utility mount, with 1 and 0.
+func ammunitionView() commander.LoadoutView {
+	v := loadoutView()
+	cannon := fitted("MediumHardpoint3", "hpt_multicannon_fixed_medium", plain())
+	cannon.AmmoInClip, cannon.AmmoInHopper = commander.Some(90), commander.Some(2100)
+	chaff := fitted("TinyHardpoint1", "hpt_chafflauncher_tiny", plain())
+	chaff.AmmoInClip, chaff.AmmoInHopper = commander.Some(1), commander.Some(0)
+	v.Loadout.Modules = append(v.Loadout.Modules, cannon, chaff)
+	return v
 }
 
 // routeView is a view of a route of five stops, the player at the second:

@@ -70,6 +70,15 @@ licence follows, as its LICENSE file gives it:
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+This product uses facts read from the community's journal schemas,
+jixxed/ed-journal-schemas (https://github.com/jixxed/ed-journal-schemas),
+licensed under the Apache License, Version 2.0, at commit
+128c100eff4dfbf414e921784744348ecf8cdd25: the names and places of four keys
+of the game's journal lines that hold a display text beside a value the game
+can write as a symbol (StationName_Localised, Name_Localised of a listed
+mission, Stake_Localised and ValueStr_Localised), which internal/journal
+reads. No file, text or example value of the schemas was taken.
+
 Elite Dangerous and its game data, including the names, codes and figures of
 its ships, modules, stars, materials and engineers, belong to Frontier
 Developments plc. They are not covered by this project's licence. This

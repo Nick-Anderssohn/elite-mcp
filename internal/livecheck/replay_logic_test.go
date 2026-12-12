@@ -135,6 +135,40 @@ func TestReplayLoadoutLogic(t *testing.T) {
 			want:  replayCount{Cases: 1, SetAside: 1, SlotsCompared: 2, WrongModifiedValue: 1},
 		},
 		{
+			// The roll and the second line give the same value as text, each
+			// with another display text: only the plain text is compared.
+			name: "a_display_text_is_not_compared",
+			lines: func() []string {
+				text := func(twin any) journaltest.Engineering {
+					e := rolled()
+					e.Modifiers = append(values(1700.25),
+						journaltest.Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;", ValueStrLocalised: twin})
+					return e
+				}
+				lines := append(append([]string{}, start...), first,
+					journaltest.EngineerCraft{At: sec(3), Engineering: text("Made Up Mode")}.Line())
+				return append(lines, journaltest.Loadout{At: sec(10), Modules: modules(drive(text("Another Made Up Mode")))}.Line())
+			}(),
+			want: replayCount{Cases: 1, Matched: 1, SetAside: 1, SlotsCompared: 2},
+		},
+		{
+			// Two loadout lines of the ship that differ in the rebuy cost
+			// and in the ammunition of a module, and in nothing else: no
+			// line reports either between two loadout lines, so neither is
+			// compared, and the weapon's slot is compared on the rest.
+			name: "rebuy_and_ammunition_are_not_compared",
+			lines: func() []string {
+				weapon := func(clip, hopper int) journaltest.Module {
+					return journaltest.Module{Slot: "MediumHardpoint1", Item: "hpt_multicannon_gimbal_medium", Priority: 3, AmmoInClip: clip, AmmoInHopper: hopper}
+				}
+				lines := append(append([]string{}, start...),
+					journaltest.Loadout{At: sec(2), Rebuy: 123450, Modules: modules(firstDrive, weapon(90, 2100))}.Line(),
+					roll)
+				return append(lines, journaltest.Loadout{At: sec(10), Rebuy: 98760, Modules: modules(drive(rolled()), weapon(12, 340))}.Line())
+			}(),
+			want: replayCount{Cases: 1, Matched: 1, SetAside: 1, SlotsCompared: 3},
+		},
+		{
 			name: "slot_filled_in_one_only",
 			lines: folder(modules(drive(rolled()),
 				journaltest.Module{Slot: "Slot01_Size2", Item: "int_cargorack_size2_class1"})),

@@ -48,14 +48,15 @@ func TestDecodeTable(t *testing.T) {
 	str := commander.Some[string]
 	yes, no := commander.Some(true), commander.Some(false)
 
-	// The ship's figures and the one module the default Loadout line
-	// writes.
+	// The ship's figures, its rebuy cost of 0 and the one module the
+	// default Loadout line writes.
 	figures := func(e commander.ShipSeen) commander.ShipSeen {
 		e.MaxJumpRange = commander.Some(journaltest.DefaultMaxJumpRange)
 		e.UnladenMass = commander.Some(journaltest.DefaultUnladenMass)
 		e.CargoCapacity = commander.Some(journaltest.DefaultCargoCapacity)
 		e.FuelMain = commander.Some(journaltest.DefaultFuelMain)
 		e.FuelReserve = commander.Some(journaltest.DefaultFuelReserve)
+		e.Rebuy = commander.Some[int64](0)
 		return e
 	}
 	stockPlant := commander.FittedModule{
@@ -257,7 +258,7 @@ func TestDecodeTable(t *testing.T) {
 			Modules:   commander.Some([]commander.FittedModule{stockPlant}),
 		})},
 		{"Loadout_modules", "Loadout", journaltest.Loadout{
-			At: at, MaxJumpRange: 31.5, UnladenMass: 410.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63,
+			At: at, MaxJumpRange: 31.5, UnladenMass: 410.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63, Rebuy: 1234500,
 			Modules: []journaltest.Module{
 				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{
 					BlueprintID: journaltest.FSDLongRangeGrade4, Level: 4, Quality: 0.5,
@@ -269,6 +270,7 @@ func TestDecodeTable(t *testing.T) {
 				}},
 				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Off: true, Priority: 2},
 				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", Priority: 1},
+				{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 1, AmmoInClip: 90, AmmoInHopper: 2100},
 			},
 		}.Line(), commander.ShipSeen{
 			Stamp:         stamp,
@@ -279,6 +281,7 @@ func TestDecodeTable(t *testing.T) {
 			CargoCapacity: commander.Some(64),
 			FuelMain:      commander.Some(32.0),
 			FuelReserve:   commander.Some(0.63),
+			Rebuy:         commander.Some[int64](1234500),
 			ShipName:      str(journaltest.DefaultShipName),
 			ShipIdent:     str(journaltest.DefaultShipIdent),
 			Modules: commander.Some([]commander.FittedModule{
@@ -294,11 +297,13 @@ func TestDecodeTable(t *testing.T) {
 						ExperimentalEffectName: str("Mass Manager"),
 						Modifiers: commander.Some([]commander.Modifier{
 							{Label: "Mass", Value: commander.Some(26.0), OriginalValue: commander.Some(20.0), LessIsGood: yes},
-							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;")},
+							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;"), ValueStrText: str("Made Up")},
 						}),
 					})},
 				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", On: no, Priority: commander.Some(2)},
 				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", On: yes, Priority: commander.Some(1)},
+				{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", On: yes, Priority: commander.Some(1),
+					AmmoInClip: commander.Some(90), AmmoInHopper: commander.Some(2100)},
 			}),
 		}},
 		{"ShipyardSwap", "", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
@@ -1033,7 +1038,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			{Label: "DamageType", ValueStr: "$Thermic;", Omit: []string{"ValueStr_Localised"}},
 		}
 		want := commander.Some([]commander.Modifier{
-			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;")},
+			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;"), ValueStrText: commander.Some("Made Up")},
 			{Label: "DamageType", ValueStr: commander.Some("$Thermic;")},
 		})
 		roll := decodeRoll(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line())
@@ -1413,6 +1418,8 @@ func FuzzDecodeLine(f *testing.F) {
 		journaltest.ModuleSwap{ToItem: journaltest.DefaultWeapon, Omit: []string{"FromItem"}}.Line(),
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ null, {"Slot":1} ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "FuelCapacity":2.0, "Modules":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Rebuy":"x", "Modules":[ { "Slot":"A", "Item":"b", "AmmoInClip":1.5, "AmmoInHopper":-3 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Rebuy":12, "Modules":[ { "Slot":"A", "Item":"b", "AmmoInClip":0, "AmmoInHopper":1e3 } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ { "Slot":"A", "Item":"b", "Engineering":{ "Modifiers":[ { "Label":"x", "LessIsGood":2 } ] } } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", "Modifiers":null, "Level":"5" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MassModuleStore", "Items":[ { "Slot":"A", "Name":"b", "Quality":"high" } ] }`,

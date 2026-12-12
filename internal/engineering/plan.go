@@ -254,6 +254,12 @@ type Result struct {
 	// rolls or more: the game may let the player move up one roll early on
 	// such a grade.
 	EarlyMoveNote bool
+	// GradesAboveRank is how many grades of the plan are counted above the
+	// player's rank with their engineer: the GradeSteps of every entry with
+	// RankMustRiseFirst. RollsTotal and the materials leave out the rolls
+	// that raise the rank to them. A grade that takes no roll is no GradeStep
+	// and is not counted. Needs gives the same count.
+	GradesAboveRank int
 	// NoRecipe are the grades and effects with no agreed recipe, in the
 	// order of the entries; the totals leave them out.
 	NoRecipe []MissingRecipe
@@ -279,7 +285,7 @@ func Plan(entries []Entry, standings map[gamedata.EngineerID]Standing, holdings 
 	if err != nil {
 		return Result{}, err
 	}
-	r := Result{Entries: make([]EntryResult, len(planned)), HoldingsKnown: holdings != nil}
+	r := Result{Entries: make([]EntryResult, len(planned)), HoldingsKnown: holdings != nil, GradesAboveRank: gradesAboveRank(planned)}
 	var doubts doubtList
 	for i, p := range planned {
 		r.Entries[i] = p.result
@@ -315,18 +321,36 @@ func Plan(entries []Entry, standings map[gamedata.EngineerID]Standing, holdings 
 
 // Needs returns how many of each material the entries take in all, by
 // symbol: the needs of Plan's result, without the holdings. A grade or an
-// effect with no agreed recipe adds nothing. The error is Plan's. Needs
-// changes none of its arguments.
-func Needs(entries []Entry, standings map[gamedata.EngineerID]Standing) (map[string]int, error) {
+// effect with no agreed recipe adds nothing. It also returns how many grades
+// of the plan are counted above the player's rank, Plan's
+// Result.GradesAboveRank: the needs leave out the materials of the rolls
+// that raise the rank to them. The error is Plan's. Needs changes none of
+// its arguments.
+func Needs(entries []Entry, standings map[gamedata.EngineerID]Standing) (needs map[string]int, aboveRank int, err error) {
 	planned, err := planEntries(entries, standings)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	needs := map[string]int{}
+	needs = map[string]int{}
 	for _, u := range gather(planned) {
 		needs[u.symbol] = u.need
 	}
-	return needs, nil
+	return needs, gradesAboveRank(planned), nil
+}
+
+// gradesAboveRank counts the grades of the planned entries that are counted
+// above the player's rank with their engineer. It is the one count both Plan
+// and Needs give.
+func gradesAboveRank(entries []planned) int {
+	n := 0
+	for _, p := range entries {
+		for _, g := range p.result.Grades {
+			if g.RankMustRiseFirst {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // planned is one entry's plan, with the rows in doubt it used.

@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -20,8 +20,14 @@
 // list material_names, that every display name the game's full lists of
 // materials give a material the table holds is the table's name for it,
 // character for character, with no "s" dropped; it prints the symbol of a
-// material whose name differs, never the display name. Its check is a
-// function over a journal folder, with a Logic test of its own. TestLiveEngineers checks the merge rule of
+// material whose name differs, never the display name. It also logs one line,
+// live symbols display_texts:, which no test asserts: for each of the four
+// display texts the reader gives beside a plain value (a station's name, a
+// listed mission's name, a conflict's stake and a modified value given as
+// text), the twins of the raw lines that hold a text, counted with no
+// decoder of journal, and the display texts in the events the reader gave.
+// Its check is a function over a journal folder, with a Logic test of its
+// own. TestLiveEngineers checks the merge rule of
 // engineer progress: it replays every journal file through commander.State,
 // one event at a time, and compares each login's engineer list with the
 // progress the State held for that commander just before it, rank for rank
@@ -98,7 +104,17 @@
 // the raw bytes with no decoder, before the reader reads the folder and again
 // after it, taken again at most three times while a place line was written in
 // between. No part may be unreadable, and each part must be given on as many
-// place lines as hold its key.
+// place lines as hold its key. TestLiveRebuyAndAmmunition checks the same way
+// that the reader takes from the Loadout lines what they hold: it counts the
+// ShipSeen events, those that give a rebuy cost, and the modules of them that
+// give AmmoInClip and AmmoInHopper, against the raw Loadout lines that hold
+// the key Rebuy and their modules that hold each ammunition key, whatever the
+// value, counted from the raw bytes with no decoder, before the reader reads
+// the folder and again after it, taken again at most three times while a
+// Loadout line was written in between. Each figure given must equal its raw
+// figure, so a value the reader does not give, and a line it drops, fail it;
+// a folder with no Loadout line passes. Its line, which starts "live rebuy and
+// ammunition:", holds counts only.
 // TestReplayStoredModules is the stored-module replay: each list of stored
 // modules the game wrote is compared as a whole with the modules the State
 // held for that commander just before it, with transit judged at the list's
@@ -120,7 +136,10 @@
 // through commander.State, one event at a time, and compares each loadout
 // line the game wrote with the loadout the State held for that ship just
 // before it, slot by slot, leaving out only what the State holds as not
-// known since a change, the cosmetic slots, and each ship's first line.
+// known since a change, the cosmetic slots, and each ship's first line. It
+// compares a modified value given as text by its plain text, and no display
+// text, and compares neither the rebuy cost nor the ammunition, which no line
+// reports between two loadout lines.
 // TestReplayRecipes is the recipe replay: it compares what every engineering
 // roll spent, the whole list, with the recipe gamedata's tables give its
 // blueprint and grade or its experimental effect, setting aside only a roll
@@ -133,9 +152,9 @@
 // engineer whose rank was not held. TestLiveVessels and TestLivePlace are
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
 // TestLiveStoredShips, TestLivePower, TestLiveStations, TestLivePowerplay,
-// TestLivePolitics, TestLiveSideFiles, TestReplayMaterials,
-// TestReplayStoredModules and the recipe and roll replays. Each of these is
-// a function over a journal folder, which the flagged test hands the real
+// TestLivePolitics, TestLiveSideFiles, TestLiveRebuyAndAmmunition,
+// TestReplayMaterials, TestReplayStoredModules and the recipe and roll
+// replays. Each of these is a function over a journal folder, which the flagged test hands the real
 // folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one
 // with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot
 // pass its Logic test.

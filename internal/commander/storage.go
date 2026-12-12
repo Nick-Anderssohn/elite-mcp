@@ -1,6 +1,9 @@
 package commander
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // What the stored ships and the stored modules share: the limits of a page,
 // the names of the stations the journal has named, and where a stored thing
@@ -17,6 +20,16 @@ import "time"
 //     is asked. The two stored questions read every journal file inside the
 //     look-back, so a station is named whenever a file inside it names it.
 //   - A market id is never shown in place of a name.
+//   - The display text the journal last gave a station's name is kept, by
+//     that name with capitals set aside, from every Docked, Located and
+//     Undocked that gives a name and a display text: a fact of the game, as
+//     the display name of a ship type is. Every station name a view shows goes
+//     through stationShown, which gives the text kept for the name, or else
+//     the name: the station the player is at, a mission's origin and
+//     destination, a stored ship's or module's station and the station at the
+//     head of each list. What is held, compared and kept by market id is the
+//     name as the plain key gives it; the text changes what a view shows, and
+//     nothing else. No question reads further back for a text.
 //   - A ship or module in transit is in transit until the clock has passed
 //     its arrival; at that very second it is still in transit. Its arrival
 //     is known only when the server held the line that sent for it.
@@ -52,9 +65,9 @@ type listStation struct {
 }
 
 // view returns the station as a view shows it, with the name the list's own
-// head gave.
-func (l listStation) view() Station {
-	return Station{System: l.system, Name: l.station, MarketID: l.market}
+// head gave, as shown.
+func (l listStation) view(s *State) Station {
+	return Station{System: l.system, Name: s.stationShownOpt(l.station), MarketID: l.market}
 }
 
 // StoredPlace is where a stored ship or module is. In transit, Station is
@@ -97,11 +110,11 @@ func (p heldPlace) at(s *State, now time.Time) StoredPlace {
 }
 
 // station returns a station by its system and market, with the name the
-// journal gave that market.
+// journal gave that market, as shown.
 func (s *State) station(system Opt[string], market Opt[MarketID]) Station {
 	st := Station{System: system, MarketID: market}
 	if market.Given {
-		st.Name = s.StationName(market.Value)
+		st.Name = s.stationShownOpt(s.StationName(market.Value))
 	}
 	return st
 }
@@ -122,16 +135,45 @@ func (s *State) nameStation(name Opt[string], id Opt[MarketID]) {
 	}
 }
 
+// textStation keeps the display text a line gives a station's name, by that
+// name with capitals set aside.
+func (s *State) textStation(name, text Opt[string]) {
+	if name.Given && name.Value != "" && text.Given && text.Value != "" {
+		s.stationTexts[strings.ToLower(name.Value)] = text.Value
+	}
+}
+
+// stationShown returns a station's name as a view shows it: the display text
+// the journal last gave that name, or else the name as held.
+func (s *State) stationShown(name string) string {
+	if t, ok := s.stationTexts[strings.ToLower(name)]; ok && name != "" {
+		return t
+	}
+	return name
+}
+
+// stationShownOpt is stationShown for a name that may not be given.
+func (s *State) stationShownOpt(name Opt[string]) Opt[string] {
+	if !name.Given {
+		return name
+	}
+	return Some(s.stationShown(name.Value))
+}
+
 // nameStations keeps the station an event names together with its market
-// id: every event that can name both.
+// id: every event that can name both. It also keeps the display text of a
+// station's name, from the three lines that can give one.
 func (s *State) nameStations(e Event) {
 	switch e := e.(type) {
 	case Docked:
 		s.nameStation(Some(e.StationName), e.MarketID)
+		s.textStation(Some(e.StationName), e.StationText)
 	case Undocked:
 		s.nameStation(e.StationName, e.MarketID)
+		s.textStation(e.StationName, e.StationText)
 	case Located:
 		s.nameStation(e.StationName, e.MarketID)
+		s.textStation(e.StationName, e.StationText)
 	case CarrierJumped:
 		s.nameStation(e.StationName, e.MarketID)
 	case Boarded:

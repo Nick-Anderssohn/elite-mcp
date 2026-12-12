@@ -72,7 +72,8 @@ import (
 //     stored_ships.go. A swap changes storage before the ship flown changes,
 //     so that the ship flown before is the one stored.
 //   - The name of every station a line names with its market id is kept, by
-//     that id; the rules are those of storage.go.
+//     that id, and the display text a line gives a station's name, by that
+//     name; the rules are those of storage.go.
 //   - The Powerplay pledge is what the last line about it says, with the
 //     gains of merits of the pledge held; a login says nothing of it. The
 //     rules are those of pledge.go.
@@ -95,6 +96,10 @@ type State struct {
 	// stations is the name the journal gave each station, by its market id.
 	// It is a game fact, not a commander's.
 	stations map[MarketID]string
+	// stationTexts is the display text the journal last gave each station's
+	// name, by that name in lower case. It is a game fact, not a commander's,
+	// and changes what a view shows of a station's name, and nothing else.
+	stationTexts map[string]string
 
 	file       fileFacts            // the file of the latest batch applied
 	skipping   bool                 // the latest batch is of a Legacy file
@@ -337,11 +342,12 @@ func blank(s string) bool { return strings.TrimSpace(s) == "" }
 // NewState returns an empty state: no commander, no file.
 func NewState() *State {
 	return &State{
-		commanders: map[account]*commanderState{},
-		typeNames:  map[string]string{},
-		stations:   map[MarketID]string{},
-		unreadable: map[fileKey]struct{}{},
-		missing:    NotInJournals,
+		commanders:   map[account]*commanderState{},
+		typeNames:    map[string]string{},
+		stations:     map[MarketID]string{},
+		stationTexts: map[string]string{},
+		unreadable:   map[fileKey]struct{}{},
+		missing:      NotInJournals,
 	}
 }
 
@@ -761,7 +767,7 @@ func (s *State) Place() Place {
 	p := c.place
 	p.Known = KnownYes
 	if p.Docked || p.OnFoot {
-		p.Station, p.StationType = c.station, c.stType
+		p.Station, p.StationType = s.stationShown(c.station), c.stType
 	}
 	return p
 }

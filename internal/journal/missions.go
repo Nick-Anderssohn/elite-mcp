@@ -20,11 +20,14 @@ import (
 // apart. A list it lacks, or one that cannot be read, leaves the lists not
 // given, and the line changes no mission.
 
-// rawListedMission is one mission of a login's list. Its id is required.
+// rawListedMission is one mission of a login's list. Its id is required. Its
+// Name_Localised, the title, is read through displayText, so that no value
+// of it leaves the lists not given.
 type rawListedMission struct {
-	MissionID field[commander.MissionID] `json:"MissionID"`
-	Name      field[string]              `json:"Name"`
-	Expires   field[int64]               `json:"Expires"`
+	MissionID     field[commander.MissionID] `json:"MissionID"`
+	Name          field[string]              `json:"Name"`
+	NameLocalised json.RawMessage            `json:"Name_Localised"`
+	Expires       field[int64]               `json:"Expires"`
 }
 
 // decodeMissions decodes a Missions line into a LoginListsArrived, with its
@@ -59,7 +62,9 @@ func missionLists(line []byte) commander.Opt[commander.MissionLists] {
 			if !required(m.MissionID) {
 				return commander.Opt[commander.MissionLists]{}
 			}
-			*l.out = append(*l.out, commander.ListedMission{ID: m.MissionID.Value, Name: m.Name.opt(), SecondsLeft: m.Expires.opt()})
+			*l.out = append(*l.out, commander.ListedMission{
+				ID: m.MissionID.Value, Name: m.Name.opt(), Title: displayText(m.NameLocalised), SecondsLeft: m.Expires.opt(),
+			})
 		}
 	}
 	return commander.Some(out)

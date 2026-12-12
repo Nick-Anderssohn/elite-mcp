@@ -406,6 +406,11 @@ func TestChecks(t *testing.T) {
 	s4 := map[string]any{"name": "A", "system": "Sol", "distance_ly": 0.0, "services": []any{"dock", "shipyard"}}
 	s5 := map[string]any{"name": "Jameson Memorial", "system": "Shinrarta Dezhra", "distance_ly": 0.0, "services": []any{"dock"}}
 	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
+	icyRing := map[string]any{"name": "A Ring", "type": "icy"}
+	b5 := map[string]any{"name": "A", "distance_ly": 32.11, "system_power_state": "unoccupied", "system_controlling_power": "Zemina Torval",
+		"rings": []any{map[string]any{"name": "B Ring", "type": "metal_rich"}, icyRing}}
+	b6 := map[string]any{"name": "A", "distance_ly": 0.0, "system_power_state": "stronghold", "system_controlling_power": "Jerome Archer",
+		"rings": []any{icyRing}}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
@@ -1563,6 +1568,26 @@ func TestChecks(t *testing.T) {
 		{"B4", "no_volcanism", bodies(row(b4, map[string]any{"volcanism": "No volcanism"})), false},
 		{"B4", "volcanism_not_a_string", bodies(row(b4, map[string]any{"volcanism": []any{"Water Geysers"}})), false},
 		{"B4", "out_of_order", bodies(row(b4, map[string]any{"distance_ly": 7.0}), b4), false},
+
+		// A system in the unoccupied state, whether Spansh names a Power for
+		// it or not.
+		{"B5", "right", bodies(b5, row(b5, map[string]any{"distance_ly": 100.0, "system_controlling_power": nil})), true},
+		{"B5", "empty", bodies(), true},
+		{"B5", "controlled", bodies(row(b5, map[string]any{"system_power_state": "fortified"})), false},
+		{"B5", "no_state", bodies(row(b5, map[string]any{"system_power_state": nil})), false},
+		{"B5", "no_icy_ring", bodies(row(b5, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "rocky"}}})), false},
+		{"B5", "no_rings", bodies(row(b5, map[string]any{"rings": nil})), false},
+		{"B5", "too_far", bodies(row(b5, map[string]any{"distance_ly": 100.01})), false},
+		{"B5", "out_of_order", bodies(row(b5, map[string]any{"distance_ly": 50.0}), b5), false},
+
+		// Any Powerplay state, so long as the Power controls the system.
+		{"B6", "right", bodies(b6, row(b6, map[string]any{"distance_ly": 20.0, "system_power_state": "fortified"})), true},
+		{"B6", "empty", bodies(), true},
+		{"B6", "another_power", bodies(row(b6, map[string]any{"system_controlling_power": "Yuri Grom"})), false},
+		{"B6", "no_power", bodies(row(b6, map[string]any{"system_controlling_power": nil})), false},
+		{"B6", "no_icy_ring", bodies(row(b6, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "metallic"}}})), false},
+		{"B6", "too_far", bodies(row(b6, map[string]any{"distance_ly": 20.01})), false},
+		{"B6", "out_of_order", bodies(row(b6, map[string]any{"distance_ly": 9.88}), b6), false},
 
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},

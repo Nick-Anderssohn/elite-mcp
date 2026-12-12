@@ -1,0 +1,572 @@
+{
+  "count": 61,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 468374371723905387,
+      "id": "468374371723905387",
+      "body_id": 13,
+      "name": "Saturn",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 4709.24893,
+      "is_landable": false,
+      "gravity": 1.11101315386969,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-28T01:06:05Z",
+      "rings": [
+        {
+          "inner_radius": 74500000.0,
+          "mass": 58071.0,
+          "name": "D Ring",
+          "outer_radius": 140180000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "id64": 792633544894581099,
+      "id": "792633544894581099",
+      "body_id": 22,
+      "name": "Uranus",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 9143.623399,
+      "is_landable": false,
+      "gravity": 0.9045670439482,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "rings": [
+        {
+          "inner_radius": 30890000.0,
+          "mass": 171570.0,
+          "name": "ZetaCC Ring",
+          "outer_radius": 103000000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "id64": 1008806327008364907,
+      "id": "1008806327008364907",
+      "body_id": 28,
+      "name": "Neptune",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 14921.40826,
+      "is_landable": false,
+      "gravity": 1.13654491689609,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-20T11:49:03Z",
+      "rings": [
+        {
+          "inner_radius": 40900000.0,
+          "mass": 29009.0,
+          "name": "Galle Ring",
+          "outer_radius": 57200000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "id64": 468392624387073449,
+      "id": "468392624387073449",
+      "body_id": 13,
+      "name": "Barnard's Star 5",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 3272.392128,
+      "is_landable": false,
+      "gravity": 3.73065279902111,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 6,
+      "signals": [
+        {
+          "count": 6,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-09-13T00:23:21Z",
+      "rings": [
+        {
+          "inner_radius": 145100000.0,
+          "mass": 212120000000.0,
+          "name": "Barnard's Star 5 A Ring",
+          "outer_radius": 166790000.0,
+          "signal_count": 3,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Painite"
+            },
+            {
+              "count": 1,
+              "name": "Platinum"
+            }
+          ],
+          "signals_updated_at": "2026-12-11T03:24:43Z",
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 166890000.0,
+          "mass": 1636900000000.0,
+          "name": "Barnard's Star 5 B Ring",
+          "outer_radius": 282870000.0,
+          "signal_count": 4,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-12-11T03:24:29Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T11:24:44Z"
+    },
+    {
+      "id64": 936766985633605033,
+      "id": "936766985633605033",
+      "body_id": 26,
+      "name": "Barnard's Star 6",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 4912.636614,
+      "is_landable": false,
+      "gravity": 3.45883827878046,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Stronghold",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 5,
+      "signals": [
+        {
+          "count": 5,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-09-13T00:49:24Z",
+      "rings": [
+        {
+          "inner_radius": 120270000.0,
+          "mass": 198380000000.0,
+          "name": "Barnard's Star 6 A Ring",
+          "outer_radius": 144300000.0,
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 144400000.0,
+          "mass": 1707800000000.0,
+          "name": "Barnard's Star 6 B Ring",
+          "outer_radius": 273530000.0,
+          "signal_count": 10,
+          "signals": [
+            {
+              "count": 3,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "name": "Void Opal"
+            },
+            {
+              "count": 3,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-10-21T17:29:05Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T11:24:44Z"
+    },
+    {
+      "id64": 576465092107831659,
+      "id": "576465092107831659",
+      "body_id": 16,
+      "name": "Duamta 7",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Duamta",
+      "system_id64": 4339804408171,
+      "distance": 9.88310585038934,
+      "distance_to_arrival": 3254.591348,
+      "is_landable": false,
+      "gravity": 0.816514224533496,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "Hot thick Methane-rich",
+      "system_power_state": "Fortified",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 4,
+      "signals": [
+        {
+          "count": 4,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-05-08T20:11:19Z",
+      "rings": [
+        {
+          "inner_radius": 19112000.0,
+          "mass": 29267000000.0,
+          "name": "Duamta 7 A Ring",
+          "outer_radius": 52047000.0,
+          "signal_count": 4,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T18:45:48Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T08:52:46Z"
+    },
+    {
+      "id64": 720580280183687531,
+      "id": "720580280183687531",
+      "body_id": 20,
+      "name": "Duamta 8",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "Duamta",
+      "system_id64": 4339804408171,
+      "distance": 9.88310585038934,
+      "distance_to_arrival": 4562.006383,
+      "is_landable": false,
+      "gravity": 1.24993963495462,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "Thick Methane-rich",
+      "system_power_state": "Fortified",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-05-08T20:18:08Z",
+      "rings": [
+        {
+          "inner_radius": 20403000.0,
+          "mass": 87439000.0,
+          "name": "Duamta 8 A Ring",
+          "outer_radius": 56903000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T08:52:46Z"
+    },
+    {
+      "id64": 180149351119997776,
+      "id": "180149351119997776",
+      "body_id": 5,
+      "name": "WISE 1506+7027 1",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "WISE 1506+7027",
+      "system_id64": 5366025177936,
+      "distance": 10.5191881964579,
+      "distance_to_arrival": 241.36489,
+      "is_landable": false,
+      "gravity": 2.04734322422759,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Fortified",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 3,
+      "signals": [
+        {
+          "count": 3,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-11-23T17:40:32Z",
+      "rings": [
+        {
+          "inner_radius": 117360000.0,
+          "mass": 38436000000.0,
+          "name": "WISE 1506+7027 1 A Ring",
+          "outer_radius": 122460000.0,
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 122560000.0,
+          "mass": 964150000000.0,
+          "name": "WISE 1506+7027 1 B Ring",
+          "outer_radius": 213840000.0,
+          "signal_count": 3,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 2,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-12-02T20:12:06Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T12:55:15Z"
+    },
+    {
+      "id64": 900725291499277136,
+      "id": "900725291499277136",
+      "body_id": 25,
+      "name": "WISE 1506+7027 2",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "WISE 1506+7027",
+      "system_id64": 5366025177936,
+      "distance": 10.5191881964579,
+      "distance_to_arrival": 680.155512,
+      "is_landable": false,
+      "gravity": 0.449047822983583,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Fortified",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 3,
+      "signals": [
+        {
+          "count": 3,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-01-14T15:57:06Z",
+      "rings": [
+        {
+          "inner_radius": 59950000.0,
+          "mass": 93839000000.0,
+          "name": "WISE 1506+7027 2 A Ring",
+          "outer_radius": 84483000.0,
+          "signal_count": 7,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "name": "Void Opal"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-05T09:55:10Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T12:55:15Z"
+    },
+    {
+      "id64": 1224984464669952848,
+      "id": "1224984464669952848",
+      "body_id": 34,
+      "name": "WISE 1506+7027 3",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "WISE 1506+7027",
+      "system_id64": 5366025177936,
+      "distance": 10.5191881964579,
+      "distance_to_arrival": 883.758506,
+      "is_landable": false,
+      "gravity": 0.690871826246559,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Fortified",
+      "system_controlling_power": "Jerome Archer",
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-12-08T02:49:46Z",
+      "rings": [
+        {
+          "inner_radius": 74005000.0,
+          "mass": 21043000000.0,
+          "name": "WISE 1506+7027 3 A Ring",
+          "outer_radius": 78400000.0,
+          "signal_count": 15,
+          "signals": [
+            {
+              "count": 8,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Benitoite"
+            },
+            {
+              "count": 1,
+              "name": "Monazite"
+            },
+            {
+              "count": 2,
+              "name": "Musgravite"
+            },
+            {
+              "count": 3,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-09-28T14:58:53Z",
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 78500000.0,
+          "mass": 159780000000.0,
+          "name": "WISE 1506+7027 3 B Ring",
+          "outer_radius": 105980000.0,
+          "signal_count": 6,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "name": "Bromellite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "name": "Low Temperature Diamonds"
+            }
+          ],
+          "signals_updated_at": "2026-09-28T14:58:37Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T15:09:51Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "rings": [
+        {
+          "type": [
+            "Icy"
+          ]
+        }
+      ],
+      "system_controlling_power": {
+        "value": [
+          "Jerome Archer"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "0A418A1E-F622-11F1-A3D6-FE150FA799B8",
+  "size": 10
+}

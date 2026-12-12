@@ -46,6 +46,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
 | B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
 | B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
+| B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
+| B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 
 ## `find_systems`
 

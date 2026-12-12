@@ -553,6 +553,46 @@ func All() []Scenario {
 			),
 		},
 		{
+			// A ring type with the Powerplay state of the body's system. A
+			// body's row has no list of the system's Powers, and Spansh names
+			// a controlling Power for some unoccupied systems, so the check
+			// asks nothing of system_controlling_power.
+			ID:       "B5",
+			Question: "Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":   "Sol",
+				"max_distance_ly":    100,
+				"ring_types":         []string{"icy"},
+				"system_power_state": []string{"unoccupied"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 100),
+				fieldIs("system_power_state", "unoccupied"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
+			// A ring type with the controlling Power of the body's system,
+			// whatever its Powerplay state.
+			ID:       "B6",
+			Question: "Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":         "Sol",
+				"max_distance_ly":          20,
+				"ring_types":               []string{"icy"},
+				"system_controlling_power": []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 20),
+				fieldIs("system_controlling_power", "Jerome Archer"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",

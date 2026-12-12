@@ -1,0 +1,259 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 5672,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 32.11,
+      "gravity_g": 4.17,
+      "landable": false,
+      "name": "Lopu Maris 2",
+      "rings": [
+        {
+          "name": "Lopu Maris 2 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Lopu Maris",
+      "system_controlling_power": "Zemina Torval",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-11T22:46:03Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 8580,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 32.11,
+      "gravity_g": 1.01,
+      "landable": false,
+      "name": "Lopu Maris 3",
+      "rings": [
+        {
+          "name": "Lopu Maris 3 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 2,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Lopu Maris",
+      "system_controlling_power": "Zemina Torval",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-12T03:05:35Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 8597,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 32.11,
+      "gravity_g": 1,
+      "landable": false,
+      "name": "Lopu Maris 4",
+      "rings": [
+        {
+          "name": "Lopu Maris 4 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 2,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Lopu Maris",
+      "system_controlling_power": "Zemina Torval",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-12T03:05:40Z"
+    },
+    {
+      "age_days": 11,
+      "arrival_ls": 1318,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 37.95,
+      "gravity_g": 3.35,
+      "landable": false,
+      "name": "LP 525-39 A 1",
+      "rings": [
+        {
+          "name": "LP 525-39 A 1 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Gas giant with ammonia-based life",
+      "system": "LP 525-39",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-11-30T22:10:55Z"
+    },
+    {
+      "age_days": 11,
+      "arrival_ls": 1305,
+      "atmosphere": "Helium",
+      "distance_ly": 37.95,
+      "gravity_g": 0.82,
+      "landable": false,
+      "name": "LP 525-39 A 2",
+      "rings": [
+        {
+          "name": "LP 525-39 A 2 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "LP 525-39",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-11-30T22:10:54Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 3801,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 37.95,
+      "gravity_g": 2.27,
+      "landable": false,
+      "name": "LP 525-39 A 4",
+      "rings": [
+        {
+          "name": "LP 525-39 A 4 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 3,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "LP 525-39",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-12T06:00:12Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 3775,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 37.95,
+      "gravity_g": 0.95,
+      "landable": false,
+      "name": "LP 525-39 A 5",
+      "rings": [
+        {
+          "name": "LP 525-39 A 5 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "LP 525-39",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-12T05:59:57Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 299,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 50.19,
+      "gravity_g": 4.32,
+      "landable": false,
+      "name": "Arinack 2",
+      "rings": [
+        {
+          "name": "Arinack 2 A Ring",
+          "type": "icy"
+        }
+      ],
+      "subtype": "Class II gas giant",
+      "system": "Arinack",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-11T21:56:32Z",
+      "volcanism": "No volcanism"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 386,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 50.19,
+      "gravity_g": 4.14,
+      "landable": false,
+      "name": "Arinack 3",
+      "rings": [
+        {
+          "name": "Arinack 3 A Ring",
+          "type": "icy"
+        }
+      ],
+      "subtype": "Gas giant with water-based life",
+      "system": "Arinack",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-12-11T21:56:32Z",
+      "volcanism": "No volcanism"
+    },
+    {
+      "age_days": 31,
+      "arrival_ls": 930,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 52.2,
+      "gravity_g": 0.67,
+      "landable": false,
+      "name": "LP 658-33 4",
+      "rings": [
+        {
+          "name": "LP 658-33 4 B Ring",
+          "type": "icy"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "LP 658-33",
+      "system_power_state": "unoccupied",
+      "type": "Planet",
+      "updated_at": "2026-11-11T05:40:49Z",
+      "volcanism": "No volcanism"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 262,
+  "total_is_capped": false
+}

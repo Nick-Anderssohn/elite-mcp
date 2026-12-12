@@ -3,6 +3,7 @@ package spansh
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strconv"
@@ -28,8 +29,10 @@ type systemCase struct {
 // the list, the three criminal security levels within 100 ly of Sol, then
 // the systems where the minor faction Mother Gaia is present, and those it
 // controls, nearest Sol first with a page of 3; then the unoccupied systems
-// within 50 ly of Sol that list Jerome Archer among their Powers, with a page
-// of 3. Some names are written as a caller might, not as Spansh spells them.
+// within 50 ly of Sol that list Jerome Archer among their Powers, and the
+// systems within 50 ly of Sol a pilot pledged to Jerome Archer could
+// undermine, each with a page of 3. Some names are written as a caller might,
+// not as Spansh spells them.
 var systemCases = []systemCase{
 	{"FactionInBoom", "boom", search.SystemQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
@@ -53,6 +56,17 @@ var systemCases = []systemCase{
 	{"FactionPresent", "faction_present", factionPresentQuery()},
 	{"FactionControls", "faction_controls", factionControlsQuery()},
 	{"PowersOnUnoccupied", "powers_on_unoccupied", powersOnUnoccupiedQuery()},
+	{"RoleUndermining", "role_undermining", roleUnderminingQuery()},
+}
+
+// roleUnderminingQuery is a search for the systems within 50 ly of Sol that
+// a pilot pledged to Jerome Archer could undermine, the Power typed as a
+// caller might, with a page of 3.
+func roleUnderminingQuery() search.SystemQuery {
+	return search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
+		PledgeRole: search.RoleUndermining, RolePower: "jerome archer",
+	}
 }
 
 // powersOnUnoccupiedQuery is a search for the unoccupied systems within 50 ly
@@ -196,6 +210,64 @@ func TestSystemFilterBuilders(t *testing.T) {
 		sameJSON(t, b.filter(t, "power"), `{"value":["Jerome Archer"]}`)
 		b.onlyFilters(t, "controlling_power", "power")
 	})
+	t.Run("RoleReinforcement", func(t *testing.T) {
+		// The systems the Power controls: controlling_power holds it, never
+		// the system's list, and power_state every state but Unoccupied.
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.PledgeRole, q.RolePower = search.RoleReinforcement, "jerome archer"
+		}))
+		sameJSON(t, b.filter(t, "controlling_power"), `{"value":["Jerome Archer"]}`)
+		sameJSON(t, b.filter(t, "power_state"), `{"value":["Exploited","Fortified","Stronghold"]}`)
+		b.onlyFilters(t, "controlling_power", "power_state")
+
+		// The states and the Powers asked for narrow it.
+		b = buildSystem(t, with(func(q *search.SystemQuery) {
+			q.PledgeRole, q.RolePower = search.RoleReinforcement, "Jerome Archer"
+			q.PowerStates = []search.PowerState{search.PowerStateStronghold}
+			q.Powers = []string{"yuri grom"}
+		}))
+		sameJSON(t, b.filter(t, "controlling_power"), `{"value":["Jerome Archer"]}`)
+		sameJSON(t, b.filter(t, "power_state"), `{"value":["Stronghold"]}`)
+		sameJSON(t, b.filter(t, "power"), `{"value":["Yuri Grom"]}`)
+		b.onlyFilters(t, "controlling_power", "power_state", "power")
+	})
+	t.Run("RoleUndermining", func(t *testing.T) {
+		// Spansh has no "not": controlling_power holds every other name of
+		// its own list, in the list's order.
+		var others []string
+		for _, p := range recordedList(t, fieldControllingPower) {
+			if p != "Jerome Archer" {
+				others = append(others, p)
+			}
+		}
+		if len(others) != len(recordedList(t, fieldControllingPower))-1 {
+			t.Fatalf("the recorded controlling_power list %q does not hold Jerome Archer once", recordedList(t, fieldControllingPower))
+		}
+		value, err := json.Marshal(others)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.PledgeRole, q.RolePower = search.RoleUndermining, "Jerome Archer"
+		}))
+		sameJSON(t, b.filter(t, "controlling_power"), `{"value":`+string(value)+`}`)
+		sameJSON(t, b.filter(t, "power_state"), `{"value":["Exploited","Fortified","Stronghold"]}`)
+		b.onlyFilters(t, "controlling_power", "power_state")
+	})
+	t.Run("RoleAcquisition", func(t *testing.T) {
+		// The unoccupied systems whose list of Powers holds the Power: no
+		// controlling_power filter.
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.PledgeRole, q.RolePower = search.RoleAcquisition, "jerome archer"
+		}))
+		sameJSON(t, b.filter(t, "power_state"), `{"value":["Unoccupied"]}`)
+		sameJSON(t, b.filter(t, "power"), `{"value":["Jerome Archer"]}`)
+		b.onlyFilters(t, "power_state", "power")
+	})
+	t.Run("RolePowerAlone", func(t *testing.T) {
+		// A Power with no role filters nothing.
+		buildSystem(t, with(func(q *search.SystemQuery) { q.RolePower = "Jerome Archer" })).onlyFilters(t)
+	})
 	t.Run("PowerStates", func(t *testing.T) {
 		b := buildSystem(t, with(func(q *search.SystemQuery) {
 			q.PowerStates = []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}
@@ -293,9 +365,9 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 				{fieldAllegiance, len(q.Allegiances) > 0},
 				{fieldSecurity, len(q.Securities) > 0},
 				{fieldFactionStates, len(q.FactionStates) > 0},
-				{fieldControllingPower, len(q.ControllingPowers) > 0 || len(q.Powers) > 0},
-				{fieldPower, len(q.Powers) > 0},
-				{fieldPowerState, len(q.PowerStates) > 0},
+				{fieldControllingPower, len(q.ControllingPowers) > 0 || len(q.Powers) > 0 || q.RolePower != ""},
+				{fieldPower, len(q.Powers) > 0 || q.PledgeRole == search.RoleAcquisition},
+				{fieldPowerState, len(q.PowerStates) > 0 || q.PledgeRole != ""},
 			} {
 				want := 0
 				if list.used {
@@ -718,11 +790,20 @@ func TestMissingSystemMappedValueStopsSearch(t *testing.T) {
 		field   listField
 		edited  string // the recorded list, minus the string
 		missing string
+		value   string // the value the caller gave that maps to the string
 		query   search.SystemQuery
 	}{
-		{"Allegiance", fieldAllegiance, "allegiance_without_empire", `"Empire" is not in Spansh's allegiance list`, empireHighQuery()},
-		{"Security", fieldSecurity, "security_without_high", `"High" is not in Spansh's security list`, empireHighQuery()},
-		{"PowerState", fieldPowerState, "power_state_without_stronghold", `"Stronghold" is not in Spansh's power_state list`, systemCases[3].query},
+		{"Allegiance", fieldAllegiance, "allegiance_without_empire", `"Empire" is not in Spansh's allegiance list`, "empire", empireHighQuery()},
+		{"Security", fieldSecurity, "security_without_high", `"High" is not in Spansh's security list`, "high", empireHighQuery()},
+		{"PowerState", fieldPowerState, "power_state_without_stronghold", `"Stronghold" is not in Spansh's power_state list`, "stronghold", systemCases[3].query},
+		// The state is the role's own: the caller named the role.
+		{"RoleAcquisition", fieldPowerState, "power_state_without_unoccupied", `"Unoccupied" is not in Spansh's power_state list`, "acquisition",
+			search.SystemQuery{ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3, PledgeRole: search.RoleAcquisition, RolePower: "Jerome Archer"}},
+		{"RoleUnderminingState", fieldPowerState, "power_state_without_stronghold", `"Stronghold" is not in Spansh's power_state list`, "undermining", roleUnderminingQuery()},
+		// A state the caller named keeps its own name beside a role.
+		{"PowerStateBesideARole", fieldPowerState, "power_state_without_stronghold", `"Stronghold" is not in Spansh's power_state list`, "stronghold",
+			search.SystemQuery{ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3, PledgeRole: search.RoleReinforcement, RolePower: "Jerome Archer",
+				PowerStates: []search.PowerState{search.PowerStateStronghold}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
@@ -734,6 +815,10 @@ func TestMissingSystemMappedValueStopsSearch(t *testing.T) {
 				t.Errorf("source = %q, want %q", ce.Source, sourceName)
 			}
 			wantDetail(t, ce, c.missing)
+			var missing *search.SourceValueMissingError
+			if !errors.As(err, &missing) || missing.List != c.field.String() || missing.Value != c.value {
+				t.Errorf("error = %#v, want a value missing from the %s list for the value %q", err, c.field, c.value)
+			}
 			if len(page.Systems) != 0 {
 				t.Errorf("%d rows returned with the error", len(page.Systems))
 			}
@@ -773,9 +858,15 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnresolvedFactionState": every(func(q *search.SystemQuery) { q.FactionStates[0] = "boom" }),
 		"UnresolvedPower":        every(func(q *search.SystemQuery) { q.ControllingPowers[0] = "jerome archer" }),
 		"UnresolvedPowerOfAList": every(func(q *search.SystemQuery) { q.Powers = []string{"jerome archer"} }),
-		"UnmappedAllegiance":     every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
-		"UnmappedSecurity":       every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
-		"UnmappedPowerState":     every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),
+		"UnresolvedRolePower": every(func(q *search.SystemQuery) {
+			q.ControllingPowers, q.PledgeRole, q.RolePower = nil, search.RoleUndermining, "jerome archer"
+		}),
+		"UnresolvedRolePowerOfAcquisition": every(func(q *search.SystemQuery) {
+			q.ControllingPowers, q.PowerStates, q.PledgeRole, q.RolePower = nil, nil, search.RoleAcquisition, "jerome archer"
+		}),
+		"UnmappedAllegiance": every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
+		"UnmappedSecurity":   every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
+		"UnmappedPowerState": every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.systemSearch(ctx, q)

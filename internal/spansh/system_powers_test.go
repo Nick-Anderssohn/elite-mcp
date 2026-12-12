@@ -96,6 +96,63 @@ func TestIgnoredSystemPowerplayFilterIsCaught(t *testing.T) {
 			t.Errorf("%d rows returned with the error", len(page.Systems))
 		}
 	})
+	t.Run("role", func(t *testing.T) {
+		// A row the Power itself controls, among the systems to undermine.
+		r := newReplay(t)
+		r.answerSystemSearch(t, "role_undermining", file(200, "system_search/role_filter_ignored.json"))
+
+		page, err := r.svc.Systems(context.Background(), roleUnderminingQuery())
+		ce := asContract(t, err)
+		wantDetail(t, ce, `row 1`)
+		wantDetail(t, ce, `has the role reinforcement for "Jerome Archer"`)
+		wantDetail(t, ce, `undermining was asked for`)
+		if len(page.Systems) != 0 {
+			t.Errorf("%d rows returned with the error", len(page.Systems))
+		}
+	})
+}
+
+// TestRoleSearchRows checks that the recorded rows of the undermining search
+// each come back marked with their role, and the page with the Power in
+// Spansh's spelling.
+func TestRoleSearchRows(t *testing.T) {
+	r := newReplay(t)
+	page, err := r.svc.Systems(context.Background(), roleUnderminingQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.RolePower != "Jerome Archer" {
+		t.Errorf("RolePower = %q, want Jerome Archer", page.RolePower)
+	}
+	for _, s := range page.Systems {
+		if s.PledgeRole != search.RoleUndermining || s.ControllingPower == "" || s.ControllingPower == "Jerome Archer" ||
+			s.PowerState == search.PowerStateUnoccupied {
+			t.Errorf("%s: role %q, controlled by %q, %s; want undermining, by another Power", s.Name, s.PledgeRole, s.ControllingPower, s.PowerState)
+		}
+	}
+}
+
+// TestUnderminingWithNoOtherPowerSendsNoSearch checks that a search for the
+// systems to undermine, when Spansh's controlling_power list holds no Power
+// but the one pledged to, sends no search and answers with an empty page: a
+// group filter is never written with no value.
+func TestUnderminingWithNoOtherPowerSendsNoSearch(t *testing.T) {
+	r := newReplay(t)
+	r.answerGet(t, fieldControllingPower.path(), "", file(200, "system_field_values/controlling_power_only_jerome_archer.json"))
+
+	page, err := r.svc.Systems(context.Background(), roleUnderminingQuery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Systems) != 0 || page.Total != 0 || page.TotalIsCapped {
+		t.Errorf("page = %+v, want no rows", page)
+	}
+	if page.RolePower != "Jerome Archer" {
+		t.Errorf("RolePower = %q, want Jerome Archer", page.RolePower)
+	}
+	if n := r.srv.RequestsTo(systemSearchPath); n != 0 {
+		t.Errorf("%d searches sent, want none", n)
+	}
 }
 
 // TestPowerListsDisagree checks that a Power the Power vocabulary holds,

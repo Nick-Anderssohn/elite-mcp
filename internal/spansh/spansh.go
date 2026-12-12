@@ -18,6 +18,7 @@ package spansh
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -271,12 +272,24 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // mapped value missing from its list is a *search.SourceValueMissingError, a
 // contract error, and no search is sent; so is a Power of the system's list
 // that Spansh's power list lacks while its controlling_power list holds it.
+// A role is asked for by the rule search.SystemQuery holds: reinforcement
+// with controlling_power holding the Power, undermining with
+// controlling_power holding every other name of Spansh's list, each with
+// power_state holding every state but Unoccupied unless the query names its
+// own, and acquisition with power_state holding Unoccupied and power holding
+// the Power. When a state of the role's own is missing from Spansh's list,
+// the error's value is the role. A query no system can match, undermining
+// when Spansh's list holds no other Power, sends no search and answers with
+// an empty page. A RolePower with no role filters nothing.
 // The rows hold every faction, every Power and every entry of conflict
 // progress Spansh lists, with allegiance, security and Power state as the
 // domain's values; the bodies and stations each record embeds are not
 // decoded.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	body, err := c.systemSearch(ctx, q)
+	if errors.Is(err, errNoSystemCanMatch) {
+		return search.SystemPage{}, nil
+	}
 	if err != nil {
 		return search.SystemPage{}, err
 	}
@@ -389,22 +402,20 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	if q.ControllingFaction != "" {
 		f.ControllingMinorFaction = controlledBy(q.SearchedFactionNames(q.ControllingFaction)...)
 	}
-	if len(q.ControllingPowers) > 0 {
-		if err := c.resolved(ctx, fieldControllingPower, q.ControllingPowers...); err != nil {
+	var err error
+	if f.ControllingPower, err = c.controllingPowerFilter(ctx, q); err != nil {
+		return systemSearch{}, err
+	}
+	if powers := q.SearchedPowers(); len(powers) > 0 {
+		if err := c.powersListed(ctx, powers); err != nil {
 			return systemSearch{}, err
 		}
-		f.ControllingPower = anyOf(q.ControllingPowers...)
+		f.Power = anyOf(powers...)
 	}
-	if len(q.Powers) > 0 {
-		if err := c.powersListed(ctx, q.Powers); err != nil {
-			return systemSearch{}, err
-		}
-		f.Power = anyOf(q.Powers...)
-	}
-	if len(q.PowerStates) > 0 {
-		names, err := mapped(ctx, c, fieldPowerState, q.PowerStates, powerStateNames)
+	if states := q.SearchedPowerStates(); len(states) > 0 {
+		names, err := mapped(ctx, c, fieldPowerState, states, powerStateNames)
 		if err != nil {
-			return systemSearch{}, err
+			return systemSearch{}, roleValueMissing(err, q)
 		}
 		f.PowerState = anyOf(names...)
 	}
@@ -420,6 +431,60 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, nil
+}
+
+// errNoSystemCanMatch is systemSearch's error for a query no system can
+// match, such as undermining for a Power when Spansh's list of controlling
+// Powers holds no other: a group filter is never written with no value, so
+// no search is sent, and Systems answers with an empty page.
+var errNoSystemCanMatch = errors.New("spansh: no system can match the query")
+
+// controllingPowerFilter builds the controlling_power filter of q, or nil
+// when q asks for none, from q.SearchedControllingPowers, which holds the
+// rule of a role: for undermining it is every name of Spansh's
+// controlling_power list but the role's Power. Every name it writes, and the
+// role's Power, must be in that list: one that is not did not come through
+// Names, the caller's bug. A role whose list is empty can match no system,
+// errNoSystemCanMatch, but acquisition, which asks for systems no Power
+// controls and has no such filter.
+func (c *Client) controllingPowerFilter(ctx context.Context, q search.SystemQuery) (*groupFilter, error) {
+	if len(q.ControllingPowers) == 0 && q.PledgeRole == "" {
+		return nil, nil
+	}
+	all, err := c.list(ctx, fieldControllingPower)
+	if err != nil {
+		return nil, err
+	}
+	if q.PledgeRole != "" {
+		if err := c.resolved(ctx, fieldControllingPower, q.RolePower); err != nil {
+			return nil, err
+		}
+	}
+	powers := q.SearchedControllingPowers(all)
+	if err := c.resolved(ctx, fieldControllingPower, powers...); err != nil {
+		return nil, err
+	}
+	switch {
+	case len(powers) > 0:
+		return anyOf(powers...), nil
+	case q.PledgeRole == search.RoleAcquisition:
+		return nil, nil
+	default:
+		return nil, errNoSystemCanMatch
+	}
+}
+
+// roleValueMissing returns err, an error of mapping q's searched Powerplay
+// states, with the value of a *search.SourceValueMissingError set to q's
+// role when the states are the role's own rather than ones the caller named
+// (see search.SystemQuery.RolePowerStates): the caller named the role, not
+// the state Spansh no longer lists.
+func roleValueMissing(err error, q search.SystemQuery) error {
+	var missing *search.SourceValueMissingError
+	if q.RolePowerStates() && errors.As(err, &missing) {
+		missing.Value = string(q.PledgeRole)
+	}
+	return err
 }
 
 // powersListed checks that each of powers, Power names the service resolved

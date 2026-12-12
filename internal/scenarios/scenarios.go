@@ -724,6 +724,34 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Acquisition with a station's service: the unoccupied systems
+			// that list the Power, each with a station that offers a market
+			// and counts for it, which the row names. The check states the
+			// rule of a role itself.
+			ID:       "Y11",
+			Question: "Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"pledge_role":      "acquisition",
+				"role_power":       "Jerome Archer",
+				"station_service":  "market",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 50),
+					fieldIs("power_state", "unoccupied"),
+					listHas("powers", "Jerome Archer"),
+					fieldIs("pledge_role", "acquisition"),
+					roleFollowsTheRule("Jerome Archer"),
+					matchingStationGiven,
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
 			// No system and no Power named: the search starts from the
 			// player's system and is for the Power they are pledged to, both
 			// read from the folder powerplay, whose player is in Sol and

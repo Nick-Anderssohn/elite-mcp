@@ -2,10 +2,12 @@ package scenarios_test
 
 import (
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -429,6 +431,12 @@ func TestChecks(t *testing.T) {
 	byJerome := func(rows ...map[string]any) map[string]any {
 		return row(systems(rows...), map[string]any{"role_power": "Jerome Archer"})
 	}
+	// An unoccupied system that lists Jerome Archer, with a station that
+	// offers a market: acquisition, with the station named.
+	y11 := map[string]any{"name": "LHS 3558", "distance_ly": 26.1, "power_state": "unoccupied",
+		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "acquisition",
+		"matching_station":  map[string]any{"name": "Example Terminal", "arrival_ls": 6.0, "largest_pad": "medium"},
+		"matching_stations": 1.0}
 	// Sol, controlled by the Power the folder's player is pledged to, in an
 	// answer that read the system and the Power from the journal.
 	y12 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Made Up Power",
@@ -1665,6 +1673,22 @@ func TestChecks(t *testing.T) {
 		{"Y10", "other_role_power", row(byJerome(y10), map[string]any{"role_power": "Aisling Duval"}), false},
 		{"Y10", "said_to_be_pledged", row(byJerome(y10), map[string]any{"role_power_is_pledged_power": true, "pledge_as_of": "2026-12-12T11:00:00Z"}), false},
 
+		{"Y11", "right", byJerome(y11, row(y11, map[string]any{"name": "LHS 183", "distance_ly": 50.0, "controlling_power": "Jerome Archer", "matching_stations": 3.0})), true},
+		{"Y11", "empty", byJerome(), true},
+		{"Y11", "no_matching_station", byJerome(row(y11, map[string]any{"matching_station": nil})), false},
+		{"Y11", "no_count", byJerome(row(y11, map[string]any{"matching_stations": nil})), false},
+		{"Y11", "count_of_none", byJerome(row(y11, map[string]any{"matching_stations": 0.0})), false},
+		{"Y11", "station_without_a_name", byJerome(row(y11, map[string]any{"matching_station": map[string]any{"name": "", "arrival_ls": 6.0, "largest_pad": "medium"}})), false},
+		{"Y11", "station_without_a_pad", byJerome(row(y11, map[string]any{"matching_station": map[string]any{"name": "Example Terminal", "arrival_ls": 6.0}})), false},
+		{"Y11", "station_not_an_object", byJerome(row(y11, map[string]any{"matching_station": "Example Terminal"})), false},
+		{"Y11", "not_listed", byJerome(row(y11, map[string]any{"powers": []any{"Aisling Duval"}})), false},
+		{"Y11", "controlled", byJerome(row(y11, map[string]any{"power_state": "fortified", "controlling_power": "Aisling Duval"})), false},
+		{"Y11", "no_role", byJerome(row(y11, map[string]any{"pledge_role": nil})), false},
+		{"Y11", "too_far", byJerome(row(y11, map[string]any{"distance_ly": 50.01})), false},
+		{"Y11", "out_of_order", byJerome(row(y11, map[string]any{"distance_ly": 30.0}), y11), false},
+		{"Y11", "no_role_power", systems(y11), false},
+		{"Y11", "said_to_be_pledged", row(byJerome(y11), map[string]any{"role_power_is_pledged_power": true, "pledge_as_of": "2026-12-12T11:00:00Z"}), false},
+
 		{"Y12", "right", pledgedAnswer(y12, row(y12, map[string]any{"name": "Ross 248", "distance_ly": 40.0, "power_state": "exploited"})), true},
 		{"Y12", "empty", pledgedAnswer(), true},
 		{"Y12", "another_power", pledgedAnswer(row(y12, map[string]any{"controlling_power": "Jerome Archer"})), false},
@@ -1828,4 +1852,96 @@ func TestChecks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRecordedSystemRowsNameNoPlayersStation walks every recorded answer of
+// the systems search in every scenario's set and holds the name of each
+// station a row embeds to a made-up one that starts with "Example ": a
+// system near Sol that no Power controls is often a player's colony, whose
+// stations carry names a player chose. It fails when no set holds an
+// embedded station, so that it cannot pass by reading nothing.
+func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
+	seen := 0
+	sets := map[string]bool{}
+	for _, s := range scenarios.All() {
+		if !s.HasSet() || sets[s.SetID()] {
+			continue
+		}
+		sets[s.SetID()] = true
+		set, err := scenarios.Set(s.SetID())
+		if err != nil {
+			t.Fatalf("%s: %v", s.SetID(), err)
+		}
+		for _, file := range systemSearchAnswers(t, set) {
+			data, err := fs.ReadFile(set, file)
+			if err != nil {
+				t.Fatalf("%s: %v", s.SetID(), err)
+			}
+			for _, name := range embeddedStationNames(t, data) {
+				seen++
+				if !strings.HasPrefix(name, "Example ") {
+					t.Errorf("%s/%s: the embedded station %q does not have a made-up name that starts with Example", s.SetID(), file, name)
+				}
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded system row embeds a station; the test proves nothing")
+	}
+}
+
+// systemSearchAnswers returns every answer file set's manifest serves to a
+// systems search.
+func systemSearchAnswers(t *testing.T, set fs.FS) []string {
+	t.Helper()
+	data, err := fs.ReadFile(set, "replay.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Routes []struct {
+			Path    string `json:"path"`
+			Answers []struct {
+				File string `json:"file"`
+			} `json:"answers"`
+		} `json:"routes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, r := range manifest.Routes {
+		if r.Path != "/api/systems/search" {
+			continue
+		}
+		for _, a := range r.Answers {
+			if a.File != "" {
+				files = append(files, a.File)
+			}
+		}
+	}
+	return files
+}
+
+// embeddedStationNames returns the name of every station the rows of data, a
+// recorded systems search answer, embed.
+func embeddedStationNames(t *testing.T, data []byte) []string {
+	t.Helper()
+	var answer struct {
+		Results []struct {
+			Stations []struct {
+				Name string `json:"name"`
+			} `json:"stations"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(data, &answer); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, r := range answer.Results {
+		for _, st := range r.Stations {
+			out = append(out, st.Name)
+		}
+	}
+	return out
 }

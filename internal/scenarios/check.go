@@ -959,3 +959,27 @@ func rolePowerNamed(power string) func(map[string]any) error {
 		resultLacks("pledge_as_of"),
 	)
 }
+
+// matchingStationGiven requires a row of a search with station_service to
+// name the station that offers the service, nearest the arrival star: an
+// object with a name, a distance from the arrival star of at least 0 and a
+// largest pad of the four values the server writes, and a count of matching
+// stations of at least 1.
+func matchingStationGiven(row map[string]any) error {
+	raw, ok := row["matching_station"]
+	if !ok {
+		return fmt.Errorf("has no matching_station")
+	}
+	station, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("matching_station is %T, want an object", raw)
+	}
+	if err := passes(station, asEntryTests([]rowRule{
+		fieldHasText("name"),
+		atLeast("arrival_ls", 0),
+		fieldIsOneOf("largest_pad", "small", "medium", "large", "unknown"),
+	})); err != nil {
+		return fmt.Errorf("matching_station %v: %w", station, err)
+	}
+	return atLeast("matching_stations", 1)(row)
+}

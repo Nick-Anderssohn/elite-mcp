@@ -1,0 +1,1459 @@
+{
+ "count": 167,
+ "from": 0,
+ "reference": {
+  "id64": 10477373803,
+  "name": "Sol",
+  "x": 0.0,
+  "y": 0.0,
+  "z": 0.0
+ },
+ "size": 10,
+ "results": [
+  {
+   "allegiance": "Independent",
+   "body_count": 2,
+   "controlling_minor_faction": "C.O.N.T.R.A.I.L",
+   "controlling_minor_faction_state": "Civil Unrest",
+   "distance": 26.1024311906477,
+   "government": "Democracy",
+   "id": "5068732573097",
+   "id64": 5068732573097,
+   "minor_faction_presences": [
+    {
+     "active_states": [
+      "Civil Unrest"
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.337325,
+     "name": "Blood Brothers from Alrai",
+     "pending_states": [
+      "Expansion"
+     ],
+     "state": "Civil Unrest"
+    },
+    {
+     "active_states": [
+      "Civil Unrest"
+     ],
+     "allegiance": "Independent",
+     "government": "Democracy",
+     "influence": 0.499002,
+     "name": "C.O.N.T.R.A.I.L",
+     "recovering_states": [
+      "Outbreak"
+     ],
+     "state": "Civil Unrest"
+    },
+    {
+     "active_states": [
+      "Boom"
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.163673,
+     "name": "Democrats of LHS 71",
+     "state": "Boom"
+    }
+   ],
+   "name": "LHS 3558",
+   "population": 159282,
+   "power": [
+    "Aisling Duval",
+    "Edmund Mahon",
+    "Yuri Grom",
+    "Nakato Kaine",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Aisling Duval",
+     "progress": 0.121575
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.004475
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.040133
+    },
+    {
+     "power": "Nakato Kaine",
+     "progress": 0.024208
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.658583
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "High Tech",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 6.211252,
+     "has_large_pad": false,
+     "market_id": 4208746755,
+     "medium_pads": 1,
+     "name": "Example Terminal",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Black Market",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-12T10:24:40Z",
+   "x": -24.8125,
+   "y": 6.78125,
+   "z": -4.4375
+  },
+  {
+   "allegiance": "Federation",
+   "body_count": 2,
+   "controlling_minor_faction": "Sol Workers' Party",
+   "controlling_minor_faction_state": "Expansion",
+   "controlling_power": "Jerome Archer",
+   "distance": 28.6956687716108,
+   "government": "Democracy",
+   "id": "3657265320666",
+   "id64": 3657265320666,
+   "minor_faction_presences": [
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Independent",
+     "government": "Patronage",
+     "influence": 0.194332,
+     "name": "Arbor Caelum Internal Defense",
+     "state": "Expansion"
+    },
+    {
+     "active_states": [
+      "Boom"
+     ],
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.246964,
+     "name": "Social LHS 449 Partnership",
+     "state": "Boom"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.558704,
+     "name": "Sol Workers' Party",
+     "state": "Expansion"
+    }
+   ],
+   "name": "41 G. Arae",
+   "population": 219293,
+   "power": [
+    "A. Lavigny-Duval",
+    "Aisling Duval",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "A. Lavigny-Duval",
+     "progress": 0.0
+    },
+    {
+     "power": "Aisling Duval",
+     "progress": 0.0
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.0
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 0.0
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 2.5e-05
+    }
+   ],
+   "power_state": "Unoccupied",
+   "power_state_control_progress": 0.025712,
+   "power_state_reinforcement": 0,
+   "power_state_undermining": 0,
+   "primary_economy": "High Tech",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 8.312347,
+     "has_large_pad": false,
+     "market_id": 4208814339,
+     "medium_pads": 1,
+     "name": "Example City",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Black Market",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-12T09:14:27Z",
+   "x": 8.5,
+   "y": -2.9375,
+   "z": 27.25
+  },
+  {
+   "allegiance": "Independent",
+   "body_count": 1,
+   "controlling_minor_faction": "The Dark Wheel",
+   "controlling_minor_faction_state": "Expansion",
+   "distance": 29.3955712544424,
+   "government": "Democracy",
+   "id": "9467315889577",
+   "id64": 9467315889577,
+   "minor_faction_presences": [
+    {
+     "active_states": [
+      "Boom"
+     ],
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.287139,
+     "name": "Lu Yupik Creative Network",
+     "state": "Boom"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.189432,
+     "name": "Minutemen",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.130608,
+     "name": "Star Pilots",
+     "state": "None"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Independent",
+     "government": "Democracy",
+     "influence": 0.392822,
+     "name": "The Dark Wheel",
+     "state": "Expansion"
+    }
+   ],
+   "name": "L 32-9",
+   "population": 158830,
+   "power": [
+    "A. Lavigny-Duval",
+    "Aisling Duval",
+    "Denton Patreus",
+    "Edmund Mahon",
+    "Felicia Winters",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "A. Lavigny-Duval",
+     "progress": 0.0
+    },
+    {
+     "power": "Aisling Duval",
+     "progress": 0.000267
+    },
+    {
+     "power": "Denton Patreus",
+     "progress": 0.000525
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.0
+    },
+    {
+     "power": "Felicia Winters",
+     "progress": 0.0
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.000583
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.0
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 0.0
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.003425
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Military",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 4.089694,
+     "has_large_pad": false,
+     "market_id": 4240818179,
+     "medium_pads": 1,
+     "name": "Example Base",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Black Market",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-12T09:32:41Z",
+   "x": 24.96875,
+   "y": -13.5625,
+   "z": 7.53125
+  },
+  {
+   "allegiance": "Federation",
+   "body_count": 1,
+   "controlling_minor_faction": "Earth Defense Fleet",
+   "controlling_minor_faction_state": "Expansion",
+   "distance": 30.7483167730365,
+   "government": "Corporate",
+   "id": "9467047388577",
+   "id64": 9467047388577,
+   "minor_faction_presences": [
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.285427,
+     "name": "Aegis of Federal Democrats",
+     "pending_states": [
+      "Expansion"
+     ],
+     "state": "None"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.554774,
+     "name": "Earth Defense Fleet",
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Cooperative",
+     "influence": 0.159799,
+     "name": "The Guard of Outer Imperial Colonies",
+     "recovering_states": [
+      "Expansion"
+     ],
+     "state": "None"
+    }
+   ],
+   "name": "BD-17 588",
+   "population": 320193,
+   "power": [
+    "Aisling Duval",
+    "Denton Patreus",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Aisling Duval",
+     "progress": 0.054
+    },
+    {
+     "power": "Denton Patreus",
+     "progress": 0.007025
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.257908
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.056275
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 0.003
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.254658
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Military",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 6.251973,
+     "has_large_pad": false,
+     "market_id": 4213590275,
+     "medium_pads": 1,
+     "name": "Example Sanctuary",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 3,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-11T12:56:28Z",
+   "x": 5.78125,
+   "y": -25.9375,
+   "z": -15.46875
+  },
+  {
+   "allegiance": "Federation",
+   "body_count": 1,
+   "controlling_minor_faction": "Earth Defense Fleet",
+   "controlling_minor_faction_state": "Expansion",
+   "controlling_power": "Jerome Archer",
+   "distance": 31.1142520348393,
+   "government": "Corporate",
+   "id": "22661186987425",
+   "id64": 22661186987425,
+   "minor_faction_presences": [
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.520958,
+     "name": "Earth Defense Fleet",
+     "recovering_states": [
+      "Outbreak",
+      "Expansion"
+     ],
+     "state": "Expansion"
+    },
+    {
+     "active_states": [
+      "Boom"
+     ],
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.248503,
+     "name": "Independent Rana Labour",
+     "state": "Boom"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.230539,
+     "name": "Liberals of EP Eridani",
+     "state": "None"
+    }
+   ],
+   "name": "LHS 183",
+   "population": 198332,
+   "power": [
+    "Aisling Duval",
+    "Denton Patreus",
+    "Edmund Mahon",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Aisling Duval",
+     "progress": 0.000375
+    },
+    {
+     "power": "Denton Patreus",
+     "progress": 0.009225
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.0
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.006242
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.0
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 0.0
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.003167
+    }
+   ],
+   "power_state": "Unoccupied",
+   "power_state_control_progress": 0.017869,
+   "power_state_reinforcement": 255,
+   "power_state_undermining": 0,
+   "primary_economy": "Military",
+   "secondary_economy": "None",
+   "security": "Medium",
+   "stations": [
+    {
+     "distance_to_arrival": 0.0,
+     "has_large_pad": true,
+     "market_id": 3711337216,
+     "medium_pads": 4,
+     "name": "Example Carrier",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Outfitting",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Shipyard",
+      "Workshop",
+      "Flight Controller",
+      "Station Operations",
+      "Station Menu",
+      "Fleet Carrier Management",
+      "Fleet Carrier Fuel",
+      "Livery",
+      "Redemption Office",
+      "Social Space",
+      "Bartender",
+      "Vista Genomics",
+      "Pioneer Supplies"
+     ],
+     "small_pads": 4,
+     "type": "Drake-Class Carrier"
+    },
+    {
+     "distance_to_arrival": 5.669737,
+     "has_large_pad": false,
+     "market_id": 4215771395,
+     "medium_pads": 1,
+     "name": "Example Silo",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    },
+    {
+     "distance_to_arrival": 5.681848,
+     "has_large_pad": false,
+     "market_id": 4272777475,
+     "medium_pads": 1,
+     "name": "Example City Two",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-11T23:32:30Z",
+   "x": 5.90625,
+   "y": -21.03125,
+   "z": -22.15625
+  },
+  {
+   "allegiance": "Federation",
+   "body_count": 4,
+   "controlling_minor_faction": "Earth Defense Fleet",
+   "controlling_minor_faction_state": "Expansion",
+   "distance": 31.1222545224876,
+   "government": "Corporate",
+   "id": "6955867312858",
+   "id64": 6955867312858,
+   "minor_faction_presences": [
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Independent",
+     "government": "Patronage",
+     "influence": 0.119119,
+     "name": "Arbor Caelum Internal Defense",
+     "state": "Expansion"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.51952,
+     "name": "Earth Defense Fleet",
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Cooperative",
+     "influence": 0.063063,
+     "name": "Lost Legion",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Dictatorship",
+     "influence": 0.11011,
+     "name": "Mombaluma Liberty Party",
+     "state": "Election"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Independent",
+     "government": "Democracy",
+     "influence": 0.087087,
+     "name": "The Dark Wheel",
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.101101,
+     "name": "United Mombaluma Resistance",
+     "state": "None"
+    }
+   ],
+   "name": "Core Sys Sector IR-W c1-25",
+   "population": 157792,
+   "power": [
+    "A. Lavigny-Duval",
+    "Aisling Duval",
+    "Denton Patreus",
+    "Edmund Mahon",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "A. Lavigny-Duval",
+     "progress": 0.23285
+    },
+    {
+     "power": "Aisling Duval",
+     "progress": 0.259658
+    },
+    {
+     "power": "Denton Patreus",
+     "progress": 0.000383
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.000833
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.0044
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.0409
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 5.8e-05
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.0793
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Service",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 1359.03262,
+     "has_large_pad": false,
+     "market_id": 4263200003,
+     "medium_pads": 1,
+     "name": "Example Folly",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-11T16:47:14Z",
+   "x": 16.53125,
+   "y": -13.75,
+   "z": 22.5
+  },
+  {
+   "allegiance": "Federation",
+   "body_count": 1,
+   "controlling_minor_faction": "Green Party of Bhritzameno",
+   "controlling_minor_faction_state": "None",
+   "distance": 31.2279609785045,
+   "government": "Democracy",
+   "id": "31457011639729",
+   "id64": 31457011639729,
+   "minor_faction_presences": [
+    {
+     "allegiance": "Independent",
+     "government": "Cooperative",
+     "influence": 0.13878,
+     "name": "Elite Fleet Republican Consortium",
+     "recovering_states": [
+      "Expansion"
+     ],
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.510827,
+     "name": "Green Party of Bhritzameno",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.083661,
+     "name": "LEGION'S ARMADA",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Communism",
+     "influence": 0.059055,
+     "name": "Movement for HIP 7670 Unionists",
+     "pending_states": [
+      "Expansion"
+     ],
+     "state": "None"
+    },
+    {
+     "allegiance": "Alliance",
+     "government": "Feudal",
+     "influence": 0.027559,
+     "name": "Nobles of Dagr",
+     "recovering_states": [
+      "Expansion"
+     ],
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.099409,
+     "name": "Progressive Party of Wolf 718",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.080709,
+     "name": "Wolf 636 Silver United Group",
+     "state": "None"
+    }
+   ],
+   "name": "LHS 3255",
+   "population": 318897,
+   "power": [
+    "Aisling Duval",
+    "Edmund Mahon",
+    "Yuri Grom",
+    "Nakato Kaine",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Aisling Duval",
+     "progress": 0.035417
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.017125
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.114108
+    },
+    {
+     "power": "Nakato Kaine",
+     "progress": 0.058092
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.6198
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Military",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 0.0,
+     "has_large_pad": true,
+     "market_id": 3711516928,
+     "medium_pads": 4,
+     "name": "Example Carrier Two",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Flight Controller",
+      "Station Operations",
+      "Station Menu",
+      "Fleet Carrier Management",
+      "Fleet Carrier Fuel",
+      "Social Space",
+      "Bartender",
+      "Vista Genomics"
+     ],
+     "small_pads": 4,
+     "type": "Drake-Class Carrier"
+    },
+    {
+     "distance_to_arrival": 3.957352,
+     "has_large_pad": false,
+     "market_id": 4206993155,
+     "medium_pads": 1,
+     "name": "Example Sanctuary Two",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 3,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-12T05:55:46Z",
+   "x": -7.40625,
+   "y": 12.1875,
+   "z": 27.78125
+  },
+  {
+   "allegiance": "Independent",
+   "body_count": 3,
+   "controlling_minor_faction": "Sirius Corporation",
+   "controlling_minor_faction_state": "None",
+   "distance": 31.89161637974,
+   "government": "Corporate",
+   "id": "16063848785313",
+   "id64": 16063848785313,
+   "minor_faction_presences": [
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.099492,
+     "name": "Confederacy of Byel Taca",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.039594,
+     "name": "Lalande 6320 Blue Allied Org",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Cooperative",
+     "influence": 0.04264,
+     "name": "Orden de Investigacion A-51",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.818274,
+     "name": "Sirius Corporation",
+     "pending_states": [
+      "Expansion"
+     ],
+     "recovering_states": [
+      "Outbreak"
+     ],
+     "state": "None"
+    }
+   ],
+   "name": "LFT 215",
+   "population": 158737,
+   "power": [
+    "Aisling Duval",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Aisling Duval",
+     "progress": 0.21665
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.019933
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.0004
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.020633
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Service",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 1.817389,
+     "has_large_pad": false,
+     "market_id": 4243095043,
+     "medium_pads": 1,
+     "name": "Example Sanctuary Three",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 2,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-10T10:47:43Z",
+   "x": -13.25,
+   "y": -17.09375,
+   "z": -23.4375
+  },
+  {
+   "allegiance": "Alliance",
+   "body_count": 1,
+   "controlling_minor_faction": "Nobles of Dagr",
+   "controlling_minor_faction_state": "Expansion",
+   "distance": 32.013699460153,
+   "government": "Feudal",
+   "id": "5364951436128",
+   "id64": 5364951436128,
+   "minor_faction_presences": [
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Alliance",
+     "government": "Feudal",
+     "influence": 0.507,
+     "name": "Nobles of Dagr",
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.151,
+     "name": "People's Ross 860 Independents",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Corporate",
+     "influence": 0.21,
+     "name": "Ross 730 Silver Energy Services",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Democracy",
+     "influence": 0.132,
+     "name": "Vega Independents",
+     "state": "None"
+    }
+   ],
+   "name": "Marcov's Point",
+   "population": 438714,
+   "power": [
+    "Edmund Mahon",
+    "Yuri Grom",
+    "Nakato Kaine",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.110675
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.009917
+    },
+    {
+     "power": "Nakato Kaine",
+     "progress": 0.013
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.020183
+    }
+   ],
+   "power_state": "Unoccupied",
+   "primary_economy": "Military",
+   "secondary_economy": "None",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 0.63976,
+     "has_large_pad": false,
+     "market_id": 4207209219,
+     "medium_pads": 1,
+     "name": "Example Inheritance",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Missions",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Social Space",
+      "System Colonisation"
+     ],
+     "small_pads": 3,
+     "type": "Outpost"
+    }
+   ],
+   "updated_at": "2026-12-10T08:28:04Z",
+   "x": -22.34375,
+   "y": 14.625,
+   "z": 17.65625
+  },
+  {
+   "allegiance": "Empire",
+   "body_count": 17,
+   "controlling_minor_faction": "East India Company",
+   "controlling_minor_faction_state": "Expansion",
+   "controlling_power": "Zemina Torval",
+   "distance": 32.1109222559085,
+   "government": "Corporate",
+   "id": "7505623126746",
+   "id64": 7505623126746,
+   "minor_faction_presences": [
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.098802,
+     "name": "Confederacy of Moepirt",
+     "state": "None"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Anarchy",
+     "influence": 0.00998,
+     "name": "Drug Empire of Lopu Maris",
+     "state": "None"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Empire",
+     "government": "Corporate",
+     "influence": 0.576846,
+     "name": "East India Company",
+     "recovering_states": [
+      "Pirate Attack"
+     ],
+     "state": "Expansion"
+    },
+    {
+     "allegiance": "Independent",
+     "government": "Corporate",
+     "influence": 0.081836,
+     "name": "Lopu Maris Purple Allied Limited",
+     "state": "None"
+    },
+    {
+     "allegiance": "Federation",
+     "government": "Confederacy",
+     "influence": 0.10479,
+     "name": "Movement for Lopu Maris League",
+     "state": "None"
+    },
+    {
+     "active_states": [
+      "Expansion"
+     ],
+     "allegiance": "Independent",
+     "government": "Democracy",
+     "influence": 0.127745,
+     "name": "The Dark Wheel",
+     "state": "Expansion"
+    }
+   ],
+   "name": "Lopu Maris",
+   "population": 78727,
+   "power": [
+    "A. Lavigny-Duval",
+    "Aisling Duval",
+    "Denton Patreus",
+    "Edmund Mahon",
+    "Felicia Winters",
+    "Li Yong-Rui",
+    "Yuri Grom",
+    "Zemina Torval",
+    "Jerome Archer"
+   ],
+   "power_conflict_progress": [
+    {
+     "power": "A. Lavigny-Duval",
+     "progress": 0.009742
+    },
+    {
+     "power": "Aisling Duval",
+     "progress": 0.081458
+    },
+    {
+     "power": "Denton Patreus",
+     "progress": 0.0
+    },
+    {
+     "power": "Edmund Mahon",
+     "progress": 0.0
+    },
+    {
+     "power": "Felicia Winters",
+     "progress": 0.012083
+    },
+    {
+     "power": "Li Yong-Rui",
+     "progress": 0.008642
+    },
+    {
+     "power": "Yuri Grom",
+     "progress": 0.014742
+    },
+    {
+     "power": "Zemina Torval",
+     "progress": 0.151942
+    },
+    {
+     "power": "Jerome Archer",
+     "progress": 0.061617
+    }
+   ],
+   "power_state": "Unoccupied",
+   "power_state_control_progress": 0.168726,
+   "power_state_reinforcement": 0,
+   "power_state_undermining": 145,
+   "primary_economy": "Colony",
+   "secondary_economy": "Industrial",
+   "security": "Low",
+   "stations": [
+    {
+     "distance_to_arrival": 5680.502042,
+     "has_large_pad": false,
+     "market_id": 3228617984,
+     "medium_pads": 1,
+     "name": "Example Settlement",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Black Market",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Missions",
+      "Outfitting",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Workshop",
+      "Missions Generated",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Shop",
+      "Livery",
+      "Social Space",
+      "Bartender",
+      "Pioneer Supplies",
+      "Apex Interstellar",
+      "System Colonisation"
+     ],
+     "small_pads": 4,
+     "type": "Outpost"
+    },
+    {
+     "distance_to_arrival": 8578.340616,
+     "has_large_pad": false,
+     "market_id": 3228618240,
+     "medium_pads": 1,
+     "name": "Example Outpost",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Missions",
+      "Outfitting",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Missions Generated",
+      "Interstellar Factors Contact",
+      "Flight Controller",
+      "Station Operations",
+      "Powerplay",
+      "Search and Rescue",
+      "Station Menu",
+      "Livery",
+      "Social Space",
+      "Bartender",
+      "Pioneer Supplies",
+      "Apex Interstellar",
+      "System Colonisation"
+     ],
+     "small_pads": 4,
+     "type": "Outpost"
+    },
+    {
+     "distance_to_arrival": 0.0,
+     "has_large_pad": true,
+     "market_id": 3712800000,
+     "medium_pads": 4,
+     "name": "Example Carrier Three",
+     "services": [
+      "Dock",
+      "Autodock",
+      "Market",
+      "Contacts",
+      "Universal Cartographics",
+      "Crew Lounge",
+      "Restock",
+      "Refuel",
+      "Repair",
+      "Workshop",
+      "Flight Controller",
+      "Station Operations",
+      "Station Menu",
+      "Fleet Carrier Management",
+      "Fleet Carrier Fuel",
+      "Social Space",
+      "Vista Genomics"
+     ],
+     "small_pads": 4,
+     "type": "Drake-Class Carrier"
+    }
+   ],
+   "updated_at": "2026-12-12T05:43:26Z",
+   "x": 23.96875,
+   "y": -15.0,
+   "z": 15.21875
+  }
+ ]
+}

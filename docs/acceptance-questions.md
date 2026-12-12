@@ -61,6 +61,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
 | Y9 | Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers? | The filter on a system's list of Powers; every Power of a row; conflict progress |
 | Y10 | Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine? | A role for a named Power |
+| Y11 | Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market? | Acquisition with a station's service |
 | Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
 | Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
 

@@ -61,7 +61,7 @@ type storedModulesInput struct {
 	Class  *int   `json:"class,omitempty" jsonschema:"Only the modules of this class: the number of their size, 0 for a utility. Any class when absent."`
 	Rating string `json:"rating,omitempty" jsonschema:"Only the modules of this rating letter, A being the best. Any rating when absent."`
 	Limit  int    `json:"limit,omitempty" jsonschema:"Most modules on one page."`
-	Page   int    `json:"page,omitempty" jsonschema:"Which page of modules, from 0."`
+	Page   int    `json:"page,omitempty" jsonschema:"Which page of modules, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."`
 }
 
 // storedModulesOutput is the tool's answer. A part that is not known is left

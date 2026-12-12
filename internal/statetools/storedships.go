@@ -37,7 +37,7 @@ var storedShipsDescription = "Lists the ships the player has in storage in Elite
 // storedShipsInput is the tool's arguments.
 type storedShipsInput struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Most ships on one page."`
-	Page  int `json:"page,omitempty" jsonschema:"Which page of ships, from 0."`
+	Page  int `json:"page,omitempty" jsonschema:"Which page of ships, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."`
 }
 
 // storedShipsOutput is the tool's answer. A part that is not known is left

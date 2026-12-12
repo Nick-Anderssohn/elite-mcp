@@ -31,7 +31,7 @@ const plottedRouteDescription = "Reports the route the player plotted in Elite D
 // plottedRouteInput is the tool's arguments.
 type plottedRouteInput struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Most stops on one page."`
-	Page  int `json:"page,omitempty" jsonschema:"Which page of stops, from 0."`
+	Page  int `json:"page,omitempty" jsonschema:"Which page of stops, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."`
 }
 
 // plottedRouteOutput is the tool's answer. A part that is not known is left

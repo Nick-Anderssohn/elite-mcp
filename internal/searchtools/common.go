@@ -88,7 +88,7 @@ func (a originArgs) widen() []string {
 // pageArgs are the arguments that page through the results.
 type pageArgs struct {
 	Limit int `json:"limit,omitempty" jsonschema:"Most rows on one page."`
-	Page  int `json:"page,omitempty" jsonschema:"Which page of results, from 0."`
+	Page  int `json:"page,omitempty" jsonschema:"Which page of results, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."`
 }
 
 // pageArgFields maps each query field pageArgs sets, by its Go name, to the

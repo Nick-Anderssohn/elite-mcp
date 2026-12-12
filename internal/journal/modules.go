@@ -162,6 +162,7 @@ func (e rawEngineering) engineering() (commander.Engineering, bool) {
 			OriginalValue: m.OriginalValue.opt(),
 			LessIsGood:    commander.Opt[bool]{Value: bool(m.LessIsGood.Value), Given: m.LessIsGood.Given},
 			ValueStr:      m.ValueStr.opt(),
+			ValueStrText:  displayText(m.ValueStrLocalised),
 		})
 	}
 	out.Modifiers = commander.Some(mods)
@@ -169,13 +170,16 @@ func (e rawEngineering) engineering() (commander.Engineering, bool) {
 }
 
 // rawModifier is one modified value. Label is required; a value may come as
-// a number, as text, or both.
+// a number, as text, or both. The display text of a value given as text,
+// ValueStr_Localised, is read through displayText, so that no value of it
+// drops the line.
 type rawModifier struct {
-	Label         field[string]  `json:"Label"`
-	Value         field[float64] `json:"Value"`
-	OriginalValue field[float64] `json:"OriginalValue"`
-	LessIsGood    field[flag]    `json:"LessIsGood"`
-	ValueStr      field[string]  `json:"ValueStr"`
+	Label             field[string]   `json:"Label"`
+	Value             field[float64]  `json:"Value"`
+	OriginalValue     field[float64]  `json:"OriginalValue"`
+	LessIsGood        field[flag]     `json:"LessIsGood"`
+	ValueStr          field[string]   `json:"ValueStr"`
+	ValueStrLocalised json.RawMessage `json:"ValueStr_Localised"`
 }
 
 // flag is a yes or no the game writes as the number 1 or 0. true and false

@@ -60,10 +60,11 @@ func decodeLocation(line []byte) ([]commander.Event, bool) {
 		stamped
 		place
 		station
-		OnFoot    field[bool] `json:"OnFoot"`
-		InSRV     field[bool] `json:"InSRV"`
-		Taxi      field[bool] `json:"Taxi"`
-		Multicrew field[bool] `json:"Multicrew"`
+		StationNameLocalised json.RawMessage `json:"StationName_Localised"` // read through displayText
+		OnFoot               field[bool]     `json:"OnFoot"`
+		InSRV                field[bool]     `json:"InSRV"`
+		Taxi                 field[bool]     `json:"Taxi"`
+		Multicrew            field[bool]     `json:"Multicrew"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.StarSystem, raw.SystemAddress) {
 		return nil, false
@@ -76,6 +77,7 @@ func decodeLocation(line []byte) ([]commander.Event, bool) {
 		BodyType:    raw.BodyType.opt(),
 		Docked:      raw.Docked.opt(),
 		StationName: raw.StationName.opt(),
+		StationText: displayText(raw.StationNameLocalised),
 		StationType: raw.StationType.opt(),
 		MarketID:    raw.MarketID.opt(),
 		OnFoot:      raw.OnFoot.opt(),
@@ -137,13 +139,14 @@ func decodeCarrierJump(line []byte) ([]commander.Event, bool) {
 func decodeDocked(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
-		StarSystem    field[string]                  `json:"StarSystem"`
-		SystemAddress field[commander.SystemAddress] `json:"SystemAddress"`
-		StationName   field[string]                  `json:"StationName"`
-		StationType   field[string]                  `json:"StationType"`
-		MarketID      field[commander.MarketID]      `json:"MarketID"`
-		Taxi          field[bool]                    `json:"Taxi"`
-		Multicrew     field[bool]                    `json:"Multicrew"`
+		StarSystem           field[string]                  `json:"StarSystem"`
+		SystemAddress        field[commander.SystemAddress] `json:"SystemAddress"`
+		StationName          field[string]                  `json:"StationName"`
+		StationNameLocalised json.RawMessage                `json:"StationName_Localised"` // read through displayText
+		StationType          field[string]                  `json:"StationType"`
+		MarketID             field[commander.MarketID]      `json:"MarketID"`
+		Taxi                 field[bool]                    `json:"Taxi"`
+		Multicrew            field[bool]                    `json:"Multicrew"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.StationName) {
 		return nil, false
@@ -153,6 +156,7 @@ func decodeDocked(line []byte) ([]commander.Event, bool) {
 		System:      raw.StarSystem.opt(),
 		Address:     raw.SystemAddress.opt(),
 		StationName: raw.StationName.Value,
+		StationText: displayText(raw.StationNameLocalised),
 		StationType: raw.StationType.opt(),
 		MarketID:    raw.MarketID.opt(),
 		Taxi:        raw.Taxi.opt(),
@@ -164,8 +168,9 @@ func decodeDocked(line []byte) ([]commander.Event, bool) {
 func decodeUndocked(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
-		StationName field[string]             `json:"StationName"`
-		MarketID    field[commander.MarketID] `json:"MarketID"`
+		StationName          field[string]             `json:"StationName"`
+		StationNameLocalised json.RawMessage           `json:"StationName_Localised"` // read through displayText
+		MarketID             field[commander.MarketID] `json:"MarketID"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp) {
 		return nil, false
@@ -173,6 +178,7 @@ func decodeUndocked(line []byte) ([]commander.Event, bool) {
 	return []commander.Event{commander.Undocked{
 		Stamp:       raw.stamp(),
 		StationName: raw.StationName.opt(),
+		StationText: displayText(raw.StationNameLocalised),
 		MarketID:    raw.MarketID.opt(),
 	}}, true
 }

@@ -297,7 +297,7 @@ func TestDecodeTable(t *testing.T) {
 						ExperimentalEffectName: str("Mass Manager"),
 						Modifiers: commander.Some([]commander.Modifier{
 							{Label: "Mass", Value: commander.Some(26.0), OriginalValue: commander.Some(20.0), LessIsGood: yes},
-							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;")},
+							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;"), ValueStrText: str("Made Up")},
 						}),
 					})},
 				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", On: no, Priority: commander.Some(2)},
@@ -1038,7 +1038,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			{Label: "DamageType", ValueStr: "$Thermic;", Omit: []string{"ValueStr_Localised"}},
 		}
 		want := commander.Some([]commander.Modifier{
-			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;")},
+			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;"), ValueStrText: commander.Some("Made Up")},
 			{Label: "DamageType", ValueStr: commander.Some("$Thermic;")},
 		})
 		roll := decodeRoll(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line())

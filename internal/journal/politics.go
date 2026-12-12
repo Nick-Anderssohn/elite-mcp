@@ -30,7 +30,9 @@ import (
 // unreadable part holds nothing. Within a part, a text that is empty or only
 // spaces is not given, and a name, of a faction, of a side of a conflict or
 // of a Power, is kept as the line writes it. Every number is the one the
-// line holds, whatever its size or sign.
+// line holds, whatever its size or sign. A side's stake also gives the
+// display text of its Stake_Localised, through displayText, beside the stake;
+// no value of it makes the conflicts unreadable.
 //
 // No key that can name a pilot is read, and none of a faction's
 // SquadronFaction, HomeSystem or HappiestSystem: they have no field here.
@@ -89,10 +91,33 @@ func text(t commander.Opt[string]) commander.Opt[string] {
 	return t
 }
 
+// displayText is the one rule for the twin of a value the game can write as
+// a symbol of the form "$…;": a key of the same name with _Localised at its
+// end, which holds the text a player sees. The twin gives a display text when
+// it holds a JSON text that is not empty or only spaces, and the display text
+// is that text as the line writes it. A line without the key, null, an empty
+// text, a text of only spaces and a value of any other JSON type give none.
+// The twin is read as a raw value, apart from the rest of its line, so that
+// no value of it drops the line or the part of it the twin sits in.
+//
+// Besides the twins of a system's government and security, which localised
+// reads, four twins are read through it, each given beside the plain value
+// and never in its place: StationName_Localised of Docked, Location and
+// Undocked; Name_Localised of each mission of the three lists of Missions;
+// Stake_Localised of both sides of each conflict of a place line; and
+// ValueStr_Localised of each modified value of a Loadout module and of
+// EngineerCraft. The names and places of those four keys are those the
+// community's journal schemas give (jixxed/ed-journal-schemas, commit
+// 128c100, read on 2026-12-11).
+func displayText(raw json.RawMessage) commander.Opt[string] {
+	return text(loosely[string](raw))
+}
+
 // localised returns the _Localised text of a symbol, or the symbol when the
-// line has no such text.
+// line has no such text. Nothing compares the government or the security, so
+// the display text takes the symbol's place.
 func localised(localisedRaw, symbolRaw json.RawMessage) commander.Opt[string] {
-	if t := text(loosely[string](localisedRaw)); t.Given {
+	if t := displayText(localisedRaw); t.Given {
 		return t
 	}
 	return text(loosely[string](symbolRaw))
@@ -234,9 +259,10 @@ type rawConflict struct {
 
 // rawSide is one side of a conflict.
 type rawSide struct {
-	Name    field[string] `json:"Name"`
-	Stake   field[string] `json:"Stake"`
-	WonDays field[int]    `json:"WonDays"`
+	Name           field[string]   `json:"Name"`
+	Stake          field[string]   `json:"Stake"`
+	StakeLocalised json.RawMessage `json:"Stake_Localised"` // read through displayText
+	WonDays        field[int]      `json:"WonDays"`
 }
 
 // conflictsPart reads the value of Conflicts.
@@ -269,8 +295,9 @@ func sideOf(side field[rawSide]) (commander.ConflictSide, bool) {
 		return commander.ConflictSide{}, false
 	}
 	return commander.ConflictSide{
-		Name:    side.Value.Name.Value,
-		Stake:   text(side.Value.Stake.opt()),
-		WonDays: side.Value.WonDays.opt(),
+		Name:      side.Value.Name.Value,
+		Stake:     text(side.Value.Stake.opt()),
+		StakeText: displayText(side.Value.StakeLocalised),
+		WonDays:   side.Value.WonDays.opt(),
 	}, true
 }

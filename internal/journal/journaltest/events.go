@@ -588,6 +588,8 @@ func Every() map[string]func(omit ...string) string {
 		"PowerplayMerits": func(omit ...string) string { return PowerplayMerits{Omit: omit}.Line() },
 		"PowerplayRank":   func(omit ...string) string { return PowerplayRank{Omit: omit}.Line() },
 		"Reputation":      func(omit ...string) string { return Reputation{Omit: omit}.Line() },
+
+		"FSSSignalDiscovered": func(omit ...string) string { return everySignal(omit).Line() },
 	}
 }
 

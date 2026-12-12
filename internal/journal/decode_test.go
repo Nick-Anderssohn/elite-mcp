@@ -230,6 +230,12 @@ func TestDecodeTable(t *testing.T) {
 			Stamp: stamp, Empire: commander.Some(4.0), Federation: commander.Some(-35.5),
 			Alliance: commander.Some(-3.75), Independent: commander.Some(0.5),
 		}},
+		// A signal line gives its system, its type and its name; the name is
+		// the game's English text of a symbol when the line has one.
+		{"FSSSignalDiscovered", "", journaltest.FSSSignalDiscovered{At: at, SignalName: "$MULTIPLAYER_SCENARIO42_TITLE;",
+			SignalNameLocalised: "Nav Beacon", SignalType: "NavBeacon"}.Line(), commander.SignalDiscovered{
+			Stamp: stamp, Address: commander.Some(sol), Type: str("NavBeacon"), Name: str("Nav Beacon"),
+		}},
 		// The Missions line ends a login and lists the player's missions.
 		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
 			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
@@ -939,6 +945,10 @@ var requiredKeys = map[string][]string{
 	// A mission line is about the mission of its id. A MissionCompleted
 	// without one still gives its materials, and the Missions line, which
 	// ends a login, requires nothing but its time.
+	// A signal line requires its time alone: the owner's folder holds
+	// thousands, and none may be dropped.
+	"FSSSignalDiscovered": nil,
+
 	"MissionAccepted":   {"MissionID"},
 	"MissionFailed":     {"MissionID"},
 	"MissionAbandoned":  {"MissionID"},
@@ -1555,6 +1565,21 @@ func FuzzDecodeLine(f *testing.F) {
 		journaltest.FetchRemoteModule{StorageSlot: math.MaxInt32, TransferTime: math.MaxInt64}.Line(),
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FetchRemoteModule", "StorageSlot":2, "StoredItem":"b", "TransferTime":"soon" }`,
 		journaltest.ModuleBuyAndStore{MarketID: math.MaxUint64}.Line(),
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.FSSSignalDiscovered{SystemAddress: uint64(math.MaxUint64), SignalType: journaltest.FleetCarrierSignal,
+			SignalName: journaltest.MadeUpFleetCarrier, IsStation: true}.Line(),
+		journaltest.FSSSignalDiscovered{SignalType: "MadeUpType", SignalName: journaltest.MadeUpSquadronCarrier, IsStation: false}.Line(),
+		journaltest.FSSSignalDiscovered{SystemAddress: -1, ThreatLevel: 2.5, TimeRemaining: "54", Omit: []string{"SignalType"}}.Line(),
+		journaltest.FSSSignalDiscovered{SignalName: journaltest.Empty, SignalNameLocalised: journaltest.Empty, SignalType: journaltest.Empty,
+			SpawningState: journaltest.Empty, SpawningFaction: " ", TimeRemaining: 1e300}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSSSignalDiscovered", "SystemAddress":"1", "SignalType":7, "SignalName":[], ` +
+			`"SignalName_Localised":{}, "USSType":null, "ThreatLevel":"high", "TimeRemaining":[ 1 ], "SpawningPower":3 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSSSignalDiscovered", "SignalType":"Combat", "SignalName":"$Warzone_PointRace_Low:#index=1;" }`,
+		`{ "timestamp":"yesterday", "event":"FSSSignalDiscovered", "SignalType":"USS" }`,
+		`{ "event":"FSSSignalDiscovered", "SignalType":"USS", "SignalName":"x" }`,
 	} {
 		f.Add(seed)
 	}

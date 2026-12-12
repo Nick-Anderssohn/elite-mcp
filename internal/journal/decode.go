@@ -112,6 +112,10 @@ var decoders = map[string]decoder{
 	"PowerplayMerits": decodePowerplayMerits,
 	"PowerplayRank":   decodePowerplayRank,
 	"Reputation":      decodeReputation,
+
+	// One signal of a system, in signals.go. It requires its time alone,
+	// and never reads the name of a carrier, which is another player's.
+	"FSSSignalDiscovered": decodeSignal,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

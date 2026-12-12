@@ -564,7 +564,7 @@ var timePropertyWords = map[string]map[string]string{
 		"progress_as_of": "at every login", "engineers[].status_as_of": "at each login",
 		"engineers[].rank_progress_as_of": "last login",
 	},
-	"engineering_plan": {"holdings_as_of": "at every login"},
+	"engineering_plan": {"holdings_as_of": "at every login", "loadout_as_of": "leaves outfitting"},
 	"material_trade":   {"holdings_as_of": "at every login"},
 	"missions":         {"list_as_of": "at a login"},
 	"commander_ranks": {

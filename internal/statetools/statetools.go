@@ -31,11 +31,13 @@ import (
 type Tracker interface {
 	Status(ctx context.Context) (commander.StatusView, error)
 	Loadout(ctx context.Context) (commander.LoadoutView, error)
+	LoadoutOfShip(ctx context.Context, id commander.ShipID) (commander.LoadoutView, error)
 	Route(ctx context.Context) (commander.RouteView, error)
 	Materials(ctx context.Context) (commander.MaterialsView, error)
 	Cargo(ctx context.Context) (commander.CargoView, error)
 	Engineers(ctx context.Context) (commander.EngineersView, error)
 	EngineeringInputs(ctx context.Context) (commander.EngineeringInputsView, error)
+	EngineeringInputsOfShip(ctx context.Context, id commander.ShipID) (commander.EngineeringInputsView, error)
 	Ranks(ctx context.Context) (commander.RanksView, error)
 	Missions(ctx context.Context) (commander.MissionsView, error)
 	Vouchers(ctx context.Context) (commander.VouchersView, error)

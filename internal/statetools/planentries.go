@@ -75,9 +75,9 @@ type planEntryInput struct {
 	Blueprint string `json:"blueprint" jsonschema:"The blueprint to apply, by its English name, matched loosely, such as Increased FSD Range; by words of that name that fit no other blueprint of the module, such as Increased Range; or by the journal's name, such as FSD_LongRange."`
 	// TargetGrade is the grade to reach, finished.
 	TargetGrade int `json:"target_grade" jsonschema:"The grade to reach, finished."`
-	// FittedModule is a module fitted to the current ship, by its slot, its
-	// kind or its full name; it must find one module.
-	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the player flies, by its slot (FrameShiftDrive), its kind (frame shift drive) or its full name (Bi-Weave Shield Generator), matched loosely. A kind's name finds every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name finds that model alone. The word must find one module: one that finds several is refused with their slots, and a slot names one. The plan then starts from the engineering it has. Give this or module_kind, not both."`
+	// FittedModule is a module fitted to the ship the plan is for, by its
+	// slot, its kind or its full name; it must find one module.
+	FittedModule string `json:"fitted_module,omitempty" jsonschema:"A module fitted to the ship the plan is for, by its slot (FrameShiftDrive), its kind (frame shift drive) or its full name (Bi-Weave Shield Generator), matched loosely. A kind's name finds every module of that kind, whatever its model: a plain frame shift drive and one with supercruise overcharge alike. A full name finds that model alone. The word must find one module: one that finds several is refused with their slots, and a slot names one. The plan then starts from the engineering it has. Give this or module_kind, not both."`
 	// ModuleKind is a kind of module, for one that is not fitted.
 	ModuleKind string `json:"module_kind,omitempty" jsonschema:"A kind of module, such as thrusters or shield booster, for one that is not fitted. The word must name one kind: one several kinds share, such as limpet controller, is refused with the kinds it names. The plan then starts from nothing. Give this or fitted_module, not both."`
 	// ExperimentalEffect is the effect to apply, by name; empty for none.

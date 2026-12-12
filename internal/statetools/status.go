@@ -202,11 +202,24 @@ func shipOut(sh commander.ShipIdentity) (shipOutput, []notKnown) {
 	return shipOutAs("ship", sh)
 }
 
-// shipOutAs maps a known ship to the property prop of the answer, and lists
-// the parts of it the journal has not given, each named under prop.
+// shipOutAs maps a known ship, the ship the player flies, to the property
+// prop of the answer, and lists the parts of it the journal has not given,
+// each named under prop.
 func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) {
+	return shipOutOf(prop, sh, commander.TheShipFlown)
+}
+
+// shipOutOf is shipOutAs for a ship of whose case: the one helper that shows
+// a ship. A part the journal has not given is "not written yet" of the ship
+// flown, as just after a swap; of a ship in storage, which no login still
+// arriving writes, it is a part no journal file read gives.
+func shipOutOf(prop string, sh commander.ShipIdentity, whose commander.WhoseShip) (shipOutput, []notKnown) {
+	notWritten := ""
+	if whose == commander.ShipInStorage {
+		notWritten = storedShipNotGiven
+	}
 	gap := func(field string) notKnown {
-		return part{name: prop + "." + field, how: shipLoadoutHow}.missing(commander.NotWrittenYet)
+		return part{name: prop + "." + field, how: shipLoadoutHow, notWritten: notWritten}.missing(commander.NotWrittenYet)
 	}
 	out := shipOutput{Type: sh.TypeName, TypeCode: sh.TypeCode}
 	if out.Type == "" {

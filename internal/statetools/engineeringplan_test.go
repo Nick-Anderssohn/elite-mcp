@@ -717,9 +717,10 @@ func schemaOfEngineeringPlan(t *testing.T) {
 	fake := &fakeTracker{inputs: planInputsView()}
 	cs, _ := connect(t, fake)
 	props := viewOf(t, listedTool(t, cs, engineeringPlan).InputSchema).Properties
-	if len(props) != 1 {
-		t.Errorf("the schema has %d properties, want entries", len(props))
+	if len(props) != 2 {
+		t.Errorf("the schema has %d properties, want entries and ship_id", len(props))
 	}
+	checkShipIDSchema(t, cs, fake, engineeringPlan, map[string]any{"entries": []any{ep1Entry()}}, props)
 	entries := props["entries"]
 	if entries.MaxItems == nil || *entries.MaxItems != engineering.MaxPlanEntries || entries.Items == nil {
 		t.Fatalf("entries maxItems, items = %v, %+v; want %d entries", entries.MaxItems, entries.Items, engineering.MaxPlanEntries)
@@ -978,6 +979,21 @@ func largestEngineeringPlan(t *testing.T) {
 		t.Fatalf("rank_rise_note = %v, want the note of every grade", got["rank_rise_note"])
 	}
 	fitsBudget(t, text)
+
+	// The same plan for a ship in storage, named by its id, every text of
+	// the ship long: ship, loadout_as_of and ship_in_storage are added.
+	long := longText(60)
+	v.Whose = commander.ShipInStorage
+	v.Ship = commander.ShipIdentity{
+		Known: commander.KnownYes, TypeCode: long, TypeName: long,
+		ID: commander.Some(commander.ShipID(1<<63 + 12345)), Name: commander.Some(long), Ident: commander.Some(long),
+	}
+	args := map[string]any{"ship_id": uint64(1<<63 + 12345), "entries": largestPlanEntries(t, v)}
+	text, got = answerTo(t, &fakeTracker{shipInputs: v}, engineeringPlan, args)
+	if got["ship"] == nil || got["loadout_as_of"] == nil || got["ship_in_storage"] != true || len(rowsOf(t, got, "entries")) != engineering.MaxPlanEntries {
+		t.Fatalf("the plan for a ship in storage is not the largest")
+	}
+	fitsBudget(t, text)
 }
 
 // engineeringPlanFields are the property paths engineering_plan may answer
@@ -997,6 +1013,7 @@ var engineeringPlanFields = append([]string{
 	"materials", "materials[]", "materials[].name", "materials[].symbol", "materials[].category", "materials[].grade", "materials[].need",
 	"materials[].held", "materials[].shortfall", "materials[].cap", "materials[].need_above_cap", "materials[].used_by", "materials[].used_by[]",
 	"rolls_total", "merc_coin_total", "kinds_short", "holdings_as_of", "changes_since_list", "early_move_note", "rank_rise_note",
+	"ship", "ship.type", "ship.type_code", "ship.name", "ship.ident", "ship.id", "loadout_as_of", "ship_in_storage",
 }, envelopeFields...)
 
 // onlyListedEngineeringPlan fills the inputs with a marker in every text the
@@ -1046,5 +1063,17 @@ func onlyListedEngineeringPlan(t *testing.T) {
 	}
 	if _, ok := got["rank_rise_note"]; !ok {
 		t.Error("the answer has no rank_rise_note: the test no longer reaches it")
+	}
+
+	// With ship_id, the ship is shown, each text only where its field goes.
+	v.Whose = commander.ShipInStorage
+	args := map[string]any{"ship_id": 9301, "entries": []any{entry}}
+	text, got = answerTo(t, &fakeTracker{shipInputs: v}, engineeringPlan, args)
+	onlyListed(t, text, got, engineeringPlanFields, map[string]string{
+		"M-slotname": "entries[].slot", "M-modname": "entries[].module",
+		"M-shiptypecode": "ship.type_code", "M-shiptypename": "ship.type", "M-shipname": "ship.name", "M-shipident": "ship.ident",
+	})
+	if got["loadout_as_of"] == nil || got["ship_in_storage"] != true {
+		t.Error("the answer has no loadout_as_of or ship_in_storage: the test no longer reaches them")
 	}
 }

@@ -38,9 +38,10 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		if !reflect.DeepEqual(engineering.Enum, []any{"any", "engineered", "not_engineered"}) || engineering.Default != "any" {
 			t.Errorf("engineering enum, default = %v, %v; want any, engineered, not_engineered with any", engineering.Enum, engineering.Default)
 		}
-		if len(props) != 2 {
-			t.Errorf("the schema has %d properties, want modules and engineering", len(props))
+		if len(props) != 3 {
+			t.Errorf("the schema has %d properties, want modules, engineering and ship_id", len(props))
 		}
+		checkShipIDSchema(t, cs, fake, shipLoadout, map[string]any{}, props)
 
 		// More names than the limit, and a filter not in the list, are
 		// refused before the tracker is asked.
@@ -282,6 +283,15 @@ func largestShipLoadout(t *testing.T) {
 		t.Fatalf("the answer has no rebuy_cost_note with a rebuy cost of 0")
 	}
 	fitsBudget(t, text)
+
+	// The same ship in storage, asked by its id: ship_in_storage and the
+	// draw's entry of not_known in place of the draw and the modules'
+	// figures.
+	text, got = answerTo(t, &fakeTracker{shipLoadout: asStored(v)}, shipLoadout, map[string]any{"ship_id": 1})
+	if got["ship_in_storage"] != true {
+		t.Fatalf("the answer of a ship in storage has no ship_in_storage")
+	}
+	fitsBudget(t, text)
 }
 
 // requireLargestAmmunition fails the test unless every row of a largest
@@ -321,6 +331,12 @@ func largestShipLoadoutDetailed(t *testing.T) {
 	v.Loadout.Figures.Rebuy = commander.Some(int64(0))
 	text, _ = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": names})
 	fitsBudget(t, text)
+
+	text, got = answerTo(t, &fakeTracker{shipLoadout: asStored(v)}, shipLoadout, map[string]any{"ship_id": 1, "modules": names})
+	if got["ship_in_storage"] != true || len(rowsOf(t, got, "modules")) != commander.MaxDetailedModules {
+		t.Fatalf("the answer of a ship in storage is not the largest")
+	}
+	fitsBudget(t, text)
 }
 
 // largestPlottedRoute is a full page of the longest route, every name long.
@@ -354,7 +370,7 @@ var envelopeFields = []string{
 
 // shipLoadoutFields are the property paths ship_loadout may answer with.
 var shipLoadoutFields = append([]string{
-	"ship", "ship.type", "ship.type_code", "ship.name", "ship.ident", "ship.id",
+	"ship", "ship.type", "ship.type_code", "ship.name", "ship.ident", "ship.id", "ship_in_storage",
 	"loadout_as_of", "modules_changed_at", "max_jump_range_ly", "unladen_mass_t", "cargo_capacity_t", "fuel_capacity_t", "fuel_reserve_t",
 	"rebuy_cost_cr", "rebuy_cost_note", "ammunition_note",
 	"power", "power.capacity_mw", "power.capacity_source", "power.draw_mw", "power.draw_retracted_mw", "power.draw_as_of", "power.draw_is_stale",
@@ -417,6 +433,18 @@ func onlyListedShipLoadout(t *testing.T) {
 		if strings.Contains(text, hidden) {
 			t.Errorf("the answer holds %s, which no field shows", hidden)
 		}
+	}
+
+	// The same view of a ship in storage, asked by its id: the same fields,
+	// and ship_in_storage.
+	stored := v
+	stored.Whose = commander.ShipInStorage
+	text, got = answerTo(t, &fakeTracker{shipLoadout: stored}, shipLoadout, map[string]any{"ship_id": 9301, "modules": []string{"M-slotname"}})
+	onlyListed(t, text, got, shipLoadoutFields, map[string]string{
+		"M-shiptypecode": "ship.type_code", "M-shiptypename": "ship.type", "M-shipname": "ship.name", "M-shipident": "ship.ident",
+	})
+	if got["ship_in_storage"] != true {
+		t.Errorf("ship_in_storage = %v; the test no longer reaches it", got["ship_in_storage"])
 	}
 }
 

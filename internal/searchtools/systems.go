@@ -236,10 +236,7 @@ func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts
 		// refuse, such as a role with what it cannot be given with, reads
 		// no journal file: the pledged Power of a commander no line shows
 		// as pledged takes every journal file inside the look-back.
-		if err := refusedUnread(systemQuery(in.withStandIns()), systemQueryFields); err != nil {
-			return findSystemsOutput{}, err
-		}
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, systemQuery(in.withStandIns()), systemQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findSystemsOutput{}, err
 		}

@@ -138,7 +138,8 @@ func (st starts) resolve(ctx context.Context, named string, arg startArg) (strin
 const standIn = "stand-in"
 
 // orStandIn returns named, or the stand-in when named has no text in it once
-// trimmed, which is when resolve and resolveRolePower ask the journal.
+// trimmed, which is when resolve and resolveRolePower ask the journal. A tool
+// builds with it the query it gives checkedStart.
 func orStandIn(named string) string {
 	if strings.TrimSpace(named) == "" {
 		return standIn
@@ -146,18 +147,23 @@ func orStandIn(named string) string {
 	return named
 }
 
-// refusedUnread returns the error the model reads when the domain refuses a
-// query on the call's own arguments, and nil when it does not. A tool calls
-// it before it resolves what the call left to the journal, with a query
-// whose names the journal would give are stand-ins, so that a call the
-// domain refuses reads no journal file. The rule and its words stay the
-// domain's: this runs Normalize, which the search runs again on the query it
-// is given, and words its error as toolError does.
-func refusedUnread[Q interface{ Normalize() (Q, error) }](q Q, props map[string]string) error {
-	if _, err := q.Normalize(); err != nil {
-		return toolError(err, props)
+// checkedStart returns the system a search starts from, as resolve does,
+// after checking the call's own arguments by the domain's rules. unread is
+// the call's query with a stand-in for each name the journal files would
+// give, and props names its fields as the arguments. A call the domain
+// refuses is answered with the refusal, in the domain's words as toolError
+// gives them, and reads no journal file. The rule stays the domain's: this
+// runs Normalize, which the search runs again on the query it is given.
+//
+// Every search with a query starts through here, so none can read a journal
+// file before its arguments are checked. For find_stations and find_stars
+// the schema already holds every rule Normalize has, so no call the schema
+// lets through is refused here today.
+func checkedStart[Q interface{ Normalize() (Q, error) }](ctx context.Context, st starts, unread Q, props map[string]string, named string, arg startArg) (string, start, error) {
+	if _, err := unread.Normalize(); err != nil {
+		return "", start{}, toolError(err, props)
 	}
-	return nil
+	return st.resolve(ctx, named, arg)
 }
 
 // noPlayerSystemWhy is why a server that was given no way to read the

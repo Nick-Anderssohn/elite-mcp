@@ -167,10 +167,7 @@ func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, 
 		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		if err := refusedUnread(marketQuery(unread), marketQueryFields); err != nil {
-			return findCommodityMarketsOutput{}, err
-		}
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, marketQuery(unread), marketQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findCommodityMarketsOutput{}, err
 		}

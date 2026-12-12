@@ -224,7 +224,9 @@ func findBodiesDef() toolkit.Def {
 
 func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		unread := in
+		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
+		ref, from, err := checkedStart(ctx, st, bodyQuery(unread), bodyQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findBodiesOutput{}, err
 		}

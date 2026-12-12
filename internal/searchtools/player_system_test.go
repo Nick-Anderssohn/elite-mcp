@@ -188,6 +188,52 @@ func TestToSystemIsStillRequired(t *testing.T) {
 	}
 }
 
+// TestRefusedArgumentsReadNoJournal checks that a call the domain refuses on
+// its own arguments is refused in the domain's words before the player's
+// system is asked for, with and without a starting system, for each search
+// that has a rule its schema cannot hold: a name of only spaces.
+// find_commodity_markets and find_systems have their own tests of it, and
+// the schemas of find_stations and find_stars hold every rule the domain
+// has, so no call can be refused there after the schema.
+func TestRefusedArgumentsReadNoJournal(t *testing.T) {
+	empty := func(arg string) string {
+		return "The argument " + arg + ` has the value "  ", which is empty, and a value is required. Give it a value and call again.`
+	}
+	for _, c := range []struct {
+		name, tool string
+		args       map[string]any
+		want       string
+	}{
+		{"a_ship_of_only_spaces", findShipsAndModules, map[string]any{"ships": []string{"  "}}, empty("ships")},
+		{"a_module_of_only_spaces", findShipsAndModules, map[string]any{"modules": []map[string]any{{"name": "  "}}}, empty("modules.name")},
+		{"a_subtype_of_only_spaces", findBodies, map[string]any{"subtypes": []string{"  "}}, empty("subtypes")},
+		{"a_destination_of_only_spaces", systemDistance, map[string]any{"to_system": "  "}, empty("to_system")},
+	} {
+		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
+			t.Run(c.name+"/"+label, func(t *testing.T) {
+				args := maps.Clone(c.args)
+				if named != "" {
+					args[startProp(c.tool)] = named
+				}
+				f, player := answering(playerHome), atHome()
+				cs, logs := connectWithPlayer(t, f, fixedNow, player.system)
+				if got := errorResultText(t, callTool(t, cs, c.tool, args)); got != c.want {
+					t.Errorf("refusal = %q\nwant      %q", got, c.want)
+				}
+				if n := player.callCount(); n != 0 {
+					t.Errorf("the player's system was asked for %d times, want never", n)
+				}
+				if got := f.startsOf(); len(got) != 0 {
+					t.Errorf("the searcher was asked %v, want nothing", got)
+				}
+				if strings.Contains(logs.String(), "stand-in") {
+					t.Errorf("the stand-in reached the log: %s", logs.String())
+				}
+			})
+		}
+	}
+}
+
 // TestSearchFromThePlayersSystem checks that each tool, called with no
 // starting system, searches from the system the function gives, and that
 // its answer says so, with when the player was seen there and how long ago.

@@ -130,7 +130,9 @@ func findStationsDef() toolkit.Def {
 
 func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStationsDef(), func(ctx context.Context, in findStationsInput) (findStationsOutput, error) {
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		unread := in
+		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
+		ref, from, err := checkedStart(ctx, st, stationQuery(unread), stationQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findStationsOutput{}, err
 		}

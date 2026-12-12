@@ -77,7 +77,12 @@ licensed under the Apache License, Version 2.0, at commit
 of the game's journal lines that hold a display text beside a value the game
 can write as a symbol (StationName_Localised, Name_Localised of a listed
 mission, Stake_Localised and ValueStr_Localised), which internal/journal
-reads. No file, text or example value of the schemas was taken.
+reads; the names, places and JSON types of the keys of the crime lines of
+update 4.5.0.0 (the Jurisdictions list of CommitCrime and the keys of its
+entries, and the lines CrimeConfirm, CrimeBountyPayoff and Surrender), which
+internal/journal reads; and the names of the keys of the six crime and
+payment lines, which the journal check of internal/livecheck lists. No file,
+text or example value of the schemas was taken.
 
 Elite Dangerous and its game data, including the names, codes and figures of
 its ships, modules, stars, materials and engineers, belong to Frontier

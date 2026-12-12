@@ -313,6 +313,61 @@ func TestLoginListAndMissions(t *testing.T) {
 		}
 	})
 
+	titled := func(id MissionID, secondsLeft int64, title string) ListedMission {
+		e := listEntry(id, secondsLeft)
+		e.Title = Some(title)
+		return e
+	}
+
+	t.Run("a_stub_takes_the_title_of_its_entry", func(t *testing.T) {
+		s := withMissions(activeList(10, titled(7, 3600, "Made Up Title"), listEntry(8, 3600)))
+		m := missionsAt(t, s, 11)
+		want := Mission{ID: 7, Name: Some("Mission_Made_Up"), Title: Some("Made Up Title"), Status: MissionIsActive,
+			Details: NotInJournals, Expires: Some(at(70))}
+		if r := missionOf(t, m, 7); !reflect.DeepEqual(r, want) {
+			t.Errorf("stub of an entry with a title = %+v\nwant %+v", r, want)
+		}
+		if r := missionOf(t, m, 8); r.Title.Given {
+			t.Errorf("stub of an entry with no title = %+v, want no title", r)
+		}
+	})
+
+	t.Run("a_later_list_keeps_the_title", func(t *testing.T) {
+		s := withMissions(activeList(10, titled(7, 3600, "Made Up Title")), activeList(20, listEntry(7, 3000)))
+		if r := missionOf(t, missionsAt(t, s, 21), 7); r.Title != Some("Made Up Title") {
+			t.Errorf("stub after a list that leaves its title out = %+v, want the title kept", r)
+		}
+		s.Apply(activeList(30, titled(7, 2400, "Another Made Up Title")))
+		if r := missionOf(t, missionsAt(t, s, 31), 7); r.Title != Some("Another Made Up Title") {
+			t.Errorf("stub after a list with another title = %+v, want the newer title", r)
+		}
+	})
+
+	t.Run("a_title_the_acceptance_lacks_comes_from_the_list", func(t *testing.T) {
+		for name, title := range map[string]Opt[string]{"none": {}, "empty": Some("")} {
+			untitled := acceptance(1, 1, 6000)
+			untitled.Title = title
+			s := withMissions(untitled, activeList(10, titled(1, 999, "Made Up Title")))
+			if r := missionOf(t, missionsAt(t, s, 11), 1); r.Title != Some("Made Up Title") || r.Details != KnownYes {
+				t.Errorf("an acceptance with title %s, then listed with one = %+v, want the list's title and the details", name, r)
+			}
+		}
+		// A list title taken before the acceptance is applied is kept.
+		untitled := acceptance(12, 2, 6000)
+		untitled.Title = Opt[string]{}
+		s := withMissions(activeList(10, titled(2, 999, "Made Up Title")), untitled)
+		if r := missionOf(t, missionsAt(t, s, 13), 2); r.Title != Some("Made Up Title") || r.Details != KnownYes {
+			t.Errorf("a stub with a title, then its acceptance with none = %+v, want the list's title", r)
+		}
+	})
+
+	t.Run("an_acceptance_keeps_its_own_title", func(t *testing.T) {
+		s := withMissions(acceptance(1, 1, 6000), activeList(10, titled(1, 999, "Made Up Title")))
+		if r := missionOf(t, missionsAt(t, s, 11), 1); r.Title != Some("Deliver 20 units of Gold") {
+			t.Errorf("an acceptance with a title, then listed with another = %+v, want the acceptance's title", r)
+		}
+	})
+
 	t.Run("expires_of_zero_is_no_expiry", func(t *testing.T) {
 		s := withMissions(activeList(10, listEntry(7, 0), ListedMission{ID: 8, Name: Some("Mission_Made_Up")}, listEntry(9, -5)))
 		m := missionsAt(t, s, 99999)

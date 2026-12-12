@@ -76,6 +76,7 @@ type Located struct {
 	BodyType    Opt[string]
 	Docked      Opt[bool]
 	StationName Opt[string]
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
 	OnFoot      Opt[bool]
@@ -118,6 +119,7 @@ type Docked struct {
 	System      Opt[string]        // StarSystem
 	Address     Opt[SystemAddress] // SystemAddress
 	StationName string
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
 	Taxi        Opt[bool]
@@ -128,6 +130,7 @@ type Docked struct {
 type Undocked struct {
 	Stamp
 	StationName Opt[string]
+	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	MarketID    Opt[MarketID]
 }
 
@@ -412,9 +415,10 @@ type Conflict struct {
 
 // ConflictSide is one side of a conflict.
 type ConflictSide struct {
-	Name    string      // Name; a side without one makes the part unreadable
-	Stake   Opt[string] // Stake: the asset at stake
-	WonDays Opt[int]    // WonDays
+	Name      string      // Name; a side without one makes the part unreadable
+	Stake     Opt[string] // Stake: the asset at stake
+	StakeText Opt[string] // Stake_Localised: the stake's display text, beside it
+	WonDays   Opt[int]    // WonDays
 }
 
 // LoginListsArrived is a Missions line, written at login: the last line of a

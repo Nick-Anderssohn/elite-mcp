@@ -73,6 +73,7 @@ type Modifier struct {
 	OriginalValue Opt[float64] // OriginalValue: the module's value before engineering
 	LessIsGood    Opt[bool]    // LessIsGood: a lower value is better
 	ValueStr      Opt[string]  // ValueStr: the value as text, where the game gives it so
+	ValueStrText  Opt[string]  // ValueStr_Localised: the display text of ValueStr, beside it
 }
 
 // ModuleEngineered is an EngineerCraft line: an engineering roll on a

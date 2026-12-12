@@ -617,6 +617,16 @@ func markedAnswer() map[string]any {
 			"faction_1": map[string]any{"name": m("conflicts.faction_1.name"), "stake": m("conflicts.faction_1.stake"), "days_won": 2},
 			"faction_2": map[string]any{"name": m("conflicts.faction_2.name"), "days_won": 1},
 		}},
+		// current_system_signals': one row, a signal source, so that SG2
+		// passes too, with a name, which no carrier's row has; total, which
+		// engineers' rows share, is not above signals_total.
+		"listed_since": m("listed_since"), "signals_as_of": m("signals_as_of"), "signals_total": 1,
+		"signals": []any{map[string]any{
+			"type": "USS", "name": m("signals.name"), "count": 1,
+			"first_listed": m("signals.first_listed"), "last_listed": m("signals.last_listed"),
+			"uss_type": m("signals.uss_type"), "threat_level": 2, "expires_at": m("signals.expires_at"), "expired": false,
+			"spawning_faction": m("signals.spawning_faction"), "spawning_state": m("signals.spawning_state"),
+		}},
 	}
 }
 

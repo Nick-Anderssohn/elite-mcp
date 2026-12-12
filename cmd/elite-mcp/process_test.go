@@ -145,7 +145,7 @@ func TestProcess(t *testing.T) {
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")
 		})
-		// The scenarios of these three tools are asked against several
+		// The scenarios of these four tools are asked against several
 		// folders: each is asked of a child process of its own, on its own
 		// folder moved in time, in a subtest named for its id.
 		t.Run("commander_ranks_answers", func(t *testing.T) {
@@ -156,6 +156,9 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("current_system_politics_answers", func(t *testing.T) {
 			askEachOnItsFolder(t, p, "current_system_politics", "PO1", "PO2", "PO3")
+		})
+		t.Run("current_system_signals_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "current_system_signals", "SG1", "SG2", "SG3")
 		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")

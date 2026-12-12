@@ -73,6 +73,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addEngineers,
 		addEngineeringPlan,
 		addMaterialTrade,
+		addSynthesis,
 		addCommanderRanks,
 		addMissions,
 		addUnclaimedVouchers,

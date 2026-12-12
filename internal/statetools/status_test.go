@@ -281,6 +281,7 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("engineers", onlyListedEngineers)
 	t.Run("engineering_plan", onlyListedEngineeringPlan)
 	t.Run("material_trade", onlyListedMaterialTrade)
+	t.Run("synthesis", onlyListedSynthesis)
 	t.Run("commander_ranks", onlyListedCommanderRanks)
 	t.Run("missions", onlyListedMissions)
 	t.Run("unclaimed_vouchers", onlyListedUnclaimedVouchers)
@@ -497,6 +498,7 @@ func TestDescriptionRules(t *testing.T) {
 			"as_of is the time of the newest journal line",
 		)
 	})
+	t.Run("synthesis", synthesisDescriptionRules)
 	t.Run("commander_ranks", commanderRanksDescriptionRules)
 	t.Run("missions", missionsDescriptionRules)
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
@@ -644,6 +646,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("engineers_named", largestEngineersNamed)
 	t.Run("engineering_plan", largestEngineeringPlan)
 	t.Run("material_trade", largestMaterialTrade)
+	t.Run("synthesis", largestSynthesis)
 	t.Run("commander_ranks", largestCommanderRanks)
 	t.Run("missions", largestMissions)
 	t.Run("unclaimed_vouchers", largestUnclaimedVouchers)

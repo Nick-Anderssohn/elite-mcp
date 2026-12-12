@@ -47,8 +47,12 @@ read from EDEngineer/Resources/Data/blueprints.json at commit
 2cadd66d19509221ea2e5c2c132b8f04dc8167c8, and is held in
 internal/gamedata/data/engineer_offers.tsv. The English names and the recipes
 of the experimental effects were read from the same file at the same commit,
-and are held in internal/gamedata/data/experimental_effects.tsv. EDEngineer's
-licence follows, as its LICENSE file gives it:
+and are held in internal/gamedata/data/experimental_effects.tsv. The
+synthesis recipes, the names of their kinds and the text of what each gives
+were read from the same file at the same commit, each material turned into
+its symbol through EDEngineer/Resources/Data/entryData.json at that commit,
+and are held in internal/gamedata/data/synthesis.tsv. EDEngineer's licence
+follows, as its LICENSE file gives it:
 
   MIT License
 

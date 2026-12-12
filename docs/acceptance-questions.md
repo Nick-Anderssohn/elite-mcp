@@ -156,6 +156,14 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
 
+## `synthesis`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SY1 | What can I synthesise right now, and how many times each? | `can_make_only`; each recipe counted alone, by its scarcest ingredient; a synthesis line applied to what is held; a recipe in doubt counted with its reason |
+| SY2 | How many FSD injections can I make? | A kind by its own name; EDEngineer's effect of each grade; the one ingredient missing |
+| SY3 | Can I synthesise ammunition for a Guardian gauss cannon? | A kind found by two words of its name; a recipe with no effect; the warning on a recipe in doubt |
+
 ## `missions`
 
 | Id | Question | What it exercises |

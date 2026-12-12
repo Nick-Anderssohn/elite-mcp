@@ -492,7 +492,7 @@ const envelopeStart = "In every answer, as_of is the time of the newest journal 
 // stateTools are the state tools, every one Register adds.
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
-	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
+	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
 	"powerplay_status", "current_system_politics", "current_system_signals",
 }
 
@@ -596,6 +596,7 @@ var timePropertyWords = map[string]map[string]string{
 	},
 	"engineering_plan": {"holdings_as_of": "at every login", "loadout_as_of": "leaves outfitting"},
 	"material_trade":   {"holdings_as_of": "at every login"},
+	"synthesis":        {"holdings_as_of": "at every login"},
 	"missions":         {"list_as_of": "at a login"},
 	"commander_ranks": {
 		"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion", "reputation_as_of": "at each login",

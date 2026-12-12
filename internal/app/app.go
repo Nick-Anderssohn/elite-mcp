@@ -27,15 +27,14 @@ import (
 // instructions is the server-level text a client shows the model. Key words
 // come first. It names each kind of search the tools make, the systems by a
 // minor faction present, absent or in control among them, every minor
-// faction of one system, the distance, and
-// the kind of question each state tool answers, the engineering plan, the
-// material trade, the missions, the pilot ranks and the reputation with the
+// faction of one system, the distance, and the kind of question each state
+// tool answers, the engineering plan, the material trade, what the player
+// can synthesise, the missions, the pilot ranks and the reputation with the
 // superpowers, the unclaimed vouchers, the fines and bounties on the player,
-// the ships and modules in storage, the
-// Powerplay pledge, and the politics and the signals of the system the
-// player is in among them. It says to tell the user
-// what a state answer says the player can do to refresh a value the
-// question needs. It says where a search starts: from the system the user
+// the ships and modules in storage, the Powerplay pledge, and the politics
+// and the signals of the system the player is in among them. It says to
+// tell the user what a state answer says the player can do to refresh a
+// value the question needs. It says where a search starts: from the system the user
 // names, or else from the system the player is in; and where a search by
 // Powerplay role takes its Power from when none is named.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
@@ -61,7 +60,7 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"engineering_plan, what an engineering plan for the ship takes: the rolls and materials of each blueprint grade and experimental effect, " +
 	"and for the whole plan each material's need, what the player holds and the shortfall; " +
 	"material_trade, the cheapest material trader trade for more of one material from what the player holds, at the trader's rates, " +
-	"leaving alone what an engineering plan needs; " +
+	"leaving alone what an engineering plan needs;" + synthesisWords + " " +
 	"missions, the player's missions, where each sends them and which expires first; " +
 	"commander_ranks, the player's pilot ranks and the progress toward each next rank, and their reputation with the superpowers; " +
 	"unclaimed_vouchers, an estimate of the unclaimed bounties and combat bonds, by faction; " +
@@ -79,6 +78,10 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"read from those journal files, and the answer says so. " +
 	rolePowerSentence +
 	"The server only reads data, and changes nothing in the game or on any website."
+
+// synthesisWords are the words of the instructions that name synthesis,
+// with the space before the tool's name, up to the semicolon that ends them.
+const synthesisWords = " synthesis, what the player can synthesise from the materials held, and how many times;"
 
 // rolePowerSentence is the sentence of the instructions on a search by
 // Powerplay role that names no Power: it takes the pledged Power from the

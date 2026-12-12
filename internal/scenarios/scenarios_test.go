@@ -650,6 +650,54 @@ func TestChecks(t *testing.T) {
 	}
 	tr1 := trade(gradeUp, otherGroup)
 
+	// The answers of synthesis from the stored journal folder synthesis, as
+	// SY1 to SY3 ask them: recipes with their ingredients and times.
+	ingredient := func(name string, needed, held float64) map[string]any {
+		in := map[string]any{"name": name, "needed": needed, "held": held}
+		if held < needed {
+			in["missing"] = needed - held
+		}
+		return in
+	}
+	recipe := func(kind, grade, effect string, times float64, ingredients ...map[string]any) map[string]any {
+		r := map[string]any{"kind": kind, "grade": grade, "times_possible": times, "ingredients": result(ingredients...)["stations"]}
+		if effect != "" {
+			r["effect"] = effect
+		}
+		return r
+	}
+	const unsure = "The sources disagree on the recipe."
+	recipes := func(rows ...map[string]any) map[string]any {
+		return map[string]any{
+			"holdings_as_of": "2026-12-07T18:00:05Z", "changes_since_list": 1.0, "recipes": result(rows...)["stations"],
+			"times_possible_note": "A note.", "recipes_note": "A note.", "not_known": []any{}, "warnings": []any{},
+		}
+	}
+	carbon, vanadium, germanium := ingredient("Carbon", 1, 20), ingredient("Vanadium", 1, 12), ingredient("Germanium", 1, 12)
+	fsdBasic := recipe("FSD Injection", "basic", "+25% Jump Range", 12, carbon, vanadium, germanium)
+	fsdStandard := recipe("FSD Injection", "standard", "+50% Jump Range", 4, carbon, vanadium, germanium,
+		ingredient("Cadmium", 1, 4), ingredient("Niobium", 1, 4))
+	polonium := ingredient("Polonium", 1, 0)
+	fsdPremium := recipe("FSD Injection", "premium", "+100% Jump Range", 0, carbon, germanium,
+		ingredient("Arsenic", 1, 9), ingredient("Niobium", 1, 4), ingredient("Yttrium", 1, 2), polonium)
+	gaussBasic := row(recipe("Guardian Gauss Cannon Munitions", "basic", "", 2,
+		ingredient("Manganese", 3, 7), ingredient("Focus Crystals", 2, 5),
+		ingredient("Guardian Power Conduit", 3, 6), ingredient("Guardian Sentinel Wreckage Components", 4, 9)),
+		map[string]any{"unsure": unsure})
+	gaussStandard := recipe("Guardian Gauss Cannon Munitions", "standard", "+15% Damage Boost", 0,
+		ingredient("Manganese", 5, 7), ingredient("Heat Resistant Ceramics", 3, 0))
+	gaussPremium := recipe("Guardian Gauss Cannon Munitions", "premium", "+30% Damage Boost", 0,
+		ingredient("Manganese", 8, 7), ingredient("Guardian Technology Component", 6, 0))
+	iron2, nickel1 := ingredient("Iron", 2, 47), ingredient("Nickel", 1, 30)
+	velocity := recipe("High Velocity Munitions", "basic", "", 12, iron2, ingredient("Vanadium", 1, 12))
+	lifeSupport := recipe("Life Support", "basic", "100% Refill", 23, iron2, nickel1)
+	limpets := recipe("Limpets", "basic", "4 Limpets, Cargo Hold Required", 3, ingredient("Iron", 10, 47), ingredient("Nickel", 10, 30))
+	srvRepair := recipe("SRV Repair", "basic", "", 23, iron2, nickel1)
+	sy1 := recipes(fsdBasic, fsdStandard, gaussBasic, velocity, lifeSupport, limpets, srvRepair)
+	sy2 := row(recipes(fsdBasic, fsdStandard, fsdPremium), map[string]any{"times_possible_note": "A note."})
+	gaussWarning := "The server's synthesis table marks the basic recipe of Guardian Gauss Cannon Munitions as in doubt."
+	sy3 := row(recipes(gaussBasic, gaussStandard, gaussPremium), map[string]any{"warnings": []any{gaussWarning}})
+
 	// The answer from the stored journal folder ranks, as RK1 asks it: eight
 	// rows, combat 3 at 41 percent and trade 6, promoted, at 0.
 	rank := func(ladder string, rank float64, name, next string, percent float64) map[string]any {
@@ -1267,6 +1315,45 @@ func TestChecks(t *testing.T) {
 		{"TR1", "no_options", row(tr1, map[string]any{"options": nil, "no_trade_reason": "nothing_to_pay_with"}), false},
 		{"TR1", "empty_options", trade(), false},
 		{"TR1", "with_a_kept_for_plan_note", row(tr1, map[string]any{"kept_for_plan_note": "A note."}), false},
+
+		{"SY1", "right", sy1, true},
+		{"SY1", "a_recipe_that_cannot_be_made", recipes(fsdBasic, fsdStandard, fsdPremium, gaussBasic, velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "synthesis_not_applied", recipes(row(fsdBasic, map[string]any{"times_possible": 13.0}), fsdStandard, gaussBasic, velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "times_added_up", recipes(fsdBasic, row(fsdStandard, map[string]any{"times_possible": 3.0}), gaussBasic, velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "limpets_left_out", recipes(fsdBasic, fsdStandard, gaussBasic, velocity, lifeSupport, srvRepair), false},
+		{"SY1", "other_order", recipes(fsdStandard, fsdBasic, gaussBasic, velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "doubt_not_given", recipes(fsdBasic, fsdStandard, row(gaussBasic, map[string]any{"unsure": nil}), velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "doubt_on_another", recipes(row(fsdBasic, map[string]any{"unsure": unsure}), fsdStandard, gaussBasic, velocity, lifeSupport, limpets, srvRepair), false},
+		{"SY1", "nothing_since_the_list", row(sy1, map[string]any{"changes_since_list": 0.0}), false},
+		{"SY1", "no_times_note", row(sy1, map[string]any{"times_possible_note": nil}), false},
+		{"SY1", "no_recipes_note", row(sy1, map[string]any{"recipes_note": nil}), false},
+		{"SY1", "recipes_left_out", row(sy1, map[string]any{"recipes_left_out": 1.0}), false},
+		{"SY1", "no_recipes", recipes(), false},
+
+		{"SY2", "right", sy2, true},
+		{"SY2", "premium_made_once", recipes(fsdBasic, fsdStandard, row(fsdPremium, map[string]any{"times_possible": 1.0})), false},
+		{"SY2", "other_effect", recipes(fsdBasic, row(fsdStandard, map[string]any{"effect": "+25% Jump Range"}), fsdPremium), false},
+		{"SY2", "no_effect", recipes(row(fsdBasic, map[string]any{"effect": nil}), fsdStandard, fsdPremium), false},
+		{"SY2", "premium_left_out", recipes(fsdBasic, fsdStandard), false},
+		{"SY2", "polonium_not_missing", recipes(fsdBasic, fsdStandard,
+			recipe("FSD Injection", "premium", "+100% Jump Range", 0, carbon, germanium, row(polonium, map[string]any{"missing": nil}))), false},
+		{"SY2", "polonium_held", recipes(fsdBasic, fsdStandard,
+			recipe("FSD Injection", "premium", "+100% Jump Range", 0, carbon, germanium, ingredient("Polonium", 1, 1))), false},
+		{"SY2", "carbon_missing", recipes(fsdBasic, fsdStandard,
+			recipe("FSD Injection", "premium", "+100% Jump Range", 0, row(carbon, map[string]any{"missing": 1.0}), polonium)), false},
+		{"SY2", "another_kind", recipes(fsdBasic, fsdStandard, fsdPremium, velocity), false},
+		{"SY2", "no_recipes_note", row(sy2, map[string]any{"recipes_note": nil}), false},
+
+		{"SY3", "right", sy3, true},
+		{"SY3", "basic_with_an_effect", row(sy3, map[string]any{"recipes": result(row(gaussBasic, map[string]any{"effect": "Damage Boost"}), gaussStandard, gaussPremium)["stations"]}), false},
+		{"SY3", "basic_not_in_doubt", row(sy3, map[string]any{"recipes": result(row(gaussBasic, map[string]any{"unsure": nil}), gaussStandard, gaussPremium)["stations"]}), false},
+		{"SY3", "standard_in_doubt", row(sy3, map[string]any{"recipes": result(gaussBasic, row(gaussStandard, map[string]any{"unsure": unsure}), gaussPremium)["stations"]}), false},
+		{"SY3", "basic_made_once", row(sy3, map[string]any{"recipes": result(row(gaussBasic, map[string]any{"times_possible": 1.0}), gaussStandard, gaussPremium)["stations"]}), false},
+		{"SY3", "the_plasma_charger_too", row(sy3, map[string]any{"recipes": result(gaussBasic, gaussStandard, gaussPremium,
+			recipe("Guardian Plasma Charger Munitions", "basic", "", 0, ingredient("Chromium", 3, 0)))["stations"]}), false},
+		{"SY3", "no_warning", row(sy3, map[string]any{"warnings": []any{}}), false},
+		{"SY3", "a_warning_on_another_kind", row(sy3, map[string]any{"warnings": []any{"The FSD Injection recipe is in doubt."}}), false},
+		{"SY3", "no_recipes", row(sy3, map[string]any{"recipes": []any{}}), false},
 
 		{"EP1", "right", ep1, true},
 		{"EP1", "other_engineer", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},

@@ -2,6 +2,7 @@ package commander
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -124,6 +125,52 @@ func TestMaterialChanges(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSynthesisedIsReadByNoRule checks that a Synthesised, which says which
+// spend was a synthesis, changes nothing of the state: the state after a
+// synthesis's two events equals the state after its MaterialsChanged alone,
+// and the synthesis is one change since the list, not two. It is the same
+// with no list held and with no commander logged in.
+func TestSynthesisedIsReadByNoRule(t *testing.T) {
+	spent := changed(2, amt("iron", -2), amt("Nickel", -1))
+	synthesised := Synthesised{Stamp: st(2), Materials: []MaterialAmount{amt("iron", 2), amt("Nickel", 1)}}
+	for _, tc := range []struct {
+		name   string
+		before []Event
+	}{
+		{"with_a_list", []Event{login(0, pilot, pilotFID), listed(1, amt("iron", 10), amt("nickel", 10))}},
+		{"with_no_list", []Event{login(0, pilot, pilotFID)}},
+		{"with_no_login", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			without := applied(append(slices.Clone(tc.before), spent)...)
+			with := applied(append(slices.Clone(tc.before), spent, synthesised)...)
+			if !reflect.DeepEqual(with, without) {
+				t.Errorf("the state with the Synthesised differs from the state without it:\n%+v\nwant\n%+v", with.Materials(), without.Materials())
+			}
+			// A Synthesised alone moves the time of the newest line read, as
+			// every event does, and nothing else.
+			alone, base := applied(append(slices.Clone(tc.before), synthesised)...), applied(tc.before...)
+			if !alone.asOf.Equal(at(2)) {
+				t.Errorf("a Synthesised alone: newest line at %v, want its time %v", alone.asOf, at(2))
+			}
+			alone.asOf = base.asOf
+			if !reflect.DeepEqual(alone, base) {
+				t.Errorf("a Synthesised alone changed the state: %+v, want %+v", alone.Materials(), base.Materials())
+			}
+		})
+	}
+	t.Run("one_change_since_the_list", func(t *testing.T) {
+		s := withMaterials(listed(1, amt("iron", 10), amt("nickel", 10)), spent, synthesised)
+		m := s.Materials()
+		if m.ChangesSinceList != 1 {
+			t.Errorf("changes since the list = %d, want 1: a synthesis is one change", m.ChangesSinceList)
+		}
+		if got := counts(t, s); got["iron"] != 8 || got["nickel"] != 9 {
+			t.Errorf("counts = %v, want iron 8 and nickel 9: spent once", got)
+		}
+	})
 }
 
 func TestMaterialCountNeverBelowZero(t *testing.T) {

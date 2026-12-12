@@ -39,6 +39,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Engineering planner: what is missing for a blueprint and experimental effect, a shopping list for a whole plan, material trader sums, an engineer reference | 2 | Built: what a plan of blueprints and experimental effects takes, entry by entry and in all, with the rolls of each grade, what the player holds and the shortfall, for the ship flown or a stored ship named by its id (`engineering_plan`); the cheapest material trader trade for more of one material from what the player holds, leaving alone what a plan needs (`material_trade`); the engineer reference is `engineers` |
 | Missions, ranks, unclaimed bounties and combat bonds | 2 | Built: the player's missions, where each sends them and when each expires (`missions`); the pilot ranks, the progress toward each next rank and the reputation with the superpowers (`commander_ranks`); an estimate of the unclaimed bounties and combat bonds, by faction (`unclaimed_vouchers`) |
 | Stored ships, stored modules | 2 | Built: the ships in storage and where each is, with each one's rebuy cost where its last loadout gives one, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
+| Synthesis: what the player can synthesise from the materials held, and how many times | After 2, request 4 of the second round | Built: each synthesis recipe of EDEngineer's list with its ingredients set against the materials held and how many times it can be made, each recipe counted alone, keeping named kinds or those that can be made (`synthesis`). The list is EDEngineer's of March 2024 and is known to lack recipes; which modules a recipe refills and the ship's ammunition, limpets and cargo room are not shown |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Powerplay pledge, rank and merits; the Powerplay and faction state of the current system; reputation with the superpowers and with the factions there | After 2, requests P1, P2 and P5 | Built: the Power the player is pledged to, their rank and merits, the merits the next rank takes and those of the current weekly cycle (`powerplay_status`); the Powerplay state of the system the player is in, its Powers and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each, and its conflicts (`current_system_politics`); the reputation with the four superpowers (`commander_ranks`). The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
 | The signals of the current system: stations, carriers, conflict zones, extraction sites and signal sources | After 2, request 7 of the second round | Built: the signals the game has listed in the system the player is in, each by the game's type and name with how many of it the game listed at one time, the carriers counted by type with no name, and each unidentified signal source with its kind, threat level, expiry and what spawned it (`current_system_signals`) |
@@ -406,6 +407,29 @@ It reads the materials the player holds from the game's journal files on this PC
   - Where the nearest trader is, is `find_stations`'s.
   - What to trade for is not worked out from a plan: `engineering_plan` gives the shortfall, and the trade is asked for one material at a time.
 
+### `synthesis` (built)
+
+**Answers:** "What can I synthesise right now, and how many times each?", "How many FSD injections can I make?" and "Can I synthesise ammunition for a Guardian gauss cannon?"
+
+It reads the materials the player holds from the game's journal files on this PC, and the recipes from a table bundled with the server. It changes nothing, calls no outside service and stores nothing.
+
+- **Inputs:**
+  - Optionally up to 10 kinds of synthesis, such as FSD Injection, to list only their recipes. A name finds the kind of that name, ignoring case, spaces, punctuation and a final `s` on a word, or else every kind whose name holds its words in their order, so SRV finds the three SRV kinds. A name that finds no kind is refused with the name of every kind, the kinds the list is known to lack, and that the server holding no recipe for it does not mean that it cannot be synthesised.
+  - Optionally, only the recipes that can be made at least once.
+- **Each answer gives:**
+  - When the game last wrote the full list of materials, and how many later lines the counts include.
+  - Each recipe kept, by kind and then basic, standard and premium: its kind, its grade, EDEngineer's text for what it gives where it names one, each ingredient with how many one synthesis needs, how many the player holds and, where that is fewer, how many are missing, and how many times the recipe can be made.
+  - A note that each recipe is counted alone, and a note on whose list the recipes come from and what it lacks.
+  - A warning for each recipe shown on which the sources disagree, for each material shown whose row is in doubt, and what every state answer carries.
+- **How it counts:** a recipe can be made as many times as its scarcest ingredient allows: for each ingredient, what is held divided by what one synthesis needs, rounded down, and the smallest of those. Each recipe is counted alone, from everything held, so two recipes that share a material cannot both be made that many times; the answer says so in a note, and no count across recipes is given.
+- **Limits:**
+  - The recipes are EDEngineer's list, 65 recipes of 23 kinds, which froze in March 2024. Another source lists recipes for seven kinds it lacks (Caustic Sinks, Configurable Explosive Munitions, Configurable Small Calibre Munitions, Mining Rig, Nanite Munitions, Seismic Charge Munitions and Sub-Surface Displacement Munitions), and whether the game's update 4.5.0.0 added any is in no source read. So the server's list holding no recipe for something does not mean that the game has none, and no answer says that something cannot be synthesised. EliteDangerousCore's fuller list is not copied: its upstream cannot be read, and its own comment names Inara as its origin.
+  - The sources disagree on eight recipes. Such a recipe holds EDEngineer's ingredients, is counted from them, and gives the reason with a warning that its count may be wrong. The game's synthesis screen settles one.
+  - Which modules a recipe refills, and by how much, is not shown beyond EDEngineer's text, because no source the server may copy from says. The ship is not read: not its ammunition, its limpets or the room in its cargo hold, though limpets need room in the hold.
+  - What the player holds can be short of what the game shows by the materials of a Powerplay rank reward, which the game does not log, as `materials` says; the description says so, and the answer carries the same warning.
+  - When the materials held are not known, the recipes are listed with what each needs alone, and the answer says how to make the game write the list.
+  - The game's journal names a synthesis by its own name, which the server's list does not hold, so the check of the list against the journals compares ingredients alone.
+
 ### `missions` (built)
 
 **Answers:** "Which missions do I have, where do they send me, and which expires first?"
@@ -661,7 +685,7 @@ These are in no milestone.
 - **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
 - **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
 - **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.
-- **Synthesis and technology broker recipes.** Blueprint and experimental recipes are planned; these two are not.
+- **Technology broker recipes.** Blueprint, experimental and synthesis recipes are built; these are not.
 - **Ship builds.** No build planner, no damage figures, no import from or export to Coriolis or EDSY. The server reports the current ship's jump range and power as the game states them; it does not work out what a different build would give.
 - **Odyssey on-foot shopping.** No search for suits, hand weapons or their upgrades for sale, and no search for on-foot materials.
 - **Live events.** No community goals, no GalNet news, no Thargoid war state.

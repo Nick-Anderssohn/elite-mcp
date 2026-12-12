@@ -1,0 +1,112 @@
+{
+  "age_seconds": 300,
+  "as_of": "2026-12-07T18:05:00Z",
+  "changes_since_list": 1,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "holdings_as_of": "2026-12-07T18:00:05Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "recipes": [
+    {
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 7,
+          "name": "Manganese",
+          "needed": 3
+        },
+        {
+          "held": 5,
+          "name": "Focus Crystals",
+          "needed": 2
+        },
+        {
+          "held": 6,
+          "name": "Guardian Power Conduit",
+          "needed": 3
+        },
+        {
+          "held": 9,
+          "name": "Guardian Sentinel Wreckage Components",
+          "needed": 4
+        }
+      ],
+      "kind": "Guardian Gauss Cannon Munitions",
+      "times_possible": 2,
+      "unsure": "The sources disagree on the recipe: EDEngineer gives 3 Guardian Power Conduit, which the row follows; EliteDangerousCore and the community wiki give 2."
+    },
+    {
+      "effect": "+15% Damage Boost",
+      "grade": "standard",
+      "ingredients": [
+        {
+          "held": 7,
+          "name": "Manganese",
+          "needed": 5
+        },
+        {
+          "held": 0,
+          "missing": 3,
+          "name": "Heat Resistant Ceramics",
+          "needed": 3
+        },
+        {
+          "held": 5,
+          "name": "Focus Crystals",
+          "needed": 5
+        },
+        {
+          "held": 6,
+          "name": "Guardian Power Conduit",
+          "needed": 4
+        },
+        {
+          "held": 0,
+          "missing": 3,
+          "name": "Guardian Sentinel Weapon Parts",
+          "needed": 3
+        }
+      ],
+      "kind": "Guardian Gauss Cannon Munitions",
+      "times_possible": 0
+    },
+    {
+      "effect": "+30% Damage Boost",
+      "grade": "premium",
+      "ingredients": [
+        {
+          "held": 7,
+          "missing": 1,
+          "name": "Manganese",
+          "needed": 8
+        },
+        {
+          "held": 0,
+          "missing": 6,
+          "name": "Filament Composites",
+          "needed": 6
+        },
+        {
+          "held": 5,
+          "missing": 5,
+          "name": "Focus Crystals",
+          "needed": 10
+        },
+        {
+          "held": 0,
+          "missing": 6,
+          "name": "Guardian Technology Component",
+          "needed": 6
+        }
+      ],
+      "kind": "Guardian Gauss Cannon Munitions",
+      "times_possible": 0
+    }
+  ],
+  "recipes_note": "The recipes come from the synthesis list of EDEngineer, a community tool, as it stood in March 2024, so the server's list may lack recipes the game has added since: that the server's list holds no recipe for something does not mean that the game has none.",
+  "times_possible_note": "Each times_possible counts its recipe alone, from everything the player holds, so recipes that share a material cannot all be made that many times.",
+  "warnings": [
+    "The server's synthesis table marks the basic recipe of Guardian Gauss Cannon Munitions as in doubt: it is counted from the ingredients listed, so its times_possible may be wrong. The sources disagree on the recipe: EDEngineer gives 3 Guardian Power Conduit, which the row follows; EliteDangerousCore and the community wiki give 2."
+  ]
+}

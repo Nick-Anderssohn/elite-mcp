@@ -547,6 +547,15 @@ func markedAnswer() map[string]any {
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
 		}},
+		// synthesis': one recipe of a grade of the closed list, which can be
+		// made twice from what is held, so that SY1, which keeps only what
+		// can be made, passes too, and the note on its times; the holdings'
+		// time and changes are engineering_plan's, above.
+		"recipes": []any{map[string]any{
+			"kind": m("recipes.kind"), "grade": "basic", "effect": m("recipes.effect"), "unsure": m("recipes.unsure"),
+			"times_possible": 2, "ingredients": []any{map[string]any{"name": m("recipes.ingredients.name"), "needed": 3, "held": 7}},
+		}},
+		"times_possible_note": m("times_possible_note"), "recipes_note": m("recipes_note"),
 		// missions': one row, with its details, of a status of the closed
 		// list; total, which engineers' rows share, counts it.
 		"missions": []any{map[string]any{

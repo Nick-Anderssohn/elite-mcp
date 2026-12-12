@@ -1,0 +1,110 @@
+{
+  "age_seconds": 300,
+  "as_of": "2026-12-07T18:05:00Z",
+  "changes_since_list": 1,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "holdings_as_of": "2026-12-07T18:00:05Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "recipes": [
+    {
+      "effect": "+25% Jump Range",
+      "grade": "basic",
+      "ingredients": [
+        {
+          "held": 20,
+          "name": "Carbon",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Vanadium",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Germanium",
+          "needed": 1
+        }
+      ],
+      "kind": "FSD Injection",
+      "times_possible": 12
+    },
+    {
+      "effect": "+50% Jump Range",
+      "grade": "standard",
+      "ingredients": [
+        {
+          "held": 20,
+          "name": "Carbon",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Vanadium",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Germanium",
+          "needed": 1
+        },
+        {
+          "held": 4,
+          "name": "Cadmium",
+          "needed": 1
+        },
+        {
+          "held": 4,
+          "name": "Niobium",
+          "needed": 1
+        }
+      ],
+      "kind": "FSD Injection",
+      "times_possible": 4
+    },
+    {
+      "effect": "+100% Jump Range",
+      "grade": "premium",
+      "ingredients": [
+        {
+          "held": 20,
+          "name": "Carbon",
+          "needed": 1
+        },
+        {
+          "held": 12,
+          "name": "Germanium",
+          "needed": 1
+        },
+        {
+          "held": 9,
+          "name": "Arsenic",
+          "needed": 1
+        },
+        {
+          "held": 4,
+          "name": "Niobium",
+          "needed": 1
+        },
+        {
+          "held": 2,
+          "name": "Yttrium",
+          "needed": 1
+        },
+        {
+          "held": 0,
+          "missing": 1,
+          "name": "Polonium",
+          "needed": 1
+        }
+      ],
+      "kind": "FSD Injection",
+      "times_possible": 0
+    }
+  ],
+  "recipes_note": "The recipes come from the synthesis list of EDEngineer, a community tool, as it stood in March 2024, so the server's list may lack recipes the game has added since: that the server's list holds no recipe for something does not mean that the game has none.",
+  "times_possible_note": "Each times_possible counts its recipe alone, from everything the player holds, so recipes that share a material cannot all be made that many times.",
+  "warnings": []
+}

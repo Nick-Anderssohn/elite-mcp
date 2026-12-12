@@ -138,8 +138,14 @@ func byMaterial(ingredients []gamedata.Ingredient) map[string]int {
 
 // spentBy returns what a roll spent, by material symbol in normal form.
 func spentBy(roll commander.ModuleEngineered) map[string]int {
+	return amountsBySymbol(roll.Ingredients)
+}
+
+// amountsBySymbol returns amounts by material symbol in normal form, the
+// counts of one symbol added up.
+func amountsBySymbol(amounts []commander.MaterialAmount) map[string]int {
 	out := map[string]int{}
-	for _, m := range roll.Ingredients {
+	for _, m := range amounts {
 		out[gamedata.Normalize(m.Name)] += m.Count
 	}
 	return out

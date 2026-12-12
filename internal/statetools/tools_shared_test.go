@@ -106,6 +106,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("engineers", schemaOfEngineers)
 	t.Run("engineering_plan", schemaOfEngineeringPlan)
 	t.Run("material_trade", schemaOfMaterialTrade)
+	t.Run("synthesis", schemaOfSynthesis)
 	t.Run("stored_ships", schemaOfStoredShips)
 	t.Run("stored_modules", schemaOfStoredModules)
 	t.Run("current_system_signals", schemaOfCurrentSystemSignals)

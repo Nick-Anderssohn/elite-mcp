@@ -16,10 +16,10 @@ const rankRewardWords = "The player's Powerplay rank changed after the game last
 // TestRankRewardThroughTheReader checks, end to end through the real reader,
 // the warning about a Powerplay rank reward the game does not log: a login
 // with its list of materials and a later PowerplayRank line give the warning
-// in materials, engineering_plan and material_trade; a second login with its
-// list after that line gives none; and a PowerplayMerits line alone gives
-// none. A login's lines start Commander, Materials, LoadGame, as the game
-// writes them.
+// in materials, engineering_plan, material_trade and synthesis; a second
+// login with its list after that line gives none; and a PowerplayMerits line
+// alone gives none. A login's lines start Commander, Materials, LoadGame, as
+// the game writes them.
 func TestRankRewardThroughTheReader(t *testing.T) {
 	at := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
 	sec := func(n int) time.Time { return at.Add(time.Duration(n) * time.Second) }
@@ -74,6 +74,7 @@ func TestRankRewardThroughTheReader(t *testing.T) {
 			map[string]any{"blueprint": "Increased Range", "target_grade": 3, "module_kind": "frame shift drive"},
 		}}},
 		{"material_trade", map[string]any{"material": "Iron", "count": 1}},
+		{"synthesis", map[string]any{}},
 	}
 
 	for _, c := range cases {

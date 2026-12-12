@@ -11,7 +11,7 @@ import (
 )
 
 // TestMaterialTextsSayWhatTheGameDoesNotLog checks that the descriptions of
-// materials, engineering_plan and material_trade each hold, once, the one
+// materials, engineering_plan, material_trade and synthesis each hold, once, the one
 // value about a gain of materials the game does not log; that the value names
 // the Powerplay rank reward, says the game writes no journal line for it, that
 // the next login's list has the materials, and when a warning says so; that
@@ -38,6 +38,7 @@ func TestMaterialTextsSayWhatTheGameDoesNotLog(t *testing.T) {
 		{materialsName, materialsDescription},
 		{engineeringPlanName, engineeringPlanDescription},
 		{materialTradeName, materialTradeDescription},
+		{synthesisName, synthesisDescription},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if n := strings.Count(c.description, unloggedGainSentences); n != 1 {

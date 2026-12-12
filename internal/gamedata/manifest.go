@@ -28,6 +28,9 @@ type manifestSource struct {
 	// one that is only read to check a value or learn a fact.
 	Use string `json:"use"`
 	URL string `json:"url,omitempty"`
+	// Note says, where a source needs it, how it was read and what was or
+	// was not taken from it.
+	Note string `json:"note,omitempty"`
 }
 
 // manifestTable is a table's entry.

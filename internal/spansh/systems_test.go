@@ -289,12 +289,19 @@ func TestDecodeSystems(t *testing.T) {
 			Population:         106811,
 			ControllingFaction: "Hutton Orbital Truckers Co-Operative",
 			Factions: []search.FactionPresence{
-				{Name: "Alpha Centauri Advanced Corp.", State: "Infrastructure Failure", ActiveStates: []string{"Infrastructure Failure"}, Influence: 0.109109},
-				{Name: "Alpha Centauri Freedom Party", State: "None", Influence: 0.064064},
-				{Name: "Alpha Centauri Gold Brotherhood", State: "Bust", ActiveStates: []string{"Bust"}, Influence: 0.01001},
-				{Name: "Alpha Centauri Liberals", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116},
-				{Name: "Hutton Orbital Truckers Co-Operative", State: "Boom", ActiveStates: []string{"Boom"}, Influence: 0.584585},
-				{Name: "Partnership of Alpha Centauri", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116},
+				{Name: "Alpha Centauri Advanced Corp.", State: "Infrastructure Failure", ActiveStates: []string{"Infrastructure Failure"}, Influence: 0.109109,
+					Government: "Corporate", Allegiance: search.AllegianceFederation},
+				{Name: "Alpha Centauri Freedom Party", State: "None", Influence: 0.064064,
+					Government: "Dictatorship", Allegiance: search.AllegianceIndependent},
+				{Name: "Alpha Centauri Gold Brotherhood", State: "Bust", ActiveStates: []string{"Bust"}, RecoveringStates: []string{"Drought"}, Influence: 0.01001,
+					Government: "Anarchy", Allegiance: search.AllegianceIndependent},
+				{Name: "Alpha Centauri Liberals", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116,
+					Government: "Democracy", Allegiance: search.AllegianceFederation},
+				{Name: "Hutton Orbital Truckers Co-Operative", State: "Boom", ActiveStates: []string{"Boom"},
+					PendingStates: []string{"Expansion"}, RecoveringStates: []string{"Public Holiday"}, Influence: 0.584585,
+					Government: "Cooperative", Allegiance: search.AllegianceIndependent},
+				{Name: "Partnership of Alpha Centauri", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116,
+					Government: "Confederacy", Allegiance: search.AllegianceFederation},
 			},
 			ControllingPower:     "Aisling Duval",
 			Powers:               []string{"Aisling Duval", "Edmund Mahon", "Li Yong-Rui", "Yuri Grom", "Zemina Torval", "Jerome Archer"},
@@ -379,10 +386,13 @@ func TestDecodeSystems(t *testing.T) {
 	t.Run("FactionWithActiveStates", func(t *testing.T) {
 		row := decodeSystemFile(t, "unoccupied.json").Systems[0]
 		want := []search.FactionPresence{
-			{Name: "Blood Brothers from Alrai", State: "Expansion", ActiveStates: []string{"Lockdown", "Expansion"}, Influence: 0.322355},
-			{Name: "C.O.N.T.R.A.I.L", State: "Civil Unrest", ActiveStates: []string{"Bust", "Civil Unrest", "Outbreak"}, Influence: 0.520958},
+			{Name: "Blood Brothers from Alrai", State: "Expansion", ActiveStates: []string{"Lockdown", "Expansion"}, Influence: 0.322355,
+				Government: "Democracy", Allegiance: search.AllegianceFederation},
+			{Name: "C.O.N.T.R.A.I.L", State: "Civil Unrest", ActiveStates: []string{"Bust", "Civil Unrest", "Outbreak"}, Influence: 0.520958,
+				Government: "Democracy", Allegiance: search.AllegianceIndependent},
 			// No active states: the key is missing.
-			{Name: "Democrats of LHS 71", State: "None", Influence: 0.156687},
+			{Name: "Democrats of LHS 71", State: "None", Influence: 0.156687,
+				Government: "Democracy", Allegiance: search.AllegianceFederation},
 		}
 		if !reflect.DeepEqual(row.Factions, want) {
 			t.Errorf("%s's factions = %+v, want %+v", row.Name, row.Factions, want)
@@ -478,6 +488,10 @@ func TestDecodeSystems(t *testing.T) {
 			`{"results":[{"minor_faction_presences":{}}]}`,
 			`{"results":[{"minor_faction_presences":[{"influence":"most"}]}]}`,
 			`{"results":[{"minor_faction_presences":[{"active_states":"Boom"}]}]}`,
+			`{"results":[{"minor_faction_presences":[{"pending_states":"Expansion"}]}]}`,
+			`{"results":[{"minor_faction_presences":[{"recovering_states":[7]}]}]}`,
+			`{"results":[{"minor_faction_presences":[{"government":7}]}]}`,
+			`{"results":[{"minor_faction_presences":[{"allegiance":["Federation"]}]}]}`,
 			`{"results":[{"power_state_reinforcement":0.5}]}`, `{"results":[{"allegiance":7}]}`,
 		} {
 			_, err := decodeSystemSearch([]byte(data))

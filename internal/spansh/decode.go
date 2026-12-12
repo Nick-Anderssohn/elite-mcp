@@ -41,8 +41,13 @@ type stationRow struct {
 	Services          []serviceRef `json:"services"`
 	MaterialTrader    string       `json:"material_trader"`   // missing when the station has none
 	TechnologyBroker  string       `json:"technology_broker"` // missing when the station has none
-	UpdatedAt         time.Time    `json:"updated_at"`
-	MarketUpdatedAt   time.Time    `json:"market_updated_at"` // missing when the station has no market data
+	// ControllingMinorFaction is what Spansh names as controlling the
+	// station: most often a minor faction, which need not be one of the
+	// system's, and the word FleetCarrier on a fleet carrier. Missing when
+	// it names none.
+	ControllingMinorFaction string    `json:"controlling_minor_faction"`
+	UpdatedAt               time.Time `json:"updated_at"`
+	MarketUpdatedAt         time.Time `json:"market_updated_at"` // missing when the station has no market data
 	// Missing when the station has no shipyard or no outfitting data.
 	ShipyardUpdatedAt   time.Time `json:"shipyard_updated_at"`
 	OutfittingUpdatedAt time.Time `json:"outfitting_updated_at"`
@@ -159,21 +164,23 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		}
 	}
 	return search.Station{
-		MarketID:        r.MarketID,
-		Name:            r.Name,
-		Type:            r.Type,
-		Class:           classOf(r.Type),
-		SystemName:      r.SystemName,
-		DistanceLY:      r.Distance,
-		ArrivalLS:       r.DistanceToArrival,
-		Planetary:       r.IsPlanetary,
-		LargestPad:      largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
-		Services:        services,
-		MaterialTrader:  tradersByName[r.MaterialTrader],
-		TechBroker:      brokersByName[r.TechnologyBroker],
-		UpdatedAt:       r.UpdatedAt,
-		Market:          offer,
-		MarketUpdatedAt: r.MarketUpdatedAt,
+		MarketID:       r.MarketID,
+		Name:           r.Name,
+		Type:           r.Type,
+		Class:          classOf(r.Type),
+		SystemName:     r.SystemName,
+		DistanceLY:     r.Distance,
+		ArrivalLS:      r.DistanceToArrival,
+		Planetary:      r.IsPlanetary,
+		LargestPad:     largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:       services,
+		MaterialTrader: tradersByName[r.MaterialTrader],
+		TechBroker:     brokersByName[r.TechnologyBroker],
+		UpdatedAt:      r.UpdatedAt,
+
+		ControllingFaction: r.ControllingMinorFaction,
+		Market:             offer,
+		MarketUpdatedAt:    r.MarketUpdatedAt,
 
 		Ships:               ships,
 		ShipyardUpdatedAt:   r.ShipyardUpdatedAt,
@@ -468,19 +475,26 @@ type systemRow struct {
 	UpdatedAt                 time.Time    `json:"updated_at"`
 }
 
-// factionRow is one minor faction of a system. Its active states are
-// missing when it has none. Its pending and recovering states are not read.
+// factionRow is one minor faction of a system, read whole. Each of its three
+// lists of states, active, pending and recovering, is a list of bare state
+// names, missing when the faction has none. It gives no time of its own: the
+// row's updated_at is the record's.
 type factionRow struct {
-	Name         string   `json:"name"`
-	State        string   `json:"state"` // the faction's main state
-	ActiveStates []string `json:"active_states"`
-	Influence    float64  `json:"influence"` // a fraction of 1
+	Name             string   `json:"name"`
+	State            string   `json:"state"` // the faction's main state
+	ActiveStates     []string `json:"active_states"`
+	PendingStates    []string `json:"pending_states"`
+	RecoveringStates []string `json:"recovering_states"`
+	Influence        float64  `json:"influence"` // a fraction of 1
+	Government       string   `json:"government"`
+	Allegiance       string   `json:"allegiance"`
 }
 
 // decodeSystemSearch decodes a system search's answer into a page holding
-// the rows, Total and TotalIsCapped. Each row holds every faction and every
-// Power the answer lists; an allegiance, security level or Power state the
-// domain does not know, such as the junk security values, decodes as empty.
+// the rows, Total and TotalIsCapped. Each row holds every faction, whole, and
+// every Power the answer lists; an allegiance, a faction's included, a
+// security level or a Power state the domain does not know, such as the junk
+// security values, decodes as empty.
 // An answer that does not decode is a *search.SourceContractError.
 func decodeSystemSearch(data []byte) (search.SystemPage, error) {
 	var resp systemSearchResponse
@@ -517,19 +531,36 @@ func (r systemRow) system() search.SystemInfo {
 		PowerUndermining:     r.PowerStateUndermining,
 		UpdatedAt:            r.UpdatedAt,
 	}
-	// An empty list is no list: the domain reads nil and empty alike, and
-	// tests compare rows whole.
-	if len(r.Power) > 0 {
-		s.Powers = r.Power
-	}
+	s.Powers = nonEmpty(r.Power)
 	for _, f := range r.MinorFactionPresences {
-		p := search.FactionPresence{Name: f.Name, State: f.State, Influence: f.Influence}
-		if len(f.ActiveStates) > 0 {
-			p.ActiveStates = f.ActiveStates
-		}
-		s.Factions = append(s.Factions, p)
+		s.Factions = append(s.Factions, f.presence())
 	}
 	return s
+}
+
+// presence converts a faction entry into the domain's FactionPresence. An
+// empty list of states is no list (see nonEmpty); an allegiance the domain
+// does not know decodes as empty.
+func (f factionRow) presence() search.FactionPresence {
+	return search.FactionPresence{
+		Name:             f.Name,
+		State:            f.State,
+		ActiveStates:     nonEmpty(f.ActiveStates),
+		PendingStates:    nonEmpty(f.PendingStates),
+		RecoveringStates: nonEmpty(f.RecoveringStates),
+		Influence:        f.Influence,
+		Government:       f.Government,
+		Allegiance:       allegiancesByName[f.Allegiance],
+	}
+}
+
+// nonEmpty returns list, or nil when it holds nothing. An empty list is no
+// list: the domain reads nil and empty alike, and tests compare rows whole.
+func nonEmpty(list []string) []string {
+	if len(list) == 0 {
+		return nil
+	}
+	return list
 }
 
 // valueListAnswer is the answer to a value list request. Its values are a

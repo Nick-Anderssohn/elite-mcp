@@ -35,9 +35,10 @@ import (
 // A lookup returns a value and whether it was found. A symbol that is in no
 // table is never an error. A typed name is looked up loosely through
 // findLoose, the one helper every table uses for that. The names of
-// materials, modules and kinds of module are then tried with a final "s"
-// dropped, through findDroppingS, and a kind of module also by its words
-// with a final "s" dropped (FindModuleGroups).
+// materials, modules, kinds of module and kinds of synthesis are then tried
+// with a final "s" dropped, through findDroppingS, and a kind of module or of
+// synthesis also by its words with a final "s" dropped (FindModuleGroups,
+// FindSynthesisKinds).
 
 //go:embed data/*.tsv data/manifest.json
 var dataFiles embed.FS
@@ -83,7 +84,7 @@ func (d tableDef) columnNames() []string {
 
 // tableDefs is every table, in a fixed order. TestTableIntegrity has one
 // subtest for each.
-var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef}
+var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef, synthesisDef}
 
 // row is one row of a table file: its line number, for errors, and its
 // fields by column name.
@@ -185,10 +186,11 @@ func findLoose[T any](given string, entries []T, name func(T) string) (found T, 
 	return entries[slices.Index(names, m)], true, nil
 }
 
-// findDroppingS is the second step of three lookups, tried when findLoose
+// findDroppingS is the second step of four lookups, tried when findLoose
 // found nothing: a material's name (FindMaterial), a module's name
-// (FindModule) and a kind of module (ModuleGroupNamed, and so
-// FindModuleGroups and FindModuleGroup). It finds the entry
+// (FindModule), a kind of module (ModuleGroupNamed, and so
+// FindModuleGroups and FindModuleGroup) and a kind of synthesis
+// (FindSynthesisKinds). It finds the entry
 // whose name equals given once a final "s" is dropped from each word of
 // both, through match.MatchDroppingS, so "Pulse Lasers" finds "Pulse Laser".
 // When two names fit it finds none, and suggests them; when none fits it
@@ -281,8 +283,8 @@ func fitsWords(typed, name string) bool {
 
 // fitsWordsDroppingS is fitsWords with a final "s" dropped from each word of
 // both, so "limpet controllers" fits "Collector Limpet Controller". Only
-// FindModuleGroups reads a name so; fitsWords, which blueprints and effects
-// share, never drops an "s".
+// FindModuleGroups and FindSynthesisKinds read a name so; fitsWords, which
+// blueprints and effects share, never drops an "s".
 func fitsWordsDroppingS(typed, name string) bool {
 	return fitsWordList(droppingS(wordsOf(typed)), droppingS(wordsOf(name)))
 }

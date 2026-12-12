@@ -1,0 +1,75 @@
+# The synthesis table: one row for each recipe of EDEngineer's synthesis
+# list, keyed by its kind and its grade. kind is the kind's key, in normal
+# form, made from name, EDEngineer's name of what is synthesised; every row of
+# a kind gives the same name. grade is basic, standard or premium.
+# effect is EDEngineer's text for what the recipe gives, empty where it gives
+# none. ingredients is the recipe, each a material's symbol and a count, as
+# "symbol:count" with a space between two, in the order EDEngineer lists them.
+# unsure is empty, or why the row is in doubt.
+# See data/manifest.json for the sources of every column.
+kind	grade	name	effect	ingredients	unsure
+afm_refill	basic	AFM Refill		nickel:2 zinc:2 chromium:2 vanadium:3	
+afm_refill	standard	AFM Refill	+50% Repair Speed	tin:1 manganese:2 vanadium:6 molybdenum:1 zirconium:1	
+afm_refill	premium	AFM Refill	+100% Repair Speed	zinc:2 chromium:4 vanadium:6 zirconium:2 tellurium:1 ruthenium:1	
+ax_explosive_munitions	basic	AX Explosive Munitions		carbon:4 iron:3 nickel:3 tg_propulsionelement:3	
+ax_explosive_munitions	standard	AX Explosive Munitions	+5% Damage	sulphur:6 phosphorus:6 mercury:2 tg_propulsionelement:4 unknownorganiccircuitry:4	
+ax_explosive_munitions	premium	AX Explosive Munitions	+10% Damage Boost	tungsten:5 mercury:4 tg_biomechanicalconduits:5 polonium:2 tg_propulsionelement:5 tg_shipflightdata:6	
+ax_remote_flak_munitions	basic	AX Remote Flak Munitions		nickel:4 carbon:3 sulphur:2	
+ax_remote_flak_munitions	standard	AX Remote Flak Munitions	+5% Damage Boost	tin:2 zinc:3 arsenic:1 unknowntechnologycomponents:3 tg_wreckagecomponents:2	
+ax_remote_flak_munitions	premium	AX Remote Flak Munitions	+10% Damage Boost	zinc:8 tungsten:2 arsenic:1 unknownenergysource:3 unknowntechnologycomponents:4 tg_wreckagecomponents:1	The sources disagree on the recipe: EDEngineer gives 1 Thargoid Wreckage Components, which the row follows; EliteDangerousCore and the community wiki give 1 Thargoid Weapon Parts in its place.
+ax_small_calibre_munitions	basic	AX Small Calibre Munitions		iron:2 nickel:1 sulphur:2 tg_weaponparts:2	The sources disagree on the recipe: EDEngineer and EliteDangerousCore give 2 Sulphur, which the row follows; the community wiki gives 1.
+ax_small_calibre_munitions	standard	AX Small Calibre Munitions	+5% Damage Boost	iron:2 phosphorus:2 zirconium:2 unknownenergysource:3 tg_weaponparts:4	
+ax_small_calibre_munitions	premium	AX Small Calibre Munitions	+10% Damage Boost	iron:3 phosphorus:2 zirconium:2 unknownenergysource:4 unknowncarapace:2 tg_weaponparts:6	
+chaff_launcher	basic	Chaff Launcher	50% Refill	compactcomposites:1 filamentcomposites:1	
+chaff_launcher	standard	Chaff Launcher	100% Refill	compactcomposites:1 filamentcomposites:2 thermicalloys:1	
+chaff_launcher	premium	Chaff Launcher	100% Refill, +2 Seconds Duration	compactcomposites:1 filamentcomposites:2 thermicalloys:2 protoradiolicalloys:1	The sources disagree on the recipe: EDEngineer gives 2 Thermic Alloys, which the row follows; EliteDangerousCore and the community wiki give 1.
+enzyme_missile_launcher_munitions	basic	Enzyme Missile Launcher Munitions		iron:3 sulphur:3 tg_biomechanicalconduits:4 tg_propulsionelement:3 tg_weaponparts:3 lead:2	The sources disagree on the recipe: EDEngineer and EliteDangerousCore give 3 Thargoid Weapon Parts, which the row follows; the community wiki gives 2.
+enzyme_missile_launcher_munitions	standard	Enzyme Missile Launcher Munitions	+15% Damage Boost	sulphur:6 tungsten:4 tg_biomechanicalconduits:5 tg_propulsionelement:6 tg_weaponparts:4 lead:4	
+enzyme_missile_launcher_munitions	premium	Enzyme Missile Launcher Munitions	+30% Damage Boost	phosphorus:5 tungsten:4 tg_biomechanicalconduits:6 tg_propulsionelement:6 tg_weaponparts:5 lead:6	The sources disagree on the recipe: EDEngineer and the community wiki give 6 Thargoid Propulsion Element and 5 Thargoid Weapon Parts, which the row follows; EliteDangerousCore gives 5 Thargoid Propulsion Element and 4 Thargoid Weapon Parts.
+explosive_munitions	basic	Explosive Munitions		iron:3 nickel:3 carbon:4 sulphur:4	
+explosive_munitions	standard	Explosive Munitions	+15% Damage Boost	sulphur:6 phosphorus:6 arsenic:4 mercury:2	
+explosive_munitions	premium	Explosive Munitions	+30% Damage Boost	phosphorus:5 arsenic:4 niobium:5 mercury:5 polonium:5	
+flechette_launcher_munitions	basic	Flechette Launcher Munitions		tungsten:1 electrochemicalarrays:3 mechanicalcomponents:2 boron:2	
+flechette_launcher_munitions	standard	Flechette Launcher Munitions	+5% Damage Boost	tungsten:4 electrochemicalarrays:6 mechanicalcomponents:4 boron:4	
+flechette_launcher_munitions	premium	Flechette Launcher Munitions	+10% Damage Boost	tungsten:6 electrochemicalarrays:9 mechanicalcomponents:5 boron:6	The sources disagree on the recipe: EDEngineer and the community wiki give 9 Electrochemical Arrays and 5 Mechanical Components, which the row follows; EliteDangerousCore gives 5 Electrochemical Arrays and 9 Mechanical Components.
+fsd_injection	basic	FSD Injection	+25% Jump Range	carbon:1 vanadium:1 germanium:1	
+fsd_injection	standard	FSD Injection	+50% Jump Range	carbon:1 vanadium:1 germanium:1 cadmium:1 niobium:1	
+fsd_injection	premium	FSD Injection	+100% Jump Range	carbon:1 germanium:1 arsenic:1 niobium:1 yttrium:1 polonium:1	
+guardian_gauss_cannon_munitions	basic	Guardian Gauss Cannon Munitions		manganese:3 focuscrystals:2 guardian_powerconduit:3 guardian_sentinel_wreckagecomponents:4	The sources disagree on the recipe: EDEngineer gives 3 Guardian Power Conduit, which the row follows; EliteDangerousCore and the community wiki give 2.
+guardian_gauss_cannon_munitions	standard	Guardian Gauss Cannon Munitions	+15% Damage Boost	manganese:5 heatresistantceramics:3 focuscrystals:5 guardian_powerconduit:4 guardian_sentinel_weaponparts:3	
+guardian_gauss_cannon_munitions	premium	Guardian Gauss Cannon Munitions	+30% Damage Boost	manganese:8 filamentcomposites:6 focuscrystals:10 guardian_techcomponent:6	
+guardian_plasma_charger_munitions	basic	Guardian Plasma Charger Munitions		chromium:3 heatdispersionplate:2 guardian_powerconduit:3 guardian_sentinel_wreckagecomponents:4	
+guardian_plasma_charger_munitions	standard	Guardian Plasma Charger Munitions	+15% Damage Boost	chromium:4 heatexchangers:2 phasealloys:2 guardian_powercell:2 guardian_techcomponent:2	
+guardian_plasma_charger_munitions	premium	Guardian Plasma Charger Munitions	+30% Damage Boost	chromium:6 zirconium:2 heatexchangers:4 phasealloys:2 guardian_powercell:2 guardian_sentinel_weaponparts:3	The sources disagree on the recipe: EDEngineer gives 2 Phase Alloys and 2 Guardian Power Cell, which the row follows; EliteDangerousCore and the community wiki give 6 Phase Alloys and 4 Guardian Power Cell.
+guardian_shard_cannon_munitions	basic	Guardian Shard Cannon Munitions		carbon:3 vanadium:2 crystalshards:3 guardian_powercell:3 guardian_sentinel_wreckagecomponents:5	
+guardian_shard_cannon_munitions	standard	Guardian Shard Cannon Munitions	+15% Damage Boost	crystalshards:4 guardian_powercell:2 guardian_sentinel_weaponparts:2	
+guardian_shard_cannon_munitions	premium	Guardian Shard Cannon Munitions	+30% Damage Boost	carbon:8 guardian_powercell:6 vanadium:4 crystalshards:8	
+heat_sink_launcher	basic	Heat Sink Launcher	100% Refill	basicconductors:2 heatconductionwiring:2	
+heat_sink_launcher	standard	Heat Sink Launcher	100% Refill, +15% Heat Dissipation	basicconductors:2 heatconductionwiring:2 heatexchangers:2	
+heat_sink_launcher	premium	Heat Sink Launcher	100% Refill, +30% Heat Dissipation	basicconductors:2 heatconductionwiring:2 heatexchangers:2 protoheatradiators:1	
+high_velocity_munitions	basic	High Velocity Munitions		iron:2 vanadium:1	
+high_velocity_munitions	standard	High Velocity Munitions	+15% Damage Boost	iron:4 vanadium:3 tungsten:2 zirconium:2	
+high_velocity_munitions	premium	High Velocity Munitions	+30% Damage Boost	vanadium:4 tungsten:4 zirconium:2 yttrium:2	
+large_calibre_munitions	basic	Large Calibre Munitions		nickel:4 carbon:3 sulphur:2	
+large_calibre_munitions	standard	Large Calibre Munitions	+15% Damage Boost	tin:2 phosphorus:3 zinc:3 arsenic:1 zirconium:2	
+large_calibre_munitions	premium	Large Calibre Munitions	+30% Damage Boost	zinc:8 tungsten:2 arsenic:1 mercury:1 antimony:2	
+life_support	basic	Life Support	100% Refill	iron:2 nickel:1	
+limpets	basic	Limpets	4 Limpets, Cargo Hold Required	iron:10 nickel:10	
+plasma_munitions	basic	Plasma Munitions		sulphur:3 phosphorus:4 manganese:1	
+plasma_munitions	standard	Plasma Munitions	+15% Damage Boost	phosphorus:5 manganese:3 selenium:1 molybdenum:4	
+plasma_munitions	premium	Plasma Munitions	+30% Damage Boost	selenium:5 cadmium:4 molybdenum:4 technetium:2	
+shock_cannon_munitions	basic	Shock Cannon Munitions		gridresistors:3 heatdispersionplate:2 focuscrystals:2 phasealloys:2 lead:2	
+shock_cannon_munitions	standard	Shock Cannon Munitions	+5% Damage Boost	gridresistors:5 heatdispersionplate:3 focuscrystals:4 phasealloys:5 lead:3	
+shock_cannon_munitions	premium	Shock Cannon Munitions	+10% Damage Boost	gridresistors:7 heatdispersionplate:4 focuscrystals:6 phasealloys:8 lead:5	
+small_calibre_munitions	basic	Small Calibre Munitions		iron:2 nickel:1 sulphur:2	
+small_calibre_munitions	standard	Small Calibre Munitions	+15% Damage Boost	iron:2 zinc:2 phosphorus:2 selenium:2 zirconium:2	
+small_calibre_munitions	premium	Small Calibre Munitions	+30% Damage Boost	sulphur:2 phosphorus:2 tungsten:2 zirconium:2 mercury:2 antimony:1	
+srv_ammo_restock	basic	SRV Ammo Restock		sulphur:2 phosphorus:1	
+srv_ammo_restock	standard	SRV Ammo Restock	+15% Damage Boost	phosphorus:1 manganese:1 selenium:1 molybdenum:1	
+srv_ammo_restock	premium	SRV Ammo Restock	+30% Damage Boost	phosphorus:2 selenium:2 molybdenum:1 technetium:1	
+srv_refuel	basic	SRV Refuel		sulphur:1 phosphorus:1	
+srv_refuel	standard	SRV Refuel	+100% Fuel Efficiency	sulphur:1 phosphorus:1 arsenic:1 mercury:1	
+srv_refuel	premium	SRV Refuel	+200% Fuel Efficiency	sulphur:1 arsenic:1 mercury:1 technetium:1	
+srv_repair	basic	SRV Repair		iron:2 nickel:1	
+srv_repair	standard	SRV Repair	+50% Hull Strength	nickel:3 manganese:1 vanadium:2 molybdenum:1	
+srv_repair	premium	SRV Repair	+100% Hull Strength	zinc:1 chromium:2 vanadium:2 tungsten:1 tellurium:1	

@@ -56,6 +56,14 @@
       "use": "copy",
       "url": "https://raw.githubusercontent.com/pilotso11/ed-mcp/0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1/src/catalog/data/engineers.json"
     },
+    "elitedangerouscore-synthesis": {
+      "name": "EliteDangerousCore (EDDiscovery), RecipesSynthesis.cs, read through its copy in uruskan/EliteNexus",
+      "licence": "Apache-2.0",
+      "repository": "https://github.com/EDDiscovery/EliteDangerousCore",
+      "commit": "5f5b47370a595c56f02bf75b6bc4058fee366f84",
+      "use": "check",
+      "note": "The commit is that of uruskan/EliteNexus, whose folder data/engineering/eddiscovery-src/ holds the copy, as docs/research/table-sources-second-round.md records it on 2026-12-11. The upstream repository could not be read, on GitHub or on Codeberg. Nothing is copied from this source: it is named only as one of the sources the reasons of the synthesis table's rows in doubt rest on."
+    },
     "spansh": {
       "name": "Spansh, engineer blueprints",
       "licence": "none published",
@@ -809,6 +817,44 @@
           "source": "eddi",
           "path": "DataDefinitions/CommodityDefinition.cs",
           "note": "The symbols, lower-cased, of the commodities whose category is Powerplay there: the 42 entries of its Powerplay region. The file names no Power for a good and no purpose, and may hold goods the game no longer hands out; the table is a category, not a record of what Powerplay uses today. No outside source can check the list: FDevIDs' commodity.csv and rare_commodity.csv hold none of the codes, and EDSY and coriolis-data hold no commodities, so TestCrossCheck has no subtest for this table. The codes keep the game's own spellings, some of which look misspelt."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "synthesis": {
+      "file": "synthesis.tsv",
+      "columns": {
+        "kind": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The Type of each of the 65 entries whose Engineers are [\"@Synthesis\"], in lower case with each run of characters other than letters and digits made one underscore, and none at either end: FSD Injection gives fsd_injection."
+        },
+        "grade": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The entry's Grade as a word: 1 is basic, 2 standard and 3 premium."
+        },
+        "name": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The entry's Type, as EDEngineer writes it: the name of the kind of what is synthesised. Every entry of a Type is a row of that kind, so every row of a kind gives the same name."
+        },
+        "effect": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The entry's Name, as written: EDEngineer's text for what the recipe gives. Empty where it is None, EDEngineer's word for no bonus, on 18 entries, all of grade 1."
+        },
+        "ingredients": {
+          "source": "edengineer",
+          "path": "EDEngineer/Resources/Data/blueprints.json",
+          "note": "The entry's Ingredients, in the order it lists them, each with its Size as the count. Each material is named in English there, and its symbol is the FormattedName, in lower case, of the entry of that Name in EDEngineer/Resources/Data/entryData.json at the same commit; each of the 57 is a symbol of materials.tsv. Six of the English names differ from the materials table's: Bio-Mechanical Conduits, Guardian Wreckage Components, Propulsion Elements, Thargoid Technological Components, Weapon Parts and Wreckage Components."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["edengineer", "wiki", "elitedangerouscore-synthesis"],
+          "note": "Why a row is in doubt, or empty: the eight recipes on which EDEngineer, EliteDangerousCore's RecipesSynthesis.cs and the community wiki's page Synthesis disagree, as docs/research/table-sources-second-round.md records them on 2026-12-11: guardian_plasma_charger_munitions/premium, guardian_gauss_cannon_munitions/basic, ax_remote_flak_munitions/premium, chaff_launcher/premium, flechette_launcher_munitions/premium, enzyme_missile_launcher_munitions/premium, ax_small_calibre_munitions/basic and enzyme_missile_launcher_munitions/basic. Each row holds EDEngineer's ingredients, and its reason says what each source gives. Nothing is copied from EliteDangerousCore or the wiki. The reason is held in this column alone, so unsure_rows is empty."
         }
       },
       "hand_written_rows": [],

@@ -512,12 +512,14 @@ func markedAnswer() map[string]any {
 			"count": 100, "cap": 100, "room": 0, "at_cap": true, "need": 5, "held": 100, "shortfall": 0,
 		}},
 		"list_as_of": m("list_as_of"), "changes_since_list": 2, "total_kinds": 1,
-		// ship_cargo's.
+		// ship_cargo's: the row marked as Powerplay goods, so that CG3
+		// passes too.
 		"items": []any{map[string]any{
 			"name": m("items.name"), "code": m("items.code"), "count": 10, "stolen_count": 2, "for_a_mission": false,
+			"powerplay_good": true,
 		}},
 		"cargo_source": "cargo_file", "cargo_as_of": m("cargo_as_of"), "used_t": 10, "capacity_t": 64,
-		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2,
+		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2, "powerplay_total": 10,
 		// engineers': one row, unlocked, so that EN1 passes too.
 		"engineers": []any{map[string]any{
 			"name": m("engineers.name"), "status": "unlocked", "status_as_of": m("engineers.status_as_of"),

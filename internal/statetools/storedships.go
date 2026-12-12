@@ -132,7 +132,7 @@ func storedShipsOut(v commander.StoredShipsView, in storedShipsInput) storedShip
 	var missing []notKnown
 
 	if sh := v.Flying; sh.Known == commander.KnownYes {
-		ship, gaps := shipOutAs("flying", sh)
+		ship, gaps := shipOutOf("flying", sh, commander.TheShipFlown)
 		out.Flying = &ship
 		missing = append(missing, gaps...)
 	} else {

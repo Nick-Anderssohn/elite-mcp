@@ -271,7 +271,7 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 	for i, g := range groups {
 		for _, n := range g.names {
 			count++
-			if n.Listed == nil && n.ListSize > 0 {
+			if heldBack(n) {
 				sentence(heldBackText(n))
 				continue
 			}
@@ -289,7 +289,7 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 		switch {
 		case g.listed == nil:
 		case show[i]:
-			sentence(fmt.Sprintf("Every %s %s lists, %d names: %s.", g.vocab, sourceName, len(g.listed), quoteAll(g.listed)))
+			sentence(listedSentence(g.vocab, g.listed))
 		default:
 			sentence(fmt.Sprintf("%s's %s list holds %d names, too many to show here.", sourceName, g.vocab, g.size))
 		}
@@ -305,14 +305,34 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 	return b.String()
 }
 
+// listedSentence is the sentence that gives a list of the source whole. Every
+// text that shows a whole list writes it through here, so that all of them
+// read alike.
+func listedSentence(vocab search.OpenVocabulary, listed []string) string {
+	return fmt.Sprintf("Every %s %s lists, %d names: %s.", vocab, sourceName, len(listed), quoteAll(listed))
+}
+
+// heldBack says whether search held the list of an unknown name back: it
+// gave no list, and the list holds names.
+func heldBack(n *search.UnknownNameError) bool {
+	return n.Listed == nil && n.ListSize > 0
+}
+
 // heldBackText is the text of an unknown name of a long list that search
-// held back: the names that share a word with it or differ from it only by a
-// final s, which are all it offers, and the count of the list. It shows
-// nothing else of the list, and never calls what it shows the whole list.
+// held back: that no such name is listed, and then what heldBackNames says.
 func heldBackText(n *search.UnknownNameError) string {
-	return fmt.Sprintf("No %s is named %q. Every name %s lists that shares a word with it or differs from it only by a final s: %s. "+
+	return fmt.Sprintf("No %s is named %q. ", n.Vocabulary, n.Name) + heldBackNames(n)
+}
+
+// heldBackNames is what a text shows of a long list that search held back,
+// after the sentence that says the name is not listed: the names that share
+// a word with it or differ from it only by a final s, which are all search
+// offers, and the count of the list. It shows nothing else of the list, and
+// never calls what it shows the whole list.
+func heldBackNames(n *search.UnknownNameError) string {
+	return fmt.Sprintf("Every name %s lists that shares a word with it or differs from it only by a final s: %s. "+
 		"%s's %s list holds %d names, and none of the others shares a word with %q.",
-		n.Vocabulary, n.Name, sourceName, quoteAll(n.Suggestions), sourceName, n.Vocabulary, n.ListSize, n.Name)
+		sourceName, quoteAll(n.Suggestions), sourceName, n.Vocabulary, n.ListSize, n.Name)
 }
 
 // quoteAll writes names in quotes, with a comma and a space between them.

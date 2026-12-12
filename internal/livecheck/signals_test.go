@@ -1,7 +1,6 @@
 package livecheck
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -216,24 +215,14 @@ func (r *rawSignals) add(d rawSignals) {
 	r.sourceKeysOnOtherTypes += d.sourceKeysOnOtherTypes
 }
 
-// rawSignalsOf counts the signal lines of one journal file. As the reader
-// does, it reads only whole lines, those that end in a line end, and skips a
-// line that is not a JSON object with an event name. A type is compared as
-// the line writes it; a type that is not a text is none.
+// rawSignalsOf counts the signal lines of one journal file. It reads the
+// lines rawEvents gives: as the reader does, only whole lines, and none that
+// is not a JSON object. A type is compared as the line writes it; a type that
+// is not a text is none.
 func rawSignalsOf(data []byte) rawSignals {
-	data = bytes.TrimPrefix(data, byteOrderMark)
-	end := bytes.LastIndexByte(data, '\n')
-	if end < 0 {
-		return rawSignals{}
-	}
 	var r rawSignals
-	for line := range bytes.SplitSeq(data[:end], []byte("\n")) {
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(line, &fields) != nil || stringOf(fields["event"]) != eventSignal {
+	for event, fields := range rawEvents(data) {
+		if event != eventSignal {
 			continue
 		}
 		r.lines++

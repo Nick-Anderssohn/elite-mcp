@@ -232,15 +232,16 @@ func checkPlanLabels(entries []planEntryInput) error {
 func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (engineeringPlanOutput, error) {
 	var out engineeringPlanOutput
 	var missing []notKnown
+	loadoutListed := false
 	if in.ShipID != nil {
-		missing = planShipOut(&out, v)
+		missing, loadoutListed = planShipOut(&out, v)
 	}
 
 	entries, err := resolvePlanEntries(in.Entries, v.Loadout)
 	if err != nil {
 		var nk *loadoutNotKnownError
 		if errors.As(err, &nk) {
-			if in.ShipID == nil { // with ship_id, planShipOut has listed it
+			if !loadoutListed { // listed once, here or by planShipOut
 				missing = append(missing, loadoutPart.missing(nk.Known))
 			}
 			out.envelope = newEnvelope(v.Meta, missing)
@@ -303,8 +304,9 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 // ship_id gives: the ship, when its loadout was written, and whether it is in
 // storage. It lists the loadout as not known when it is, whether or not an
 // entry names a fitted module, and the parts of the ship not known.
-func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) []notKnown {
-	var missing []notKnown
+// loadoutListed says whether it listed the loadout, so that its caller lists
+// it at most once.
+func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) (missing []notKnown, loadoutListed bool) {
 	if sh := v.Ship; sh.Known == commander.KnownYes {
 		ship, gaps := shipOutOf("ship", sh, v.Whose)
 		out.Ship = &ship
@@ -317,8 +319,9 @@ func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) 
 		out.LoadoutAsOf = timestamp(l.AsOf)
 	} else {
 		missing = append(missing, loadoutPart.missing(l.Known))
+		loadoutListed = true
 	}
-	return missing
+	return missing, loadoutListed
 }
 
 // earlyMoveNote is the note of a plan with a grade of four or five rolls.

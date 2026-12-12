@@ -1,7 +1,6 @@
 package livecheck
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -175,23 +174,13 @@ func countRawLoadouts(dir string) (rawLoadouts, error) {
 
 // rawLoadoutsOf counts the Loadout lines of one journal file, those that hold
 // Rebuy, and the modules of them that hold each ammunition key, whatever the
-// value. As the reader does, it reads only whole lines, those that end in a
-// line end, and skips a line that is not a JSON object with an event name. A
-// module that is not a JSON object holds no key.
+// value. It reads the lines rawEvents gives: as the reader does, only whole
+// lines, and none that is not a JSON object. A module that is not a JSON
+// object holds no key.
 func rawLoadoutsOf(data []byte) rawLoadouts {
-	data = bytes.TrimPrefix(data, byteOrderMark)
-	end := bytes.LastIndexByte(data, '\n')
-	if end < 0 {
-		return rawLoadouts{}
-	}
 	var r rawLoadouts
-	for line := range bytes.SplitSeq(data[:end], []byte("\n")) {
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(line, &fields) != nil || stringOf(fields["event"]) != eventLoadout {
+	for event, fields := range rawEvents(data) {
+		if event != eventLoadout {
 			continue
 		}
 		r.lines++

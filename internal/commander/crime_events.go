@@ -97,6 +97,17 @@ type CrimePaid struct {
 	Faction Opt[string]
 }
 
+// Line returns which of the two payment lines e is, by the contract of its
+// Kind: a PayBounties line for CrimeBounty, and a PayFines line otherwise.
+// It is the one place a payment's kind is turned back into the journal's
+// name of its line, beside the contract that pairs the two.
+func (e CrimePaid) Line() CrimeLine {
+	if e.Kind == CrimeBounty {
+		return PayBountiesLine
+	}
+	return PayFinesLine
+}
+
 // CrimeRecorded is a CrimeConfirm, CrimeBountyPayoff or Surrender line, each
 // of which the community's journal schemas give for update 4.5.0.0.
 type CrimeRecorded struct {

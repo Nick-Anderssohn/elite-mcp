@@ -16,6 +16,11 @@ const (
 	MaxSynthesisRows = 75
 
 	// MaxSynthesisKinds is the most kinds of synthesis one call may name.
+	// Nothing in this package enforces it: Synthesis is given resolved
+	// recipes and never sees a kind's name. It is the limit of the tool's
+	// kinds argument, which statetools writes into that argument's schema,
+	// and it is kept here, beside the limit on the rows, so that the two
+	// limits of a synthesis answer are in one place.
 	MaxSynthesisKinds = 10
 )
 

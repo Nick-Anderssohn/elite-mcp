@@ -249,5 +249,5 @@ func factionOut(f commander.SystemFaction) factionOutput {
 // conflictSideOut maps one side of a conflict: its stake by the display text
 // the game gave it, or as the game wrote it when it gave none.
 func conflictSideOut(s commander.ConflictSide) conflictSideOutput {
-	return conflictSideOutput{Name: s.Name, Stake: nameOrCode(s.StakeText, s.Stake.Value), DaysWon: optPtr(s.WonDays)}
+	return conflictSideOutput{Name: s.Name, Stake: displayOr(s.StakeText, s.Stake.Value), DaysWon: optPtr(s.WonDays)}
 }

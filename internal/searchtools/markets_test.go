@@ -689,6 +689,11 @@ func TestFindCommodityMarketsRareGoods(t *testing.T) {
 		{"neither_commodity_nor_rare_goods", map[string]any{"intent": "buy", "rare_goods": false},
 			"The call names no commodity and does not set rare_goods, so there is nothing to search for. " +
 				"Name a commodity and an intent, or set rare_goods to true for the stations that rare goods come from, and call again."},
+		// The domain's rule, in its words, and as early as the tool's own.
+		{"a_commodity_with_no_intent", map[string]any{"commodity": "Tritium"},
+			`The argument intent has the value "", which is empty, and a value is required. Give it a value and call again.`},
+		{"a_commodity_with_no_intent_and_a_blank_system", map[string]any{"commodity": "Tritium", "reference_system": "  "},
+			`The argument intent has the value "", which is empty, and a value is required. Give it a value and call again.`},
 		{"refuses_a_commodity", map[string]any{"rare_goods": true, "commodity": "Tritium"}, refusal("commodity")},
 		{"refuses_intent_sell", map[string]any{"rare_goods": true, "intent": "sell"}, refusal("intent sell")},
 		{"refuses_min_quantity", map[string]any{"rare_goods": true, "min_quantity": 5}, refusal("min_quantity")},

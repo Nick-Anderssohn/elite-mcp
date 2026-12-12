@@ -16,17 +16,6 @@ import (
 // A Power is kept as the line names it. A rank is an int, merits and seconds
 // are an int64, and a reputation is a float64.
 
-// loosely reads one key's raw value as a T, apart from the rest of its line:
-// not given when the line lacks the key, holds null, or holds a value that
-// is not a T.
-func loosely[T any](raw json.RawMessage) commander.Opt[T] {
-	var f field[T]
-	if len(raw) == 0 || json.Unmarshal(raw, &f) != nil {
-		return commander.Opt[T]{}
-	}
-	return f.opt()
-}
-
 // decodePowerplay decodes a Powerplay line into a PledgeListed.
 func decodePowerplay(line []byte) ([]commander.Event, bool) {
 	var raw struct {

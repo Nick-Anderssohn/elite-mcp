@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"strings"
 	"sync"
@@ -225,6 +226,84 @@ func noPledgeTextOf(why string) string {
 // cannot be given, word for word: the folder's names the flag and never a
 // path; an error that is not a NoPledgedPowerError is one that could not be
 // read; and a blank name is a Power that is not known, never "not pledged".
+// TestRefusedRoleReadsNoJournal checks that a call whose role the domain
+// refuses, on the call's own arguments, is refused in the domain's words
+// before the player's system or the pledged Power is asked for, whether or
+// not the call names its system and its Power; and that the stand-ins the
+// arguments are checked with reach no search, no text and no log line.
+func TestRefusedRoleReadsNoJournal(t *testing.T) {
+	notWithRole := func(arg, value string) string {
+		return fmt.Sprintf("The argument %s has the value %q, which cannot be given together with the pledge_role asked for. "+
+			"Leave one of the two out and call again.", arg, value)
+	}
+	cases := []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"acquisition_with_a_power_state", map[string]any{"pledge_role": "acquisition", "power_state": []string{"exploited"}},
+			notWithRole("power_state", "exploited")},
+		{"acquisition_with_powers", map[string]any{"pledge_role": "acquisition", "powers": []string{"Another Made Up Power"}},
+			notWithRole("powers", "Another Made Up Power")},
+		{"a_role_with_a_controlling_power", map[string]any{"pledge_role": "undermining", "controlling_power": []string{"Another Made Up Power"}},
+			notWithRole("controlling_power", "Another Made Up Power")},
+		{"reinforcement_with_the_unoccupied_state", map[string]any{"pledge_role": "reinforcement", "power_state": []string{"unoccupied"}},
+			notWithRole("power_state", "unoccupied")},
+		// A rule of the domain that is not of the role: three factions named
+		// where two may be.
+		{"too_many_factions", map[string]any{"pledge_role": "reinforcement",
+			"factions_present": []string{"Made Up Faction A", "Made Up Faction B"}, "controlling_faction": "Made Up Faction C"}, ""},
+	}
+	for _, c := range cases {
+		for label, named := range map[string]map[string]any{
+			"naming_neither":    nil,
+			"naming_the_system": {"reference_system": "Sol"},
+			"naming_the_power":  {"role_power": "A Made Up Power"},
+			"naming_both":       {"reference_system": "Sol", "role_power": "A Made Up Power"},
+		} {
+			t.Run(c.name+"/"+label, func(t *testing.T) {
+				args := maps.Clone(c.args)
+				maps.Copy(args, named)
+				fake, player, pledge := &fakeSearcher{systemPage: rolePage(pledgedPowerName)}, atHome(), pledged()
+				cs, logs := connectWithJournal(t, fake, fixedNow, player.system, pledge.get)
+				res := callTool(t, cs, findSystems, args)
+				if !res.IsError {
+					t.Fatalf("the call was answered, want it refused")
+				}
+				text := errorResultText(t, res)
+				if c.want != "" && text != c.want {
+					t.Errorf("refusal = %q\nwant      %q", text, c.want)
+				}
+				if n, m := player.callCount(), pledge.callCount(); n != 0 || m != 0 {
+					t.Errorf("the player's system was asked for %d times and the pledged Power %d times, want never", n, m)
+				}
+				if starts := fake.startsOf(); len(starts) != 0 {
+					t.Errorf("the searcher was asked %v, want nothing", starts)
+				}
+				if strings.Contains(text, "stand-in") || strings.Contains(logs.String(), "stand-in") {
+					t.Errorf("the stand-in reached a text or the log: %q, %s", text, logs.String())
+				}
+			})
+		}
+	}
+
+	// A call the domain does not refuse goes on to read what it left to the
+	// journal, and the search is given what the journal gave, never a
+	// stand-in.
+	t.Run("a_valid_call_reads_the_journal", func(t *testing.T) {
+		fake, player, pledge := &fakeSearcher{systemPage: rolePage(pledgedPowerName)}, atHome(), pledged()
+		cs, _ := connectWithJournal(t, fake, fixedNow, player.system, pledge.get)
+		mcptest.Answer(t, callTool(t, cs, findSystems, map[string]any{"pledge_role": "reinforcement"}))
+		if n, m := player.callCount(), pledge.callCount(); n != 1 || m != 1 {
+			t.Errorf("the player's system was asked for %d times and the pledged Power %d times, want once each", n, m)
+		}
+		q := fake.lastSystemQuery(t)
+		if q.ReferenceSystem != playerHome || q.RolePower != pledgedPowerName {
+			t.Errorf("the search started from %q for %q, want the journal's %q and %q", q.ReferenceSystem, q.RolePower, playerHome, pledgedPowerName)
+		}
+	})
+}
+
 func TestNoPledgedPowerWording(t *testing.T) {
 	for _, c := range noPledgeCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -323,6 +402,22 @@ func TestJournalPowerUnknownToSpansh(t *testing.T) {
 				if strings.Contains(text, unwanted) {
 					t.Errorf("the text says %q, blaming an argument the model did not type: %s", unwanted, text)
 				}
+			}
+		}
+	})
+	t.Run("a_list_held_back", func(t *testing.T) {
+		// Were search to hold the list of Powers back, the text gives the
+		// names it offers in the words of any held-back list, and never
+		// calls them the closest names or the whole list.
+		held := &search.UnknownNameError{Vocabulary: search.VocabPower, Name: pledgedPowerName,
+			Suggestions: []string{"Made Up Powers"}, ListSize: 300}
+		want := journalPowerSentence +
+			` Every name Spansh lists that shares a word with it or differs from it only by a final s: "Made Up Powers". ` +
+			`Spansh's Power list holds 300 names, and none of the others shares a word with "Made Up Power". ` +
+			`No search was made. Ask the user which Power to search for, and call again with it as role_power.`
+		for _, err := range []error{refused(held), held} {
+			if text := ask(t, err, nil); text != want {
+				t.Errorf("\n got: %s\nwant: %s", text, want)
 			}
 		}
 	})

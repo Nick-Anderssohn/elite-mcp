@@ -347,6 +347,35 @@ func TestLoadoutOfShip(t *testing.T) {
 			t.Errorf("a change to a view reached the state:\n got %+v\nwant %+v", again.Loadout, want.Loadout)
 		}
 	})
+	t.Run("a_state_warning_stays", func(t *testing.T) {
+		// The view of a ship in storage, and of an id that is no ship of the
+		// player's, drops the warnings of the side files and keeps those of
+		// the state itself, here the lines the reader dropped.
+		for _, id := range []ShipID{storedSidewinder, notAShip} {
+			files := hangarFiles()
+			files[1].dropped = 2
+			src := source(files...)
+			src.modulePower = SideFile[ModulePower]{State: SideNotReady}
+			v := loadoutOfShip(t, track(src), id)
+			if !slices.Contains(v.Warnings, Warning{Kind: WarnLinesDropped, Count: 2}) {
+				t.Errorf("ship %d: the view warns %v, want the 2 lines dropped among them", id, v.Warnings)
+			}
+			if slices.ContainsFunc(v.Warnings, func(w Warning) bool { return w.Kind == WarnSideFileNotReady }) {
+				t.Errorf("ship %d: the view warns %v, want no warning of ModulesInfo.json", id, v.Warnings)
+			}
+		}
+		// The ship flown, asked by its id, carries both.
+		files := hangarFiles()
+		files[1].dropped = 2
+		src := source(files...)
+		src.modulePower = SideFile[ModulePower]{State: SideNotReady}
+		v := loadoutOfShip(t, track(src), flownCobra)
+		for _, kind := range []WarningKind{WarnLinesDropped, WarnSideFileNotReady} {
+			if !slices.ContainsFunc(v.Warnings, func(w Warning) bool { return w.Kind == kind }) {
+				t.Errorf("the ship flown: the view warns %v, want %v among them", v.Warnings, kind)
+			}
+		}
+	})
 	t.Run("a_newer_game_is_warned_of_once", func(t *testing.T) {
 		for _, version := range []string{"4.6.0.0", "4.4.2.1"} {
 			want := 0

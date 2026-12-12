@@ -130,6 +130,36 @@ func (st starts) resolve(ctx context.Context, named string, arg startArg) (strin
 	return cur.Name, start{arg: arg, fromPlayer: true, player: cur}, nil
 }
 
+// standIn stands in, while a call's arguments are checked before any journal
+// file is read, for a name the journal files would give: the player's
+// system, or the Power the player is pledged to. The domain names the value
+// of such a name only to say that it is missing, which a stand-in never is,
+// so no text the model reads and no log line can hold it.
+const standIn = "stand-in"
+
+// orStandIn returns named, or the stand-in when named has no text in it once
+// trimmed, which is when resolve and resolveRolePower ask the journal.
+func orStandIn(named string) string {
+	if strings.TrimSpace(named) == "" {
+		return standIn
+	}
+	return named
+}
+
+// refusedUnread returns the error the model reads when the domain refuses a
+// query on the call's own arguments, and nil when it does not. A tool calls
+// it before it resolves what the call left to the journal, with a query
+// whose names the journal would give are stand-ins, so that a call the
+// domain refuses reads no journal file. The rule and its words stay the
+// domain's: this runs Normalize, which the search runs again on the query it
+// is given, and words its error as toolError does.
+func refusedUnread[Q interface{ Normalize() (Q, error) }](q Q, props map[string]string) error {
+	if _, err := q.Normalize(); err != nil {
+		return toolError(err, props)
+	}
+	return nil
+}
+
 // noPlayerSystemWhy is why a server that was given no way to read the
 // player's position cannot give the player's system.
 const noPlayerSystemWhy = "this server was started with no way to read the player's position."

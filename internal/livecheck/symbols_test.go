@@ -595,8 +595,9 @@ func givenDisplayTexts(e commander.Event, c *displayTextCount) {
 
 // rawDisplayTexts counts, in a raw journal file, with no decoder of journal,
 // the twins at the places of the four display texts that hold a text that is
-// not empty or only spaces. A line that does not parse is skipped:
-// TestLiveRead counts those.
+// not empty or only spaces. It reads the lines wholeRawLines gives: as the
+// reader does, only whole lines, so a last line still being written is not
+// counted. A line that does not parse is skipped: TestLiveRead counts those.
 func rawDisplayTexts(data []byte, c *displayTextCount) {
 	type object = map[string]json.RawMessage
 	holdsText := func(raw json.RawMessage) bool { return strings.TrimSpace(stringOf(raw)) != "" }
@@ -614,13 +615,12 @@ func rawDisplayTexts(data []byte, c *displayTextCount) {
 			}
 		}
 	}
-	data = bytes.TrimPrefix(data, byteOrderMark)
-	for line := range bytes.SplitSeq(data, []byte("\n")) {
+	for _, line := range wholeRawLines(data) {
 		if !bytes.Contains(line, []byte("_Localised")) {
 			continue
 		}
 		var fields object
-		if json.Unmarshal(bytes.TrimSpace(line), &fields) != nil {
+		if json.Unmarshal(line, &fields) != nil {
 			continue
 		}
 		event := stringOf(fields["event"])

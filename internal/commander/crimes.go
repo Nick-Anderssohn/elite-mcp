@@ -212,20 +212,11 @@ func (h *heldCrimes) paid(e CrimePaid, here crimeHere) {
 		return
 	}
 	h.matchedNothing++
-	r := CrimeRecord{Line: paymentLine(e.Kind), At: e.At, System: here.system, GameVersion: here.version, AllFines: e.AllFines}
+	r := CrimeRecord{Line: e.Line(), At: e.At, System: here.system, GameVersion: here.version, AllFines: e.AllFines}
 	if named {
 		r.Jurisdiction.Name = e.Faction
 	}
 	h.lines = append(h.lines, heldCrimeLine{records: []CrimeRecord{r}, deathsBefore: h.deaths})
-}
-
-// paymentLine returns the line of a payment of a kind: the decoder gives a
-// PayBounties line the kind CrimeBounty and a PayFines line CrimeFine.
-func paymentLine(k CrimeKind) CrimeLine {
-	if k == CrimeBounty {
-		return PayBountiesLine
-	}
-	return PayFinesLine
 }
 
 // die applies a death: it clears nothing, and is counted.
@@ -331,6 +322,12 @@ type FinesAndBounties struct {
 	Bounties         CrimeRows
 	// Total is Fines.Sum plus Bounties.Sum.
 	Total int64
+	// RowsLeftOut is how many rows of both kinds the lists leave out,
+	// Fines.LeftOut plus Bounties.LeftOut, and LeftOutTotal their estimates
+	// added up, Fines.LeftOutSum plus Bounties.LeftOutSum, held at the
+	// largest amount as every sum is.
+	RowsLeftOut  int
+	LeftOutTotal int64
 	// SumsGiven says whether the sums may be shown: true while no crime line
 	// gave a record and none was counted as not read. The sums are set
 	// either way.
@@ -376,6 +373,8 @@ func (s *State) FinesAndBounties() FinesAndBounties {
 		out.CountsFromReason = CrimesCountFromLookBackLimit
 	}
 	out.Total = addCapped(out.Fines.Sum, out.Bounties.Sum)
+	out.RowsLeftOut = out.Fines.LeftOut + out.Bounties.LeftOut
+	out.LeftOutTotal = addCapped(out.Fines.LeftOutSum, out.Bounties.LeftOutSum)
 	out.Records, out.RecordsLeftOut = recordsOf(h.lines)
 	return out
 }

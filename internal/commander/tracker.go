@@ -142,12 +142,11 @@ func (t *Tracker) LoadoutOfShip(ctx context.Context, id ShipID) (LoadoutView, er
 		needs:       loadoutOfShipNeeds,
 		modulePower: true,
 		take: func(r reading) LoadoutView {
-			whose, stored := r.state.whoseShip(id, r.meta.TakenAt)
+			whose, ship, l := r.state.shipNamed(id, r.meta.TakenAt)
 			switch whose {
 			case TheShipFlown:
 				return loadoutOfTheShipFlown(r)
 			case ShipInStorage:
-				ship, l := r.state.storedShipLoadout(stored)
 				p := storedShipPower(&l)
 				meta := r.metaOfNoSideFile()
 				meta.Warnings = append(meta.Warnings, loadoutWarnings(l)...)
@@ -349,15 +348,8 @@ func (t *Tracker) EngineeringInputsOfShip(ctx context.Context, id ShipID) (Engin
 	return ask(ctx, t, question[EngineeringInputsView]{
 		needs: engineeringInputsOfShipNeeds,
 		take: func(r reading) EngineeringInputsView {
-			whose, stored := r.state.whoseShip(id, r.meta.TakenAt)
-			switch whose {
-			case TheShipFlown:
-				return engineeringInputsOf(r, whose, r.state.Ship(), r.state.CurrentLoadout())
-			case ShipInStorage:
-				ship, l := r.state.storedShipLoadout(stored)
-				return engineeringInputsOf(r, whose, ship, l)
-			}
-			return engineeringInputsOf(r, whose, ShipIdentity{}, Loadout{})
+			whose, ship, l := r.state.shipNamed(id, r.meta.TakenAt)
+			return engineeringInputsOf(r, whose, ship, l)
 		},
 	})
 }

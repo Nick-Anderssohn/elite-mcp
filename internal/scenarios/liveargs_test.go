@@ -112,6 +112,10 @@ func TestLiveArgs(t *testing.T) {
 				"no_ship":        shipList(nil),
 				"empty":          {},
 				"ships_not_list": {"ships": "Made Up"},
+				// The ship flown is known and the journals have not given
+				// its id: the tool leaves the id out, and no ship is named.
+				"flying_without_an_id":    {"ships": []any{}, "flying": map[string]any{"type": "Made Up"}},
+				"flying_alone_without_id": {"flying": map[string]any{"type": "Made Up"}},
 			} {
 				args := argsOf(t, s, answer)
 				if !reflect.DeepEqual(args, others(s)) {
@@ -156,7 +160,7 @@ func TestLiveArgs(t *testing.T) {
 				"a_float_too_big":   shipList(nil, 1e17),
 				"a_row_without":     {"ships": []any{map[string]any{"type": "Made Up"}}},
 				"a_row_not_object":  {"ships": []any{"MARKER-4"}},
-				"flying_without_id": {"flying": map[string]any{"type": "Made Up"}},
+				"flying_id_is_null": {"flying": map[string]any{"type": "Made Up", "id": nil}},
 			} {
 				args, err := s.LiveArgs(answer)
 				if !errors.Is(err, scenarios.ErrNoLiveShipID) {

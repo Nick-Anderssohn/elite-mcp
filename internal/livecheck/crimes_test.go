@@ -462,19 +462,14 @@ func countRawCrimes(dir string) (rawCrimes, error) {
 }
 
 // rawCrimesOf counts the lines of the six kinds of one journal file, and adds
-// their unknown keys to unknown. As the reader does, it reads only whole
-// lines, those that end in a line end, and skips a line that is not a JSON
-// object with an event name.
+// their unknown keys to unknown. It reads the lines wholeRawLines gives: as
+// the reader does, only whole lines, those that end in a line end; and it
+// skips a line that is not a JSON object with an event name. The file's first
+// line is looked at for the header.
 func rawCrimesOf(data []byte, unknown map[string]struct{}) rawCrimeCounts {
-	data = bytes.TrimPrefix(data, byteOrderMark)
-	end := bytes.LastIndexByte(data, '\n')
-	if end < 0 {
-		return rawCrimeCounts{}
-	}
 	var c rawCrimeCounts
 	checked := false
-	for i, line := range bytes.Split(data[:end], []byte("\n")) {
-		line = bytes.TrimSpace(line)
+	for i, line := range wholeRawLines(data) {
 		if i == 0 {
 			checked = headerOfCheckedBuild(line)
 		}

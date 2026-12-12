@@ -372,7 +372,7 @@ func (s *State) Missions(now time.Time) Missions {
 	}
 	rows := make([]Mission, 0, len(c.missions.byID))
 	for id, m := range c.missions.byID {
-		rows = append(rows, m.view(s, id, now, s.stubReason(m)))
+		rows = append(rows, m.view(s.stationShownOpt, id, now, s.stubReason(m)))
 	}
 	slices.SortFunc(rows, compareMissions)
 	out := Missions{Known: KnownYes, ListedAt: c.missions.listAt, Total: len(rows)}
@@ -395,9 +395,10 @@ func (s *State) stubReason(m *heldMission) Known {
 }
 
 // view returns a held mission as a view shows it, at now, with the names of
-// its stations as s shows them. A stub's details are not found for the
-// reason missing.
-func (m *heldMission) view(s *State, id MissionID, now time.Time, missing Known) Mission {
+// its stations as shown gives them, which is the State's rule for the name a
+// station is shown by. A stub's details are not found for the reason
+// missing.
+func (m *heldMission) view(shown func(Opt[string]) Opt[string], id MissionID, now time.Time, missing Known) Mission {
 	status := m.status
 	if m.expiry.Given && now.After(m.expiry.Value) {
 		status = MissionIsExpired
@@ -413,8 +414,8 @@ func (m *heldMission) view(s *State, id MissionID, now time.Time, missing Known)
 	return Mission{
 		ID: id, Name: a.Name, Title: title, Status: status, Details: KnownYes,
 		AcceptedAt: Some(a.At), Expires: m.expiry, Faction: a.Faction,
-		OriginSystem: m.originSystem, OriginStation: s.stationShownOpt(m.originStation),
-		DestinationSystem: m.destSystem, DestinationStation: s.stationShownOpt(m.destStation), DestinationSettlement: m.destSettlement,
+		OriginSystem: m.originSystem, OriginStation: shown(m.originStation),
+		DestinationSystem: m.destSystem, DestinationStation: shown(m.destStation), DestinationSettlement: m.destSettlement,
 		Reward: a.Reward, Commodity: a.Commodity, CommodityName: a.CommodityName, Count: a.Count,
 		Collected: m.collected, Delivered: m.delivered, TotalToDeliver: m.totalToDeliver,
 		KillCount: a.KillCount, TargetType: a.TargetType, TargetTypeName: a.TargetTypeName,

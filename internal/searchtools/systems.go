@@ -232,6 +232,13 @@ func findSystemsDef() toolkit.Def {
 
 func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findSystemsDef(), func(ctx context.Context, in findSystemsInput) (findSystemsOutput, error) {
+		// The domain's rules of the arguments come first, so a call they
+		// refuse, such as a role with what it cannot be given with, reads
+		// no journal file: the pledged Power of a commander no line shows
+		// as pledged takes every journal file inside the look-back.
+		if err := refusedUnread(systemQuery(in.withStandIns()), systemQueryFields); err != nil {
+			return findSystemsOutput{}, err
+		}
 		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findSystemsOutput{}, err
@@ -255,6 +262,17 @@ func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts
 		out.pledgeOut = role.out(p.RolePower)
 		return out, nil
 	})
+}
+
+// withStandIns returns the arguments with a stand-in for each name the
+// journal files would give: the reference system when the call names none,
+// and the role's Power when the call gives a role and names none.
+func (in findSystemsInput) withStandIns() findSystemsInput {
+	in.ReferenceSystem = orStandIn(in.ReferenceSystem)
+	if in.PledgeRole != "" {
+		in.RolePower = orStandIn(in.RolePower)
+	}
+	return in
 }
 
 // systemQuery maps the arguments to the domain query, field by field. Names

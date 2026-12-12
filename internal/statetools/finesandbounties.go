@@ -200,9 +200,9 @@ func finesAndBountiesOut(v commander.FinesAndBountiesView) finesAndBountiesOutpu
 	} else {
 		missing = append(missing, notKnown{Part: sumsPart, Why: sumsNotGivenWhy})
 	}
-	if n := f.Fines.LeftOut + f.Bounties.LeftOut; n > 0 {
-		out.RowsLeftOut = ptr(n)
-		out.LeftOutCr = ptr(f.Fines.LeftOutSum + f.Bounties.LeftOutSum)
+	if f.RowsLeftOut > 0 {
+		out.RowsLeftOut = ptr(f.RowsLeftOut)
+		out.LeftOutCr = ptr(f.LeftOutTotal)
 	}
 	for _, r := range f.Records {
 		out.CrimeRecords = append(out.CrimeRecords, crimeRecord(r))
@@ -248,22 +248,4 @@ func crimeRecord(r commander.CrimeRecord) crimeRecordOutput {
 		ConfirmedBounty:  optPtr(j.ConfirmedBounty),
 		AllFines:         optPtr(r.AllFines),
 	}
-}
-
-// textGiven returns a text that is given, and "" for one that is not, which the
-// answer leaves out.
-func textGiven(o commander.Opt[string]) string {
-	if !o.Given {
-		return ""
-	}
-	return o.Value
-}
-
-// aboveZero returns a pointer to a count above zero, and nil otherwise, so
-// that the answer holds the count only when there is something to count.
-func aboveZero(n int) *int {
-	if n <= 0 {
-		return nil
-	}
-	return ptr(n)
 }

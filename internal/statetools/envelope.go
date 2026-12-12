@@ -383,3 +383,40 @@ func round2(v float64) float64 {
 
 // ptr returns a pointer to a copy of v, for an optional field of an answer.
 func ptr[T any](v T) *T { return &v }
+
+// optPtr returns a pointer to an optional value, or nil when it is not
+// given.
+func optPtr[T any](o commander.Opt[T]) *T {
+	if !o.Given {
+		return nil
+	}
+	return ptr(o.Value)
+}
+
+// textGiven returns a text that is given, and "" for one that is not, which the
+// answer leaves out.
+func textGiven(o commander.Opt[string]) string {
+	if !o.Given {
+		return ""
+	}
+	return o.Value
+}
+
+// aboveZero returns a pointer to a count above zero, and nil otherwise, so
+// that the answer holds the count only when there is something to count.
+func aboveZero(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return ptr(n)
+}
+
+// displayOr is the text the game wrote for a player to read, in its
+// language, or the plain value when it wrote none: a thing's name or else
+// its code, and the display text beside a value or else the value.
+func displayOr(display commander.Opt[string], plain string) string {
+	if display.Given && display.Value != "" {
+		return display.Value
+	}
+	return plain
+}

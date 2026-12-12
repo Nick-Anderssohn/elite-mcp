@@ -1,9 +1,7 @@
 package livecheck
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -195,26 +193,12 @@ func (r *rawPlaces) add(d rawPlaces) {
 }
 
 // rawPlacesOf counts the place lines of one journal file, and those that hold
-// the key of each part. As the reader does, it reads only whole lines, those
-// that end in a line end, and skips a line that is not a JSON object with an
-// event name.
+// the key of each part. It reads the lines rawEvents gives: as the reader
+// does, only whole lines, and none that is not a JSON object.
 func rawPlacesOf(data []byte) rawPlaces {
-	data = bytes.TrimPrefix(data, byteOrderMark)
-	end := bytes.LastIndexByte(data, '\n')
-	if end < 0 {
-		return rawPlaces{}
-	}
 	var r rawPlaces
-	for line := range bytes.SplitSeq(data[:end], []byte("\n")) {
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(line, &fields) != nil {
-			continue
-		}
-		switch stringOf(fields["event"]) {
+	for event, fields := range rawEvents(data) {
+		switch event {
 		case eventLocation, eventFSDJump, eventCarrierJump:
 		default:
 			continue

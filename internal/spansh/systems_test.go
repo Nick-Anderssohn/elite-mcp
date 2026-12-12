@@ -428,6 +428,13 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 	}
 }
 
+// decodeSystemSearch decodes the answer of a system search that asked about
+// no station, as the adapter does: the stations each record embeds are not
+// read. It is the tests' shorthand for decodeSystems, the one entry point.
+func decodeSystemSearch(data []byte) (search.SystemPage, error) {
+	return decodeSystems(data, false)
+}
+
 // decodeSystemFile decodes a recorded system search answer.
 func decodeSystemFile(t *testing.T, name string) search.SystemPage {
 	t.Helper()

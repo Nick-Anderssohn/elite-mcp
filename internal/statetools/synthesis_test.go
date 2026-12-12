@@ -387,6 +387,26 @@ func TestSynthesisRefusesAnUnknownKind(t *testing.T) {
 			refusal(t, k)
 		}
 	})
+	t.Run("several_unknown_names", func(t *testing.T) {
+		// Every unknown name is given, in the order typed, a name typed
+		// twice once, and a name that was found is not among them.
+		fake := &fakeTracker{materials: synthesisView(madeHoldings()...)}
+		text := errorTextOf(t, fake, synthesis,
+			map[string]any{"kinds": []string{"Banana Munitions", "FSD Injection", "Caustic Sinks", "Banana Munitions"}})
+		if want := `No kind of synthesis in the server's list is named "Banana Munitions" or "Caustic Sinks".`; !strings.Contains(text, want) {
+			t.Errorf("the refusal does not say %q: %s", want, text)
+		}
+		if n := strings.Count(text, `"Banana Munitions"`); n != 1 {
+			t.Errorf("the refusal names a name typed twice %d times, want once: %s", n, text)
+		}
+		if fake.calls != 0 {
+			t.Errorf("the tracker was asked %d times, want none", fake.calls)
+		}
+		three := errorTextOf(t, fake, synthesis, map[string]any{"kinds": []string{"Caustic Sinks", "!!!", "Banana Munitions"}})
+		if want := `is named "Caustic Sinks", "!!!" or "Banana Munitions".`; !strings.Contains(three, want) {
+			t.Errorf("the refusal of three names does not say %q: %s", want, three)
+		}
+	})
 	t.Run("the_tracker_is_not_asked", func(t *testing.T) {
 		fake := &fakeTracker{materials: synthesisView(madeHoldings()...)}
 		errorTextOf(t, fake, synthesis, map[string]any{"kinds": []string{"Caustic Sinks"}})

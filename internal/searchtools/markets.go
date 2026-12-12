@@ -158,9 +158,16 @@ func findCommodityMarketsDef() toolkit.Def {
 
 func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findCommodityMarketsDef(), func(ctx context.Context, in findCommodityMarketsInput) (findCommodityMarketsOutput, error) {
-		// The tool's own rules come first, so a call they refuse reads no
-		// journal file and sends nothing.
+		// The tool's own rules come first, and then the domain's rules of
+		// the arguments, such as a commodity with no intent, checked with a
+		// stand-in for a system the call did not name: a call either
+		// refuses reads no journal file and sends nothing.
 		if err := in.check(); err != nil {
+			return findCommodityMarketsOutput{}, err
+		}
+		unread := in
+		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
+		if err := refusedUnread(marketQuery(unread), marketQueryFields); err != nil {
 			return findCommodityMarketsOutput{}, err
 		}
 		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
@@ -185,7 +192,8 @@ func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, 
 // check applies the tool's own rules of the call: a call asks for a
 // commodity or for the rare goods, and a rare goods search takes none of the
 // arguments that belong to one commodity. A commodity with no intent is
-// left to Normalize, whose rule and words it is.
+// left to Normalize, whose rule and words it is, and which the handler runs
+// before it reads a journal file.
 func (in findCommodityMarketsInput) check() error {
 	if !in.RareGoods {
 		if in.Commodity == "" {
@@ -201,21 +209,29 @@ func (in findCommodityMarketsInput) check() error {
 	return nil
 }
 
+// rareGoodsRefusals is the one list of the arguments a rare goods search
+// does not take, in the order a refusal names them: the words that name
+// each, and whether a call gave it. refusedWithRareGoods reads it, and a
+// test holds the sentence of rareGoodsSentences that lists them to its
+// words, so the description cannot name another list than the tool refuses.
+var rareGoodsRefusals = []struct {
+	words string
+	given func(findCommodityMarketsInput) bool
+}{
+	{"commodity", func(in findCommodityMarketsInput) bool { return in.Commodity != "" }},
+	{"intent sell", func(in findCommodityMarketsInput) bool { return in.Intent == search.SideSell }},
+	{"min_quantity", func(in findCommodityMarketsInput) bool { return in.MinQuantity != 0 }},
+	{"sort_by price", func(in findCommodityMarketsInput) bool { return in.SortBy == search.SortPrice }},
+}
+
 // refusedWithRareGoods returns the arguments of the call that a rare goods
-// search does not take, as the refusal names them, in a fixed order.
+// search does not take, as the refusal names them, in the list's order.
 func (in findCommodityMarketsInput) refusedWithRareGoods() []string {
 	var refused []string
-	if in.Commodity != "" {
-		refused = append(refused, "commodity")
-	}
-	if in.Intent == search.SideSell {
-		refused = append(refused, "intent sell")
-	}
-	if in.MinQuantity != 0 {
-		refused = append(refused, "min_quantity")
-	}
-	if in.SortBy == search.SortPrice {
-		refused = append(refused, "sort_by price")
+	for _, r := range rareGoodsRefusals {
+		if r.given(in) {
+			refused = append(refused, r.words)
+		}
 	}
 	return refused
 }

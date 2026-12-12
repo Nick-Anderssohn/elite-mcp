@@ -55,13 +55,16 @@ func crimeRowsOf(rows ...commander.CrimeRow) commander.CrimeRows {
 
 // finesView is a view of the fines and bounties given, with the records
 // given, counting from the oldest journal, every part known and the sums
-// given. Every amount is made up; the factions are well-known public ones.
+// given, the totals of both kinds added up as commander adds them for
+// amounts this small. Every amount is made up; the factions are well-known
+// public ones.
 func finesView(fines, bounties commander.CrimeRows, records ...commander.CrimeRecord) commander.FinesAndBountiesView {
 	return commander.FinesAndBountiesView{
 		Meta: commander.Meta{AsOf: asOf, TakenAt: fixedNow, Game: commander.GameIsOpen, Counts: commander.ReadCounts{Lines: 300, FilesWalked: 6}},
 		FinesAndBounties: commander.FinesAndBounties{
 			Known: commander.KnownYes, CountsFrom: crimesFrom, CountsFromReason: commander.CrimesCountFromOldestJournal,
 			Fines: fines, Bounties: bounties, Total: fines.Sum + bounties.Sum, SumsGiven: true,
+			RowsLeftOut: fines.LeftOut + bounties.LeftOut, LeftOutTotal: fines.LeftOutSum + bounties.LeftOutSum,
 			Records: append([]commander.CrimeRecord{}, records...),
 		},
 	}
@@ -468,6 +471,7 @@ func largestFinesAndBounties(t *testing.T) {
 		v := finesView(l, l, records...)
 		f := &v.FinesAndBounties
 		f.Total, f.SumsGiven, f.RecordsLeftOut = math.MaxInt64, sums, math.MaxInt32
+		f.RowsLeftOut, f.LeftOutTotal = 2*math.MaxInt32, math.MaxInt64
 		f.CrimeLinesNotRead, f.PaymentsMatchingNothing, f.DeathsNotFollowed = math.MaxInt32, math.MaxInt32, math.MaxInt32
 		v.LoginArriving = true
 		v.Warnings = largestWarnings()

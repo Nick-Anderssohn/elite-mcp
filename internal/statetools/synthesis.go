@@ -179,7 +179,8 @@ func addSynthesis(s *mcp.Server, t Tracker, e errorTexts) error {
 
 // synthesisRecipesOf returns the recipes of the kinds the names name, each
 // kind once, in the order of gamedata.AllSynthesisRecipes; every recipe when
-// no name is given. A name that names no kind is the error the model reads.
+// no name is given. A name that names no kind is the error the model reads,
+// which gives every such name, in the order typed, a name typed twice once.
 func synthesisRecipesOf(names []string) ([]gamedata.SynthesisRecipe, error) {
 	all := gamedata.AllSynthesisRecipes()
 	if len(names) == 0 {
@@ -190,7 +191,10 @@ func synthesisRecipesOf(names []string) ([]gamedata.SynthesisRecipe, error) {
 	for _, name := range names {
 		found, choices := gamedata.FindSynthesisKinds(name)
 		if len(found) == 0 {
-			unknown, every = append(unknown, name), choices
+			if !slices.Contains(unknown, name) {
+				unknown = append(unknown, name)
+			}
+			every = choices
 			continue
 		}
 		kinds = append(kinds, found...)

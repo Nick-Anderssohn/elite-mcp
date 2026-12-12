@@ -195,14 +195,17 @@ func (s Scenario) LiveArgs(shipList map[string]any) (map[string]any, error) {
 
 // liveShipID returns the id an answer of ShipListTool names a ship by: that
 // of the first row of ships, or, with no row, that of flying; false when it
-// has neither.
+// has neither. A flying that holds no id names no ship: the tool leaves the
+// id out when the journals have not given the id of the ship flown.
 func liveShipID(answer map[string]any) (any, bool) {
 	if rows, ok := answer[shipRows].([]any); ok && len(rows) > 0 {
 		row, _ := rows[0].(map[string]any)
 		return row["id"], true
 	}
 	if flying, ok := answer["flying"].(map[string]any); ok {
-		return flying["id"], true
+		if id, present := flying["id"]; present {
+			return id, true
+		}
 	}
 	return nil, false
 }

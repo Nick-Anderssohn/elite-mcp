@@ -83,6 +83,24 @@ func (s *State) whoseShip(id ShipID, now time.Time) (WhoseShip, StoredShip) {
 	return NotThePlayersShip, StoredShip{}
 }
 
+// shipNamed returns whose ship an id is, by whoseShip, with the ship and its
+// loadout: for the ship flown, the ship and the loadout Loadout gives; for a
+// ship in storage, those of storedShipLoadout; and for an id that is not the
+// player's or cannot be told, neither. It is the one place that picks the
+// ship and the loadout of the four cases, for every question that names a
+// ship by its id.
+func (s *State) shipNamed(id ShipID, now time.Time) (WhoseShip, ShipIdentity, Loadout) {
+	whose, stored := s.whoseShip(id, now)
+	switch whose {
+	case TheShipFlown:
+		return whose, s.Ship(), s.CurrentLoadout()
+	case ShipInStorage:
+		ship, l := s.storedShipLoadout(stored)
+		return whose, ship, l
+	}
+	return whose, ShipIdentity{}, Loadout{}
+}
+
 // storedShipLoadout returns the ship and the loadout of a ship in storage:
 // the ship as the stored ships question shows it, and the loadout held under
 // its id, or, with none held, not known for the reason the walk ended. A

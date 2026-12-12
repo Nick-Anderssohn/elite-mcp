@@ -581,22 +581,14 @@ type factionRow struct {
 	Allegiance       string   `json:"allegiance"`
 }
 
-// decodeSystemSearch decodes a system search's answer into a page holding
-// the rows, Total and TotalIsCapped. Each row holds every faction, whole,
-// every Power and every entry of conflict progress the answer lists; an allegiance, a faction's included, a
-// security level or a Power state the domain does not know, such as the junk
-// security values, decodes as empty.
-// An answer that does not decode is a *search.SourceContractError. It is the
-// answer of a search that asked about no station: the stations each record
-// embeds are not read (see decodeSystems).
-func decodeSystemSearch(data []byte) (search.SystemPage, error) {
-	return decodeSystems(data, false)
-}
-
-// decodeSystems decodes a system search's answer as decodeSystemSearch does,
-// and, when stations is set, also each row's embedded stations, every one,
-// in the record's order; when it is not, they are never read, whatever their
-// shape. stations is set for a search with a station service alone. An
+// decodeSystems decodes a system search's answer into a page holding the
+// rows, Total and TotalIsCapped. Each row holds every faction, whole, every
+// Power and every entry of conflict progress the answer lists; an
+// allegiance, a faction's included, a security level or a Power state the
+// domain does not know, such as the junk security values, decodes as empty.
+// When stations is set, it also decodes each row's embedded stations, every
+// one, in the record's order; when it is not, they are never read, whatever
+// their shape. stations is set for a search with a station service alone. An
 // answer, or a row's stations, that does not decode is a
 // *search.SourceContractError.
 func decodeSystems(data []byte, stations bool) (search.SystemPage, error) {

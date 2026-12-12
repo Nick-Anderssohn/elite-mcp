@@ -165,6 +165,29 @@ func TestCrimeLedger(t *testing.T) {
 		crimeRowsAre(t, "fines", v.Fines)
 	})
 
+	t.Run("an_older_line_keeps_the_latest", func(t *testing.T) {
+		// A line whose time is before the row's latest adds its amount and is
+		// counted, and the row keeps the time and the game version of its
+		// latest line.
+		v := crimesOf(t, withCrimes(fined(5, gaia, 100), fined(3, gaia, 50)))
+		crimeRowsAre(t, "fines", v.Fines, crimeRow(gaia, "Sol", 150, 2, 5))
+
+		older := file(-1, login(-1440, pilot, pilotFID), locatedIn(-1440, "Sol"), fined(5, gaia, 100))
+		older.header.GameVersion = "4.5.0.0"
+		newer := file(0, login(0, pilot, pilotFID), fined(3, gaia, 50))
+		v = crimesOf(t, replay(held(older, newer)))
+		if got := v.Fines.Rows; len(got) != 1 || got[0].Estimated != 150 || got[0].Crimes != 2 ||
+			!got[0].LatestAt.Equal(at(5)) || got[0].GameVersion != Some("4.5.0.0") {
+			t.Errorf("fines = %+v, want one row of 150 from 2 lines, with the time and the version of the latest line, 4.5.0.0", got)
+		}
+		// A line of the same time as the latest is the latest.
+		same := file(0, login(0, pilot, pilotFID), fined(5, gaia, 50))
+		v = crimesOf(t, replay(held(older, same)))
+		if got := v.Fines.Rows; len(got) != 1 || got[0].GameVersion != Some(checkedVersion) {
+			t.Errorf("fines = %+v, want the version of the line applied last at the same time, %s", got, checkedVersion)
+		}
+	})
+
 	t.Run("one_faction_in_two_systems", func(t *testing.T) {
 		v := crimesOf(t, withCrimes(bountied(1, gaia, 1000), bountied(2, gaia, 2000), jumped(3, "Alpha Centauri"),
 			bountied(4, gaia, 4000)))
@@ -336,6 +359,19 @@ func TestCrimeLedger(t *testing.T) {
 		s.Apply(login(5, pilot, pilotFID))
 		crimeRowsAre(t, "the first commander's fines", crimesOf(t, s).Fines, crimeRow(gaia, "Sol", 100, 1, 1))
 	})
+}
+
+// TestCrimePaidLine holds the one place a payment's kind is turned into the
+// journal's name of its line.
+func TestCrimePaidLine(t *testing.T) {
+	for kind, want := range map[CrimeKind]CrimeLine{CrimeFine: PayFinesLine, CrimeBounty: PayBountiesLine} {
+		if got := (CrimePaid{Kind: kind}).Line(); got != want {
+			t.Errorf("the line of a payment of %v is %q, want %q", kind, got, want)
+		}
+		if !slices.Contains(AllCrimeLines(), want) {
+			t.Errorf("%q is not on the list of crime lines", want)
+		}
+	}
 }
 
 func TestCrimeRecords(t *testing.T) {
@@ -634,6 +670,9 @@ func TestCrimeRows(t *testing.T) {
 		if f.Sum != sum || v.Total != sum+7 {
 			t.Errorf("sum %d, total %d; want %d and %d, the rows left out included", f.Sum, v.Total, sum, sum+7)
 		}
+		if v.RowsLeftOut != 3 || v.LeftOutTotal != 1000+1001+1002 {
+			t.Errorf("of both kinds, %d rows left out of %d; want 3 of 3003", v.RowsLeftOut, v.LeftOutTotal)
+		}
 		if f.Rows[0].Estimated != int64(1000+MaxCrimeRows+2) || f.Rows[MaxCrimeRows-1].Estimated != 1003 {
 			t.Errorf("rows from %d to %d, want the largest", f.Rows[0].Estimated, f.Rows[MaxCrimeRows-1].Estimated)
 		}
@@ -644,6 +683,30 @@ func TestCrimeRows(t *testing.T) {
 		v = crimesOf(t, withCrimes(events[:MaxCrimeRows]...))
 		if v.Fines.LeftOut != 0 || v.Fines.LeftOutSum != 0 || len(v.Fines.Rows) != MaxCrimeRows {
 			t.Errorf("at the limit: %d rows, %d left out", len(v.Fines.Rows), v.Fines.LeftOut)
+		}
+		if v.RowsLeftOut != 0 || v.LeftOutTotal != 0 {
+			t.Errorf("at the limit, of both kinds: %d rows left out of %d, want none", v.RowsLeftOut, v.LeftOutTotal)
+		}
+	})
+
+	t.Run("left_out_of_both_kinds", func(t *testing.T) {
+		// One row of each kind past the limit: neither kind's left-out sum
+		// passes the largest amount, and the two together do.
+		const each = math.MaxInt64/2 + 10
+		var events []Event
+		for i := range MaxCrimeRows + 1 {
+			faction := fmt.Sprintf("Made Up Faction %03d", i)
+			events = append(events, fined(2*i+1, faction, each), bountied(2*i+2, faction, each))
+		}
+		v := crimesOf(t, withCrimes(events...))
+		if v.Fines.LeftOut != 1 || v.Bounties.LeftOut != 1 || v.RowsLeftOut != 2 {
+			t.Errorf("left out: %d fines, %d bounties, %d of both; want 1, 1 and 2", v.Fines.LeftOut, v.Bounties.LeftOut, v.RowsLeftOut)
+		}
+		if v.Fines.LeftOutSum != each || v.Bounties.LeftOutSum != each {
+			t.Errorf("left out: %d of fines, %d of bounties; want %d of each", v.Fines.LeftOutSum, v.Bounties.LeftOutSum, int64(each))
+		}
+		if v.LeftOutTotal != math.MaxInt64 {
+			t.Errorf("left out of both kinds: %d, want it held at the largest amount, never wrapped", v.LeftOutTotal)
 		}
 	})
 

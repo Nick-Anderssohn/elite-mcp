@@ -1,0 +1,61 @@
+package searchtools
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
+
+// TestRareGoodsSentenceListsWhatIsRefused holds the sentence of the
+// description that lists the arguments a rare goods search refuses to
+// rareGoodsRefusals, the one list the tool refuses by: the same arguments,
+// no more and no fewer, so the description cannot go on naming an old list.
+// It also holds each row of the list to the argument its words name.
+func TestRareGoodsSentenceListsWhatIsRefused(t *testing.T) {
+	const end = " are then refused."
+	at := strings.Index(rareGoodsSentences, end)
+	if at < 0 || strings.Count(rareGoodsSentences, end) != 1 {
+		t.Fatalf("the rare goods sentences do not hold %q once: %q", end, rareGoodsSentences)
+	}
+	sentence := rareGoodsSentences[:at]
+	sentence = sentence[strings.LastIndex(sentence, ". ")+len(". "):]
+	listed := strings.Split(strings.Replace(sentence, " and ", ", ", 1), ", ")
+
+	var refused []string
+	for _, r := range rareGoodsRefusals {
+		refused = append(refused, r.words)
+	}
+	if len(refused) == 0 {
+		t.Fatal("the list of what a rare goods search refuses is empty")
+	}
+	sortedListed, sortedRefused := slices.Sorted(slices.Values(listed)), slices.Sorted(slices.Values(refused))
+	if !slices.Equal(sortedListed, sortedRefused) {
+		t.Errorf("the description lists %q as refused, and the tool refuses %q", listed, refused)
+	}
+
+	// Each row is given by its own argument alone, and by nothing a rare
+	// goods search may hold.
+	giving := map[string]findCommodityMarketsInput{
+		"commodity":     {Commodity: "Tritium"},
+		"intent sell":   {Intent: search.SideSell},
+		"min_quantity":  {MinQuantity: 5},
+		"sort_by price": {SortBy: search.SortPrice},
+	}
+	for _, r := range rareGoodsRefusals {
+		in, ok := giving[r.words]
+		if !ok {
+			t.Errorf("the test knows no call that gives %q; add one", r.words)
+			continue
+		}
+		in.RareGoods = true
+		if got := in.refusedWithRareGoods(); !slices.Equal(got, []string{r.words}) {
+			t.Errorf("a call that gives %q alone is refused for %q", r.words, got)
+		}
+	}
+	allowed := findCommodityMarketsInput{RareGoods: true, Intent: search.SideBuy, SortBy: search.SortDistance}
+	if got := allowed.refusedWithRareGoods(); len(got) != 0 {
+		t.Errorf("a rare goods search to buy, by distance, is refused for %q", got)
+	}
+}

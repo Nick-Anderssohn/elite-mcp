@@ -239,13 +239,14 @@ func journalPowerUnknownText(err error, power string) (string, bool) {
 			listedByTyped = true
 		}
 	}
+	// The list is given in the words every refusal gives one in: whole, or,
+	// were search ever to hold a list of Powers back, the names it offers.
 	if !listedByTyped {
 		switch {
+		case heldBack(journal):
+			b.WriteString(" " + heldBackNames(journal))
 		case len(journal.Listed) > 0:
-			fmt.Fprintf(&b, " Every %s %s lists, %d names: %s.", journal.Vocabulary, sourceName, len(journal.Listed), quoteAll(journal.Listed))
-		case len(journal.Suggestions) > 0:
-			names := journal.Suggestions[:min(len(journal.Suggestions), search.MaxSuggestions)]
-			fmt.Fprintf(&b, " The closest names %s lists are: %s.", sourceName, quoteAll(names))
+			b.WriteString(" " + listedSentence(journal.Vocabulary, journal.Listed))
 		}
 	}
 	if len(typed) == 0 {

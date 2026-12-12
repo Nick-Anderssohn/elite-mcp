@@ -155,7 +155,7 @@ func statusOutput(v commander.StatusView) commanderStatusOutput {
 	}
 
 	if sh := v.Ship; sh.Known == commander.KnownYes {
-		ship, gaps := shipOut(sh)
+		ship, gaps := shipOutOf("ship", sh, commander.TheShipFlown)
 		out.Ship = &ship
 		missing = append(missing, gaps...)
 	} else {
@@ -196,23 +196,12 @@ func commanderReason(v commander.StatusView) commander.Known {
 	return commander.NotInJournals
 }
 
-// shipOut maps a known ship to its part of the answer, the property ship,
-// and lists the parts of it the journal has not given.
-func shipOut(sh commander.ShipIdentity) (shipOutput, []notKnown) {
-	return shipOutAs("ship", sh)
-}
-
-// shipOutAs maps a known ship, the ship the player flies, to the property
-// prop of the answer, and lists the parts of it the journal has not given,
-// each named under prop.
-func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) {
-	return shipOutOf(prop, sh, commander.TheShipFlown)
-}
-
-// shipOutOf is shipOutAs for a ship of whose case: the one helper that shows
-// a ship. A part the journal has not given is "not written yet" of the ship
-// flown, as just after a swap; of a ship in storage, which no login still
-// arriving writes, it is a part no journal file read gives.
+// shipOutOf maps a known ship of whose case to the property prop of the
+// answer, and lists the parts of it the journal has not given, each named
+// under prop: the one helper that shows a ship. A part the journal has not
+// given is "not written yet" of the ship flown, as just after a swap; of a
+// ship in storage, which no login still arriving writes, it is a part no
+// journal file read gives.
 func shipOutOf(prop string, sh commander.ShipIdentity, whose commander.WhoseShip) (shipOutput, []notKnown) {
 	notWritten := ""
 	if whose == commander.ShipInStorage {

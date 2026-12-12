@@ -87,17 +87,19 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `find_commodity_markets` (built)
 
-**Answers:** "Where can I buy Tritium cheapest within 50 ly, with at least 1,000 in stock?" "Where is the best place to sell Platinum with a large pad and demand for at least 500?"
+**Answers:** "Where can I buy Tritium cheapest within 50 ly, with at least 1,000 in stock?" "Where is the best place to sell Platinum with a large pad and demand for at least 500?" "Which rare goods can I buy within 30 ly of Lave, and at which stations?" "Where can I buy Lavian Brandy, and is that the station it comes from?"
 
 - **Filters:**
-  - One commodity, and whether the player wants to buy it or sell it.
-  - Least stock (when buying) or least demand (when selling).
-  - Greatest age of the market data: 3 days by default, up to 365.
-  - Sort by price or by distance.
+  - One commodity, and whether the player wants to buy it or sell it; or, with `rare_goods` and no commodity, the stations that rare goods come from.
+  - Least stock (when buying) or least demand (when selling). A rare goods search takes neither.
+  - Greatest age of the market data, up to 365 days: by default 3 days for a named commodity and 30 days for a rare goods search, since where a rare good comes from still answers the question when the market is weeks old.
+  - Sort by price or by distance. A rare goods search is nearest first, and a sort by price is refused.
   - Large pad only; in space or on a surface; distance from the arrival star.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
-- **Each result gives:** station, system, distance, distance from the arrival star, price per unit, stock or demand, largest pad, station type and kind, and the market data's age.
-- **Limits:** one commodity per call. There is no price limit as a filter; results are sorted by price instead.
+- **Each result gives:** station, system, distance, distance from the arrival star, price per unit, stock or demand, largest pad, station type and kind, and the market data's age. A row of a named commodity also says when Spansh marks the commodity as a rare good (`rare_good`) and when it marks the station as the one that rare good comes from (`home_station`).
+- **A rare goods search gives,** for each station, the rare goods that come from it (`home_rare_goods`), at most 4, each with the price the player pays and the supply Spansh last had for it, either of which can be 0, and how many more there are. Spansh marks which goods are rare and where each comes from; the server holds no list of rare goods.
+- **Not known:** an allocation limit. Spansh holds none: for a rare good it has the supply, demand and prices it has for any commodity, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. To sell a rare good, it is named with intent `sell`; on 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, which is what Spansh held that day and not a rule of the game.
+- **Limits:** one commodity per call, or the rare goods search. There is no price limit as a filter; results are sorted by price instead.
 
 ### `find_ships_and_modules` (built)
 

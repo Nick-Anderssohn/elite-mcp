@@ -316,6 +316,25 @@ func liveSignalsAnswer() map[string]any {
 	return a
 }
 
+// liveCrimesAnswer is an answer of fines_and_bounties as a real folder could
+// give it: a row of each kind, a payment line that cleared no row, and the
+// sums, which that record alone does not withhold.
+func liveCrimesAnswer() map[string]any {
+	a := liveAnswer()
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	a["fines"] = []any{map[string]any{
+		"faction": "Mother Gaia", "system": "Sol", "estimated_cr": 500.0, "crimes": 1.0,
+		"latest_crime_at": "2026-12-01T18:05:00Z", "game_version": "4.4.2.1",
+	}}
+	a["bounties_on_player"] = []any{map[string]any{
+		"faction": "Sol Workers' Party", "estimated_cr": 3000.0, "crimes": 2.0, "latest_crime_at": "2026-12-01T18:10:00Z",
+	}}
+	a["crime_records"] = []any{map[string]any{"line": "PayBounties", "written_at": "2026-12-01T18:30:00Z", "all_fines": false}}
+	a["estimated_fines_cr"], a["estimated_bounties_on_player_cr"], a["estimated_owed_cr"] = 500.0, 3000.0, 3500.0
+	a["payments_matching_nothing"] = 1.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -426,6 +445,32 @@ func TestLiveChecks(t *testing.T) {
 		"system": nil, "listed_since": nil, "signals_as_of": nil, "signals": []any{}, "signals_total": nil, "total": nil,
 		"not_known": notKnown("system", "signals"),
 	}
+	// crimeRecords returns records of fines_and_bounties, one of each line
+	// named.
+	crimeRecords := func(lines ...string) []any {
+		out := make([]any, len(lines))
+		for i, l := range lines {
+			out[i] = map[string]any{"line": l, "written_at": "2026-12-01T18:30:00Z"}
+		}
+		return out
+	}
+	// crimesWithheld is an answer of fines_and_bounties without its sums,
+	// with not_known saying why; crimesNewForm the same with records of the
+	// new form; crimesNothing an answer from a folder of no crime line; and
+	// crimesNotKnown one whose fines and bounties are not known.
+	crimesWithheld := map[string]any{
+		"estimated_fines_cr": nil, "estimated_bounties_on_player_cr": nil, "estimated_owed_cr": nil,
+		"not_known": notKnown("estimated_owed_cr"),
+	}
+	crimesNewForm := row(crimesWithheld, map[string]any{"crime_records": crimeRecords("CommitCrime", "CrimeConfirm", "PayFines")})
+	crimesNothing := map[string]any{
+		"fines": []any{}, "bounties_on_player": []any{}, "crime_records": []any{}, "payments_matching_nothing": nil,
+		"estimated_fines_cr": 0.0, "estimated_bounties_on_player_cr": 0.0, "estimated_owed_cr": 0.0,
+	}
+	crimesNotKnown := row(crimesWithheld, map[string]any{
+		"fines": []any{}, "bounties_on_player": []any{}, "crime_records": []any{}, "payments_matching_nothing": nil,
+		"counts_from": nil, "counts_from_reason": nil, "not_known": notKnown("fines_and_bounties"),
+	})
 	cases := []struct {
 		id     string
 		name   string
@@ -551,6 +596,43 @@ func TestLiveChecks(t *testing.T) {
 		{"SG3", "signals_not_known", signalsNotKnown, ""},
 		{"SG3", "system_listed_alone", map[string]any{"system": nil, "listed_since": nil, "not_known": notKnown("system")}, "listed_since"},
 		{"SG3", "a_carrier_named", map[string]any{"signals": signalRow(1, map[string]any{"name": "Made Up"})}, "signals[].name"},
+
+		{"LS1", "right", nil, ""},
+		{"LS1", "nothing_recorded", crimesNothing, ""},
+		{"LS1", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"LS1", "records_of_the_new_form", crimesNewForm, ""},
+		{"LS1", "a_line_not_read", row(crimesWithheld, map[string]any{"crime_records": []any{}, "crime_lines_not_read": 2.0}), ""},
+		{"LS1", "not_known", crimesNotKnown, ""},
+		{"LS1", "with_rows_left_out", map[string]any{"rows_left_out": 3.0, "left_out_cr": 900.0, "estimated_owed_cr": 4400.0,
+			"estimated_bounties_on_player_cr": 3900.0}, ""},
+		{"LS1", "every_record_line", map[string]any{"crime_records": crimeRecords("PayFines", "PayBounties")}, ""},
+		{"LS1", "fines_left_out", map[string]any{"fines": nil}, "fines"},
+		{"LS1", "bounties_not_a_list", map[string]any{"bounties_on_player": "Sol Workers' Party"}, "bounties_on_player"},
+		{"LS1", "records_left_out", map[string]any{"crime_records": nil}, "crime_records"},
+		{"LS1", "a_row_without_a_faction", map[string]any{"fines": []any{map[string]any{"estimated_cr": 500.0, "crimes": 1.0}}}, "fines[].faction"},
+		{"LS1", "a_row_at_zero", map[string]any{"fines": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": 0.0, "crimes": 1.0}}}, "fines[].estimated_cr"},
+		{"LS1", "a_row_of_no_crime_line", map[string]any{"bounties_on_player": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": 300.0, "crimes": 0.0}}},
+			"bounties_on_player[].crimes"},
+		{"LS1", "an_estimate_as_text", map[string]any{"bounties_on_player": []any{map[string]any{"faction": "Mother Gaia", "estimated_cr": "300", "crimes": 1.0}}},
+			"bounties_on_player[].estimated_cr"},
+		{"LS1", "a_record_of_another_line", map[string]any{"crime_records": crimeRecords("RedeemVoucher")}, "crime_records[].line"},
+		{"LS1", "a_record_with_no_line", map[string]any{"crime_records": []any{map[string]any{"written_at": "2026-12-01T18:30:00Z"}}}, "crime_records[].line"},
+		{"LS1", "reason_not_in_the_list", map[string]any{"counts_from_reason": "last_death"}, "counts_from_reason"},
+		{"LS1", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
+		{"LS1", "total_not_the_sum", map[string]any{"estimated_owed_cr": 3000.0}, "estimated_owed_cr"},
+		{"LS1", "a_sum_left_out", map[string]any{"estimated_fines_cr": nil}, "estimated_owed_cr"},
+		{"LS1", "total_as_text", map[string]any{"estimated_owed_cr": "3500"}, "estimated_owed_cr"},
+		{"LS1", "sums_left_out_unlisted", row(crimesWithheld, map[string]any{"not_known": notKnown("vouchers")}), "estimated_owed_cr"},
+		{"LS1", "sums_beside_a_record_of_a_crime_line", map[string]any{"crime_records": crimeRecords("PayFines", "CrimeConfirm")}, "estimated_fines_cr"},
+		{"LS1", "sums_beside_a_line_not_read", map[string]any{"crime_lines_not_read": 1.0}, "estimated_fines_cr"},
+		{"LS1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"LS2", "right", nil, ""},
+		{"LS2", "records_of_the_new_form", crimesNewForm, ""},
+		{"LS2", "not_known", crimesNotKnown, ""},
+		{"LS2", "a_surrender", row(crimesNewForm, map[string]any{"crime_records": crimeRecords("Surrender")}), ""},
+		{"LS2", "sums_beside_a_payoff", map[string]any{"crime_records": crimeRecords("CrimeBountyPayoff")}, "estimated_fines_cr"},
+		{"LS2", "records_not_a_list", map[string]any{"crime_records": "CommitCrime"}, "crime_records"},
 
 		{"SS1", "right", nil, ""},
 		{"SS1", "no_ships", map[string]any{"ships": []any{}, "total": 0.0}, ""},
@@ -963,6 +1045,8 @@ func TestLiveChecks(t *testing.T) {
 				base = livePoliticsAnswer()
 			case "SG1", "SG2", "SG3":
 				base = liveSignalsAnswer()
+			case "LS1", "LS2":
+				base = liveCrimesAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

@@ -89,6 +89,7 @@ const (
 	checkAgreesWithPowers = "agrees_with_the_powers_named"
 	checkNotAboveSignals  = "is_not_above_signals_total"
 	checkNoCarrierName    = "is_absent_from_every_carrier_row"
+	checkNoSumBeside      = "is_absent_once_a_crime_line_gave_a_record_or_was_not_read"
 )
 
 // The names of the live checks of the rebuy cost, the ammunition and the
@@ -889,6 +890,56 @@ func voucherSumsAreSound(result map[string]any) *Finding {
 	bonds, okC := result["estimated_combat_bonds_cr"].(float64)
 	if !ok || !okB || !okC || total != bounties+bonds {
 		return &Finding{Check: checkSumOfKinds, Field: "estimated_total_cr"}
+	}
+	return nil
+}
+
+// crimeSums are the three sums of an answer of fines_and_bounties, the last
+// the other two added up. They are given or left out together.
+var crimeSums = []string{"estimated_fines_cr", "estimated_bounties_on_player_cr", "estimated_owed_cr"}
+
+// crimeSumsAreSound requires, when any of the three sums of
+// fines_and_bounties is given, all three to be numbers, and the last to be
+// the other two added up. Without them, the rule that they are known or
+// listed says whether they must be.
+func crimeSumsAreSound(result map[string]any) *Finding {
+	given := 0
+	for _, f := range crimeSums {
+		if _, ok := result[f]; ok {
+			given++
+		}
+	}
+	if given == 0 {
+		return nil
+	}
+	fines, okF := result[crimeSums[0]].(float64)
+	bounties, okB := result[crimeSums[1]].(float64)
+	owed, okO := result[crimeSums[2]].(float64)
+	if !okF || !okB || !okO || owed != fines+bounties {
+		return &Finding{Check: checkSumOfKinds, Field: crimeSums[2]}
+	}
+	return nil
+}
+
+// crimeSumsLeftOutAfterACrimeRecord requires the three sums of
+// fines_and_bounties to be left out when a listed record is of a crime line,
+// or crime_lines_not_read is given: the server gives no sum beside figures
+// it cannot add up. A record of a payment line alone withholds nothing.
+func crimeSumsLeftOutAfterACrimeRecord(result map[string]any) *Finding {
+	_, withheld := result["crime_lines_not_read"]
+	rows, _ := liveRows(result, crimeRecordRows)
+	for _, row := range rows {
+		if slices.Contains(crimeLinesOfACrime, row["line"]) {
+			withheld = true
+		}
+	}
+	if !withheld {
+		return nil
+	}
+	for _, f := range crimeSums {
+		if _, given := result[f]; given {
+			return &Finding{Check: checkNoSumBeside, Field: f}
+		}
 	}
 	return nil
 }

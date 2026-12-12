@@ -415,6 +415,19 @@ func TestChecks(t *testing.T) {
 	y6 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	y7 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	s7 := map[string]any{"name": "Abraham Lincoln", "system": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia"}
+	// A search with Mother Gaia absent: a row, and an answer that says how
+	// many systems its page looked at and left out.
+	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
+	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
+		r := systems(rows...)
+		if scanned != nil {
+			r["systems_scanned"] = scanned
+		}
+		if dropped != nil {
+			r["systems_dropped"] = dropped
+		}
+		return r
+	}
 
 	// The factions of one system: Sol's, two of them, the first controlling
 	// it.
@@ -1590,6 +1603,22 @@ func TestChecks(t *testing.T) {
 		{"Y7", "no_factions", systems(row(y7, map[string]any{"factions": nil})), false},
 		{"Y7", "out_of_order", systems(row(y7, map[string]any{"distance_ly": 5.0}), y7), false},
 		{"Y7", "no_distance", systems(y7, row(y7, map[string]any{"distance_ly": nil})), false},
+
+		{"Y8", "right", counted(10.0, 1.0, row(y8, map[string]any{"name": "Test", "distance_ly": 1.0, "controlling_faction": nil}), y8,
+			row(y8, map[string]any{"name": "Barnard's Star", "distance_ly": 5.95}), row(y8, map[string]any{"distance_ly": 6.0}),
+			row(y8, map[string]any{"distance_ly": 7.0}), row(y8, map[string]any{"distance_ly": 8.0}), row(y8, map[string]any{"distance_ly": 9.0}),
+			row(y8, map[string]any{"distance_ly": 10.0}), row(y8, map[string]any{"distance_ly": 15.0})), true},
+		{"Y8", "empty", counted(0.0, 0.0), true},
+		{"Y8", "whole_page_left_out", counted(3.0, 3.0), true},
+		{"Y8", "sol_shown", counted(2.0, 0.0, row(y8, map[string]any{"name": "Sol", "distance_ly": 0.0}), y8), false},
+		{"Y8", "too_far", counted(1.0, 0.0, row(y8, map[string]any{"distance_ly": 15.01})), false},
+		{"Y8", "out_of_order", counted(2.0, 0.0, row(y8, map[string]any{"distance_ly": 5.0}), y8), false},
+		{"Y8", "no_distance", counted(1.0, 0.0, row(y8, map[string]any{"distance_ly": nil})), false},
+		{"Y8", "counts_disagree", counted(3.0, 1.0, y8), false},
+		{"Y8", "more_than_a_page", counted(11.0, 10.0, y8), false},
+		{"Y8", "no_systems_scanned", counted(nil, 0.0, y8), false},
+		{"Y8", "no_systems_dropped", counted(1.0, nil, y8), false},
+		{"Y8", "count_as_text", counted("1", 0.0, y8), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

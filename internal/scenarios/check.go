@@ -827,6 +827,35 @@ func notKnownIsExactly(parts ...string) func(map[string]any) error {
 	}
 }
 
+// scannedIsShownPlusDropped returns a Check that requires an answer of
+// find_systems with factions_absent to say how many systems its page looked
+// at and left out: systems_scanned is the number of rows shown plus
+// systems_dropped, and at most limit, the most rows a page of Spansh's
+// answer holds.
+func scannedIsShownPlusDropped(limit int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, systemRows)
+		if err != nil {
+			return err
+		}
+		scanned, err := number(result, "systems_scanned")
+		if err != nil {
+			return fmt.Errorf("the result %w", err)
+		}
+		dropped, err := number(result, "systems_dropped")
+		if err != nil {
+			return fmt.Errorf("the result %w", err)
+		}
+		if scanned != float64(len(rows))+dropped {
+			return fmt.Errorf("systems_scanned is %v, and the page shows %d rows and left out %v", scanned, len(rows), dropped)
+		}
+		if scanned > float64(limit) {
+			return fmt.Errorf("systems_scanned is %v, above the %d rows of a page", scanned, limit)
+		}
+		return nil
+	}
+}
+
 // everyFactionOf returns a Check that requires an answer of system_factions
 // to list the factions of system: the answer names it; it lists at least one
 // faction, each with a name and an influence_percent from 0 to 100; exactly

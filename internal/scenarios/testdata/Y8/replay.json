@@ -1,0 +1,24 @@
+{
+  "recorded_at": "2026-12-12T09:26:20Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 09:26 UTC on 2026-12-12, by sending the requests the program builds for scenario Y8, the systems within 15 ly of Sol that the faction Mother Gaia is not in, then trimmed by hand. Spansh has no filter for a faction that must be absent, so the program sends the search without it and leaves out of the page every system that lists the faction: requests/search.json, the body the program sent, is the search within 15 ly of Sol with a page of 10 and holds no faction. The system search keeps all ten rows of its first page, each row keeping only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations a row embeds, is removed. Its first row is Sol, which lists Mother Gaia and is left out; its second is the junk system Test, which lists no faction and is kept. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/faction_names.json is the faction name lookup of Mother Gaia, from GET /api/systems/field_values/minor_faction_presences/name, recorded at 09:26 UTC on the same day, whole and only reformatted; both names in it are minor factions as Spansh lists them. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/minor_faction_presences/name",
+      "query": "q=Mother%20Gaia",
+      "answers": [{"file": "responses/faction_names.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/search.json",
+      "answers": [{"file": "responses/search.json"}]
+    }
+  ]
+}

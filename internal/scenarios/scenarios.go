@@ -661,6 +661,27 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Spansh has no filter for a faction that must be absent: the
+			// server leaves the systems that list it out of the page. Mother
+			// Gaia is Sol's own faction, so Sol is never shown.
+			ID:       "Y8",
+			Question: "Which systems within 15 ly of Sol is the faction Mother Gaia not in?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"factions_absent":  []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIsNot("name", "Sol"),
+				),
+				scannedIsShownPlusDropped(10),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",

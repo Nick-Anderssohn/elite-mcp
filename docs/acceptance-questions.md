@@ -58,6 +58,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
 | Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
 | Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
+| Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
 
 ## `find_stars`
 

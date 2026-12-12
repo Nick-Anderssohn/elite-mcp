@@ -1,0 +1,233 @@
+{
+  "count": 434,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "allegiance": "Federation",
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "controlling_power": "Jerome Archer",
+      "distance": 0.0,
+      "government": "Democracy",
+      "id": "10477373803",
+      "id64": 10477373803,
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00996,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.166335,
+          "name": "Federal Congress",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.296813,
+          "name": "Mother Gaia",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.154382,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.162351,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.210159,
+          "name": "Sol Workers' Party",
+          "state": "Expansion"
+        }
+      ],
+      "name": "Sol",
+      "population": 18320926115,
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.474025,
+      "power_state_reinforcement": 24765,
+      "power_state_undermining": 73740,
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "security": "High",
+      "updated_at": "2026-12-12T08:14:50Z",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    {
+      "allegiance": "Federation",
+      "body_count": 3,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "Expansion",
+      "controlling_power": "Jerome Archer",
+      "distance": 132.90840287464,
+      "government": "Democracy",
+      "id": "9466242213241",
+      "id64": 9466242213241,
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.112774,
+          "name": "Aristocrats of Lhou Wangs",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.654691,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Communism",
+          "influence": 0.232535,
+          "name": "Nagii Union",
+          "state": "Expansion"
+        }
+      ],
+      "name": "Arietis Sector JS-S b4-4",
+      "population": 110451600,
+      "power": [
+        "Li Yong-Rui",
+        "Pranav Antal",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.034283,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 0,
+      "primary_economy": "Military",
+      "secondary_economy": "High Tech",
+      "security": "High",
+      "updated_at": "2026-12-05T10:43:14Z",
+      "x": -52.03125,
+      "y": -4.46875,
+      "z": -122.21875
+    },
+    {
+      "allegiance": "Federation",
+      "body_count": 1,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "distance": 177.613085675366,
+      "government": "Democracy",
+      "id": "75724031282104",
+      "id64": 75724031282104,
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Confederacy",
+          "influence": 0.193193,
+          "name": "Black Widow",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.654655,
+          "name": "Mother Gaia",
+          "state": "None"
+        },
+        {
+          "allegiance": "Empire",
+          "government": "Patronage",
+          "influence": 0.152152,
+          "name": "Witou Guardians of Tradition",
+          "state": "None"
+        }
+      ],
+      "name": "Col 285 Sector RT-X a44-4",
+      "population": 123342,
+      "power": [
+        "Archon Delaine"
+      ],
+      "power_state": "Unoccupied",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "security": "Low",
+      "updated_at": "2026-11-27T19:39:54Z",
+      "x": -111.21875,
+      "y": -44.53125,
+      "z": 131.125
+    }
+  ],
+  "search": {
+    "filters": {
+      "controlling_minor_faction": {
+        "value": [
+          "Mother Gaia"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "E49335D0-E8FF-11F1-86EB-E45BCDF941C2",
+  "size": 3
+}

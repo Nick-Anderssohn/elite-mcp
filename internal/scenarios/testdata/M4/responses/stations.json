@@ -1,0 +1,1075 @@
+{
+  "count": 7,
+  "from": 0,
+  "reference": {
+    "id64": 633742594786,
+    "name": "Lave",
+    "x": 75.75,
+    "y": 48.75,
+    "z": 70.75
+  },
+  "results": [
+    {
+      "market_id": 128106744,
+      "id": "128106744",
+      "name": "Lave Station",
+      "type": "Coriolis Starport",
+      "system_name": "Lave",
+      "system_id64": 633742594786,
+      "distance": 0.0,
+      "distance_to_arrival": 297.993245,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 6,
+      "medium_pads": 14,
+      "small_pads": 11,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "controlling_minor_faction": "Lave Radio Network",
+      "updated_at": "2026-12-12T11:31:01Z",
+      "market_updated_at": "2026-12-12T11:27:56Z",
+      "shipyard_updated_at": "2026-12-12T02:17:08Z",
+      "outfitting_updated_at": "2026-12-12T00:24:23Z",
+      "market": [
+        {
+          "buy_price": 1933,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1913,
+          "supply": 0
+        },
+        {
+          "buy_price": 2039,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2018,
+          "supply": 0
+        },
+        {
+          "buy_price": 3500,
+          "category": "Legal Drugs",
+          "commodity": "Lavian Brandy",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 3500,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 128161016,
+      "id": "128161016",
+      "name": "Shifnalport",
+      "type": "Orbis Starport",
+      "system_name": "Diso",
+      "system_id64": 3382521664226,
+      "distance": 3.59375,
+      "distance_to_arrival": 283.815542,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Fleet Carrier Vendor"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Fleet Carrier Administration"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "controlling_minor_faction": "Alliance Rapid-reaction Corps",
+      "updated_at": "2026-12-12T07:20:24Z",
+      "market_updated_at": "2026-12-12T05:31:23Z",
+      "shipyard_updated_at": "2026-12-08T22:43:56Z",
+      "outfitting_updated_at": "2026-12-12T04:56:54Z",
+      "market": [
+        {
+          "buy_price": 1916,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1897,
+          "supply": 0
+        },
+        {
+          "buy_price": 2345,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2321,
+          "supply": 0
+        },
+        {
+          "buy_price": 638,
+          "category": "Foods",
+          "commodity": "Diso Ma Corn",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 638,
+          "supply": 45
+        }
+      ]
+    },
+    {
+      "market_id": 128639992,
+      "id": "128639992",
+      "name": "George Lucas",
+      "type": "Coriolis Starport",
+      "system_name": "Leesti",
+      "system_id64": 3932277478114,
+      "distance": 3.90512483795333,
+      "distance_to_arrival": 256.118034,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 5,
+      "medium_pads": 13,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Fleet Carrier Administration"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "controlling_minor_faction": "Alliance Rapid-reaction Corps",
+      "updated_at": "2026-12-12T12:07:53Z",
+      "market_updated_at": "2026-12-12T04:04:17Z",
+      "shipyard_updated_at": "2026-12-11T22:35:09Z",
+      "outfitting_updated_at": "2026-12-12T04:31:01Z",
+      "market": [
+        {
+          "buy_price": 2770,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 1,
+          "sell_price": 2674,
+          "supply": 341877
+        },
+        {
+          "buy_price": 2345,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2321,
+          "supply": 0
+        },
+        {
+          "buy_price": 4536,
+          "category": "Foods",
+          "commodity": "Azure Milk",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 4536,
+          "supply": 21
+        },
+        {
+          "buy_price": 800,
+          "category": "Legal Drugs",
+          "commodity": "Leestian Evil Juice",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 800,
+          "supply": 42
+        }
+      ]
+    },
+    {
+      "market_id": 128164088,
+      "id": "128164088",
+      "name": "Ridley Scott",
+      "type": "Orbis Starport",
+      "system_name": "Zaonce",
+      "system_id64": 4482033292002,
+      "distance": 5.22015325445528,
+      "distance_to_arrival": 387.92429,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Fleet Carrier Administration"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "controlling_minor_faction": "Alliance Rapid-reaction Corps",
+      "updated_at": "2026-12-12T04:19:15Z",
+      "market_updated_at": "2026-12-12T04:19:15Z",
+      "shipyard_updated_at": "2026-12-08T22:57:06Z",
+      "outfitting_updated_at": "2026-12-08T22:57:06Z",
+      "market": [
+        {
+          "buy_price": 1962,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1942,
+          "supply": 0
+        },
+        {
+          "buy_price": 2345,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2321,
+          "supply": 0
+        },
+        {
+          "buy_price": 24107,
+          "category": "Consumer Items",
+          "commodity": "Leathery Eggs",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 24107,
+          "supply": 5
+        }
+      ]
+    },
+    {
+      "market_id": 128164856,
+      "id": "128164856",
+      "name": "Guest Installation",
+      "type": "Orbis Starport",
+      "system_name": "Uszaa",
+      "system_id64": 4756911198946,
+      "distance": 7.98099549320133,
+      "distance_to_arrival": 4349.695852,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "controlling_minor_faction": "Delta Squadron",
+      "updated_at": "2026-12-12T04:35:54Z",
+      "market_updated_at": "2026-12-12T04:35:54Z",
+      "shipyard_updated_at": "2026-12-08T10:54:16Z",
+      "outfitting_updated_at": "2026-12-08T10:54:16Z",
+      "market": [
+        {
+          "buy_price": 1841,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1822,
+          "supply": 0
+        },
+        {
+          "buy_price": 2345,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2321,
+          "supply": 0
+        },
+        {
+          "buy_price": 1248,
+          "category": "Foods",
+          "commodity": "Uszaian Tree Grub",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 1248,
+          "supply": 21
+        }
+      ]
+    },
+    {
+      "market_id": 128166392,
+      "id": "128166392",
+      "name": "Sharon Lee Free Market",
+      "type": "Orbis Starport",
+      "system_name": "Orrere",
+      "system_id64": 5306667012834,
+      "distance": 9.14856759621417,
+      "distance_to_arrival": 962.069209,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        },
+        {
+          "name": "UnderworldContact"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "controlling_minor_faction": "The Code",
+      "updated_at": "2026-12-12T12:29:35Z",
+      "market_updated_at": "2026-12-12T12:29:35Z",
+      "shipyard_updated_at": "2026-12-12T03:06:59Z",
+      "outfitting_updated_at": "2026-12-12T03:07:18Z",
+      "market": [
+        {
+          "buy_price": 1855,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1836,
+          "supply": 0
+        },
+        {
+          "buy_price": 2146,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2124,
+          "supply": 0
+        },
+        {
+          "buy_price": 630,
+          "category": "Foods",
+          "commodity": "Orrerian Vicious Brew",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 630,
+          "supply": 32
+        }
+      ]
+    },
+    {
+      "market_id": 128107768,
+      "id": "128107768",
+      "name": "Baird Gateway",
+      "type": "Coriolis Starport",
+      "system_name": "Arque",
+      "system_id64": 113573366131,
+      "distance": 17.1004614338327,
+      "distance_to_arrival": 589.044059,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "controlling_minor_faction": "Alliance Rapid-reaction Corps",
+      "updated_at": "2026-12-12T05:51:26Z",
+      "market_updated_at": "2026-12-11T22:29:33Z",
+      "shipyard_updated_at": "2026-12-12T05:51:26Z",
+      "outfitting_updated_at": "2026-12-11T13:38:18Z",
+      "market": [
+        {
+          "buy_price": 1779,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1778,
+          "supply": 0
+        },
+        {
+          "buy_price": 2605,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2604,
+          "supply": 0
+        },
+        {
+          "buy_price": 2390,
+          "category": "Consumer Items",
+          "commodity": "Shan's Charis Orchid",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 2390,
+          "supply": 48
+        }
+      ]
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 30,
+        "min": 0
+      },
+      "market_updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-11-12T13:15:34Z",
+          "2026-12-13T13:15:32Z"
+        ]
+      },
+      "marketplace": [
+        {
+          "is_home_station": {
+            "value": true
+          },
+          "is_rare": {
+            "value": true
+          }
+        }
+      ],
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Lave",
+    "reference_system_details": {
+      "id64": 633742594786,
+      "name": "Lave",
+      "x": 75.75,
+      "y": 48.75,
+      "z": 70.75
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "1D6C2534-F62E-11F1-9035-F1B8CFB5A0EC",
+  "size": 10
+}

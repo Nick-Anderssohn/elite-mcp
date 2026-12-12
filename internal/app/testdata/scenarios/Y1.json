@@ -15,6 +15,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 58.5,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -29,9 +32,12 @@
       "power_undermining": 2814,
       "powers": [
         "Aisling Duval",
-        "Edmund Mahon"
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Extraction",
       "security": "medium",
       "updated_at": "2026-12-05T03:00:40Z"
@@ -47,6 +53,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 48.2,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -61,9 +70,12 @@
       "power_undermining": 6247,
       "powers": [
         "Aisling Duval",
-        "Edmund Mahon"
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Military",
       "security": "medium",
       "updated_at": "2026-12-05T03:29:08Z"
@@ -76,6 +88,9 @@
       "distance_ly": 7.17,
       "factions": [
         {
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 55.1,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -90,9 +105,13 @@
       "power_undermining": 0,
       "powers": [
         "Aisling Duval",
-        "Denton Patreus"
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Refinery",
       "security": "low",
       "updated_at": "2026-12-05T03:07:44Z"
@@ -109,6 +128,8 @@
             "Boom",
             "War"
           ],
+          "allegiance": "federation",
+          "government": "Corporate",
           "influence_percent": 12.6,
           "name": "Barnard's Star Advanced Corp.",
           "state": "War"
@@ -117,6 +138,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 50,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -131,9 +155,12 @@
       "power_undermining": 34018,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Industrial",
       "security": "medium",
       "updated_at": "2026-12-05T03:07:35Z"
@@ -150,6 +177,8 @@
             "Boom",
             "Civil Liberty"
           ],
+          "allegiance": "independent",
+          "government": "Cooperative",
           "influence_percent": 23.2,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -158,6 +187,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "government": "Corporate",
           "influence_percent": 20.1,
           "name": "Redshift Logistics",
           "state": "Boom"
@@ -173,9 +204,12 @@
       "power_undermining": 2258,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Military",
       "security": "low",
       "updated_at": "2026-12-04T22:47:58Z"
@@ -191,6 +225,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 54.6,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -199,6 +236,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "government": "Democracy",
           "influence_percent": 27.6,
           "name": "Green Party of WISE 1506+7027",
           "state": "Boom"
@@ -213,9 +252,12 @@
       "power_undermining": 0,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Military",
       "security": "low",
       "updated_at": "2026-12-04T18:42:40Z"
@@ -231,6 +273,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 34.9,
           "name": "Duamta Gold Creative Corp.",
           "state": "Boom"
@@ -239,6 +284,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "government": "Confederacy",
           "influence_percent": 15.1,
           "name": "Mars Congressional Republic Navy",
           "state": "Boom"
@@ -253,9 +300,12 @@
       "power_undermining": 9370,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-05T03:03:23Z"
@@ -271,6 +321,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 49.8,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -285,9 +338,12 @@
       "power_undermining": 2258,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "low",
       "updated_at": "2026-12-05T03:23:05Z"
@@ -303,6 +359,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 62.8,
           "name": "Redshift Logistics",
           "state": "Boom"
@@ -317,9 +376,13 @@
       "power_undermining": 10891,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Nakato Kaine",
         "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Industrial",
       "security": "medium",
       "updated_at": "2026-12-05T01:21:10Z"
@@ -336,6 +399,9 @@
             "Boom",
             "Civil Liberty"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
           "influence_percent": 59.7,
           "name": "Future of EZ Aquarii",
           "state": "Boom"
@@ -350,9 +416,12 @@
       "power_undermining": 13212,
       "powers": [
         "Aisling Duval",
-        "Yuri Grom"
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "High Tech",
       "security": "medium",
       "updated_at": "2026-12-04T23:28:32Z"

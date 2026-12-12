@@ -2,7 +2,6 @@ package journal
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/commander"
 )
@@ -30,7 +29,9 @@ import (
 // unreadable part holds nothing. Within a part, a text that is empty or only
 // spaces is not given, and a name, of a faction, of a side of a conflict or
 // of a Power, is kept as the line writes it. Every number is the one the
-// line holds, whatever its size or sign.
+// line holds, whatever its size or sign. A side's stake also gives the
+// display text of its Stake_Localised, through displayText, beside the stake;
+// no value of it makes the conflicts unreadable.
 //
 // No key that can name a pilot is read, and none of a faction's
 // SquadronFaction, HomeSystem or HappiestSystem: they have no field here.
@@ -72,30 +73,6 @@ func politicsOf(line []byte) commander.Politics {
 		p.ConflictsPart, p.Conflicts = conflictsPart(raw.Conflicts)
 	}
 	return p
-}
-
-// present reports whether a line holds a key, with a value that is not
-// null.
-func present(raw json.RawMessage) bool {
-	return len(raw) > 0 && string(raw) != "null"
-}
-
-// text returns a text that holds more than spaces, as the line writes it;
-// an empty text, or one of only spaces, is not given.
-func text(t commander.Opt[string]) commander.Opt[string] {
-	if !t.Given || strings.TrimSpace(t.Value) == "" {
-		return commander.Opt[string]{}
-	}
-	return t
-}
-
-// localised returns the _Localised text of a symbol, or the symbol when the
-// line has no such text.
-func localised(localisedRaw, symbolRaw json.RawMessage) commander.Opt[string] {
-	if t := text(loosely[string](localisedRaw)); t.Given {
-		return t
-	}
-	return text(loosely[string](symbolRaw))
 }
 
 // controllingFaction returns the name of SystemFaction, as a text of the
@@ -234,9 +211,10 @@ type rawConflict struct {
 
 // rawSide is one side of a conflict.
 type rawSide struct {
-	Name    field[string] `json:"Name"`
-	Stake   field[string] `json:"Stake"`
-	WonDays field[int]    `json:"WonDays"`
+	Name           field[string]   `json:"Name"`
+	Stake          field[string]   `json:"Stake"`
+	StakeLocalised json.RawMessage `json:"Stake_Localised"` // read through displayText
+	WonDays        field[int]      `json:"WonDays"`
 }
 
 // conflictsPart reads the value of Conflicts.
@@ -269,8 +247,9 @@ func sideOf(side field[rawSide]) (commander.ConflictSide, bool) {
 		return commander.ConflictSide{}, false
 	}
 	return commander.ConflictSide{
-		Name:    side.Value.Name.Value,
-		Stake:   text(side.Value.Stake.opt()),
-		WonDays: side.Value.WonDays.opt(),
+		Name:      side.Value.Name.Value,
+		Stake:     text(side.Value.Stake.opt()),
+		StakeText: displayText(side.Value.StakeLocalised),
+		WonDays:   side.Value.WonDays.opt(),
 	}, true
 }

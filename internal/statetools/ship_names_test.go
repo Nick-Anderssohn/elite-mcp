@@ -22,9 +22,19 @@ type shipPartCase struct {
 	// prop is the property the part is listed under in not_known; "" for a
 	// row, which lists nothing there.
 	prop string
+	// args are the arguments of the call; nil for none.
+	args map[string]any
 }
 
-// shipPartCases are the four places an answer shows a ship's name and ident.
+// call returns the arguments of the case's call.
+func (c shipPartCase) call() map[string]any {
+	if c.args == nil {
+		return map[string]any{}
+	}
+	return c.args
+}
+
+// shipPartCases are the five places an answer shows a ship's name and ident.
 func shipPartCases() []shipPartCase {
 	object := func(prop string) func(t *testing.T, got map[string]any) map[string]any {
 		return func(t *testing.T, got map[string]any) map[string]any {
@@ -51,6 +61,15 @@ func shipPartCases() []shipPartCase {
 				v := loadoutView()
 				v.Ship.Name, v.Ship.Ident = name, ident
 				return &fakeTracker{loadout: v}
+			},
+		},
+		{
+			name: "engineering_plan_ship", tool: engineeringPlan, prop: "ship", part: object("ship"),
+			args: map[string]any{"ship_id": 3, "entries": []any{ep1Entry()}},
+			fake: func(name, ident commander.Opt[string]) *fakeTracker {
+				v := flownInputsByID()
+				v.Ship.Name, v.Ship.Ident = name, ident
+				return &fakeTracker{shipInputs: v}
 			},
 		},
 		{
@@ -92,7 +111,7 @@ func TestShipWithNoName(t *testing.T) {
 				// commander holds a ship with no name as a name given and
 				// empty; a name of spaces is shown as none all the same.
 				for _, empty := range []string{"", " ", "   "} {
-					_, got := answerTo(t, c.fake(commander.Some(empty), commander.Some("EX-01")), c.tool, map[string]any{})
+					_, got := answerTo(t, c.fake(commander.Some(empty), commander.Some("EX-01")), c.tool, c.call())
 					ship := c.part(t, got)
 					if v, ok := ship["name"]; ok {
 						t.Errorf("name %q: the answer holds a name, %#v, for a ship with none", empty, v)
@@ -113,7 +132,7 @@ func TestShipWithNoName(t *testing.T) {
 				// given and empty, which commander never holds: neither is
 				// shown, and a part lists both.
 				for _, ident := range []commander.Opt[string]{none, commander.Some(""), commander.Some(" ")} {
-					_, got := answerTo(t, c.fake(none, ident), c.tool, map[string]any{})
+					_, got := answerTo(t, c.fake(none, ident), c.tool, c.call())
 					ship := c.part(t, got)
 					for _, field := range []string{"name", "ident"} {
 						if v, ok := ship[field]; ok {
@@ -134,7 +153,7 @@ func TestShipWithNoName(t *testing.T) {
 				}
 			})
 			t.Run("named", func(t *testing.T) {
-				_, got := answerTo(t, c.fake(commander.Some(" Made Up "), commander.Some("EX-01")), c.tool, map[string]any{})
+				_, got := answerTo(t, c.fake(commander.Some(" Made Up "), commander.Some("EX-01")), c.tool, c.call())
 				ship := c.part(t, got)
 				if ship["name"] != " Made Up " || ship["ident"] != "EX-01" {
 					t.Errorf("name %#v, ident %#v; want both as the journal wrote them", ship["name"], ship["ident"])
@@ -160,16 +179,22 @@ func TestShipTextsSayWhatANameAndAnIdentAre(t *testing.T) {
 		// ships are the paths of the objects that hold a name and an
 		// ident; listed says whether a part lists its name in not_known.
 		ships []shipPath
+		// schemaOnly is true for a tool whose description does not say
+		// that a ship the player has not named has no name: engineering_plan
+		// shows a ship only with ship_id, and its description may grow by
+		// one sentence alone for it, so the schema text of ship.name says it.
+		schemaOnly bool
 	}{
-		{commanderStatus, &fakeTracker{view: knownView()}, []shipPath{{[]string{"ship"}, true}}},
-		{shipLoadout, &fakeTracker{loadout: loadoutView()}, []shipPath{{[]string{"ship"}, true}}},
-		{storedShips, &fakeTracker{ships: storedShipsView()}, []shipPath{{[]string{"flying"}, true}, {[]string{"ships", "[]"}, false}}},
+		{commanderStatus, &fakeTracker{view: knownView()}, []shipPath{{[]string{"ship"}, true}}, false},
+		{shipLoadout, &fakeTracker{loadout: loadoutView()}, []shipPath{{[]string{"ship"}, true}}, false},
+		{engineeringPlan, &fakeTracker{inputs: planInputsView()}, []shipPath{{[]string{"ship"}, true}}, true},
+		{storedShips, &fakeTracker{ships: storedShipsView()}, []shipPath{{[]string{"flying"}, true}, {[]string{"ships", "[]"}, false}}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cs, _ := connect(t, c.fake)
 			tool := listedTool(t, cs, c.name)
 			d := strings.ToLower(tool.Description)
-			if !strings.Contains(d, "a ship the player has not named has no name in the answer") {
+			if !c.schemaOnly && !strings.Contains(d, "a ship the player has not named has no name in the answer") {
 				t.Errorf("the description does not say that a ship the player has not named has no name in the answer")
 			}
 			texts := map[string]string{"description": d}

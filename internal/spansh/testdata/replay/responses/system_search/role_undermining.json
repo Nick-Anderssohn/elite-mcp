@@ -1,0 +1,295 @@
+{
+  "count": 500,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "size": 3,
+  "results": [
+    {
+      "id": "1178708478315",
+      "id64": 1178708478315,
+      "name": "Alpha Centauri",
+      "x": 3.03125,
+      "y": -0.09375,
+      "z": 3.15625,
+      "distance": 4.37712002205788,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Medium",
+      "primary_economy": "Extraction",
+      "secondary_economy": "High Tech",
+      "population": 106811,
+      "body_count": 9,
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.085859,
+          "name": "Alpha Centauri Advanced Corp.",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.075758,
+          "name": "Alpha Centauri Freedom Party",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.010101,
+          "name": "Alpha Centauri Gold Brotherhood",
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.146465,
+          "name": "Alpha Centauri Liberals",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.634343,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.047475,
+          "name": "Partnership of Alpha Centauri",
+          "recovering_states": [
+            "Terrorist Attack"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.243907,
+      "power_state_reinforcement": 3217,
+      "power_state_undermining": 310,
+      "updated_at": "2026-12-12T10:27:20Z"
+    },
+    {
+      "id": "22960358574928",
+      "id64": 22960358574928,
+      "name": "Luhman 16",
+      "x": 6.3125,
+      "y": 0.59375,
+      "z": 1.71875,
+      "distance": 6.56919301550807,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Medium",
+      "primary_economy": "Military",
+      "secondary_economy": "Refinery",
+      "population": 193793,
+      "body_count": 15,
+      "controlling_minor_faction": "Earth Defense Fleet",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.108,
+          "name": "Collective of Independent Agents",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.513,
+          "name": "Earth Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.048,
+          "name": "Luhman 16 Central & Co",
+          "recovering_states": [
+            "Civil War"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.081,
+          "name": "Luhman 16 First",
+          "recovering_states": [
+            "Public Holiday"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01,
+          "name": "Luhman 16 Partnership",
+          "state": "Bust"
+        },
+        {
+          "active_states": [
+            "Expansion",
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.108,
+          "name": "Luhman 16 Services",
+          "state": "War"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.132,
+          "name": "Union of Luhman 16 Values Party",
+          "recovering_states": [
+            "Civil War"
+          ],
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.276863,
+      "power_state_reinforcement": 5038,
+      "power_state_undermining": 8175,
+      "updated_at": "2026-12-12T10:02:34Z"
+    },
+    {
+      "id": "58144730663760",
+      "id64": 58144730663760,
+      "name": "WISE 0855-0714",
+      "x": 6.53125,
+      "y": -2.15625,
+      "z": 2.03125,
+      "distance": 7.17165372752338,
+      "allegiance": "Independent",
+      "government": "Cooperative",
+      "security": "Low",
+      "primary_economy": "Refinery",
+      "secondary_economy": "None",
+      "population": 34825,
+      "body_count": 16,
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.137,
+          "name": "Earth Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Civil Liberty",
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.585,
+          "name": "Hutton Orbital Truckers Co-Operative",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.047,
+          "name": "WISE 0855-0714 Coalition",
+          "state": "Civil Unrest"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.01,
+          "name": "WISE 0855-0714 Gold Gang",
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.221,
+          "name": "WISE 0855-0714 United Exchange",
+          "state": "None"
+        }
+      ],
+      "controlling_power": "Aisling Duval",
+      "power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.223497,
+      "power_state_reinforcement": 3343,
+      "power_state_undermining": 470,
+      "updated_at": "2026-12-12T09:18:02Z"
+    }
+  ]
+}

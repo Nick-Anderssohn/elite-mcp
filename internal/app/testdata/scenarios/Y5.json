@@ -19,9 +19,12 @@
       "power_undermining": 108,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Service",
       "security": "low_criminal",
       "updated_at": "2026-12-09T22:19:54Z"
@@ -41,9 +44,14 @@
       "power_undermining": 3697,
       "powers": [
         "A. Lavigny-Duval",
-        "Zemina Torval"
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 6,
       "primary_economy": "Industrial",
       "security": "low_criminal",
       "updated_at": "2026-12-09T22:04:53Z"
@@ -63,9 +71,9 @@
       "power_undermining": 3,
       "powers": [
         "Aisling Duval",
-        "Yuri Grom"
+        "Yuri Grom",
+        "Jerome Archer"
       ],
-      "powers_omitted": 1,
       "primary_economy": "Military",
       "security": "medium_criminal",
       "updated_at": "2026-12-09T21:20:00Z"
@@ -85,9 +93,10 @@
       "power_undermining": 711,
       "powers": [
         "Aisling Duval",
+        "Archon Delaine",
+        "Yuri Grom",
         "Jerome Archer"
       ],
-      "powers_omitted": 2,
       "primary_economy": "High Tech",
       "security": "high_criminal",
       "updated_at": "2026-12-09T21:48:21Z"
@@ -103,9 +112,13 @@
       "power_state": "unoccupied",
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Refinery",
       "security": "low_criminal",
       "updated_at": "2026-12-09T20:03:27Z"
@@ -121,9 +134,10 @@
       "power_state": "unoccupied",
       "powers": [
         "Felicia Winters",
-        "Li Yong-Rui"
+        "Li Yong-Rui",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 2,
       "primary_economy": "Service",
       "security": "low_criminal",
       "updated_at": "2026-12-09T21:57:55Z"
@@ -143,9 +157,13 @@
       "power_undermining": 238,
       "powers": [
         "A. Lavigny-Duval",
-        "Li Yong-Rui"
+        "Denton Patreus",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Military",
       "security": "medium_criminal",
       "updated_at": "2026-12-09T18:14:22Z"
@@ -165,9 +183,13 @@
       "power_undermining": 0,
       "powers": [
         "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Industrial",
       "security": "medium_criminal",
       "updated_at": "2026-12-09T22:28:42Z"
@@ -187,9 +209,11 @@
       "power_undermining": 3304,
       "powers": [
         "Aisling Duval",
-        "Yuri Grom"
+        "Archon Delaine",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 3,
       "primary_economy": "Refinery",
       "security": "high_criminal",
       "updated_at": "2026-12-09T20:29:03Z"
@@ -209,9 +233,11 @@
       "power_undermining": 91,
       "powers": [
         "A. Lavigny-Duval",
-        "Yuri Grom"
+        "Aisling Duval",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
       ],
-      "powers_omitted": 3,
       "primary_economy": "Refinery",
       "security": "low_criminal",
       "updated_at": "2026-12-09T17:05:57Z"

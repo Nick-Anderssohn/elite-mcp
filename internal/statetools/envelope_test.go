@@ -183,6 +183,10 @@ var warningKinds = []namedKind{
 	{"rank_reward_not_counted", commander.WarnRankRewardNotCounted},
 	{"game_newer_than_checked", commander.WarnGameNewerThanChecked},
 	{"side_file_unusable", commander.WarnSideFileUnusable},
+	{"signal_type_not_listed", commander.WarnSignalTypeNotListed},
+	{"crime_lines_not_read", commander.WarnCrimeLinesNotRead},
+	{"payments_matching_nothing", commander.WarnPaymentsMatchingNothing},
+	{"deaths_not_followed", commander.WarnDeathsNotFollowed},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -241,7 +245,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"figures_older_than_modules": {
 			{commander.Warning{Kind: commander.WarnFiguresOlderThanModules},
-				"A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."},
+				"A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."},
 		},
 		"power_draw_stale": {
 			{commander.Warning{Kind: commander.WarnPowerDrawStale},
@@ -351,6 +355,32 @@ func TestWarningWording(t *testing.T) {
 					", so what the server knows of engineers, blueprints, modules and the game's rules may no longer match the game. " +
 					"What this answer read from the journal is as the game wrote it."},
 		},
+		"signal_type_not_listed": {
+			// It holds no word and names no action.
+			{commander.Warning{Kind: commander.WarnSignalTypeNotListed, Count: 1},
+				"1 signal row of this answer is of a type that is not on the server's list, so it is shown by the game's word for its type, with no name."},
+			{commander.Warning{Kind: commander.WarnSignalTypeNotListed, Count: 2},
+				"2 signal rows of this answer are of a type that is not on the server's list, so each is shown by the game's word for its type, with no name."},
+		},
+		"crime_lines_not_read": {
+			// The three kinds of fines_and_bounties name no action.
+			{commander.Warning{Kind: commander.WarnCrimeLinesNotRead, Count: 1},
+				"1 crime line gave nothing this server reads: neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. Nothing of such a line is in this answer."},
+			{commander.Warning{Kind: commander.WarnCrimeLinesNotRead, Count: 3},
+				"3 crime lines gave nothing this server reads: neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. Nothing of such a line is in this answer."},
+		},
+		"payments_matching_nothing": {
+			{commander.Warning{Kind: commander.WarnPaymentsMatchingNothing, Count: 1},
+				"1 payment line cleared no row: the estimate did not hold what such a line paid, holds it under another name, or the line named no faction and did not say it paid all."},
+			{commander.Warning{Kind: commander.WarnPaymentsMatchingNothing, Count: 3},
+				"3 payment lines cleared no row: the estimate did not hold what such a line paid, holds it under another name, or the line named no faction and did not say it paid all."},
+		},
+		"deaths_not_followed": {
+			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 1},
+				"1 death came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
+			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 3},
+				"3 deaths came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
+		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
 				"The server's materials table marks Phasing Membrane Residue (tg_abrasion02) as in doubt, so no cap is given for it. The sources disagree on its grade."},
@@ -459,11 +489,11 @@ const envelopeText = "In every answer, as_of is the time of the newest journal l
 // description holds once.
 const envelopeStart = "In every answer, as_of is the time of the newest journal line"
 
-// stateTools are the fifteen state tools.
+// stateTools are the state tools, every one Register adds.
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
-	"material_trade", "missions", "commander_ranks", "unclaimed_vouchers", "stored_ships", "stored_modules",
-	"powerplay_status", "current_system_politics",
+	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
+	"powerplay_status", "current_system_politics", "current_system_signals",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -564,24 +594,27 @@ var timePropertyWords = map[string]map[string]string{
 		"progress_as_of": "at every login", "engineers[].status_as_of": "at each login",
 		"engineers[].rank_progress_as_of": "last login",
 	},
-	"engineering_plan": {"holdings_as_of": "at every login"},
+	"engineering_plan": {"holdings_as_of": "at every login", "loadout_as_of": "leaves outfitting"},
 	"material_trade":   {"holdings_as_of": "at every login"},
+	"synthesis":        {"holdings_as_of": "at every login"},
 	"missions":         {"list_as_of": "at a login"},
 	"commander_ranks": {
 		"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion", "reputation_as_of": "at each login",
 	},
 	"unclaimed_vouchers": {},
-	"stored_ships":       {"list_as_of": "at a shipyard"},
+	"fines_and_bounties": {},
+	"stored_ships":       {"list_as_of": "at a shipyard", "ships[].rebuy_as_of": "leaves outfitting"},
 	"stored_modules":     {"list_as_of": "in outfitting"},
 	"powerplay_status": {
 		"pledge_as_of": "joins or leaves a Power", "rank_as_of": "when it changes", "merits_as_of": "gains merits",
 	},
 	"current_system_politics": {"politics_as_of": "at a jump, at a login and after a death"},
+	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
 }
 
 // eventTimes are the time properties that each give the time of one event,
 // not of a part the game writes again.
-var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from"}
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at"}
 
 // TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
 // time property of a state answer that dates a part says what makes the game

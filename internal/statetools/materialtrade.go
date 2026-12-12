@@ -39,6 +39,7 @@ var materialTradeDescription = "Works out the cheapest trade at a material trade
 	"Options that give only part of the count follow, the one that gives most first. " +
 	"At most " + strconv.Itoa(engineering.MaxTradeOptions) + " options are listed, and options_left_out counts the rest. " +
 	"An engineering plan passed in plan, in the form engineering_plan takes, is left what it needs: no option spends a material below what the plan needs, and kept_for_plan says how many are kept. " +
+	"That plan is for the ship the player flies: this tool takes no ship_id. " +
 	"When there is no option, no_trade_reason says why. " +
 	envelopeSentences + "\n" +
 	`Example: {"material": "Datamined Wake Exceptions", "count": 10}`
@@ -49,7 +50,7 @@ var materialTradeDescription = "Works out the cheapest trade at a material trade
 type materialTradeInput struct {
 	Material string           `json:"material" jsonschema:"The material wanted, by its English name (Datamined Wake Exceptions) or the game's symbol (dataminedwake), matched loosely."`
 	Count    int              `json:"count" jsonschema:"How many more units of it are wanted."`
-	Plan     []planEntryInput `json:"plan,omitempty" jsonschema:"An engineering plan, its entries as engineering_plan takes them. No option then spends a material below what the plan needs. Left out, every material held may be spent."`
+	Plan     []planEntryInput `json:"plan,omitempty" jsonschema:"An engineering plan for the ship the player flies, its entries as engineering_plan takes them: a fitted_module of it is a module of that ship, and this tool takes no ship_id. No option then spends a material below what the plan needs. Left out, every material held may be spent."`
 }
 
 // materialTradeOutput is the tool's answer. When the trade cannot be worked
@@ -64,6 +65,7 @@ type materialTradeOutput struct {
 	Options          []tradeOptionOutput `json:"options,omitempty" jsonschema:"One row for each material that can pay, in order: those that give the whole count first, the lowest cost first; then those that give part of it, the most first. Absent when there is none; no_trade_reason then says why."`
 	OptionsLeftOut   *int                `json:"options_left_out,omitempty" jsonschema:"How many more options there are than are listed. Present only when some are left out."`
 	NoTradeReason    string              `json:"no_trade_reason,omitempty" jsonschema:"Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch that fits under the cap, either because too little of it is free to spend or because each batch it could pay for would take the material over its cap. Present only when options is absent and the reason is known."`
+	KeptForPlanNote  string              `json:"kept_for_plan_note,omitempty" jsonschema:"Present when a grade of the plan passed is one engineering_plan marks rank_must_rise_first: what is kept for the plan then leaves out the materials of the rolls that raise the rank."`
 	HoldingsAsOf     string              `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied. Absent with target."`
 	ChangesSinceList *int                `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes. Absent with target."`
 	envelope
@@ -160,7 +162,7 @@ func addMaterialTrade(s *mcp.Server, t Tracker, e errorTexts) error {
 		if !progressKnown {
 			q.missing = append(q.missing, engineerProgressPart.missing(v.Engineers.Known))
 		}
-		if q.reserved, err = engineering.Needs(entries, standings); err != nil {
+		if q.reserved, q.gradesAboveRank, err = engineering.Needs(entries, standings); err != nil {
 			return materialTradeOutput{}, planErrorText(err, in.Plan)
 		}
 		return tradeOut(q), nil
@@ -187,6 +189,10 @@ type tradeQuestion struct {
 	// reserved is what the plan passed with the call needs, by symbol; nil
 	// with no plan.
 	reserved map[string]int
+	// gradesAboveRank is how many grades of that plan engineering counts
+	// above the player's rank, whose rolls reserved leaves out; 0 with no
+	// plan, and when the plan's needs could not be worked out.
+	gradesAboveRank int
 	// planNotKnown is true when the call carried a plan whose needs could not
 	// be worked out.
 	planNotKnown bool
@@ -241,9 +247,24 @@ func tradeOut(q tradeQuestion) materialTradeOutput {
 		out.ChangesSinceList = ptr(q.materials.ChangesSinceList)
 	}
 
+	if q.gradesAboveRank > 0 {
+		out.KeptForPlanNote = keptForPlanNote(q.gradesAboveRank)
+	}
+
 	out.envelope = newEnvelope(q.meta, q.missing)
 	out.Warnings = append(out.Warnings, unsureMaterialWarnings(shown)...)
 	return out
+}
+
+// keptForPlanNote is the note of a trade whose plan has n grades counted
+// above the player's rank: what is kept for the plan leaves out the
+// materials of the rolls that raise the rank, which engineering.Needs does
+// not count.
+func keptForPlanNote(n int) string {
+	return plural(n, "grade of the plan passed is", "grades of the plan passed are") +
+		" marked rank_must_rise_first by engineering_plan: " +
+		"what is kept for the plan leaves out the materials of the rolls that raise the player's rank with the engineer to it, " +
+		"so the plan can need more of a material than is kept for it."
 }
 
 // tradeOptionOut maps one option to its row. kept_for_plan is given only

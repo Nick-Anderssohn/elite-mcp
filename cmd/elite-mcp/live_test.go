@@ -128,7 +128,7 @@ func TestSearchLiveTestLeavesStateScenariosOut(t *testing.T) {
 // currentSystemLiveTools are the tools TestLiveFromCurrentSystem asks, beside
 // S6 and D3, which cover find_stations and system_distance: each by the Sol
 // scenario of the tool with its starting system left out.
-var currentSystemLiveTools = []string{"find_commodity_markets", "find_ships_and_modules", "find_bodies", "find_systems", "find_stars"}
+var currentSystemLiveTools = []string{"find_commodity_markets", "find_ships_and_modules", "find_bodies", "find_systems", "find_stars", "system_factions"}
 
 // liveAsk is one call TestLiveFromCurrentSystem makes: the scenario, and the
 // name of its subtest.
@@ -159,7 +159,8 @@ func liveFromCurrentSystem(t *testing.T) []liveAsk {
 
 // TestLiveFromCurrentSystem asks the built program, against the real Spansh,
 // the searches that name no system: S6, D3, and the Sol scenario of each of
-// the five other search tools with its starting system left out, on the
+// the five other search tools and of system_factions with its starting
+// system left out, on the
 // newest protocol path, from one process. The program is given a journal
 // folder of our own, never the real one: current_system, whose player is in
 // Sol, written moved in time so that its questions are asked now. So the
@@ -216,8 +217,8 @@ func TestLiveFromCurrentSystemAsksEveryTool(t *testing.T) {
 	}
 	slices.Sort(tools)
 	slices.Sort(wantTools)
-	if len(wantTools) != 7 || !slices.Equal(tools, wantTools) {
-		t.Errorf("the calls are of %v, want one of each of the seven tools that start from a system, %v", tools, wantTools)
+	if len(wantTools) != 8 || !slices.Equal(tools, wantTools) {
+		t.Errorf("the calls are of %v, want one of each of the eight tools that start from a system, %v", tools, wantTools)
 	}
 }
 

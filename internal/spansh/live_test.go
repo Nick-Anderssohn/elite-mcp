@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -24,12 +25,14 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 116 calls,
-// and every search asks for a page of 3, apart from the star search for any
-// star, which asks for 10, and the two system searches of
-// TestLiveDistanceMatchesSpansh, which ask for 4. Later cycles add their live tests
-// here and use liveClient, liveUserAgent and liveBaseURL rather than their
-// own.
+// and lookups it caches are fetched once. The suite makes about 134 calls.
+// Every search asks for a page of 3, apart from these: the star search for
+// any star and TestLiveFactions' search for a faction that must be absent
+// ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
+// for 4; and the search for every faction of Sol, and the search that looks
+// for a faction's name as typed when the name lookup does not offer it, ask
+// for 1. Later cycles add their live tests here and use liveClient,
+// liveUserAgent and liveBaseURL rather than their own.
 //
 // If Spansh answers differently from the verified research, a live test
 // fails. Do not change a filter shape, a verification rule or a golden file
@@ -277,7 +280,9 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 
 // TestLiveBodyLists checks that Spansh's body value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the body signal and ring type mappings give.
+// every string the body signal, ring type and Power state mappings give,
+// and, in the list of the Powers that control a body's system, every name of
+// the Power vocabulary's list, the systems search's controlling_power.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) {
@@ -298,6 +303,12 @@ func TestLiveBodyLists(t *testing.T) {
 	check(fieldSubtype, []string{"Earth-like world"})
 	check(fieldRings, mapValues(ringTypeNames))
 	check(fieldSignals, mapValues(signalNames))
+	check(fieldSystemPowerState, mapValues(powerStateNames))
+	powers, err := c.Names(ctx, search.VocabPower)
+	if err != nil {
+		t.Fatalf("%s: %v", search.VocabPower, err)
+	}
+	check(fieldSystemControllingPower, powers)
 }
 
 // TestLiveBodySearches runs each body search of the golden set against the
@@ -324,8 +335,10 @@ func TestLiveBodySearches(t *testing.T) {
 
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the allegiance, security and Power state mappings give.
-// Junk values in the security list are logged, not required.
+// and every string the allegiance, security and Power state mappings give,
+// and, in the stations list, every service the service mapping gives and the
+// types of fleet carriers and settlements. Junk values in the security list
+// are logged, not required.
 func TestLiveSystemLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -342,8 +355,18 @@ func TestLiveSystemLists(t *testing.T) {
 		t.Logf("%s: %d values", field, len(list))
 		return list
 	}
-	check(fieldControllingPower, []string{"Jerome Archer"})
+	controlling := check(fieldControllingPower, []string{"Jerome Archer"})
+	// A row can show every Power of the power list only while the list fits
+	// the bounds: a Power the game adds is seen here before a row loses it.
+	if problems := powerListProblems(check(fieldPower, []string{"Jerome Archer"}), controlling); len(problems) > 0 {
+		t.Errorf("power: %q", problems)
+	}
 	check(fieldFactionStates, []string{"Boom", "Civil War"})
+	// A search for a station's service sends a mapped service from the
+	// stations list's services, and every type of its types but the two the
+	// classes name, both of which must be there.
+	check(fieldStationServices, mapValues(serviceNames))
+	check(fieldStationTypes, mapValues(classTypes))
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))
 	for _, v := range check(fieldSecurity, mapValues(securityNames)) {
@@ -801,4 +824,168 @@ func TestLiveDistanceMatchesSpansh(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLiveFactions checks the searches by a minor faction against the real
+// Spansh: the faction name lookup, a name it does not know, a faction state
+// asked beside a faction present, a faction that must be absent, which the
+// server leaves out itself, and every faction of one system. Every call
+// names Sol and Mother Gaia, a faction of the game's own story. Each subtest
+// calls liveClient, so each has its own time limit.
+func TestLiveFactions(t *testing.T) {
+	skipUnlessLive(t)
+	const faction = "Mother Gaia"
+	t.Run("name_lookup", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindFactionNames(ctx, "mother gaia")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(found, faction) {
+			t.Errorf("%s is not among the %d names", faction, len(found))
+		}
+		t.Logf("%d names; %s at %d", len(found), faction, slices.Index(found, faction))
+	})
+	t.Run("name_lookup_none", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindFactionNames(ctx, "zzzqqqx")
+		if err != nil || len(found) != 0 {
+			t.Errorf("FindFactionNames = %d names, %v; want no names and no error", len(found), err)
+		}
+	})
+	t.Run("unknown_name_is_refused", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		const misspelt = "Mother Gaya"
+		_, err := svc.Systems(ctx, search.SystemQuery{ReferenceSystem: "Sol", Limit: 3, FactionsPresent: []string{misspelt}})
+		var unknown *search.UnknownNameError
+		if !errors.As(err, &unknown) {
+			t.Fatalf("error = %v, want an *search.UnknownNameError", err)
+		}
+		if unknown.Vocabulary != search.VocabFaction {
+			t.Errorf("Vocabulary = %q, want %q", unknown.Vocabulary, search.VocabFaction)
+		}
+		if !slices.Contains(unknown.Suggestions, faction) {
+			t.Errorf("suggestions %q lack %s", unknown.Suggestions, faction)
+		}
+		t.Logf("suggestions %q", unknown.Suggestions)
+	})
+	t.Run("state_beside_name", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", Limit: 3, FactionStates: []string{"None"}, FactionsPresent: []string{faction},
+		})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if len(page.Systems) == 0 {
+			t.Fatal("no rows")
+		}
+		first := page.Systems[0]
+		t.Logf("%d of %d (capped %t); first %q at %g ly, factions %+v (%d more)", len(page.Systems), page.Total,
+			page.TotalIsCapped, first.Name, first.DistanceLY, first.Factions, first.FactionsOmitted)
+	})
+	t.Run("absent", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 15, Limit: 10, FactionsAbsent: []string{faction},
+		})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if page.Absent == nil || page.Absent.Scanned == 0 {
+			t.Fatalf("absent %+v: no rows looked at", page.Absent)
+		}
+		for i, s := range page.Systems {
+			if s.Name == "Sol" {
+				t.Errorf("row %d is Sol, where %s is present", i, faction)
+			}
+		}
+		if len(page.Systems)+page.Absent.Dropped != page.Absent.Scanned {
+			t.Errorf("%d rows shown and %d left out, but %d looked at", len(page.Systems), page.Absent.Dropped, page.Absent.Scanned)
+		}
+		t.Logf("%d shown, %d left out, %d looked at, of %d (capped %t)", len(page.Systems), page.Absent.Dropped,
+			page.Absent.Scanned, page.Total, page.TotalIsCapped)
+	})
+	t.Run("system_factions", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		got, err := svc.SystemFactions(ctx, "Sol")
+		if err != nil {
+			t.Fatalf("SystemFactions: %v", err)
+		}
+		if len(got.Factions) == 0 {
+			t.Fatal("no factions")
+		}
+		if !slices.ContainsFunc(got.Factions, got.ControlledBy) {
+			t.Errorf("the controlling faction %q is not among the %d factions", got.ControllingFaction, len(got.Factions))
+		}
+		t.Logf("%d factions; controlled by %q; record of %s", len(got.Factions), got.ControllingFaction,
+			got.UpdatedAt.Format(time.RFC3339))
+	})
+}
+
+// TestLiveRareGoods runs the recorded rare goods search, and a search for
+// one rare good by name, against the real Spansh through search.Service,
+// each with a page of 3. The rare goods search must pass verification and
+// return rows, each with the rare goods that come from it. The search for
+// Lavian Brandy, to buy from Sol nearest first, must pass verification, and
+// each row's offer must be marked rare; a day on which no station lists a
+// supply within the age limit is a correct empty answer, and is logged. It
+// also logs, without asserting, how many stations a search to sell Lavian
+// Brandy finds with the default types, which the tool's description speaks
+// of.
+func TestLiveRareGoods(t *testing.T) {
+	skipUnlessLive(t)
+	t.Run("RareGoodsNearSol", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, rareGoodsNearSol())
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Fatal("no rows")
+		}
+		for i, s := range page.Stations {
+			if len(s.RareGoods) == 0 {
+				t.Errorf("row %d (%s) lists no rare good", i, s.Name)
+			}
+			var goods []string
+			for _, o := range s.RareGoods {
+				goods = append(goods, fmt.Sprintf("%s (supply %d, %d cr)", o.Commodity, o.Supply, o.BuyPrice))
+			}
+			t.Logf("row %d: %s in %s at %g ly, market data from %s: %s, %d left out", i, s.Name, s.SystemName,
+				s.DistanceLY, s.MarketUpdatedAt.Format(time.RFC3339), strings.Join(goods, ", "), s.RareGoodsOmitted)
+		}
+		t.Logf("%d of %d (capped %t)", len(page.Stations), page.Total, page.TotalIsCapped)
+	})
+	t.Run("BuyLavianBrandy", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, search.StationQuery{
+			ReferenceSystem: "Sol", Sort: search.SortDistance, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideBuy},
+		})
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Logf("no rows: no station lists a supply of Lavian Brandy within %d days", search.DefaultMarketMaxAgeDays)
+		}
+		for i, s := range page.Stations {
+			if !s.Market.Rare {
+				t.Errorf("row %d (%s): offer %+v is not marked rare", i, s.Name, *s.Market)
+			}
+			t.Logf("row %d: %s in %s at %g ly, home station %t, supply %d at %d cr, market data from %s", i, s.Name,
+				s.SystemName, s.DistanceLY, s.Market.HomeStation, s.Market.Supply, s.Market.BuyPrice,
+				s.MarketUpdatedAt.Format(time.RFC3339))
+		}
+
+		page, err = svc.Stations(ctx, search.StationQuery{
+			ReferenceSystem: "Sol", MaxAgeDays: search.MaxAgeDaysLimit, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideSell},
+		})
+		if err != nil {
+			t.Fatalf("Stations, to sell: %v", err)
+		}
+		t.Logf("to sell, with the default types and a demand of at least %d: %d stations (capped %t)",
+			search.DefaultMinDemand, page.Total, page.TotalIsCapped)
+	})
 }

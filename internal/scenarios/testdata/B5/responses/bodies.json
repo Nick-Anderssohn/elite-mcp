@@ -1,0 +1,618 @@
+{
+  "count": 262,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 540439460907586266,
+      "id": "540439460907586266",
+      "body_id": 15,
+      "name": "Lopu Maris 2",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 5671.518679,
+      "is_landable": false,
+      "gravity": 4.17459406546344,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-04-13T08:36:23Z",
+      "rings": [
+        {
+          "inner_radius": 116050000.0,
+          "mass": 120860000000.0,
+          "name": "Lopu Maris 2 A Ring",
+          "outer_radius": 131880000.0,
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 131980000.0,
+          "mass": 2109000000000.0,
+          "name": "Lopu Maris 2 B Ring",
+          "outer_radius": 293050000.0,
+          "signal_count": 18,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 4,
+              "name": "Bromellite"
+            },
+            {
+              "count": 4,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 6,
+              "name": "Void Opal"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:14:00Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T22:46:03Z"
+    },
+    {
+      "id64": 972785025135153882,
+      "id": "972785025135153882",
+      "body_id": 27,
+      "name": "Lopu Maris 3",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 8579.536894,
+      "is_landable": false,
+      "gravity": 1.01335872336086,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-07-21T01:49:18Z",
+      "rings": [
+        {
+          "inner_radius": 37125000.0,
+          "mass": 17482000000.0,
+          "name": "Lopu Maris 3 A Ring",
+          "outer_radius": 45343000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Musgravite"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:30:52Z",
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 45443000.0,
+          "mass": 150000000000.0,
+          "name": "Lopu Maris 3 B Ring",
+          "outer_radius": 86769000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:05:35Z"
+    },
+    {
+      "id64": 1152929010229973722,
+      "id": "1152929010229973722",
+      "body_id": 32,
+      "name": "Lopu Maris 4",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 8597.4402,
+      "is_landable": false,
+      "gravity": 0.996882430916692,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-07-04T10:33:15Z",
+      "rings": [
+        {
+          "inner_radius": 36918000.0,
+          "mass": 166780000000.0,
+          "name": "Lopu Maris 4 A Ring",
+          "outer_radius": 86750000.0,
+          "signal_count": 9,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 3,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:33:36Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:05:40Z"
+    },
+    {
+      "id64": 756609806130685345,
+      "id": "756609806130685345",
+      "body_id": 21,
+      "name": "LP 525-39 A 1",
+      "type": "Planet",
+      "subtype": "Gas giant with ammonia-based life",
+      "system_name": "LP 525-39",
+      "system_id64": 5068732442017,
+      "distance": 37.9511661958496,
+      "distance_to_arrival": 1318.471033,
+      "is_landable": false,
+      "gravity": 3.34803884980116,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2021-04-25T17:54:13Z",
+      "rings": [
+        {
+          "inner_radius": 114710000.0,
+          "mass": 232790000000.0,
+          "name": "LP 525-39 A 1 A Ring",
+          "outer_radius": 143420000.0,
+          "signal_count": 5,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Benitoite"
+            },
+            {
+              "count": 1,
+              "name": "Monazite"
+            },
+            {
+              "count": 1,
+              "name": "Musgravite"
+            },
+            {
+              "count": 1,
+              "name": "Serendibite"
+            }
+          ],
+          "signals_updated_at": "2026-11-09T20:16:29Z",
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 143520000.0,
+          "mass": 1593600000000.0,
+          "name": "LP 525-39 A 1 B Ring",
+          "outer_radius": 267010000.0,
+          "signal_count": 12,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 4,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 3,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "name": "Void Opal"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-09T20:16:08Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-11-30T22:10:55Z"
+    },
+    {
+      "id64": 900724994206541217,
+      "id": "900724994206541217",
+      "body_id": 25,
+      "name": "LP 525-39 A 2",
+      "type": "Planet",
+      "subtype": "Icy body",
+      "system_name": "LP 525-39",
+      "system_id64": 5068732442017,
+      "distance": 37.9511661958496,
+      "distance_to_arrival": 1305.062923,
+      "is_landable": false,
+      "gravity": 0.81887488528602,
+      "volcanism_type": "Major Water Geysers",
+      "atmosphere": "Helium",
+      "system_power_state": "Unoccupied",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-05-26T14:40:11Z",
+      "rings": [
+        {
+          "inner_radius": 18753000.0,
+          "mass": 289830000.0,
+          "name": "LP 525-39 A 2 A Ring",
+          "outer_radius": 42325000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-11-30T22:10:54Z"
+    },
+    {
+      "id64": 1261012964396180897,
+      "id": "1261012964396180897",
+      "body_id": 35,
+      "name": "LP 525-39 A 4",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "LP 525-39",
+      "system_id64": 5068732442017,
+      "distance": 37.9511661958496,
+      "distance_to_arrival": 3800.706637,
+      "is_landable": false,
+      "gravity": 2.27098337921892,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "signal_count": 3,
+      "signals": [
+        {
+          "count": 3,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-05-26T15:35:42Z",
+      "rings": [
+        {
+          "inner_radius": 118900000.0,
+          "mass": 93898000000.0,
+          "name": "LP 525-39 A 4 A Ring",
+          "outer_radius": 130860000.0,
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 130960000.0,
+          "mass": 988230000000.0,
+          "name": "LP 525-39 A 4 B Ring",
+          "outer_radius": 220410000.0,
+          "signal_count": 7,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 1,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 3,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 1,
+              "name": "Void Opal"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2025-08-22T13:49:50Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T06:00:12Z"
+    },
+    {
+      "id64": 1369099355453072801,
+      "id": "1369099355453072801",
+      "body_id": 38,
+      "name": "LP 525-39 A 5",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "LP 525-39",
+      "system_id64": 5068732442017,
+      "distance": 37.9511661958496,
+      "distance_to_arrival": 3775.424834,
+      "is_landable": false,
+      "gravity": 0.948283063118181,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-05-26T15:27:32Z",
+      "rings": [
+        {
+          "inner_radius": 39372000.0,
+          "mass": 165540000000.0,
+          "name": "LP 525-39 A 5 A Ring",
+          "outer_radius": 82581000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2025-03-01T17:55:23Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T05:59:57Z"
+    },
+    {
+      "id64": 252217643249903009,
+      "id": "252217643249903009",
+      "body_id": 7,
+      "name": "Arinack 2",
+      "type": "Planet",
+      "subtype": "Class II gas giant",
+      "system_name": "Arinack",
+      "system_id64": 16064117155233,
+      "distance": 50.1885312783209,
+      "distance_to_arrival": 299.29083,
+      "is_landable": false,
+      "gravity": 4.32150780055063,
+      "volcanism_type": "No volcanism",
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "rings": [
+        {
+          "inner_radius": 122020000.0,
+          "mass": 1171400000000.0,
+          "name": "Arinack 2 A Ring",
+          "outer_radius": 298510000.0,
+          "signal_count": 8,
+          "signals": [
+            {
+              "count": 3,
+              "name": "Bromellite"
+            },
+            {
+              "count": 2,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-29T00:49:55Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T21:56:32Z"
+    },
+    {
+      "id64": 792649598534362529,
+      "id": "792649598534362529",
+      "body_id": 22,
+      "name": "Arinack 3",
+      "type": "Planet",
+      "subtype": "Gas giant with water-based life",
+      "system_name": "Arinack",
+      "system_id64": 16064117155233,
+      "distance": 50.1885312783209,
+      "distance_to_arrival": 386.401373,
+      "is_landable": false,
+      "gravity": 4.13611359233201,
+      "volcanism_type": "No volcanism",
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "rings": [
+        {
+          "inner_radius": 126980000.0,
+          "mass": 2326500000000.0,
+          "name": "Arinack 3 A Ring",
+          "outer_radius": 309410000.0,
+          "signal_count": 2,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2026-11-29T01:37:31Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T21:56:32Z"
+    },
+    {
+      "id64": 684554411652949401,
+      "id": "684554411652949401",
+      "body_id": 19,
+      "name": "LP 658-33 4",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "LP 658-33",
+      "system_id64": 7268292634009,
+      "distance": 52.1992408200301,
+      "distance_to_arrival": 930.410168,
+      "is_landable": false,
+      "gravity": 0.667508616294483,
+      "volcanism_type": "No volcanism",
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "rings": [
+        {
+          "inner_radius": 66914000.0,
+          "mass": 26569000000.0,
+          "name": "LP 658-33 4 A Ring",
+          "outer_radius": 74003000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            }
+          ],
+          "signals_updated_at": "2026-11-11T05:40:19Z",
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 74103000.0,
+          "mass": 203000000000.0,
+          "name": "LP 658-33 4 B Ring",
+          "outer_radius": 113330000.0,
+          "signal_count": 17,
+          "signals": [
+            {
+              "count": 4,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 2,
+              "name": "Bromellite"
+            },
+            {
+              "count": 4,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 3,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 4,
+              "name": "Void Opal"
+            }
+          ],
+          "signals_updated_at": "2026-11-11T05:40:13Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-11-11T05:40:49Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "rings": [
+        {
+          "type": [
+            "Icy"
+          ]
+        }
+      ],
+      "system_power_state": {
+        "value": [
+          "Unoccupied"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "07C88BDE-F622-11F1-BCE6-A0479700BE6A",
+  "size": 10
+}

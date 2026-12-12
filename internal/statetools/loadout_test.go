@@ -30,13 +30,16 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		for field, want := range map[string]any{
 			"loadout_as_of": timestamp(loadoutAt), "max_jump_range_ly": 41.25, "unladen_mass_t": 350.5,
 			"cargo_capacity_t": 16.0, "fuel_capacity_t": 32.0, "fuel_reserve_t": 0.63, "cosmetic_slots_left_out": 2.0,
+			"rebuy_cost_cr": 2345678.0,
 		} {
 			if got[field] != want {
 				t.Errorf("%s = %v, want %v", field, got[field], want)
 			}
 		}
-		if _, ok := got["modules_changed_at"]; ok {
-			t.Errorf("modules_changed_at = %v; no module changed after the loadout", got["modules_changed_at"])
+		for _, field := range []string{"modules_changed_at", "rebuy_cost_note", "ammunition_note"} {
+			if _, ok := got[field]; ok {
+				t.Errorf("%s = %v; no module changed after the loadout, its rebuy cost is above 0 and no module has ammunition", field, got[field])
+			}
 		}
 
 		rows := rowsOf(t, got, "modules")
@@ -106,6 +109,24 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		}
 		if plainValues, ok := rows[1]["modified_values"].([]any); !ok || len(plainValues) != 0 {
 			t.Errorf("the plain laser's modified_values = %v, want an empty list: it was asked for and has none", rows[1]["modified_values"])
+		}
+	})
+
+	t.Run("value_text_by_its_display_text", func(t *testing.T) {
+		v := loadoutView()
+		drive := &v.Loadout.Modules[1] // FrameShiftDrive, whose third value is WeaponMode, given as text
+		values := append(append([]commander.Modifier(nil), drive.Engineering.Values...),
+			commander.Modifier{Label: "DamageType", ValueStr: commander.Some("$MADE_UP_Damage;")})
+		values[2].ValueStrText = commander.Some("Made Up Mode")
+		drive.Engineering.Values = values
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"FrameShiftDrive"}})
+		texts := map[any]any{}
+		for _, mv := range rowsOf(t, got, "modules")[0]["modified_values"].([]any) {
+			m := mv.(map[string]any)
+			texts[m["label"]] = m["value_text"]
+		}
+		if texts["WeaponMode"] != "Made Up Mode" || texts["DamageType"] != "$MADE_UP_Damage;" {
+			t.Errorf("value_text = %v, want the display text of WeaponMode and the plain text of DamageType", texts)
 		}
 	})
 
@@ -279,11 +300,184 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		if got["modules_changed_at"] != timestamp(changedAt) {
 			t.Errorf("modules_changed_at = %v, want %s", got["modules_changed_at"], timestamp(changedAt))
 		}
-		if got["max_jump_range_ly"] != 41.25 {
-			t.Errorf("max_jump_range_ly = %v, want the loadout line's figure, unchanged", got["max_jump_range_ly"])
+		if got["max_jump_range_ly"] != 41.25 || got["rebuy_cost_cr"] != 2345678.0 {
+			t.Errorf("max_jump_range_ly, rebuy_cost_cr = %v, %v; want the loadout line's figures, unchanged", got["max_jump_range_ly"], got["rebuy_cost_cr"])
 		}
-		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "jump range, masses and capacities") {
-			t.Errorf("warnings = %q, want the one that the figures are older", w)
+		if w := warningsOf(t, got); len(w) != 1 || !strings.Contains(w[0], "jump range, masses, capacities and rebuy cost") {
+			t.Errorf("warnings = %q, want the one that the figures, the rebuy cost among them, are older", w)
+		}
+	})
+
+	t.Run("rebuy_cost", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{})
+		if got["rebuy_cost_cr"] != 2345678.0 {
+			t.Errorf("rebuy_cost_cr = %v, want the loadout line's 2345678", got["rebuy_cost_cr"])
+		}
+		if _, ok := got["rebuy_cost_note"]; ok {
+			t.Errorf("rebuy_cost_note = %v, want none for a cost above 0", got["rebuy_cost_note"])
+		}
+		if parts := notKnownParts(t, got); slices.Contains(parts, "rebuy_cost_cr") {
+			t.Errorf("not_known = %v lists the rebuy cost, which is given", parts)
+		}
+	})
+
+	t.Run("rebuy_cost_not_given", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout.Figures.Rebuy = commander.Opt[int64]{}
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		for _, field := range []string{"rebuy_cost_cr", "rebuy_cost_note"} {
+			if _, ok := got[field]; ok {
+				t.Errorf("the answer has %s = %v, and the loadout line gave no rebuy cost", field, got[field])
+			}
+		}
+		if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"rebuy_cost_cr"}) {
+			t.Errorf("not_known parts = %v, want the rebuy cost alone", parts)
+		}
+		e := notKnownEntry(t, got, "rebuy_cost_cr")
+		if e["why"] != "The game's last loadout line for this ship does not give it." || e["how_to_get_it"] != loadoutHowText {
+			t.Errorf("the rebuy cost's entry = %v, want the words of every figure the loadout line did not give", e)
+		}
+		// The loadout itself is not known: the loadout's entry stands for
+		// the rebuy cost, which is not listed apart.
+		v.Loadout = commander.Loadout{Known: commander.NotWrittenYet}
+		_, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if parts := notKnownParts(t, got); slices.Contains(parts, "rebuy_cost_cr") || !slices.Contains(parts, "loadout") {
+			t.Errorf("not_known parts = %v, want the loadout and not the rebuy cost apart", parts)
+		}
+	})
+
+	t.Run("rebuy_cost_of_zero", func(t *testing.T) {
+		v := loadoutView()
+		v.Loadout.Figures.Rebuy = commander.Some(int64(0))
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if cost, ok := got["rebuy_cost_cr"]; !ok || cost != 0.0 {
+			t.Errorf("rebuy_cost_cr = %v (present %v), want the game's 0, passed on as written", cost, ok)
+		}
+		if got["rebuy_cost_note"] != rebuyCostNoteText {
+			t.Errorf("rebuy_cost_note = %q, want %q", got["rebuy_cost_note"], rebuyCostNoteText)
+		}
+		if parts := notKnownParts(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want none: a 0 is given", parts)
+		}
+	})
+
+	t.Run("ammunition", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: ammunitionView()}, shipLoadout, map[string]any{})
+		rows := rowsOf(t, got, "modules")
+		cannon := rowWith(t, rows, "slot", "MediumHardpoint3")
+		if cannon["ammo_in_clip"] != 90.0 || cannon["ammo_in_hopper"] != 2100.0 {
+			t.Errorf("the multi-cannon's row = %v, want ammo_in_clip 90 and ammo_in_hopper 2100", cannon)
+		}
+		// A utility mount carries the figures too, and a 0 is passed on.
+		chaff := rowWith(t, rows, "slot", "TinyHardpoint1")
+		if chaff["ammo_in_clip"] != 1.0 || chaff["ammo_in_hopper"] != 0.0 {
+			t.Errorf("the chaff launcher's row = %v, want ammo_in_clip 1 and ammo_in_hopper 0", chaff)
+		}
+		for _, slot := range []string{"FrameShiftDrive", "PowerPlant", "MediumHardpoint1", "MediumHardpoint2", "Slot01_Size6"} {
+			r := rowWith(t, rows, "slot", slot)
+			for _, field := range []string{"ammo_in_clip", "ammo_in_hopper"} {
+				if _, ok := r[field]; ok {
+					t.Errorf("the row of %s has %s, and the loadout gave it none: %v", slot, field, r)
+				}
+			}
+		}
+		if got["ammunition_note"] != ammunitionNoteText {
+			t.Errorf("ammunition_note = %q, want %q", got["ammunition_note"], ammunitionNoteText)
+		}
+		if parts := notKnownParts(t, got); len(parts) != 0 {
+			t.Errorf("not_known = %v, want none: a module the loadout gave no ammunition for takes none to know", parts)
+		}
+	})
+
+	t.Run("no_ammunition_no_note", func(t *testing.T) {
+		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{})
+		if _, ok := got["ammunition_note"]; ok {
+			t.Errorf("ammunition_note = %v, and no module has ammunition", got["ammunition_note"])
+		}
+		for _, r := range rowsOf(t, got, "modules") {
+			for _, field := range []string{"ammo_in_clip", "ammo_in_hopper"} {
+				if _, ok := r[field]; ok {
+					t.Errorf("the row of %v has %s", r["slot"], field)
+				}
+			}
+		}
+	})
+
+	t.Run("ammunition_filtered_out_no_note", func(t *testing.T) {
+		v := ammunitionView()
+		for _, args := range []map[string]any{
+			{"modules": []string{"frame shift drive", "pulse laser"}},
+			{"engineering": "engineered"},
+		} {
+			_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, args)
+			if _, ok := got["ammunition_note"]; ok {
+				t.Errorf("%v: ammunition_note = %v, and no module listed has ammunition", args, got["ammunition_note"])
+			}
+		}
+		// The note follows the rows listed: one with ammunition brings it.
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"MediumHardpoint3"}})
+		if got["ammunition_note"] != ammunitionNoteText {
+			t.Errorf("ammunition_note = %q with the multi-cannon listed, want %q", got["ammunition_note"], ammunitionNoteText)
+		}
+	})
+
+	t.Run("no_ammunition_not_known_for_a_passenger_cabin", func(t *testing.T) {
+		v := loadoutView()
+		cabin := fitted("Slot02_Size5", "int_passengercabin_size5_class2", plain())
+		cabin.OnKnown, cabin.On, cabin.Priority = commander.NotKnownSinceAChange, commander.Opt[bool]{}, commander.Opt[int]{}
+		v.Loadout.Modules = append(v.Loadout.Modules, cabin)
+		v.Loadout.ModulesChangedAt = changedAt
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, []string{"modules[].on", "modules[].priority"}) {
+			t.Errorf("not_known parts = %v, want on and priority alone: no ammunition is held for a passenger cabin", parts)
+		}
+		if _, ok := got["ammunition_note"]; ok {
+			t.Errorf("ammunition_note = %v, and no module listed has ammunition", got["ammunition_note"])
+		}
+
+		// Beside a module that is no cabin, the cabin's slot is not named.
+		cannon := fitted("MediumHardpoint3", "hpt_multicannon_fixed_medium", plain())
+		cannon.OnKnown, cannon.On, cannon.Priority = commander.NotKnownSinceAChange, commander.Opt[bool]{}, commander.Opt[int]{}
+		v.Loadout.Modules = append(v.Loadout.Modules, cannon)
+		_, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		if why := notKnownEntry(t, got, "modules[].on")["why"].(string); !strings.Contains(why, "the modules in Slot02_Size5 and MediumHardpoint3") {
+			t.Errorf("modules[].on why = %q, want both slots", why)
+		}
+		for _, part := range []string{"modules[].ammo_in_clip", "modules[].ammo_in_hopper"} {
+			if why := notKnownEntry(t, got, part)["why"].(string); !strings.Contains(why, "the module in MediumHardpoint3:") || strings.Contains(why, "Slot02_Size5") {
+				t.Errorf("%s why = %q, want MediumHardpoint3 alone", part, why)
+			}
+		}
+	})
+
+	// What the answer shows of the rebuy cost and the ammunition is mapped
+	// from the loadout alone: a view whose ship is not known and whose power
+	// is zero gives the same.
+	t.Run("rebuy_and_ammunition_come_from_the_loadout_alone", func(t *testing.T) {
+		v := ammunitionView()
+		v.Loadout.Figures.Rebuy = commander.Some(int64(0))
+		bare := v
+		bare.Ship = commander.ShipIdentity{Known: commander.NotInJournals}
+		bare.Power = commander.Power{}
+		_, full := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+		_, alone := answerTo(t, &fakeTracker{loadout: bare}, shipLoadout, map[string]any{})
+		pick := func(got map[string]any) map[string]any {
+			out := map[string]any{}
+			for _, field := range []string{"rebuy_cost_cr", "rebuy_cost_note", "ammunition_note"} {
+				out[field] = got[field]
+			}
+			var ammo []any
+			for _, r := range rowsOf(t, got, "modules") {
+				ammo = append(ammo, []any{r["slot"], r["ammo_in_clip"], r["ammo_in_hopper"]})
+			}
+			out["ammunition"] = ammo
+			return out
+		}
+		if a, b := pick(full), pick(alone); !reflect.DeepEqual(a, b) {
+			t.Errorf("with the ship and power known:\n%v\nwith neither:\n%v", a, b)
+		}
+		if full["rebuy_cost_note"] == nil || full["ammunition_note"] == nil {
+			t.Errorf("the answer = %v, want both notes, so that the test compares them", full)
 		}
 	})
 
@@ -376,9 +570,26 @@ func TestShipLoadoutWhatAChangeLeavesNotKnown(t *testing.T) {
 			t.Errorf("the module retrieved has %s: %v", field, r)
 		}
 	}
-	wantParts := []string{"modules[].on", "modules[].priority", "modules[].engineering", "modules[].experimental_effect", "modules[].modified_values"}
+	wantParts := []string{
+		"modules[].on", "modules[].priority", "modules[].ammo_in_clip", "modules[].ammo_in_hopper",
+		"modules[].engineering", "modules[].experimental_effect", "modules[].modified_values",
+	}
 	if parts := notKnownParts(t, got); !reflect.DeepEqual(parts, wantParts) {
 		t.Errorf("not_known parts = %v, want %v", parts, wantParts)
+	}
+	// The ammunition is not known exactly when on is, and in its words.
+	on := notKnownEntry(t, got, "modules[].on")
+	for _, part := range []string{"modules[].ammo_in_clip", "modules[].ammo_in_hopper"} {
+		if e := notKnownEntry(t, got, part); e["why"] != on["why"] || e["how_to_get_it"] != on["how_to_get_it"] {
+			t.Errorf("%s = %v, want the words of modules[].on, %v", part, e, on)
+		}
+	}
+	for _, field := range []string{"ammo_in_clip", "ammo_in_hopper"} {
+		for _, row := range []map[string]any{b, r} {
+			if _, ok := row[field]; ok {
+				t.Errorf("the module in %v has %s, and it entered its slot after the loadout", row["slot"], field)
+			}
+		}
 	}
 	for part, slots := range map[string][]string{
 		"modules[].on":                  {"the modules in Slot02_Size5 and Slot03_Size4"},
@@ -406,6 +617,86 @@ func TestShipLoadoutWhatAChangeLeavesNotKnown(t *testing.T) {
 			t.Errorf("%s: modules[].engineering why = %q, want it to name Slot02_Size5 alone", filter, why)
 		}
 	}
+}
+
+// The words of ship_loadout on its rebuy cost and ammunition, held word for
+// word: loadoutHowText is what makes the game write the next loadout, and
+// each note of the answer ends with it.
+const (
+	loadoutHowText    = "The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
+	rebuyCostNoteText = "The game wrote a rebuy cost of 0 with this ship's last loadout. " +
+		"It has been seen to write 0 with the first loadout of a ship and a cost above 0 with the next, " +
+		"so a 0 is not known to be what a rebuy would cost. " + loadoutHowText
+	ammunitionNoteText = "ammo_in_clip and ammo_in_hopper are what the game wrote with this ship's loadout, at loadout_as_of, not the counts now: " +
+		"the game writes no loadout when ammunition is used or bought. " + loadoutHowText
+)
+
+// TestRebuyAndAmmunitionTexts checks, word for word, the schema texts of the
+// rebuy cost, the two ammunition figures, their notes and modules_changed_at,
+// and the two notes as an answer gives them: that both figures are the
+// game's from the loadout at loadout_as_of, that the server works none out,
+// that the ammunition is not the count now, and that modules_changed_at
+// names the rebuy cost among the figures it makes older. No text of the
+// ammunition says what a clip or a hopper holds, gives a sum of the two, or
+// calls a module a weapon.
+func TestRebuyAndAmmunitionTexts(t *testing.T) {
+	cs, _ := connect(t, &fakeTracker{loadout: loadoutView()})
+	schema := listedTool(t, cs, shipLoadout).OutputSchema
+	zero := ammunitionView()
+	zero.Loadout.Figures.Rebuy = commander.Some(int64(0))
+	_, answer := answerTo(t, &fakeTracker{loadout: zero}, shipLoadout, map[string]any{})
+
+	texts := map[string]struct {
+		path   []string
+		schema string
+		answer string
+	}{
+		"rebuy_cost_cr": {path: []string{"rebuy_cost_cr"},
+			schema: "The ship's rebuy cost in credits, as the game wrote it with the loadout at loadout_as_of. " +
+				"The server works out no rebuy cost: a module that changed after loadout_as_of, which modules_changed_at then marks, is not in it. " +
+				"A 0 is the game's own figure, passed on as written; rebuy_cost_note then says what is known of it."},
+		"rebuy_cost_note": {path: []string{"rebuy_cost_note"},
+			schema: "Present only when rebuy_cost_cr is 0: what is known of a 0 the game writes, and what makes it write the next loadout.",
+			answer: rebuyCostNoteText},
+		"ammo_in_clip": {path: []string{"modules", "[]", "ammo_in_clip"},
+			schema: "The ammunition in the module's clip, as the game wrote it with the loadout at loadout_as_of, not the count now: " +
+				"the game writes no loadout when ammunition is used or bought. " +
+				"Absent for a module the loadout gave none for, as for one that takes no ammunition, " +
+				"and for a module that entered its slot after loadout_as_of, which not_known then lists unless it is a passenger cabin."},
+		"ammo_in_hopper": {path: []string{"modules", "[]", "ammo_in_hopper"},
+			schema: "The ammunition in the module's hopper, as the game wrote it with the loadout at loadout_as_of, not the count now. Absent as ammo_in_clip is."},
+		"ammunition_note": {path: []string{"ammunition_note"},
+			schema: "Present when a module listed has ammo_in_clip or ammo_in_hopper: how old those figures are, and what makes the game write the next loadout.",
+			answer: ammunitionNoteText},
+		"modules_changed_at": {path: []string{"modules_changed_at"},
+			schema: "When a module last changed after loadout_as_of, in UTC, RFC 3339. " +
+				"Present only then: the jump range, masses, capacities and rebuy cost are then older than the modules listed."},
+	}
+	for name, c := range texts {
+		t.Run(name, func(t *testing.T) {
+			if got := schemaTextOf(t, schema, c.path...); got != c.schema {
+				t.Errorf("the schema text of %v =\n%q\nwant\n%q", c.path, got, c.schema)
+			}
+			if c.answer != "" && answer[name] != c.answer {
+				t.Errorf("the answer's %s =\n%q\nwant\n%q", name, answer[name], c.answer)
+			}
+		})
+	}
+
+	t.Run("no_sum_and_no_weapon", func(t *testing.T) {
+		ammunition := []string{
+			schemaTextOf(t, schema, "modules", "[]", "ammo_in_clip"), schemaTextOf(t, schema, "modules", "[]", "ammo_in_hopper"),
+			schemaTextOf(t, schema, "ammunition_note"), ammunitionNoteText,
+		}
+		for _, text := range ammunition {
+			lower := strings.ToLower(text)
+			for _, never := range []string{"weapon", "sum", "total", "together", "plus", "full", "empty", "rounds", "shots"} {
+				if strings.Contains(lower, never) {
+					t.Errorf("%q says %q", text, never)
+				}
+			}
+		}
+	})
 }
 
 // TestShipLoadoutUnknownModuleName checks that a name in modules that names

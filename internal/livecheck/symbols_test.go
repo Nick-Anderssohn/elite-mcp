@@ -67,13 +67,33 @@ import (
 //     symbol is the table's name, character for character: nothing is
 //     matched loosely and no "s" is dropped. Its code is the symbol, in
 //     normal form; the display name is never printed.
+//   - signal_types: the type of every signal line, read through journal,
+//     judged against commander.AllSignalTypes as the server compares it, as
+//     written, case and all. Its code is the word as the game wrote it. A
+//     signal's name is never read here.
+//
+// It also counts, and reports without asserting, the four display texts the
+// reader gives beside a plain value (display_texts): the twin of a station's
+// name on Docked, Location and Undocked, of a listed mission's name on
+// Missions, of a conflict's stake on the three place lines, and of a modified
+// value given as text on a Loadout module and on EngineerCraft. Each _raw
+// figure counts, from the raw bytes of the journal files and with no decoder
+// of journal, the twins at those places that hold a text that is not empty
+// or only spaces; each _given figure counts the display texts in the events
+// the reader gave. Its line holds counts only, and makes no test fail: the
+// check takes one reading while the owner may be playing, and a line the
+// reader dropped is another check's to fail. The game had written none of the
+// four twins on the build PC when the count was added, so the line is there
+// for the first such line to show whether the reader took it.
 //
 // It is the one check allowed to print a value: a game code its table
-// lacks, a legal state word the list lacks, or the symbol of a material
-// whose display name is not the table's name, one on a line, and nothing
-// else of the line or file it stood in (approved by the owner on 2026-12-05,
-// for the legal state on 2026-12-06, and for the material names with the
-// plan of cycle 23, docs/decisions.md).
+// lacks, a legal state word the list lacks, the symbol of a material whose
+// display name is not the table's name, or a signal type word the list
+// lacks, one on a line, and nothing else of the line or file it stood in
+// (approved by the owner on 2026-12-05, for the legal state on 2026-12-06,
+// for the material names with the plan of cycle 23, and for the signal types
+// with the plan of cycle 32, docs/decisions.md): a signal type is a word the
+// game defines and no player types.
 
 // The tables the check covers, in the order it reports them.
 const (
@@ -87,10 +107,11 @@ const (
 	tableRanks         = "ranks"
 	tableLegal         = "legal_states"
 	tableMaterialNames = "material_names"
+	tableSignalTypes   = "signal_types"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -119,9 +140,28 @@ func (c symbolCount) String() string {
 
 // symbolReading is what one reading of a journal folder gave the check.
 type symbolReading struct {
-	Tables     map[string]symbolCount // by table name, one for each of symbolTables
-	Unreadable int                    // journal files that could not be read raw
-	Dropped    int                    // lines journal could not decode
+	Tables       map[string]symbolCount // by table name, one for each of symbolTables
+	DisplayTexts displayTextCount       // reported, never asserted
+	Unreadable   int                    // journal files that could not be read raw
+	Dropped      int                    // lines journal could not decode
+}
+
+// displayTextCount is what the check counted of the four display texts: for
+// each, the twins of the raw lines that hold a text, and the display texts
+// the reader gave.
+type displayTextCount struct {
+	StationRaw, StationGiven int
+	MissionRaw, MissionGiven int
+	StakeRaw, StakeGiven     int
+	ValueRaw, ValueGiven     int
+}
+
+// String is the line the check logs for the display texts. It holds counts
+// only.
+func (c displayTextCount) String() string {
+	return fmt.Sprintf("live symbols display_texts: station_raw=%d station_given=%d mission_raw=%d mission_given=%d "+
+		"stake_raw=%d stake_given=%d value_raw=%d value_given=%d",
+		c.StationRaw, c.StationGiven, c.MissionRaw, c.MissionGiven, c.StakeRaw, c.StakeGiven, c.ValueRaw, c.ValueGiven)
 }
 
 // codeSet collects the codes of one table, in normal form.
@@ -171,7 +211,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
-	blueprints, effects, ranks, legal := codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	blueprints, effects, ranks, legal, signalTypes := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	displayNames := map[string]map[string]bool{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
@@ -182,11 +222,14 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			engineerIDs(e, engineers)
 			engineeringCodes(e, blueprints, effects)
 			rankCodes(e, ranks)
+			signalTypeOf(e, signalTypes)
+			givenDisplayTexts(e, &r.DisplayTexts)
 		}
 	}
 	for _, data := range files {
 		starClassesOf(data, stars)
 		materialNamesOf(data, displayNames)
+		rawDisplayTexts(data, &r.DisplayTexts)
 	}
 	names := codeSet{}
 	for symbol := range displayNames {
@@ -240,6 +283,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			}
 			return true
 		}),
+		tableSignalTypes: signalTypes.count(tableSignalTypes, commander.SignalTypeListed),
 	}
 	return r, nil
 }
@@ -433,6 +477,16 @@ func listedLegalState(word string) bool {
 	return slices.ContainsFunc(commander.AllLegalStateWords(), func(w string) bool { return strings.EqualFold(w, word) })
 }
 
+// signalTypeOf adds the type of a signal line to signalTypes, as the game
+// wrote it: not in normal form, as the server compares it as written, so
+// that a word the list lacks is printed as written. A line with no type adds
+// nothing: the reader gives none for a type that is empty or only spaces.
+func signalTypeOf(e commander.Event, signalTypes codeSet) {
+	if s, ok := e.(commander.SignalDiscovered); ok && s.Type.Given {
+		signalTypes[s.Type.Value] = true
+	}
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -494,15 +548,130 @@ func materialNamesOf(data []byte, names map[string]map[string]bool) {
 	}
 }
 
+// givenDisplayTexts counts the display texts an event the reader gave holds,
+// at the places of the four twins.
+func givenDisplayTexts(e commander.Event, c *displayTextCount) {
+	count := func(n *int, text commander.Opt[string]) {
+		if text.Given {
+			*n++
+		}
+	}
+	stakes := func(p commander.Politics) {
+		for _, cf := range p.Conflicts {
+			count(&c.StakeGiven, cf.Faction1.StakeText)
+			count(&c.StakeGiven, cf.Faction2.StakeText)
+		}
+	}
+	values := func(e commander.Engineering) {
+		for _, m := range e.Modifiers.Value {
+			count(&c.ValueGiven, m.ValueStrText)
+		}
+	}
+	switch e := e.(type) {
+	case commander.Docked:
+		count(&c.StationGiven, e.StationText)
+	case commander.Undocked:
+		count(&c.StationGiven, e.StationText)
+	case commander.Located:
+		count(&c.StationGiven, e.StationText)
+		stakes(e.Politics)
+	case commander.Jumped:
+		stakes(e.Politics)
+	case commander.CarrierJumped:
+		stakes(e.Politics)
+	case commander.LoginListsArrived:
+		l := e.Missions.Value
+		for _, m := range slices.Concat(l.Active, l.Failed, l.Complete) {
+			count(&c.MissionGiven, m.Title)
+		}
+	case commander.ShipSeen:
+		for _, m := range e.Modules.Value {
+			values(m.Engineering.Value)
+		}
+	case commander.ModuleEngineered:
+		values(e.Engineering)
+	}
+}
+
+// rawDisplayTexts counts, in a raw journal file, with no decoder of journal,
+// the twins at the places of the four display texts that hold a text that is
+// not empty or only spaces. It reads the lines wholeRawLines gives: as the
+// reader does, only whole lines, so a last line still being written is not
+// counted. A line that does not parse is skipped: TestLiveRead counts those.
+func rawDisplayTexts(data []byte, c *displayTextCount) {
+	type object = map[string]json.RawMessage
+	holdsText := func(raw json.RawMessage) bool { return strings.TrimSpace(stringOf(raw)) != "" }
+	list := func(raw json.RawMessage) []object {
+		var items []object
+		if json.Unmarshal(raw, &items) != nil {
+			return nil
+		}
+		return items
+	}
+	values := func(modifiers json.RawMessage) {
+		for _, m := range list(modifiers) {
+			if holdsText(m["ValueStr_Localised"]) {
+				c.ValueRaw++
+			}
+		}
+	}
+	for _, line := range wholeRawLines(data) {
+		if !bytes.Contains(line, []byte("_Localised")) {
+			continue
+		}
+		var fields object
+		if json.Unmarshal(line, &fields) != nil {
+			continue
+		}
+		event := stringOf(fields["event"])
+		switch event {
+		case "Docked", "Undocked", "Location":
+			if holdsText(fields["StationName_Localised"]) {
+				c.StationRaw++
+			}
+		case "Missions":
+			for _, key := range []string{"Active", "Failed", "Complete"} {
+				for _, m := range list(fields[key]) {
+					if holdsText(m["Name_Localised"]) {
+						c.MissionRaw++
+					}
+				}
+			}
+		case "Loadout":
+			for _, m := range list(fields["Modules"]) {
+				var e object
+				if json.Unmarshal(m["Engineering"], &e) == nil {
+					values(e["Modifiers"])
+				}
+			}
+		case "EngineerCraft":
+			values(fields["Modifiers"])
+		}
+		switch event {
+		case "Location", "FSDJump", "CarrierJump":
+			for _, cf := range list(fields["Conflicts"]) {
+				for _, side := range []string{"Faction1", "Faction2"} {
+					var s object
+					if json.Unmarshal(cf[side], &s) == nil && holdsText(s["Stake_Localised"]) {
+						c.StakeRaw++
+					}
+				}
+			}
+		}
+	}
+}
+
 // TestLiveSymbols runs the symbol check over the real journal folder, with
 // one subtest for each table. Each subtest logs its line and passes when
 // its table lacks no code seen; when it lacks some, it also prints each, one
 // on a line, and nothing else. The materials, modules, engineers, blueprints,
 // experimental_effects, ranks and material_names subtests also need one of
 // their kind to have been seen; legal_states passes with nothing seen, when
-// there is no Status.json or it holds no legal state. The check needs every
+// there is no Status.json or it holds no legal state, and signal_types with no
+// signal line. The check needs every
 // journal file to be read and every line to be decoded, or it could miss a
-// code.
+// code. It also logs the line of the display texts, which no subtest
+// asserts.
 func TestLiveSymbols(t *testing.T) {
 	dir := journalFolder(t)
 	r, err := checkSymbols(t.Context(), dir)
@@ -515,6 +684,7 @@ func TestLiveSymbols(t *testing.T) {
 	if r.Dropped > 0 {
 		t.Errorf("%d lines could not be decoded", r.Dropped)
 	}
+	t.Log(r.DisplayTexts) // reported, never asserted
 	for _, table := range symbolTables {
 		t.Run(table, func(t *testing.T) {
 			c := r.Tables[table]

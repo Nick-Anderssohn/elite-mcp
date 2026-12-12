@@ -28,8 +28,8 @@ type decoder func(line []byte) (events []commander.Event, ok bool)
 // Later cycles add rows here and change nothing else in the reader. No row
 // is ever added for a chat, friends or wing line: having no decoder is what
 // keeps those lines out. A line that can name another player, such as Died
-// with its KillerName or Bounty with its PilotName, is decoded only into
-// fields that never do.
+// with its KillerName, Bounty with its PilotName or CommitCrime with its
+// Victim, is decoded only into fields that never do.
 var decoders = map[string]decoder{
 	"Commander":        decodeCommander,
 	"LoadGame":         decodeLoadGame,
@@ -78,7 +78,7 @@ var decoders = map[string]decoder{
 	"MaterialDiscarded":    oneMaterial(spends),
 	"MaterialTrade":        decodeMaterialTrade,
 	"EngineerContribution": decodeEngineerContribution,
-	"Synthesis":            decodeMaterialsSpent,
+	"Synthesis":            decodeSynthesis,
 	"TechnologyBroker":     decodeMaterialsSpent,
 	"ScientificResearch":   oneMaterial(spends),
 	"MissionCompleted":     decodeMissionCompleted,
@@ -112,6 +112,20 @@ var decoders = map[string]decoder{
 	"PowerplayMerits": decodePowerplayMerits,
 	"PowerplayRank":   decodePowerplayRank,
 	"Reputation":      decodeReputation,
+
+	// One signal of a system, in signals.go. It requires its time alone,
+	// and never reads the name of a carrier, which is another player's.
+	"FSSSignalDiscovered": decodeSignal,
+
+	// The crime and payment lines, in crimes.go. Each requires its time
+	// alone, and none reads a crime's Victim, which can name a pilot.
+	// CrimeVictim, a crime against the player, and Statistics have no row.
+	"CommitCrime":       decodeCommitCrime,
+	"PayFines":          payment(commander.CrimeFine),
+	"PayBounties":       payment(commander.CrimeBounty),
+	"CrimeConfirm":      crimeRecorded(commander.CrimeConfirmLine),
+	"CrimeBountyPayoff": crimeRecorded(commander.CrimeBountyPayoffLine),
+	"Surrender":         crimeRecorded(commander.SurrenderLine),
 }
 
 // decodeLine decodes one line through the table. known is false for a line

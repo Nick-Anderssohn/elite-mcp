@@ -1,0 +1,55 @@
+{
+  "age_seconds": 584,
+  "as_of": "2026-12-09T10:00:16Z",
+  "changes_since_list": 1,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "flying": {
+    "id": 22,
+    "ident": "EX-22",
+    "name": "Example Flagship",
+    "type": "Python",
+    "type_code": "python"
+  },
+  "game_state": "open",
+  "list_as_of": "2026-12-08T18:32:00Z",
+  "login_in_progress": false,
+  "not_known": [
+    {
+      "how_to_get_it": "The game writes a ship's loadout, with its rebuy cost, when the player boards the ship.",
+      "part": "ships[].rebuy_cost_cr",
+      "why": "A ship listed without it has no loadout in the journal files read, those of the last 180 days, or one that gives no rebuy cost: the game writes a ship's rebuy cost only with the ship's loadout."
+    }
+  ],
+  "page": 0,
+  "ships": [
+    {
+      "id": 23,
+      "in_transit": false,
+      "station": "Hutton Orbital",
+      "system": "Alpha Centauri",
+      "transfer_cost_cr": 23456,
+      "transfer_time_s": 900,
+      "type": "Type-6 Transporter",
+      "type_code": "type6",
+      "value_cr": 1000000
+    },
+    {
+      "id": 21,
+      "ident": "EX-21",
+      "in_transit": false,
+      "name": "Example Stowaway",
+      "rebuy_as_of": "2026-12-08T18:00:16Z",
+      "rebuy_cost_cr": 1765000,
+      "station": "Abraham Lincoln",
+      "system": "Sol",
+      "type": "Asp Explorer",
+      "type_code": "asp"
+    }
+  ],
+  "total": 2,
+  "transfers_quoted_to": {
+    "station": "Abraham Lincoln",
+    "system": "Sol"
+  },
+  "warnings": []
+}

@@ -19,7 +19,7 @@ import (
 const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
 
 // envelopeSentences is what every state tool's description says of the
-// envelope. It is written once, here: each of the fifteen descriptions ends
+// envelope. It is written once, here: every state tool's description ends
 // with it, before its example call.
 const envelopeSentences = "In every answer, as_of is the time of the newest journal line the server has read, " +
 	"and age_seconds how long ago that was. " +
@@ -145,7 +145,7 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
 	case commander.WarnFiguresOlderThanModules:
-		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again."
+		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again."
 	case commander.WarnPowerDrawStale:
 		return "The power draw may be out of date: a module changed, or the player left the ship for another and came back, after the game last wrote its power figures, " +
 			"or the journals read do not show the player's ship at that time, and then cannot show what changed since or which ship the figures are of."
@@ -203,6 +203,24 @@ func warningWhy(w commander.Warning) string {
 			"and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts."
 	case commander.WarnGameNewerThanChecked:
 		return newerGameSentence
+	case commander.WarnSignalTypeNotListed:
+		// It holds no word and names no action: nothing the player does in
+		// the game changes the type the game writes.
+		return fmt.Sprintf("%s of a type that is not on the server's list, so %s shown by the game's word for its type, with no name.",
+			plural(w.Count, "signal row of this answer is", "signal rows of this answer are"), isAre(w.Count, "it is", "each is"))
+	case commander.WarnCrimeLinesNotRead:
+		// The three kinds of fines_and_bounties are in no row of
+		// warningParts: nothing the player does in the game refreshes them.
+		return plural(w.Count, "crime line", "crime lines") + " gave nothing this server reads: " +
+			"neither a faction with a fine or a bounty above zero, nor an entry of a list of jurisdictions. " +
+			"Nothing of such a line is in this answer."
+	case commander.WarnPaymentsMatchingNothing:
+		return plural(w.Count, "payment line", "payment lines") + " cleared no row: " +
+			"the estimate did not hold what such a line paid, holds it under another name, " +
+			"or the line named no faction and did not say it paid all."
+	case commander.WarnDeathsNotFollowed:
+		return plural(w.Count, "death", "deaths") + " came after the earliest crime line of the rows and records, " +
+			"and the server does not follow what a death clears: what is shown may be paid already."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
@@ -312,6 +330,9 @@ func (p part) missing(k commander.Known) notKnown {
 	case commander.PowerPlantNotListed:
 		n.Why = "The game's power file, ModulesInfo.json, does not list this ship's power plant, " +
 			"so it was last written in another vessel, such as the SRV, or there is no loadout to check it against."
+	case commander.NotTheShipFlown:
+		n.Why = "This ship is in storage, and the game keeps one power file, ModulesInfo.json, which it writes for the ship the player is aboard, " +
+			"so the server gives no draw for a ship in storage."
 	default:
 		n.Why = "It was not found in the journal files."
 	}
@@ -362,3 +383,40 @@ func round2(v float64) float64 {
 
 // ptr returns a pointer to a copy of v, for an optional field of an answer.
 func ptr[T any](v T) *T { return &v }
+
+// optPtr returns a pointer to an optional value, or nil when it is not
+// given.
+func optPtr[T any](o commander.Opt[T]) *T {
+	if !o.Given {
+		return nil
+	}
+	return ptr(o.Value)
+}
+
+// textGiven returns a text that is given, and "" for one that is not, which the
+// answer leaves out.
+func textGiven(o commander.Opt[string]) string {
+	if !o.Given {
+		return ""
+	}
+	return o.Value
+}
+
+// aboveZero returns a pointer to a count above zero, and nil otherwise, so
+// that the answer holds the count only when there is something to count.
+func aboveZero(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return ptr(n)
+}
+
+// displayOr is the text the game wrote for a player to read, in its
+// language, or the plain value when it wrote none: a thing's name or else
+// its code, and the display text beside a value or else the value.
+func displayOr(display commander.Opt[string], plain string) string {
+	if display.Given && display.Value != "" {
+		return display.Value
+	}
+	return plain
+}

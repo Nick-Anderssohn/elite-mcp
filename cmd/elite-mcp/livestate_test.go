@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,14 +30,19 @@ const folderNotFound = "journal folder not found"
 
 // TestLiveState asks every scenario that has a LiveCheck of the built
 // program, started with its default settings so that it reads the real
-// journal folder, on the newest protocol path, from one process.
+// journal folder, on the newest protocol path, from one process. A scenario
+// that takes its ship from the folder is asked in two calls: first
+// scenarios.ShipListTool with no argument, then its own call with the
+// arguments LiveArgs gives from that answer, so that it never asks about
+// the hand-built folder's ship.
 //
 // The journals are private. The test never prints an answer, any part of
-// one, an error text or the program's stderr: for each scenario it logs the
-// id, the tool, how long the call took and pass or fail, and on a failure
-// the name of each failed check and field. When a call comes back as an
-// error result that names the journal folder flag, which only a folder
-// problem's text does, it stops and fails with the words of folderNotFound.
+// one, the id the first call gives, an error text or the program's stderr:
+// for each scenario it logs the id, the tool, how long its calls took and
+// pass or fail, and on a failure the name of each failed check and field, or
+// a word of its own. When a call comes back as an error result that names
+// the journal folder flag, which only a folder problem's text does, it stops
+// and fails with the words of folderNotFound.
 func TestLiveState(t *testing.T) {
 	if !*readJournal || *exe == "" {
 		t.Skip("reads the real journal folder through a built program; run with -args -journal -exe=bin/elite-mcp.exe")
@@ -80,7 +87,9 @@ func liveStateScenarios() []scenarios.Scenario {
 // none that has a recorded set, as S6 and D3 do, and none whose tool is a
 // search's, the tool of a scenario that has one. Each scenario it asks has a
 // journal folder; and scenarios with both a recorded set and a journal
-// folder exist, so the check looks at something.
+// folder exist, so the check looks at something. The first call of a
+// scenario that takes its ship from the folder is to a state tool, never a
+// search's.
 func TestLiveStateNeverRunsASearch(t *testing.T) {
 	searchTools := map[string]bool{}
 	both := 0
@@ -96,11 +105,18 @@ func TestLiveStateNeverRunsASearch(t *testing.T) {
 	if both == 0 {
 		t.Error("no scenario has both a recorded set and a journal folder, so this check looks at nothing")
 	}
+	if searchTools[scenarios.ShipListTool] {
+		t.Errorf("the first call of a scenario that takes its ship from the folder is to %s, a search tool", scenarios.ShipListTool)
+	}
 	scs := liveStateScenarios()
 	if len(scs) == 0 {
 		t.Fatal("no scenario has a LiveCheck")
 	}
+	firstCalls := 0
 	for _, sc := range scs {
+		if sc.ShipFromFolder {
+			firstCalls++
+		}
 		if sc.HasSet() {
 			t.Errorf("%s has a recorded set and is asked by the state live test, which would send the real player's system to Spansh", sc.ID)
 		}
@@ -111,15 +127,39 @@ func TestLiveStateNeverRunsASearch(t *testing.T) {
 			t.Errorf("%s has no journal folder and is asked by the state live test", sc.ID)
 		}
 	}
+	// The first call is to a tool some state scenario asks: a state tool.
+	if firstCalls == 0 {
+		t.Error("no scenario takes its ship from the folder, so the first call is not looked at")
+	}
+	if !slices.ContainsFunc(scs, func(sc scenarios.Scenario) bool { return sc.Tool == scenarios.ShipListTool }) {
+		t.Errorf("no scenario the state live test asks calls %s, the tool of the first call", scenarios.ShipListTool)
+	}
 }
 
-// askLiveState makes sc's call and reports it as judgeLive words it. It
-// sets stop when the journal folder could not be used, after which no other
-// scenario is asked.
+// askLiveState makes sc's call and reports it as judgeLive words it. For a
+// scenario that takes its ship from the folder, it first calls
+// scenarios.ShipListTool, and makes sc's call with the arguments liveArgs
+// gives from that answer; a first call that fails is reported in its place.
+// It sets stop when the journal folder could not be used, after which no
+// other scenario is asked.
 func askLiveState(t *testing.T, cs *mcp.ClientSession, sc scenarios.Scenario, stop *bool) {
 	start := time.Now()
-	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: sc.Args})
-	v := judgeLive(sc, res, err, time.Since(start))
+	args := sc.Args
+	if sc.ShipFromFolder {
+		res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: scenarios.ShipListTool, Arguments: map[string]any{}})
+		var failed *liveVerdict
+		if args, failed = liveArgs(sc, res, err, time.Since(start)); failed != nil {
+			reportLive(t, *failed, stop)
+			return
+		}
+	}
+	res, err := cs.CallTool(callContext(t), &mcp.CallToolParams{Name: sc.Tool, Arguments: args})
+	reportLive(t, judgeLive(sc, res, err, time.Since(start)), stop)
+}
+
+// reportLive logs v's line and fails the test as v says. It sets stop when
+// the journal folder could not be used.
+func reportLive(t *testing.T, v liveVerdict, stop *bool) {
 	t.Log(v.line)
 	if v.folderUnusable {
 		*stop = true
@@ -128,6 +168,49 @@ func askLiveState(t *testing.T, cs *mcp.ClientSession, sc scenarios.Scenario, st
 	for _, f := range v.failures {
 		t.Error(f)
 	}
+}
+
+// liveArgs judges the result of the first call of sc, a scenario that takes
+// its ship from the folder, or the error of that call, and returns the
+// arguments of sc's own call, as sc.LiveArgs gives them from the answer,
+// decoded with its numbers whole so that an id is passed on without loss.
+// When the first call fails, it returns instead what TestLiveState prints of
+// sc, worded as judgeLive words a failed call: a folder problem with the
+// words of folderNotFound, anything else with a word of this test's own.
+// Nothing of the answer, of the id or of an error's text reaches the words.
+func liveArgs(sc scenarios.Scenario, res *mcp.CallToolResult, callErr error, took time.Duration) (map[string]any, *liveVerdict) {
+	fail := func(reason, failure string) (map[string]any, *liveVerdict) {
+		return nil, &liveVerdict{line: liveHead(sc, took) + " fail: " + reason, failures: []string{failure}}
+	}
+	if callErr != nil {
+		return fail("first_call_protocol_error", "the first call, to "+scenarios.ShipListTool+", failed with a protocol error")
+	}
+	text, isText := oneText(res)
+	if res.IsError {
+		if isText && strings.Contains(text, journalDirFlag) {
+			_, v := fail("journal_folder", folderNotFound)
+			v.folderUnusable = true
+			return nil, v
+		}
+		return fail("first_call_error_result", "the first call, to "+scenarios.ShipListTool+", returned an error result")
+	}
+	var answer map[string]any
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	if !isText || dec.Decode(&answer) != nil || answer == nil {
+		return fail("first_call_not_a_json_object", "the first call's answer is not one text block holding a JSON object")
+	}
+	args, err := sc.LiveArgs(answer)
+	if err != nil {
+		return fail("first_call_gives_no_usable_ship_id", "the first call's answer names a ship by an id that is not a whole number of 0 or more")
+	}
+	return args, nil
+}
+
+// liveHead is how TestLiveState's line about sc begins: the scenario's id
+// and tool, and how long its calls took.
+func liveHead(sc scenarios.Scenario, took time.Duration) string {
+	return fmt.Sprintf("live state: %s %s %v", sc.ID, sc.Tool, took.Round(time.Millisecond))
 }
 
 // liveVerdict is everything TestLiveState prints of one call, and whether
@@ -144,7 +227,7 @@ type liveVerdict struct {
 // the scenarios chose reach the words: the scenario's id and tool, the time
 // the call took, and the check and field of each finding.
 func judgeLive(sc scenarios.Scenario, res *mcp.CallToolResult, callErr error, took time.Duration) liveVerdict {
-	head := fmt.Sprintf("live state: %s %s %v", sc.ID, sc.Tool, took.Round(time.Millisecond))
+	head := liveHead(sc, took)
 	fail := func(reason string, failures ...string) liveVerdict {
 		return liveVerdict{line: head + " fail: " + reason, failures: failures}
 	}
@@ -199,6 +282,10 @@ const printedMarker = "MARKER"
 //     each check in turn; no marker is in anything printed.
 //   - error_results: an error result, a protocol error and an answer that
 //     is not JSON, each carrying a marker, print no marker; an error result
+//     that names the flag prints folderNotFound and nothing of its text.
+//   - first_call: for each scenario that takes its ship from the folder, the
+//     first call's answer gives the id the call is made with, whole, and a
+//     first call that fails, carrying a marker or the id, prints neither; one
 //     that names the flag prints folderNotFound and nothing of its text.
 //   - child_that_fails: a child started as TestLiveState starts its child,
 //     which writes a marker to its stderr and fails, prints no marker.
@@ -269,6 +356,88 @@ func TestLiveStatePrintsNoValue(t *testing.T) {
 		}
 	})
 
+	t.Run("first_call", func(t *testing.T) {
+		var firsts []scenarios.Scenario
+		for _, sc := range scs {
+			if sc.ShipFromFolder {
+				firsts = append(firsts, sc)
+			}
+		}
+		if len(firsts) == 0 {
+			t.Fatal("no scenario takes its ship from the folder, so this test shows nothing")
+		}
+		// shipID is the id the marked answer of the first call gives: it is
+		// passed on, and printed nowhere.
+		const shipID = 987654321
+		text := func(s string, isError bool) *mcp.CallToolResult {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: s}}, IsError: isError}
+		}
+		for _, sc := range firsts {
+			t.Run(sc.ID, func(t *testing.T) {
+				// A first call that answers: its id is passed on, whole, and
+				// the scenario's line holds nothing of it.
+				answer := markedAnswer()
+				answer["ships"] = []any{map[string]any{"type": printedMarker + "-ships.type", "id": shipID}}
+				args, failed := liveArgs(sc, answerOf(t, answer), nil, time.Second)
+				if failed != nil {
+					t.Fatalf("the first call's marked answer fails: %q %q", failed.line, failed.failures)
+				}
+				if args["ship_id"] != uint64(shipID) {
+					t.Errorf("ship_id = %#v, want the uint64 %d the first call gave", args["ship_id"], shipID)
+				}
+				if v := judgeLive(sc, answerOf(t, markedAnswer()), nil, time.Second); v.line != "live state: "+sc.ID+" "+sc.Tool+" 1s pass" || len(v.failures) != 0 {
+					t.Errorf("the marked answer of the call does not pass alone: %q %q", v.line, v.failures)
+				}
+				// An id beyond what a float64 holds is passed on whole.
+				answer["ships"] = []any{map[string]any{"type": printedMarker, "id": uint64(18446744073709551615)}}
+				if args, failed := liveArgs(sc, answerOf(t, answer), nil, time.Second); failed != nil || args["ship_id"] != uint64(18446744073709551615) {
+					t.Errorf("the largest id is passed on as %#v, failure %v", args["ship_id"], failed)
+				}
+
+				// A first call that fails prints no value, nor the id.
+				brokenID := markedAnswer()
+				brokenID["ships"] = []any{map[string]any{"type": printedMarker, "id": printedMarker + "-id"}}
+				negative := markedAnswer()
+				negative["ships"] = []any{map[string]any{"type": printedMarker, "id": -shipID}}
+				cases := []struct {
+					name     string
+					res      *mcp.CallToolResult
+					err      error
+					unusable bool
+				}{
+					{name: "folder_problem", res: text(printedMarker+" folder; start with "+journalDirFlag+" "+printedMarker, true), unusable: true},
+					{name: "other_error_result", res: text(printedMarker+" went wrong", true)},
+					{name: "protocol_error", err: fmt.Errorf("%s in the output schema", printedMarker)},
+					{name: "not_json", res: text(printedMarker, false)},
+					{name: "two_blocks", res: &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: printedMarker}, &mcp.TextContent{Text: printedMarker}}}},
+					{name: "id_as_text", res: answerOf(t, brokenID)},
+					{name: "id_below_zero", res: answerOf(t, negative)},
+				}
+				for _, tc := range cases {
+					t.Run(tc.name, func(t *testing.T) {
+						args, v := liveArgs(sc, tc.res, tc.err, time.Second)
+						if v == nil {
+							t.Fatalf("the first call passes, giving %v", args)
+						}
+						printed := v.line + "\n" + strings.Join(v.failures, "\n")
+						if strings.Contains(printed, printedMarker) || strings.Contains(printed, strconv.Itoa(shipID)) {
+							t.Errorf("a value of the first call is printed: %s", printed)
+						}
+						if !strings.HasPrefix(v.line, "live state: "+sc.ID+" "+sc.Tool+" 1s fail: ") || len(v.failures) == 0 {
+							t.Errorf("the line %q and failures %q are not of a failed scenario", v.line, v.failures)
+						}
+						if v.folderUnusable != tc.unusable {
+							t.Errorf("folder unusable = %v, want %v", v.folderUnusable, tc.unusable)
+						}
+						if tc.unusable && (len(v.failures) != 1 || v.failures[0] != folderNotFound) {
+							t.Errorf("failures = %q, want only %q", v.failures, folderNotFound)
+						}
+					})
+				}
+			})
+		}
+	})
+
 	t.Run("child_that_fails", func(t *testing.T) {
 		// An unknown log level makes the program write it to stderr and
 		// exit at once, so the connection and the exit both fail.
@@ -321,13 +490,17 @@ func markedAnswer() map[string]any {
 		"not_known": []any{map[string]any{"part": m("part"), "why": m("why"), "how_to_get_it": m("how")}},
 		"warnings":  []any{m("warning")}, "data_source": m("data_source"),
 		// ship_loadout's: a row with no blueprint, so that SL2 passes too;
-		// of class 5 and rating A, so that stored_modules' SM1 passes too.
+		// of class 5 and rating A, so that stored_modules' SM1 passes too;
+		// with ammunition, and the note on it, so that SL6 passes too. The
+		// rebuy cost is above 0, so it has no note.
 		"modules": []any{map[string]any{
 			"slot": m("modules.slot"), "code": m("modules.code"), "name": m("modules.name"),
 			"grade": 5, "grade_progress_percent": 20, "class": 5, "rating": "A",
+			"ammo_in_clip": 90, "ammo_in_hopper": 2100,
 		}},
 		"power":             map[string]any{"capacity_mw": 15.3, "capacity_source": m("power.capacity_source"), "draw_mw": 9.75, "draw_retracted_mw": 9},
 		"max_jump_range_ly": 38.75, "loadout_as_of": m("loadout_as_of"),
+		"rebuy_cost_cr": 1234500, "ammunition_note": m("ammunition_note"),
 		// plotted_route's.
 		"has_route": true, "on_route": true, "jumps_left": 1, "stops_total": 1,
 		"stops": []any{map[string]any{"system": m("stops.system"), "star_class": m("stops.star_class")}},
@@ -339,12 +512,14 @@ func markedAnswer() map[string]any {
 			"count": 100, "cap": 100, "room": 0, "at_cap": true, "need": 5, "held": 100, "shortfall": 0,
 		}},
 		"list_as_of": m("list_as_of"), "changes_since_list": 2, "total_kinds": 1,
-		// ship_cargo's.
+		// ship_cargo's: the row marked as Powerplay goods, so that CG3
+		// passes too.
 		"items": []any{map[string]any{
 			"name": m("items.name"), "code": m("items.code"), "count": 10, "stolen_count": 2, "for_a_mission": false,
+			"powerplay_good": true,
 		}},
 		"cargo_source": "cargo_file", "cargo_as_of": m("cargo_as_of"), "used_t": 10, "capacity_t": 64,
-		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2,
+		"capacity_as_of": m("capacity_as_of"), "room_t": 54, "stolen_total": 2, "powerplay_total": 10,
 		// engineers': one row, unlocked, so that EN1 passes too.
 		"engineers": []any{map[string]any{
 			"name": m("engineers.name"), "status": "unlocked", "status_as_of": m("engineers.status_as_of"),
@@ -352,12 +527,16 @@ func markedAnswer() map[string]any {
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
 		}},
 		"progress_as_of": m("progress_as_of"), "total": 1,
-		// engineering_plan's: two entries, so that EP2 passes too.
+		// engineering_plan's: two entries, so that EP2 passes too; a grade
+		// of the first marked rank_must_rise_first, with the note on it, so
+		// that EP3 passes too.
 		"entries": []any{
-			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16},
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16,
+				"grades": []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}}},
 			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
 		},
 		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
+		"rank_rise_note": m("rank_rise_note"),
 		// material_trade's: the target, and one option.
 		"target": map[string]any{
 			"name": m("target.name"), "symbol": m("target.symbol"), "category": m("target.category"),
@@ -368,6 +547,15 @@ func markedAnswer() map[string]any {
 			"pay":       map[string]any{"name": m("options.pay.name"), "symbol": m("options.pay.symbol"), "grade": 4},
 			"pay_count": 60, "receive_count": 10, "gives_whole_count": true, "batch_pay": 6, "batch_receive": 1, "held": 60, "left_after": 0,
 		}},
+		// synthesis': one recipe of a grade of the closed list, which can be
+		// made twice from what is held, so that SY1, which keeps only what
+		// can be made, passes too, and the note on its times; the holdings'
+		// time and changes are engineering_plan's, above.
+		"recipes": []any{map[string]any{
+			"kind": m("recipes.kind"), "grade": "basic", "effect": m("recipes.effect"), "unsure": m("recipes.unsure"),
+			"times_possible": 2, "ingredients": []any{map[string]any{"name": m("recipes.ingredients.name"), "needed": 3, "held": 7}},
+		}},
+		"times_possible_note": m("times_possible_note"), "recipes_note": m("recipes_note"),
 		// missions': one row, with its details, of a status of the closed
 		// list; total, which engineers' rows share, counts it.
 		"missions": []any{map[string]any{
@@ -387,12 +575,16 @@ func markedAnswer() map[string]any {
 		"combat_bonds":          []any{map[string]any{"faction": m("combat_bonds.faction"), "estimated_cr": 20000}},
 		"estimated_bounties_cr": 5000, "estimated_combat_bonds_cr": 20000, "estimated_total_cr": 25000,
 		"counts_from": m("counts_from"), "counts_from_reason": "look_back_limit", "redemptions_naming_no_faction": 2,
-		// stored_ships': one ship at a station; total, which engineers'
-		// rows share, counts it. stored_modules' stored_total is not below
-		// that total.
+		// stored_ships': one ship at a station, with the rebuy cost of its
+		// last loadout; total, which engineers' rows share, counts it.
+		// stored_modules' stored_total is not below that total. Its rebuy
+		// cost is above 0, as is ship_loadout's, so the answer has no
+		// rebuy_cost_note, which both tools name alike; and it has no
+		// ship_in_storage, since it gives a power draw.
 		"ships": []any{map[string]any{
 			"type": m("ships.type"), "type_code": m("ships.type_code"), "id": 4,
 			"system": m("ships.system"), "station": m("ships.station"), "in_transit": false,
+			"rebuy_cost_cr": 50000, "rebuy_as_of": m("ships.rebuy_as_of"),
 		}},
 		"stored_total": 3,
 		// commander_ranks' reputation: the four superpowers in order, each
@@ -436,6 +628,34 @@ func markedAnswer() map[string]any {
 			"faction_1": map[string]any{"name": m("conflicts.faction_1.name"), "stake": m("conflicts.faction_1.stake"), "days_won": 2},
 			"faction_2": map[string]any{"name": m("conflicts.faction_2.name"), "days_won": 1},
 		}},
+		// current_system_signals': one row, a signal source, so that SG2
+		// passes too, with a name, which no carrier's row has; total, which
+		// engineers' rows share, is not above signals_total.
+		"listed_since": m("listed_since"), "signals_as_of": m("signals_as_of"), "signals_total": 1,
+		"signals": []any{map[string]any{
+			"type": "USS", "name": m("signals.name"), "count": 1,
+			"first_listed": m("signals.first_listed"), "last_listed": m("signals.last_listed"),
+			"uss_type": m("signals.uss_type"), "threat_level": 2, "expires_at": m("signals.expires_at"), "expired": false,
+			"spawning_faction": m("signals.spawning_faction"), "spawning_state": m("signals.spawning_state"),
+		}},
+		// fines_and_bounties': a row of each kind, a record of a payment
+		// line, which withholds no sum, and the three sums, the last the
+		// other two added up. counts_from and counts_from_reason are
+		// unclaimed_vouchers' own, above.
+		"fines": []any{map[string]any{
+			"faction": m("fines.faction"), "system": m("fines.system"), "estimated_cr": 500, "crimes": 1,
+			"latest_crime_at": m("fines.latest_crime_at"), "game_version": m("fines.game_version"),
+		}},
+		"bounties_on_player": []any{map[string]any{
+			"faction": m("bounties_on_player.faction"), "system": m("bounties_on_player.system"), "estimated_cr": 7000, "crimes": 3,
+			"latest_crime_at": m("bounties_on_player.latest_crime_at"), "game_version": m("bounties_on_player.game_version"),
+		}},
+		"estimated_fines_cr": 500, "estimated_bounties_on_player_cr": 7000, "estimated_owed_cr": 7500,
+		"crime_records": []any{map[string]any{
+			"line": "PayFines", "written_at": m("crime_records.written_at"), "system": m("crime_records.system"),
+			"game_version": m("crime_records.game_version"), "jurisdiction": m("crime_records.jurisdiction"), "all_fines": false,
+		}},
+		"payments_matching_nothing": 1,
 	}
 }
 

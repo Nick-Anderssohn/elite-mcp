@@ -1,0 +1,40 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 50
+    },
+    "controlling_power": {
+      "value": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Nakato Kaine",
+        "Pranav Antal",
+        "Yuri Grom",
+        "Zemina Torval"
+      ]
+    },
+    "power_state": {
+      "value": [
+        "Exploited",
+        "Fortified",
+        "Stronghold"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

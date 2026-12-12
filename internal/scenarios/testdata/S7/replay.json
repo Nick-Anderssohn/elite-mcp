@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2026-12-12T09:08:52Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 09:08 UTC on 2026-12-12, by sending the requests the program builds for scenario S7, the stations of Sol that the faction Mother Gaia controls, then trimmed by hand: the station search keeps all seven of its rows, and each row keeps only the fields the adapter reads, controlling_minor_faction among them, plus a few it does not (id, system_id64, large_pads, primary_economy); its market, ships and modules, and every other key, are removed. Every row is a station of Sol, which cannot be colonised, so each name is the game's own; no name was replaced, and no fleet carrier is among them. requests/search.json is the body the program sent. responses/type.json is the stations type list, whole and as sent. responses/faction_names.json is the faction name lookup of Mother Gaia, from GET /api/systems/field_values/minor_faction_presences/name, whole and only reformatted; both names in it are minor factions as Spansh lists them. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol, which does not change from day to day. recorded_at is when the station search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/minor_faction_presences/name",
+      "query": "q=Mother%20Gaia",
+      "answers": [{"file": "responses/faction_names.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/search.json",
+      "answers": [{"file": "responses/search.json"}]
+    }
+  ]
+}

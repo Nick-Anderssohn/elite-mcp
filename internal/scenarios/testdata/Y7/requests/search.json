@@ -1,0 +1,19 @@
+{
+  "filters": {
+    "controlling_minor_faction": {
+      "value": [
+        "Mother Gaia"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

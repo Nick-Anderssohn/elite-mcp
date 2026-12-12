@@ -15,7 +15,8 @@ const shipCargoName = "ship_cargo"
 // shipCargoDescription is what the model reads to decide when and how to
 // call the tool. What the tool does comes first. It says that the hold is the
 // ship's and never the SRV's, that capacity_t is as old as the last loadout,
-// what legalStateSentences says of the legal state, and ends with one example
+// what powerplayGoodsSentences says of the Powerplay goods, what
+// legalStateSentences says of the legal state, and ends with one example
 // call.
 var shipCargoDescription = "Reports what is in the cargo hold of the ship the player flies in Elite Dangerous: " +
 	"each kind of goods with its tons, how many of them are stolen and whether they are for a mission; " +
@@ -27,9 +28,20 @@ var shipCargoDescription = "Reports what is in the cargo hold of the ship the pl
 	"capacity_t is the cargo capacity the game wrote with the ship's last loadout, so it is as old as that loadout, which capacity_as_of gives. " +
 	"The name of goods is the display name the game wrote beside their code, in the game's language, or the code when the game wrote none. " +
 	"At most " + strconv.Itoa(commander.MaxCargoRows) + " kinds of goods are listed, the largest first; kinds_left_out and tons_left_out count the rest. " +
+	powerplayGoodsSentences +
 	legalStateSentences +
 	envelopeSentences + "\n" +
 	`Example: {}`
+
+// powerplayGoodsSentences is what ship_cargo says of the Powerplay goods: what
+// the list that marks them is, whose it is, and what it does not say. It
+// names no Power for a good, no purpose and no risk: the list holds none of
+// them, and whether carrying such goods is a risk is the game's rule, which
+// the server does not judge.
+const powerplayGoodsSentences = "powerplay_good is true for goods whose code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles, " +
+	"and powerplay_total is the units of such goods in the hold, kinds left out included. " +
+	"EDDI is a community tool: its list says neither which Power a good belongs to nor what it is for, and it may hold goods the game no longer hands out. " +
+	"The server does not judge whether carrying such goods is a risk where the player is; who controls the system the player is in is in current_system_politics. "
 
 // shipCargoInput is the tool's arguments: none.
 type shipCargoInput struct{}
@@ -37,27 +49,29 @@ type shipCargoInput struct{}
 // shipCargoOutput is the tool's answer. A part that is not known is left out
 // and listed in not_known.
 type shipCargoOutput struct {
-	CargoAsOf    string             `json:"cargo_as_of,omitempty" jsonschema:"When the game wrote the cargo listed, in UTC, RFC 3339. It lists the hold in the journal at each login, and writes Cargo.json when the inventory panel is opened aboard the ship or the ship's cargo changes."`
-	CargoSource  string             `json:"cargo_source,omitempty" jsonschema:"Where the cargo comes from: cargo_file, the game's Cargo.json; or journal, the last journal line that listed the hold."`
-	UsedT        *int               `json:"used_t,omitempty" jsonschema:"The tons in the hold, of every kind of goods, those left out included."`
-	CapacityT    *int               `json:"capacity_t,omitempty" jsonschema:"The size of the hold, in tons, as the game wrote it with the ship's last loadout."`
-	CapacityAsOf string             `json:"capacity_as_of,omitempty" jsonschema:"When the game wrote that loadout, in UTC, RFC 3339. It writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."`
-	RoomT        *int               `json:"room_t,omitempty" jsonschema:"The tons free in the hold: capacity_t minus used_t. Absent when either is not known."`
-	Items        *[]cargoItemOutput `json:"items,omitempty" jsonschema:"The goods in the hold, one row for each kind, the largest count first. Empty when the hold is empty. Absent when the cargo is not known."`
-	KindsLeftOut *int               `json:"kinds_left_out,omitempty" jsonschema:"How many kinds of goods the hold holds past the rows listed. Present only then."`
-	TonsLeftOut  *int               `json:"tons_left_out,omitempty" jsonschema:"The tons of the kinds left out. Present with kinds_left_out."`
-	StolenTotal  *int               `json:"stolen_total,omitempty" jsonschema:"The stolen units in the hold, of every kind of goods."`
-	LegalState   string             `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The server knows Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid: Frontier's journal manual lists the first seven, and Allied and Thargoid are in the community's documentation of the journal."`
+	CargoAsOf      string             `json:"cargo_as_of,omitempty" jsonschema:"When the game wrote the cargo listed, in UTC, RFC 3339. It lists the hold in the journal at each login, and writes Cargo.json when the inventory panel is opened aboard the ship or the ship's cargo changes."`
+	CargoSource    string             `json:"cargo_source,omitempty" jsonschema:"Where the cargo comes from: cargo_file, the game's Cargo.json; or journal, the last journal line that listed the hold."`
+	UsedT          *int               `json:"used_t,omitempty" jsonschema:"The tons in the hold, of every kind of goods, those left out included."`
+	CapacityT      *int               `json:"capacity_t,omitempty" jsonschema:"The size of the hold, in tons, as the game wrote it with the ship's last loadout."`
+	CapacityAsOf   string             `json:"capacity_as_of,omitempty" jsonschema:"When the game wrote that loadout, in UTC, RFC 3339. It writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."`
+	RoomT          *int               `json:"room_t,omitempty" jsonschema:"The tons free in the hold: capacity_t minus used_t. Absent when either is not known."`
+	Items          *[]cargoItemOutput `json:"items,omitempty" jsonschema:"The goods in the hold, one row for each kind, the largest count first. Empty when the hold is empty. Absent when the cargo is not known."`
+	KindsLeftOut   *int               `json:"kinds_left_out,omitempty" jsonschema:"How many kinds of goods the hold holds past the rows listed. Present only then."`
+	TonsLeftOut    *int               `json:"tons_left_out,omitempty" jsonschema:"The tons of the kinds left out. Present with kinds_left_out."`
+	StolenTotal    *int               `json:"stolen_total,omitempty" jsonschema:"The stolen units in the hold, of every kind of goods."`
+	PowerplayTotal *int               `json:"powerplay_total,omitempty" jsonschema:"The units in the hold of goods whose code is on EDDI's list of the commodities of the game's Powerplay category, of every kind of goods, those left out included. Absent when the cargo is not known."`
+	LegalState     string             `json:"legal_state,omitempty" jsonschema:"The player's legal state, as the game's own word, passed on unchanged and not explained. The server knows Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid: Frontier's journal manual lists the first seven, and Allied and Thargoid are in the community's documentation of the journal."`
 	envelope
 }
 
 // cargoItemOutput is one kind of goods in the hold.
 type cargoItemOutput struct {
-	Name        string `json:"name" jsonschema:"The display name the game wrote beside the goods' code, in the game's language; the code when it wrote none."`
-	Code        string `json:"code" jsonschema:"The game's code of the goods, in lower case."`
-	Count       int    `json:"count" jsonschema:"How many units, which are tons."`
-	StolenCount int    `json:"stolen_count" jsonschema:"How many of the units are stolen."`
-	ForAMission bool   `json:"for_a_mission" jsonschema:"Whether the goods are for a mission."`
+	Name          string `json:"name" jsonschema:"The display name the game wrote beside the goods' code, in the game's language; the code when it wrote none."`
+	Code          string `json:"code" jsonschema:"The game's code of the goods, in lower case."`
+	Count         int    `json:"count" jsonschema:"How many units, which are tons."`
+	StolenCount   int    `json:"stolen_count" jsonschema:"How many of the units are stolen."`
+	ForAMission   bool   `json:"for_a_mission" jsonschema:"Whether the goods are for a mission."`
+	PowerplayGood bool   `json:"powerplay_good" jsonschema:"True when the goods' code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles. False means only that the code is not on that list."`
 }
 
 // The values of cargo_source, by where commander took the cargo from.
@@ -112,6 +126,7 @@ func cargoOutput(v commander.CargoView) shipCargoOutput {
 		out.CargoSource = cargoSources[c.Source]
 		out.UsedT = ptr(c.UsedT)
 		out.StolenTotal = ptr(c.StolenTotal)
+		out.PowerplayTotal = ptr(c.PowerplayTotal)
 		items := make([]cargoItemOutput, len(c.Items))
 		for i, r := range c.Items {
 			items[i] = cargoItemOut(r)
@@ -162,5 +177,5 @@ func cargoItemOut(r commander.CargoRow) cargoItemOutput {
 	if r.DisplayName.Given && r.DisplayName.Value != "" {
 		name = r.DisplayName.Value
 	}
-	return cargoItemOutput{Name: name, Code: r.Code, Count: r.Count, StolenCount: r.Stolen, ForAMission: r.ForAMission()}
+	return cargoItemOutput{Name: name, Code: r.Code, Count: r.Count, StolenCount: r.Stolen, ForAMission: r.ForAMission(), PowerplayGood: r.PowerplayGood}
 }

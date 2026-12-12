@@ -48,14 +48,15 @@ func TestDecodeTable(t *testing.T) {
 	str := commander.Some[string]
 	yes, no := commander.Some(true), commander.Some(false)
 
-	// The ship's figures and the one module the default Loadout line
-	// writes.
+	// The ship's figures, its rebuy cost of 0 and the one module the
+	// default Loadout line writes.
 	figures := func(e commander.ShipSeen) commander.ShipSeen {
 		e.MaxJumpRange = commander.Some(journaltest.DefaultMaxJumpRange)
 		e.UnladenMass = commander.Some(journaltest.DefaultUnladenMass)
 		e.CargoCapacity = commander.Some(journaltest.DefaultCargoCapacity)
 		e.FuelMain = commander.Some(journaltest.DefaultFuelMain)
 		e.FuelReserve = commander.Some(journaltest.DefaultFuelReserve)
+		e.Rebuy = commander.Some[int64](0)
 		return e
 	}
 	stockPlant := commander.FittedModule{
@@ -229,6 +230,40 @@ func TestDecodeTable(t *testing.T) {
 			Stamp: stamp, Empire: commander.Some(4.0), Federation: commander.Some(-35.5),
 			Alliance: commander.Some(-3.75), Independent: commander.Some(0.5),
 		}},
+		// A signal line gives its system, its type and its name; the name is
+		// the game's English text of a symbol when the line has one.
+		{"FSSSignalDiscovered", "", journaltest.FSSSignalDiscovered{At: at, SignalName: "$MULTIPLAYER_SCENARIO42_TITLE;",
+			SignalNameLocalised: "Nav Beacon", SignalType: "NavBeacon"}.Line(), commander.SignalDiscovered{
+			Stamp: stamp, Address: commander.Some(sol), Type: str("NavBeacon"), Name: str("Nav Beacon"),
+		}},
+		// The crime and payment lines: a crime of the old form, a payment of
+		// each kind, and the three lines of the new form, each with its list.
+		{"CommitCrime", "", journaltest.CommitCrime{At: at, Faction: "Mother Gaia", Fine: 500}.Line(), commander.CrimeCommitted{
+			Stamp: stamp, Faction: str("Mother Gaia"), Fine: commander.Some[int64](500),
+		}},
+		{"PayFines", "", journaltest.PayFines{At: at, Faction: "Mother Gaia"}.Line(), commander.CrimePaid{
+			Stamp: stamp, Kind: commander.CrimeFine, AllFines: no, Faction: str("Mother Gaia"),
+		}},
+		{"PayBounties", "", journaltest.PayBounties{At: at, AllFines: true}.Line(), commander.CrimePaid{
+			Stamp: stamp, Kind: commander.CrimeBounty, AllFines: yes,
+		}},
+		{"CrimeConfirm", "", journaltest.CrimeConfirm{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.CrimeConfirmLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+				ConfirmedBounty: commander.Some[int64](journaltest.DefaultCrimeBounty), ConfirmedFine: commander.Some[int64](0),
+			}}),
+		}},
+		{"CrimeBountyPayoff", "", journaltest.CrimeBountyPayoff{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.CrimeBountyPayoffLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+				Fine: commander.Some[int64](0), Bounty: commander.Some[int64](journaltest.DefaultCrimeBounty),
+			}}),
+		}},
+		{"Surrender", "", journaltest.Surrender{At: at}.Line(), commander.CrimeRecorded{
+			Stamp: stamp, Line: commander.SurrenderLine, Jurisdictions: commander.Some([]commander.Jurisdiction{{
+				Type: str("Faction"), Name: str(journaltest.DefaultJurisdiction),
+			}}),
+		}},
 		// The Missions line ends a login and lists the player's missions.
 		{"Missions", "", journaltest.Missions{At: at}.Line(), commander.LoginListsArrived{Stamp: stamp, Missions: commander.Some(commander.MissionLists{
 			Active: []commander.ListedMission{}, Failed: []commander.ListedMission{}, Complete: []commander.ListedMission{},
@@ -257,7 +292,7 @@ func TestDecodeTable(t *testing.T) {
 			Modules:   commander.Some([]commander.FittedModule{stockPlant}),
 		})},
 		{"Loadout_modules", "Loadout", journaltest.Loadout{
-			At: at, MaxJumpRange: 31.5, UnladenMass: 410.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63,
+			At: at, MaxJumpRange: 31.5, UnladenMass: 410.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.63, Rebuy: 1234500,
 			Modules: []journaltest.Module{
 				{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5", Engineering: &journaltest.Engineering{
 					BlueprintID: journaltest.FSDLongRangeGrade4, Level: 4, Quality: 0.5,
@@ -269,6 +304,7 @@ func TestDecodeTable(t *testing.T) {
 				}},
 				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Off: true, Priority: 2},
 				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", Priority: 1},
+				{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 1, AmmoInClip: 90, AmmoInHopper: 2100},
 			},
 		}.Line(), commander.ShipSeen{
 			Stamp:         stamp,
@@ -279,6 +315,7 @@ func TestDecodeTable(t *testing.T) {
 			CargoCapacity: commander.Some(64),
 			FuelMain:      commander.Some(32.0),
 			FuelReserve:   commander.Some(0.63),
+			Rebuy:         commander.Some[int64](1234500),
 			ShipName:      str(journaltest.DefaultShipName),
 			ShipIdent:     str(journaltest.DefaultShipIdent),
 			Modules: commander.Some([]commander.FittedModule{
@@ -294,11 +331,13 @@ func TestDecodeTable(t *testing.T) {
 						ExperimentalEffectName: str("Mass Manager"),
 						Modifiers: commander.Some([]commander.Modifier{
 							{Label: "Mass", Value: commander.Some(26.0), OriginalValue: commander.Some(20.0), LessIsGood: yes},
-							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;")},
+							{Label: "WeaponMode", ValueStr: str("$WeaponMode_PulseContinuous;"), ValueStrText: str("Made Up")},
 						}),
 					})},
 				{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", On: no, Priority: commander.Some(2)},
 				{Slot: "PaintJob", Item: "paintjob_sidewinder_default_01", On: yes, Priority: commander.Some(1)},
+				{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", On: yes, Priority: commander.Some(1),
+					AmmoInClip: commander.Some(90), AmmoInHopper: commander.Some(2100)},
 			}),
 		}},
 		{"ShipyardSwap", "", journaltest.ShipyardSwap{At: at}.Line(), commander.ShipSwitched{
@@ -737,7 +776,8 @@ func TestDecodeTable(t *testing.T) {
 		{"EngineerContribution", "", journaltest.EngineerContribution{At: at, Material: "iron", Quantity: 5}.Line(),
 			[]commander.Event{changed(amt("iron", -5))}},
 		{"Synthesis", "", journaltest.Synthesis{At: at, Materials: []journaltest.Material{m("iron", 10), m("Nickel", 10)}}.Line(),
-			[]commander.Event{changed(amt("iron", -10), amt("Nickel", -10))}},
+			[]commander.Event{changed(amt("iron", -10), amt("Nickel", -10)),
+				commander.Synthesised{Stamp: stamp, Materials: []commander.MaterialAmount{amt("iron", 10), amt("Nickel", 10)}}}},
 		{"TechnologyBroker", "", journaltest.TechnologyBroker{At: at, Materials: []journaltest.Material{m("shieldsoakanalysis", 15)}}.Line(),
 			[]commander.Event{changed(amt("shieldsoakanalysis", -15))}},
 		{"ScientificResearch", "", journaltest.ScientificResearch{At: at, Name: "nickel", Count: 5}.Line(),
@@ -934,6 +974,10 @@ var requiredKeys = map[string][]string{
 	// A mission line is about the mission of its id. A MissionCompleted
 	// without one still gives its materials, and the Missions line, which
 	// ends a login, requires nothing but its time.
+	// A signal line requires its time alone: the owner's folder holds
+	// thousands, and none may be dropped.
+	"FSSSignalDiscovered": nil,
+
 	"MissionAccepted":   {"MissionID"},
 	"MissionFailed":     {"MissionID"},
 	"MissionAbandoned":  {"MissionID"},
@@ -949,6 +993,17 @@ var requiredKeys = map[string][]string{
 	"CapShipBond":                     {"Reward"},
 	journaltest.EveryRedeemFactions:   {"Type", "Amount"},
 	journaltest.EveryRedeemOneFaction: {"Type", "Amount"},
+
+	// A crime or payment line requires its time alone: the ledger must see
+	// every one, to count those it can read nothing of.
+	journaltest.EveryCommitCrimeFine:          nil,
+	journaltest.EveryCommitCrimeBounty:        nil,
+	journaltest.EveryCommitCrimeJurisdictions: nil,
+	"CrimeConfirm":      nil,
+	"CrimeBountyPayoff": nil,
+	"Surrender":         nil,
+	"PayFines":          nil,
+	"PayBounties":       nil,
 }
 
 // isRequired reports whether a line of the kind event, a key of
@@ -1033,7 +1088,7 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 			{Label: "DamageType", ValueStr: "$Thermic;", Omit: []string{"ValueStr_Localised"}},
 		}
 		want := commander.Some([]commander.Modifier{
-			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;")},
+			{Label: "WeaponMode", ValueStr: commander.Some("$WeaponMode_PulseContinuous;"), ValueStrText: commander.Some("Made Up")},
 			{Label: "DamageType", ValueStr: commander.Some("$Thermic;")},
 		})
 		roll := decodeRoll(t, journaltest.EngineerCraft{Engineering: journaltest.Engineering{Modifiers: text}}.Line())
@@ -1310,6 +1365,8 @@ func TestChatAndSocialLinesHaveNoDecoder(t *testing.T) {
 		"CrewMemberJoins", "CrewMemberQuits", "CrewMemberRoleChange", "CrewLaunchFighter",
 		"JoinACrew", "QuitACrew", "KickCrewMember", "EndCrewSession", "ChangeCrewRole",
 		"PVPKill", "Interdicted", "Interdiction", "EscapeInterdiction",
+		// A crime against the player, which can name another player.
+		"CrimeVictim",
 	} {
 		if _, ok := decoders[event]; ok {
 			t.Errorf("%s has a decoder", event)
@@ -1340,10 +1397,10 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 			continue
 		}
 		// One event for each line, but a roll, which also spends its
-		// ingredients, and a completed mission, which also rewards
-		// materials.
+		// ingredients, a synthesis, which also says what it spent, and a
+		// completed mission, which also rewards materials.
 		want := 1
-		if event == "EngineerCraft" || event == "MissionCompleted" {
+		if event == "EngineerCraft" || event == "Synthesis" || event == "MissionCompleted" {
 			want = 2
 		}
 		events, known, ok := decodeLine([]byte(line))
@@ -1413,6 +1470,8 @@ func FuzzDecodeLine(f *testing.F) {
 		journaltest.ModuleSwap{ToItem: journaltest.DefaultWeapon, Omit: []string{"FromItem"}}.Line(),
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ null, {"Slot":1} ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "FuelCapacity":2.0, "Modules":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Rebuy":"x", "Modules":[ { "Slot":"A", "Item":"b", "AmmoInClip":1.5, "AmmoInHopper":-3 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Rebuy":12, "Modules":[ { "Slot":"A", "Item":"b", "AmmoInClip":0, "AmmoInHopper":1e3 } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Loadout", "Ship":"sidewinder", "ShipID":1, "Modules":[ { "Slot":"A", "Item":"b", "Engineering":{ "Modifiers":[ { "Label":"x", "LessIsGood":2 } ] } } ] }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"EngineerCraft", "Slot":"FrameShiftDrive", "Module":"int_hyperdrive_size5_class5", "Modifiers":null, "Level":"5" }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MassModuleStore", "Items":[ { "Slot":"A", "Name":"b", "Quality":"high" } ] }`,
@@ -1551,6 +1610,44 @@ func FuzzDecodeLine(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
+	for _, seed := range []string{
+		journaltest.FSSSignalDiscovered{SystemAddress: uint64(math.MaxUint64), SignalType: journaltest.FleetCarrierSignal,
+			SignalName: journaltest.MadeUpFleetCarrier, IsStation: true}.Line(),
+		journaltest.FSSSignalDiscovered{SignalType: "MadeUpType", SignalName: journaltest.MadeUpSquadronCarrier, IsStation: false}.Line(),
+		journaltest.FSSSignalDiscovered{SystemAddress: -1, ThreatLevel: 2.5, TimeRemaining: "54", Omit: []string{"SignalType"}}.Line(),
+		journaltest.FSSSignalDiscovered{SignalName: journaltest.Empty, SignalNameLocalised: journaltest.Empty, SignalType: journaltest.Empty,
+			SpawningState: journaltest.Empty, SpawningFaction: " ", TimeRemaining: 1e300}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSSSignalDiscovered", "SystemAddress":"1", "SignalType":7, "SignalName":[], ` +
+			`"SignalName_Localised":{}, "USSType":null, "ThreatLevel":"high", "TimeRemaining":[ 1 ], "SpawningPower":3 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"FSSSignalDiscovered", "SignalType":"Combat", "SignalName":"$Warzone_PointRace_Low:#index=1;" }`,
+		`{ "timestamp":"yesterday", "event":"FSSSignalDiscovered", "SignalType":"USS" }`,
+		`{ "event":"FSSSignalDiscovered", "SignalType":"USS", "SignalName":"x" }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.CommitCrime{Fine: math.MaxInt64, Bounty: math.MinInt64}.Line(),
+		journaltest.CommitCrime{Faction: journaltest.Empty, Jurisdictions: []journaltest.Jurisdiction{}}.Line(),
+		journaltest.CommitCrime{Faction: "$faction_;", Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "MadeUpType", Name: "Made Up", Fine: "1", Bounty: 1.5, Confirmed: 0},
+			{Type: "power", Name: journaltest.Empty, NameLocalised: " ", ConfirmedFine: []int{}},
+		}}.Line(),
+		journaltest.CrimeConfirm{Jurisdictions: []journaltest.Jurisdiction{{Omit: []string{"Type", "Name"}}}}.Line(),
+		journaltest.CrimeBountyPayoff{WasGlobalPayoff: true, MaxTierPaidOff: "high", Omit: []string{"Jurisdictions"}}.Line(),
+		journaltest.Surrender{Jurisdictions: []journaltest.Jurisdiction{{Type: journaltest.Empty}}}.Line(),
+		journaltest.PayFines{AllFines: "yes", Faction: journaltest.Empty, BrokerPercentage: -1}.Line(),
+		journaltest.PayBounties{Omit: []string{"AllFines", "Amount"}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CommitCrime", "Faction":7, "Fine":"500", "Bounty":1.5, "Jurisdictions":{} }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CommitCrime", "Jurisdictions":[ null, 1, "x", [], { "Type":"Faction", "Name":[], "Name_Localised":3 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CrimeConfirm", "Jurisdictions":null }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"CrimeBountyPayoff", "Jurisdictions":[ { "Type":"Power", "Bounty":1e400 } ] }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"PayBounties", "AllFines":null, "Faction":{} }`,
+		`{ "timestamp":"yesterday", "event":"Surrender", "Jurisdictions":[] }`,
+		`{ "event":"PayFines", "AllFines":true }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":{ "Notoriety":3 } }`,
+	} {
+		f.Add(seed)
+	}
 	f.Fuzz(func(t *testing.T, line string) {
 		events, known, ok := decodeLine([]byte(line))
 		name, _ := eventName([]byte(line))
@@ -1571,6 +1668,9 @@ func FuzzDecodeLine(f *testing.F) {
 		if roll, isRoll := firstRoll(events); isRoll && !rollSpendsItsIngredients(roll, events[1:]) {
 			t.Fatalf("a roll's ingredients and what its line spent disagree: %d ingredients, %d other events", len(roll.Ingredients), len(events)-1)
 		}
+		if name == "Synthesis" && known && ok && !synthesisSpendsWhatItSays(events) {
+			t.Fatalf("a synthesis gave %d events, not what it spent and the same materials as a Synthesised", len(events))
+		}
 	})
 }
 
@@ -1581,6 +1681,30 @@ func firstRoll(events []commander.Event) (commander.ModuleEngineered, bool) {
 	}
 	roll, ok := events[0].(commander.ModuleEngineered)
 	return roll, ok
+}
+
+// synthesisSpendsWhatItSays says whether the events of a Synthesis line are
+// none, or a MaterialsChanged that spends exactly the materials of the
+// Synthesised that follows it, in their order and at its time: so that a
+// replay may read what a synthesis spent through the Synthesised alone.
+func synthesisSpendsWhatItSays(events []commander.Event) bool {
+	if len(events) == 0 {
+		return true
+	}
+	if len(events) != 2 {
+		return false
+	}
+	spent, isSpend := events[0].(commander.MaterialsChanged)
+	said, isSynthesis := events[1].(commander.Synthesised)
+	if !isSpend || !isSynthesis || !spent.At.Equal(said.At) || len(said.Materials) == 0 || len(spent.Changes) != len(said.Materials) {
+		return false
+	}
+	for i, m := range said.Materials {
+		if spent.Changes[i] != (commander.MaterialAmount{Name: m.Name, Count: -m.Count}) {
+			return false
+		}
+	}
+	return true
 }
 
 // rollSpendsItsIngredients says whether the events a roll's line gave after

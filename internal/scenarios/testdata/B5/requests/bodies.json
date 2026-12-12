@@ -1,0 +1,30 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 100
+    },
+    "rings": [
+      {
+        "type": [
+          "Icy"
+        ]
+      }
+    ],
+    "system_power_state": {
+      "value": [
+        "Unoccupied"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

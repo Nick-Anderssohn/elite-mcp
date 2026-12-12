@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ const storedShips = "stored_ships"
 // systems and stations are well-known public ones.
 var (
 	storedListAt  = fixedNow.Add(-26 * time.Hour)
+	rebuyAt       = fixedNow.Add(-30 * time.Hour)
 	arrivesAt     = fixedNow.Add(10 * time.Minute)
 	solMarket     = commander.MarketID(3000000001)
 	huttonMarket  = commander.MarketID(3000000002)
@@ -71,12 +73,14 @@ func storedShipsView(ships ...commander.StoredShip) commander.StoredShipsView {
 	}
 }
 
-// listedShip is a ship as the list gave it: with its value, and at a remote
-// place, with the list's transfer quote.
+// listedShip is a ship as the list gave it: with its value, the rebuy cost
+// of its last loadout held, and at a remote place, with the list's transfer
+// quote.
 func listedShip(id uint64, code, name string, place commander.StoredPlace) commander.StoredShip {
 	s := commander.StoredShip{
 		TypeCode: code, TypeName: code + " name", ID: commander.ShipID(id), Place: place,
 		Value: commander.Some(int64(1000000 + id)),
+		Rebuy: commander.Some(int64(50000 + id)), RebuyAsOf: commander.Some(rebuyAt),
 	}
 	if name != "" {
 		s.Name = commander.Some(name)
@@ -105,6 +109,7 @@ func TestStoredShipsBuildsOutput(t *testing.T) {
 		want := map[string]any{
 			"type": "type6 name", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "station": "Hutton Orbital",
 			"in_transit": false, "transfer_cost_cr": 12345.0, "transfer_time_s": 600.0, "value_cr": 1000004.0,
+			"rebuy_cost_cr": 50004.0, "rebuy_as_of": timestamp(rebuyAt),
 		}
 		if !reflect.DeepEqual(remote, want) {
 			t.Errorf("the remote ship is %v, want %v", remote, want)
@@ -362,6 +367,8 @@ func storedShipsDescriptionRules(t *testing.T) {
 		"transfers_quoted_to", "not to where the player is now", // where a transfer is quoted to
 		"every journal file inside its look-back", "shown by its system alone, with a warning", // which files are read, and a station not named
 		"total, page and next_page",
+		"rebuy_cost_cr is a stored ship's rebuy cost", "the rebuy cost of the ship the player flies is in ship_loadout", // the rebuy cost
+		"ship_loadout and engineering_plan take in ship_id", // where an id goes
 		"as_of is the time of the newest journal line",
 	)
 }
@@ -392,9 +399,15 @@ func largestStoredShips(t *testing.T) {
 			// quote: each is given here all the same, as the largest row.
 			TransferCost: commander.Some(int64(1<<63 - 1)), TransferTime: commander.Some(int64(1<<63 - 1)),
 			Value: commander.Some(int64(1<<63 - 1)),
+			Rebuy: commander.Some(int64(1<<63 - 1)), RebuyAsOf: commander.Some(rebuyAt),
 		})
 		ships[i].Place.InTransit, ships[i].Place.ArrivesAt = true, commander.Some(arrivesAt)
 	}
+	// One rebuy cost of 0 brings the note, and one row without a rebuy cost
+	// the entry of not_known.
+	last := len(ships) - 1
+	ships[last].Rebuy = commander.Some(int64(0))
+	ships[last-1].Rebuy, ships[last-1].RebuyAsOf = commander.Opt[int64]{}, commander.Opt[time.Time]{}
 	v := storedShipsView(ships...)
 	v.Flying = commander.ShipIdentity{
 		Known: commander.KnownYes, TypeCode: long, TypeName: long,
@@ -409,10 +422,13 @@ func largestStoredShips(t *testing.T) {
 	if len(rows) != commander.MaxStoredRows {
 		t.Fatalf("the answer lists %d ships, want %d", len(rows), commander.MaxStoredRows)
 	}
-	for _, field := range []string{"arrives_at", "transfer_cost_cr", "station", "value_cr"} {
+	for _, field := range []string{"arrives_at", "transfer_cost_cr", "station", "value_cr", "rebuy_cost_cr", "rebuy_as_of"} {
 		if _, ok := rows[0][field]; !ok {
 			t.Fatalf("a row lacks %s, so the answer is not the largest: %v", field, rows[0])
 		}
+	}
+	if got["rebuy_cost_note"] == nil || !slices.Contains(notKnownParts(t, got), "ships[].rebuy_cost_cr") {
+		t.Fatalf("the answer lacks its rebuy_cost_note or the rebuy cost's entry of not_known")
 	}
 	fitsBudget(t, text)
 }
@@ -423,8 +439,8 @@ var storedShipsFields = append([]string{
 	"flying", "flying.type", "flying.type_code", "flying.name", "flying.ident", "flying.id",
 	"ships", "ships[]", "ships[].type", "ships[].type_code", "ships[].name", "ships[].ident", "ships[].id",
 	"ships[].system", "ships[].station", "ships[].in_transit", "ships[].arrives_at",
-	"ships[].transfer_cost_cr", "ships[].transfer_time_s", "ships[].value_cr",
-	"total", "page", "next_page",
+	"ships[].transfer_cost_cr", "ships[].transfer_time_s", "ships[].value_cr", "ships[].rebuy_cost_cr", "ships[].rebuy_as_of",
+	"total", "page", "next_page", "rebuy_cost_note",
 }, envelopeFields...)
 
 // onlyListedStoredShips fills a view of stored ships with a marker in every
@@ -440,6 +456,7 @@ func onlyListedStoredShips(t *testing.T) {
 		},
 		TransferCost: commander.Some(int64(9103)), TransferTime: commander.Some(int64(9104)),
 		Value: commander.Some(int64(9105)),
+		Rebuy: commander.Some(int64(0)), RebuyAsOf: commander.Some(rebuyAt),
 	}
 	v := storedShipsView(ship, ship)
 	v.Flying = commander.ShipIdentity{
@@ -466,6 +483,9 @@ func onlyListedStoredShips(t *testing.T) {
 	}
 	if got["next_page"] != 1.0 {
 		t.Errorf("next_page = %v; the test no longer reaches it", got["next_page"])
+	}
+	if got["rebuy_cost_note"] == nil {
+		t.Errorf("the answer has no rebuy_cost_note; the test no longer reaches it")
 	}
 }
 

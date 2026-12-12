@@ -288,6 +288,35 @@ func TestMarketFilterBuilders(t *testing.T) {
 			sameJSON(t, build(t, q).Sort, `[{"distance":{"direction":"asc"}}]`)
 		}
 	})
+	t.Run("HomeRareGoods", func(t *testing.T) {
+		q := search.StationQuery{ReferenceSystem: "Sol", HomeRareGoods: true}
+		b := build(t, q)
+		// One entry holding both marks, each true: the one shape verified.
+		sameJSON(t, b.filter(t, "marketplace"),
+			`[{"is_home_station":{"value":true},"is_rare":{"value":true}}]`)
+		// The default age limit of such a search, 30 days, from 30 days
+		// before the clock to one day after it.
+		sameJSON(t, b.filter(t, "market_updated_at"),
+			`{"comparison":"<=>","value":["2026-11-04T23:25:00Z","2026-12-05T23:25:00Z"]}`)
+		// Nearest first, and no filter of a named commodity.
+		sameJSON(t, b.Sort, `[{"distance":{"direction":"asc"}}]`)
+		b.onlyFilters(t, "marketplace", "market_updated_at", "type")
+
+		q.MaxAgeDays = 7
+		sameJSON(t, build(t, q).filter(t, "market_updated_at"),
+			`{"comparison":"<=>","value":["2026-11-27T23:25:00Z","2026-12-05T23:25:00Z"]}`)
+
+		// The station filters a query asks for are written beside it, each
+		// as for any search.
+		q = search.StationQuery{ReferenceSystem: "Sol", HomeRareGoods: true, MaxDistanceLY: 20, LargePadOnly: true}
+		b = build(t, q)
+		b.onlyFilters(t, "distance", "has_large_pad", "marketplace", "market_updated_at", "type")
+		sameJSON(t, b.filter(t, "type"), defaultTypes)
+
+		// A search for a named commodity keeps its market filter and has no
+		// marketplace filter.
+		build(t, buyTritium()).onlyFilters(t, "market", "market_updated_at", "type")
+	})
 	t.Run("CommodityNames", func(t *testing.T) {
 		r := newReplay(t)
 		ctx := context.Background()
@@ -350,6 +379,11 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// And for the stations rare goods come from.
+	rareGoodsNoWindow, err := search.StationQuery{ReferenceSystem: "Sol", HomeRareGoods: true}.Normalize()
+	if err != nil {
+		t.Fatal(err)
+	}
 	// shipsAndModules returns the service's query for ships and modules
 	// with its ships or module filters changed by change.
 	shipsAndModules := func(change func(*search.StationQuery)) search.StationQuery {
@@ -371,6 +405,7 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnresolvedCommodity":    market(func(m *search.MarketFilter) { m.Commodity = "tritium" }),
 		"ShipsWithoutWindow":     shipsNoWindow,
 		"ModulesWithoutWindow":   modulesNoWindow,
+		"RareGoodsWithoutWindow": rareGoodsNoWindow,
 		"UnresolvedShip":         shipsAndModules(func(q *search.StationQuery) { q.Ships[0] = "anaconda" }),
 		"UnresolvedModule":       shipsAndModules(func(q *search.StationQuery) { q.Modules[0].Name = "frame shift drive" }),
 		"UnmappedRating":         shipsAndModules(func(q *search.StationQuery) { q.Modules[0].Rating = "Z" }),

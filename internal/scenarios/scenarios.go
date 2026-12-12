@@ -15,9 +15,13 @@ package scenarios
 
 import (
 	"embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +43,8 @@ const (
 	rankRows     = "ranks"
 	shipRows     = "ships"
 	factionRows  = "factions"
+	signalRows   = "signals"
+	recipeRows   = "recipes"
 )
 
 // The properties of an answer that hold lists beside its rows: the
@@ -49,6 +55,10 @@ const (
 	conflictRows   = "conflicts"
 )
 
+// motherGaia is the minor faction the faction scenarios name, as Spansh
+// spells it: a faction of the game's own story that controls Sol.
+const motherGaia = "Mother Gaia"
+
 // rowsKeys names, for each tool, the property of its answer that holds the
 // rows.
 var rowsKeys = map[string]string{
@@ -58,6 +68,7 @@ var rowsKeys = map[string]string{
 	"find_bodies":             bodyRows,
 	"find_systems":            systemRows,
 	"find_stars":              starRows,
+	"system_factions":         factionRows,
 	"ship_loadout":            moduleRows,
 	"plotted_route":           stopRows,
 	"materials":               materialRows,
@@ -65,23 +76,27 @@ var rowsKeys = map[string]string{
 	"engineers":               engineerRows,
 	"engineering_plan":        planRows,
 	"material_trade":          tradeRows,
+	"synthesis":               recipeRows,
 	"missions":                missionRows,
 	"commander_ranks":         rankRows,
 	"stored_ships":            shipRows,
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
+	"current_system_signals":  signalRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
 // figure, or figures and lists of which none is the answer's rows, as
 // unclaimed_vouchers' two lists of bounties and combat bonds beside their
-// sums. Rows returns nil for each of them. A tool is in this set or in
-// rowsKeys, never in both.
+// sums, and fines_and_bounties' two lists of rows and its records. Rows
+// returns nil for each of them. A tool is in this set or in rowsKeys, never
+// in both.
 var rowlessTools = map[string]bool{
 	"system_distance":    true,
 	"commander_status":   true,
 	"unclaimed_vouchers": true,
 	"powerplay_status":   true,
+	"fines_and_bounties": true,
 }
 
 // Scenario is one of the owner's questions as a tool call.
@@ -122,6 +137,98 @@ type Scenario struct {
 	// has none: it is never asked against the real journal folder, whose
 	// player's system would then be sent to Spansh.
 	LiveCheck func(result map[string]any) []Finding
+	// ShipFromFolder says that the call names a ship of its hand-built
+	// folder by its id, in ship_id, and that, asked of a real journal
+	// folder, it takes its ship from that folder instead: the live test
+	// first calls ShipListTool with no argument, of the same program, and
+	// makes the call with the arguments LiveArgs gives from that answer. An
+	// id of a hand-built folder is no ship of the real player's.
+	ShipFromFolder bool
+}
+
+// ShipListTool is the tool a live call that takes its ship from the real
+// journal folder asks first, with no argument: its answer gives the ids of
+// the player's ships, in ships and in flying. It is a state tool, never a
+// search.
+const ShipListTool = "stored_ships"
+
+// shipIDArg is the argument that names a ship by its id.
+const shipIDArg = "ship_id"
+
+// ErrNoLiveShipID is LiveArgs' error when the answer it is given names a
+// ship by an id that is not a whole number of 0 or more. Its text holds no
+// value of the answer.
+var ErrNoLiveShipID = errors.New("scenarios: the answer of " + ShipListTool + " gives a ship id that is not a whole number of 0 or more")
+
+// LiveArgs returns the arguments of s's call as it is asked of a real
+// journal folder, given the answer of ShipListTool asked of the same program
+// first, decoded from its JSON text, with numbers as float64 or as
+// json.Number. For a scenario that takes its ship from the folder, ship_id
+// is the id of the first row of ships; with no row, the id of flying; and
+// with neither, ship_id is left out. The id is passed on as the whole number
+// the answer gave, without loss, as a uint64, and 0 as 0; the hand-built
+// folder's id is never passed on. Every other argument is s's own. For
+// another scenario, the arguments are s's own, whatever the answer. It
+// returns ErrNoLiveShipID when the id it would pass on is not a whole number
+// of 0 or more.
+func (s Scenario) LiveArgs(shipList map[string]any) (map[string]any, error) {
+	if !s.ShipFromFolder {
+		return maps.Clone(s.Args), nil
+	}
+	args := make(map[string]any, len(s.Args))
+	for k, v := range s.Args {
+		if k != shipIDArg {
+			args[k] = v
+		}
+	}
+	raw, named := liveShipID(shipList)
+	if !named {
+		return args, nil
+	}
+	id, ok := wholeID(raw)
+	if !ok {
+		return nil, ErrNoLiveShipID
+	}
+	args[shipIDArg] = id
+	return args, nil
+}
+
+// liveShipID returns the id an answer of ShipListTool names a ship by: that
+// of the first row of ships, or, with no row, that of flying; false when it
+// has neither. A flying that holds no id names no ship: the tool leaves the
+// id out when the journals have not given the id of the ship flown.
+func liveShipID(answer map[string]any) (any, bool) {
+	if rows, ok := answer[shipRows].([]any); ok && len(rows) > 0 {
+		row, _ := rows[0].(map[string]any)
+		return row["id"], true
+	}
+	if flying, ok := answer["flying"].(map[string]any); ok {
+		if id, present := flying["id"]; present {
+			return id, true
+		}
+	}
+	return nil, false
+}
+
+// maxExactFloat is the largest whole number a float64 holds with every whole
+// number below it: 2^53.
+const maxExactFloat = 1 << 53
+
+// wholeID returns raw as a ship's id: a json.Number that is a whole number
+// of 0 or more that fits a uint64, or a float64 that is a whole number from
+// 0 to 2^53, below which a float64 loses none. It is false for anything
+// else.
+func wholeID(raw any) (uint64, bool) {
+	switch v := raw.(type) {
+	case json.Number:
+		n, err := strconv.ParseUint(string(v), 10, 64)
+		return n, err == nil
+	case float64:
+		if v >= 0 && v <= maxExactFloat && v == math.Trunc(v) {
+			return uint64(v), true
+		}
+	}
+	return 0, false
 }
 
 // SetID returns the id under which the scenario's recorded set is kept, for
@@ -259,6 +366,21 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "S7",
+			Question: "Which stations in Sol does the faction Mother Gaia control?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"controlling_faction":   "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				fieldIs("system", "Sol"),
+				fieldIs("controlling_faction", motherGaia),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -318,6 +440,54 @@ func All() []Scenario {
 			Check: eachRow(byDistance,
 				atLeast("quantity", 200),
 				atMost("market_age_hours", 24),
+			),
+		},
+		{
+			ID:       "M4",
+			Question: "Which rare goods can I buy within 30 ly of Lave, and at which stations?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Lave",
+				"rare_goods":       true,
+				"max_distance_ly":  30,
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("rare_goods", true),
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIsNot("kind", "fleet_carrier"),
+					// 30 days, the default age of a rare goods search.
+					atMost("market_age_hours", 720),
+					eachEntry("home_rare_goods",
+						fieldHasText("commodity"),
+						atLeast("price_cr", 0),
+						atLeast("supply", 0),
+					),
+				),
+			),
+		},
+		{
+			ID:       "M5",
+			Question: "Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Lave",
+				"commodity":        "Lavian Brandy",
+				"intent":           "buy",
+				"max_distance_ly":  30,
+				"sort_by":          "distance",
+			},
+			// A day on which the one station lists no supply is a correct
+			// empty answer.
+			WantRows: false,
+			Check: all(
+				resultIs("commodity", "Lavian Brandy"),
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIsNot("kind", "fleet_carrier"),
+					fieldIs("rare_good", true),
+				),
 			),
 		},
 		{
@@ -436,6 +606,46 @@ func All() []Scenario {
 			),
 		},
 		{
+			// A ring type with the Powerplay state of the body's system. A
+			// body's row has no list of the system's Powers, and Spansh names
+			// a controlling Power for some unoccupied systems, so the check
+			// asks nothing of system_controlling_power.
+			ID:       "B5",
+			Question: "Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":   "Sol",
+				"max_distance_ly":    100,
+				"ring_types":         []string{"icy"},
+				"system_power_state": []string{"unoccupied"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 100),
+				fieldIs("system_power_state", "unoccupied"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
+			// A ring type with the controlling Power of the body's system,
+			// whatever its Powerplay state.
+			ID:       "B6",
+			Question: "Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system":         "Sol",
+				"max_distance_ly":          20,
+				"ring_types":               []string{"icy"},
+				"system_controlling_power": []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 20),
+				fieldIs("system_controlling_power", "Jerome Archer"),
+				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",
@@ -517,6 +727,171 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "Y6",
+			Question: "Which systems is the faction Mother Gaia in, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"factions_present": []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia})),
+			),
+		},
+		{
+			ID:       "Y7",
+			Question: "Which systems does the faction Mother Gaia control, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":    "Sol",
+				"controlling_faction": "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				fieldIs("controlling_faction", motherGaia),
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia, "controls_system": true})),
+			),
+		},
+		{
+			// Spansh has no filter for a faction that must be absent: the
+			// server leaves the systems that list it out of the page. Mother
+			// Gaia is Sol's own faction, so Sol is never shown.
+			ID:       "Y8",
+			Question: "Which systems within 15 ly of Sol is the faction Mother Gaia not in?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"factions_absent":  []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIsNot("name", "Sol"),
+				),
+				scannedIsShownPlusDropped(10),
+			),
+		},
+		{
+			// A system's whole list of Powers, whoever controls it. Spansh
+			// names a controlling Power for some unoccupied systems, so the
+			// check asks nothing of controlling_power.
+			ID:       "Y9",
+			Question: "Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"power_state":      []string{"unoccupied"},
+				"powers":           []string{"Jerome Archer"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 50),
+				fieldIs("power_state", "unoccupied"),
+				listHas("powers", "Jerome Archer"),
+			),
+		},
+		{
+			// A role for a named Power: every other Power's systems, in a
+			// state a Power controls. The check states the rule itself.
+			ID:       "Y10",
+			Question: "Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"pledge_role":      "undermining",
+				"role_power":       "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIs("pledge_role", "undermining"),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// Acquisition with a station's service: the unoccupied systems
+			// that list the Power, each with a station that offers a market
+			// and counts for it, which the row names. The check states the
+			// rule of a role itself.
+			ID:       "Y11",
+			Question: "Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"pledge_role":      "acquisition",
+				"role_power":       "Jerome Archer",
+				"station_service":  "market",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 50),
+					fieldIs("power_state", "unoccupied"),
+					listHas("powers", "Jerome Archer"),
+					fieldIs("pledge_role", "acquisition"),
+					roleFollowsTheRule("Jerome Archer"),
+					matchingStationGiven,
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// No system and no Power named: the search starts from the
+			// player's system and is for the Power they are pledged to, both
+			// read from the folder powerplay, whose player is in Sol and
+			// pledged to a Power that does not exist in the game. Its set is
+			// Y3's, edited by hand for that Power; nothing was recorded.
+			ID:       "Y12",
+			Question: "Which systems within 40 ly does my Power control?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"max_distance_ly": 40,
+				"pledge_role":     "reinforcement",
+			},
+			WantRows: true,
+			Journals: powerplayFolder,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 40),
+					fieldIs("controlling_power", powerplayPower),
+					fieldIs("pledge_role", "reinforcement"),
+					roleFollowsTheRule(powerplayPower),
+				),
+				startedFromThePlayersSystem("find_systems"),
+				pledgedPowerGiven(powerplayPower),
+			),
+		},
+		{
+			// One system's row, marked with its role for a named Power,
+			// which leaves no row out.
+			ID:       "Y13",
+			Question: "What role does Sol have for a pilot pledged to Jerome Archer?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"role_power":            "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(anyOrder,
+					fieldIs("name", "Sol"),
+					atMost("distance_ly", 0),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",
@@ -566,6 +941,16 @@ func All() []Scenario {
 				fieldIs("main_star", true),
 				atMost("distance_ly", 15),
 			),
+		},
+		{
+			ID:       "SF1",
+			Question: "Which minor factions are in Sol, and which of them controls it?",
+			Tool:     "system_factions",
+			Args: map[string]any{
+				"system": "Sol",
+			},
+			WantRows: true,
+			Check:    everyFactionOf("Sol"),
 		},
 		{
 			ID:       "D1",
@@ -773,6 +1158,102 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "SL5",
+			Question: "What would it cost to rebuy my ship?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The rebuy cost is the game's loadout line's, which is not 0, so
+			// no note is given; the roll after that line makes it older than
+			// the modules, and the answer says from when.
+			Check: all(
+				resultIs("rebuy_cost_cr", float64(loadoutRebuy)),
+				resultLacks("rebuy_cost_note"),
+				resultGives("modules_changed_at"),
+			),
+			LiveCheck: liveChecks(
+				knownOrAnyListed("rebuy_cost_cr", []string{"loadout", "rebuy_cost_cr"}, wholeNumberNotBelowZero),
+				noteExactlyWhen("rebuy_cost_note", checkNoteWithZero, rebuyCostIsZero),
+			),
+		},
+		{
+			ID:       "SL6",
+			Question: "How much ammunition do my weapons have?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The multi-cannon's clip and hopper are as the loadout line gave
+			// them, and the roll on the drive after that line keeps them; the
+			// pulse laser has none, and the answer says how old the figures
+			// are.
+			Check: all(
+				someRowOf(moduleRows,
+					fieldIs("slot", loadoutCannonSlot),
+					fieldIs("ammo_in_clip", float64(loadoutCannonClip)),
+					fieldIs("ammo_in_hopper", float64(loadoutCannonHopper)),
+				),
+				someRowOf(moduleRows,
+					fieldIs("slot", loadoutLaserSlot),
+					fieldAbsent("ammo_in_clip"),
+					fieldAbsent("ammo_in_hopper"),
+				),
+				resultPasses(fieldHasText("ammunition_note")),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsWholeNotBelowZero(moduleRows, "ammo_in_clip", "ammo_in_hopper"),
+				noteExactlyWhen("ammunition_note", checkNoteWithAmmunition, aRowHasAmmunition),
+			),
+		},
+		{
+			ID:       "SL7",
+			Question: "What is fitted to my ship in storage, and how old is that?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{shipIDArg: hangarStoredID},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The stored ship's loadout is only in the older file: the game's
+			// line has its drive at grade 3, and the roll after it, which no
+			// loadout line states, takes it to grade 4, one roll of four done.
+			// Its plant is a stock one, so its capacity is the table's; the
+			// power file is the ship flown's, so no draw is given.
+			Check: all(
+				resultHas("ship", fieldsAre(map[string]any{
+					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
+				})),
+				resultIs("ship_in_storage", true),
+				someRowOf(moduleRows,
+					fieldIs("slot", "FrameShiftDrive"), fieldIs("blueprint", hangarDriveBlueprint),
+					fieldIs("grade", 4.0), fieldIs("grade_progress_percent", hangarDriveProgress),
+				),
+				eachRowOf(moduleRows, anyOrder, fieldAbsent("power_mw")),
+				resultGives("modules_changed_at"),
+				resultGives("loadout_as_of"),
+				resultHas("power",
+					fieldsAre(map[string]any{"capacity_mw": hangarPlantCapacity, "capacity_source": "table"}),
+					entryTest(fieldAbsent("draw_mw")),
+					entryTest(fieldAbsent("draw_retracted_mw")),
+					entryTest(fieldAbsent("draw_as_of")),
+					entryTest(fieldAbsent("draw_is_stale")),
+				),
+				listedInNotKnown("power.draw_mw"),
+				resultIs("rebuy_cost_cr", float64(hangarStoredRebuy)),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed("ship", "ship", objectWithText("type")),
+				shipNamesNotBlank("ship"),
+				knownOrListed(moduleRows, "loadout", isList),
+				powerIsSound,
+				storageFlagIsTrue,
+				noDrawForAShipInStorage,
+			),
+			ShipFromFolder: true,
+		},
+		{
 			ID:       "PR1",
 			Question: "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?",
 			Tool:     "plotted_route",
@@ -911,6 +1392,25 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "CG3",
+			Question: "Am I carrying any Powerplay goods?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: powerplayCargoFolder,
+			WantRows: true,
+			// Cargo.json lists 6 units of a code of the Powerplay goods table,
+			// with no display name, and 4 of gold, which is not on it.
+			Check: all(
+				rowFieldsAre(cargoRows, "code", powerplayCargoGood, "gold"),
+				rowFieldsAre(cargoRows, "powerplay_good", true, false),
+				resultIs("powerplay_total", float64(powerplayCargoUnits)),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(cargoRows, "cargo", isList),
+				powerplayGoodsAreSound,
+			),
+		},
+		{
 			ID:       "EN1",
 			Question: "Which engineers have I unlocked, and at what rank?",
 			Tool:     "engineers",
@@ -1007,6 +1507,9 @@ func All() []Scenario {
 				resultIs("rolls_total", 12.0),
 				someRowOf(materialRows, above("shortfall", 0)),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				// Every engineer of the folder is at rank 5, so no grade is
+				// above the rank.
+				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1014,6 +1517,7 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
 			),
 		},
 		{
@@ -1040,6 +1544,7 @@ func All() []Scenario {
 				resultPasses(above("kinds_short", 0)),
 				resultGives("early_move_note"),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1047,7 +1552,81 @@ func All() []Scenario {
 				rowCountUnlessListed(planRows, "loadout", 2),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
 			),
+		},
+		{
+			ID:       "EP3",
+			Question: "What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer",
+			}}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The player is at rank 3 with her, so grades 1 to 3 take 3, 4
+			// and 5 rolls, and grades 4 and 5, above the rank, are counted at
+			// their own rank, 5 rolls each, and marked: 22 in all, and the
+			// note says that the totals leave out the rolls that raise the
+			// rank. A kind of module needs no loadout.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_rank", 3.0),
+					listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0),
+					listFieldsAre("grades", "rank_must_rise_first", false, false, false, true, true),
+				),
+				resultIs("rolls_total", 22.0),
+				resultPasses(fieldStartsWith("rank_rise_note", "2 grades of this plan are marked rank_must_rise_first")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				hasAtLeastOneRow(planRows),
+				givenNumberNotBelowZero("rolls_total"),
+				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
+			),
+		},
+		{
+			ID:       "EP4",
+			Question: "What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{shipIDArg: hangarStoredID, "entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive",
+			}}},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The stored ship's drive is at grade 4, one roll of four done, so
+			// three are left, then five for grade 5 at rank 5: 8. On the ship
+			// flown, whose drive has no engineering, the same entry would
+			// start from nothing. Felicity Farseer is the one unlocked
+			// engineer, and she offers the drive to grade 5.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					objectFieldsAre("starts_at", map[string]any{"grade": 4.0, "from": "loadout"}),
+					listFieldsAre("grades", "rolls", 3.0, 5.0),
+				),
+				resultIs("rolls_total", 8.0),
+				resultHas("ship", fieldsAre(map[string]any{
+					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
+				})),
+				resultIs("ship_in_storage", true),
+				resultGives("loadout_as_of"),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				knownOrListed(planRows, "loadout", isList),
+				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
+				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
+				givenObjectWithType("ship"),
+				shipNamesNotBlank("ship"),
+				storageFlagIsTrue,
+			),
+			ShipFromFolder: true,
 		},
 		{
 			ID:       "TR1",
@@ -1075,6 +1654,8 @@ func All() []Scenario {
 					fieldIs("pay_count", 30.0), fieldIs("receive_count", 5.0), fieldIs("gives_whole_count", false),
 				),
 				eachRowOf(tradeRows, anyOrder, objectFieldIsNoneOf("pay", "symbol", tradeLeftOut...)),
+				// No plan is passed, so nothing is kept for one.
+				resultLacks("kept_for_plan_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1082,7 +1663,90 @@ func All() []Scenario {
 				knownOrListed("target", "holdings", isObject),
 				tradeHasOptionsOrReason,
 				tradeOptionsAreSound,
+				absentWithoutAPlan("kept_for_plan_note"),
 			),
+		},
+		{
+			ID:       "SY1",
+			Question: "What can I synthesise right now, and how many times each?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"can_make_only": true},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// After the synthesis the player holds 20 Carbon, 12 Vanadium, 12
+			// Germanium, 4 Cadmium, 4 Niobium, 47 Iron, 30 Nickel, 7
+			// Manganese, 5 Focus Crystals, 6 Guardian Power Conduit and 9
+			// Guardian Sentinel Wreckage Components, and no Polonium: seven
+			// recipes of the table can be made, each counted alone, by kind
+			// and then grade. The Guardian recipe is one the table holds in
+			// doubt.
+			Check: all(
+				rowsExactly(recipeRows, []string{"kind", "grade", "times_possible"},
+					map[string]any{"kind": synthesisFSD, "grade": "basic", "times_possible": 12.0},
+					map[string]any{"kind": synthesisFSD, "grade": "standard", "times_possible": 4.0},
+					map[string]any{"kind": synthesisGauss, "grade": "basic", "times_possible": 2.0},
+					map[string]any{"kind": synthesisVelocity, "grade": "basic", "times_possible": 12.0},
+					map[string]any{"kind": synthesisLife, "grade": "basic", "times_possible": 23.0},
+					map[string]any{"kind": synthesisLimpets, "grade": "basic", "times_possible": 3.0},
+					map[string]any{"kind": synthesisSRV, "grade": "basic", "times_possible": 23.0},
+				),
+				textOnlyInRows(recipeRows, "unsure", 2),
+				resultIs("changes_since_list", 1.0),
+				resultPasses(fieldHasText("times_possible_note")),
+				resultPasses(fieldHasText("recipes_note")),
+				resultLacks("recipes_left_out"),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsTimesAtLeastOne),
+		},
+		{
+			ID:       "SY2",
+			Question: "How many FSD injections can I make?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"kinds": []string{"FSD Injection"}},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// The three recipes of FSD Injection, with EDEngineer's effects.
+			// The basic one is limited by the 12 Vanadium and Germanium left
+			// after the synthesis, the standard one by the 4 Cadmium and
+			// Niobium, and the premium one needs the Polonium the player does
+			// not hold.
+			Check: all(
+				rowsExactly(recipeRows, synthesisRecipeFields,
+					map[string]any{"kind": synthesisFSD, "grade": "basic", "effect": "+25% Jump Range", "times_possible": 12.0},
+					map[string]any{"kind": synthesisFSD, "grade": "standard", "effect": "+50% Jump Range", "times_possible": 4.0},
+					map[string]any{"kind": synthesisFSD, "grade": "premium", "effect": "+100% Jump Range", "times_possible": 0.0},
+				),
+				rowOf(recipeRows, 2, listHasEntry("ingredients", map[string]any{"name": "Polonium", "needed": 1.0, "held": 0.0, "missing": 1.0})),
+				onlyIngredientsMissing("Polonium"),
+				resultIs("changes_since_list", 1.0),
+				resultPasses(fieldHasText("recipes_note")),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsShareAKind),
+		},
+		{
+			ID:       "SY3",
+			Question: "Can I synthesise ammunition for a Guardian gauss cannon?",
+			Tool:     "synthesis",
+			Args:     map[string]any{"kinds": []string{"gauss cannon"}},
+			Journals: synthesisFolder,
+			WantRows: true,
+			// Two words of its name find Guardian Gauss Cannon Munitions. Its
+			// basic recipe, which names no effect and which the table holds in
+			// doubt, can be made twice from 7 Manganese, 5 Focus Crystals, 6
+			// Guardian Power Conduit and 9 Guardian Sentinel Wreckage
+			// Components; the other two need materials the player does not
+			// hold. The warning on the recipe in doubt names the kind.
+			Check: all(
+				rowsExactly(recipeRows, synthesisRecipeFields,
+					map[string]any{"kind": synthesisGauss, "grade": "basic", "times_possible": 2.0},
+					map[string]any{"kind": synthesisGauss, "grade": "standard", "effect": "+15% Damage Boost", "times_possible": 0.0},
+					map[string]any{"kind": synthesisGauss, "grade": "premium", "effect": "+30% Damage Boost", "times_possible": 0.0},
+				),
+				textOnlyInRows(recipeRows, "unsure", 0),
+				warningNames(synthesisGauss),
+				resultPasses(fieldHasText("recipes_note")),
+			),
+			LiveCheck: synthesisLiveCheckWith(rowsShareAKind),
 		},
 		{
 			ID:       "MI1",
@@ -1228,16 +1892,38 @@ func All() []Scenario {
 				resultHas("transfers_quoted_to", fieldsAre(map[string]any{"station": fleetHomeStation})),
 				resultPasses(above("changes_since_list", 0)),
 			),
-			LiveCheck: liveChecks(
-				gameStateIsAState,
-				ageIsNotBelowZero,
-				knownOrListed(shipRows, "ships", isList),
-				rowsHaveText(shipRows, "type"),
-				rowsPlacedOrInTransit(shipRows),
-				totalCoversRows(shipRows, "ships"),
-				shipNamesNotBlank("flying"),
-				rowShipNamesNotBlank(shipRows),
+			LiveCheck: storedShipsLiveCheck,
+		},
+		{
+			ID:       "SS2",
+			Question: "What would it cost to rebuy each of my stored ships?",
+			Tool:     "stored_ships",
+			Args:     map[string]any{},
+			Journals: hangarFolder,
+			WantRows: true,
+			// The ship stored by the swap has the rebuy cost of its loadout
+			// line in the older file; the ship at the other station has no
+			// loadout line, so it has none, and not_known says so once. No
+			// rebuy cost listed is 0, so there is no note; the ship flown's
+			// rebuy cost is ship_loadout's, never flying's.
+			Check: all(
+				resultHas("flying",
+					fieldsAre(map[string]any{"type": hangarFlownType, "name": hangarFlownName, "id": float64(hangarFlownID)}),
+					entryTest(fieldAbsent("rebuy_cost_cr")),
+				),
+				rowCount(shipRows, 2),
+				someRowOf(shipRows,
+					fieldIs("id", float64(hangarStoredID)), fieldIs("type", hangarStoredType),
+					fieldIs("rebuy_cost_cr", float64(hangarStoredRebuy)), fieldHasText("rebuy_as_of"),
+				),
+				someRowOf(shipRows,
+					fieldIs("id", float64(hangarRemoteID)), fieldIs("type", hangarRemoteType),
+					fieldAbsent("rebuy_cost_cr"), fieldAbsent("rebuy_as_of"),
+				),
+				listedInNotKnown("ships[].rebuy_cost_cr"),
+				resultLacks("rebuy_cost_note"),
 			),
+			LiveCheck: storedShipsLiveCheck,
 		},
 		{
 			ID:       "SM1",
@@ -1402,8 +2088,201 @@ func All() []Scenario {
 			),
 			LiveCheck: politicsLiveCheck,
 		},
+		{
+			ID:       "SG1",
+			Question: "Which signals has the game listed in this system, and is there a Power conflict zone?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{},
+			Journals: signalsFolder,
+			WantRows: true,
+			// The list written before the jump into Lave, written again forty
+			// minutes before the question with a third fleet carrier and a
+			// third conflict zone, and one carrier's line since: each row
+			// counts the most lines of one second, never a sum. The carriers
+			// are a row a type with no name. Of the three signal sources the
+			// Power's expires first; the faction's whose time ran out is
+			// last, marked. Nothing of Sol or Alpha Centauri is shown.
+			Check: all(
+				resultIs("system", signalsSystem),
+				rowFieldsAre(signalRows, "type", signalsTypes...),
+				rowFieldsAre(signalRows, "name", signalsNames...),
+				rowFieldsAre(signalRows, "count", signalsCounts...),
+				rowFieldsAre(signalRows, "expired", signalsExpired...),
+				rowFieldsAre(signalRows, "spawning_power", signalsSpawningPowers...),
+				resultIs("signals_total", float64(len(signalsTypes))),
+				resultIs("total", float64(len(signalsTypes))),
+				resultGives("listed_since"),
+				resultGives("signals_as_of"),
+				noTextHolds(signalsCarriers...),
+				noTextHolds(signalsOtherSystemsNames...),
+			),
+			LiveCheck: signalsLiveCheckWith(),
+		},
+		{
+			ID:       "SG2",
+			Question: "Are there unidentified signal sources here, and how long do they last?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{"types": []any{signalSourceType}},
+			Journals: signalsFolder,
+			WantRows: true,
+			// The filter keeps the three signal sources of Lave, and the list
+			// still holds every row.
+			Check: all(
+				eachRowOf(signalRows, anyOrder, fieldIs("type", signalSourceType), expiresUnlessExpired),
+				rowCount(signalRows, 3),
+				resultIs("total", 3.0),
+				resultIs("signals_total", float64(len(signalsTypes))),
+				someRowOf(signalRows, fieldIs("spawning_power", powerplayPower), fieldIs("opposing_power", powerplayRival)),
+				someRowOf(signalRows, fieldIs("spawning_faction", signalsSpawningFaction), fieldIs("spawning_state", signalsSpawningState)),
+			),
+			LiveCheck: signalsLiveCheckWith(rowsFieldIs(signalRows, "type", signalSourceType)),
+		},
+		{
+			ID:       "SG3",
+			Question: "Has the game listed any signals where I am?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The login placed the player in Sol, and the game has written no
+			// signal of it since: an empty list, known, from the login.
+			Check: all(
+				resultIs("system", commanderSystem),
+				rowCount(signalRows, 0),
+				resultIs("signals_total", 0.0),
+				resultGives("listed_since"),
+				resultLacks("signals_as_of"),
+				notListed("system", "signals"),
+			),
+			LiveCheck: signalsLiveCheckWith(),
+		},
+		{
+			ID:       "LS1",
+			Question: "What fines and bounties do I have on me, with which factions and in which systems?",
+			Tool:     "fines_and_bounties",
+			Args:     map[string]any{},
+			Journals: crimesFolder,
+			// Every crime line is in the older file, so every row is found
+			// only by the walk. The first faction's fine is in Sol; the
+			// second faction's two bounties in Sol are one row, and its
+			// bounty after the jump a row of Alpha Centauri, the largest
+			// first. The third faction's bounties were paid by its name, so
+			// it has no row. The fines paid to the fourth faction, which
+			// fined nothing, cleared no row: a record with no figure, and the
+			// sums are still given.
+			Check: all(
+				rowsExactly(fineRows, crimeRowFields, map[string]any{
+					"faction": crimesFirstFaction, "system": crimesFirstSystem, "estimated_cr": 500.0, "crimes": 1.0,
+					"game_version": crimesOldGameVersion,
+				}),
+				rowsExactly(bountyOnPlayerRows, crimeRowFields,
+					map[string]any{
+						"faction": crimesSecondFaction, "system": crimesSecondSystem, "estimated_cr": 4000.0, "crimes": 1.0,
+						"game_version": crimesOldGameVersion,
+					},
+					map[string]any{
+						"faction": crimesSecondFaction, "system": crimesFirstSystem, "estimated_cr": 3000.0, "crimes": 2.0,
+						"game_version": crimesOldGameVersion,
+					},
+				),
+				eachRowOf(fineRows, anyOrder, fieldHasText("latest_crime_at")),
+				eachRowOf(bountyOnPlayerRows, anyOrder, fieldHasText("latest_crime_at")),
+				resultIs("estimated_fines_cr", 500.0),
+				resultIs("estimated_bounties_on_player_cr", 7000.0),
+				resultIs("estimated_owed_cr", 7500.0),
+				rowsExactly(crimeRecordRows, crimeRecordFields, map[string]any{
+					"line": "PayFines", "system": crimesSecondSystem, "game_version": crimesOldGameVersion,
+					"jurisdiction": crimesFourthFaction, "all_fines": false,
+				}),
+				eachRowOf(crimeRecordRows, anyOrder, fieldHasText("written_at")),
+				resultIs("payments_matching_nothing", 1.0),
+				resultLacks("crime_lines_not_read"),
+				resultLacks("deaths_not_followed"),
+				resultLacks("rows_left_out"),
+				resultLacks("records_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(crimeSumsPart, crimesPart),
+			),
+			LiveCheck: finesAndBountiesLiveCheck,
+		},
+		{
+			ID:       "LS2",
+			Question: "Do I have any fines or bounties on me?",
+			Tool:     "fines_and_bounties",
+			Args:     map[string]any{},
+			Journals: crimesNewFormFolder,
+			// Every crime line of the folder is of the new form: each entry
+			// of its list is a record, the newest line first and a line's
+			// entries in its order, with the figures the line wrote. No
+			// record is added up, so there is no row and no sum, and
+			// not_known says why.
+			Check: all(
+				rowCount(fineRows, 0),
+				rowCount(bountyOnPlayerRows, 0),
+				resultLacks("estimated_fines_cr"),
+				resultLacks("estimated_bounties_on_player_cr"),
+				resultLacks("estimated_owed_cr"),
+				notKnownIsExactly(crimeSumsPart),
+				rowsExactly(crimeRecordRows, crimeRecordFields,
+					map[string]any{
+						"line": "CrimeBountyPayoff", "system": crimesSecondSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "bounty": 1000.0, "fine": 0.0,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesSecondSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesCartel, "fine": 300.0, "bounty": 0.0, "confirmed": true,
+					},
+					map[string]any{
+						"line": "CrimeConfirm", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "confirmed_bounty": 1000.0, "confirmed_fine": 0.0,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Faction", "jurisdiction": crimesSyndicate, "fine": 0.0, "bounty": 1000.0, "confirmed": false,
+					},
+					map[string]any{
+						"line": "CommitCrime", "system": crimesFirstSystem, "game_version": crimesNewGameVersion,
+						"jurisdiction_type": "Power", "jurisdiction": crimesPower, "fine": 0.0, "bounty": 500.0, "confirmed": false,
+					},
+				),
+				eachRowOf(crimeRecordRows, anyOrder, fieldHasText("written_at")),
+				resultLacks("crime_lines_not_read"),
+				resultLacks("payments_matching_nothing"),
+				resultLacks("deaths_not_followed"),
+				resultLacks("records_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+			),
+			LiveCheck: finesAndBountiesLiveCheck,
+		},
 	}
 }
+
+// finesAndBountiesLiveCheck is the LiveCheck of LS1 and LS2: what holds of
+// any answer of fines_and_bounties. Its three lists are lists; every row has
+// a faction, and an estimate and a number of crime lines above zero; every
+// record is of one of the six lines; where it counts from is one of its
+// reasons, or the whole is listed in not_known; the sums, where given, add up
+// and are left out once a listed record is of a crime line or a crime line
+// could not be read; and where they are left out, not_known says so. It
+// requires no number of rows or records.
+var finesAndBountiesLiveCheck = liveChecks(
+	gameStateIsAState,
+	ageIsNotBelowZero,
+	isAListOfRows(fineRows),
+	isAListOfRows(bountyOnPlayerRows),
+	isAListOfRows(crimeRecordRows),
+	rowsHaveText(fineRows, "faction"),
+	rowsHaveText(bountyOnPlayerRows, "faction"),
+	rowsAboveZero(fineRows, "estimated_cr"),
+	rowsAboveZero(fineRows, "crimes"),
+	rowsAboveZero(bountyOnPlayerRows, "estimated_cr"),
+	rowsAboveZero(bountyOnPlayerRows, "crimes"),
+	rowsFieldIsOneOf(crimeRecordRows, "line", crimeLines...),
+	knownOrListed("counts_from_reason", crimesPart, isOneOf(crimeCountsFromReasons...)),
+	knownOrAnyListed("estimated_owed_cr", []string{crimeSumsPart, crimesPart}, numberNotBelowZero),
+	crimeSumsAreSound,
+	crimeSumsLeftOutAfterACrimeRecord,
+)
 
 // politicsLiveCheck is the LiveCheck of PO1 to PO3: what holds of any answer
 // of current_system_politics.
@@ -1416,6 +2295,63 @@ var politicsLiveCheck = liveChecks(
 	factionsAreSound,
 	conflictsAreSound,
 	systemPowerplayIsSound,
+)
+
+// signalsLiveCheckWith returns the LiveCheck of SG1 to SG3, what holds of
+// any answer of current_system_signals, with the rules of extra after it:
+// the system and the time the list counts from given, or the system and the
+// signals listed in not_known; every row with a type and a count above 0; no
+// carrier's row with a name; and total not above signals_total.
+func signalsLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("system", "system", nonEmptyText),
+		knownOrListed("listed_since", "signals", nonEmptyText),
+		isAListOfRows(signalRows),
+		rowsHaveText(signalRows, "type"),
+		rowsAboveZero(signalRows, "count"),
+		carrierRowsHaveNoName,
+		totalNotAbove("signals_total", checkNotAboveSignals, "signals"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
+// synthesisLiveCheckWith returns the LiveCheck of SY1 to SY3, what holds of
+// any answer of synthesis, with the rules of extra after it: the recipes a
+// list; every recipe with a kind, a grade of the three and one ingredient or
+// more, each needed once or more; a recipe's times_possible, where given,
+// the times its own needed and held give, and absent only when the holdings
+// are listed in not_known; times_possible_note given exactly when a recipe
+// has times_possible; and recipes_note given.
+func synthesisLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		isAListOfRows(recipeRows),
+		rowsHaveText(recipeRows, "kind"),
+		rowsFieldIsOneOf(recipeRows, "grade", synthesisGrades...),
+		synthesisRowsAreSound,
+		noteExactlyWhen("times_possible_note", checkNoteWithTimes, aRecipeHasTimes),
+		givenText("recipes_note"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
+// storedShipsLiveCheck is the LiveCheck of SS1 and SS2: what holds of any
+// answer of stored_ships, its rebuy costs among it.
+var storedShipsLiveCheck = liveChecks(
+	gameStateIsAState,
+	ageIsNotBelowZero,
+	knownOrListed(shipRows, "ships", isList),
+	rowsHaveText(shipRows, "type"),
+	rowsPlacedOrInTransit(shipRows),
+	totalCoversRows(shipRows, "ships"),
+	shipNamesNotBlank("flying"),
+	rowShipNamesNotBlank(shipRows),
+	storedRebuyIsSound,
+	storedRebuyListedWhenARowLacksIt,
+	noteExactlyWhen("rebuy_cost_note", checkNoteWithRowZero, aStoredRebuyIsZero),
 )
 
 // nearestRawTraderWithLargePad is what any correct answer to S1 and to S6
@@ -1450,7 +2386,8 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the six searches and the distance between two systems.
+// from one: the six searches, the distance between two systems and the
+// factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
@@ -1459,6 +2396,7 @@ var startingSystems = map[string]startingSystem{
 	"find_systems":           {"reference_system", "reference_is_player_location"},
 	"find_stars":             {"reference_system", "reference_is_player_location"},
 	"system_distance":        {"from_system", "from_is_player_location"},
+	"system_factions":        {"system", "system_is_player_location"},
 }
 
 // startedFromThePlayersSystem returns a Check that requires an answer of
@@ -1521,8 +2459,9 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // FromThePlayersSystem returns, for each tool whose call starts from a
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
-// AskedFromThePlayersSystem gives it: one for each of the six searches and
-// one for the distance between two systems.
+// AskedFromThePlayersSystem gives it: one for each of the six searches, one
+// for the distance between two systems and one for the factions of one
+// system.
 func FromThePlayersSystem() []Scenario {
 	var out []Scenario
 	done := map[string]bool{}
@@ -1554,11 +2493,12 @@ const (
 	commanderShipIdent = "EX-01"
 )
 
-// The stored journal folder of SL1 to SL4, and the made-up values it holds
+// The stored journal folder of SL1 to SL6, and the made-up values it holds
 // that their checks assert. The plant's capacity is the stock power plant
 // table's figure for the folder's plant, and the draw the sum of the
-// folder's ModulesInfo.json. Its builder, in this package's tests, writes
-// the same values.
+// folder's ModulesInfo.json. The rebuy cost is the loadout line's, and the
+// two counts of ammunition those of its multi-cannon. Its builder, in this
+// package's tests, writes the same values.
 const (
 	loadoutFolder         = "loadout"
 	loadoutDriveBlueprint = "FSD_LongRange"
@@ -1569,6 +2509,16 @@ const (
 	loadoutMaxJumpRange       = 38.75
 	loadoutPlantCapacity      = 15.3
 	loadoutDraw               = 9.75
+	loadoutRebuy              = 1234500
+	loadoutCannonClip         = 90
+	loadoutCannonHopper       = 2100
+)
+
+// The slots of the folder's two weapons: the multi-cannon, with ammunition,
+// and the pulse laser, with none.
+const (
+	loadoutCannonSlot = "MediumHardpoint2"
+	loadoutLaserSlot  = "MediumHardpoint1"
 )
 
 // loadoutPlainSlots are the slots of the folder's three modules with no
@@ -1598,7 +2548,17 @@ const (
 	cargoCapacity = 64
 )
 
-// The stored journal folder of EN1 to EN3.
+// The stored journal folder of CG3, the code of the Powerplay goods its
+// Cargo.json lists, a code of the bundled table whose name names no Power,
+// and how many units of them. Its builder, in this package's tests, writes
+// them.
+const (
+	powerplayCargoFolder = "powerplay_cargo"
+	powerplayCargoGood   = "restrictedpackage"
+	powerplayCargoUnits  = 6
+)
+
+// The stored journal folder of EN1 to EN3, and of EP3.
 const engineersFolder = "engineers"
 
 // The stored journal folder of EP1 and EP2.
@@ -1692,6 +2652,64 @@ var (
 	unoccupiedProgress = []any{0.5, 0.25}
 )
 
+// The stored journal folder of SG1 and SG2, and the values it holds that
+// their checks assert. Its systems and its station are well-known public
+// ones; its installation, its faction and its Powers are made up, and its
+// carriers are named by journaltest's made-up names. Its builder, in this
+// package's tests, writes the same values.
+const (
+	signalsFolder = "signals"
+	// signalsSystem is the system the player jumps into, an hour before the
+	// question.
+	signalsSystem               = "Lave"
+	signalsStation              = "Lave Station"
+	signalsInstallation         = "Made Up Installation"
+	signalsNavBeacon            = "Nav Beacon"
+	signalsExtractionSite       = "Resource Extraction Site [Low]"
+	signalsConflictZone         = "Conflict Zone [Low Intensity]"
+	signalsPowerConflictZone    = "Power Conflict Zone [Medium Intensity]"
+	signalsSignalSource         = "Unidentified signal source"
+	signalsSpawningFaction      = "Made Up Signal Faction"
+	signalsSpawningState        = "This made up faction is in a made up boom."
+	signalsSolStation           = "Abraham Lincoln"
+	signalsAlphaCentauriOutpost = "Hutton Orbital"
+	// signalSourceType is the game's type of an unidentified signal source.
+	signalSourceType = "USS"
+)
+
+// The rows of SG1's answer, in order, field by field: the station, the
+// installation, the nav beacon, the extraction sites, the conflict zones
+// and the Power conflict zone, the fleet carriers and the squadron carrier,
+// each a row of its type and name with the most of its lines of one second;
+// then the signal sources, the Power's first, which expires twenty-five
+// minutes after the question, the faction's that expires thirty minutes
+// after it, and the faction's whose time ran out forty minutes before it.
+var (
+	signalsTypes = []any{
+		"StationCoriolis", "Installation", "NavBeacon", "ResourceExtraction", "Combat", "Combat",
+		"FleetCarrier", "SquadronCarrier", signalSourceType, signalSourceType, signalSourceType,
+	}
+	signalsNames = []any{
+		signalsStation, signalsInstallation, signalsNavBeacon, signalsExtractionSite, signalsConflictZone, signalsPowerConflictZone,
+		nil, nil, signalsSignalSource, signalsSignalSource, signalsSignalSource,
+	}
+	signalsCounts         = []any{1.0, 1.0, 1.0, 2.0, 3.0, 1.0, 3.0, 1.0, 1.0, 1.0, 1.0}
+	signalsExpired        = []any{nil, nil, nil, nil, nil, nil, nil, nil, false, false, true}
+	signalsSpawningPowers = []any{nil, nil, nil, nil, nil, nil, nil, nil, powerplayPower, nil, nil}
+)
+
+// signalsCarriers are the names the folder's carrier lines give: journaltest's
+// made-up ones, which no answer may hold. signalsOtherSystemsNames are the
+// names of the signals the folder lists in Sol and in Alpha Centauri, which
+// an answer in Lave does not show.
+var (
+	signalsCarriers = []string{
+		"MADE UP CARRIER ONE XXX-001", "MADE UP CARRIER TWO XXX-002",
+		"MADE UP CARRIER THREE XXX-003", "MADE UP SQUADRON CARRIER XXX-004",
+	}
+	signalsOtherSystemsNames = []string{signalsSolStation, signalsAlphaCentauriOutpost}
+)
+
 // pledgeCountsFromReasons are the reasons an answer of powerplay_status can
 // give for the time a figure counts from.
 var pledgeCountsFromReasons = []any{"cycle_start", "oldest_journal", "look_back_limit"}
@@ -1700,6 +2718,70 @@ var pledgeCountsFromReasons = []any{"cycle_start", "oldest_journal", "look_back_
 // something of the pledge, which not_known lists only when the player is
 // pledged, or when the pledge is not known.
 var pledgeParts = []string{"pledged", "pledged_power", "rank", "merits", "pledged_since", "next_rank_merits"}
+
+// The stored journal folders of LS1 and LS2, the lists of an answer of
+// fines_and_bounties, and the values its folders hold that their checks
+// assert. The systems and the factions of crimes are well-known public ones,
+// the three the folder vouchers names and one more; the factions of
+// crimes_new_form are made up, and its Power is journaltest's DefaultPower.
+// Every amount is made up and shows no rule of the game. Their builders, in
+// this package's tests, write the same values.
+const (
+	crimesFolder        = "crimes"
+	crimesNewFormFolder = "crimes_new_form"
+	fineRows            = "fines"
+	bountyOnPlayerRows  = "bounties_on_player"
+	crimeRecordRows     = "crime_records"
+	// crimesPart is the part not_known lists when the fines and bounties are
+	// not known, and crimeSumsPart the part it lists when the sums are not
+	// given.
+	crimesPart    = "fines_and_bounties"
+	crimeSumsPart = "estimated_owed_cr"
+	// crimesOldGameVersion is the game version of the two files of crimes,
+	// a build before update 4.5.0.0; crimesNewGameVersion that of the one
+	// file of crimes_new_form.
+	crimesOldGameVersion = "4.4.2.1"
+	crimesNewGameVersion = "4.5.0.0"
+	// The commander logs in in crimesFirstSystem and jumps to
+	// crimesSecondSystem.
+	crimesFirstSystem  = "Sol"
+	crimesSecondSystem = "Alpha Centauri"
+	// crimesFirstFaction fines the player; crimesSecondFaction puts
+	// bounties on them in both systems; crimesThirdFaction's bounties are
+	// paid by its name; and crimesFourthFaction, which fined nothing, is
+	// paid fines.
+	crimesFirstFaction  = voucherGaia
+	crimesSecondFaction = voucherWorkers
+	crimesThirdFaction  = voucherConstitution
+	crimesFourthFaction = "Alpha Centauri Inc"
+	// The jurisdictions of crimes_new_form: two made-up factions and a
+	// made-up Power.
+	crimesSyndicate = "Made Up Syndicate"
+	crimesCartel    = "Made Up Cartel"
+	crimesPower     = "Made Up Power"
+)
+
+// crimeRowFields are the fields of a row of fines_and_bounties that are no
+// time; crimeRecordFields those of a record.
+var (
+	crimeRowFields    = []string{"faction", "system", "estimated_cr", "crimes", "game_version"}
+	crimeRecordFields = []string{
+		"line", "system", "game_version", "jurisdiction_type", "jurisdiction",
+		"fine", "bounty", "confirmed", "confirmed_fine", "confirmed_bounty", "all_fines",
+	}
+)
+
+// crimeLines are the lines a record of fines_and_bounties can be of, by the
+// journal's own names; crimeLinesOfACrime are those of them that are crime
+// lines, the others being payment lines.
+var (
+	crimeLines         = []any{"CommitCrime", "CrimeConfirm", "CrimeBountyPayoff", "Surrender", "PayFines", "PayBounties"}
+	crimeLinesOfACrime = crimeLines[:4]
+)
+
+// crimeCountsFromReasons are the reasons an answer of fines_and_bounties can
+// give for the time it counts from.
+var crimeCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
 
 // The stored journal folder of UV1, its two lists of rows, and the factions
 // it awards vouchers of, well-known public ones.
@@ -1730,6 +2812,42 @@ const (
 	fleetDriveBlueprint = "FSD_LongRange"
 )
 
+// The stored journal folder of SL7, EP4 and SS2, and the made-up values and
+// the well-known public places it holds that their checks assert. The first
+// ship is in storage, with a loadout only the older file holds; the second
+// is flown; the third is in storage at another station, with no loadout
+// line. No ship has the id 0. Its builder, in this package's tests, writes
+// the same values.
+const (
+	hangarFolder = "hangar"
+	// The first ship, stored by the swap into the second.
+	hangarStoredID    = 21
+	hangarStoredCode  = "asp"
+	hangarStoredType  = "Asp Explorer"
+	hangarStoredName  = "Example Stowaway"
+	hangarStoredIdent = "EX-21"
+	hangarStoredRebuy = 1765000
+	// The second ship, flown.
+	hangarFlownID    = 22
+	hangarFlownCode  = "python"
+	hangarFlownType  = "Python"
+	hangarFlownName  = "Example Flagship"
+	hangarFlownIdent = "EX-22"
+	hangarFlownRebuy = 2860000
+	// The third ship, at another station.
+	hangarRemoteID       = 23
+	hangarRemoteCode     = "type6"
+	hangarRemoteType     = "Type-6 Transporter"
+	hangarTransferPrice  = 23456
+	hangarDriveBlueprint = "FSD_LongRange"
+	// hangarDriveProgress is the progress, in percent, of the first ship's
+	// drive through grade 4: one roll of the four it takes at rank 5.
+	hangarDriveProgress = 25.0
+	// hangarPlantCapacity is the stock power plant table's figure for the
+	// first ship's plant, int_powerplant_size5_class2.
+	hangarPlantCapacity = 15.3
+)
+
 // countsFromReasons are the reasons an answer of unclaimed_vouchers can give
 // for the time its estimate counts from.
 var countsFromReasons = []any{"last_death", "oldest_journal", "look_back_limit"}
@@ -1742,6 +2860,32 @@ var rankLadders = []any{"combat", "trade", "exploration", "mercenary", "exobiolo
 // pay with: the grade 1 of the target's group, too few to pay for one unit,
 // and a raw material.
 var tradeLeftOut = []any{"disruptedwakeechoes", "iron"}
+
+// The stored journal folder of SY1 to SY3. Its builder, in this package's
+// tests, writes a login with a list of materials and one synthesis that
+// spends 1 Carbon, 1 Vanadium and 1 Germanium.
+const synthesisFolder = "synthesis"
+
+// The names of the kinds of synthesis the checks of SY1 to SY3 assert, as
+// the bundled synthesis table of gamedata gives them, which copies
+// EDEngineer's. This package imports no project package, so they are
+// written out here.
+const (
+	synthesisFSD      = "FSD Injection"
+	synthesisGauss    = "Guardian Gauss Cannon Munitions"
+	synthesisVelocity = "High Velocity Munitions"
+	synthesisLife     = "Life Support"
+	synthesisLimpets  = "Limpets"
+	synthesisSRV      = "SRV Repair"
+)
+
+// synthesisGrades are the grades of a synthesis recipe, lowest first, as an
+// answer of synthesis names them.
+var synthesisGrades = []any{"basic", "standard", "premium"}
+
+// synthesisRecipeFields are the fields of a recipe of an answer of synthesis
+// that the checks of SY1 to SY3 assert.
+var synthesisRecipeFields = []string{"kind", "grade", "effect", "times_possible"}
 
 // recorded holds one replay set per scenario that has its own,
 // testdata/<id>/,

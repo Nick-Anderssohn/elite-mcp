@@ -78,7 +78,9 @@ func systemDistanceDef() toolkit.Def {
 
 func addSystemDistance(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, systemDistanceDef(), func(ctx context.Context, in systemDistanceInput) (systemDistanceOutput, error) {
-		fromName, from, err := st.resolve(ctx, in.FromSystem, fromArg)
+		unread := in
+		unread.FromSystem = orStandIn(in.FromSystem)
+		fromName, from, err := checkedStart(ctx, st, distanceQuery(unread), distanceQueryFields, in.FromSystem, fromArg)
 		if err != nil {
 			return systemDistanceOutput{}, err
 		}

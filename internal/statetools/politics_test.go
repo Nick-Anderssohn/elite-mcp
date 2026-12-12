@@ -111,6 +111,22 @@ func TestSystemPoliticsOutput(t *testing.T) {
 		}
 	})
 
+	t.Run("stake_by_its_display_text", func(t *testing.T) {
+		v := politicsView()
+		v.Politics.Conflicts = []commander.Conflict{{
+			WarType: commander.Some("war"), Status: commander.Some("active"),
+			Faction1: commander.ConflictSide{Name: "Made Up Union", Stake: commander.Some("$MADE_UP_Stake;"), StakeText: commander.Some("Made Up Port")},
+			Faction2: commander.ConflictSide{Name: "Made Up League", Stake: commander.Some("Made Up Outpost")},
+		}}
+		_, got := answerTo(t, &fakeTracker{politics: v}, currentSystemPolitics, map[string]any{})
+		c := rowsOf(t, got, "conflicts")[0]
+		one, _ := c["faction_1"].(map[string]any)
+		two, _ := c["faction_2"].(map[string]any)
+		if one["stake"] != "Made Up Port" || two["stake"] != "Made Up Outpost" {
+			t.Errorf("stakes = %v and %v, want the display text of the first and the plain stake of the second", one["stake"], two["stake"])
+		}
+	})
+
 	t.Run("unoccupied", func(t *testing.T) {
 		v := politicsView()
 		v.Politics.Powerplay = commander.SystemPowerplay{
@@ -291,7 +307,8 @@ func TestSystemPoliticsTexts(t *testing.T) {
 			"influence is a fraction of 1", "a number community tools read on a scale from -100 to 100, within which every value seen lies",
 		},
 		"not_shown": {
-			"other systems, the stations' owners, the system's economy and its signals are not shown", "find_systems searches other systems",
+			"other systems, the stations' owners and the system's economy are not shown", "find_systems searches other systems",
+			"current_system_signals lists the signals of this one",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -393,12 +410,15 @@ func onlyListedCurrentSystemPolitics(t *testing.T) {
 	p.Factions = []commander.SystemFaction{f}
 	p.Conflicts = []commander.Conflict{{
 		WarType: commander.Some("M-wartype"), Status: commander.Some("M-status"),
-		Faction1: commander.ConflictSide{Name: "M-side1", Stake: commander.Some("M-stake1"), WonDays: commander.Some(9107)},
-		Faction2: commander.ConflictSide{Name: "M-side2", Stake: commander.Some("M-stake2"), WonDays: commander.Some(9108)},
+		Faction1: commander.ConflictSide{Name: "M-side1", Stake: commander.Some("M-stake1"), StakeText: commander.Some("M-stakedisplay1"), WonDays: commander.Some(9107)},
+		Faction2: commander.ConflictSide{Name: "M-side2", Stake: commander.Some("M-stake2"), StakeText: commander.Some("M-stakedisplay2"), WonDays: commander.Some(9108)},
 	}}
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	requireEveryStringMarked(t, reflect.ValueOf(v), "PoliticsView")
+	// The second side has no display text, so its plain stake is shown; the
+	// first is shown by its display text alone.
+	v.Politics.Conflicts[0].Faction2.StakeText = commander.Opt[string]{}
 
 	text, got := answerTo(t, &fakeTracker{politics: v}, currentSystemPolitics, map[string]any{})
 	onlyListed(t, text, got, currentSystemPoliticsFields, map[string]string{
@@ -410,9 +430,14 @@ func onlyListedCurrentSystemPolitics(t *testing.T) {
 		"M-factionallegiance": "factions[].allegiance", "M-happiness": "factions[].happiness",
 		"M-active": "factions[].active_states[]", "M-pending": "factions[].pending_states[]", "M-recovering": "factions[].recovering_states[]",
 		"M-wartype": "conflicts[].type", "M-status": "conflicts[].status",
-		"M-side1": "conflicts[].faction_1.name", "M-stake1": "conflicts[].faction_1.stake",
+		"M-side1": "conflicts[].faction_1.name", "M-stakedisplay1": "conflicts[].faction_1.stake",
 		"M-side2": "conflicts[].faction_2.name", "M-stake2": "conflicts[].faction_2.stake",
 	})
+	for _, hidden := range []string{"M-stake1", "M-stakedisplay2"} {
+		if strings.Contains(text, hidden) {
+			t.Errorf("the answer holds %s, which no field shows", hidden)
+		}
+	}
 	for _, figure := range []string{"9101.5", "9102", "9103", "9104.5", "0.9105", "91.06", "9107", "9108"} {
 		if !strings.Contains(text, figure) {
 			t.Errorf("the answer does not hold %s: the test no longer reaches every figure", figure)

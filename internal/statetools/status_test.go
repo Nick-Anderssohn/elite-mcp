@@ -281,13 +281,16 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("engineers", onlyListedEngineers)
 	t.Run("engineering_plan", onlyListedEngineeringPlan)
 	t.Run("material_trade", onlyListedMaterialTrade)
+	t.Run("synthesis", onlyListedSynthesis)
 	t.Run("commander_ranks", onlyListedCommanderRanks)
 	t.Run("missions", onlyListedMissions)
 	t.Run("unclaimed_vouchers", onlyListedUnclaimedVouchers)
+	t.Run("fines_and_bounties", onlyListedFinesAndBounties)
 	t.Run("stored_ships", onlyListedStoredShips)
 	t.Run("stored_modules", onlyListedStoredModules)
 	t.Run("powerplay_status", onlyListedPowerplayStatus)
 	t.Run("current_system_politics", onlyListedCurrentSystemPolitics)
+	t.Run("current_system_signals", onlyListedCurrentSystemSignals)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -418,6 +421,7 @@ func TestDescriptionRules(t *testing.T) {
 			"journal files on this pc", "changes nothing", "calls no outside service",
 			"the server keeps the loadout itself", "listed in not_known, never guessed", // the loadout held
 			"modules_changed_at", "cosmetic slots are not listed",
+			"or to the stored ship of ship_id", "a stored ship gets no draw", // a ship named by its id
 			fmt.Sprintf("name up to %d modules", commander.MaxDetailedModules), // the limit, from commander
 			"as_of is the time of the newest journal line",
 		)
@@ -478,6 +482,7 @@ func TestDescriptionRules(t *testing.T) {
 			fmt.Sprintf("up to %d entries", engineering.MaxPlanEntries), "nothing is stored", // the limit, from engineering
 			"journal files on this pc", "a table bundled with the server", "changes nothing", "calls no outside service", // where each part comes from
 			"5 - rank + grade", "full path", "is assumed", "lowest rank that allows it", "merc coin", "ship modules only",
+			"with ship_id it plans for that ship", // a ship named by its id
 			"as_of is the time of the newest journal line",
 		)
 	})
@@ -489,16 +494,20 @@ func TestDescriptionRules(t *testing.T) {
 			"6 for 1 a grade up", "one kind of material only", "pays with one material alone", // the rates and the trader
 			fmt.Sprintf("at most %d options", engineering.MaxTradeOptions), // the limit, from engineering
 			"in the form engineering_plan takes", "no_trade_reason",
+			"this tool takes no ship_id", // whose ship the plan is for
 			"as_of is the time of the newest journal line",
 		)
 	})
+	t.Run("synthesis", synthesisDescriptionRules)
 	t.Run("commander_ranks", commanderRanksDescriptionRules)
 	t.Run("missions", missionsDescriptionRules)
 	t.Run("unclaimed_vouchers", unclaimedVouchersDescriptionRules)
+	t.Run("fines_and_bounties", finesAndBountiesDescriptionRules)
 	t.Run("stored_ships", storedShipsDescriptionRules)
 	t.Run("stored_modules", storedModulesDescriptionRules)
 	t.Run("powerplay_status", powerplayStatusDescriptionRules)
 	t.Run("current_system_politics", currentSystemPoliticsDescriptionRules)
+	t.Run("current_system_signals", currentSystemSignalsDescriptionRules)
 }
 
 // noLegalStateExample checks that neither the description nor the output
@@ -584,6 +593,15 @@ func TestDescriptionNamesWhatLeavesThePC(t *testing.T) {
 			}
 		}
 	})
+	t.Run("engineering_plan", func(t *testing.T) {
+		cs, _ := connect(t, &fakeTracker{inputs: planInputsView()})
+		d := strings.ToLower(listedTool(t, cs, engineeringPlan).Description)
+		for _, want := range []string{"with ship_id it plans for that ship", "the ship's name and ident then leave the pc"} {
+			if !strings.Contains(d, want) {
+				t.Errorf("description does not say %q", want)
+			}
+		}
+	})
 	t.Run("stored_ships", storedShipsNamesWhatLeavesThePC)
 }
 
@@ -628,13 +646,16 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("engineers_named", largestEngineersNamed)
 	t.Run("engineering_plan", largestEngineeringPlan)
 	t.Run("material_trade", largestMaterialTrade)
+	t.Run("synthesis", largestSynthesis)
 	t.Run("commander_ranks", largestCommanderRanks)
 	t.Run("missions", largestMissions)
 	t.Run("unclaimed_vouchers", largestUnclaimedVouchers)
+	t.Run("fines_and_bounties", largestFinesAndBounties)
 	t.Run("stored_ships", largestStoredShips)
 	t.Run("stored_modules", largestStoredModules)
 	t.Run("powerplay_status", largestPowerplayStatus)
 	t.Run("current_system_politics", largestCurrentSystemPolitics)
+	t.Run("current_system_signals", largestCurrentSystemSignals)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

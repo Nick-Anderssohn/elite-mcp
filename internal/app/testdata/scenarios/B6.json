@@ -1,0 +1,276 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 4709,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 1.11,
+      "landable": false,
+      "name": "Saturn",
+      "rings": [
+        {
+          "name": "D Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Sol",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 9144,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0.9,
+      "landable": false,
+      "name": "Uranus",
+      "rings": [
+        {
+          "name": "ZetaCC Ring",
+          "type": "icy"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Sol",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 14921,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 1.14,
+      "landable": false,
+      "name": "Neptune",
+      "rings": [
+        {
+          "name": "Galle Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Sol",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-12T03:57:31Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 3272,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 5.95,
+      "gravity_g": 3.73,
+      "landable": false,
+      "name": "Barnard's Star 5",
+      "rings": [
+        {
+          "name": "Barnard's Star 5 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 6,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Barnard's Star",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-12T11:24:44Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4913,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 5.95,
+      "gravity_g": 3.46,
+      "landable": false,
+      "name": "Barnard's Star 6",
+      "rings": [
+        {
+          "name": "Barnard's Star 6 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 5,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "Barnard's Star",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-12T11:24:44Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 3255,
+      "atmosphere": "Hot thick Methane-rich",
+      "distance_ly": 9.88,
+      "gravity_g": 0.82,
+      "landable": false,
+      "name": "Duamta 7",
+      "rings": [
+        {
+          "name": "Duamta 7 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 4,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Duamta",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "fortified",
+      "type": "Planet",
+      "updated_at": "2026-12-12T08:52:46Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 4562,
+      "atmosphere": "Thick Methane-rich",
+      "distance_ly": 9.88,
+      "gravity_g": 1.25,
+      "landable": false,
+      "name": "Duamta 8",
+      "rings": [
+        {
+          "name": "Duamta 8 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 1,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Duamta",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "fortified",
+      "type": "Planet",
+      "updated_at": "2026-12-12T08:52:46Z",
+      "volcanism": "Major Water Geysers"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 241,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 10.52,
+      "gravity_g": 2.05,
+      "landable": false,
+      "name": "WISE 1506+7027 1",
+      "rings": [
+        {
+          "name": "WISE 1506+7027 1 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 3,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "WISE 1506+7027",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "fortified",
+      "type": "Planet",
+      "updated_at": "2026-12-11T12:55:15Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 680,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 10.52,
+      "gravity_g": 0.45,
+      "landable": false,
+      "name": "WISE 1506+7027 2",
+      "rings": [
+        {
+          "name": "WISE 1506+7027 2 A Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 3,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "WISE 1506+7027",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "fortified",
+      "type": "Planet",
+      "updated_at": "2026-12-11T12:55:15Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 884,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 10.52,
+      "gravity_g": 0.69,
+      "landable": false,
+      "name": "WISE 1506+7027 3",
+      "rings": [
+        {
+          "name": "WISE 1506+7027 3 B Ring",
+          "type": "icy"
+        }
+      ],
+      "signals": [
+        {
+          "count": 2,
+          "kind": "human"
+        }
+      ],
+      "subtype": "Class I gas giant",
+      "system": "WISE 1506+7027",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "fortified",
+      "type": "Planet",
+      "updated_at": "2026-12-11T15:09:51Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 61,
+  "total_is_capped": false
+}

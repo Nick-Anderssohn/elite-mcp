@@ -26,9 +26,9 @@ const (
 // searchTools are the six tools that search from a reference system.
 var searchTools = []string{findStations, findCommodityMarkets, findShipsAndModules, findBodies, findSystems, findStars}
 
-// allTools are the seven tools that start from a system: the six searches
-// and system_distance.
-var allTools = append(append([]string{}, searchTools...), systemDistance)
+// allTools are the eight tools that start from a system: the six searches,
+// system_distance and system_factions.
+var allTools = append(append([]string{}, searchTools...), systemDistance, systemFactions)
 
 // TestReferenceSystemSentenceIsShared checks that each of the six search
 // descriptions holds the one sentence about the reference system, once, and
@@ -55,10 +55,20 @@ func TestReferenceSystemSentenceIsShared(t *testing.T) {
 			t.Errorf("system_distance's description holds the searches' sentence: %q", d)
 		}
 	})
+	t.Run(systemFactions, func(t *testing.T) {
+		// It starts from system, and says so in a sentence of its own.
+		d := listedToolNamed(t, cs, systemFactions).Description
+		if strings.Contains(d, referenceSystemSentence) || strings.Contains(d, fromSystemSentence) {
+			t.Errorf("system_factions' description holds the sentence of another tool: %q", d)
+		}
+		if !strings.Contains(d, "system may be left out") {
+			t.Errorf("system_factions' description does not say that system may be left out: %q", d)
+		}
+	})
 }
 
 // TestDescriptionsSayThePlayersSystemGoesToSpansh checks that each of the
-// seven descriptions says, once, that the name of the player's current
+// eight descriptions says, once, that the name of the player's current
 // system is sent to Spansh when the starting system is left out, and that
 // the starting property's own description says what leaving it out does.
 func TestDescriptionsSayThePlayersSystemGoesToSpansh(t *testing.T) {
@@ -92,7 +102,7 @@ func TestNoDescriptionAsksForASystemToBeNamed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tool := listedToolNamed(t, cs, name)
 			texts := []string{tool.Description}
-			for _, prop := range []string{"reference_system", "from_system", "to_system"} {
+			for _, prop := range []string{"reference_system", "from_system", "to_system", "system"} {
 				if d, ok := propertyDescription(t, tool, prop); ok {
 					texts = append(texts, d)
 				}
@@ -121,10 +131,25 @@ func TestNoDescriptionAsksForASystemToBeNamed(t *testing.T) {
 
 // startProp is the property the named tool starts from.
 func startProp(tool string) string {
-	if tool == systemDistance {
+	switch tool {
+	case systemDistance:
 		return "from_system"
+	case systemFactions:
+		return "system"
 	}
 	return "reference_system"
+}
+
+// startField is the query field, by its Go name, that a domain error names
+// the named tool's starting system by.
+func startField(tool string) string {
+	switch tool {
+	case systemDistance:
+		return "From"
+	case systemFactions:
+		return "System"
+	}
+	return "ReferenceSystem"
 }
 
 // propertyDescription returns the description of tool's input property

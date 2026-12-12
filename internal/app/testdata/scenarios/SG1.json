@@ -1,0 +1,110 @@
+{
+  "age_seconds": 1800,
+  "as_of": "2026-12-08T20:00:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "listed_since": "2026-12-08T19:30:00Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "page": 0,
+  "signals": [
+    {
+      "count": 1,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Lave Station",
+      "type": "StationCoriolis"
+    },
+    {
+      "count": 1,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Made Up Installation",
+      "type": "Installation"
+    },
+    {
+      "count": 1,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Nav Beacon",
+      "type": "NavBeacon"
+    },
+    {
+      "count": 2,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Resource Extraction Site [Low]",
+      "type": "ResourceExtraction"
+    },
+    {
+      "count": 3,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Conflict Zone [Low Intensity]",
+      "type": "Combat"
+    },
+    {
+      "count": 1,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "name": "Power Conflict Zone [Medium Intensity]",
+      "type": "Combat"
+    },
+    {
+      "count": 3,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T20:00:00Z",
+      "type": "FleetCarrier"
+    },
+    {
+      "count": 1,
+      "first_listed": "2026-12-08T19:30:00Z",
+      "last_listed": "2026-12-08T19:50:00Z",
+      "type": "SquadronCarrier"
+    },
+    {
+      "count": 1,
+      "expired": false,
+      "expires_at": "2026-12-08T20:55:00Z",
+      "first_listed": "2026-12-08T19:45:00Z",
+      "last_listed": "2026-12-08T19:45:00Z",
+      "name": "Unidentified signal source",
+      "opposing_power": "Another Made Up Power",
+      "spawning_power": "Made Up Power",
+      "threat_level": 3,
+      "type": "USS",
+      "uss_type": "Degraded emissions"
+    },
+    {
+      "count": 1,
+      "expired": false,
+      "expires_at": "2026-12-08T21:00:00Z",
+      "first_listed": "2026-12-08T19:40:00Z",
+      "last_listed": "2026-12-08T19:40:00Z",
+      "name": "Unidentified signal source",
+      "spawning_faction": "Made Up Signal Faction",
+      "spawning_state": "This made up faction is in a made up boom.",
+      "threat_level": 2,
+      "type": "USS",
+      "uss_type": "High grade emissions"
+    },
+    {
+      "count": 1,
+      "expired": true,
+      "expires_at": "2026-12-08T19:50:00Z",
+      "first_listed": "2026-12-08T19:35:00Z",
+      "last_listed": "2026-12-08T19:35:00Z",
+      "name": "Unidentified signal source",
+      "spawning_faction": "Made Up Signal Faction",
+      "spawning_state": "None",
+      "threat_level": 0,
+      "type": "USS",
+      "uss_type": "Degraded emissions"
+    }
+  ],
+  "signals_as_of": "2026-12-08T20:00:00Z",
+  "signals_total": 11,
+  "system": "Lave",
+  "total": 11,
+  "warnings": []
+}

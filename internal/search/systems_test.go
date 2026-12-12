@@ -737,8 +737,9 @@ func TestServiceSystemsReturnsNothingOnContractError(t *testing.T) {
 }
 
 // TestServiceTrimsSystems checks that after verification each row keeps only
-// the factions in an asked state and at most MaxPowers Powers, within the
-// bounds that keep a full page small.
+// the factions in an asked state, within the bounds that keep a full page
+// small. TestServiceTrimsSystemPowerplay checks the trims of its Powers and
+// its conflict progress.
 func TestServiceTrimsSystems(t *testing.T) {
 	trimmed := func(t *testing.T, q search.SystemQuery, s search.SystemInfo) search.SystemInfo {
 		t.Helper()
@@ -810,41 +811,6 @@ func TestServiceTrimsSystems(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got.Factions, want) {
 			t.Errorf("Factions = %+v, want %+v", got.Factions, want)
-		}
-	})
-	t.Run("Powers beyond the most keep the controlling Power, in the source's order", func(t *testing.T) {
-		s := strictSystem(1, 4.5)
-		s.Powers = []string{"Aisling Duval", "Archon Delaine", "Denton Patreus", "Edmund Mahon", "Jerome Archer"}
-		got := trimmed(t, search.SystemQuery{}, s)
-		want := []string{"Aisling Duval", "Jerome Archer"}
-		if !slices.Equal(got.Powers, want) || got.PowersOmitted != 3 {
-			t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 3", got.Powers, got.PowersOmitted, want)
-		}
-	})
-	t.Run("Powers beyond the most without a listed controlling Power keep the first, in the source's order", func(t *testing.T) {
-		for _, tc := range []struct {
-			name, controlling string
-			state             search.PowerState
-		}{
-			{"no controlling Power", "", search.PowerStateUnoccupied},
-			{"controlling Power not listed", "Li Yong-Rui", search.PowerStateFortified},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				s := strictSystem(1, 4.5)
-				s.ControllingPower, s.PowerState = tc.controlling, tc.state
-				s.Powers = []string{"Aisling Duval", "Archon Delaine", "Denton Patreus", "Edmund Mahon", "Jerome Archer"}
-				got := trimmed(t, search.SystemQuery{}, s)
-				want := []string{"Aisling Duval", "Archon Delaine"}
-				if !slices.Equal(got.Powers, want) || got.PowersOmitted != 3 {
-					t.Errorf("Powers, PowersOmitted = %q, %d, want %q, 3", got.Powers, got.PowersOmitted, want)
-				}
-			})
-		}
-	})
-	t.Run("Powers within the most are kept whole", func(t *testing.T) {
-		got := trimmed(t, search.SystemQuery{}, strictSystem(1, 4.5))
-		if !slices.Equal(got.Powers, strictSystem(1, 4.5).Powers) || got.PowersOmitted != 0 {
-			t.Errorf("Powers, PowersOmitted = %q, %d, want the source's, 0", got.Powers, got.PowersOmitted)
 		}
 	})
 	t.Run("a system without Powerplay keeps no Powers", func(t *testing.T) {

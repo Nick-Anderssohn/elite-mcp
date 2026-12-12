@@ -299,6 +299,26 @@ func AllPowerStates() []PowerState {
 	return []PowerState{PowerStateExploited, PowerStateFortified, PowerStateStronghold, PowerStateUnoccupied}
 }
 
+// PledgeRole is what a star system is to a pilot pledged to a Power:
+// a system the Power controls, one another Power controls, or an unoccupied
+// one the Power may take. The server works it out from a system's row by one
+// rule, SystemInfo.RoleFor; no source gives it, and it says nothing of what a
+// pilot can do in the system.
+type PledgeRole string
+
+// The roles, in the order AllPledgeRoles returns them.
+const (
+	RoleReinforcement PledgeRole = "reinforcement"
+	RoleUndermining   PledgeRole = "undermining"
+	RoleAcquisition   PledgeRole = "acquisition"
+)
+
+// AllPledgeRoles returns every PledgeRole in a fixed order. Each call returns
+// a new slice.
+func AllPledgeRoles() []PledgeRole {
+	return []PledgeRole{RoleReinforcement, RoleUndermining, RoleAcquisition}
+}
+
 // StarKind is a family of stars: a spectral class with its giants and
 // supergiants, or a kind of star that has no spectral class of its own. A
 // source maps each of its subtypes to one kind.
@@ -364,7 +384,8 @@ func ScoopableStarKinds() []StarKind {
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
 // it, so a search never runs with a name the source does not list. Station
-// names are the one exception: see VocabStation.
+// and minor faction names are the two exceptions: see VocabStation and
+// VocabFaction.
 type OpenVocabulary string
 
 // The open vocabularies. Each value says what kind of name the list holds,
@@ -395,4 +416,10 @@ const (
 	// a station name carries it so that the error can say what kind of name
 	// was not found.
 	VocabStation OpenVocabulary = "station"
+	// VocabFaction is a minor faction's name, such as Mother Gaia. Like a
+	// station's name it has no whole list behind it, and Source.Names does
+	// not answer for it: Service resolves a faction's name through
+	// Source.FindFactionNames (see Service.resolveFactionName), and an
+	// *UnknownNameError for one carries it.
+	VocabFaction OpenVocabulary = "minor faction"
 )

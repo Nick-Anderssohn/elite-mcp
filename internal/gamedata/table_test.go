@@ -25,6 +25,8 @@ func TestMain(m *testing.M) {
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
 		"ranks":                ranks.builds,
+		"powerplay_goods":      powerplayGoods.builds,
+		"synthesis":            synthesis.builds,
 		"manifest":             theManifest.builds,
 	}
 	os.Exit(m.Run())
@@ -80,6 +82,9 @@ func TestTablesLoadOnce(t *testing.T) {
 		AllEffects()
 		RankName("combat", 3)
 		TopRank("empire")
+		IsPowerplayGood("restrictedpackage")
+		AllSynthesisRecipes()
+		FindSynthesisKinds("FSD Injection")
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
@@ -92,6 +97,8 @@ func TestTablesLoadOnce(t *testing.T) {
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
 		"ranks":                ranks.builds,
+		"powerplay_goods":      powerplayGoods.builds,
+		"synthesis":            synthesis.builds,
 		"manifest":             theManifest.builds,
 	} {
 		if builds != 1 {
@@ -145,6 +152,8 @@ func TestTableIntegrity(t *testing.T) {
 		"blueprints":           checkBlueprintRows,
 		"experimental_effects": checkEffectRows,
 		"ranks":                checkRankRows,
+		"powerplay_goods":      checkPowerplayGoodRows,
+		"synthesis":            checkSynthesisRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -394,6 +403,8 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	}
 	fxHead := "symbol\tname\tmodule_groups\tingredients\tunsure\n"
 	rankHead := "ladder\tnumber\tname\n"
+	goodHead := "code\n"
+	synHead := "kind\tgrade\tname\teffect\tingredients\tunsure\n"
 	load := map[string]func(fstest.MapFS) error{
 		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
 		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
@@ -404,6 +415,8 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		"blueprints":           func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
 		"experimental_effects": func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
 		"ranks":                func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
+		"powerplay_goods":      func(f fstest.MapFS) error { _, err := loadPowerplayGoods(f); return err },
+		"synthesis":            func(f fstest.MapFS) error { _, err := loadSynthesis(f); return err },
 		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
@@ -481,6 +494,18 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"rank_not_from_zero", "ranks", file("ranks.tsv", rankHead+"combat\t1\tMostly Harmless\n"), "gap"},
 		{"rank_without_a_name", "ranks", file("ranks.tsv", rankHead+"combat\t0\t\n"), "empty"},
 		{"missing_rank_file", "ranks", fstest.MapFS{}, "ranks"},
+		{"powerplay_good_not_normal", "powerplay_goods", file("powerplay_goods.tsv", goodHead+"RestrictedPackage\n"), "normal form"},
+		{"powerplay_good_twice", "powerplay_goods", file("powerplay_goods.tsv", goodHead+"restrictedpackage\nrestrictedpackage\n"), "twice"},
+		{"missing_powerplay_goods_file", "powerplay_goods", fstest.MapFS{}, "powerplay_goods"},
+		{"synthesis_grade_not_a_word_of_three", "synthesis", file("synthesis.tsv", synHead+"x\tgood\tX\t\tiron:1\t\n"), "grade"},
+		{"synthesis_grade_as_a_number", "synthesis", file("synthesis.tsv", synHead+"x\t1\tX\t\tiron:1\t\n"), "grade"},
+		{"synthesis_no_ingredient", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\t\t\n"), "ingredients is empty"},
+		{"synthesis_ingredient_twice", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\tiron:1 iron:2\t\n"), "iron is given twice"},
+		{"synthesis_bad_recipe", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\tiron:0\t\n"), "recipe"},
+		{"synthesis_kind_with_two_names", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\tiron:1\t\nx\tstandard\tx\t\tiron:1\t\n"), "two names"},
+		{"synthesis_kind_not_the_key_of_its_name", "synthesis", file("synthesis.tsv", synHead+"y\tbasic\tX\t\tiron:1\t\n"), "not the key of its name"},
+		{"synthesis_recipe_twice", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\tiron:1\t\nx\tbasic\tX\t\tnickel:1\t\n"), "x/basic is given twice"},
+		{"missing_synthesis_file", "synthesis", fstest.MapFS{}, "synthesis"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {
@@ -507,7 +532,7 @@ func TestFindLoose(t *testing.T) {
 	}
 }
 
-// TestFindDroppingS checks the second step of the three lookups that may
+// TestFindDroppingS checks the second step of the four lookups that may
 // drop a final "s": one name that fits is found, two that fit are both
 // suggested, and with none the first step's suggestions are kept.
 func TestFindDroppingS(t *testing.T) {
@@ -526,11 +551,11 @@ func TestFindDroppingS(t *testing.T) {
 	}
 }
 
-// TestOnlyThreeLookupsDropAnS checks that the lookups of an engineer, a
+// TestOtherLookupsDropNoS checks that the lookups of an engineer, a
 // blueprint and an experimental effect do not find a name with an "s" too
 // many, though each finds the name itself: only the names of materials,
-// modules and kinds of module may differ by a final "s".
-func TestOnlyThreeLookupsDropAnS(t *testing.T) {
+// modules, kinds of module and kinds of synthesis may differ by a final "s".
+func TestOtherLookupsDropNoS(t *testing.T) {
 	t.Run("engineer", func(t *testing.T) {
 		if _, ok, _ := FindEngineer("Felicity Farseer"); !ok {
 			t.Fatal("Felicity Farseer is not found")
@@ -567,8 +592,8 @@ func TestOnlyThreeLookupsDropAnS(t *testing.T) {
 	})
 }
 
-// TestDroppingAnSKeepsNamesApart checks that no two names of the three
-// tables whose lookups may drop a final "s" are equal once it is dropped,
+// TestDroppingAnSKeepsNamesApart checks that no two names of the four
+// lists whose lookups may drop a final "s" are equal once it is dropped,
 // so the step can never pick between two real names: each name, typed as
 // it is, finds itself alone by that step.
 func TestDroppingAnSKeepsNamesApart(t *testing.T) {
@@ -580,6 +605,7 @@ func TestDroppingAnSKeepsNamesApart(t *testing.T) {
 	for _, g := range ModuleGroups() {
 		groupNames = append(groupNames, g.Name())
 	}
+	_, synthesisKindNames := FindSynthesisKinds("")
 	for _, tc := range []struct {
 		name  string
 		names []string
@@ -587,6 +613,7 @@ func TestDroppingAnSKeepsNamesApart(t *testing.T) {
 		{"materials", materialNames},
 		{"modules", modules.get().names},
 		{"module_groups", groupNames},
+		{"synthesis_kinds", synthesisKindNames},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if len(tc.names) == 0 {

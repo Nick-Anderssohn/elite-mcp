@@ -41,8 +41,13 @@ type stationRow struct {
 	Services          []serviceRef `json:"services"`
 	MaterialTrader    string       `json:"material_trader"`   // missing when the station has none
 	TechnologyBroker  string       `json:"technology_broker"` // missing when the station has none
-	UpdatedAt         time.Time    `json:"updated_at"`
-	MarketUpdatedAt   time.Time    `json:"market_updated_at"` // missing when the station has no market data
+	// ControllingMinorFaction is what Spansh names as controlling the
+	// station: most often a minor faction, which need not be one of the
+	// system's, and the word FleetCarrier on a fleet carrier. Missing when
+	// it names none.
+	ControllingMinorFaction string    `json:"controlling_minor_faction"`
+	UpdatedAt               time.Time `json:"updated_at"`
+	MarketUpdatedAt         time.Time `json:"market_updated_at"` // missing when the station has no market data
 	// Missing when the station has no shipyard or no outfitting data.
 	ShipyardUpdatedAt   time.Time `json:"shipyard_updated_at"`
 	OutfittingUpdatedAt time.Time `json:"outfitting_updated_at"`
@@ -64,13 +69,31 @@ type serviceRef struct {
 // under "commodity", although the market filter calls it "name". A station
 // that does not sell the commodity lists it with a supply of 0 and a buy
 // price of 0. One that does not buy it lists a demand of 1, not 0, and can
-// still give a sell price.
+// still give a sell price. A rare good's entry has "is_rare": true, and the
+// entry of the station the good comes from also "is_home_station": true;
+// each key is left out of every other entry, never false, so an absent key
+// reads as false.
 type marketRow struct {
-	Commodity string `json:"commodity"`
-	BuyPrice  int    `json:"buy_price"`
-	SellPrice int    `json:"sell_price"`
-	Supply    int    `json:"supply"`
-	Demand    int    `json:"demand"`
+	Commodity     string `json:"commodity"`
+	BuyPrice      int    `json:"buy_price"`
+	SellPrice     int    `json:"sell_price"`
+	Supply        int    `json:"supply"`
+	Demand        int    `json:"demand"`
+	IsRare        bool   `json:"is_rare"`
+	IsHomeStation bool   `json:"is_home_station"`
+}
+
+// offer returns the entry as the domain's MarketOffer, with its two marks.
+func (e marketRow) offer() search.MarketOffer {
+	return search.MarketOffer{
+		Commodity:   e.Commodity,
+		BuyPrice:    e.BuyPrice,
+		SellPrice:   e.SellPrice,
+		Supply:      e.Supply,
+		Demand:      e.Demand,
+		Rare:        e.IsRare,
+		HomeStation: e.IsHomeStation,
+	}
 }
 
 // shipRow is one entry of a station's shipyard.
@@ -93,18 +116,20 @@ type moduleRow struct {
 }
 
 // selection is what a search asked for that decides which of a row's offers
-// are kept: the market offer for commodity, the shipyard's offers for ships,
-// and the outfitting's offers that answer one of modules. The names are
-// Spansh's own spellings. The zero value keeps no offer.
+// are kept: the market offer for commodity, the market's home rare goods when
+// homeRareGoods is set, the shipyard's offers for ships, and the
+// outfitting's offers that answer one of modules. The names are Spansh's own
+// spellings. The zero value keeps no offer.
 type selection struct {
-	commodity string
-	ships     []string
-	modules   []search.ModuleFilter
+	commodity     string
+	homeRareGoods bool
+	ships         []string
+	modules       []search.ModuleFilter
 }
 
 // selectionOf returns the selection of q.
 func selectionOf(q search.StationQuery) selection {
-	s := selection{ships: q.Ships, modules: q.Modules}
+	s := selection{homeRareGoods: q.HomeRareGoods, ships: q.Ships, modules: q.Modules}
 	if q.Market != nil {
 		s.commodity = q.Market.Commodity
 	}
@@ -113,9 +138,10 @@ func selectionOf(q search.StationQuery) selection {
 
 // decodeStations decodes a station search's answer into a page holding the
 // rows, Total and TotalIsCapped. sel says which offers each row keeps: its
-// Market is its offer for sel's commodity alone, its Ships its offers for
-// sel's ships, and its Modules its offers that answer one of sel's module
-// filters. An answer that does not decode is a *search.SourceContractError.
+// Market is its offer for sel's commodity alone, its RareGoods, when sel asks
+// for them, its home rare goods, its Ships its offers for sel's ships, and
+// its Modules its offers that answer one of sel's module filters. An answer
+// that does not decode is a *search.SourceContractError.
 func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 	var resp stationsResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
@@ -140,7 +166,7 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 // keeps. A service, trader or broker the domain does not know is dropped.
 // When a part of the row does not decode, part names it.
 func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
-	offer, err := r.offer(sel.commodity)
+	offer, rare, err := r.marketOffers(sel.commodity, sel.homeRareGoods)
 	if err != nil {
 		return search.Station{}, "market", err
 	}
@@ -159,21 +185,24 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		}
 	}
 	return search.Station{
-		MarketID:        r.MarketID,
-		Name:            r.Name,
-		Type:            r.Type,
-		Class:           classOf(r.Type),
-		SystemName:      r.SystemName,
-		DistanceLY:      r.Distance,
-		ArrivalLS:       r.DistanceToArrival,
-		Planetary:       r.IsPlanetary,
-		LargestPad:      largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
-		Services:        services,
-		MaterialTrader:  tradersByName[r.MaterialTrader],
-		TechBroker:      brokersByName[r.TechnologyBroker],
-		UpdatedAt:       r.UpdatedAt,
-		Market:          offer,
-		MarketUpdatedAt: r.MarketUpdatedAt,
+		MarketID:       r.MarketID,
+		Name:           r.Name,
+		Type:           r.Type,
+		Class:          classOf(r.Type),
+		SystemName:     r.SystemName,
+		DistanceLY:     r.Distance,
+		ArrivalLS:      r.DistanceToArrival,
+		Planetary:      r.IsPlanetary,
+		LargestPad:     largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:       services,
+		MaterialTrader: tradersByName[r.MaterialTrader],
+		TechBroker:     brokersByName[r.TechnologyBroker],
+		UpdatedAt:      r.UpdatedAt,
+
+		ControllingFaction: r.ControllingMinorFaction,
+		Market:             offer,
+		RareGoods:          rare,
+		MarketUpdatedAt:    r.MarketUpdatedAt,
 
 		Ships:               ships,
 		ShipyardUpdatedAt:   r.ShipyardUpdatedAt,
@@ -182,29 +211,33 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 	}, "", nil
 }
 
-// offer returns the row's market entry for commodity, or nil when commodity
-// is "" or the market does not list it. When the market lists it twice, the
-// first entry is taken.
-func (r stationRow) offer(commodity string) (*search.MarketOffer, error) {
-	if commodity == "" || len(r.Market) == 0 {
-		return nil, nil
+// marketOffers returns the row's market entry for commodity, with its two
+// marks, or nil when commodity is "" or the market does not list it; and,
+// when homeRareGoods is set, every entry the market marks both as a rare
+// good and as coming from this station (search.MarketOffer.IsHomeRareGood),
+// in the market's order, or nil when it lists none. When the market lists
+// commodity twice, the first entry is taken. The market is read only when
+// one of the two is asked for.
+func (r stationRow) marketOffers(commodity string, homeRareGoods bool) (*search.MarketOffer, []search.MarketOffer, error) {
+	if (commodity == "" && !homeRareGoods) || len(r.Market) == 0 {
+		return nil, nil, nil
 	}
 	var entries []marketRow
 	if err := json.Unmarshal(r.Market, &entries); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var offer *search.MarketOffer
+	var rare []search.MarketOffer
 	for _, e := range entries {
-		if e.Commodity == commodity {
-			return &search.MarketOffer{
-				Commodity: e.Commodity,
-				BuyPrice:  e.BuyPrice,
-				SellPrice: e.SellPrice,
-				Supply:    e.Supply,
-				Demand:    e.Demand,
-			}, nil
+		o := e.offer()
+		if offer == nil && commodity != "" && e.Commodity == commodity {
+			offer = &o
+		}
+		if homeRareGoods && o.IsHomeRareGood() {
+			rare = append(rare, o)
 		}
 	}
-	return nil, nil
+	return offer, rare, nil
 }
 
 // shipOffers returns the row's shipyard entries for the ships asked for, in
@@ -284,6 +317,11 @@ type bodyRow struct {
 	Signals           []signalRow `json:"signals"`        // surface signals
 	Rings             []ringRow   `json:"rings"`
 	UpdatedAt         time.Time   `json:"updated_at"`
+
+	// The Powerplay of the body's system, as the systems search writes it:
+	// its state, and the Power that controls it.
+	SystemPowerState       string `json:"system_power_state"`
+	SystemControllingPower string `json:"system_controlling_power"`
 }
 
 // shareRow is one material of a body's surface, its share in percent.
@@ -329,7 +367,8 @@ func decodeBodies(data []byte) (search.BodyPage, error) {
 
 // body converts a row into the domain's Body. A signal of a kind the domain
 // does not know is dropped; a ring of a type it does not know keeps its
-// hotspots and has no type.
+// hotspots and has no type; a system Power state it does not know decodes
+// as empty.
 func (r bodyRow) body() search.Body {
 	b := search.Body{
 		ID:         r.ID64,
@@ -344,6 +383,9 @@ func (r bodyRow) body() search.Body {
 		Volcanism:  r.VolcanismType,
 		Atmosphere: r.Atmosphere,
 		UpdatedAt:  r.UpdatedAt,
+
+		SystemPowerState:       powerStatesByName[r.SystemPowerState],
+		SystemControllingPower: r.SystemControllingPower,
 	}
 	for _, m := range r.Materials {
 		b.Materials = append(b.Materials, search.MaterialShare{Name: m.Name, Percent: m.Share})
@@ -444,10 +486,15 @@ type systemSearchResponse struct {
 // systemRow is one system in a system search's answer. A field Spansh has no
 // value for is a missing key, never null, and decodes as a zero value: an
 // empty system has no allegiance, government, security, economy or factions,
-// and a system without Powerplay has none of the six Powerplay keys.
+// and a system without Powerplay has none of the six Powerplay keys. A system
+// in the Unoccupied state has power_conflict_progress, and some such rows also
+// name a controlling Power and give its three figures.
 //
 // Each record also embeds the system's bodies and stations, tens of
-// kilobytes of it. They are not declared here, so they are never decoded.
+// kilobytes of it, and up to hundreds of stations. The bodies are not
+// declared here, so they are never decoded; the stations are held raw and
+// read only for a search that asks about them (see decodeSystems), so no
+// other search fails on them.
 type systemRow struct {
 	ID64                      uint64       `json:"id64"`
 	Name                      string       `json:"name"`
@@ -465,24 +512,86 @@ type systemRow struct {
 	PowerStateControlProgress float64      `json:"power_state_control_progress"` // a fraction of 1
 	PowerStateReinforcement   int64        `json:"power_state_reinforcement"`
 	PowerStateUndermining     int64        `json:"power_state_undermining"`
-	UpdatedAt                 time.Time    `json:"updated_at"`
+	// PowerConflictProgress has been seen on every row in the Unoccupied
+	// state, one entry for each Power of its list, and on no row in another
+	// state.
+	PowerConflictProgress []conflictProgressRow `json:"power_conflict_progress"`
+	UpdatedAt             time.Time             `json:"updated_at"`
+	// Stations are the stations the record embeds, read only for a search
+	// with a station service.
+	Stations json.RawMessage `json:"stations"`
 }
 
-// factionRow is one minor faction of a system. Its active states are
-// missing when it has none. Its pending and recovering states are not read.
+// embeddedStationRow is one station a system record embeds. It holds fewer
+// keys than a station search's row: its name, market_id,
+// distance_to_arrival and has_large_pad have been seen on every one, its
+// type, services and pad counts on most, a missing key decoding as a zero
+// value. Its services are a list of plain names, where a station search's
+// row holds objects.
+type embeddedStationRow struct {
+	MarketID          uint64   `json:"market_id"`
+	Name              string   `json:"name"`
+	Type              string   `json:"type"`
+	DistanceToArrival float64  `json:"distance_to_arrival"` // light seconds
+	HasLargePad       bool     `json:"has_large_pad"`
+	MediumPads        int      `json:"medium_pads"`
+	SmallPads         int      `json:"small_pads"`
+	Services          []string `json:"services"`
+}
+
+// station converts an embedded station into the domain's SystemStation. A
+// service the domain does not know is dropped.
+func (r embeddedStationRow) station() search.SystemStation {
+	var services []search.StationService
+	for _, name := range r.Services {
+		if svc, ok := servicesByName[name]; ok && !slices.Contains(services, svc) {
+			services = append(services, svc)
+		}
+	}
+	return search.SystemStation{
+		MarketID:   r.MarketID,
+		Name:       r.Name,
+		Type:       r.Type,
+		Class:      classOf(r.Type),
+		ArrivalLS:  r.DistanceToArrival,
+		LargestPad: largestPad(r.HasLargePad, r.MediumPads, r.SmallPads),
+		Services:   services,
+	}
+}
+
+// conflictProgressRow is one entry of a system row's power_conflict_progress:
+// a Power and its progress, a fraction as Spansh gives it.
+type conflictProgressRow struct {
+	Power    string  `json:"power"`
+	Progress float64 `json:"progress"`
+}
+
+// factionRow is one minor faction of a system, read whole. Each of its three
+// lists of states, active, pending and recovering, is a list of bare state
+// names, missing when the faction has none. It gives no time of its own: the
+// row's updated_at is the record's.
 type factionRow struct {
-	Name         string   `json:"name"`
-	State        string   `json:"state"` // the faction's main state
-	ActiveStates []string `json:"active_states"`
-	Influence    float64  `json:"influence"` // a fraction of 1
+	Name             string   `json:"name"`
+	State            string   `json:"state"` // the faction's main state
+	ActiveStates     []string `json:"active_states"`
+	PendingStates    []string `json:"pending_states"`
+	RecoveringStates []string `json:"recovering_states"`
+	Influence        float64  `json:"influence"` // a fraction of 1
+	Government       string   `json:"government"`
+	Allegiance       string   `json:"allegiance"`
 }
 
-// decodeSystemSearch decodes a system search's answer into a page holding
-// the rows, Total and TotalIsCapped. Each row holds every faction and every
-// Power the answer lists; an allegiance, security level or Power state the
+// decodeSystems decodes a system search's answer into a page holding the
+// rows, Total and TotalIsCapped. Each row holds every faction, whole, every
+// Power and every entry of conflict progress the answer lists; an
+// allegiance, a faction's included, a security level or a Power state the
 // domain does not know, such as the junk security values, decodes as empty.
-// An answer that does not decode is a *search.SourceContractError.
-func decodeSystemSearch(data []byte) (search.SystemPage, error) {
+// When stations is set, it also decodes each row's embedded stations, every
+// one, in the record's order; when it is not, they are never read, whatever
+// their shape. stations is set for a search with a station service alone. An
+// answer, or a row's stations, that does not decode is a
+// *search.SourceContractError.
+func decodeSystems(data []byte, stations bool) (search.SystemPage, error) {
 	var resp systemSearchResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.SystemPage{}, contractError("the system search answer does not decode", err)
@@ -492,10 +601,33 @@ func decodeSystemSearch(data []byte) (search.SystemPage, error) {
 		TotalIsCapped: resp.Count >= countCap,
 		Systems:       make([]search.SystemInfo, 0, len(resp.Results)),
 	}
-	for _, r := range resp.Results {
-		page.Systems = append(page.Systems, r.system())
+	for i, r := range resp.Results {
+		s := r.system()
+		if stations {
+			var err error
+			if s.Stations, err = r.stations(); err != nil {
+				return search.SystemPage{}, contractError(fmt.Sprintf("the stations of row %d do not decode", i), err)
+			}
+		}
+		page.Systems = append(page.Systems, s)
 	}
 	return page, nil
+}
+
+// stations decodes the stations the row embeds, nil when it embeds none.
+func (r systemRow) stations() ([]search.SystemStation, error) {
+	if isNull(r.Stations) {
+		return nil, nil
+	}
+	var rows []embeddedStationRow
+	if err := json.Unmarshal(r.Stations, &rows); err != nil {
+		return nil, err
+	}
+	var out []search.SystemStation
+	for _, st := range rows {
+		out = append(out, st.station())
+	}
+	return out, nil
 }
 
 // system converts a row into the domain's SystemInfo.
@@ -517,19 +649,39 @@ func (r systemRow) system() search.SystemInfo {
 		PowerUndermining:     r.PowerStateUndermining,
 		UpdatedAt:            r.UpdatedAt,
 	}
-	// An empty list is no list: the domain reads nil and empty alike, and
-	// tests compare rows whole.
-	if len(r.Power) > 0 {
-		s.Powers = r.Power
+	s.Powers = nonEmpty(r.Power)
+	for _, e := range r.PowerConflictProgress {
+		s.ConflictProgress = append(s.ConflictProgress, search.PowerProgress{Power: e.Power, Progress: e.Progress})
 	}
 	for _, f := range r.MinorFactionPresences {
-		p := search.FactionPresence{Name: f.Name, State: f.State, Influence: f.Influence}
-		if len(f.ActiveStates) > 0 {
-			p.ActiveStates = f.ActiveStates
-		}
-		s.Factions = append(s.Factions, p)
+		s.Factions = append(s.Factions, f.presence())
 	}
 	return s
+}
+
+// presence converts a faction entry into the domain's FactionPresence. An
+// empty list of states is no list (see nonEmpty); an allegiance the domain
+// does not know decodes as empty.
+func (f factionRow) presence() search.FactionPresence {
+	return search.FactionPresence{
+		Name:             f.Name,
+		State:            f.State,
+		ActiveStates:     nonEmpty(f.ActiveStates),
+		PendingStates:    nonEmpty(f.PendingStates),
+		RecoveringStates: nonEmpty(f.RecoveringStates),
+		Influence:        f.Influence,
+		Government:       f.Government,
+		Allegiance:       allegiancesByName[f.Allegiance],
+	}
+}
+
+// nonEmpty returns list, or nil when it holds nothing. An empty list is no
+// list: the domain reads nil and empty alike, and tests compare rows whole.
+func nonEmpty(list []string) []string {
+	if len(list) == 0 {
+		return nil
+	}
+	return list
 }
 
 // valueListAnswer is the answer to a value list request. Its values are a
@@ -619,6 +771,33 @@ func decodeStationNames(data []byte) ([]string, error) {
 		return nil, contractError("the station name lookup answer does not decode", err)
 	}
 	return resp.Values, nil
+}
+
+// factionNamesResponse is the answer to a minor faction name lookup:
+// {"min_max": {}, "values": {"allegiance": [], "government": [],
+// "influence": [], "name": ["Mother Gaia", ...], "state": []}}. It looks like
+// a combined value list and is not one: an empty name list is the normal
+// answer for a name no faction has. Only values.name is read; the other
+// lists come empty.
+type factionNamesResponse struct {
+	Values *struct {
+		Name []string `json:"name"` // at most 1,000, not best first
+	} `json:"values"`
+}
+
+// decodeFactionNames decodes a minor faction name lookup's answer into its
+// names, in its order. A missing or null values, or a missing, null or empty
+// name list in it, is no names and no error. An answer that does not decode
+// is a *search.SourceContractError.
+func decodeFactionNames(data []byte) ([]string, error) {
+	var resp factionNamesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, contractError("the faction name lookup answer does not decode", err)
+	}
+	if resp.Values == nil {
+		return nil, nil
+	}
+	return resp.Values.Name, nil
 }
 
 // systemLookupResponse is the answer to a system name lookup.

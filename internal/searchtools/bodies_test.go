@@ -100,6 +100,17 @@ func TestFindBodiesBuildsQuery(t *testing.T) {
 				t.Errorf("MaxArrivalLS = %v, want 2000", q.MaxArrivalLS)
 			}
 		}},
+		{"system_power_state", map[string]any{"system_power_state": []string{"unoccupied", "fortified"}}, func(t *testing.T, q search.BodyQuery) {
+			if want := []search.PowerState{search.PowerStateUnoccupied, search.PowerStateFortified}; !reflect.DeepEqual(q.SystemPowerStates, want) {
+				t.Errorf("SystemPowerStates = %v, want %v", q.SystemPowerStates, want)
+			}
+		}},
+		{"system_controlling_power", map[string]any{"system_controlling_power": []string{"jerome archer", "Yuri Grom"}}, func(t *testing.T, q search.BodyQuery) {
+			// The tool passes the caller's text on; the service resolves it.
+			if want := []string{"jerome archer", "Yuri Grom"}; !reflect.DeepEqual(q.SystemControllingPowers, want) {
+				t.Errorf("SystemControllingPowers = %q, want %q", q.SystemControllingPowers, want)
+			}
+		}},
 		{"limit", map[string]any{"limit": search.MaxLimit}, func(t *testing.T, q search.BodyQuery) {
 			if q.Limit != search.MaxLimit {
 				t.Errorf("Limit = %d, want %d", q.Limit, search.MaxLimit)
@@ -125,7 +136,8 @@ func TestFindBodiesBuildsQuery(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
-			if q.Landable != nil || q.Subtypes != nil || q.Materials != nil || q.Signals != nil || q.Hotspots != nil || q.RingTypes != nil {
+			if q.Landable != nil || q.Subtypes != nil || q.Materials != nil || q.Signals != nil || q.Hotspots != nil || q.RingTypes != nil ||
+				q.SystemPowerStates != nil || q.SystemControllingPowers != nil {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -629,6 +641,8 @@ func TestBodiesErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", Hotspots: []search.HotspotFilter{{Mineral: ""}}},
 		{ReferenceSystem: "Sol", Hotspots: []search.HotspotFilter{{Mineral: "a", MinCount: -1}}},
 		{ReferenceSystem: "Sol", RingTypes: []search.RingType{"x"}},
+		{ReferenceSystem: "Sol", SystemPowerStates: []search.PowerState{"x"}},
+		{ReferenceSystem: "Sol", SystemControllingPowers: []string{" "}},
 		{ReferenceSystem: "Sol", Limit: search.MaxLimit + 1},
 		{ReferenceSystem: "Sol", Page: -1},
 	} {
@@ -751,8 +765,14 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
+	if ps := props["system_power_state"]; ps.Items == nil || !reflect.DeepEqual(ps.Items.Enum, anyStrings(search.AllPowerStates())) {
+		t.Errorf("system_power_state items = %+v, want enum %v", ps.Items, search.AllPowerStates())
+	}
+	if cp := props["system_controlling_power"]; cp.Items == nil || cp.Items.Type != "string" || cp.Items.Enum != nil {
+		t.Errorf("system_controlling_power items = %+v, want free strings", cp.Items)
+	}
 	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "ring_hotspots", "ring_types",
-		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres")
+		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -768,8 +788,9 @@ func testBodiesDescriptionRules(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{bodyPage: emptyBodyPage()}, fixedNow)
 	d := listedToolNamed(t, cs, findBodies).Description
 
+	t.Logf("description: %d bytes", len(d))
 	if len(d) >= 4000 {
-		t.Errorf("description is %d characters, want under 4000", len(d))
+		t.Errorf("description is %d bytes, want under 4000", len(d))
 	}
 	if !strings.HasPrefix(d, "Finds Elite Dangerous planets, moons and stars") {
 		t.Errorf("description does not start with what the tool finds: %q", d)
@@ -1074,6 +1095,27 @@ func TestBodiesDescriptionExplainsVolcanismAndAtmosphere(t *testing.T) {
 	})
 }
 
+// TestBodiesLargestAnswerHoldsSystemPowerplay checks that the answer the
+// budget test measures has both properties of a body's system's Powerplay
+// on every row, the state at the longest of its names and the Power at the
+// length of every other name, so that the budget is measured with them.
+func TestBodiesLargestAnswerHoldsSystemPowerplay(t *testing.T) {
+	longest := 0
+	for _, s := range search.AllPowerStates() {
+		longest = max(longest, len(s))
+	}
+	_, rows := largestBodiesAnswer(t)
+	for i, r := range rows {
+		row, _ := r.(map[string]any)
+		if v, _ := row["system_power_state"].(string); len(v) != longest {
+			t.Errorf("row %d's system_power_state is %q, want a state of %d characters", i, v, longest)
+		}
+		if v, _ := row["system_controlling_power"].(string); len(v) != len(longName) {
+			t.Errorf("row %d's system_controlling_power is %q, want a name of %d characters", i, v, len(longName))
+		}
+	}
+}
+
 // testBodiesLargestAnswerFitsBudget is TestLargestAnswerFitsBudget for
 // find_bodies, on the answer largestBodiesAnswer builds.
 func testBodiesLargestAnswerFitsBudget(t *testing.T) {
@@ -1107,12 +1149,13 @@ var longName = strings.Repeat("W", 60)
 // largestBodiesAnswer returns the text and the rows of the largest answer
 // find_bodies can give: the true maximum the domain's bounds allow. It has
 // the most rows; the most materials and ring hotspot minerals asked for,
-// with the ring types, volcanism and atmospheres, so that every list and
-// property is present; every signal kind; the most rings a row keeps, each
-// with a hotspot of every mineral asked for; every share and gravity shown
-// unrounded, at a float's widest; every other number at its widest; and
-// names, a volcanism and an atmosphere longer than any in the game. It
-// fails the test when the answer lacks any of these.
+// with the ring types, volcanism, atmospheres and the system's Powerplay
+// state and controlling Power, so that every list and property is present;
+// every signal kind; the most rings a row keeps, each with a hotspot of every
+// mineral asked for; every share and gravity shown unrounded, at a float's
+// widest; every other number at its widest; the longest Powerplay state; and
+// names, a volcanism, an atmosphere and a controlling Power longer than any
+// in the game. It fails the test when the answer lacks any of these.
 func largestBodiesAnswer(t *testing.T) (string, []any) {
 	t.Helper()
 	long := longName
@@ -1147,11 +1190,18 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	for range search.MaxRings {
 		rings = append(rings, search.Ring{Name: long, Type: search.RingMetalRich, Hotspots: counts})
 	}
+	var state search.PowerState
+	for _, s := range search.AllPowerStates() {
+		if len(s) > len(state) {
+			state = s
+		}
+	}
 	for i := range search.MaxLimit {
 		p.Bodies = append(p.Bodies, search.Body{
 			ID: math.MaxUint64, Name: long, SystemName: long, Type: long, Subtype: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Landable: true, GravityG: gravity,
 			Volcanism: long, Atmosphere: long,
+			SystemPowerState: state, SystemControllingPower: long,
 			Materials: shares, Signals: signals, Rings: rings, RingsOmitted: 999999,
 			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
@@ -1161,6 +1211,7 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 		"reference_system": long, "materials": materials, "ring_hotspots": hotspots,
 		"ring_types": strs(search.AllRingTypes()), "max_gravity_g": gravity, "limit": search.MaxLimit,
 		"volcanism": []string{long}, "atmospheres": []string{long},
+		"system_power_state": []string{string(state)}, "system_controlling_power": []string{long},
 	}))
 	rows, _ := got["bodies"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -1183,6 +1234,10 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	}
 	if h, _ := r[0].(map[string]any)["hotspots"].([]any); len(h) != search.MaxHotspots {
 		t.Fatalf("a ring has %d hotspots, want %d", len(h), search.MaxHotspots)
+	}
+	if row["system_power_state"] != string(state) || row["system_controlling_power"] != long {
+		t.Fatalf("a row's system_power_state, system_controlling_power are %v, %v; want %s and a long name",
+			row["system_power_state"], row["system_controlling_power"], state)
 	}
 	return text, rows
 }

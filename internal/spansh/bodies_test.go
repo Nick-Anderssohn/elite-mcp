@@ -48,6 +48,32 @@ var bodyCases = []bodyCase{
 	{"ArrivalLimit", "arrival_limit", search.BodyQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 10, MaxArrivalLS: 10, Limit: 3,
 	}},
+	// Scenarios B5 and B6, with a page of 3. Other tests take a case by its
+	// place, so later cases are added at the end.
+	{"IcyRingsInUnoccupiedSystems", "icy_rings_in_unoccupied_systems", icyRingsInUnoccupiedSystemsQuery()},
+	{"IcyRingsInAPowersSystems", "icy_rings_in_a_powers_systems", icyRingsInAPowersSystemsQuery()},
+}
+
+// icyRingsInUnoccupiedSystemsQuery is a search for bodies within 100 ly of
+// Sol with an icy ring, in a system in the unoccupied Powerplay state, with a
+// page of 3.
+func icyRingsInUnoccupiedSystemsQuery() search.BodyQuery {
+	return search.BodyQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 100, Limit: 3,
+		RingTypes:         []search.RingType{search.RingIcy},
+		SystemPowerStates: []search.PowerState{search.PowerStateUnoccupied},
+	}
+}
+
+// icyRingsInAPowersSystemsQuery is a search for bodies within 20 ly of Sol
+// with an icy ring, in a system Jerome Archer controls, written as a caller
+// might, with a page of 3.
+func icyRingsInAPowersSystemsQuery() search.BodyQuery {
+	return search.BodyQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
+		RingTypes:               []search.RingType{search.RingIcy},
+		SystemControllingPowers: []string{"jerome archer"},
+	}
 }
 
 // poloniumQuery is a search for landable bodies within 50 ly of Sol whose
@@ -158,6 +184,25 @@ func TestBodyFilterBuilders(t *testing.T) {
 			q.RingTypes = []search.RingType{search.RingMetalRich, search.RingMetallic, search.RingIcy}
 		})).filter(t, "rings"), `[{"type":["Metal Rich","Metallic","Icy"]}]`)
 	})
+	t.Run("SystemPowerStates", func(t *testing.T) {
+		// Any of them: one group, in Spansh's spelling, and no other filter.
+		b := buildBody(t, with(func(q *search.BodyQuery) {
+			q.SystemPowerStates = []search.PowerState{search.PowerStateUnoccupied}
+		}))
+		sameJSON(t, b.filter(t, "system_power_state"), `{"value":["Unoccupied"]}`)
+		b.onlyFilters(t, "system_power_state")
+		sameJSON(t, buildBody(t, with(func(q *search.BodyQuery) {
+			q.SystemPowerStates = []search.PowerState{search.PowerStateFortified, search.PowerStateStronghold}
+		})).filter(t, "system_power_state"), `{"value":["Fortified","Stronghold"]}`)
+	})
+	t.Run("SystemControllingPowers", func(t *testing.T) {
+		// Any of them: one group, in Spansh's spelling, and no other filter.
+		b := buildBody(t, with(func(q *search.BodyQuery) {
+			q.SystemControllingPowers = []string{"jerome archer", "A Lavigny Duval"}
+		}))
+		sameJSON(t, b.filter(t, "system_controlling_power"), `{"value":["Jerome Archer","A. Lavigny-Duval"]}`)
+		b.onlyFilters(t, "system_controlling_power")
+	})
 	t.Run("MaxGravityG", func(t *testing.T) {
 		sameJSON(t, buildBody(t, with(func(q *search.BodyQuery) { q.MaxGravityG = 0.5 })).filter(t, "gravity"),
 			`{"comparison":"<=>","value":[0,0.5]}`)
@@ -190,8 +235,10 @@ func TestBodyFilterBuilders(t *testing.T) {
 			Hotspots:    []search.HotspotFilter{{Mineral: "Platinum"}},
 			RingTypes:   []search.RingType{search.RingRocky},
 			MaxGravityG: 1, MaxArrivalLS: 5000,
+			SystemPowerStates:       []search.PowerState{search.PowerStateExploited},
+			SystemControllingPowers: []string{"Yuri Grom"},
 		}).onlyFilters(t, "distance", "is_landable", "subtype", "materials", "signals", "ring_signals", "rings",
-			"gravity", "distance_to_arrival")
+			"gravity", "distance_to_arrival", "system_power_state", "system_controlling_power")
 	})
 	t.Run("RangeAlwaysCarriesComparison", func(t *testing.T) {
 		for _, e := range []namedRange{shareAtLeast("Iron", 0), countAtLeast("Biological", 1), {}} {
@@ -258,6 +305,12 @@ func TestBodyRequestsMatchGolden(t *testing.T) {
 				{fieldRingSignals, len(q.Hotspots) > 0},
 				{fieldRings, len(q.RingTypes) > 0},
 				{fieldSubtype, len(q.Subtypes) > 0},
+				{fieldSystemPowerState, len(q.SystemPowerStates) > 0},
+				// The service resolves a Power through the systems search's
+				// controlling_power list, and the adapter checks it against
+				// the bodies search's own list too.
+				{fieldControllingPower, len(q.SystemControllingPowers) > 0},
+				{fieldSystemControllingPower, len(q.SystemControllingPowers) > 0},
 			} {
 				want := 0
 				if list.used {
@@ -473,6 +526,8 @@ func TestDecodeBodyValueLists(t *testing.T) {
 		{fieldRingSignals, 30, []string{"Painite", "Platinum", "Low Temperature Diamonds"}},
 		{fieldRings, 4, []string{"Icy", "Metal Rich", "Metallic", "Rocky"}},
 		{fieldSubtype, 61, []string{"Earth-like world", "Water world", "Rocky body", "High metal content world"}},
+		{fieldSystemPowerState, 4, []string{"Exploited", "Fortified", "Stronghold", "Unoccupied"}},
+		{fieldSystemControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Zemina Torval"}},
 	} {
 		t.Run(c.field.name, func(t *testing.T) {
 			list := recordedList(t, c.field)
@@ -542,6 +597,8 @@ func TestMissingBodyMappedValueStopsSearch(t *testing.T) {
 	}{
 		{"BodySignal", fieldSignals, "signals_without_biological", `"Biological" is not in Spansh's signals list`, bodyCases[1].query},
 		{"RingType", fieldRings, "rings_without_metal_rich", `"Metal Rich" is not in Spansh's rings list`, bodyCases[3].query},
+		{"SystemPowerState", fieldSystemPowerState, "system_power_state_without_unoccupied",
+			`"Unoccupied" is not in Spansh's system_power_state list`, icyRingsInUnoccupiedSystemsQuery()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
@@ -579,23 +636,29 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 			Signals:         []search.SignalFilter{{Kind: search.SignalGeological}},
 			Hotspots:        []search.HotspotFilter{{Mineral: "Platinum"}},
 			RingTypes:       []search.RingType{search.RingRocky},
+
+			SystemPowerStates:       []search.PowerState{search.PowerStateFortified},
+			SystemControllingPowers: []string{"Yuri Grom"},
 		})
 		if _, err := c.bodySearch(ctx, q); err != nil {
 			t.Fatalf("the service's own query: %v", err)
 		}
 		q.Subtypes, q.Materials = slices.Clone(q.Subtypes), slices.Clone(q.Materials)
 		q.Signals, q.Hotspots, q.RingTypes = slices.Clone(q.Signals), slices.Clone(q.Hotspots), slices.Clone(q.RingTypes)
+		q.SystemPowerStates, q.SystemControllingPowers = slices.Clone(q.SystemPowerStates), slices.Clone(q.SystemControllingPowers)
 		change(&q)
 		return q
 	}
 	for name, q := range map[string]search.BodyQuery{
-		"UnresolvedSubtype":    every(func(q *search.BodyQuery) { q.Subtypes[0] = "rocky body" }),
-		"UnresolvedMaterial":   every(func(q *search.BodyQuery) { q.Materials[0].Name = "iron" }),
-		"UnresolvedMineral":    every(func(q *search.BodyQuery) { q.Hotspots[0].Mineral = "platinum" }),
-		"UnmappedSignal":       every(func(q *search.BodyQuery) { q.Signals[0].Kind = "seismic" }),
-		"UnmappedRingType":     every(func(q *search.BodyQuery) { q.RingTypes[0] = "crystal" }),
-		"SignalCountZero":      every(func(q *search.BodyQuery) { q.Signals[0].MinCount = 0 }),
-		"HotspotCountNegative": every(func(q *search.BodyQuery) { q.Hotspots[0].MinCount = -1 }),
+		"UnresolvedSubtype":                every(func(q *search.BodyQuery) { q.Subtypes[0] = "rocky body" }),
+		"UnresolvedMaterial":               every(func(q *search.BodyQuery) { q.Materials[0].Name = "iron" }),
+		"UnresolvedMineral":                every(func(q *search.BodyQuery) { q.Hotspots[0].Mineral = "platinum" }),
+		"UnmappedSignal":                   every(func(q *search.BodyQuery) { q.Signals[0].Kind = "seismic" }),
+		"UnmappedRingType":                 every(func(q *search.BodyQuery) { q.RingTypes[0] = "crystal" }),
+		"SignalCountZero":                  every(func(q *search.BodyQuery) { q.Signals[0].MinCount = 0 }),
+		"HotspotCountNegative":             every(func(q *search.BodyQuery) { q.Hotspots[0].MinCount = -1 }),
+		"UnmappedSystemPowerState":         every(func(q *search.BodyQuery) { q.SystemPowerStates[0] = "contested" }),
+		"UnresolvedSystemControllingPower": every(func(q *search.BodyQuery) { q.SystemControllingPowers[0] = "yuri grom" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := c.bodySearch(ctx, q)

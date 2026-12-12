@@ -1,0 +1,15 @@
+{
+  "age_seconds": 45,
+  "as_of": "2026-12-02T09:00:15Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "listed_since": "2026-12-02T09:00:05Z",
+  "login_in_progress": false,
+  "not_known": [],
+  "page": 0,
+  "signals": [],
+  "signals_total": 0,
+  "system": "Sol",
+  "total": 0,
+  "warnings": []
+}

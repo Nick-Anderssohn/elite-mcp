@@ -25,7 +25,8 @@ import (
 //   - Each event replaces only its own part of the state. Nothing is reset
 //     at a login, so a login still arriving serves the earlier values of the
 //     parts that have not come yet. A partial block after a death is the
-//     same.
+//     same. The one exception is the signals of the system, which a login
+//     empties: the place held from before a login is not their system.
 //   - A login arrives from its Login until the LoginListsArrived of the
 //     same block. A GameClosed ends it, and so does the start of a file
 //     that is not a continued part, a Legacy file included: a login block
@@ -62,6 +63,11 @@ import (
 //     redemptions take what they name, a death clears; it counts from the
 //     last death or the oldest file applied. The rules are those of
 //     vouchers.go.
+//   - The fines and bounties on the player are an estimate by kind, faction
+//     and system from the crime lines of the old form, less what the payment
+//     lines cleared, beside the records of the lines of the new form, which
+//     are never added up; a death clears nothing. The rules are those of
+//     crimes.go.
 //   - The stored modules are the game's last list, with every store,
 //     retrieval, purchase, sale and fetch since applied; the rules are those
 //     of stored_modules.go. A line that also patches the loadout changes
@@ -72,7 +78,8 @@ import (
 //     stored_ships.go. A swap changes storage before the ship flown changes,
 //     so that the ship flown before is the one stored.
 //   - The name of every station a line names with its market id is kept, by
-//     that id; the rules are those of storage.go.
+//     that id, and the display text a line gives a station's name, by that
+//     name; the rules are those of storage.go.
 //   - The Powerplay pledge is what the last line about it says, with the
 //     gains of merits of the pledge held; a login says nothing of it. The
 //     rules are those of pledge.go.
@@ -80,6 +87,11 @@ import (
 //     the rules are those of politics.go.
 //   - The reputation with the superpowers is the game's last list; the
 //     rules are those of reputation.go.
+//   - The signals of the system are the lines the game wrote since the last
+//     login for the system the last place line since it names, a signal
+//     line's own address saying whose it is, with the batch the game wrote
+//     ahead of the place line; a login empties them. The rules are those of
+//     signals.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -95,6 +107,10 @@ type State struct {
 	// stations is the name the journal gave each station, by its market id.
 	// It is a game fact, not a commander's.
 	stations map[MarketID]string
+	// stationTexts is the display text the journal last gave each station's
+	// name, by that name in lower case. It is a game fact, not a commander's,
+	// and changes what a view shows of a station's name, and nothing else.
+	stationTexts map[string]string
 
 	file       fileFacts            // the file of the latest batch applied
 	skipping   bool                 // the latest batch is of a Legacy file
@@ -105,6 +121,9 @@ type State struct {
 	// first line of the first batch applied whose header was read. The
 	// vouchers count from it when no death is held.
 	oldestStart time.Time
+	// version is the game version of the file of the latest batch applied, as
+	// its header gives it; not given when that header is not known.
+	version Opt[string]
 
 	// missing is the reason given for a part that was not found, outside
 	// a login that is still arriving.
@@ -210,6 +229,10 @@ type commanderState struct {
 	// their last death; the rules are those of vouchers.go.
 	vouchers heldVouchers
 
+	// crimes are the fines and bounties on the commander and the records of
+	// the crime lines; the rules are those of crimes.go.
+	crimes heldCrimes
+
 	// storedModules are the game's last list of the commander's stored
 	// modules, with every line since; the rules are those of
 	// stored_modules.go.
@@ -234,6 +257,10 @@ type commanderState struct {
 	// reputation is the game's last list of the commander's reputation with
 	// the superpowers; the rules are those of reputation.go.
 	reputation heldReputation
+	// signals are the signals of the system since the last login, and the
+	// batch the game wrote ahead of a place line; the rules are those of
+	// signals.go.
+	signals heldSignals
 }
 
 // shipState is the ship flown.
@@ -337,11 +364,12 @@ func blank(s string) bool { return strings.TrimSpace(s) == "" }
 // NewState returns an empty state: no commander, no file.
 func NewState() *State {
 	return &State{
-		commanders: map[account]*commanderState{},
-		typeNames:  map[string]string{},
-		stations:   map[MarketID]string{},
-		unreadable: map[fileKey]struct{}{},
-		missing:    NotInJournals,
+		commanders:   map[account]*commanderState{},
+		typeNames:    map[string]string{},
+		stations:     map[MarketID]string{},
+		stationTexts: map[string]string{},
+		unreadable:   map[fileKey]struct{}{},
+		missing:      NotInJournals,
 	}
 }
 
@@ -357,6 +385,7 @@ func (s *State) ApplyBatch(b Batch) {
 	if s.oldestStart.IsZero() && b.Header.Known {
 		s.oldestStart = b.Header.Started
 	}
+	s.version = versionOf(b.Header)
 	k := keyOf(b.File)
 	another := !s.file.started || k != s.file.key
 	if another && b.File.Part <= 1 && s.current != nil {
@@ -379,6 +408,15 @@ func (s *State) ApplyBatch(b Batch) {
 	for _, e := range b.Events {
 		s.Apply(e)
 	}
+}
+
+// versionOf returns the game version a file's header gives: not given when
+// the header is not known, or gives a version that is empty or only spaces.
+func versionOf(h Header) Opt[string] {
+	if !h.Known || blank(h.GameVersion) {
+		return Opt[string]{}
+	}
+	return Some(h.GameVersion)
 }
 
 // isLegacy says whether a file's header names a game version below 4.0.0,
@@ -427,8 +465,10 @@ func (s *State) Apply(e Event) {
 	case Located:
 		c.located(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
 	case Jumped:
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
 		c.placeIn(e.System, e.At)
 		c.place.Body = ""
 		c.place.Docked, c.place.Landed = false, false
@@ -436,6 +476,9 @@ func (s *State) Apply(e Event) {
 	case CarrierJumped:
 		c.carrierJumped(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
+	case SignalDiscovered:
+		c.signals.line(e)
 	case Docked:
 		c.seen(e.System, e.At)
 		c.place.Docked, c.place.Landed = true, false
@@ -474,6 +517,7 @@ func (s *State) Apply(e Event) {
 		c.place.Docked, c.place.Landed, c.place.OnFoot = false, false, false
 		c.clearStation()
 		c.vouchers.die(e.At)
+		c.crimes.die()
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
 		c.firstLoadout(e)
@@ -533,6 +577,12 @@ func (s *State) Apply(e Event) {
 		c.vouchers.award(e)
 	case VouchersRedeemed:
 		c.vouchers.redeem(e)
+	case CrimeCommitted:
+		c.crimes.committed(e, s.crimeHere(c))
+	case CrimeRecorded:
+		c.crimes.recorded(e, s.crimeHere(c))
+	case CrimePaid:
+		c.crimes.paid(e, s.crimeHere(c))
 	case StoredModulesListed, StoredModuleSold, StoredModuleFetched, ModuleBoughtIntoStorage:
 		c.storedModulesEvent(e)
 	case ShipRedeemed:
@@ -547,7 +597,8 @@ func (s *State) Apply(e Event) {
 }
 
 // login makes the commander of l the current one. Nothing of its state is
-// reset: each part keeps its value until the line that replaces it arrives.
+// reset but the signals of the system, which a login empties: each other
+// part keeps its value until the line that replaces it arrives.
 func (s *State) login(l Login) {
 	key := accountOf(l)
 	c := s.commanders[key]
@@ -558,6 +609,7 @@ func (s *State) login(l Login) {
 	c.name = l.Name
 	c.arriving = true
 	c.loaded = false
+	c.signals.login(l.At)
 	s.current, s.currentKey = c, key
 	s.logins = append(s.logins, loginMark{at: l.At, who: key})
 	s.file.hasLogin = true
@@ -761,7 +813,7 @@ func (s *State) Place() Place {
 	p := c.place
 	p.Known = KnownYes
 	if p.Docked || p.OnFoot {
-		p.Station, p.StationType = c.station, c.stType
+		p.Station, p.StationType = s.stationShown(c.station), c.stType
 	}
 	return p
 }

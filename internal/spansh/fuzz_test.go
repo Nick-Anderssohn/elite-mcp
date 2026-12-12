@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,16 +49,18 @@ func seeds(t testing.TB, set, kind string) []seed {
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
 // ever holds values of the domain's closed sets and, at most, the offers
-// asked for: the offer for the commodity, offers for the ship, and module
-// offers that answer the module filter.
+// asked for: the offer for the commodity, the rare goods that come from the
+// station, each marked both as a rare good and as coming from it, and none
+// unless they were asked for, offers for the ship, and module offers that
+// answer the module filter.
 func FuzzDecodeStations(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindStations) {
 		for _, sel := range seedSelections {
-			f.Add(s.data, sel.commodity, sel.ship, sel.module, sel.class, sel.rating)
+			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.ship, sel.module, sel.class, sel.rating)
 		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte, commodity, ship, module string, class int, rating string) {
-		sel := seedSelection{commodity, ship, module, class, rating}
+	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods bool, ship, module string, class int, rating string) {
+		sel := seedSelection{commodity, homeRareGoods, ship, module, class, rating}
 		want := sel.selection()
 		page, err := decodeStations(data, want)
 		if err != nil {
@@ -91,6 +94,20 @@ func FuzzDecodeStations(f *testing.F) {
 			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
 				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
 			}
+			if !homeRareGoods && s.RareGoods != nil {
+				t.Errorf("rare goods %+v, when none were asked for", s.RareGoods)
+			}
+			if s.RareGoods != nil && len(s.RareGoods) == 0 {
+				t.Error("rare goods are an empty list, not nil")
+			}
+			for _, o := range s.RareGoods {
+				if !o.Rare || !o.HomeStation {
+					t.Errorf("rare good %+v is not marked both as a rare good and as coming from the station", o)
+				}
+			}
+			if s.RareGoodsOmitted != 0 {
+				t.Errorf("%d rare goods omitted; only the service trims", s.RareGoodsOmitted)
+			}
 			for _, o := range s.Ships {
 				if !slices.Contains(want.ships, o.Name) {
 					t.Errorf("ship offer %+v, when %q was asked for", o, want.ships)
@@ -109,17 +126,19 @@ func FuzzDecodeStations(f *testing.F) {
 }
 
 // seedSelection is a selection in the fuzz target's arguments: a commodity,
-// a ship and one module filter, each empty for none, with no class when
-// class is negative.
+// whether the home rare goods are asked for, a ship and one module filter,
+// each empty for none, with no class when class is negative.
 type seedSelection struct {
-	commodity, ship, module string
-	class                   int
-	rating                  string
+	commodity     string
+	homeRareGoods bool
+	ship, module  string
+	class         int
+	rating        string
 }
 
 // selection returns the selection s stands for.
 func (s seedSelection) selection() selection {
-	sel := selection{commodity: s.commodity}
+	sel := selection{commodity: s.commodity, homeRareGoods: s.homeRareGoods}
 	if s.ship != "" {
 		sel.ships = []string{s.ship}
 	}
@@ -136,12 +155,15 @@ func (s seedSelection) selection() selection {
 
 // seedSelections are the selections each recorded answer is fuzzed with:
 // none, as for a search that asks for no offer; each commodity the recorded
-// market answers were searched for; and the ships and modules the recorded
-// ship and module answers were searched for, with a module named alone.
+// market answers were searched for; the home rare goods, alone and with a
+// rare good named; and the ships and modules the recorded ship and module
+// answers were searched for, with a module named alone.
 var seedSelections = []seedSelection{
 	{class: -1},
 	{commodity: "Tritium", class: -1},
 	{commodity: "Gold", class: -1},
+	{homeRareGoods: true, class: -1},
+	{commodity: "Indi Bourbon", homeRareGoods: true, class: -1},
 	{ship: "Anaconda", class: -1},
 	{ship: "Python", class: -1},
 	{ship: "Python MkII", class: -1},
@@ -154,7 +176,8 @@ var seedSelections = []seedSelection{
 // FuzzDecodeBodies checks that no input makes the body decoder panic, that
 // a failure is always a contract error, and that a decoded row only ever
 // holds values of the domain's closed sets: every signal of a kind the
-// domain knows, and every ring of a known type or of none.
+// domain knows, every ring of a known type or of none, and a system Power
+// state the domain knows or none.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
 		f.Add(s.data)
@@ -185,6 +208,9 @@ func FuzzDecodeBodies(f *testing.F) {
 					t.Errorf("ring type %q", r.Type)
 				}
 			}
+			if b.SystemPowerState != "" && !slices.Contains(search.AllPowerStates(), b.SystemPowerState) {
+				t.Errorf("system Power state %q", b.SystemPowerState)
+			}
 		}
 	})
 }
@@ -192,20 +218,62 @@ func FuzzDecodeBodies(f *testing.F) {
 // FuzzDecodeSystems checks that no input makes the system search decoder
 // panic, that a failure is always a contract error, and that a decoded row
 // only ever holds values of the domain's closed sets or none: allegiance,
-// security and Power state. A list Spansh sends empty is no list. It runs
-// decodeSystemSearch, the systems search's decoder, not the name lookup's.
+// security and Power state, and each embedded station's services and class.
+// A list Spansh sends empty is no list. It runs the systems search's
+// decoder, not the name lookup's, both for a search with a station service,
+// which reads the stations, and for one without, which never reads them and
+// so fails on no answer the other decodes.
 func FuzzDecodeSystems(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindSystemSearch) {
 		f.Add(s.data)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
+		withStations, stationsErr := decodeSystems(data, true)
+		if stationsErr != nil {
+			var ce *search.SourceContractError
+			if !errors.As(stationsErr, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", stationsErr, stationsErr)
+			}
+		}
 		page, err := decodeSystemSearch(data)
 		if err != nil {
 			var ce *search.SourceContractError
 			if !errors.As(err, &ce) {
 				t.Fatalf("error %v (%T) is not a contract error", err, err)
 			}
+			if stationsErr == nil {
+				t.Errorf("the answer decodes with its stations and not without them: %v", err)
+			}
 			return
+		}
+		for i, s := range page.Systems {
+			if s.Stations != nil {
+				t.Errorf("row %d holds stations, which were not asked for", i)
+			}
+		}
+		if stationsErr == nil {
+			if len(withStations.Systems) != len(page.Systems) {
+				t.Fatalf("%d rows with the stations, %d without", len(withStations.Systems), len(page.Systems))
+			}
+			for i, s := range withStations.Systems {
+				for _, st := range s.Stations {
+					if st.Class != classOf(st.Type) {
+						t.Errorf("row %d: station %q of type %q has the class %q", i, st.Name, st.Type, st.Class)
+					}
+					if !slices.Contains(search.AllPadSizes(), st.LargestPad) {
+						t.Errorf("row %d: station %q has the pad %q", i, st.Name, st.LargestPad)
+					}
+					for _, svc := range st.Services {
+						if !slices.Contains(search.AllStationServices(), svc) {
+							t.Errorf("row %d: station %q offers %q", i, st.Name, svc)
+						}
+					}
+				}
+				s.Stations = nil
+				if !reflect.DeepEqual(s, page.Systems[i]) {
+					t.Errorf("row %d differs, apart from its stations:\n%+v\n%+v", i, s, page.Systems[i])
+				}
+			}
 		}
 		if page.TotalIsCapped != (page.Total >= countCap) {
 			t.Errorf("total %d, capped %t", page.Total, page.TotalIsCapped)
@@ -226,8 +294,11 @@ func FuzzDecodeSystems(f *testing.F) {
 			if s.Powers != nil && len(s.Powers) == 0 {
 				t.Error("Powers is an empty list, not nil")
 			}
-			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 {
-				t.Errorf("omitted counts %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted)
+			if s.ConflictProgress != nil && len(s.ConflictProgress) == 0 {
+				t.Error("ConflictProgress is an empty list, not nil")
+			}
+			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 || s.ConflictProgressOmitted != 0 {
+				t.Errorf("omitted counts %d, %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted, s.ConflictProgressOmitted)
 			}
 			for _, f := range s.Factions {
 				if f.ActiveStates != nil && len(f.ActiveStates) == 0 {
@@ -332,6 +403,28 @@ func FuzzDecodeStationNames(f *testing.F) {
 	})
 }
 
+// FuzzDecodeFactionNames checks that no input makes the faction name
+// lookup's decoder panic, and that a failure is always a contract error with
+// no names. Its seeds are the recorded lookups, which have a folder of their
+// own.
+func FuzzDecodeFactionNames(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindFactionNames) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		names, err := decodeFactionNames(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if names != nil {
+				t.Errorf("%d names returned with the error", len(names))
+			}
+		}
+	})
+}
+
 // TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
 // recorded answers: every answer the manifest serves is in the folder of its
 // kind, so it is a seed, and a file added to a folder becomes a seed with no
@@ -346,13 +439,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindErrors} {
+			kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemSearch, kindSystemFieldValues} {
+			kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -374,7 +467,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}
@@ -386,10 +479,19 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		for _, f := range []string{"materials_filter_ignored.json", "stars_subtype_filter_ignored.json",
 			"planets_in_star_answer.json", "stars_unknown_subtype.json",
-			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json"} {
+			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json",
+			"system_power_state_filter_ignored.json", "system_controlling_power_filter_ignored.json"} {
 			if !slices.Contains(bodies, "responses/bodies/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}
+		}
+		// So is the faction name lookup written by hand.
+		var factions []string
+		for _, s := range seeds(t, replayDir, kindFactionNames) {
+			factions = append(factions, s.name)
+		}
+		if !slices.Contains(factions, "responses/faction_names/example_spellings.json") {
+			t.Error("example_spellings.json is not a seed")
 		}
 		// So are the system answers no golden request gets.
 		var systems []string
@@ -441,6 +543,9 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindSystemLookup
 	case r.Path == systemSearchPath:
 		return kindSystemSearch
+	case r.Path == factionNameLookupPath:
+		// It sits among the system value lists but answers in its own way.
+		return kindFactionNames
 	case strings.HasPrefix(r.Path, systemFieldValuesPath):
 		return kindSystemFieldValues
 	default:

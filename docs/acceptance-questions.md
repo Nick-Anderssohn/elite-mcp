@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
 
 - as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -20,6 +20,7 @@ System names are well-known public systems, used as examples. Most search and di
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
+| S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
 
 ## `find_commodity_markets`
 
@@ -28,6 +29,8 @@ System names are well-known public systems, used as examples. Most search and di
 | M1 | Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock? | Buying, minimum supply, sort by price, fresh data only |
 | M2 | Where is the best place to sell Platinum within 100 ly of Sol? I need a large pad and demand for at least 500. | Selling, minimum demand, pad size, sort by price |
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
+| M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
+| M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 
 ## `find_ships_and_modules`
 
@@ -45,6 +48,8 @@ System names are well-known public systems, used as examples. Most search and di
 | B2 | Which bodies within 100 ly of Sol have three or more biological signals? | Signal kind and count |
 | B3 | Where are the nearest Painite hotspots to Sol? | Ring hotspot search, sort by distance |
 | B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
+| B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
+| B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 
 ## `find_systems`
 
@@ -55,6 +60,14 @@ System names are well-known public systems, used as examples. Most search and di
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
 | Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
 | Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
+| Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
+| Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
+| Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
+| Y9 | Which unoccupied systems within 50 ly of Sol list Jerome Archer among their Powers? | The filter on a system's list of Powers; every Power of a row; conflict progress |
+| Y10 | Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine? | A role for a named Power |
+| Y11 | Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market? | Acquisition with a station's service |
+| Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
+| Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
 
 ## `find_stars`
 
@@ -63,6 +76,12 @@ System names are well-known public systems, used as examples. Most search and di
 | T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
+
+## `system_factions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SF1 | Which minor factions are in Sol, and which of them controls it? | Every faction of one system, none left out; the one that controls it |
 
 ## `system_distance`
 
@@ -88,6 +107,9 @@ System names are well-known public systems, used as examples. Most search and di
 | SL2 | Which of my modules are not engineered yet? | The engineering filter |
 | SL3 | How much power do my modules draw, against what my power plant gives? | Power draw and capacity |
 | SL4 | What is my ship's jump range? | The game's own figure, and how old it is |
+| SL5 | What would it cost to rebuy my ship? | The rebuy cost the game wrote with its last loadout, and how old it is |
+| SL6 | How much ammunition do my weapons have? | The ammunition the game wrote with its last loadout, not the count now; a weapon with none |
+| SL7 | What is fitted to my ship in storage, and how old is that? | A stored ship named by its id; a loadout only an older file holds, with a roll after it; no power draw |
 
 ## `plotted_route`
 
@@ -109,6 +131,7 @@ System names are well-known public systems, used as examples. Most search and di
 |---|---|---|
 | CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
 | CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |
+| CG3 | Am I carrying any Powerplay goods? | A row marked from the bundled Powerplay goods table; the units of such goods |
 
 ## `engineers`
 
@@ -124,12 +147,22 @@ System names are well-known public systems, used as examples. Most search and di
 |---|---|---|
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
+| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; grades above the player's rank, and the note that the totals leave out the rolls that raise it |
+| EP4 | What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range? | A plan for a stored ship named by its id; a start from that ship's half-finished grade |
 
 ## `material_trade`
 
 | Id | Question | What it exercises |
 |---|---|---|
 | TR1 | I need 10 more Datamined Wake Exceptions. What is the cheapest trade from what I hold? | A grade up within a group; a source that cannot give the whole count; another category left out |
+
+## `synthesis`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SY1 | What can I synthesise right now, and how many times each? | `can_make_only`; each recipe counted alone, by its scarcest ingredient; a synthesis line applied to what is held; a recipe in doubt counted with its reason |
+| SY2 | How many FSD injections can I make? | A kind by its own name; EDEngineer's effect of each grade; the one ingredient missing |
+| SY3 | Can I synthesise ammunition for a Guardian gauss cannon? | A kind found by two words of its name; a recipe with no effect; the warning on a recipe in doubt |
 
 ## `missions`
 
@@ -155,6 +188,7 @@ System names are well-known public systems, used as examples. Most search and di
 | Id | Question | What it exercises |
 |---|---|---|
 | SS1 | Where are my ships stored? | A list from an older file; a swap since; a remote ship |
+| SS2 | What would it cost to rebuy each of my stored ships? | Each stored ship's rebuy cost from its last loadout line; a ship with none, said once |
 
 ## `stored_modules`
 
@@ -176,3 +210,18 @@ System names are well-known public systems, used as examples. Most search and di
 | PO1 | Who controls this system, and is it my Power? | The Powerplay state and controlling Power against the pledge; the factions by influence; the controlling faction; a war |
 | PO2 | Which Powers are trying to take this system? | A system no Power controls: its Powers and their conflict progress |
 | PO3 | What are the politics here? | A place line that gives no politics: each part absent, and none said to be not known |
+
+## `current_system_signals`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SG1 | Which signals has the game listed in this system, and is there a Power conflict zone? | The list written before the jump's line, and written again: a row a type and name with the most lines of one second, never a sum; the Power conflict zone; the carriers counted by type with no name; the signal sources in the order they expire, an expired one marked; nothing of the systems before |
+| SG2 | Are there unidentified signal sources here, and how long do they last? | A filter by type: the signal sources alone, with when each expires and what spawned it, a Power with the Power opposing it among them |
+| SG3 | Has the game listed any signals where I am? | A system the game has written no signal of since the login: an empty list, known, and from when it counts |
+
+## `fines_and_bounties`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| LS1 | What fines and bounties do I have on me, with which factions and in which systems? | Crime lines of the form of the builds before update 4.5.0.0, found only by the walk into an older file: a row by faction and system, the largest first; a payment by a faction's name that clears its rows and no other; a payment of fines that cleared no row, a record; the sums |
+| LS2 | Do I have any fines or bounties on me? | Crime lines of the form the community's documentation of the journal gives for update 4.5.0.0: a record for each entry of each list, newest line first, with the figures the line wrote; no row and no sum, and not_known says why |

@@ -2,6 +2,7 @@
   "commander_ranks",
   "commander_status",
   "current_system_politics",
+  "current_system_signals",
   "engineering_plan",
   "engineers",
   "find_bodies",
@@ -10,6 +11,7 @@
   "find_stars",
   "find_stations",
   "find_systems",
+  "fines_and_bounties",
   "material_trade",
   "materials",
   "missions",
@@ -19,6 +21,8 @@
   "ship_loadout",
   "stored_modules",
   "stored_ships",
+  "synthesis",
   "system_distance",
+  "system_factions",
   "unclaimed_vouchers"
 ]

@@ -493,16 +493,28 @@ func TestOutageEndToEnd(t *testing.T) {
 	})
 }
 
-// TestBadArgumentsSendNoRequest checks that arguments outside the tool's
-// schema are rejected, by the SDK and in its own words, before any request
-// reaches Spansh. The cases that name no starting system, or an empty one,
-// are not bad arguments: such a search starts from the player's system. On
-// this server, whose journal folder is the test's own missing folder, each
-// gets the error that names the journal folder flag, and still sends no
-// request.
+// TestBadArgumentsSendNoRequest checks that bad arguments are rejected
+// before any request reaches Spansh: most are outside the tool's schema and
+// are rejected by the SDK, in its own words. find_commodity_markets requires
+// neither a commodity nor an intent in its schema, since a rare goods search
+// takes neither: a call with neither a commodity nor rare_goods, and a rare
+// goods call with an argument of one commodity, are refused by the tool's
+// own rules, and a commodity with no intent by the domain's, each still
+// before any request. The cases that name no starting system, or an empty
+// one, are not bad arguments: such a search starts from the player's
+// system. On this server, whose journal folder is the test's own missing
+// folder, each gets the error that names the journal folder flag, and
+// still sends no request.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
 	market := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	rareGoods := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "rare_goods": true}
 		for k, v := range extra {
 			args[k] = v
 		}
@@ -591,6 +603,11 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
 		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
 		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
+		{"market_rare_goods_with_commodity", "find_commodity_markets", rareGoods(map[string]any{"commodity": "Tritium"})},
+		{"market_rare_goods_to_sell", "find_commodity_markets", rareGoods(map[string]any{"intent": "sell"})},
+		{"market_rare_goods_min_quantity", "find_commodity_markets", rareGoods(map[string]any{"min_quantity": 5})},
+		{"market_rare_goods_by_price", "find_commodity_markets", rareGoods(map[string]any{"sort_by": "price"})},
+		{"market_rare_goods_not_a_boolean", "find_commodity_markets", rareGoods(map[string]any{"rare_goods": "yes"})},
 		{"ships_too_many", shipsTool, ships(map[string]any{"ships": []string{"Anaconda", "Python", "Cutter", "Corvette"}})},
 		{"ships_not_strings", shipsTool, ships(map[string]any{"ships": []any{5}})},
 		{"modules_too_many", shipsTool, ships(map[string]any{"modules": tooMany(search.MaxModules + 1)})},
@@ -636,6 +653,17 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_min_population_fractional", systemsTool, systems(map[string]any{"min_population": 1.5})},
 		{"systems_zero_distance", systemsTool, systems(map[string]any{"max_distance_ly": 0})},
 		{"systems_large_pad_only", systemsTool, systems(map[string]any{"large_pad_only": true})},
+		{"systems_factions_present_too_many", systemsTool, systems(map[string]any{"factions_present": []string{"Mother Gaia", "Sol Workers' Party", "Federal Congress"}})},
+		{"systems_factions_present_not_strings", systemsTool, systems(map[string]any{"factions_present": []any{1}})},
+		{"systems_factions_present_not_a_list", systemsTool, systems(map[string]any{"factions_present": "Mother Gaia"})},
+		{"systems_controlling_faction_not_a_string", systemsTool, systems(map[string]any{"controlling_faction": 5})},
+		{"systems_factions_absent_too_many", systemsTool, systems(map[string]any{"factions_absent": []string{"Mother Gaia", "Sol Workers' Party", "Federal Congress", "Sol Constitution Party"}})},
+		{"systems_factions_absent_not_strings", systemsTool, systems(map[string]any{"factions_absent": []any{1}})},
+		{"systems_factions_absent_not_a_list", systemsTool, systems(map[string]any{"factions_absent": "Mother Gaia"})},
+		{"systems_controlling_faction_a_list", systemsTool, systems(map[string]any{"controlling_faction": []string{"Mother Gaia"}})},
+		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
+		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
+		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
 		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},
 		{"stars_unknown_kind", starsTool, stars(map[string]any{"kinds": []string{"Neutron Star"}})},
 		{"stars_kinds_not_a_list", starsTool, stars(map[string]any{"kinds": "neutron_star"})},

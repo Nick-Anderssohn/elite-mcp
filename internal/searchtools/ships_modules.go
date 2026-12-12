@@ -151,7 +151,9 @@ func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, s
 		if len(in.Ships) == 0 && len(in.Modules) == 0 {
 			return findShipsAndModulesOutput{}, toolkit.UserError(neitherShipsNorModules)
 		}
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		unread := in
+		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
+		ref, from, err := checkedStart(ctx, st, shipsModulesQuery(unread), shipsModulesQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findShipsAndModulesOutput{}, err
 		}

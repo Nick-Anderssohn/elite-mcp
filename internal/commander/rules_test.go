@@ -792,7 +792,13 @@ func TestValuesHaveNames(t *testing.T) {
 		{NotLookedFor.String(), "not looked for"},
 		{PowerPlantNotListed.String(), "power plant not listed"},
 		{PowerFileOfAnotherShip.String(), "power file of another ship"},
+		{NotTheShipFlown.String(), "not the ship flown"},
 		{Known(0).String(), "unknown Known"},
+		{TheShipFlown.String(), "the ship flown"},
+		{ShipInStorage.String(), "a ship in storage"},
+		{NotThePlayersShip.String(), "not one of the player's ships"},
+		{ShipCannotBeTold.String(), "cannot be told"},
+		{WhoseShip(0).String(), "unknown whose ship"},
 		{GameIsClosed.String(), "closed"},
 		{GameIsStarting.String(), "starting"},
 		{GameIsOpen.String(), "open"},
@@ -820,7 +826,14 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnRankRewardNotCounted.String(), "rank reward not counted"},
 		{WarnGameNewerThanChecked.String(), "game newer than checked"},
 		{WarnSideFileUnusable.String(), "side file unusable"},
+		{WarnSignalTypeNotListed.String(), "signal type not listed"},
+		{WarnCrimeLinesNotRead.String(), "crime lines not read"},
+		{WarnPaymentsMatchingNothing.String(), "payments matching nothing"},
+		{WarnDeathsNotFollowed.String(), "deaths not followed"},
 		{WarningKind(0).String(), "unknown warning kind"},
+		{CrimeFine.String(), "fines"},
+		{CrimeBounty.String(), "bounties"},
+		{CrimeKind(0).String(), "unknown crime kind"},
 	} {
 		if c.got != c.want {
 			t.Errorf("String() = %q, want %q", c.got, c.want)

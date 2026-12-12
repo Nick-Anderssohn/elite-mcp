@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-12T13:15:36Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-12, by sending the requests the program builds for scenario M4 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the type list is kept whole; the station search keeps every one of its 7 rows, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy), its ships and modules removed, and each row's market list cut to every entry Spansh marks is_home_station, one entry marked is_rare alone and one entry with neither mark. No station of the answer is in a colonised system, so no name was replaced. requests/stations.json is the body the program sent, with its marketplace filter: its market_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's market data lies at least an hour inside the 30-day window cut from it (the default age limit of a rare goods search): the oldest, 2026-12-11T22:29:33Z, is 29.4 days inside.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Lave",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

@@ -55,8 +55,8 @@ type MaterialAmount struct {
 	Name string
 	// Count is how many: in a MaterialsListed, the count held; in a
 	// MaterialsChanged, the change, positive for materials added and
-	// negative for materials spent; in a roll's Ingredients, the count the
-	// line lists.
+	// negative for materials spent; in a roll's Ingredients and in a
+	// Synthesised's Materials, the count the line lists.
 	Count int
 }
 
@@ -78,6 +78,18 @@ type MaterialsListed struct {
 type MaterialsChanged struct {
 	Stamp
 	Changes []MaterialAmount
+}
+
+// Synthesised is a Synthesis line that lists materials: what the synthesis
+// spent, as the line's Materials list gives them, each with its count as
+// written (above zero). It says which spend is a synthesis, so that a replay
+// can compare it with a recipe of gamedata's synthesis table, as a roll's
+// Ingredients say which spend is a roll. No rule of state reads it: the
+// line's MaterialsChanged, decoded from the same list, is what spends the
+// materials held, and a synthesis is one change since the list.
+type Synthesised struct {
+	Stamp
+	Materials []MaterialAmount
 }
 
 // heldMaterials is one commander's materials: the last list, with every

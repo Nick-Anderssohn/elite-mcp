@@ -19,6 +19,25 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemAboveMax:  {"is above the largest value allowed", "Use a value within the limit the tool's input schema gives."},
 	search.ProblemBelowMin:  {"is below the least value allowed", "Use a value no lower than the minimum the tool's input schema gives, or leave it out."},
 	search.ProblemNotInSet:  {"is not one of the allowed values", "Use one of the values the tool's input schema lists."},
+	// Only find_systems reports it, for factions_present, whose value is
+	// then how many different factions it and controlling_faction name.
+	search.ProblemAboveJointMax: {
+		fmt.Sprintf("is the number of different minor factions factions_present and controlling_faction name together, above the %d they may name together", search.MaxFactions),
+		fmt.Sprintf("Name at most %d different factions in factions_present and controlling_faction together, and call again.", search.MaxFactions),
+	},
+	// Only find_systems reports it, for factions_absent, whose value is then
+	// the name as the caller wrote it there.
+	search.ProblemContradicts: {
+		"names a faction the same call asks to be present or in control",
+		"A faction cannot be asked for both ways: name it in one place, and call again.",
+	},
+	// Only find_systems reports it, for controlling_power, power_state and
+	// powers, whose first value that cannot go with the role asked for is
+	// then the value.
+	search.ProblemNotWithRole: {
+		"cannot be given together with the pledge_role asked for",
+		"Leave one of the two out and call again.",
+	},
 }
 
 // toolError turns an error from the search domain into the error the model
@@ -57,8 +76,11 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 	case errors.As(err, &refused):
 		return toolkit.UserError(refusalText(refused.Names)), true
 	case errors.As(err, &unnamed):
-		if unnamed.Vocabulary == search.VocabStation {
+		switch unnamed.Vocabulary {
+		case search.VocabStation:
 			return toolkit.UserError(unknownStationText(unnamed)), true
+		case search.VocabFaction:
+			return toolkit.UserError(unknownFactionText(unnamed)), true
 		}
 		return toolkit.UserError(refusalText([]*search.UnknownNameError{unnamed})), true
 	case errors.As(err, &unavail):
@@ -156,6 +178,26 @@ func unknownStationText(e *search.UnknownNameError) string {
 		e.Vocabulary, e.Name, quoteAll(names))
 }
 
+// unknownFactionText is the text of a minor faction's name that is in no
+// system of the source's data: its name lookup offered no name that matches
+// it, and no system lists a faction named exactly so. A faction has no list,
+// so it gives the lookup's own closest names. It does not say that no search
+// was made: the search for the name as typed may have been.
+func unknownFactionText(e *search.UnknownNameError) string {
+	if len(e.Suggestions) == 0 {
+		return fmt.Sprintf("No %s is named %q in "+sourceName+"'s data: its name lookup offers no similar name, "+
+			"and no system lists a faction named exactly so. "+
+			"Check the name with the user and call again, writing it exactly as the game spells it, capitals included.",
+			e.Vocabulary, e.Name)
+	}
+	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
+	return fmt.Sprintf("No %s is named %q in "+sourceName+"'s data: its name lookup offers no such name, "+
+		"and no system lists a faction named exactly so. The closest names the lookup offers are: %s. "+
+		"If one of them is the faction the user meant, call again with that name; "+
+		"otherwise check the name with the user, and write it exactly as the game spells it, capitals included.",
+		e.Vocabulary, e.Name, quoteAll(names))
+}
+
 // closeMeans says what makes a name one of a refused name's closest names.
 // It names every way search ranks one, and claims none of them for a given
 // name: "Frame Shift Drive" is offered first for FSD, and is not spelled
@@ -229,7 +271,7 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 	for i, g := range groups {
 		for _, n := range g.names {
 			count++
-			if n.Listed == nil && n.ListSize > 0 {
+			if heldBack(n) {
 				sentence(heldBackText(n))
 				continue
 			}
@@ -247,7 +289,7 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 		switch {
 		case g.listed == nil:
 		case show[i]:
-			sentence(fmt.Sprintf("Every %s %s lists, %d names: %s.", g.vocab, sourceName, len(g.listed), quoteAll(g.listed)))
+			sentence(listedSentence(g.vocab, g.listed))
 		default:
 			sentence(fmt.Sprintf("%s's %s list holds %d names, too many to show here.", sourceName, g.vocab, g.size))
 		}
@@ -263,14 +305,34 @@ func renderRefusal(groups []refusalGroup, show []bool) string {
 	return b.String()
 }
 
+// listedSentence is the sentence that gives a list of the source whole. Every
+// text that shows a whole list writes it through here, so that all of them
+// read alike.
+func listedSentence(vocab search.OpenVocabulary, listed []string) string {
+	return fmt.Sprintf("Every %s %s lists, %d names: %s.", vocab, sourceName, len(listed), quoteAll(listed))
+}
+
+// heldBack says whether search held the list of an unknown name back: it
+// gave no list, and the list holds names.
+func heldBack(n *search.UnknownNameError) bool {
+	return n.Listed == nil && n.ListSize > 0
+}
+
 // heldBackText is the text of an unknown name of a long list that search
-// held back: the names that share a word with it or differ from it only by a
-// final s, which are all it offers, and the count of the list. It shows
-// nothing else of the list, and never calls what it shows the whole list.
+// held back: that no such name is listed, and then what heldBackNames says.
 func heldBackText(n *search.UnknownNameError) string {
-	return fmt.Sprintf("No %s is named %q. Every name %s lists that shares a word with it or differs from it only by a final s: %s. "+
+	return fmt.Sprintf("No %s is named %q. ", n.Vocabulary, n.Name) + heldBackNames(n)
+}
+
+// heldBackNames is what a text shows of a long list that search held back,
+// after the sentence that says the name is not listed: the names that share
+// a word with it or differ from it only by a final s, which are all search
+// offers, and the count of the list. It shows nothing else of the list, and
+// never calls what it shows the whole list.
+func heldBackNames(n *search.UnknownNameError) string {
+	return fmt.Sprintf("Every name %s lists that shares a word with it or differs from it only by a final s: %s. "+
 		"%s's %s list holds %d names, and none of the others shares a word with %q.",
-		n.Vocabulary, n.Name, sourceName, quoteAll(n.Suggestions), sourceName, n.Vocabulary, n.ListSize, n.Name)
+		sourceName, quoteAll(n.Suggestions), sourceName, n.Vocabulary, n.ListSize, n.Name)
 }
 
 // quoteAll writes names in quotes, with a comma and a space between them.

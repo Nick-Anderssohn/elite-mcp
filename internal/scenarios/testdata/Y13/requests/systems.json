@@ -1,0 +1,19 @@
+{
+  "filters": {
+    "name": {
+      "value": [
+        "Sol"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

@@ -7,10 +7,11 @@ import (
 )
 
 // TestNewFieldsAtZeroWriteTheLineOfBefore checks that a place builder whose
-// politics are left at their zero value, and a Powerplay builder whose
-// fields are, writes byte for byte the line it wrote before either was
-// added: the stored journal folders and every test built on these lines
-// stay as they were.
+// politics are left at their zero value, a Powerplay builder whose fields
+// are, a Loadout whose rebuy cost is and a Module whose ammunition is,
+// writes byte for byte the line it wrote before the field was added: the
+// stored journal folders and every test built on these lines stay as they
+// were. Each case is a subtest of its name.
 func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
 	const unread = `"Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }`
 	const head = `{ "timestamp":"2026-12-01T12:00:00Z", "event":`
@@ -35,11 +36,118 @@ func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
 		"powerplay_merits": {PowerplayMerits{}.Line(), head + `"PowerplayMerits", "Power":"Made Up Power", "MeritsGained":50, ` +
 			`"TotalMerits":1284, ` + unread},
 		"powerplay_rank": {PowerplayRank{}.Line(), head + `"PowerplayRank", "Power":"Made Up Power", "Rank":4, ` + unread},
+		"loadout": {Loadout{}.Line(), head + `"Loadout", "Ship":"sidewinder", "ShipID":1, "ShipName":"Made Up", "ShipIdent":"TP-01", ` +
+			`"ModulesValue":0, "HullValue":0, "HullHealth":1, "UnladenMass":26.5, "CargoCapacity":4, "MaxJumpRange":9.25, ` +
+			`"FuelCapacity":{"Main":2,"Reserve":0.25}, "Rebuy":0, ` +
+			`"Modules":[{"Health":1,"Item":"int_powerplant_size2_class1","On":true,"Priority":1,"Slot":"PowerPlant"}], ` + unread},
+		"module": {Module{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 2}.Object(),
+			`{ "Slot":"MediumHardpoint2", "Item":"hpt_multicannon_gimbal_medium", "On":true, "Priority":2, "Health":1, "Value":1000 }`},
+		"docked": {Docked{}.Line(), head + `"Docked", "StationName":"Abraham Lincoln", "StationType":"Orbis", "Taxi":false, ` +
+			`"Multicrew":false, "StarSystem":"Sol", "SystemAddress":10000000001, "MarketID":3000000001, "StationServices":["dock","refuel"], ` +
+			`"DistFromStarLS":500.25, ` + unread},
+		"undocked": {Undocked{}.Line(), head + `"Undocked", "StationName":"Abraham Lincoln", "StationType":"Orbis", ` +
+			`"MarketID":3000000001, "Taxi":false, "Multicrew":false, ` + unread},
+		"listed_mission": {Missions{Active: []ListedMission{{MissionID: 5, Expires: 60}}}.Line(), head + `"Missions", ` +
+			`"Active":[ { "MissionID":5, "Name":"Mission_Delivery", "PassengerMission":false, "Expires":60 } ], "Failed":[], "Complete":[], ` + unread},
+		"conflict_side": {ConflictSide{Name: "A", Stake: "Made Up Port", WonDays: 1}.object(),
+			`{ "Name":"A", "Stake":"Made Up Port", "WonDays":1 }`},
+		"modified_value_as_text": {Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;"}.object(),
+			`{ "Label":"WeaponMode", "ValueStr":"$MADE_UP_Mode;", "ValueStr_Localised":"Made Up" }`},
 	} {
-		if c.got != c.want {
-			t.Errorf("%s:\n got %s\nwant %s", name, c.got, c.want)
-		}
+		t.Run(name, func(t *testing.T) {
+			if c.got != c.want {
+				t.Errorf("\n got %s\nwant %s", c.got, c.want)
+			}
+		})
 	}
+}
+
+// TestLoadoutBuildersWriteWhatTheyAreGiven checks that the rebuy cost of a
+// Loadout and the ammunition of a Module are written as given, a value of a
+// type the game never writes among them, and that a module's two keys stand
+// after Priority and before Health, where the game writes them.
+func TestLoadoutBuildersWriteWhatTheyAreGiven(t *testing.T) {
+	for name, c := range map[string]struct {
+		rebuy, clip, hopper any
+	}{
+		"numbers":     {1234500, 90, 2100},
+		"zero":        {0, 0, 0},
+		"fraction":    {2.5, 1.5, -1},
+		"wrong_types": {"lots", true, map[string]any{"a": 1.0}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := Module{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", AmmoInClip: c.clip, AmmoInHopper: c.hopper}
+			got := decodeLine(t, Loadout{Rebuy: c.rebuy, Modules: []Module{m}}.Line())
+			if g, _ := json.Marshal(got["Rebuy"]); string(g) != mustJSON(t, c.rebuy) {
+				t.Errorf("Rebuy = %s, want %s", g, mustJSON(t, c.rebuy))
+			}
+			module := got["Modules"].([]any)[0].(map[string]any)
+			for key, want := range map[string]any{"AmmoInClip": c.clip, "AmmoInHopper": c.hopper} {
+				if g, _ := json.Marshal(module[key]); string(g) != mustJSON(t, want) {
+					t.Errorf("%s = %s, want %s", key, g, mustJSON(t, want))
+				}
+			}
+			object := m.Object()
+			order := []int{
+				strings.Index(object, `"Priority"`), strings.Index(object, `"AmmoInClip"`),
+				strings.Index(object, `"AmmoInHopper"`), strings.Index(object, `"Health"`),
+			}
+			for i := 1; i < len(order); i++ {
+				if order[i-1] < 0 || order[i] <= order[i-1] {
+					t.Errorf("keys out of the game's order: %s", object)
+					break
+				}
+			}
+		})
+	}
+}
+
+// TestDisplayTextBuildersWriteWhatTheyAreGiven checks that each of the four
+// display texts a builder can write, the twin of a station's name, of a
+// listed mission's name, of a stake and of a modified value given as text,
+// is written as given, a value of a type the game never writes among them,
+// directly after the key it is the twin of.
+func TestDisplayTextBuildersWriteWhatTheyAreGiven(t *testing.T) {
+	for name, value := range map[string]any{
+		"text": "Made Up Text", "empty": "", "spaces": "  ", "number": 7, "object": map[string]any{"a": 1.0}, "boolean": true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for line, c := range map[string]struct {
+				object       string
+				key, twinKey string
+			}{
+				"docked":         {Docked{StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"undocked":       {Undocked{StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"location":       {Location{Docked: true, StationNameLocalised: value}.Line(), "StationName", "StationName_Localised"},
+				"listed_mission": {onlyItem(listedMissions([]ListedMission{{NameLocalised: value}})), "Name", "Name_Localised"},
+				"conflict_side":  {ConflictSide{Name: "A", Stake: "B", StakeLocalised: value}.object(), "Stake", "Stake_Localised"},
+				"modified_value": {Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;", ValueStrLocalised: value}.object(),
+					"ValueStr", "ValueStr_Localised"},
+			} {
+				var got map[string]any
+				if err := json.Unmarshal([]byte(c.object), &got); err != nil {
+					t.Fatalf("%s: %v: %s", line, err, c.object)
+				}
+				if g, _ := json.Marshal(got[c.twinKey]); string(g) != mustJSON(t, value) {
+					t.Errorf("%s: %s = %s, want %s", line, c.twinKey, g, mustJSON(t, value))
+				}
+				if i, j := strings.Index(c.object, `"`+c.key+`":`), strings.Index(c.object, `"`+c.twinKey+`":`); i < 0 || j < i ||
+					!strings.HasPrefix(c.object[i:], `"`+c.key+`":`+encode(got[c.key])+`, "`+c.twinKey+`":`) {
+					t.Errorf("%s: %s is not directly after %s: %s", line, c.twinKey, c.key, c.object)
+				}
+			}
+		})
+	}
+	// Omit leaves out a modified value's display text, which is written
+	// otherwise even when given none.
+	if got := (Modifier{Label: "WeaponMode", ValueStr: "x", Omit: []string{"ValueStr_Localised"}}).object(); strings.Contains(got, "_Localised") {
+		t.Errorf("a modified value with its display text left out: %s", got)
+	}
+}
+
+// onlyItem returns the one object of a list a builder wrote.
+func onlyItem(l any) string {
+	return strings.TrimSuffix(strings.TrimPrefix(string(l.(verbatim)), "[ "), " ]")
 }
 
 // TestPowerplayBuildersWriteWhatTheyAreGiven checks that each field of the

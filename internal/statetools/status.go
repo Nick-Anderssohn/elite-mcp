@@ -23,7 +23,7 @@ const commanderStatusDescription = "Reports where the player is in Elite Dangero
 	"A ship the player has not named has no name in the answer. " +
 	"game_state says whether the game is closed, starting or open; open can also be a game that crashed, because a crash writes no closing line. " +
 	"Credits are as of the last login unless the game is running and has written a newer balance; credits_source says which. " +
-	"The amount of a bounty or a fine on the player is not shown. " +
+	"A bounty or a fine on the player is not shown here; fines_and_bounties reports what the journal recorded of them. " +
 	legalStateSentences +
 	envelopeSentences + "\n" +
 	`Example: {}`
@@ -155,7 +155,7 @@ func statusOutput(v commander.StatusView) commanderStatusOutput {
 	}
 
 	if sh := v.Ship; sh.Known == commander.KnownYes {
-		ship, gaps := shipOut(sh)
+		ship, gaps := shipOutOf("ship", sh, commander.TheShipFlown)
 		out.Ship = &ship
 		missing = append(missing, gaps...)
 	} else {
@@ -196,17 +196,19 @@ func commanderReason(v commander.StatusView) commander.Known {
 	return commander.NotInJournals
 }
 
-// shipOut maps a known ship to its part of the answer, the property ship,
-// and lists the parts of it the journal has not given.
-func shipOut(sh commander.ShipIdentity) (shipOutput, []notKnown) {
-	return shipOutAs("ship", sh)
-}
-
-// shipOutAs maps a known ship to the property prop of the answer, and lists
-// the parts of it the journal has not given, each named under prop.
-func shipOutAs(prop string, sh commander.ShipIdentity) (shipOutput, []notKnown) {
+// shipOutOf maps a known ship of whose case to the property prop of the
+// answer, and lists the parts of it the journal has not given, each named
+// under prop: the one helper that shows a ship. A part the journal has not
+// given is "not written yet" of the ship flown, as just after a swap; of a
+// ship in storage, which no login still arriving writes, it is a part no
+// journal file read gives.
+func shipOutOf(prop string, sh commander.ShipIdentity, whose commander.WhoseShip) (shipOutput, []notKnown) {
+	notWritten := ""
+	if whose == commander.ShipInStorage {
+		notWritten = storedShipNotGiven
+	}
 	gap := func(field string) notKnown {
-		return part{name: prop + "." + field, how: shipLoadoutHow}.missing(commander.NotWrittenYet)
+		return part{name: prop + "." + field, how: shipLoadoutHow, notWritten: notWritten}.missing(commander.NotWrittenYet)
 	}
 	out := shipOutput{Type: sh.TypeName, TypeCode: sh.TypeCode}
 	if out.Type == "" {

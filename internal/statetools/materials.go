@@ -79,8 +79,8 @@ const materialsRefreshedAtLogin = "The game writes the full list of materials at
 	"going to the main menu and back into the game is a login."
 
 // unloggedGainSentences is what the descriptions of materials,
-// engineering_plan and material_trade say of a gain of materials the game
-// does not log. It is written once, here. It says no reward was claimed and
+// engineering_plan, material_trade and synthesis say of a gain of materials
+// the game does not log. It is written once, here. It says no reward was claimed and
 // gives no count of what is missing: the server can know neither.
 const unloggedGainSentences = "The game has been seen to write no journal line for the materials of a Powerplay rank reward, which the game calls a care package, " +
 	"so the counts the server holds leave them out until the game writes its next full list, at the next login. " +

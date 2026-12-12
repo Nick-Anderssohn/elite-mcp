@@ -16,8 +16,9 @@ import (
 )
 
 // maxInstructionsChars is the most characters the server instructions may
-// have.
-const maxInstructionsChars = 3600
+// have. Claude Code cuts instructions at 4,096 characters, and each new tool
+// is named in them.
+const maxInstructionsChars = 4000
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -108,6 +109,44 @@ func TestInstructionsSayToPassOnARefresh(t *testing.T) {
 	}
 }
 
+// factionSearchRuns are the two runs of words the instructions gained for
+// the minor faction searches: the systems by a faction present, absent or
+// in control, after the faction state, and every faction of one system,
+// system_factions, before the sentence's full stop.
+var factionSearchRuns = []string{
+	", by a minor faction present, absent or in control",
+	"; and every minor faction of one system",
+}
+
+// maxFactionSearchChars is the most characters the two runs of
+// factionSearchRuns may add together.
+const maxFactionSearchChars = 110
+
+// TestInstructionsNameTheFactionSearches checks that the instructions name
+// the minor faction searches in their two runs of words, each in its place
+// in the sentence of the systems search, and that the two add at most
+// maxFactionSearchChars characters together.
+func TestInstructionsNameTheFactionSearches(t *testing.T) {
+	const sentence = "and star systems by faction state, by a minor faction present, absent or in control, " +
+		"allegiance, security level or Powerplay; and every minor faction of one system. "
+	if n := strings.Count(instructions, sentence); n != 1 {
+		t.Errorf("the instructions hold the sentence of the systems search %d times, want once: %q", n, instructions)
+	}
+	total := 0
+	for _, run := range factionSearchRuns {
+		if n := strings.Count(instructions, run); n != 1 {
+			t.Errorf("the instructions hold %q %d times, want once", run, n)
+		}
+		total += utf8.RuneCountInString(run)
+	}
+	if total > maxFactionSearchChars {
+		t.Errorf("the two runs have %d characters, want at most %d", total, maxFactionSearchChars)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
 // TestInstructionsNameEveryTool checks that the server instructions name
 // the kind of question each tool answers, and that every tool the server
 // offers is in that list, so a new tool cannot be added without its words.
@@ -117,9 +156,10 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
 		"find_ships_and_modules": {"ships and modules"},
 		"find_bodies":            {"planets, moons and stars"},
-		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
+		"find_systems":           {"star systems", "faction state", "minor faction present, absent or in control", "allegiance", "security level", "Powerplay"},
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
 		"system_distance":        {"distance between two systems", "least number of jumps"},
+		"system_factions":        {"every minor faction of one system"},
 		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
 		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
@@ -128,6 +168,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
+		"synthesis":              {"synthesis", "what the player can synthesise from the materials held", "how many times"},
 		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
 		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank", "reputation with the superpowers"},
 		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
@@ -138,6 +179,8 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 			"current_system_politics", "politics of the system the player is in", "Powerplay state", "whether the player's Power controls it",
 			"factions with their influence", "reputation with each",
 		},
+		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
+		"fines_and_bounties":     {"fines_and_bounties", finesAndBountiesWords},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -151,6 +194,136 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		if _, ok := words[name]; !ok {
 			t.Errorf("the server offers %s, which this test does not know the words for", name)
 		}
+	}
+}
+
+// maxToolClauseChars is the most characters the clause of the instructions
+// that names current_system_signals, or fines_and_bounties, may have,
+// counted from the first letter of the tool's name up to the "; " or ". "
+// that ends it.
+const maxToolClauseChars = 120
+
+// TestSignalsClauseOfTheInstructions checks the clause of the instructions
+// that names current_system_signals: it comes after that of
+// current_system_politics, starts with the tool's name, says what it lists,
+// and is at most maxToolClauseChars long.
+func TestSignalsClauseOfTheInstructions(t *testing.T) {
+	const name = "current_system_signals"
+	start := strings.Index(instructions, name+", ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
+	}
+	if politics := strings.Index(instructions, "current_system_politics, "); politics < 0 || politics > start {
+		t.Errorf("the clause of %s does not come after that of current_system_politics: %q", name, instructions)
+	}
+	clause := instructions[start:]
+	end := len(clause)
+	for _, sep := range []string{"; ", ". "} {
+		if i := strings.Index(clause, sep); i >= 0 && i < end {
+			end = i
+		}
+	}
+	clause = clause[:end]
+	if want := "the signals the game has listed in the system the player is in"; !strings.Contains(clause, want) {
+		t.Errorf("the clause lacks %q: %q", want, clause)
+	}
+	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
+		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
+	}
+}
+
+// finesAndBountiesWords are the words of the instructions that say what
+// fines_and_bounties answers.
+const finesAndBountiesWords = "the fines and bounties on the player as the journal recorded them, by faction or Power and system"
+
+// TestInstructionsWordsForFinesAndBounties checks the clause of the
+// instructions that names fines_and_bounties: it is among the state tools'
+// clauses, after that of unclaimed_vouchers, the earnings it is not; it is the
+// tool's name and its words; and it is at most maxToolClauseChars long,
+// counted from the first letter of the tool's name up to the semicolon that
+// ends it. The instructions stay under maxInstructionsChars.
+func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
+	const name = "fines_and_bounties"
+	start := strings.Index(instructions, name+", ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
+	}
+	if vouchers := strings.Index(instructions, "unclaimed_vouchers, "); vouchers < 0 || vouchers > start {
+		t.Errorf("the clause of %s does not come after that of unclaimed_vouchers: %q", name, instructions)
+	}
+	clause, _, ended := strings.Cut(instructions[start:], ";")
+	if !ended {
+		t.Fatalf("no semicolon ends the clause of %s: %q", name, instructions[start:])
+	}
+	if want := name + ", " + finesAndBountiesWords; clause != want {
+		t.Errorf("the clause is %q, want %q", clause, want)
+	}
+	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
+		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
+// maxSynthesisWordsChars is the most characters the words of the
+// instructions that name synthesis may have, counted from the space before
+// the tool's name up to the semicolon that ends them.
+const maxSynthesisWordsChars = 90
+
+// TestInstructionsNameSynthesisBriefly checks the words of the instructions
+// that name synthesis: they are exactly the words planned, once, right after
+// those of material_trade, whose recipes the player's materials also feed;
+// they are at most maxSynthesisWordsChars long; and the instructions stay
+// under maxInstructionsChars.
+func TestInstructionsNameSynthesisBriefly(t *testing.T) {
+	const want = " synthesis, what the player can synthesise from the materials held, and how many times;"
+	if synthesisWords != want {
+		t.Errorf("synthesisWords is %q, want %q", synthesisWords, want)
+	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	const after = "leaving alone what an engineering plan needs;"
+	if !strings.Contains(instructions, after+want+" ") {
+		t.Errorf("the words do not come right after those of material_trade: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxSynthesisWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxSynthesisWordsChars, want)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
+}
+
+// maxRolePowerSentenceChars is the most characters the sentence of the
+// instructions on a search by Powerplay role may have.
+const maxRolePowerSentenceChars = 100
+
+// TestInstructionsSayWhereTheRolePowerComesFrom checks the sentence of the
+// instructions on a search by Powerplay role that names no Power: it is
+// word for word the one sentence planned, once, right after the sentence
+// that says where a search starts, at most maxRolePowerSentenceChars long;
+// and the instructions stay under maxInstructionsChars.
+func TestInstructionsSayWhereTheRolePowerComesFrom(t *testing.T) {
+	const want = "A search by Powerplay role takes the pledged Power from those files when no Power is named."
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the sentence %d times, want once: %q", n, instructions)
+	}
+	if got := strings.TrimSpace(rolePowerSentence); got != want {
+		t.Errorf("rolePowerSentence is %q, want %q", got, want)
+	}
+	if n := utf8.RuneCountInString(want); n > maxRolePowerSentenceChars {
+		t.Errorf("the sentence has %d characters, want at most %d", n, maxRolePowerSentenceChars)
+	}
+	const before = "A search starts from the system the user names; when none is named, it starts from the system the player is in, " +
+		"read from those journal files, and the answer says so. "
+	if !strings.Contains(instructions, before+want) {
+		t.Errorf("the sentence does not come right after the one that says where a search starts: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
 	}
 }
 
@@ -191,6 +364,7 @@ var stateTools = map[string]bool{
 	"engineers":               true,
 	"engineering_plan":        true,
 	"material_trade":          true,
+	"synthesis":               true,
 	"missions":                true,
 	"commander_ranks":         true,
 	"unclaimed_vouchers":      true,
@@ -198,6 +372,8 @@ var stateTools = map[string]bool{
 	"stored_modules":          true,
 	"powerplay_status":        true,
 	"current_system_politics": true,
+	"current_system_signals":  true,
+	"fines_and_bounties":      true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

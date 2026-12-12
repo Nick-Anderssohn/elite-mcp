@@ -465,7 +465,7 @@ func (s *State) StoredModules(now time.Time) StoredModules {
 	out := StoredModules{
 		Known:            KnownYes,
 		ListedAt:         h.listAt,
-		QuotedTo:         h.quotedTo.view(),
+		QuotedTo:         h.quotedTo.view(s),
 		ChangesSinceList: h.changes,
 		Modules:          make([]StoredModule, len(h.modules)),
 	}

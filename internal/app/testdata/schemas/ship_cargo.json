@@ -1,6 +1,6 @@
 {
   "name": "ship_cargo",
-  "description": "Reports what is in the cargo hold of the ship the player flies in Elite Dangerous: each kind of goods with its tons, how many of them are stolen and whether they are for a mission; the tons in the hold, the hold's capacity and the room left; the stolen units in all; and the player's legal state. It reads the game's own journal files and its Cargo.json on this PC, and changes nothing; it calls no outside service. It is the ship's hold, never the SRV's: a cargo list of the SRV is not used. The cargo is the game's Cargo.json when that lists the ship's hold and is not older than the journal's last cargo line, and otherwise the last journal line that listed the hold; cargo_source says which, and cargo_as_of when it was written. capacity_t is the cargo capacity the game wrote with the ship's last loadout, so it is as old as that loadout, which capacity_as_of gives. The name of goods is the display name the game wrote beside their code, in the game's language, or the code when the game wrote none. At most 100 kinds of goods are listed, the largest first; kinds_left_out and tons_left_out count the rest. legal_state is the game's own word for the player's legal state, passed on unchanged. The server knows the words Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid: Frontier's journal manual lists the first seven, and Allied and Thargoid are in the community's documentation of the journal; neither says what they mean, and the server explains none of them. The game writes one word at a time, so a passing one such as Speeding takes the place of the word before it. What has been seen, not a rule: the game has written Allied while the player was in systems their own Powerplay power controls, and Hostile while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. The legal state is known only while the game runs. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
+  "description": "Reports what is in the cargo hold of the ship the player flies in Elite Dangerous: each kind of goods with its tons, how many of them are stolen and whether they are for a mission; the tons in the hold, the hold's capacity and the room left; the stolen units in all; and the player's legal state. It reads the game's own journal files and its Cargo.json on this PC, and changes nothing; it calls no outside service. It is the ship's hold, never the SRV's: a cargo list of the SRV is not used. The cargo is the game's Cargo.json when that lists the ship's hold and is not older than the journal's last cargo line, and otherwise the last journal line that listed the hold; cargo_source says which, and cargo_as_of when it was written. capacity_t is the cargo capacity the game wrote with the ship's last loadout, so it is as old as that loadout, which capacity_as_of gives. The name of goods is the display name the game wrote beside their code, in the game's language, or the code when the game wrote none. At most 100 kinds of goods are listed, the largest first; kinds_left_out and tons_left_out count the rest. powerplay_good is true for goods whose code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles, and powerplay_total is the units of such goods in the hold, kinds left out included. EDDI is a community tool: its list says neither which Power a good belongs to nor what it is for, and it may hold goods the game no longer hands out. The server does not judge whether carrying such goods is a risk where the player is; who controls the system the player is in is in current_system_politics. legal_state is the game's own word for the player's legal state, passed on unchanged. The server knows the words Clean, IllegalCargo, Speeding, Wanted, Hostile, PassengerWanted, Warrant, Allied and Thargoid: Frontier's journal manual lists the first seven, and Allied and Thargoid are in the community's documentation of the journal; neither says what they mean, and the server explains none of them. The game writes one word at a time, so a passing one such as Speeding takes the place of the word before it. What has been seen, not a rule: the game has written Allied while the player was in systems their own Powerplay power controls, and Hostile while the player was in a system another Powerplay power controls, with no sign in the journal that the player was wanted there. The legal state is known only while the game runs. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "type": "object"
@@ -67,6 +67,10 @@
               "description": "The display name the game wrote beside the goods' code, in the game's language; the code when it wrote none.",
               "type": "string"
             },
+            "powerplay_good": {
+              "description": "True when the goods' code is on EDDI's list of the commodities of the game's Powerplay category, which the server bundles. False means only that the code is not on that list.",
+              "type": "boolean"
+            },
             "stolen_count": {
               "description": "How many of the units are stolen.",
               "type": "integer"
@@ -77,7 +81,8 @@
             "code",
             "count",
             "stolen_count",
-            "for_a_mission"
+            "for_a_mission",
+            "powerplay_good"
           ],
           "type": "object"
         },
@@ -128,6 +133,13 @@
         "type": [
           "null",
           "array"
+        ]
+      },
+      "powerplay_total": {
+        "description": "The units in the hold of goods whose code is on EDDI's list of the commodities of the game's Powerplay category, of every kind of goods, those left out included. Absent when the cargo is not known.",
+        "type": [
+          "null",
+          "integer"
         ]
       },
       "room_t": {

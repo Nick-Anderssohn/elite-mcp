@@ -1,0 +1,451 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "independent",
+      "conflict_progress": [
+        {
+          "percent": 65.9,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 12.2,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 4,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 2.4,
+          "power": "Nakato Kaine"
+        },
+        {
+          "percent": 0.4,
+          "power": "Edmund Mahon"
+        }
+      ],
+      "controlling_faction": "C.O.N.T.R.A.I.L",
+      "distance_ly": 26.1,
+      "government": "Democracy",
+      "name": "LHS 3558",
+      "population": 159282,
+      "power_state": "unoccupied",
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "primary_economy": "High Tech",
+      "security": "low",
+      "updated_at": "2026-12-12T10:24:40Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "federation",
+      "conflict_progress": [
+        {
+          "percent": 0,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 0,
+          "power": "A. Lavigny-Duval"
+        },
+        {
+          "percent": 0,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 0,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 0,
+          "power": "Zemina Torval"
+        }
+      ],
+      "controlling_faction": "Sol Workers' Party",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 28.7,
+      "government": "Democracy",
+      "name": "41 G. Arae",
+      "population": 219293,
+      "power_control_percent": 2.6,
+      "power_reinforcement": 0,
+      "power_state": "unoccupied",
+      "power_undermining": 0,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "High Tech",
+      "security": "low",
+      "updated_at": "2026-12-12T09:14:27Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "conflict_progress": [
+        {
+          "percent": 0.3,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 0.1,
+          "power": "Li Yong-Rui"
+        },
+        {
+          "percent": 0.1,
+          "power": "Denton Patreus"
+        },
+        {
+          "percent": 0,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 0,
+          "power": "A. Lavigny-Duval"
+        }
+      ],
+      "conflict_progress_omitted": 4,
+      "controlling_faction": "The Dark Wheel",
+      "distance_ly": 29.4,
+      "government": "Democracy",
+      "name": "L 32-9",
+      "population": 158830,
+      "power_state": "unoccupied",
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-12T09:32:41Z"
+    },
+    {
+      "age_hours": 21,
+      "allegiance": "federation",
+      "conflict_progress": [
+        {
+          "percent": 25.8,
+          "power": "Li Yong-Rui"
+        },
+        {
+          "percent": 25.5,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 5.6,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 5.4,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 0.7,
+          "power": "Denton Patreus"
+        }
+      ],
+      "conflict_progress_omitted": 1,
+      "controlling_faction": "Earth Defense Fleet",
+      "distance_ly": 30.75,
+      "government": "Corporate",
+      "name": "BD-17 588",
+      "population": 320193,
+      "power_state": "unoccupied",
+      "powers": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-11T12:56:28Z"
+    },
+    {
+      "age_hours": 11,
+      "allegiance": "federation",
+      "conflict_progress": [
+        {
+          "percent": 0.9,
+          "power": "Denton Patreus"
+        },
+        {
+          "percent": 0.6,
+          "power": "Li Yong-Rui"
+        },
+        {
+          "percent": 0.3,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 0,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 0,
+          "power": "Edmund Mahon"
+        }
+      ],
+      "conflict_progress_omitted": 2,
+      "controlling_faction": "Earth Defense Fleet",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 31.11,
+      "government": "Corporate",
+      "name": "LHS 183",
+      "population": 198332,
+      "power_control_percent": 1.8,
+      "power_reinforcement": 255,
+      "power_state": "unoccupied",
+      "power_undermining": 0,
+      "powers": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "medium",
+      "updated_at": "2026-12-11T23:32:30Z"
+    },
+    {
+      "age_hours": 17,
+      "allegiance": "federation",
+      "conflict_progress": [
+        {
+          "percent": 26,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 23.3,
+          "power": "A. Lavigny-Duval"
+        },
+        {
+          "percent": 7.9,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 4.1,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 0.4,
+          "power": "Li Yong-Rui"
+        }
+      ],
+      "conflict_progress_omitted": 3,
+      "controlling_faction": "Earth Defense Fleet",
+      "distance_ly": 31.12,
+      "government": "Corporate",
+      "name": "Core Sys Sector IR-W c1-25",
+      "population": 157792,
+      "power_state": "unoccupied",
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Service",
+      "security": "low",
+      "updated_at": "2026-12-11T16:47:14Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "federation",
+      "conflict_progress": [
+        {
+          "percent": 62,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 11.4,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 5.8,
+          "power": "Nakato Kaine"
+        },
+        {
+          "percent": 3.5,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 1.7,
+          "power": "Edmund Mahon"
+        }
+      ],
+      "controlling_faction": "Green Party of Bhritzameno",
+      "distance_ly": 31.23,
+      "government": "Democracy",
+      "name": "LHS 3255",
+      "population": 318897,
+      "power_state": "unoccupied",
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-12T05:55:46Z"
+    },
+    {
+      "age_hours": 47,
+      "allegiance": "independent",
+      "conflict_progress": [
+        {
+          "percent": 21.7,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 2.1,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 2,
+          "power": "Li Yong-Rui"
+        },
+        {
+          "percent": 0,
+          "power": "Yuri Grom"
+        }
+      ],
+      "controlling_faction": "Sirius Corporation",
+      "distance_ly": 31.89,
+      "government": "Corporate",
+      "name": "LFT 215",
+      "population": 158737,
+      "power_state": "unoccupied",
+      "powers": [
+        "Aisling Duval",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Service",
+      "security": "low",
+      "updated_at": "2026-12-10T10:47:43Z"
+    },
+    {
+      "age_hours": 50,
+      "allegiance": "alliance",
+      "conflict_progress": [
+        {
+          "percent": 11.1,
+          "power": "Edmund Mahon"
+        },
+        {
+          "percent": 2,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 1.3,
+          "power": "Nakato Kaine"
+        },
+        {
+          "percent": 1,
+          "power": "Yuri Grom"
+        }
+      ],
+      "controlling_faction": "Nobles of Dagr",
+      "distance_ly": 32.01,
+      "government": "Feudal",
+      "name": "Marcov's Point",
+      "population": 438714,
+      "power_state": "unoccupied",
+      "powers": [
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-10T08:28:04Z"
+    },
+    {
+      "age_hours": 4,
+      "allegiance": "empire",
+      "conflict_progress": [
+        {
+          "percent": 15.2,
+          "power": "Zemina Torval"
+        },
+        {
+          "percent": 8.1,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 6.2,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 1.5,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 1.2,
+          "power": "Felicia Winters"
+        }
+      ],
+      "conflict_progress_omitted": 4,
+      "controlling_faction": "East India Company",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 32.11,
+      "government": "Corporate",
+      "name": "Lopu Maris",
+      "population": 78727,
+      "power_control_percent": 16.9,
+      "power_reinforcement": 0,
+      "power_state": "unoccupied",
+      "power_undermining": 145,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Colony",
+      "security": "low",
+      "updated_at": "2026-12-12T05:43:26Z"
+    }
+  ],
+  "total": 170,
+  "total_is_capped": false
+}

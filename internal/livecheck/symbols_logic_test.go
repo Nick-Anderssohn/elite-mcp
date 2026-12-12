@@ -1,7 +1,9 @@
 package livecheck
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +28,8 @@ const (
 	madeUpEffect      = "special_made_up"
 	// madeUpLegalState is a legal state word the list lacks.
 	madeUpLegalState = "Pardoned"
+	// madeUpSignalType is a signal type word the list lacks.
+	madeUpSignalType = "MadeUpSignalType"
 )
 
 // tableMaterial returns a material of a list, named by its symbol, with the
@@ -54,7 +58,9 @@ func startJump(at time.Time, class string) string {
 // lacks is reported as the game wrote it, and a listed one, in any case, is
 // not. A material whose display name in a full list is not the table's name
 // is reported by its symbol, and a list whose names agree with the table's
-// is not.
+// is not. A signal type the list lacks, or that differs from a listed one in
+// case alone, is reported as the game wrote it, and a listed one, a
+// carrier's among them, is not.
 func TestLiveSymbolsLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	header := journaltest.Fileheader{At: at}.Line()
@@ -267,6 +273,35 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			seen:   map[string]int{tableLegal: 0},
 		},
 		{
+			// A type the list lacks, and a listed one written in another
+			// case, are each reported once, as written: the server compares
+			// a type as written. A carrier's name is never read.
+			name: "signal_type_not_listed",
+			lines: []string{header,
+				journaltest.FSSSignalDiscovered{At: at, SignalType: madeUpSignalType, SignalName: "Made Up Name"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at.Add(time.Second), SignalType: madeUpSignalType}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "combat", SignalName: "Made Up Conflict Zone"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "Combat", SignalName: "Made Up Conflict Zone"}.Line(),
+			},
+			unknown: map[string][]string{tableSignalTypes: {madeUpSignalType, "combat"}},
+			seen:    map[string]int{tableSignalTypes: 3},
+		},
+		{
+			// Every listed type passes, the two carrier types among them; a
+			// line with no type, or an empty one, is not seen.
+			name: "signal_types_listed",
+			lines: []string{header,
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "StationCoriolis", SignalName: "Made Up Station"}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: "USS", SignalName: "$USS_Distress;",
+					SignalNameLocalised: "Unidentified signal source", TimeRemaining: 600}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.FleetCarrierSignal, SignalName: journaltest.MadeUpFleetCarrier, IsStation: true}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.SquadronCarrierSignal, SignalName: journaltest.MadeUpSquadronCarrier}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, Omit: []string{"SignalType"}}.Line(),
+				journaltest.FSSSignalDiscovered{At: at, SignalType: journaltest.Empty}.Line(),
+			},
+			seen: map[string]int{tableSignalTypes: 4},
+		},
+		{
 			// A display name that differs from the table's, by an "s" or by
 			// case, is reported by the material's symbol, once, even when
 			// another list gives the table's name. A material the table
@@ -352,8 +387,53 @@ func TestLiveSymbolsLogic(t *testing.T) {
 		})
 	}
 
+	t.Run("display_texts", func(t *testing.T) {
+		r := symbolsOf(t, append([]string{header}, twinLines(at, "Made Up Text")...))
+		want := displayTextCount{StationRaw: 3, StationGiven: 3, MissionRaw: 3, MissionGiven: 3, StakeRaw: 6, StakeGiven: 6, ValueRaw: 2, ValueGiven: 2}
+		if r.DisplayTexts != want {
+			t.Errorf("display texts = %+v, want %+v: each twin at each of its places, counted raw and given", r.DisplayTexts, want)
+		}
+	})
+	t.Run("display_texts_that_hold_no_text", func(t *testing.T) {
+		for _, twin := range []any{"", "   ", 7, true, map[string]any{"Text": "Made Up"}, json.RawMessage("null")} {
+			r := symbolsOf(t, append([]string{header}, twinLines(at, twin)...))
+			if r.DisplayTexts != (displayTextCount{}) {
+				t.Errorf("display texts with twins that are %v = %+v, want none counted", twin, r.DisplayTexts)
+			}
+		}
+	})
+	t.Run("display_texts_not_given", func(t *testing.T) {
+		// The events of lines with no twin, beside the raw bytes of the same
+		// lines with their twins: a reader that gave no display text.
+		f := journaltest.New(t)
+		f.Journal(journaltest.Name(at, 1), append([]string{header}, twinLines(at, nil)...)...)
+		batches, err := readFolder(t.Context(), f.Dir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c displayTextCount
+		for _, b := range batches {
+			for _, e := range b.Events {
+				givenDisplayTexts(e, &c)
+			}
+		}
+		rawDisplayTexts([]byte(strings.Join(twinLines(at, "Made Up Text"), "\r\n")+"\r\n"), &c)
+		want := displayTextCount{StationRaw: 3, MissionRaw: 3, StakeRaw: 6, ValueRaw: 2}
+		if c != want {
+			t.Errorf("display texts not given = %+v, want %+v", c, want)
+		}
+	})
+	t.Run("display_texts_line", func(t *testing.T) {
+		c := displayTextCount{StationRaw: 1, StationGiven: 2, MissionRaw: 3, MissionGiven: 4, StakeRaw: 5, StakeGiven: 6, ValueRaw: 7, ValueGiven: 8}
+		want := "live symbols display_texts: station_raw=1 station_given=2 mission_raw=3 mission_given=4 " +
+			"stake_raw=5 stake_given=6 value_raw=7 value_given=8"
+		if got := c.String(); got != want {
+			t.Errorf("String = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("every_table_is_checked", func(t *testing.T) {
-		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
+		want := []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 		if !slices.Equal(symbolTables, want) {
 			t.Errorf("symbolTables = %q, want %q", symbolTables, want)
 		}
@@ -364,4 +444,53 @@ func TestLiveSymbolsLogic(t *testing.T) {
 			t.Errorf("String = %q, want %q", got, want)
 		}
 	})
+}
+
+// symbolsOf runs the symbol check over a folder of one journal file of the
+// lines given, and fails the test when a file is unreadable or a line is
+// dropped.
+func symbolsOf(t *testing.T, lines []string) symbolReading {
+	t.Helper()
+	f := journaltest.New(t)
+	f.Journal(journaltest.Name(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), 1), lines...)
+	r, err := checkSymbols(t.Context(), f.Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Unreadable != 0 || r.Dropped != 0 {
+		t.Fatalf("unreadable=%d dropped=%d, want 0 and 0", r.Unreadable, r.Dropped)
+	}
+	return r
+}
+
+// twinLines are lines that hold each of the four twins at each of its
+// places, with the twin given (nil writes none): a station's name on Docked,
+// Undocked and Location; a mission's name in each list of Missions; both
+// stakes of a conflict on Location, FSDJump and CarrierJump; and a modified
+// value given as text on a Loadout module and on EngineerCraft. Every symbol
+// and text is made up.
+func twinLines(at time.Time, twin any) []string {
+	conflicts := []journaltest.Conflict{{
+		Faction1: journaltest.ConflictSide{Name: "Made Up Faction", Stake: "$MADE_UP_Stake;", StakeLocalised: twin},
+		Faction2: journaltest.ConflictSide{Name: "Another Made Up Faction", Stake: "$MADE_UP_Stake;", StakeLocalised: twin},
+	}}
+	politics := journaltest.Politics{Conflicts: conflicts}
+	listed := []journaltest.ListedMission{{MissionID: 1, NameLocalised: twin, Expires: 600}}
+	modifier := journaltest.Modifier{Label: "WeaponMode", ValueStr: "$MADE_UP_Mode;", ValueStrLocalised: twin}
+	if twin == nil {
+		modifier.Omit = []string{"ValueStr_Localised"}
+	}
+	modifiers := []journaltest.Modifier{{Label: "Mass", Value: 26, OriginalValue: 20}, modifier}
+	const station = "$MADE_UP_Station:#index=1;"
+	return []string{
+		journaltest.Location{At: at, Docked: true, StationName: station, StationNameLocalised: twin, Politics: politics}.Line(),
+		journaltest.Docked{At: at, StationName: station, StationNameLocalised: twin}.Line(),
+		journaltest.Undocked{At: at, StationName: station, StationNameLocalised: twin}.Line(),
+		journaltest.FSDJump{At: at, Politics: politics}.Line(),
+		journaltest.CarrierJump{At: at, Politics: politics}.Line(),
+		journaltest.Missions{At: at, Active: listed, Failed: listed, Complete: listed}.Line(),
+		journaltest.Loadout{At: at, Modules: []journaltest.Module{{Slot: "FrameShiftDrive", Item: "int_hyperdrive_size5_class5",
+			Engineering: &journaltest.Engineering{Modifiers: modifiers}}}}.Line(),
+		journaltest.EngineerCraft{At: at, Engineering: journaltest.Engineering{Modifiers: modifiers}}.Line(),
+	}
 }

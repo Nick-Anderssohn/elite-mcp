@@ -611,12 +611,14 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// part. Every StationQuery field such a query uses has a property,
 		// but Sort, which has only one value it accepts; nothing else does.
 		// Market and MaxAgeDays belong to market queries.
-		if n := props["station_name"]; n.Type != "string" || n.Enum != nil || n.Default != nil {
-			t.Errorf("station_name = %+v, want a free string with no default", n)
+		for _, name := range []string{"station_name", "controlling_faction"} {
+			if n := props[name]; n.Type != "string" || n.Enum != nil || n.Default != nil {
+				t.Errorf("%s = %+v, want a free string with no default", name, n)
+			}
 		}
 		wantProps := []string{"reference_system", "max_distance_ly", "reference_system_only", "station_name", "services",
 			"material_trader", "technology_broker", "large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
-			"include_settlements", "limit", "page"}
+			"include_settlements", "limit", "page", "controlling_faction"}
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -644,6 +646,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 	t.Run("find_systems", testSystemsSchemaComesFromDomain)
 	t.Run("find_stars", testStarsSchemaComesFromDomain)
 	t.Run("system_distance", testDistanceSchemaComesFromDomain)
+	t.Run("system_factions", testSystemFactionsSchemaComesFromDomain)
 }
 
 func TestDescriptionRules(t *testing.T) {
@@ -701,6 +704,7 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("find_systems", testSystemsDescriptionRules)
 	t.Run("find_stars", testStarsDescriptionRules)
 	t.Run("system_distance", testDistanceDescriptionRules)
+	t.Run("system_factions", testSystemFactionsDescriptionRules)
 }
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
@@ -717,7 +721,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 				Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 				DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 				Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
-				UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+				ControllingFaction: long,
+				UpdatedAt:          fixedNow.Add(-99999 * time.Hour),
 			})
 		}
 		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
@@ -731,11 +736,13 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketLargestAnswerFitsBudget)
+	t.Run("find_commodity_markets_rare_goods", testMarketRareGoodsLargestAnswerFitsBudget)
 	t.Run("find_ships_and_modules", testShipsLargestAnswerFitsBudget)
 	t.Run("find_bodies", testBodiesLargestAnswerFitsBudget)
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)
 	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
 	t.Run("system_distance", testDistanceLargestAnswerFitsBudget)
+	t.Run("system_factions", testSystemFactionsLargestAnswerFitsBudget)
 }
 
 // TestFindStationsByName checks station_name: it reaches the query as the
@@ -925,10 +932,10 @@ func TestFindStationsDescriptionNamesAStation(t *testing.T) {
 
 func TestRegisterChecksItsArguments(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(nil, &fakeSearcher{}, nil, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil server")
 	}
-	if err := searchtools.Register(s, nil, nil, nil, journalDirFlag); err == nil {
+	if err := searchtools.Register(s, nil, nil, nil, nil, journalDirFlag); err == nil {
 		t.Error("Register accepted a nil searcher")
 	}
 }
@@ -937,7 +944,7 @@ func TestNilClockIsTimeNow(t *testing.T) {
 	p := solPage()
 	p.Stations[0].UpdatedAt = time.Now().Add(-5*time.Hour - 30*time.Minute)
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, &fakeSearcher{page: p}, nil, nil, nil, journalDirFlag); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

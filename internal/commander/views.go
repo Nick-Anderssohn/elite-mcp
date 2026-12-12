@@ -57,6 +57,11 @@ const (
 	// one flown now, in that ship or in its SRV or fighter: its figures are
 	// not this ship's, and it is not used.
 	PowerFileOfAnotherShip
+	// NotTheShipFlown is a power draw of a ship in storage, named by its id:
+	// the game keeps one ModulesInfo.json, written for the ship the player is
+	// aboard, so the draw is the ship flown's alone, and none is given for
+	// another ship.
+	NotTheShipFlown
 )
 
 // String returns the value's name, for logs and test failures.
@@ -80,6 +85,8 @@ func (k Known) String() string {
 		return "power plant not listed"
 	case PowerFileOfAnotherShip:
 		return "power file of another ship"
+	case NotTheShipFlown:
+		return "not the ship flown"
 	}
 	return "unknown Known"
 }
@@ -233,6 +240,28 @@ const (
 	// of a kind it does not expect (SideUnusable). Warning.File says which.
 	// What the file supplies is judged as for a file not ready.
 	WarnSideFileUnusable
+	// WarnSignalTypeNotListed is rows of the signals of the system whose type,
+	// as the game wrote it, is not one of AllSignalTypes: each is shown by the
+	// game's word for its type, with no name. Warning.Count says how many. It
+	// holds no word. commander never puts it in a Meta: an answer gives it for
+	// the rows it shows, through SignalWarnings.
+	WarnSignalTypeNotListed
+	// WarnCrimeLinesNotRead is crime lines, since the fines and bounties count
+	// from, that gave nothing the server reads: neither a faction with a fine
+	// or a bounty above zero, nor an entry of a Jurisdictions list.
+	// Warning.Count says how many. commander puts it in the Meta of
+	// FinesAndBountiesView alone, when the view is known.
+	WarnCrimeLinesNotRead
+	// WarnPaymentsMatchingNothing is payment lines, since the fines and
+	// bounties count from, that cleared no row of the estimate. Warning.Count
+	// says how many. commander puts it in the Meta of FinesAndBountiesView
+	// alone, when the view is known.
+	WarnPaymentsMatchingNothing
+	// WarnDeathsNotFollowed is deaths after the earliest crime line of the
+	// rows and records of the fines and bounties: the server does not follow
+	// what a death clears. Warning.Count says how many. commander puts it in
+	// the Meta of FinesAndBountiesView alone, when the view is known.
+	WarnDeathsNotFollowed
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -290,6 +319,14 @@ func (k WarningKind) String() string {
 		return "game newer than checked"
 	case WarnSideFileUnusable:
 		return "side file unusable"
+	case WarnSignalTypeNotListed:
+		return "signal type not listed"
+	case WarnCrimeLinesNotRead:
+		return "crime lines not read"
+	case WarnPaymentsMatchingNothing:
+		return "payments matching nothing"
+	case WarnDeathsNotFollowed:
+		return "deaths not followed"
 	}
 	return "unknown warning kind"
 }
@@ -318,7 +355,9 @@ type Warning struct {
 	// WarnMaterialNotInTable, WarnEngineerNotInTable,
 	// WarnEngineerStageUnknown, WarnBlueprintNotInTable, WarnRankNotInTable,
 	// WarnMissionWithoutDetails, WarnRedemptionsNamingNoFaction,
-	// WarnStationNotNamed and WarnStoredEngineeringNotKnown.
+	// WarnStationNotNamed, WarnStoredEngineeringNotKnown,
+	// WarnSignalTypeNotListed, WarnCrimeLinesNotRead,
+	// WarnPaymentsMatchingNothing and WarnDeathsNotFollowed.
 	Count int
 	File  SideFileKind // for the side-file kinds
 	// Symbol is for WarnMaterialUnsure: the material's symbol, from the
@@ -458,10 +497,17 @@ type StatusView struct {
 	LegalState LegalState
 }
 
-// LoadoutView answers what is fitted to the ship the player flies, what its
-// modules draw and what its power plant gives.
+// LoadoutView answers what is fitted to a ship, what its modules draw and
+// what its power plant gives: the ship the player flies, or the ship a
+// question names by its id. Whose says which of the four cases of whoseShip
+// the view is of; a view of Tracker.Loadout is of TheShipFlown. A view of a
+// ship in storage has the stored ship, its loadout and its capacity, and a
+// draw of NotTheShipFlown, with no figure and no module's PowerMW. A view of
+// NotThePlayersShip or ShipCannotBeTold holds no ship, no loadout and no
+// power: its parts are the zero value, and only its Meta is set.
 type LoadoutView struct {
 	Meta
+	Whose   WhoseShip
 	Ship    ShipIdentity
 	Loadout Loadout
 	Power   Power
@@ -503,8 +549,14 @@ type EngineersView struct {
 // an answer adds the warnings of what it shows, through MaterialWarnings and
 // EngineerWarnings. It carries a WarnRankRewardNotCounted as MaterialsView
 // does.
+//
+// Whose says whose ship the ship and the loadout are, as in LoadoutView: a
+// view of Tracker.EngineeringInputs is of TheShipFlown. The materials and the
+// engineers are the player's whatever the ship. A view of NotThePlayersShip or
+// ShipCannotBeTold holds no ship and no loadout.
 type EngineeringInputsView struct {
 	Meta
+	Whose     WhoseShip
 	Ship      ShipIdentity
 	Loadout   Loadout
 	Materials Materials
@@ -535,6 +587,14 @@ type PoliticsView struct {
 	Politics SystemPolitics
 }
 
+// SignalsView answers which signals the game has listed for the system the
+// player is in. Its Meta carries no warning about a row: an answer adds
+// SignalWarnings of the rows it shows.
+type SignalsView struct {
+	Meta
+	Signals Signals
+}
+
 // MissionsView answers which missions the player has, where they send the
 // player and when each expires. Its Meta carries a WarnMissionWithoutDetails
 // when a mission shown has no details.
@@ -550,6 +610,16 @@ type MissionsView struct {
 type VouchersView struct {
 	Meta
 	Vouchers Vouchers
+}
+
+// FinesAndBountiesView answers what fines and bounties are on the player: an
+// estimate from the lines of the old form, and the records of the lines of
+// the new form. Its Meta carries a WarnCrimeLinesNotRead, a
+// WarnPaymentsMatchingNothing and a WarnDeathsNotFollowed, each when the view
+// is known and its count is above zero.
+type FinesAndBountiesView struct {
+	Meta
+	FinesAndBounties FinesAndBounties
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

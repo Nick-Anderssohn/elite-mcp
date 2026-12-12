@@ -1,7 +1,8 @@
 package statetools
 
-// The one paging rule of the state tools: plotted_route, stored_ships and
-// stored_modules each show their rows a page at a time through it.
+// The one paging rule of the state tools: plotted_route, stored_ships,
+// stored_modules and current_system_signals each show their rows a page at a
+// time through it.
 
 // pageOf returns the page of rows the arguments ask for, limit rows at a
 // time from page 0, and the page to ask for next: nil when no row follows.

@@ -196,6 +196,12 @@ var (
 	// list of them, so the ledger is built from every award and redemption
 	// since.
 	vouchersNeeds = []Need{needLogin, needVouchersSinceDeath}
+	// finesAndBountiesNeeds are a login and every journal file inside the
+	// look-back: the game writes no list of the fines and bounties, and a
+	// payment clears what crime lines of any age gave, so the estimate is
+	// built from every crime and payment line inside it, and the answer does
+	// not depend on what was asked before.
+	finesAndBountiesNeeds = []Need{needLogin, needWholeLookBack}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}
@@ -216,9 +222,23 @@ var (
 	// politicsNeeds are a login, the place, whose line gives the politics,
 	// and the pledged Power, which the answer compares with the system's.
 	politicsNeeds = []Need{needLogin, needPlace, needPledgedPower}
+	// signalsNeeds is a login alone: the signals shown are those the game
+	// wrote since the commander's last login, which every reading holds. The
+	// place is not a need: a place from before the login is not the
+	// signals' system.
+	signalsNeeds = []Need{needLogin}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)
+	// loadoutOfShipNeeds and engineeringInputsOfShipNeeds, the needs of the
+	// two questions that name a ship by its id, are those of the question each
+	// extends joined with those of the stored ships, which hold the whole
+	// look-back: whether an id is the player's is decided by the stored ships
+	// held, and a stored ship's loadout line, its name and its ident can lie
+	// anywhere inside the look-back, so the answer is of every journal file
+	// inside it, whatever was asked before.
+	loadoutOfShipNeeds           = joinNeeds(loadoutNeeds, storedShipsNeeds)
+	engineeringInputsOfShipNeeds = joinNeeds(engineeringInputsNeeds, storedShipsNeeds)
 )
 
 // joinNeeds returns every need of the lists, each once by its name, in the

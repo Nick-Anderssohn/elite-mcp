@@ -87,7 +87,173 @@ const (
 	checkIsText           = "is_text"
 	checkGivenTogether    = "is_given_with_the_other_answer_about_the_pledged_power"
 	checkAgreesWithPowers = "agrees_with_the_powers_named"
+	checkNotAboveSignals  = "is_not_above_signals_total"
+	checkNoCarrierName    = "is_absent_from_every_carrier_row"
+	checkNoSumBeside      = "is_absent_once_a_crime_line_gave_a_record_or_was_not_read"
 )
+
+// The names of the live checks of the rebuy cost, the ammunition and the
+// notes beside a plan's totals, as a finding carries them.
+const (
+	checkWholeNotBelowZero  = "is_a_whole_number_not_below_zero"
+	checkAtLeastOneRow      = "has_at_least_one_row"
+	checkNoteWithZero       = "is_given_exactly_when_rebuy_cost_cr_is_0"
+	checkNoteWithAmmunition = "is_given_exactly_when_a_row_has_ammunition"
+	checkNoteWithMark       = "is_given_exactly_when_a_grade_is_marked_rank_must_rise_first"
+	checkAbsentWithoutPlan  = "is_absent_when_no_plan_is_passed"
+)
+
+// The names of the live checks of a ship named by its id and of a stored
+// ship's rebuy cost, as a finding carries them.
+const (
+	checkTrueWhenGiven      = "is_true_when_given"
+	checkNoDrawInStorage    = "is_absent_for_a_ship_in_storage"
+	checkListedInStorage    = "is_listed_in_not_known_for_a_ship_in_storage"
+	checkGivenWithRebuy     = "is_given_exactly_with_rebuy_cost_cr"
+	checkListedWhenRowLacks = "is_listed_in_not_known_exactly_when_a_row_lacks_it"
+	checkNoteWithRowZero    = "is_given_exactly_when_a_row_has_rebuy_cost_cr_0"
+	checkGivenIsTypedObject = "is_an_object_with_a_type_when_given"
+)
+
+// The names of the live checks of an answer of synthesis, as a finding
+// carries them.
+const (
+	checkHasAnIngredient = "is_a_list_of_one_ingredient_or_more"
+	checkNeededOnce      = "is_a_whole_number_of_1_or_more"
+	checkGivenWithTimes  = "is_given_with_times_possible"
+	checkTimesByTheRule  = "is_the_times_its_scarcest_ingredient_allows"
+	checkMissingIsShort  = "is_needed_less_held_given_only_when_held_is_below_needed"
+	checkNoteWithTimes   = "is_given_exactly_when_a_recipe_has_times_possible"
+	checkTimesAtLeastOne = "is_1_or_more_in_every_row"
+	checkSameKind        = "is_the_same_in_every_row"
+)
+
+// The fields those checks look at, as an answer names them.
+const (
+	shipInStorageField       = "ship_in_storage"
+	storedDrawNotKnownPart   = "power.draw_mw"
+	moduleFigureOfStoredShip = moduleRows + "[].power_mw"
+	storedRebuyPart          = shipRows + "[].rebuy_cost_cr"
+	storedRebuyAsOfField     = shipRows + "[].rebuy_as_of"
+)
+
+// drawFields are the properties of power that only a draw read from the
+// power file gives.
+var drawFields = []string{"draw_mw", "draw_retracted_mw", "draw_as_of", "draw_is_stale"}
+
+// storageFlagIsTrue requires ship_in_storage, when given, to be true: it is
+// present only for a ship in storage.
+func storageFlagIsTrue(result map[string]any) *Finding {
+	if raw, present := result[shipInStorageField]; present && raw != true {
+		return &Finding{Check: checkTrueWhenGiven, Field: shipInStorageField}
+	}
+	return nil
+}
+
+// noDrawForAShipInStorage requires, of an answer of ship_loadout about a
+// ship in storage, power to give no draw, no row of modules to give a
+// power_mw, and not_known to list power.draw_mw: the game keeps one power
+// file, written for the ship the player is aboard. An answer about the ship
+// flown passes.
+func noDrawForAShipInStorage(result map[string]any) *Finding {
+	if result[shipInStorageField] != true {
+		return nil
+	}
+	if power, ok := result["power"].(map[string]any); ok {
+		for _, f := range drawFields {
+			if _, given := power[f]; given {
+				return &Finding{Check: checkNoDrawInStorage, Field: "power." + f}
+			}
+		}
+	}
+	rows, _ := liveRows(result, moduleRows)
+	for _, row := range rows {
+		if _, given := row["power_mw"]; given {
+			return &Finding{Check: checkNoDrawInStorage, Field: moduleFigureOfStoredShip}
+		}
+	}
+	listed, isList := notKnownParts(result)
+	if !isList {
+		return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+	}
+	if !listed[storedDrawNotKnownPart] {
+		return &Finding{Check: checkListedInStorage, Field: storedDrawNotKnownPart}
+	}
+	return nil
+}
+
+// givenObjectWithType returns a rule that requires the result's field, when
+// given, to be an object whose type is a text that is not empty: a ship an
+// answer gives only when it was named by its id.
+func givenObjectWithType(field string) liveRule {
+	ok := objectWithText("type")
+	return func(result map[string]any) *Finding {
+		if raw, present := result[field]; present && !ok(raw) {
+			return &Finding{Check: checkGivenIsTypedObject, Field: field}
+		}
+		return nil
+	}
+}
+
+// storedRebuyIsSound requires, of every row of ships, its rebuy_cost_cr,
+// when given, to be a whole number not below zero, and its rebuy_as_of, a
+// text that is not empty, to be given exactly when rebuy_cost_cr is.
+func storedRebuyIsSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, shipRows)
+	for _, row := range rows {
+		raw, given := row["rebuy_cost_cr"]
+		asOf, dated := row["rebuy_as_of"]
+		if !given {
+			if dated {
+				return &Finding{Check: checkGivenWithRebuy, Field: storedRebuyAsOfField}
+			}
+			continue
+		}
+		if !wholeNumberNotBelowZero(raw) {
+			return &Finding{Check: checkWholeNotBelowZero, Field: storedRebuyPart}
+		}
+		if !nonEmptyText(asOf) {
+			return &Finding{Check: checkGivenWithRebuy, Field: storedRebuyAsOfField}
+		}
+	}
+	return nil
+}
+
+// storedRebuyListedWhenARowLacksIt requires not_known to list
+// ships[].rebuy_cost_cr when a row of ships lacks its rebuy cost, and only
+// then.
+func storedRebuyListedWhenARowLacksIt(result map[string]any) *Finding {
+	rows, _ := liveRows(result, shipRows)
+	lacking := false
+	for _, row := range rows {
+		if _, given := row["rebuy_cost_cr"]; !given {
+			lacking = true
+		}
+	}
+	listed, isList := notKnownParts(result)
+	if !isList {
+		if lacking {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		return nil
+	}
+	if listed[storedRebuyPart] != lacking {
+		return &Finding{Check: checkListedWhenRowLacks, Field: storedRebuyPart}
+	}
+	return nil
+}
+
+// aStoredRebuyIsZero reports whether a row of ships has a rebuy_cost_cr of
+// the number 0.
+func aStoredRebuyIsZero(result map[string]any) bool {
+	rows, _ := liveRows(result, shipRows)
+	for _, row := range rows {
+		if n, ok := row["rebuy_cost_cr"].(float64); ok && n == 0 {
+			return true
+		}
+	}
+	return false
+}
 
 // gameStates are the values game_state can have.
 var gameStates = []string{"closed", "starting", "open"}
@@ -232,6 +398,123 @@ func isBool(v any) bool {
 func numberAboveZero(v any) bool {
 	n, ok := v.(float64)
 	return ok && n > 0
+}
+
+// wholeNumberNotBelowZero reports whether v is a whole number, as JSON
+// decodes one, not below zero: a figure the game writes as an integer.
+func wholeNumberNotBelowZero(v any) bool {
+	n, ok := v.(float64)
+	return ok && n >= 0 && !math.IsInf(n, 0) && n == math.Trunc(n)
+}
+
+// givenNumberNotBelowZero requires the result's field to be a number not
+// below zero, whatever else the answer holds: a total that is given whenever
+// the answer is.
+func givenNumberNotBelowZero(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if !numberNotBelowZero(result[field]) {
+			return &Finding{Check: checkNotBelowZero, Field: field}
+		}
+		return nil
+	}
+}
+
+// hasAtLeastOneRow requires the result to hold a list of objects under key
+// with at least one row, and of no exact number.
+func hasAtLeastOneRow(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		if rows, ok := liveRows(result, key); !ok || len(rows) == 0 {
+			return &Finding{Check: checkAtLeastOneRow, Field: key}
+		}
+		return nil
+	}
+}
+
+// rowsWholeNotBelowZero requires each of fields, in every row of the list
+// under key that has it, to be a whole number not below zero.
+func rowsWholeNotBelowZero(key string, fields ...string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			for _, f := range fields {
+				if raw, present := row[f]; present && !wholeNumberNotBelowZero(raw) {
+					return &Finding{Check: checkWholeNotBelowZero, Field: key + "[]." + f}
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// noteExactlyWhen requires the result's note to be a text that is not blank
+// when given reports true of the result, and to be absent when it reports
+// false: a note that says what is known of a figure is given exactly when
+// the figure it speaks of is. Its finding is named check.
+func noteExactlyWhen(note, check string, given func(result map[string]any) bool) liveRule {
+	return func(result map[string]any) *Finding {
+		raw, present := result[note]
+		if given(result) {
+			if s, ok := raw.(string); ok && strings.TrimSpace(s) != "" {
+				return nil
+			}
+			return &Finding{Check: check, Field: note}
+		}
+		if present {
+			return &Finding{Check: check, Field: note}
+		}
+		return nil
+	}
+}
+
+// rebuyCostIsZero reports whether rebuy_cost_cr is the number 0.
+func rebuyCostIsZero(result map[string]any) bool {
+	n, ok := result["rebuy_cost_cr"].(float64)
+	return ok && n == 0
+}
+
+// aRowHasAmmunition reports whether a row of modules has ammo_in_clip or
+// ammo_in_hopper, whatever its value.
+func aRowHasAmmunition(result map[string]any) bool {
+	rows, _ := liveRows(result, moduleRows)
+	for _, row := range rows {
+		_, clip := row["ammo_in_clip"]
+		_, hopper := row["ammo_in_hopper"]
+		if clip || hopper {
+			return true
+		}
+	}
+	return false
+}
+
+// aGradeIsMarked reports whether a grade of an entry of a plan has
+// rank_must_rise_first true.
+func aGradeIsMarked(result map[string]any) bool {
+	entries, _ := liveRows(result, planRows)
+	for _, entry := range entries {
+		grades, _ := liveRows(entry, "grades")
+		for _, grade := range grades {
+			if grade["rank_must_rise_first"] == true {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// rankRiseNoteExactlyWhenMarked requires an answer of engineering_plan to
+// give rank_rise_note, a text that is not blank, exactly when a grade of an
+// entry is marked rank_must_rise_first.
+var rankRiseNoteExactlyWhenMarked = noteExactlyWhen("rank_rise_note", checkNoteWithMark, aGradeIsMarked)
+
+// absentWithoutAPlan requires the result to have no field of that name: a
+// note about what is kept for a plan, of a call that passes none.
+func absentWithoutAPlan(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if _, present := result[field]; present {
+			return &Finding{Check: checkAbsentWithoutPlan, Field: field}
+		}
+		return nil
+	}
 }
 
 // liveRows returns the rows of the list under key, and false when there is
@@ -499,22 +782,47 @@ func rowsPlacedOrInTransit(key string) liveRule {
 // total not above stored_total: the modules the filters keep are among
 // those stored. Both are absent only when part is listed in not_known.
 func totalNotAboveStoredTotal(part string) liveRule {
+	return totalNotAbove("stored_total", checkNotAboveStored, part)
+}
+
+// totalNotAbove requires total and the result's field all to be numbers,
+// total not above all: the rows a filter keeps are among every row there is.
+// Both are absent only when part is listed in not_known. Its finding is
+// named check.
+func totalNotAbove(all, check, part string) liveRule {
 	return func(result map[string]any) *Finding {
 		rawTotal, hasTotal := result["total"]
-		rawStored, hasStored := result["stored_total"]
-		if !hasTotal && !hasStored {
+		rawAll, hasAll := result[all]
+		if !hasTotal && !hasAll {
 			if listed, isList := notKnownParts(result); isList && listed[part] {
 				return nil
 			}
-			return &Finding{Check: checkNotAboveStored, Field: "total"}
+			return &Finding{Check: check, Field: "total"}
 		}
 		total, ok1 := rawTotal.(float64)
-		stored, ok2 := rawStored.(float64)
-		if !ok1 || !ok2 || total < 0 || total > stored {
-			return &Finding{Check: checkNotAboveStored, Field: "total"}
+		every, ok2 := rawAll.(float64)
+		if !ok1 || !ok2 || total < 0 || total > every {
+			return &Finding{Check: check, Field: "total"}
 		}
 		return nil
 	}
+}
+
+// carrierSignalTypes are the game's two types of a carrier's signal, whose
+// name is another player's. This package imports no project package, so it
+// writes the words itself.
+var carrierSignalTypes = []any{"FleetCarrier", "SquadronCarrier"}
+
+// carrierRowsHaveNoName requires no row of current_system_signals of a
+// carrier's type to have a name: the server never reads one.
+func carrierRowsHaveNoName(result map[string]any) *Finding {
+	rows, _ := liveRows(result, signalRows)
+	for _, row := range rows {
+		if _, named := row["name"]; named && slices.Contains(carrierSignalTypes, row["type"]) {
+			return &Finding{Check: checkNoCarrierName, Field: signalRows + "[].name"}
+		}
+	}
+	return nil
 }
 
 // shipNamesFields are the fields of a ship that hold its name and ident.
@@ -599,6 +907,56 @@ func voucherSumsAreSound(result map[string]any) *Finding {
 	return nil
 }
 
+// crimeSums are the three sums of an answer of fines_and_bounties, the last
+// the other two added up. They are given or left out together.
+var crimeSums = []string{"estimated_fines_cr", "estimated_bounties_on_player_cr", "estimated_owed_cr"}
+
+// crimeSumsAreSound requires, when any of the three sums of
+// fines_and_bounties is given, all three to be numbers, and the last to be
+// the other two added up. Without them, the rule that they are known or
+// listed says whether they must be.
+func crimeSumsAreSound(result map[string]any) *Finding {
+	given := 0
+	for _, f := range crimeSums {
+		if _, ok := result[f]; ok {
+			given++
+		}
+	}
+	if given == 0 {
+		return nil
+	}
+	fines, okF := result[crimeSums[0]].(float64)
+	bounties, okB := result[crimeSums[1]].(float64)
+	owed, okO := result[crimeSums[2]].(float64)
+	if !okF || !okB || !okO || owed != fines+bounties {
+		return &Finding{Check: checkSumOfKinds, Field: crimeSums[2]}
+	}
+	return nil
+}
+
+// crimeSumsLeftOutAfterACrimeRecord requires the three sums of
+// fines_and_bounties to be left out when a listed record is of a crime line,
+// or crime_lines_not_read is given: the server gives no sum beside figures
+// it cannot add up. A record of a payment line alone withholds nothing.
+func crimeSumsLeftOutAfterACrimeRecord(result map[string]any) *Finding {
+	_, withheld := result["crime_lines_not_read"]
+	rows, _ := liveRows(result, crimeRecordRows)
+	for _, row := range rows {
+		if slices.Contains(crimeLinesOfACrime, row["line"]) {
+			withheld = true
+		}
+	}
+	if !withheld {
+		return nil
+	}
+	for _, f := range crimeSums {
+		if _, given := result[f]; given {
+			return &Finding{Check: checkNoSumBeside, Field: f}
+		}
+	}
+	return nil
+}
+
 // materialRowsAreSound requires, of every row of materials, its count to be
 // a number not below zero; and, where its cap is given, the count not to be
 // above the cap and room to be the cap minus the count. Without a cap there
@@ -668,6 +1026,34 @@ func stolenIsSound(result map[string]any) *Finding {
 	}
 	if used, ok := result["used_t"].(float64); !ok || stolen > used {
 		return &Finding{Check: checkNotAboveUsed, Field: "stolen_total"}
+	}
+	return nil
+}
+
+// powerplayGoodsAreSound requires every row of the cargo to have
+// powerplay_good true or false, and powerplay_total to be given whenever
+// items are and, when given, to be a number not below zero and not above
+// used_t.
+func powerplayGoodsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, cargoRows)
+	for _, row := range rows {
+		if _, ok := row["powerplay_good"].(bool); !ok {
+			return &Finding{Check: checkIsABool, Field: cargoRows + "[].powerplay_good"}
+		}
+	}
+	raw, given := result["powerplay_total"]
+	if !given {
+		if _, items := result[cargoRows]; items {
+			return &Finding{Check: checkGivenWithItems, Field: "powerplay_total"}
+		}
+		return nil
+	}
+	total, ok := raw.(float64)
+	if !ok || total < 0 {
+		return &Finding{Check: checkNotBelowZero, Field: "powerplay_total"}
+	}
+	if used, ok := result["used_t"].(float64); !ok || total > used {
+		return &Finding{Check: checkNotAboveUsed, Field: "powerplay_total"}
 	}
 	return nil
 }
@@ -994,6 +1380,108 @@ func systemPowerplayIsSound(result map[string]any) *Finding {
 	}
 	if here != slices.Contains(powersList, any(pledged)) {
 		return &Finding{Check: checkAgreesWithPowers, Field: "powerplay.pledged_power_present"}
+	}
+	return nil
+}
+
+// givenText requires the result's field to be a text that is not blank,
+// whatever else the answer holds: a note every answer carries.
+func givenText(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if s, ok := result[field].(string); !ok || strings.TrimSpace(s) == "" {
+			return &Finding{Check: checkNotBlank, Field: field}
+		}
+		return nil
+	}
+}
+
+// synthesisRowsAreSound requires, of every recipe of an answer of synthesis,
+// a list of one ingredient or more, each needed a whole number of 1 or more
+// times. A recipe with times_possible has a held count of 0 or more for each
+// ingredient, missing exactly where held is below needed, and that needed
+// less held, and times_possible the smallest of held divided by needed,
+// rounded down. A recipe without times_possible has it only when the
+// holdings are listed in not_known.
+func synthesisRowsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		ingredients, ok := liveRows(row, "ingredients")
+		if !ok || len(ingredients) == 0 {
+			return &Finding{Check: checkHasAnIngredient, Field: recipeRows + "[].ingredients"}
+		}
+		for _, in := range ingredients {
+			if n, ok := in["needed"].(float64); !ok || n < 1 || !wholeNumberNotBelowZero(n) {
+				return &Finding{Check: checkNeededOnce, Field: recipeRows + "[].ingredients[].needed"}
+			}
+		}
+		raw, given := row["times_possible"]
+		if !given {
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed["holdings"] {
+				return &Finding{Check: checkKnownOrListed, Field: recipeRows + "[].times_possible"}
+			}
+			continue
+		}
+		times := math.Inf(1)
+		for _, in := range ingredients {
+			needed := in["needed"].(float64)
+			held, ok := in["held"].(float64)
+			if !ok || !wholeNumberNotBelowZero(held) {
+				return &Finding{Check: checkGivenWithTimes, Field: recipeRows + "[].ingredients[].held"}
+			}
+			missing, short := in["missing"]
+			if held < needed {
+				if m, ok := missing.(float64); !ok || m != needed-held {
+					return &Finding{Check: checkMissingIsShort, Field: recipeRows + "[].ingredients[].missing"}
+				}
+			} else if short {
+				return &Finding{Check: checkMissingIsShort, Field: recipeRows + "[].ingredients[].missing"}
+			}
+			times = math.Min(times, math.Floor(held/needed))
+		}
+		if n, ok := raw.(float64); !ok || n != times {
+			return &Finding{Check: checkTimesByTheRule, Field: recipeRows + "[].times_possible"}
+		}
+	}
+	return nil
+}
+
+// aRecipeHasTimes reports whether a recipe of an answer of synthesis has
+// times_possible.
+func aRecipeHasTimes(result map[string]any) bool {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		if _, ok := row["times_possible"]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// rowsTimesAtLeastOne requires every recipe of an answer of synthesis to
+// have times_possible of 1 or more: the recipes kept that can be made.
+func rowsTimesAtLeastOne(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		if n, ok := row["times_possible"].(float64); !ok || n < 1 {
+			return &Finding{Check: checkTimesAtLeastOne, Field: recipeRows + "[].times_possible"}
+		}
+	}
+	return nil
+}
+
+// rowsShareAKind requires every recipe of an answer of synthesis to be of
+// one kind: the kind one name names.
+func rowsShareAKind(result map[string]any) *Finding {
+	rows, _ := liveRows(result, recipeRows)
+	for _, row := range rows {
+		kind, ok := row["kind"].(string)
+		if first, _ := rows[0]["kind"].(string); !ok || kind != first {
+			return &Finding{Check: checkSameKind, Field: recipeRows + "[].kind"}
+		}
 	}
 	return nil
 }

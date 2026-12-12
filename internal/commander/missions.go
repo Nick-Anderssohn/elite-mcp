@@ -27,8 +27,13 @@ import (
 //     A mission held that the list does not name is dropped. One it names as
 //     complete is ready to hand in; one it names as failed is failed; one it
 //     names as active keeps the status held. A mission it names that is not
-//     held is added as a stub: its id, its name and its expiry, with no
-//     details. A mission that is held keeps its details.
+//     held is added as a stub: its id, its name, its title and its expiry,
+//     with no details. A mission that is held keeps its details.
+//   - A mission whose acceptance gave no title, or an empty one, takes the
+//     title of its entry in the list: a list sets a title it gives and keeps
+//     one it leaves out.
+//   - A station's name is held as the lines give it, and compared so; a view
+//     shows the origin and the destination by the name shown (storage.go).
 //   - The walk back looks for the acceptance of a stub the list named as
 //     active or complete, and not of one it named as failed: while older
 //     files are left, a failed stub's details are not looked for, and
@@ -71,6 +76,9 @@ func AllMissionStatuses() []MissionStatus {
 type ListedMission struct {
 	ID   MissionID   // MissionID
 	Name Opt[string] // Name: the mission's code
+	// Title is Name_Localised: the title the game gives the mission, in the
+	// game's language, beside its code.
+	Title Opt[string]
 	// SecondsLeft is Expires: the seconds left to the mission's expiry when
 	// the list was written. 0 means no expiry is known.
 	SecondsLeft Opt[int64]
@@ -159,6 +167,9 @@ type heldMissions struct {
 type heldMission struct {
 	accepted Opt[MissionAccepted] // the acceptance; not given for a stub
 	name     Opt[string]          // a stub's name, from the list
+	// listTitle is the title the last list that gave one gave the mission;
+	// it is shown when the acceptance gave none.
+	listTitle Opt[string]
 	// listedAs is the list a stub was added from; only a stub needs its
 	// acceptance found when that list is the active or the complete one.
 	listedAs MissionStatus
@@ -181,8 +192,13 @@ func (h *heldMissions) missions() map[MissionID]*heldMission {
 // accept applies an acceptance: the mission is held with every field it
 // gives and the origin given.
 func (h *heldMissions) accept(e MissionAccepted, originSystem, originStation Opt[string]) {
-	h.missions()[e.ID] = &heldMission{
+	var listTitle Opt[string]
+	if m := h.missions()[e.ID]; m != nil {
+		listTitle = m.listTitle
+	}
+	h.byID[e.ID] = &heldMission{
 		accepted:       Some(e),
+		listTitle:      listTitle,
 		status:         MissionIsActive,
 		expiry:         e.Expiry,
 		originSystem:   originSystem,
@@ -259,9 +275,10 @@ func (h *heldMissions) entry(at time.Time, status MissionStatus, e ListedMission
 	}
 	m := h.missions()[e.ID]
 	if m == nil {
-		h.byID[e.ID] = &heldMission{name: e.Name, listedAs: status, status: status, expiry: expiry}
+		h.byID[e.ID] = &heldMission{name: e.Name, listTitle: e.Title, listedAs: status, status: status, expiry: expiry}
 		return
 	}
+	setOptIfGiven(&m.listTitle, e.Title)
 	if status != MissionIsActive {
 		m.status = status
 	}
@@ -287,8 +304,9 @@ type Mission struct {
 	ID MissionID
 	// Name is the mission's code, from its acceptance or the login's list.
 	Name Opt[string]
-	// Title is the title the game gives the mission, in the game's language,
-	// from its acceptance.
+	// Title is the title the game gives the mission, in the game's language:
+	// its acceptance's, or the login's list's when the acceptance gave none
+	// or an empty one.
 	Title  Opt[string]
 	Status MissionStatus
 	// Details says whether the mission's acceptance is held, and when it is
@@ -299,7 +317,8 @@ type Mission struct {
 	Expires    Opt[time.Time]
 	Faction    Opt[string]
 	// OriginSystem and OriginStation are where the player was when the
-	// mission was accepted.
+	// mission was accepted. OriginStation and DestinationStation are each
+	// the name shown (storage.go).
 	OriginSystem          Opt[string]
 	OriginStation         Opt[string]
 	DestinationSystem     Opt[string]
@@ -353,7 +372,7 @@ func (s *State) Missions(now time.Time) Missions {
 	}
 	rows := make([]Mission, 0, len(c.missions.byID))
 	for id, m := range c.missions.byID {
-		rows = append(rows, m.view(id, now, s.stubReason(m)))
+		rows = append(rows, m.view(s.stationShownOpt, id, now, s.stubReason(m)))
 	}
 	slices.SortFunc(rows, compareMissions)
 	out := Missions{Known: KnownYes, ListedAt: c.missions.listAt, Total: len(rows)}
@@ -375,22 +394,28 @@ func (s *State) stubReason(m *heldMission) Known {
 	return s.missing
 }
 
-// view returns a held mission as a view shows it, at now. A stub's details
-// are not found for the reason missing.
-func (m *heldMission) view(id MissionID, now time.Time, missing Known) Mission {
+// view returns a held mission as a view shows it, at now, with the names of
+// its stations as shown gives them, which is the State's rule for the name a
+// station is shown by. A stub's details are not found for the reason
+// missing.
+func (m *heldMission) view(shown func(Opt[string]) Opt[string], id MissionID, now time.Time, missing Known) Mission {
 	status := m.status
 	if m.expiry.Given && now.After(m.expiry.Value) {
 		status = MissionIsExpired
 	}
 	if !m.accepted.Given {
-		return Mission{ID: id, Name: m.name, Status: status, Details: missing, Expires: m.expiry}
+		return Mission{ID: id, Name: m.name, Title: m.listTitle, Status: status, Details: missing, Expires: m.expiry}
 	}
 	a := m.accepted.Value
+	title := a.Title
+	if (!title.Given || title.Value == "") && m.listTitle.Given {
+		title = m.listTitle
+	}
 	return Mission{
-		ID: id, Name: a.Name, Title: a.Title, Status: status, Details: KnownYes,
+		ID: id, Name: a.Name, Title: title, Status: status, Details: KnownYes,
 		AcceptedAt: Some(a.At), Expires: m.expiry, Faction: a.Faction,
-		OriginSystem: m.originSystem, OriginStation: m.originStation,
-		DestinationSystem: m.destSystem, DestinationStation: m.destStation, DestinationSettlement: m.destSettlement,
+		OriginSystem: m.originSystem, OriginStation: shown(m.originStation),
+		DestinationSystem: m.destSystem, DestinationStation: shown(m.destStation), DestinationSettlement: m.destSettlement,
 		Reward: a.Reward, Commodity: a.Commodity, CommodityName: a.CommodityName, Count: a.Count,
 		Collected: m.collected, Delivered: m.delivered, TotalToDeliver: m.totalToDeliver,
 		KillCount: a.KillCount, TargetType: a.TargetType, TargetTypeName: a.TargetTypeName,

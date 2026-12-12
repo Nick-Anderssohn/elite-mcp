@@ -57,13 +57,21 @@ func Wrapped(code string) string {
 }
 
 // Module is one module of a Loadout line. Write its object with Object.
+//
+// AmmoInClip and AmmoInHopper are each written as given, so that a test can
+// write a text, a fraction or a number below 0, after Priority and before
+// Health, where the game writes them; nil leaves the key out, as the game
+// does for a module with no ammunition, and as the builder did before the
+// fields were added.
 type Module struct {
-	Slot        string       // written as given
-	Item        string       // the module's code, written as given
-	Off         bool         // On is written as false; the default is on
-	Priority    int          // written as given
-	Engineering *Engineering // nil: the module has none, and the key is left out
-	Omit        []string     // keys of the module left out
+	Slot         string       // written as given
+	Item         string       // the module's code, written as given
+	Off          bool         // On is written as false; the default is on
+	Priority     int          // written as given
+	AmmoInClip   any          // written as given; nil leaves the key out
+	AmmoInHopper any          // written as given; nil leaves the key out
+	Engineering  *Engineering // nil: the module has none, and the key is left out
+	Omit         []string     // keys of the module left out
 }
 
 // Object returns the module as a Loadout line writes it, with its health
@@ -74,9 +82,17 @@ func (m Module) Object() string {
 		{"Item", m.Item},
 		{"On", !m.Off},
 		{"Priority", m.Priority},
-		{"Health", 1.0},
-		{"Value", 1000},
 	}
+	if m.AmmoInClip != nil {
+		fields = append(fields, KeyValue{"AmmoInClip", m.AmmoInClip})
+	}
+	if m.AmmoInHopper != nil {
+		fields = append(fields, KeyValue{"AmmoInHopper", m.AmmoInHopper})
+	}
+	fields = append(fields,
+		KeyValue{"Health", 1.0},
+		KeyValue{"Value", 1000},
+	)
 	if m.Engineering != nil {
 		fields = append(fields, KeyValue{"Engineering", verbatim(object(m.Engineering.Omit, m.Engineering.keys("")...))})
 	}
@@ -138,15 +154,18 @@ func (e Engineering) keys(apply string) []KeyValue {
 
 // Modifier is one modified value. With ValueStr set it is written as the
 // game writes a value given as text: its label and ValueStr, with the text's
-// display form, and no number. Otherwise its label, Value, OriginalValue and
-// LessIsGood, which the game writes as 1 or 0.
+// display form, ValueStr_Localised, and no number. Otherwise its label,
+// Value, OriginalValue and LessIsGood, which the game writes as 1 or 0.
 type Modifier struct {
 	Label         string
 	Value         float64
 	OriginalValue float64
 	LessIsGood    bool
 	ValueStr      string
-	Omit          []string
+	// ValueStrLocalised is the display text of ValueStr, written as given;
+	// nil writes "Made Up", as the line of before. Omit leaves it out.
+	ValueStrLocalised any
+	Omit              []string
 }
 
 // object returns the modifier as the game writes it.
@@ -155,7 +174,7 @@ func (m Modifier) object() string {
 		return object(m.Omit,
 			KeyValue{"Label", m.Label},
 			KeyValue{"ValueStr", m.ValueStr},
-			KeyValue{"ValueStr_Localised", "Made Up"},
+			KeyValue{"ValueStr_Localised", orAny(m.ValueStrLocalised, "Made Up")},
 		)
 	}
 	less := 0

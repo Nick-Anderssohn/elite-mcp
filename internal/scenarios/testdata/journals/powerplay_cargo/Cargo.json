@@ -1,0 +1,4 @@
+{ "timestamp":"2026-12-11T18:10:00Z", "event":"Cargo", "Vessel":"Ship", "Count":10, "Inventory":[ 
+{ "Name":"gold", "Count":4, "Stolen":0 },
+{ "Name":"restrictedpackage", "Count":6, "Stolen":0 }
+ ], "Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }

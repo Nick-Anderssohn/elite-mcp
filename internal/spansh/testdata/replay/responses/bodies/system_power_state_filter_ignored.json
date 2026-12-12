@@ -1,0 +1,231 @@
+{
+  "count": 262,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 540439460907586266,
+      "id": "540439460907586266",
+      "body_id": 15,
+      "name": "Lopu Maris 2",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 5671.518679,
+      "is_landable": false,
+      "gravity": 4.17459406546344,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 1,
+      "signals": [
+        {
+          "count": 1,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2022-04-13T08:36:23Z",
+      "rings": [
+        {
+          "inner_radius": 116050000.0,
+          "mass": 120860000000.0,
+          "name": "Lopu Maris 2 A Ring",
+          "outer_radius": 131880000.0,
+          "type": "Metal Rich"
+        },
+        {
+          "inner_radius": 131980000.0,
+          "mass": 2109000000000.0,
+          "name": "Lopu Maris 2 B Ring",
+          "outer_radius": 293050000.0,
+          "signal_count": 18,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 4,
+              "name": "Bromellite"
+            },
+            {
+              "count": 4,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 2,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 6,
+              "name": "Void Opal"
+            },
+            {
+              "count": 1,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:14:00Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-11T22:46:03Z"
+    },
+    {
+      "id64": 972785025135153882,
+      "id": "972785025135153882",
+      "body_id": 27,
+      "name": "Lopu Maris 3",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 8579.536894,
+      "is_landable": false,
+      "gravity": 1.01335872336086,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Exploited",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-07-21T01:49:18Z",
+      "rings": [
+        {
+          "inner_radius": 37125000.0,
+          "mass": 17482000000.0,
+          "name": "Lopu Maris 3 A Ring",
+          "outer_radius": 45343000.0,
+          "signal_count": 1,
+          "signals": [
+            {
+              "count": 1,
+              "name": "Musgravite"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:30:52Z",
+          "type": "Rocky"
+        },
+        {
+          "inner_radius": 45443000.0,
+          "mass": 150000000000.0,
+          "name": "Lopu Maris 3 B Ring",
+          "outer_radius": 86769000.0,
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:05:35Z"
+    },
+    {
+      "id64": 1152929010229973722,
+      "id": "1152929010229973722",
+      "body_id": 32,
+      "name": "Lopu Maris 4",
+      "type": "Planet",
+      "subtype": "Class I gas giant",
+      "system_name": "Lopu Maris",
+      "system_id64": 7505623126746,
+      "distance": 32.1109222559085,
+      "distance_to_arrival": 8597.4402,
+      "is_landable": false,
+      "gravity": 0.996882430916692,
+      "atmosphere": "No atmosphere",
+      "system_power_state": "Unoccupied",
+      "system_controlling_power": "Zemina Torval",
+      "signal_count": 2,
+      "signals": [
+        {
+          "count": 2,
+          "name": "Human"
+        }
+      ],
+      "signals_updated_at": "2020-07-04T10:33:15Z",
+      "rings": [
+        {
+          "inner_radius": 36918000.0,
+          "mass": 166780000000.0,
+          "name": "Lopu Maris 4 A Ring",
+          "outer_radius": 86750000.0,
+          "signal_count": 9,
+          "signals": [
+            {
+              "count": 2,
+              "name": "Alexandrite"
+            },
+            {
+              "count": 1,
+              "name": "Bromellite"
+            },
+            {
+              "count": 3,
+              "name": "Grandidierite"
+            },
+            {
+              "count": 1,
+              "name": "Low Temperature Diamonds"
+            },
+            {
+              "count": 2,
+              "name": "Tritium"
+            }
+          ],
+          "signals_updated_at": "2026-11-04T14:33:36Z",
+          "type": "Icy"
+        }
+      ],
+      "updated_at": "2026-12-12T03:05:40Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 100,
+        "min": 0
+      },
+      "rings": [
+        {
+          "type": [
+            "Icy"
+          ]
+        }
+      ],
+      "system_power_state": {
+        "value": [
+          "Unoccupied"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "02FBD9EE-F622-11F1-91BF-B7D6C18CE51C",
+  "size": 3
+}

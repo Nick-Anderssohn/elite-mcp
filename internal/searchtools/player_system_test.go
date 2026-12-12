@@ -38,8 +38,11 @@ const (
 // isPlayerLocation is the property that says the starting system is the
 // player's, for the named tool.
 func isPlayerLocation(tool string) string {
-	if tool == systemDistance {
+	switch tool {
+	case systemDistance:
 		return "from_is_player_location"
+	case systemFactions:
+		return "system_is_player_location"
 	}
 	return "reference_is_player_location"
 }
@@ -47,8 +50,11 @@ func isPlayerLocation(tool string) string {
 // startOut is the property of the answer that names the system the named
 // tool started from.
 func startOut(tool string) string {
-	if tool == systemDistance {
+	switch tool {
+	case systemDistance:
 		return "from_system"
+	case systemFactions:
+		return "system"
 	}
 	return "reference_system"
 }
@@ -90,6 +96,7 @@ func answering(ref string) *fakeSearcher {
 		systemPage: search.SystemPage{Reference: sys},
 		starPage:   search.StarPage{Reference: sys},
 		distance:   search.SystemDistance{From: sys, To: search.System{Name: "Colonia", X: 3}, LY: 3},
+		factions:   search.SystemFactions{System: sys},
 	}
 }
 
@@ -114,10 +121,11 @@ func (f *fakeSearcher) startsOf() []string {
 	for _, q := range f.distQueries {
 		out = append(out, q.From)
 	}
+	out = append(out, f.factionsAsked...)
 	return out
 }
 
-// noSystemArgs are, for each of the seven tools, a call that names no
+// noSystemArgs are, for each of the eight tools, a call that names no
 // starting system and that the tool otherwise accepts.
 var noSystemArgs = map[string]map[string]any{
 	findStations:         {},
@@ -127,6 +135,7 @@ var noSystemArgs = map[string]map[string]any{
 	findSystems:          {},
 	findStars:            {},
 	systemDistance:       {"to_system": "Colonia"},
+	systemFactions:       {},
 }
 
 // argsFor returns the arguments of a call to tool that names no starting
@@ -176,6 +185,52 @@ func TestToSystemIsStillRequired(t *testing.T) {
 	}
 	if got := f.startsOf(); len(got) != 0 {
 		t.Errorf("the searcher was asked %v, want nothing", got)
+	}
+}
+
+// TestRefusedArgumentsReadNoJournal checks that a call the domain refuses on
+// its own arguments is refused in the domain's words before the player's
+// system is asked for, with and without a starting system, for each search
+// that has a rule its schema cannot hold: a name of only spaces.
+// find_commodity_markets and find_systems have their own tests of it, and
+// the schemas of find_stations and find_stars hold every rule the domain
+// has, so no call can be refused there after the schema.
+func TestRefusedArgumentsReadNoJournal(t *testing.T) {
+	empty := func(arg string) string {
+		return "The argument " + arg + ` has the value "  ", which is empty, and a value is required. Give it a value and call again.`
+	}
+	for _, c := range []struct {
+		name, tool string
+		args       map[string]any
+		want       string
+	}{
+		{"a_ship_of_only_spaces", findShipsAndModules, map[string]any{"ships": []string{"  "}}, empty("ships")},
+		{"a_module_of_only_spaces", findShipsAndModules, map[string]any{"modules": []map[string]any{{"name": "  "}}}, empty("modules.name")},
+		{"a_subtype_of_only_spaces", findBodies, map[string]any{"subtypes": []string{"  "}}, empty("subtypes")},
+		{"a_destination_of_only_spaces", systemDistance, map[string]any{"to_system": "  "}, empty("to_system")},
+	} {
+		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
+			t.Run(c.name+"/"+label, func(t *testing.T) {
+				args := maps.Clone(c.args)
+				if named != "" {
+					args[startProp(c.tool)] = named
+				}
+				f, player := answering(playerHome), atHome()
+				cs, logs := connectWithPlayer(t, f, fixedNow, player.system)
+				if got := errorResultText(t, callTool(t, cs, c.tool, args)); got != c.want {
+					t.Errorf("refusal = %q\nwant      %q", got, c.want)
+				}
+				if n := player.callCount(); n != 0 {
+					t.Errorf("the player's system was asked for %d times, want never", n)
+				}
+				if got := f.startsOf(); len(got) != 0 {
+					t.Errorf("the searcher was asked %v, want nothing", got)
+				}
+				if strings.Contains(logs.String(), "stand-in") {
+					t.Errorf("the stand-in reached the log: %s", logs.String())
+				}
+			})
+		}
 	}
 }
 
@@ -427,13 +482,8 @@ func TestNoSearchRunsWithoutASystem(t *testing.T) {
 // current system as read from the game's journal, lists what the source
 // offered, and blames no argument.
 func TestUnknownPlayerSystemWording(t *testing.T) {
-	field := map[string]string{systemDistance: "From"}
 	unknown := func(tool string, candidates ...string) error {
-		f := "ReferenceSystem"
-		if v, ok := field[tool]; ok {
-			f = v
-		}
-		return &search.UnknownSystemError{Field: f, Name: playerHome, Candidates: candidates}
+		return &search.UnknownSystemError{Field: startField(tool), Name: playerHome, Candidates: candidates}
 	}
 	ask := func(t *testing.T, tool string, err error) string {
 		t.Helper()
@@ -492,12 +542,8 @@ func TestUnknownNamedSystemWordingIsUnchanged(t *testing.T) {
 		`If one of them is the system the user meant, call again with it as %s; otherwise check the spelling with the user.`
 	for _, name := range allTools {
 		t.Run(name, func(t *testing.T) {
-			field := "ReferenceSystem"
-			if name == systemDistance {
-				field = "From"
-			}
 			f := answering("Sool")
-			f.err = &search.UnknownSystemError{Field: field, Name: "Sool", Candidates: []string{"Sol", "Solati"}}
+			f.err = &search.UnknownSystemError{Field: startField(name), Name: "Sool", Candidates: []string{"Sol", "Solati"}}
 			player := atHome()
 			cs, _ := connectWithPlayer(t, f, fixedNow, player.system)
 			text := errorResultText(t, callTool(t, cs, name, namedArgs(name, "Sool")))
@@ -593,7 +639,7 @@ func TestPlayerSystemNeverReachesTheLog(t *testing.T) {
 // the text that asks for one.
 func TestRegisterWithNoPlayerSystem(t *testing.T) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "searchtools-test", Version: "v0.0.0"}, nil)
-	if err := searchtools.Register(s, answering("Sol"), nil, nil, journalDirFlag); err != nil {
+	if err := searchtools.Register(s, answering("Sol"), nil, nil, nil, journalDirFlag); err != nil {
 		t.Fatalf("Register with no player's system: %v", err)
 	}
 	cs := mcptest.Connect(t, s, mcptest.Newest)

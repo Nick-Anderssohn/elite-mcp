@@ -31,18 +31,22 @@ import (
 type Tracker interface {
 	Status(ctx context.Context) (commander.StatusView, error)
 	Loadout(ctx context.Context) (commander.LoadoutView, error)
+	LoadoutOfShip(ctx context.Context, id commander.ShipID) (commander.LoadoutView, error)
 	Route(ctx context.Context) (commander.RouteView, error)
 	Materials(ctx context.Context) (commander.MaterialsView, error)
 	Cargo(ctx context.Context) (commander.CargoView, error)
 	Engineers(ctx context.Context) (commander.EngineersView, error)
 	EngineeringInputs(ctx context.Context) (commander.EngineeringInputsView, error)
+	EngineeringInputsOfShip(ctx context.Context, id commander.ShipID) (commander.EngineeringInputsView, error)
 	Ranks(ctx context.Context) (commander.RanksView, error)
 	Missions(ctx context.Context) (commander.MissionsView, error)
 	Vouchers(ctx context.Context) (commander.VouchersView, error)
+	FinesAndBounties(ctx context.Context) (commander.FinesAndBountiesView, error)
 	StoredShips(ctx context.Context) (commander.StoredShipsView, error)
 	StoredModules(ctx context.Context) (commander.StoredModulesView, error)
 	Pledge(ctx context.Context) (commander.PledgeView, error)
 	Politics(ctx context.Context) (commander.PoliticsView, error)
+	Signals(ctx context.Context) (commander.SignalsView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -69,13 +73,16 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addEngineers,
 		addEngineeringPlan,
 		addMaterialTrade,
+		addSynthesis,
 		addCommanderRanks,
 		addMissions,
 		addUnclaimedVouchers,
+		addFinesAndBounties,
 		addStoredShips,
 		addStoredModules,
 		addPowerplayStatus,
 		addCurrentSystemPolitics,
+		addCurrentSystemSignals,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

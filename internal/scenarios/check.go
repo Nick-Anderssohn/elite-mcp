@@ -3,6 +3,7 @@ package scenarios
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -289,6 +290,21 @@ func fieldHasText(field string) rowRule {
 	}
 }
 
+// fieldStartsWith requires the row's field to be a text that starts with
+// prefix, as a note whose first words carry a count.
+func fieldStartsWith(field, prefix string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want a text that starts %q", field, prefix)
+		}
+		if s, ok := raw.(string); !ok || !strings.HasPrefix(s, prefix) {
+			return fmt.Errorf("%s is %v, want a text that starts %q", field, raw, prefix)
+		}
+		return nil
+	}
+}
+
 // atLeast requires the row's numeric field to be no less than limit.
 func atLeast(field string, limit float64) rowRule {
 	return func(row map[string]any) error {
@@ -492,6 +508,27 @@ func resultGives(field string) func(map[string]any) error {
 	}
 }
 
+// eachEntry requires the row's list field to hold at least one entry, and
+// every entry to pass every one of rules, as each rare good of a row must
+// have a name, a price and a supply.
+func eachEntry(field string, rules ...rowRule) rowRule {
+	return func(row map[string]any) error {
+		if err := listNotEmpty(field)(row); err != nil {
+			return err
+		}
+		for i, v := range row[field].([]any) {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				return fmt.Errorf("entry %d of %s is %T, want an object", i, field, v)
+			}
+			if err := passes(entry, asEntryTests(rules)); err != nil {
+				return fmt.Errorf("entry %d of %s: %w", i, field, err)
+			}
+		}
+		return nil
+	}
+}
+
 // listNotEmpty requires the row's list field to hold at least one entry.
 func listNotEmpty(field string) rowRule {
 	return func(row map[string]any) error {
@@ -681,6 +718,23 @@ func utcTime(v any) (time.Time, bool) {
 	return t, true
 }
 
+// listedInNotKnown returns a Check that requires the result's not_known to
+// be a list of parts that names each of parts.
+func listedInNotKnown(parts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		listed, ok := notKnownParts(result)
+		if !ok {
+			return fmt.Errorf("the result's not_known is %v, want a list of parts", result["not_known"])
+		}
+		for _, p := range parts {
+			if !listed[p] {
+				return fmt.Errorf("the result's not_known does not list %s", p)
+			}
+		}
+		return nil
+	}
+}
+
 // notListed returns a Check that requires the result's not_known to be a
 // list of parts that names none of parts: a part absent from the game's line
 // is not one that is not known.
@@ -696,5 +750,349 @@ func notListed(parts ...string) func(map[string]any) error {
 			}
 		}
 		return nil
+	}
+}
+
+// expiresUnlessExpired requires a row of current_system_signals that is not
+// marked expired to give the time it expires.
+func expiresUnlessExpired(row map[string]any) error {
+	if row["expired"] == true {
+		return nil
+	}
+	return fieldHasText("expires_at")(row)
+}
+
+// noTextHolds returns a Check that requires no text anywhere in the result,
+// in a property, a row or a list at any depth, to hold any of unwanted: an
+// answer never shows a carrier's name, nor a signal of another system.
+func noTextHolds(unwanted ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		return textsHoldNone(result, unwanted)
+	}
+}
+
+// textsHoldNone reports a text of v, at any depth, that holds one of
+// unwanted.
+func textsHoldNone(v any, unwanted []string) error {
+	switch v := v.(type) {
+	case string:
+		for _, u := range unwanted {
+			if strings.Contains(v, u) {
+				return fmt.Errorf("the result holds %q in %q", u, v)
+			}
+		}
+	case map[string]any:
+		for _, x := range v {
+			if err := textsHoldNone(x, unwanted); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, x := range v {
+			if err := textsHoldNone(x, unwanted); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// rowsExactly returns a Check that requires the result's list of rows under
+// key to hold exactly as many rows as want, in order, and each row to hold,
+// of fields, exactly the fields its want names, each with the value it
+// gives: a field of fields its want does not name is absent from the row.
+// A field outside fields, such as a time, is not looked at.
+func rowsExactly(key string, fields []string, want ...map[string]any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) != len(want) {
+			return fmt.Errorf("the result's %s has %d rows, want %d: %v", key, len(rows), len(want), rows)
+		}
+		for i, row := range rows {
+			for _, f := range fields {
+				w, wanted := want[i][f]
+				got, given := row[f]
+				switch {
+				case wanted && !given:
+					return fmt.Errorf("row %d of the result's %s has no %s, want %v", i, key, f, w)
+				case !wanted && given:
+					return fmt.Errorf("row %d of the result's %s has %s %v, want none", i, key, f, got)
+				case wanted && !reflect.DeepEqual(got, w):
+					return fmt.Errorf("row %d of the result's %s has %s %v, want %v", i, key, f, got, w)
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// notKnownIsExactly returns a Check that requires the result's not_known to
+// be a list of parts that names each of parts and no other.
+func notKnownIsExactly(parts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		listed, ok := notKnownParts(result)
+		if !ok {
+			return fmt.Errorf("the result's not_known is %v, want a list of parts", result["not_known"])
+		}
+		want := map[string]bool{}
+		for _, p := range parts {
+			want[p] = true
+		}
+		if !reflect.DeepEqual(listed, want) {
+			return fmt.Errorf("the result's not_known lists %v, want exactly %v", slices.Sorted(maps.Keys(listed)), parts)
+		}
+		return nil
+	}
+}
+
+// scannedIsShownPlusDropped returns a Check that requires an answer of
+// find_systems with factions_absent to say how many systems its page looked
+// at and left out: systems_scanned is the number of rows shown plus
+// systems_dropped, and at most limit, the most rows a page of Spansh's
+// answer holds.
+func scannedIsShownPlusDropped(limit int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, systemRows)
+		if err != nil {
+			return err
+		}
+		scanned, err := number(result, "systems_scanned")
+		if err != nil {
+			return fmt.Errorf("the result %w", err)
+		}
+		dropped, err := number(result, "systems_dropped")
+		if err != nil {
+			return fmt.Errorf("the result %w", err)
+		}
+		if scanned != float64(len(rows))+dropped {
+			return fmt.Errorf("systems_scanned is %v, and the page shows %d rows and left out %v", scanned, len(rows), dropped)
+		}
+		if scanned > float64(limit) {
+			return fmt.Errorf("systems_scanned is %v, above the %d rows of a page", scanned, limit)
+		}
+		return nil
+	}
+}
+
+// everyFactionOf returns a Check that requires an answer of system_factions
+// to list the factions of system: the answer names it; it lists at least one
+// faction, each with a name and an influence_percent from 0 to 100; exactly
+// one is marked controls_system, and its name is the answer's
+// controlling_faction; and updated_at has text. It asserts no name, count or
+// share, which change from day to day.
+func everyFactionOf(system string) func(map[string]any) error {
+	return all(
+		resultIs("system", system),
+		resultPasses(listNotEmpty(factionRows)),
+		eachRowOf(factionRows, anyOrder, fieldHasText("name"), atLeast("influence_percent", 0), atMost("influence_percent", 100)),
+		oneControllingFaction,
+		resultPasses(fieldHasText("updated_at")),
+	)
+}
+
+// oneControllingFaction requires exactly one faction of an answer of
+// system_factions to be marked controls_system, and its name to be the
+// answer's controlling_faction.
+func oneControllingFaction(result map[string]any) error {
+	rows, err := rowsUnder(result, factionRows)
+	if err != nil {
+		return err
+	}
+	var controls []any
+	for _, row := range rows {
+		if row["controls_system"] == true {
+			controls = append(controls, row["name"])
+		}
+	}
+	if len(controls) != 1 {
+		return fmt.Errorf("%d factions are marked controls_system, want exactly one: %v", len(controls), controls)
+	}
+	if want, ok := result["controlling_faction"].(string); !ok || controls[0] != want {
+		return fmt.Errorf("the faction marked controls_system is %v, and the result's controlling_faction is %v", controls[0], result["controlling_faction"])
+	}
+	return nil
+}
+
+// roleByTheRule returns a system row's role for a pilot pledged to power, by
+// the rule search.SystemInfo.RoleFor holds, stated here again because this
+// package imports no project package; TestScenarios, which holds the real
+// server's answers to the checks, keeps the two together. A system in the
+// unoccupied state is acquisition when its list of Powers holds power, and
+// has no role otherwise, whatever controlling Power Spansh names for it; any
+// other system is reinforcement when power controls it and undermining when
+// another Power does; a system no Power controls has none. Powers are
+// compared exactly. It returns "" for no role.
+func roleByTheRule(row map[string]any, power string) string {
+	state, _ := row["power_state"].(string)
+	controller, _ := row["controlling_power"].(string)
+	switch {
+	case state == "unoccupied":
+		powers, _ := row["powers"].([]any)
+		if slices.Contains(powers, any(power)) {
+			return "acquisition"
+		}
+		return ""
+	case controller == power:
+		return "reinforcement"
+	case controller != "":
+		return "undermining"
+	}
+	return ""
+}
+
+// roleFollowsTheRule requires the row's pledge_role to be the role the rule
+// gives the row's own properties for power, and to be absent when the rule
+// gives none.
+func roleFollowsTheRule(power string) rowRule {
+	return func(row map[string]any) error {
+		want := roleByTheRule(row, power)
+		got, ok := row["pledge_role"]
+		switch {
+		case want == "" && ok:
+			return fmt.Errorf("has pledge_role %v, and the rule gives it none for %s", got, power)
+		case want != "" && got != want:
+			return fmt.Errorf("pledge_role is %v, and the rule gives %s for %s", got, want, power)
+		}
+		return nil
+	}
+}
+
+// pledgedPowerGiven requires the answer to say that its role's Power is the
+// one the game's journal says the player is pledged to, name it power, and
+// give the time the journal last said anything of the pledge.
+func pledgedPowerGiven(power string) func(map[string]any) error {
+	return all(
+		resultIs("role_power", power),
+		resultIs("role_power_is_pledged_power", true),
+		resultPasses(fieldHasText("pledge_as_of")),
+	)
+}
+
+// rolePowerNamed requires the answer to name its role's Power power, and to
+// say nothing of the journal: the call named it.
+func rolePowerNamed(power string) func(map[string]any) error {
+	return all(
+		resultIs("role_power", power),
+		resultLacks("role_power_is_pledged_power"),
+		resultLacks("pledge_as_of"),
+	)
+}
+
+// matchingStationGiven requires a row of a search with station_service to
+// name the station that offers the service, nearest the arrival star: an
+// object with a name, a distance from the arrival star of at least 0 and a
+// largest pad of the four values the server writes, and a count of matching
+// stations of at least 1.
+func matchingStationGiven(row map[string]any) error {
+	raw, ok := row["matching_station"]
+	if !ok {
+		return fmt.Errorf("has no matching_station")
+	}
+	station, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("matching_station is %T, want an object", raw)
+	}
+	if err := passes(station, asEntryTests([]rowRule{
+		fieldHasText("name"),
+		atLeast("arrival_ls", 0),
+		fieldIsOneOf("largest_pad", "small", "medium", "large", "unknown"),
+	})); err != nil {
+		return fmt.Errorf("matching_station %v: %w", station, err)
+	}
+	return atLeast("matching_stations", 1)(row)
+}
+
+// rowOf returns a Check that requires the result's list of rows under key to
+// have a row at place i, counted from 0, and that row to pass every rule:
+// the premium recipe of a kind of synthesis.
+func rowOf(key string, i int, rules ...rowRule) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if i < 0 || i >= len(rows) {
+			return fmt.Errorf("the result's %s has %d rows, want a row %d", key, len(rows), i)
+		}
+		if err := passes(rows[i], asEntryTests(rules)); err != nil {
+			return fmt.Errorf("row %d of the result's %s: %w", i, key, err)
+		}
+		return nil
+	}
+}
+
+// textOnlyInRows returns a Check that requires field to be a text that is
+// not empty in the rows of the result's list under key at the places at,
+// counted from 0, and absent from every other row: a recipe in doubt gives
+// why, and no other recipe does.
+func textOnlyInRows(key, field string, at ...int) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			if slices.Contains(at, i) {
+				if err := fieldHasText(field)(row); err != nil {
+					return fmt.Errorf("row %d of the result's %s %w", i, key, err)
+				}
+				continue
+			}
+			if v, ok := row[field]; ok {
+				return fmt.Errorf("row %d of the result's %s has %s %v, want none", i, key, field, v)
+			}
+		}
+		for _, i := range at {
+			if i < 0 || i >= len(rows) {
+				return fmt.Errorf("the result's %s has %d rows, want a row %d with %s", key, len(rows), i, field)
+			}
+		}
+		return nil
+	}
+}
+
+// onlyIngredientsMissing returns a Check that requires no ingredient of any
+// recipe of an answer of synthesis to have missing but one named one of
+// names: what one making lacks is only what the player does not hold enough
+// of.
+func onlyIngredientsMissing(names ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, recipeRows)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			ingredients, err := rowsUnder(row, "ingredients")
+			if err != nil {
+				return fmt.Errorf("row %d of the result's %s: %w", i, recipeRows, err)
+			}
+			for _, in := range ingredients {
+				if _, missing := in["missing"]; missing && !slices.Contains(names, fmt.Sprint(in["name"])) {
+					return fmt.Errorf("row %d of the result's %s has missing for %v, want it only for %v", i, recipeRows, in["name"], names)
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// warningNames returns a Check that requires the result's warnings to be a
+// list of texts of which at least one holds name: a warning on a row names
+// what the row is of.
+func warningNames(name string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		warnings, ok := result["warnings"].([]any)
+		if !ok {
+			return fmt.Errorf("the result's warnings are %v, want a list of texts", result["warnings"])
+		}
+		for _, w := range warnings {
+			if s, ok := w.(string); ok && strings.Contains(s, name) {
+				return nil
+			}
+		}
+		return fmt.Errorf("no warning of the result names %s: %v", name, warnings)
 	}
 }

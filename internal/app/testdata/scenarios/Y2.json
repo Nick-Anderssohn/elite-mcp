@@ -19,9 +19,10 @@
       "power_undermining": 19567,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
       ],
-      "powers_omitted": 2,
       "primary_economy": "Refinery",
       "security": "high",
       "updated_at": "2026-12-05T03:00:56Z"
@@ -41,9 +42,9 @@
       "power_undermining": 6821,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Zemina Torval"
       ],
-      "powers_omitted": 1,
       "primary_economy": "Extraction",
       "security": "high",
       "updated_at": "2026-12-05T02:41:33Z"
@@ -63,9 +64,10 @@
       "power_undermining": 6625,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
       ],
-      "powers_omitted": 2,
       "primary_economy": "Military",
       "security": "high",
       "updated_at": "2026-12-04T23:42:18Z"
@@ -85,9 +87,10 @@
       "power_undermining": 20191,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Denton Patreus",
+        "Zemina Torval"
       ],
-      "powers_omitted": 2,
       "primary_economy": "Refinery",
       "security": "high",
       "updated_at": "2026-12-05T01:19:21Z"
@@ -107,9 +110,9 @@
       "power_undermining": 6311,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Zemina Torval"
       ],
-      "powers_omitted": 1,
       "primary_economy": "Industrial",
       "security": "high",
       "updated_at": "2026-12-05T02:20:39Z"
@@ -129,9 +132,9 @@
       "power_undermining": 7750,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Zemina Torval"
       ],
-      "powers_omitted": 1,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-05T00:21:54Z"
@@ -151,9 +154,9 @@
       "power_undermining": 149913,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Zemina Torval"
       ],
-      "powers_omitted": 1,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-04T18:10:26Z"
@@ -173,9 +176,9 @@
       "power_undermining": 5149,
       "powers": [
         "A. Lavigny-Duval",
-        "Aisling Duval"
+        "Aisling Duval",
+        "Zemina Torval"
       ],
-      "powers_omitted": 1,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-05T02:19:53Z"
@@ -195,9 +198,11 @@
       "power_undermining": 324,
       "powers": [
         "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Li Yong-Rui",
         "Zemina Torval"
       ],
-      "powers_omitted": 3,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-04T23:48:01Z"

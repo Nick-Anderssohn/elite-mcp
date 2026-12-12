@@ -1,12 +1,14 @@
 package scenarios
 
 import (
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,10 +47,18 @@ var journalBuilders = map[string]func() storedFolder{
 	ranksFolder:     buildRanksFolder,
 	vouchersFolder:  buildVouchersFolder,
 	fleetFolder:     buildFleetFolder,
+	hangarFolder:    buildHangarFolder,
 
 	currentSystemFolder: buildCurrentSystemFolder,
 	powerplayFolder:     buildPowerplayFolder,
 	unoccupiedFolder:    buildUnoccupiedFolder,
+	signalsFolder:       buildSignalsFolder,
+	crimesFolder:        buildCrimesFolder,
+	crimesNewFormFolder: buildCrimesNewFormFolder,
+
+	powerplayCargoFolder: buildPowerplayCargoFolder,
+
+	synthesisFolder: buildSynthesisFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -156,14 +166,16 @@ func buildCommanderFolder() storedFolder {
 	}
 }
 
-// buildLoadoutFolder writes the folder of SL1 to SL4. The commander logs in
+// buildLoadoutFolder writes the folder of SL1 to SL6. The commander logs in
 // aboard an Asp Explorer of a made-up name and ident, docked at an
-// engineer's base, and the game writes the ship's loadout: twelve modules,
-// a frame shift drive with FSD_LongRange at grade 4, progress 0.5 and the
-// experimental effect Mass Manager, eight other modules engineered, and
-// three with none, among them a stock power plant. Then one roll takes the
-// drive to grade 5 at progress 0.2, and no loadout follows it, as in the
-// game. ModulesInfo.json is written after the roll.
+// engineer's base, and the game writes the ship's loadout, with a made-up
+// rebuy cost: twelve modules, a frame shift drive with FSD_LongRange at
+// grade 4, progress 0.5 and the experimental effect Mass Manager, eight
+// other modules engineered, and three with none, among them a stock power
+// plant. The multi-cannon has made-up ammunition in its clip and its
+// hopper; the pulse laser beside it has none. Then one roll takes the drive
+// to grade 5 at progress 0.2, and no loadout follows it, as in the game.
+// ModulesInfo.json is written after the roll.
 func buildLoadoutFolder() storedFolder {
 	at := time.Date(2026, 12, 3, 19, 0, 0, 0, time.UTC)
 	rolled := at.Add(10 * time.Minute)
@@ -203,8 +215,9 @@ func buildLoadoutFolder() storedFolder {
 			journaltest.Modifier{Label: "ShieldGenStrength", Value: 115.5, OriginalValue: 100})},
 		{Slot: "MediumHardpoint1", Item: "hpt_pulselaser_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Efficient", 3, 1,
 			journaltest.Modifier{Label: "PowerDraw", Value: 0.5, OriginalValue: 0.6, LessIsGood: true})},
-		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
-			journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
+		{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 3,
+			AmmoInClip: loadoutCannonClip, AmmoInHopper: loadoutCannonHopper, Engineering: engineering("Weapon_Overcharged", 2, 0.5,
+				journaltest.Modifier{Label: "DamagePerSecond", Value: 14.25, OriginalValue: 12.5})},
 		{Slot: "TinyHardpoint1", Item: "hpt_shieldbooster_size0_class5", Engineering: engineering("ShieldBooster_Resistive", 1, 1,
 			journaltest.Modifier{Label: "KineticResistance", Value: 3.5, OriginalValue: 0})},
 		{Slot: "PowerPlant", Item: "int_powerplant_size5_class2", Priority: 1},
@@ -235,7 +248,7 @@ func buildLoadoutFolder() storedFolder {
 		journaltest.Loadout{
 			At: at.Add(16 * time.Second), Ship: "asp", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
 			MaxJumpRange: loadoutMaxJumpRange, UnladenMass: 412.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
-			Modules: modules,
+			Rebuy: loadoutRebuy, Modules: modules,
 		}.Line(),
 		journaltest.EngineerCraft{
 			At: rolled, Slot: "FrameShiftDrive", Module: "int_hyperdrive_size5_class5", Engineering: roll,
@@ -388,6 +401,51 @@ func buildCargoFolder() storedFolder {
 	}
 }
 
+// buildPowerplayCargoFolder writes the folder of CG3, as buildCargoFolder
+// writes that of CG1 and CG2. The commander logs in aboard a Type-6
+// Transporter of a made-up name and ident, docked, and the ship's loadout
+// gives the hold's capacity. Later the game writes a cargo line that lists no
+// hold, and Cargo.json at the same time, with powerplayCargoUnits units of
+// powerplayCargoGood, a code of the Powerplay goods table, with no display
+// name, and 4 of gold. Status.json, written after that, says Clean.
+func buildPowerplayCargoFolder() storedFolder {
+	at := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	loaded := at.Add(10 * time.Minute)
+	const (
+		shipID    = 36
+		shipName  = "Example Courier"
+		shipIdent = "EX-36"
+		capacity  = 32
+	)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "type6", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			CargoCapacity: capacity,
+		}.Line(),
+		journaltest.Cargo{At: loaded, Count: powerplayCargoUnits + 4, Omit: []string{"Inventory"}}.Line(),
+	)
+	hold := journaltest.Cargo{At: loaded, Inventory: []journaltest.CargoItem{
+		{Name: "gold", Count: 4},
+		{Name: powerplayCargoGood, Count: powerplayCargoUnits},
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): file,
+			journaltest.CargoFile:   stored(hold.Content()),
+			journaltest.StatusFile:  lines(journaltest.Status{At: loaded.Add(time.Minute), LegalState: "Clean"}.Line()),
+		},
+		askedAt: loaded.Add(2 * time.Minute),
+	}
+}
+
 // buildEngineersFolder writes the folder of EN1 to EN3. The commander logs
 // in, and the login's list holds Felicity Farseer, unlocked at rank 3 and 62
 // percent; Elvira Martuuk, unlocked at rank 5 and 0 percent; The Dweller,
@@ -515,6 +573,49 @@ func buildTradeFolder() storedFolder {
 	return storedFolder{
 		files:   map[string]string{journaltest.Name(at, 1): file},
 		askedAt: at.Add(5 * time.Minute),
+	}
+}
+
+// buildSynthesisFolder writes the folder of SY1 to SY3. The commander logs
+// in with a list of materials and later synthesises once, spending 1
+// Carbon, 1 Vanadium and 1 Germanium, the basic FSD Injection's recipe; the
+// line's Name, which the reader does not decode, is the builder's own. After
+// it the player holds 20 Carbon, 12 Vanadium, 12 Germanium, 4 Cadmium, 4
+// Niobium, 9 Arsenic, 2 Yttrium, 47 Iron, 30 Nickel, 7 Manganese, 5 Focus
+// Crystals, 6 Guardian Power Conduit and 9 Guardian Sentinel Wreckage
+// Components, and no Polonium, each under its cap; no other line after the
+// list changes a material. Exactly seven recipes of the synthesis table can
+// then be made. Every count is made up.
+func buildSynthesisFolder() storedFolder {
+	at := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At: at.Add(5 * time.Second),
+			Raw: []journaltest.Material{
+				m("carbon", 21), m("vanadium", 13), m("germanium", 13), m("cadmium", 4), m("niobium", 4),
+				m("arsenic", 9), m("yttrium", 2), m("iron", 47), m("nickel", 30), m("manganese", 7),
+			},
+			Manufactured: []journaltest.Material{
+				m("focuscrystals", 5), m("guardian_powerconduit", 6), m("guardian_sentinel_wreckagecomponents", 9),
+			},
+			Encoded: []journaltest.Material{},
+		}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Body: journaltest.DefaultSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.Synthesis{At: at.Add(5 * time.Minute), Materials: []journaltest.Material{
+			m("carbon", 1), m("vanadium", 1), m("germanium", 1),
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(10 * time.Minute),
 	}
 }
 
@@ -772,6 +873,177 @@ func buildFleetFolder() storedFolder {
 	}
 }
 
+// buildHangarFolder writes the folder of SL7, EP4 and SS2. In the older file
+// the commander logs in aboard the first ship, an Asp Explorer of a made-up
+// name and ident, docked at Hutton Orbital in Alpha Centauri, and the game
+// writes its loadout, with a made-up rebuy cost: a frame shift drive with
+// FSD_LongRange at grade 3, done, and a stock power plant among eight
+// modules. A roll then takes the drive to grade 4, one of the four rolls
+// that grade takes at rank 5 done, and no loadout follows it. The commander
+// jumps to Sol and docks at Abraham Lincoln, where the game writes the list
+// of stored ships: the second ship, a Python, here, and the third, a Type-6
+// Transporter, at Hutton Orbital, with a transfer price. The commander swaps
+// into the Python, which stores the Asp Explorer, and the game writes the
+// Python's loadout, of its own name, ident and rebuy cost, with a drive that
+// has no engineering. The game is closed. In the newest file the commander
+// logs in aboard the Python, docked at Abraham Lincoln, with the list of
+// materials and the progress with the engineers: Felicity Farseer, who
+// offers the frame shift drive to grade 5, unlocked at rank 5; and the game
+// writes the Python's loadout. ModulesInfo.json is written aboard the Python
+// after it, listing its power plant. So the Asp Explorer is in storage with
+// a loadout only the older file holds, patched by a roll no loadout line
+// states; the Type-6 is in storage with no loadout line; and the power file
+// is the ship flown's. Module codes, the blueprint and its ids, and the
+// engineer's name and id are the game's own; every name, ident, id, count,
+// price and figure is made up.
+func buildHangarFolder() storedFolder {
+	older := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	rolled := older.Add(10 * time.Minute)
+	newest := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	panel := newest.Add(5 * time.Minute)
+	const (
+		// fsdLongRangeGrade3 is the game's id of FSD_LongRange at grade 3.
+		fsdLongRangeGrade3 = 128673692
+		felicity           = "Felicity Farseer"
+		felicityID         = 300100
+		storedPlant        = "int_powerplant_size5_class2"
+		storedDrive        = "int_hyperdrive_size5_class5"
+		flownPlant         = "int_powerplant_size7_class2"
+		flownDrive         = "int_hyperdrive_size5_class5"
+		homeMarket         = journaltest.DefaultMarketID
+		huttonMarket       = journaltest.DefaultRemoteMarketID
+		huttonStation      = "Hutton Orbital"
+		huttonSystem       = journaltest.DefaultRemoteSystem
+		huttonAddress      = journaltest.DefaultSystemAddress + 1
+	)
+	m := func(name string, count int) journaltest.Material {
+		return journaltest.Material{Name: name, Count: count}
+	}
+	drive := journaltest.Engineering{
+		Engineer: felicity, EngineerID: felicityID,
+		BlueprintID: fsdLongRangeGrade3, BlueprintName: hangarDriveBlueprint, Level: 3, Quality: 1,
+		Modifiers: []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1250.5, OriginalValue: 1050}},
+	}
+	roll := drive
+	roll.BlueprintID, roll.Level, roll.Quality = journaltest.FSDLongRangeGrade4, 4, hangarDriveProgress/100
+	roll.Modifiers = []journaltest.Modifier{{Label: "FSDOptimalMass", Value: 1310.25, OriginalValue: 1050}}
+
+	storedModules := []journaltest.Module{
+		{Slot: "Armour", Item: "asp_armour_grade1"},
+		{Slot: "PowerPlant", Item: storedPlant, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size5_class5"},
+		{Slot: "FrameShiftDrive", Item: storedDrive, Engineering: &drive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size4_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size4_class5"},
+		{Slot: "Radar", Item: "int_sensors_size4_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	flownModules := []journaltest.Module{
+		{Slot: "Armour", Item: "python_armour_grade1"},
+		{Slot: "PowerPlant", Item: flownPlant, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size6_class5"},
+		{Slot: "FrameShiftDrive", Item: flownDrive},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size5_class1"},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size7_class5"},
+		{Slot: "Radar", Item: "int_sensors_size6_class5", Priority: 2},
+		{Slot: "FuelTank", Item: "int_fueltank_size5_class3", Priority: 1},
+	}
+	flownLoadout := func(at time.Time) string {
+		return journaltest.Loadout{
+			At: at, Ship: hangarFlownCode, ShipID: hangarFlownID, ShipName: hangarFlownName, ShipIdent: hangarFlownIdent,
+			MaxJumpRange: 21.5, UnladenMass: 610.25, CargoCapacity: 64, FuelMain: 32, FuelReserve: 0.83,
+			Rebuy: hangarFlownRebuy, Modules: flownModules,
+		}.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: older.Add(5 * time.Second), Ship: "Asp", ShipLocalised: hangarStoredType,
+			ShipID: hangarStoredID, ShipName: hangarStoredName, ShipIdent: hangarStoredIdent,
+		}.Line(),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: huttonSystem, SystemAddress: huttonAddress, Docked: true,
+			StationName: huttonStation, StationType: "Orbis", MarketID: huttonMarket, Body: huttonStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: older.Add(16 * time.Second), Ship: hangarStoredCode, ShipID: hangarStoredID,
+			ShipName: hangarStoredName, ShipIdent: hangarStoredIdent,
+			MaxJumpRange: 30.25, UnladenMass: 380.5, CargoCapacity: 8, FuelMain: 32, FuelReserve: 0.63,
+			Rebuy: hangarStoredRebuy, Modules: storedModules,
+		}.Line(),
+		journaltest.EngineerCraft{
+			At: rolled, Slot: "FrameShiftDrive", Module: storedDrive, Engineering: roll,
+			Ingredients: []journaltest.Material{m("manganese", 1), m("chemicaldistillery", 1), m("hyperspacetrajectories", 1)},
+		}.Line(),
+		journaltest.Undocked{At: older.Add(12 * time.Minute), StationName: huttonStation, MarketID: huttonMarket}.Line(),
+		journaltest.FSDJump{At: older.Add(20 * time.Minute), StarSystem: journaltest.DefaultSystem}.Line(),
+		journaltest.Docked{
+			At: older.Add(30 * time.Minute), StationName: journaltest.DefaultStation, StarSystem: journaltest.DefaultSystem, MarketID: homeMarket,
+		}.Line(),
+		journaltest.StoredShips{
+			At: older.Add(32 * time.Minute), StationName: journaltest.DefaultStation, MarketID: homeMarket, StarSystem: journaltest.DefaultSystem,
+			ShipsHere: []journaltest.ListedShip{{ShipID: hangarFlownID, ShipType: hangarFlownCode, ShipTypeLocalised: hangarFlownType, Value: 56000000}},
+			ShipsRemote: []journaltest.ListedShip{{
+				ShipID: hangarRemoteID, ShipType: hangarRemoteCode, ShipTypeLocalised: hangarRemoteType, Value: 1000000,
+				StarSystem: huttonSystem, ShipMarketID: huttonMarket, TransferPrice: hangarTransferPrice, TransferTime: 900,
+			}},
+		}.Line(),
+		journaltest.ShipyardSwap{
+			At: older.Add(35 * time.Minute), ShipType: hangarFlownCode, ShipTypeLocalised: hangarFlownType, ShipID: hangarFlownID,
+			OldShip: "Asp", OldShipID: hangarStoredID, MarketID: homeMarket,
+		}.Line(),
+		flownLoadout(older.Add(35*time.Minute+2*time.Second)),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+
+	newestFile := lines(
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.Materials{
+			At:           newest.Add(5 * time.Second),
+			Raw:          []journaltest.Material{m("arsenic", 4), m("manganese", 6)},
+			Manufactured: []journaltest.Material{m("chemicaldistillery", 5), m("chemicalmanipulators", 2)},
+			Encoded:      []journaltest.Material{m("hyperspacetrajectories", 3), m("dataminedwake", 1)},
+		}.Line(),
+		journaltest.LoadGame{
+			At: newest.Add(5 * time.Second), Ship: "Python", ShipLocalised: hangarFlownType,
+			ShipID: hangarFlownID, ShipName: hangarFlownName, ShipIdent: hangarFlownIdent,
+		}.Line(),
+		journaltest.EngineerProgress{At: newest.Add(6 * time.Second), Engineers: []journaltest.EngineerEntry{
+			{Engineer: felicity, EngineerID: felicityID, Progress: "Unlocked", Rank: 5, RankProgress: 0},
+		}}.Line(),
+		journaltest.Location{
+			At: newest.Add(10 * time.Second), StarSystem: journaltest.DefaultSystem, Docked: true,
+			StationName: journaltest.DefaultStation, MarketID: homeMarket, Body: journaltest.DefaultStation, BodyType: "Station",
+		}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		flownLoadout(newest.Add(16*time.Second)),
+	)
+
+	// The Python's draws; every figure is a sum of halves and quarters. The
+	// file lists the ship's power plant with a draw of 0, as the game's does.
+	draws := journaltest.ModulesInfo{At: panel, Modules: []journaltest.ModuleDraw{
+		{Slot: "PowerPlant", Item: flownPlant, Power: 0, Priority: 1},
+		{Slot: "MainEngines", Item: "int_engine_size6_class5", Power: 5.5},
+		{Slot: "FrameShiftDrive", Item: flownDrive, Power: 0.5},
+		{Slot: "PowerDistributor", Item: "int_powerdistributor_size7_class5", Power: 0.75},
+		{Slot: "LifeSupport", Item: "int_lifesupport_size5_class1", Power: 0.5},
+		{Slot: "Radar", Item: "int_sensors_size6_class5", Power: 0.5, Priority: 2},
+	}}
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): newestFile,
+			journaltest.ModulesInfoFile: stored(draws.Content()),
+		},
+		askedAt: newest.Add(10 * time.Minute),
+	}
+}
+
 // buildPowerplayFolder writes the folder of PP1, PO1 and RK2. In the older
 // file, on Wednesday 2026-12-09, a commander pledged to powerplayPower for
 // thirty days logs in, with a Powerplay line that gives rank powerplayRank
@@ -925,6 +1197,305 @@ func TestPowerplayFoldersNameMadeUpPowers(t *testing.T) {
 	if powerplayPower != journaltest.DefaultPower || powerplayRival != journaltest.OtherPower {
 		t.Errorf("the folders name %q and %q, want journaltest's made-up %q and %q",
 			powerplayPower, powerplayRival, journaltest.DefaultPower, journaltest.OtherPower)
+	}
+}
+
+// buildCrimesFolder writes the folder of LS1: two files of game version
+// crimesOldGameVersion, a build before update 4.5.0.0, whose crime and
+// payment lines are of the old form. In the older file the commander logs
+// in in crimesFirstSystem; crimesFirstFaction fines them 500, and
+// crimesSecondFaction puts two bounties on them, of 1,000 and 2,000. They
+// jump to crimesSecondSystem, where crimesSecondFaction puts a bounty of
+// 4,000 on them and crimesThirdFaction two more. They pay the bounties of
+// crimesThirdFaction by its name, and pay fines to crimesFourthFaction,
+// which fined nothing, on a line whose AllFines is false. The game is
+// closed. In the newer file the commander logs in, and nothing else
+// happens, so every row is found only by the walk into the older file.
+// Every amount is made up; the systems and factions are well-known public
+// ones.
+func buildCrimesFolder() storedFolder {
+	older := time.Date(2026, 12, 9, 18, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
+	const secondAddress = journaltest.DefaultSystemAddress + 1
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older, GameVersion: crimesOldGameVersion}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: older.Add(10 * time.Second), StarSystem: crimesFirstSystem, Body: crimesFirstSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: older.Add(16 * time.Second)}.Line(),
+		journaltest.CommitCrime{At: older.Add(5 * time.Minute), Faction: crimesFirstFaction, Fine: 500}.Line(),
+		journaltest.CommitCrime{At: older.Add(8 * time.Minute), Faction: crimesSecondFaction, Bounty: 1000}.Line(),
+		journaltest.CommitCrime{At: older.Add(10 * time.Minute), Faction: crimesSecondFaction, Bounty: 2000}.Line(),
+		journaltest.FSDJump{
+			At: older.Add(15 * time.Minute), StarSystem: crimesSecondSystem, SystemAddress: secondAddress, Body: crimesSecondSystem,
+		}.Line(),
+		journaltest.CommitCrime{At: older.Add(20 * time.Minute), Faction: crimesSecondFaction, Bounty: 4000}.Line(),
+		journaltest.CommitCrime{At: older.Add(22 * time.Minute), Faction: crimesThirdFaction, Bounty: 1500}.Line(),
+		journaltest.CommitCrime{At: older.Add(24 * time.Minute), Faction: crimesThirdFaction, Bounty: 2500}.Line(),
+		journaltest.PayBounties{At: older.Add(30 * time.Minute), Amount: 4000, AllFines: false, Faction: crimesThirdFaction}.Line(),
+		journaltest.PayFines{At: older.Add(35 * time.Minute), Amount: 250, AllFines: false, Faction: crimesFourthFaction}.Line(),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+	newerFile := lines(
+		journaltest.Fileheader{At: newer, GameVersion: crimesOldGameVersion}.Line(),
+		journaltest.Commander{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.Location{
+			At: newer.Add(10 * time.Second), StarSystem: crimesSecondSystem, SystemAddress: secondAddress, Body: crimesSecondSystem, BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: newer.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: newer.Add(16 * time.Second)}.Line(),
+	)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): olderFile,
+			journaltest.Name(newer, 1): newerFile,
+		},
+		askedAt: newer.Add(30 * time.Minute),
+	}
+}
+
+// buildCrimesNewFormFolder writes the folder of LS2: one file of game
+// version crimesNewGameVersion, update 4.5.0.0, whose crime lines are of the
+// new form, a Jurisdictions list, with the keys the community's journal
+// schemas (jixxed/ed-journal-schemas, commit 128c100, 2026-12-11) give them.
+// The commander logs in in crimesFirstSystem. A CommitCrime lists
+// crimesSyndicate, a faction, with a Fine of 0, a Bounty of 1,000 and
+// Confirmed false, and crimesPower, a Power, with a Fine of 0, a Bounty of
+// 500 and Confirmed false; a CrimeConfirm lists crimesSyndicate with a
+// ConfirmedBounty of 1,000 and a ConfirmedFine of 0. The commander jumps to
+// crimesSecondSystem. A CommitCrime lists crimesCartel, a faction, with a
+// Fine of 300, a Bounty of 0 and Confirmed true; a CrimeBountyPayoff lists
+// crimesSyndicate with a Bounty of 1,000 and a Fine of 0. Every value is
+// made up and shows no rule of the game: no such line had been seen in a
+// real journal when this folder was written.
+func buildCrimesNewFormFolder() storedFolder {
+	at := time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	file := lines(
+		journaltest.Fileheader{At: at, GameVersion: crimesNewGameVersion}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), StarSystem: crimesFirstSystem, Body: crimesFirstSystem, BodyType: "Star"}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{At: at.Add(16 * time.Second)}.Line(),
+		journaltest.CommitCrime{At: at.Add(5 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, Fine: 0, Bounty: 1000, Confirmed: false, Hostile: false},
+			{Type: "Power", Name: crimesPower, Fine: 0, Bounty: 500, Confirmed: false, Hostile: false},
+		}}.Line(),
+		journaltest.CrimeConfirm{At: at.Add(8 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, ConfirmedBounty: 1000, ConfirmedFine: 0},
+		}}.Line(),
+		journaltest.FSDJump{
+			At: at.Add(15 * time.Minute), StarSystem: crimesSecondSystem, SystemAddress: journaltest.DefaultSystemAddress + 1, Body: crimesSecondSystem,
+		}.Line(),
+		journaltest.CommitCrime{At: at.Add(20 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesCartel, ID: journaltest.DefaultFactionID + 1, Fine: 300, Bounty: 0, Confirmed: true, Hostile: false},
+		}}.Line(),
+		journaltest.CrimeBountyPayoff{At: at.Add(30 * time.Minute), Jurisdictions: []journaltest.Jurisdiction{
+			{Type: "Faction", Name: crimesSyndicate, CrimeTier: 1, Bounty: 1000, Fine: 0},
+		}}.Line(),
+	)
+	return storedFolder{
+		files:   map[string]string{journaltest.Name(at, 1): file},
+		askedAt: at.Add(time.Hour),
+	}
+}
+
+// TestCrimesFolderNamesAMadeUpPower checks that the Power the folder
+// crimes_new_form names, which LS2's check writes out, is journaltest's
+// made-up one, which does not exist in the game.
+func TestCrimesFolderNamesAMadeUpPower(t *testing.T) {
+	if crimesPower != journaltest.DefaultPower {
+		t.Errorf("the folder names the Power %q, want journaltest's made-up %q", crimesPower, journaltest.DefaultPower)
+	}
+}
+
+// buildSignalsFolder writes the folder of SG1 and SG2, asked at a time T.
+// In the older file a commander logs in in Alpha Centauri, with a list of
+// that system's signals before its Location. In the newest file the same
+// commander logs in more than an hour before T, with a list of Sol's
+// signals, a station and a carrier among them, before its Location in Sol;
+// the game writes a signal source in Sol; then, an hour before T and in one
+// second, the list of Lave's signals and the FSDJump into Lave, which the
+// list comes before. Lave's list holds signalsStation, an installation, a
+// nav beacon, two extraction sites of one name, two conflict zones of one
+// name with two indices, one Power conflict zone, two fleet carriers and one
+// squadron carrier. Forty minutes before T the game writes the list again,
+// with a third fleet carrier and a third conflict zone of the same name;
+// thirty minutes before T, one line of a fleet carrier alone. Three signal
+// sources are written in Lave: one of a faction whose time ran out forty
+// minutes before T; one of a faction with a state, whose text is a
+// sentence, that expires thirty minutes after T; and one of a Power with an
+// opposing Power that expires twenty-five minutes after T. No expiry lies
+// within twenty minutes of T, so a test on the real clock sees the same
+// rows expired. Every carrier is named by journaltest's made-up names;
+// every faction, Power and figure is made up.
+func buildSignalsFolder() storedFolder {
+	older := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	newest := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	jump := newest.Add(90 * time.Minute)
+	askedAt := jump.Add(time.Hour)
+	const (
+		alphaCentauri = journaltest.DefaultSystemAddress + 1
+		lave          = journaltest.DefaultSystemAddress + 2
+		sol           = journaltest.DefaultSystemAddress
+	)
+
+	// signal returns the line of a signal of a system, with no name text.
+	signal := func(at time.Time, address uint64, kind, name string) string {
+		return journaltest.FSSSignalDiscovered{At: at, SystemAddress: address, SignalType: kind, SignalName: name}.Line()
+	}
+	// named returns the line of a signal whose name is a symbol, with the
+	// game's English text for it.
+	named := func(at time.Time, address uint64, kind, symbol, text string) string {
+		return journaltest.FSSSignalDiscovered{
+			At: at, SystemAddress: address, SignalType: kind, SignalName: symbol, SignalNameLocalised: text,
+		}.Line()
+	}
+	// station returns the line of a station or a carrier, which the game
+	// marks as one.
+	station := func(at time.Time, address uint64, kind, name string) string {
+		return journaltest.FSSSignalDiscovered{At: at, SystemAddress: address, SignalType: kind, SignalName: name, IsStation: true}.Line()
+	}
+	conflictZone := func(at time.Time, index int) string {
+		return named(at, lave, "Combat", "$Warzone_PointRace_Low:#index="+strconv.Itoa(index)+";", signalsConflictZone)
+	}
+	// laveList returns Lave's list, written at at.
+	laveList := func(at time.Time) []string {
+		return []string{
+			station(at, lave, "StationCoriolis", signalsStation),
+			signal(at, lave, "Installation", signalsInstallation),
+			named(at, lave, "NavBeacon", "$MULTIPLAYER_SCENARIO42_TITLE;", signalsNavBeacon),
+			named(at, lave, "ResourceExtraction", "$MULTIPLAYER_SCENARIO78_TITLE;", signalsExtractionSite),
+			named(at, lave, "ResourceExtraction", "$MULTIPLAYER_SCENARIO78_TITLE;", signalsExtractionSite),
+			conflictZone(at, 1),
+			conflictZone(at, 2),
+			named(at, lave, "Combat", "$Warzone_Powerplay_Med:#index=1;", signalsPowerConflictZone),
+			station(at, lave, journaltest.FleetCarrierSignal, journaltest.MadeUpFleetCarrier),
+			station(at, lave, journaltest.FleetCarrierSignal, journaltest.OtherMadeUpFleetCarrier),
+			station(at, lave, journaltest.SquadronCarrierSignal, journaltest.MadeUpSquadronCarrier),
+		}
+	}
+	// source returns the line of a signal source of Lave, written at at with
+	// left seconds left.
+	source := func(at time.Time, left float64, s journaltest.FSSSignalDiscovered) string {
+		s.At, s.SystemAddress, s.SignalType, s.TimeRemaining = at, lave, signalSourceType, left
+		s.SignalName, s.SignalNameLocalised = "$USS;", signalsSignalSource
+		return s.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		station(older.Add(10*time.Second), alphaCentauri, "Outpost", signalsAlphaCentauriOutpost),
+		named(older.Add(10*time.Second), alphaCentauri, "NavBeacon", "$MULTIPLAYER_SCENARIO42_TITLE;", signalsNavBeacon),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: "Alpha Centauri", SystemAddress: alphaCentauri, Body: "Alpha Centauri", BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Shutdown{At: older.Add(30 * time.Minute)}.Line(),
+	)
+
+	placed := newest.Add(10 * time.Second)
+	newestLines := []string{
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newest.Add(5 * time.Second)}.Line(),
+		station(placed, sol, "StationONeilOrbis", signalsSolStation),
+		station(placed, sol, journaltest.FleetCarrierSignal, journaltest.ThirdMadeUpFleetCarrier),
+		journaltest.Location{At: placed, StarSystem: "Sol", SystemAddress: sol, Body: "Sol", BodyType: "Star"}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		journaltest.FSSSignalDiscovered{
+			At: newest.Add(20 * time.Minute), SystemAddress: sol, SignalType: signalSourceType,
+			SignalName: "$USS;", SignalNameLocalised: signalsSignalSource,
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 0, TimeRemaining: 1800.0,
+		}.Line(),
+	}
+	newestLines = append(newestLines, laveList(jump)...)
+	newestLines = append(newestLines,
+		journaltest.FSDJump{At: jump, StarSystem: signalsSystem, SystemAddress: lave}.Line(),
+		// The faction's signal source whose time runs out forty minutes
+		// before T.
+		source(jump.Add(5*time.Minute), 15*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 0,
+			SpawningFaction: signalsSpawningFaction, SpawningState: "$FactionState_None;", SpawningStateLocalised: "None",
+		}),
+		// The faction's signal source with a state, which expires thirty
+		// minutes after T.
+		source(jump.Add(10*time.Minute), 80*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_ValuableSalvage;", USSTypeLocalised: "High grade emissions", ThreatLevel: 2,
+			SpawningFaction: signalsSpawningFaction, SpawningState: "$FactionState_Boom_desc;", SpawningStateLocalised: signalsSpawningState,
+		}),
+		// The Power's signal source, which expires twenty-five minutes after
+		// T.
+		source(jump.Add(15*time.Minute), 70*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 3,
+			SpawningPower: powerplayPower, OpposingPower: powerplayRival,
+		}),
+	)
+	again := askedAt.Add(-40 * time.Minute)
+	newestLines = append(newestLines, laveList(again)...)
+	newestLines = append(newestLines,
+		station(again, lave, journaltest.FleetCarrierSignal, journaltest.ThirdMadeUpFleetCarrier),
+		conflictZone(again, 3),
+		station(askedAt.Add(-30*time.Minute), lave, journaltest.FleetCarrierSignal, journaltest.MadeUpFleetCarrier),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): lines(newestLines...),
+		},
+		askedAt: askedAt,
+	}
+}
+
+// TestSignalsFolderNamesMadeUpCarriers checks that the carriers the stored
+// folder signals names are journaltest's made-up ones, which no player
+// owns: the names its checks look for are those, and every carrier's line of
+// the folder gives one of them.
+func TestSignalsFolderNamesMadeUpCarriers(t *testing.T) {
+	madeUp := journaltest.MadeUpCarrierNames()
+	if !slices.Equal(signalsCarriers, madeUp) {
+		t.Errorf("the checks look for the carriers %q, want journaltest's made-up %q", signalsCarriers, madeUp)
+	}
+	jf, err := Journals(signalsFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := fs.ReadDir(jf.Files, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	carriers := 0
+	for _, e := range entries {
+		data, err := fs.ReadFile(jf.Files, e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			var l struct {
+				Event      string `json:"event"`
+				SignalName string
+				SignalType string
+			}
+			if json.Unmarshal([]byte(line), &l) != nil || l.Event != "FSSSignalDiscovered" {
+				continue
+			}
+			if l.SignalType != journaltest.FleetCarrierSignal && l.SignalType != journaltest.SquadronCarrierSignal {
+				continue
+			}
+			carriers++
+			if !slices.Contains(madeUp, l.SignalName) {
+				t.Errorf("%s names a carrier %q, which is not one of journaltest's made-up names", e.Name(), l.SignalName)
+			}
+		}
+	}
+	if carriers == 0 {
+		t.Error("the folder holds no carrier's line")
 	}
 }
 

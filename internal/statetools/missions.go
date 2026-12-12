@@ -134,7 +134,7 @@ func missionsOut(v commander.MissionsView) missionsOutput {
 // known has its name, status and expiry alone, and why.
 func missionOut(r commander.Mission) missionOutput {
 	row := missionOutput{
-		Name:   nameOrCode(r.Title, r.Name.Value),
+		Name:   displayOr(r.Title, r.Name.Value),
 		Status: string(r.Status),
 	}
 	if r.Expires.Given {
@@ -153,30 +153,12 @@ func missionOut(r commander.Mission) missionOutput {
 	row.DestinationSystem, row.DestinationStation = r.DestinationSystem.Value, r.DestinationStation.Value
 	row.DestinationSettlement = r.DestinationSettlement.Value
 	row.RewardCr = optPtr(r.Reward)
-	row.Commodity = nameOrCode(r.CommodityName, r.Commodity.Value)
+	row.Commodity = displayOr(r.CommodityName, r.Commodity.Value)
 	row.Count = optPtr(r.Count)
 	row.Collected, row.Delivered = optPtr(r.Collected), optPtr(r.Delivered)
 	row.KillCount = optPtr(r.KillCount)
-	row.TargetType = nameOrCode(r.TargetTypeName, r.TargetType.Value)
+	row.TargetType = displayOr(r.TargetTypeName, r.TargetType.Value)
 	row.TargetFaction = r.TargetFaction.Value
 	row.Wing = optPtr(r.Wing)
 	return row
-}
-
-// nameOrCode is the name the game gave a thing, in its language, or its code
-// when it gave none.
-func nameOrCode(name commander.Opt[string], code string) string {
-	if name.Given && name.Value != "" {
-		return name.Value
-	}
-	return code
-}
-
-// optPtr returns a pointer to an optional value, or nil when it is not
-// given.
-func optPtr[T any](o commander.Opt[T]) *T {
-	if !o.Given {
-		return nil
-	}
-	return ptr(o.Value)
 }

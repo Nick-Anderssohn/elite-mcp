@@ -112,7 +112,9 @@ func findStarsDef() toolkit.Def {
 
 func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStarsDef(), func(ctx context.Context, in findStarsInput) (findStarsOutput, error) {
-		ref, from, err := st.resolve(ctx, in.ReferenceSystem, referenceArg)
+		unread := in
+		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
+		ref, from, err := checkedStart(ctx, st, starQuery(unread), starQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findStarsOutput{}, err
 		}

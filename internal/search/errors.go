@@ -20,6 +20,26 @@ const (
 	ProblemAboveMax  Problem = "above_max"  // a number is above its limit
 	ProblemBelowMin  Problem = "below_min"  // a number is above 0 but below its least value
 	ProblemNotInSet  Problem = "not_in_set" // a value is outside its closed set, or not one this query may use
+	// ProblemAboveJointMax: a list, together with another field that shares
+	// its limit, names more values than the limit allows. It is reported for
+	// SystemQuery.FactionsPresent, which with ControllingFaction may name at
+	// most MaxFactions different factions; Value is how many they name.
+	ProblemAboveJointMax Problem = "above_joint_max"
+	// ProblemContradicts: a value asks for the opposite of what another
+	// field of the same query asks for. It is reported for
+	// SystemQuery.FactionsAbsent, for a faction that, once resolved, is also
+	// one FactionsPresent or ControllingFaction names; Value is the name as
+	// the caller wrote it in FactionsAbsent. Service reports it after
+	// resolving the names, so a search for a name typed as is may have been
+	// made, but never the search the query asks for.
+	ProblemContradicts Problem = "contradicts"
+	// ProblemNotWithRole: a field has a value that cannot be given together
+	// with the SystemQuery.PledgeRole asked for. It is reported for
+	// ControllingPowers with any role, for PowerStates and Powers with
+	// acquisition, and for PowerStates holding the unoccupied state with
+	// reinforcement or undermining; Value is the field's first such value, as
+	// normalised.
+	ProblemNotWithRole Problem = "not_with_role"
 )
 
 // InvalidQueryError reports that the query itself is wrong.
@@ -54,10 +74,14 @@ func (e *UnknownSystemError) Error() string {
 // UnknownNameError reports that a name the caller gave is not in the source's
 // list for its open vocabulary, so no search was made. For VocabStation,
 // which has no list, it reports that the source's station-name lookup did
-// not offer the name. Service returns an unknown name of a list inside an
-// *UnknownNamesError, and an unknown station name alone.
+// not offer the name. For VocabFaction, which has none either, it reports
+// that the source's faction name lookup offered no name that matches it and
+// that no system lists a faction named exactly so; the search that asked may
+// have been made, and the search the call asked for was not. Service returns
+// an unknown name of a list inside an *UnknownNamesError, and an unknown
+// station or faction name alone.
 type UnknownNameError struct {
-	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation
+	Vocabulary OpenVocabulary // the list the name was looked for in, or VocabStation or VocabFaction
 	Name       string         // the name given, as typed
 	// Suggestions are the closest names, best first, each once, in the order
 	// resolveName gives (see Service.refusal). When Listed holds the list
@@ -65,16 +89,19 @@ type UnknownNameError struct {
 	// MaxNamesListed is held back, Listed is nil and Suggestions holds
 	// exactly the names that fit once a final "s" is dropped or share a word
 	// with Name, at most MaxWordMatches. For VocabStation they are the
-	// lookup's own names, in its order, at most MaxSuggestions.
+	// lookup's own names, in its order, at most MaxSuggestions. For
+	// VocabFaction they are the lookup's names closest to Name by letters,
+	// then those that share a word with it, each once, at most
+	// MaxSuggestions.
 	Suggestions []string
 	// Listed is every name of the list, each once, in the list's order: for
 	// a list of at most MaxNamesListed names always, and for a longer one
 	// when no name, or more than MaxWordMatches, fit by an "s" or share a
 	// word with Name. It is nil when the list is held back, and for
-	// VocabStation. It is the error's own copy.
+	// VocabStation and VocabFaction. It is the error's own copy.
 	Listed []string
 	// ListSize is how many names the list holds, each once; 0 for
-	// VocabStation.
+	// VocabStation and VocabFaction.
 	ListSize int
 }
 

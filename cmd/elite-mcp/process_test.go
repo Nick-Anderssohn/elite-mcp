@@ -112,9 +112,13 @@ func TestProcess(t *testing.T) {
 		})
 
 		// Each of these asks every scenario of its tool, from the folder
-		// they share moved in time, of one child process: SL1 to SL4 each
+		// they share moved in time, of one child process: SL1 to SL6 each
 		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
-		// and EP2, TR1, MI1, UV1, SS1 and SM1.
+		// and EP2, TR1, SY1 to SY3, MI1, UV1, SS1 and SM1. EP3 is asked
+		// against the folder of EN1 to EN3, and CG3 against its own folder,
+		// powerplay_cargo, so each is asked of a child of its own; SL7,
+		// EP4 and SS2 are asked against the folder hangar, in
+		// another_ship_answers.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_loadout", "SL1")
 		})
@@ -126,20 +130,29 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("ship_cargo_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_cargo", "CG1")
+			t.Run("CG3", func(t *testing.T) {
+				askEveryScenarioOf(t, p, "ship_cargo", "CG3")
+			})
 		})
 		t.Run("engineers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineers", "EN1")
 		})
 		t.Run("engineering_plan_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineering_plan", "EP1")
+			t.Run("EP3", func(t *testing.T) {
+				askEveryScenarioOf(t, p, "engineering_plan", "EP3")
+			})
 		})
 		t.Run("material_trade_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "material_trade", "TR1")
 		})
+		t.Run("synthesis_answers", func(t *testing.T) {
+			askEveryScenarioOf(t, p, "synthesis", "SY1")
+		})
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")
 		})
-		// The scenarios of these three tools are asked against several
+		// The scenarios of these five tools are asked against several
 		// folders: each is asked of a child process of its own, on its own
 		// folder moved in time, in a subtest named for its id.
 		t.Run("commander_ranks_answers", func(t *testing.T) {
@@ -151,6 +164,12 @@ func TestProcess(t *testing.T) {
 		t.Run("current_system_politics_answers", func(t *testing.T) {
 			askEachOnItsFolder(t, p, "current_system_politics", "PO1", "PO2", "PO3")
 		})
+		t.Run("current_system_signals_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "current_system_signals", "SG1", "SG2", "SG3")
+		})
+		t.Run("fines_and_bounties_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "fines_and_bounties", "LS1", "LS2")
+		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")
 		})
@@ -159,6 +178,13 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("stored_modules_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "stored_modules", "SM1")
+		})
+		// The scenarios of a ship named by its id, and of a stored ship's
+		// rebuy cost, share the folder hangar: each is asked of one child
+		// process started on it, moved in time, in a subtest named for its
+		// id. A ship's id does not move with the folder's times.
+		t.Run("another_ship_answers", func(t *testing.T) {
+			askEachOfOneFolder(t, p, "SL7", "EP4", "SS2")
 		})
 
 		// A folder that does not exist keeps nothing from starting: the
@@ -316,6 +342,24 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// A rare goods search has a market window too, of its own default
+		// age, cut from the child's real clock: as for M1, the answer
+		// passes verification only because the set is re-based.
+		t.Run("find_commodity_markets_rare_goods_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "M4")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// The outfitting window is cut from the child's real clock, so, as
 		// for the market search, the answer passes verification only
 		// because the set is re-based.
@@ -363,6 +407,55 @@ func TestProcess(t *testing.T) {
 			checkAnswer(t, sc, got)
 			if srv.RequestsTo("/api/systems/search") != 1 {
 				t.Errorf("%d system searches reached the replay server, want 1", srv.RequestsTo("/api/systems/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The factions of one system take the system lookup and one system
+		// search kept inside it, and no faction lookup: the call names no
+		// faction. A system search has no freshness window; the set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("system_factions_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "SF1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 2 {
+				t.Errorf("%d requests reached the replay server, want the system lookup and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// The systems a faction is absent from take the system lookup, the
+		// faction's name lookup and one system search, whose body holds no
+		// faction: Spansh has no filter for an absent one, so the program
+		// leaves those systems out itself, and the replay server accepts no
+		// body but the golden one of the search without it. The set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("find_systems_without_a_faction_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "Y8")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.RequestsTo("/api/systems/field_values/minor_faction_presences/name"); n != 1 {
+				t.Errorf("%d faction name lookups reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 3 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the faction's lookup and the one search", n)
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
@@ -447,6 +540,28 @@ func TestProcess(t *testing.T) {
 			checkAnswer(t, sc, got)
 			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
 				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// Y12 names neither its system nor its Power: the search starts from
+		// the player's system and is for the Power they are pledged to, both
+		// read from the folder powerplay, written moved in time so that its
+		// questions are asked now. Its player is in Sol and pledged to a
+		// Power that does not exist in the game, and Y12's own set, edited
+		// by hand for that Power, answers the one system search, whose body
+		// the replay server checks against the golden one.
+		t.Run("find_systems_from_the_pledge", func(t *testing.T) {
+			sc := scenarioByID(t, "Y12")
+			srv := replayScenario(t, sc, 0)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL(), journalDirArg(movedJournals(t, sc))))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
@@ -579,6 +694,31 @@ func askEachOnItsFolder(t *testing.T, p mcptest.Path, tool string, ids ...string
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
 			}
 		})
+	}
+}
+
+// askEachOfOneFolder starts the program on the journal folder that every
+// scenario of ids shares, moved in time, and asks it each of them on path p,
+// in a subtest named for its id. Each answer must pass its scenario's check.
+func askEachOfOneFolder(t *testing.T, p mcptest.Path, ids ...string) {
+	t.Helper()
+	first := scenarioByID(t, ids[0])
+	for _, id := range ids {
+		if sc := scenarioByID(t, id); sc.Journals == "" || sc.Journals != first.Journals {
+			t.Fatalf("%s is not asked against the folder of %s", id, first.ID)
+		}
+	}
+	proc := mcptest.Start(t, serverProgram(t, journalDirArg(movedJournals(t, first))))
+	cs := proc.Connect(p)
+	for _, id := range ids {
+		t.Run(id, func(t *testing.T) {
+			sc := scenarioByID(t, id)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+		})
+	}
+	if err := proc.Stop(); err != nil {
+		t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
 	}
 }
 

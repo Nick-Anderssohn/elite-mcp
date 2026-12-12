@@ -14,6 +14,13 @@ import (
 // none of these can be written in any shape but the verified one. A range,
 // in particular, always carries its comparison: without it Spansh reads the
 // two values as an exact-value match.
+//
+// There is no filter for something that must be absent. Spansh has none for
+// a minor faction, and of the shapes tried, five were read as "is present"
+// or "controls", the opposite, with HTTP 200. search.Service never hands
+// the adapter an absent faction and leaves such systems out itself; no
+// builder here writes a not, an exclude, a comparison other than <=> or a
+// value that starts with "!" (TestNoGoldenRequestAsksForAbsence).
 
 // rangeComparison is the comparison every range carries.
 const rangeComparison = "<=>"
@@ -185,6 +192,30 @@ func (e marketEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[string]any{"name": e.commodity, string(e.field): e.quantity})
 }
 
+// homeRareGoodEntry is the one entry of the marketplace filter, the
+// combined field Spansh lists beside market:
+// {"is_home_station": {"value": true}, "is_rare": {"value": true}}. A
+// station matches when its market lists a commodity marked as a rare good
+// that comes from that station. It holds both marks in one entry, the one
+// shape verified, and has nothing to set: neither mark is ever sent as false,
+// because Spansh leaves both keys out of an ordinary entry, and a boolean
+// filter on false does not match an absent key. The filter of a named
+// commodity stays market, in its own shape (marketEntry).
+type homeRareGoodEntry struct{}
+
+// comesFromHere builds the marketplace filter: one entry, so that both marks
+// are asked of the market together.
+func comesFromHere() []homeRareGoodEntry {
+	return []homeRareGoodEntry{{}}
+}
+
+func (homeRareGoodEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		IsHomeStation boolFilter `json:"is_home_station"`
+		IsRare        boolFilter `json:"is_rare"`
+	}{boolFilter{value: true}, boolFilter{value: true}})
+}
+
 // measure is the part of a named range that holds its range: a material's
 // share of a body's surface, or a count of signals or hotspots.
 type measure string
@@ -245,24 +276,76 @@ func (e ringEntry) MarshalJSON() ([]byte, error) {
 	}{nonNil(e.types)})
 }
 
-// factionEntry is the one entry of the minor_faction_presences filter:
-// {"state": {"value": [...]}}. A system matches when one of its factions is
-// in any of the entry's states. Two entries would each be met by a faction
-// of their own, possibly a different one, which is not "any of these
-// states", so the filter never has more than one.
-type factionEntry struct{ states groupFilter }
+// factionKey is the one key of a minor_faction_presences entry: a state, or
+// a faction's name. No entry holds both: it would have to be met by one
+// faction, in that state, which no query asks for.
+type factionKey string
 
-// factionInAnyState builds the minor_faction_presences filter: one entry
-// holding every state, so a system with a faction in any of them matches.
+// The keys of a minor_faction_presences entry.
+const (
+	factionByState factionKey = "state"
+	factionByName  factionKey = "name"
+)
+
+// factionEntry is one entry of the minor_faction_presences filter:
+// {"state": {"value": [...]}} or {"name": {"value": [...]}}. Each entry is
+// met by a faction of its own, possibly a different one for each entry, and
+// a system matches when every entry is met; two values in one entry mean
+// either. So the states asked for share the one state entry, any of them
+// answering, and each faction that must be present has a name entry of its
+// own, holding its spellings.
+type factionEntry struct {
+	key    factionKey
+	values groupFilter
+}
+
+// factionInAnyState builds the minor_faction_presences filter for states
+// alone: one entry holding every state, so a system with a faction in any of
+// them matches.
 func factionInAnyState(states ...string) []factionEntry {
-	return []factionEntry{{states: groupFilter{values: append([]string{}, states...)}}}
+	return []factionEntry{{key: factionByState, values: groupFilter{values: append([]string{}, states...)}}}
+}
+
+// factionNamed builds a minor_faction_presences entry for one faction that
+// must be present, holding every spelling of its name: a system with a
+// faction named any of them matches. A list holds it beside the state entry,
+// and beside the entry of every other faction that must be present.
+func factionNamed(spellings ...string) factionEntry {
+	return factionEntry{key: factionByName, values: groupFilter{values: append([]string{}, spellings...)}}
 }
 
 func (e factionEntry) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		State groupFilter `json:"state"`
-	}{e.states})
+	return json.Marshal(map[factionKey]groupFilter{e.key: e.values})
 }
+
+// stationEntry is one entry of a system search's stations filter:
+// {"type": {"value": [...]}, "services": {"value": ["<service>"]}}. The
+// subfields of one entry must be met by one station; two entries could be
+// met by two stations. Its services are a group of one value: what two
+// values in one entry mean was not settled.
+type stationEntry struct {
+	types   groupFilter
+	service string
+}
+
+// stationOffering builds the stations filter of a system search: one entry,
+// so that one station must be of one of types and offer service.
+func stationOffering(types []string, service string) []stationEntry {
+	return []stationEntry{{types: groupFilter{values: append([]string{}, types...)}, service: service}}
+}
+
+func (e stationEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Type     groupFilter `json:"type"`
+		Services groupFilter `json:"services"`
+	}{e.types, groupFilter{values: []string{e.service}}})
+}
+
+// controlledBy builds the controlling_minor_faction filter of a system or a
+// station search: {"value": [...]}, holding every spelling of the faction's
+// name, so a system or station controlled by a faction named any of them
+// matches.
+func controlledBy(spellings ...string) *groupFilter { return anyOf(spellings...) }
 
 // populationCeiling is the top of the population range: more people than
 // any system holds, so a range up to it has no upper limit in practice.
@@ -314,14 +397,17 @@ func (k sortKey) MarshalJSON() ([]byte, error) {
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance            *distanceFilter         `json:"distance,omitempty"`
-	Services            []namedEntry            `json:"services,omitempty"`
-	MaterialTrader      *groupFilter            `json:"material_trader,omitempty"`
-	TechnologyBroker    *groupFilter            `json:"technology_broker,omitempty"`
-	HasLargePad         *boolFilter             `json:"has_large_pad,omitempty"`
-	DistanceToArrival   *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
-	IsPlanetary         *boolFilter             `json:"is_planetary,omitempty"`
-	Market              []marketEntry           `json:"market,omitempty"`
+	Distance          *distanceFilter       `json:"distance,omitempty"`
+	Services          []namedEntry          `json:"services,omitempty"`
+	MaterialTrader    *groupFilter          `json:"material_trader,omitempty"`
+	TechnologyBroker  *groupFilter          `json:"technology_broker,omitempty"`
+	HasLargePad       *boolFilter           `json:"has_large_pad,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	IsPlanetary       *boolFilter           `json:"is_planetary,omitempty"`
+	Market            []marketEntry         `json:"market,omitempty"`
+	// Marketplace asks for the stations a rare good comes from: one entry,
+	// both marks. Only a search without a market part writes it.
+	Marketplace         []homeRareGoodEntry     `json:"marketplace,omitempty"`
 	MarketUpdatedAt     *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
 	Ships               []namedEntry            `json:"ships,omitempty"`
 	ShipyardUpdatedAt   *rangeFilter[rangeTime] `json:"shipyard_updated_at,omitempty"`
@@ -329,7 +415,10 @@ type stationFilters struct {
 	OutfittingUpdatedAt *rangeFilter[rangeTime] `json:"outfitting_updated_at,omitempty"`
 	Name                *groupFilter            `json:"name,omitempty"`        // the station's exact name
 	SystemName          *groupFilter            `json:"system_name,omitempty"` // the reference system's exact name
-	Type                *groupFilter            `json:"type"`
+	// ControllingMinorFaction is the faction that controls the station, by
+	// every spelling of its exact name.
+	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
+	Type                    *groupFilter `json:"type"`
 }
 
 // stationSearch is the body of a station search request.
@@ -356,7 +445,11 @@ type bodyFilters struct {
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
 	VolcanismType     *groupFilter          `json:"volcanism_type,omitempty"`
 	Atmosphere        *groupFilter          `json:"atmosphere,omitempty"`
-	SystemName        *groupFilter          `json:"system_name,omitempty"` // the reference system's exact name
+	// The Powerplay of the body's system: its state, and the Power that
+	// controls it, each any of its values.
+	SystemPowerState       *groupFilter `json:"system_power_state,omitempty"`
+	SystemControllingPower *groupFilter `json:"system_controlling_power,omitempty"`
+	SystemName             *groupFilter `json:"system_name,omitempty"` // the reference system's exact name
 }
 
 // bodySearch is the body of a body search request. Its envelope is the
@@ -396,13 +489,22 @@ type starSearch struct {
 // row of the system filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type systemFilters struct {
-	Distance              *distanceFilter       `json:"distance,omitempty"`
-	Allegiance            *groupFilter          `json:"allegiance,omitempty"`
-	Security              *groupFilter          `json:"security,omitempty"`
-	MinorFactionPresences []factionEntry        `json:"minor_faction_presences,omitempty"`
-	ControllingPower      *groupFilter          `json:"controlling_power,omitempty"`
-	PowerState            *groupFilter          `json:"power_state,omitempty"`
-	Population            *rangeFilter[float64] `json:"population,omitempty"`
+	Distance              *distanceFilter `json:"distance,omitempty"`
+	Allegiance            *groupFilter    `json:"allegiance,omitempty"`
+	Security              *groupFilter    `json:"security,omitempty"`
+	MinorFactionPresences []factionEntry  `json:"minor_faction_presences,omitempty"`
+	// ControllingMinorFaction is the faction that controls the system, by
+	// every spelling of its exact name.
+	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
+	ControllingPower        *groupFilter `json:"controlling_power,omitempty"`
+	// Power is the system's whole list of Powers: a system listing any of
+	// the values matches, whoever controls it.
+	Power      *groupFilter          `json:"power,omitempty"`
+	PowerState *groupFilter          `json:"power_state,omitempty"`
+	Population *rangeFilter[float64] `json:"population,omitempty"`
+	// Stations asks for a system with a station of an allowed type that
+	// offers a service: one entry, met by one station.
+	Stations []stationEntry `json:"stations,omitempty"`
 	// Name is the system's own name: a system row has no system_name.
 	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }

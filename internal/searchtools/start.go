@@ -78,6 +78,7 @@ type PlayerSystem func(ctx context.Context) (CurrentSystem, error)
 // starts is what every tool needs to know where a search starts.
 type starts struct {
 	player PlayerSystem // nil: the server cannot give the player's system
+	pledge PlayerPledge // nil: the server cannot give the pledged Power
 	flag   string       // the journal folder flag, with its two dashes
 }
 
@@ -88,10 +89,12 @@ type startArg struct {
 	field string
 }
 
-// The arguments a search, and a distance, start from.
+// The arguments a search, a distance and the factions of one system start
+// from.
 var (
 	referenceArg = startArg{prop: "reference_system", field: "ReferenceSystem"}
 	fromArg      = startArg{prop: "from_system", field: "From"}
+	systemArg    = startArg{prop: "system", field: "System"}
 )
 
 // start is where one search started.
@@ -127,6 +130,42 @@ func (st starts) resolve(ctx context.Context, named string, arg startArg) (strin
 	return cur.Name, start{arg: arg, fromPlayer: true, player: cur}, nil
 }
 
+// standIn stands in, while a call's arguments are checked before any journal
+// file is read, for a name the journal files would give: the player's
+// system, or the Power the player is pledged to. The domain names the value
+// of such a name only to say that it is missing, which a stand-in never is,
+// so no text the model reads and no log line can hold it.
+const standIn = "stand-in"
+
+// orStandIn returns named, or the stand-in when named has no text in it once
+// trimmed, which is when resolve and resolveRolePower ask the journal. A tool
+// builds with it the query it gives checkedStart.
+func orStandIn(named string) string {
+	if strings.TrimSpace(named) == "" {
+		return standIn
+	}
+	return named
+}
+
+// checkedStart returns the system a search starts from, as resolve does,
+// after checking the call's own arguments by the domain's rules. unread is
+// the call's query with a stand-in for each name the journal files would
+// give, and props names its fields as the arguments. A call the domain
+// refuses is answered with the refusal, in the domain's words as toolError
+// gives them, and reads no journal file. The rule stays the domain's: this
+// runs Normalize, which the search runs again on the query it is given.
+//
+// Every search with a query starts through here, so none can read a journal
+// file before its arguments are checked. For find_stations and find_stars
+// the schema already holds every rule Normalize has, so no call the schema
+// lets through is refused here today.
+func checkedStart[Q interface{ Normalize() (Q, error) }](ctx context.Context, st starts, unread Q, props map[string]string, named string, arg startArg) (string, start, error) {
+	if _, err := unread.Normalize(); err != nil {
+		return "", start{}, toolError(err, props)
+	}
+	return st.resolve(ctx, named, arg)
+}
+
 // noPlayerSystemWhy is why a server that was given no way to read the
 // player's position cannot give the player's system.
 const noPlayerSystemWhy = "this server was started with no way to read the player's position."
@@ -155,43 +194,70 @@ func noSystemText(arg startArg, why string) string {
 }
 
 // toolError turns an error of the search, or of the mapping of its answer,
-// into the error the model reads, and decides what the log gets. A search
-// from a named system is worded and logged as it always was. A search from
-// the player's system logs no text that can carry the system's name: a
-// system Spansh does not know is worded as the player's; a value missing
-// from Spansh's list is worded as for a named search, and logs its list and
-// its string, which are of the adapter's mapping, and not its detail; any
-// other contract breach logs its kind and not its detail; and an error the
-// tools would pass on unchanged is replaced by one that names its kind only.
+// into the error the model reads, and decides what the log gets, for a
+// search that read nothing from the journal but, perhaps, the player's
+// system. A search from a named system is worded and logged as it always
+// was; one from the player's system as journalToolError says.
 func (s start) toolError(err error, props map[string]string) error {
-	if !s.fromPlayer {
+	return s.journalToolError(err, props, false)
+}
+
+// journalToolError is toolError for a search whose role's Power came from
+// the journal when pledged is true. A search that read nothing from the
+// journal, from a named system and with no Power from the journal, is
+// worded and logged as it always was. Any other logs no text that can carry
+// what was read, the system's name or the Power's, whichever was read: a
+// system Spansh does not know is worded as the player's when the search
+// started from the player's system; a value missing from Spansh's list is
+// worded as for a named search, and logs its list and its string, which are
+// of the adapter's mapping, and not its detail; any other contract breach
+// logs its kind and not its detail; and an error the tools would pass on
+// unchanged is replaced by one that names its kind only. This one rule
+// serves both ways into such a search, so neither can log what the other
+// keeps out.
+func (s start) journalToolError(err error, props map[string]string, pledged bool) error {
+	if !s.fromPlayer && !pledged {
 		return toolError(err, props)
 	}
+	on, quotes := journalReadWords(s.fromPlayer, pledged)
 	var (
 		unknown  *search.UnknownSystemError
 		missing  *search.SourceValueMissingError
 		contract *search.SourceContractError
 	)
 	switch {
-	case errors.As(err, &unknown) && unknown.Field == s.arg.field:
+	case s.fromPlayer && errors.As(err, &unknown) && unknown.Field == s.arg.field:
 		return toolkit.UserError(unknownPlayerSystemText(unknown, s.arg))
 	case errors.As(err, &missing):
 		// The list and the string are of the adapter's own mapping, and
-		// cannot carry the system's name; the detail is the adapter's
-		// prose, and is left out as any contract breach's is.
+		// cannot carry what was read; the detail is the adapter's prose,
+		// and is left out as any contract breach's is.
 		return toolkit.UserErrorWithCause(valueMissingText(missing), fmt.Errorf(
-			"%s's %s list no longer holds %q, which the search maps a value to, on a search from the player's system; "+
-				"the detail is left out", missing.Source, missing.List, missing.Missing))
+			"%s's %s list no longer holds %q, which the search maps a value to, %s; "+
+				"the detail is left out", missing.Source, missing.List, missing.Missing, on))
 	case errors.As(err, &contract):
-		return toolkit.UserErrorWithCause(contractText, errors.New(
-			"the source's answer broke its contract, on a search from the player's system; "+
-				"the detail is left out, as it can quote the system"))
+		return toolkit.UserErrorWithCause(contractText, fmt.Errorf(
+			"the source's answer broke its contract, %s; "+
+				"the detail is left out, as it can quote %s", on, quotes))
 	}
 	if out, ok := domainError(err, props); ok {
 		return out
 	}
-	return fmt.Errorf("an unexpected error (%T), on a search from the player's system; "+
-		"the detail is left out, as it can name the system", err)
+	return fmt.Errorf("an unexpected error (%T), %s; "+
+		"the detail is left out, as it can name %s", err, on, quotes)
+}
+
+// journalReadWords returns, for the log of a search that read the player's
+// system, the pledged Power or both from the journal, the words that say
+// which search it was and what its detail could quote.
+func journalReadWords(system, pledge bool) (on, quotes string) {
+	switch {
+	case system && pledge:
+		return "on a search from the player's system by the Power the player is pledged to", "the system or the Power"
+	case pledge:
+		return "on a search by the Power the player is pledged to", "the Power"
+	}
+	return "on a search from the player's system", "the system"
 }
 
 // unknownPlayerSystemText is the text the model reads when the source knows
@@ -233,6 +299,12 @@ type fromPlayerLocation struct {
 	locationAge
 }
 
+// systemPlayerLocation is system_factions' counterpart of playerLocation.
+type systemPlayerLocation struct {
+	SystemIsPlayerLocation bool `json:"system_is_player_location,omitempty" jsonschema:"True when system was not named in the call: it is the system the game's journal last placed the player in. Absent when it was named."`
+	locationAge
+}
+
 // age returns how old the player's position is at now, never below zero.
 func (s start) age(now time.Time) locationAge {
 	secs := max(0, int64(now.Sub(s.player.SeenAt)/time.Second))
@@ -253,4 +325,13 @@ func (s start) from(now time.Time) fromPlayerLocation {
 		return fromPlayerLocation{}
 	}
 	return fromPlayerLocation{FromIsPlayerLocation: true, locationAge: s.age(now)}
+}
+
+// system returns what the answer of system_factions says of where it
+// started at now.
+func (s start) system(now time.Time) systemPlayerLocation {
+	if !s.fromPlayer {
+		return systemPlayerLocation{}
+	}
+	return systemPlayerLocation{SystemIsPlayerLocation: true, locationAge: s.age(now)}
 }

@@ -1,0 +1,47 @@
+# The Powerplay goods table: the code of each commodity whose category is
+# Powerplay in EDDI's DataDefinitions/CommodityDefinition.cs, in normal form.
+# Copied from that file at the commit data/manifest.json pins for EDDI. The
+# codes keep the game's own spellings. See data/manifest.json.
+code
+aislingmediamaterials
+aislingmediaresources
+aislingpromotionalmaterials
+alliancelegaslativecontracts
+alliancelegaslativerecords
+alliancetradeagreements
+counterculturesupport
+federalaid
+federaltradecontracts
+gromcounterintelligence
+gromwartrophies
+illicitconsignment
+imperialprisoner
+kaineaidsupplies
+kainelobbyingmaterial
+kainemisinformation
+lavignycorruptiondossiers
+lavignyfieldsupplies
+lavignygarisonsupplies
+lavignystrategicreports
+liberalcampaignmaterials
+loanedarms
+markedslaves
+onionheadderivatives
+onionheadsamples
+outofdategoods
+patreusfieldsupplies
+patreusgarisonsupplies
+republicanfieldsupplies
+republicangarisonsupplies
+restrictedintel
+restrictedpackage
+siriuscommercialcontracts
+siriusfranchisepackage
+siriusindustrialequipment
+torvalcommercialcontracts
+torvaldeeds
+undergroundsupport
+unmarkedweapons
+utopiandissident
+utopianfieldsupplies
+utopianpublicity

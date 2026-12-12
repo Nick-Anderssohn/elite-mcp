@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
 		"ranks":                ranks.builds,
+		"powerplay_goods":      powerplayGoods.builds,
 		"manifest":             theManifest.builds,
 	}
 	os.Exit(m.Run())
@@ -80,6 +81,7 @@ func TestTablesLoadOnce(t *testing.T) {
 		AllEffects()
 		RankName("combat", 3)
 		TopRank("empire")
+		IsPowerplayGood("restrictedpackage")
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
@@ -92,6 +94,7 @@ func TestTablesLoadOnce(t *testing.T) {
 		"blueprints":           blueprints.builds,
 		"experimental_effects": experimentalEffects.builds,
 		"ranks":                ranks.builds,
+		"powerplay_goods":      powerplayGoods.builds,
 		"manifest":             theManifest.builds,
 	} {
 		if builds != 1 {
@@ -145,6 +148,7 @@ func TestTableIntegrity(t *testing.T) {
 		"blueprints":           checkBlueprintRows,
 		"experimental_effects": checkEffectRows,
 		"ranks":                checkRankRows,
+		"powerplay_goods":      checkPowerplayGoodRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -394,6 +398,7 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	}
 	fxHead := "symbol\tname\tmodule_groups\tingredients\tunsure\n"
 	rankHead := "ladder\tnumber\tname\n"
+	goodHead := "code\n"
 	load := map[string]func(fstest.MapFS) error{
 		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
 		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
@@ -404,6 +409,7 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		"blueprints":           func(f fstest.MapFS) error { _, err := loadBlueprints(f); return err },
 		"experimental_effects": func(f fstest.MapFS) error { _, err := loadEffects(f); return err },
 		"ranks":                func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
+		"powerplay_goods":      func(f fstest.MapFS) error { _, err := loadPowerplayGoods(f); return err },
 		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
@@ -481,6 +487,9 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"rank_not_from_zero", "ranks", file("ranks.tsv", rankHead+"combat\t1\tMostly Harmless\n"), "gap"},
 		{"rank_without_a_name", "ranks", file("ranks.tsv", rankHead+"combat\t0\t\n"), "empty"},
 		{"missing_rank_file", "ranks", fstest.MapFS{}, "ranks"},
+		{"powerplay_good_not_normal", "powerplay_goods", file("powerplay_goods.tsv", goodHead+"RestrictedPackage\n"), "normal form"},
+		{"powerplay_good_twice", "powerplay_goods", file("powerplay_goods.tsv", goodHead+"restrictedpackage\nrestrictedpackage\n"), "twice"},
+		{"missing_powerplay_goods_file", "powerplay_goods", fstest.MapFS{}, "powerplay_goods"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

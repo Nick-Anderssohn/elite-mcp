@@ -24,7 +24,9 @@ in internal/gamedata/data/blueprints.tsv. The English names of the pilot
 ranks, by ladder and number, were read from EDDI's
 DataDefinitions/*Rating.cs and the English resource files of the ratings in
 DataDefinitions/Properties at the same commit, and are held in
-internal/gamedata/data/ranks.tsv.
+internal/gamedata/data/ranks.tsv. The codes of the commodities of the
+Powerplay category were read from EDDI's DataDefinitions/CommodityDefinition.cs
+at the same commit, and are held in internal/gamedata/data/powerplay_goods.tsv.
 internal/gamedata/data/manifest.json records where every column of every
 table came from.
 

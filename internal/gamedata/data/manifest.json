@@ -801,6 +801,19 @@
           "reason": "FDevIDs' FederationRank.csv abbreviates the name EDDI writes in full. The table keeps EDDI's."
         }
       ]
+    },
+    "powerplay_goods": {
+      "file": "powerplay_goods.tsv",
+      "columns": {
+        "code": {
+          "source": "eddi",
+          "path": "DataDefinitions/CommodityDefinition.cs",
+          "note": "The symbols, lower-cased, of the commodities whose category is Powerplay there: the 42 entries of its Powerplay region. The file names no Power for a good and no purpose, and may hold goods the game no longer hands out; the table is a category, not a record of what Powerplay uses today. No outside source can check the list: FDevIDs' commodity.csv and rare_commodity.csv hold none of the codes, and EDSY and coriolis-data hold no commodities, so TestCrossCheck has no subtest for this table. The codes keep the game's own spellings, some of which look misspelt."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
     }
   }
 }

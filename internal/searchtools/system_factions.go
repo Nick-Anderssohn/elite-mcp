@@ -67,7 +67,8 @@ type systemFactionOut struct {
 
 // factionTraits are what a faction entry says of a faction beside its
 // influence and states: its government, its allegiance, and whether it
-// controls its system. The entries of system_factions embed it.
+// controls its system. The entries of system_factions and the factions of a
+// find_systems row embed it, so that the two say the same of a faction.
 type factionTraits struct {
 	Government     string            `json:"government,omitempty" jsonschema:"Spansh's name for the faction's government. Absent when Spansh gives none."`
 	Allegiance     search.Allegiance `json:"allegiance,omitempty" jsonschema:"The faction's allegiance, as the allegiance argument of find_systems names it. Absent when Spansh gives none, or one this server does not know."`

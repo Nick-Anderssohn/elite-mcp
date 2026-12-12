@@ -15,6 +15,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 58.5,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -47,6 +50,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 48.2,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -76,6 +82,9 @@
       "distance_ly": 7.17,
       "factions": [
         {
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 55.1,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -109,6 +118,8 @@
             "Boom",
             "War"
           ],
+          "allegiance": "federation",
+          "government": "Corporate",
           "influence_percent": 12.6,
           "name": "Barnard's Star Advanced Corp.",
           "state": "War"
@@ -117,6 +128,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Cooperative",
           "influence_percent": 50,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -150,6 +164,8 @@
             "Boom",
             "Civil Liberty"
           ],
+          "allegiance": "independent",
+          "government": "Cooperative",
           "influence_percent": 23.2,
           "name": "Hutton Orbital Truckers Co-Operative",
           "state": "Boom"
@@ -158,6 +174,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "government": "Corporate",
           "influence_percent": 20.1,
           "name": "Redshift Logistics",
           "state": "Boom"
@@ -191,6 +209,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 54.6,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -199,6 +220,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "government": "Democracy",
           "influence_percent": 27.6,
           "name": "Green Party of WISE 1506+7027",
           "state": "Boom"
@@ -231,6 +254,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 34.9,
           "name": "Duamta Gold Creative Corp.",
           "state": "Boom"
@@ -239,6 +265,8 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "government": "Confederacy",
           "influence_percent": 15.1,
           "name": "Mars Congressional Republic Navy",
           "state": "Boom"
@@ -271,6 +299,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 49.8,
           "name": "Earth Defense Fleet",
           "state": "Boom"
@@ -303,6 +334,9 @@
           "active_states": [
             "Boom"
           ],
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Corporate",
           "influence_percent": 62.8,
           "name": "Redshift Logistics",
           "state": "Boom"
@@ -336,6 +370,9 @@
             "Boom",
             "Civil Liberty"
           ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
           "influence_percent": 59.7,
           "name": "Future of EZ Aquarii",
           "state": "Boom"

@@ -25,7 +25,7 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
 	"station_name finds a station by its name, for example to see its services; " +
 	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
-	"No row names the faction that owns a station. " +
+	controllingFactionSentences +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
@@ -34,6 +34,16 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}` + "\n" +
 	`Example: {"reference_system": "Shinrarta Dezhra", "station_name": "Jameson Memorial", "reference_system_only": true}` + "\n" +
 	`Example: {"material_trader": ["raw"], "large_pad_only": true}`
+
+// controllingFactionSentences is what find_stations says of controlling_faction,
+// the argument and the property of a row: a search for the stations a named
+// minor faction controls sends the name to Spansh; a row names what Spansh
+// says controls the station, which need not be a faction of its system; and
+// Spansh cannot search stations by the factions present in their system.
+const controllingFactionSentences = "controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to " + sourceName + ". " +
+	"A row gives controlling_faction when " + sourceName + " names what controls the station: most often a minor faction, " +
+	"and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. " +
+	sourceName + " cannot search stations by the factions present in their system. "
 
 // servicesAfterTheUpdate is what find_stations says of the services the
 // game's update 4.5.0.0 removed and added. It names the removed service in
@@ -63,6 +73,11 @@ type findStationsInput struct {
 	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one."`
 	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
 	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`
+	// ControllingFaction ends with the words every argument that names a
+	// minor faction shares, which find_systems' faction arguments hold too;
+	// TestFactionNameTexts holds them to the same words. Blank or absent
+	// means any.
+	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the station, by its name, for example Mother Gaia. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 }
 
 // findStationsOutput is the tool's answer.
@@ -79,17 +94,21 @@ type stationRow struct {
 	Services         []search.StationService `json:"services"`
 	MaterialTrader   search.MaterialTrader   `json:"material_trader,omitempty" jsonschema:"The kind of material trader. Absent when the station has none."`
 	TechnologyBroker search.TechBroker       `json:"technology_broker,omitempty" jsonschema:"The kind of technology broker. Absent when the station has none."`
-	UpdatedAt        string                  `json:"updated_at" jsonschema:"When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
-	AgeHours         int64                   `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	// ControllingFaction is find_stations' own: the rows of the market and
+	// the ship and module searches do not carry it.
+	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"What Spansh names as controlling the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Absent when Spansh gives none."`
+	UpdatedAt          string `json:"updated_at" jsonschema:"When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
+	AgeHours           int64  `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
 
 // stationQueryFields maps each StationQuery field find_stations sets, by its
 // Go name, to the property that sets it, for error wording.
 var stationQueryFields = with(stationArgFields, map[string]string{
-	"StationName":     "station_name",
-	"Services":        "services",
-	"MaterialTraders": "material_trader",
-	"TechBrokers":     "technology_broker",
+	"StationName":        "station_name",
+	"Services":           "services",
+	"MaterialTraders":    "material_trader",
+	"TechBrokers":        "technology_broker",
+	"ControllingFaction": "controlling_faction",
 })
 
 // findStationsDef returns the tool's Def. Every enum list, limit and default
@@ -133,6 +152,7 @@ func stationQuery(in findStationsInput) search.StationQuery {
 	q.Services = in.Services
 	q.MaterialTraders = in.MaterialTrader
 	q.TechBrokers = in.TechnologyBroker
+	q.ControllingFaction = in.ControllingFaction
 	return q
 }
 
@@ -154,22 +174,27 @@ func stationRowOf(st search.Station, now time.Time) stationRow {
 	services := make([]search.StationService, len(st.Services)) // never nil
 	copy(services, st.Services)
 	return stationRow{
-		stationBase:      stationBaseOf(st),
-		Services:         services,
-		MaterialTrader:   st.MaterialTrader,
-		TechnologyBroker: st.TechBroker,
-		UpdatedAt:        timestamp(st.UpdatedAt),
-		AgeHours:         ageHours(st.UpdatedAt, now),
+		stationBase:        stationBaseOf(st),
+		Services:           services,
+		MaterialTrader:     st.MaterialTrader,
+		TechnologyBroker:   st.TechBroker,
+		ControllingFaction: st.ControllingFaction,
+		UpdatedAt:          timestamp(st.UpdatedAt),
+		AgeHours:           ageHours(st.UpdatedAt, now),
 	}
 }
 
 // widenStations lists what to change to widen a find_stations search that
 // found nothing. A blank station name means any station, as Normalize reads
-// it, so only a name with text in it is something to leave out.
+// it, so only a name with text in it is something to leave out; so with a
+// controlling faction.
 func widenStations(in findStationsInput) []string {
 	var own []string
 	if strings.TrimSpace(in.StationName) != "" {
 		own = append(own, "leave station_name out")
+	}
+	if strings.TrimSpace(in.ControllingFaction) != "" {
+		own = append(own, "leave controlling_faction out")
 	}
 	if len(in.Services) > 0 {
 		own = append(own, "ask for fewer services")

@@ -485,6 +485,10 @@ func TestFactionTextsOfTheTools(t *testing.T) {
 		}
 	})
 
+	t.Run("find_systems", func(t *testing.T) { testFindSystemsFactionTexts(t, cs) })
+	t.Run("find_stations", func(t *testing.T) { testFindStationsFactionTexts(t, cs) })
+	t.Run("no_removed_service", func(t *testing.T) { testNoRemovedServiceInFactionTexts(t, cs) })
+
 	t.Run("record_time", func(t *testing.T) {
 		for _, c := range []struct {
 			tool, updatedAt string

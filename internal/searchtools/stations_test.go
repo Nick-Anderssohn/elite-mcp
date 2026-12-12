@@ -736,6 +736,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketLargestAnswerFitsBudget)
+	t.Run("find_commodity_markets_rare_goods", testMarketRareGoodsLargestAnswerFitsBudget)
 	t.Run("find_ships_and_modules", testShipsLargestAnswerFitsBudget)
 	t.Run("find_bodies", testBodiesLargestAnswerFitsBudget)
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)

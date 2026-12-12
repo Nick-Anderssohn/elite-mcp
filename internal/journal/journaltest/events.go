@@ -590,6 +590,44 @@ func Every() map[string]func(omit ...string) string {
 		"Reputation":      func(omit ...string) string { return Reputation{Omit: omit}.Line() },
 
 		"FSSSignalDiscovered": func(omit ...string) string { return everySignal(omit).Line() },
+
+		// The crime and payment lines, each writing every key its line can
+		// hold; the new form's CommitCrime writes none of the old form's
+		// Faction, Fine and Bounty.
+		EveryCommitCrimeFine: func(omit ...string) string {
+			return CommitCrime{Fine: DefaultCrimeFine, VictimLocalised: DefaultCrimeVictim, Omit: omit}.Line()
+		},
+		EveryCommitCrimeBounty: func(omit ...string) string {
+			return CommitCrime{CrimeType: "murder", Bounty: DefaultCrimeBounty, VictimLocalised: DefaultCrimeVictim, Omit: omit}.Line()
+		},
+		EveryCommitCrimeJurisdictions: func(omit ...string) string {
+			return CommitCrime{VictimLocalised: DefaultCrimeVictim, Jurisdictions: everyEntries(
+				Jurisdiction{Fine: 0, Bounty: DefaultCrimeBounty, Confirmed: false, Hostile: false},
+				Jurisdiction{Fine: 0, Bounty: 500, Confirmed: false, Hostile: false},
+			), Omit: omit}.Line()
+		},
+		"CrimeConfirm": func(omit ...string) string {
+			return CrimeConfirm{Jurisdictions: everyEntries(
+				Jurisdiction{ConfirmedBounty: DefaultCrimeBounty, ConfirmedFine: 0},
+				Jurisdiction{ConfirmedBounty: 500, ConfirmedFine: 0},
+			), Omit: omit}.Line()
+		},
+		"CrimeBountyPayoff": func(omit ...string) string {
+			return CrimeBountyPayoff{Jurisdictions: everyEntries(
+				Jurisdiction{CrimeTier: 1, Bounty: DefaultCrimeBounty, Fine: 0},
+				Jurisdiction{CrimeTier: 1, Bounty: 500, Fine: 0},
+			), Omit: omit}.Line()
+		},
+		"Surrender": func(omit ...string) string {
+			return Surrender{Jurisdictions: everyEntries(Jurisdiction{}, Jurisdiction{}), Omit: omit}.Line()
+		},
+		"PayFines": func(omit ...string) string {
+			return PayFines{Faction: DefaultCrimeFaction, FactionLocalised: DefaultCrimeFaction, BrokerPercentage: 25.0, Omit: omit}.Line()
+		},
+		"PayBounties": func(omit ...string) string {
+			return PayBounties{AllFines: true, Faction: "$faction_" + DefaultCrimeFaction + ";", FactionLocalised: DefaultCrimeFaction,
+				BrokerPercentage: 25.0, Omit: omit}.Line()
+		},
 	}
 }
 

@@ -140,6 +140,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 			"factions with their influence", "reputation with each",
 		},
 		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
+		"fines_and_bounties":     {"fines_and_bounties", finesAndBountiesWords},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -157,8 +158,9 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 }
 
 // maxToolClauseChars is the most characters the clause of the instructions
-// that names current_system_signals may have, counted from the first letter
-// of the tool's name up to the "; " or ". " that ends it.
+// that names current_system_signals, or fines_and_bounties, may have,
+// counted from the first letter of the tool's name up to the "; " or ". "
+// that ends it.
 const maxToolClauseChars = 120
 
 // TestSignalsClauseOfTheInstructions checks the clause of the instructions
@@ -187,6 +189,40 @@ func TestSignalsClauseOfTheInstructions(t *testing.T) {
 	}
 	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
 		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
+	}
+}
+
+// finesAndBountiesWords are the words of the instructions that say what
+// fines_and_bounties answers.
+const finesAndBountiesWords = "the fines and bounties on the player as the journal recorded them, by faction or Power and system"
+
+// TestInstructionsWordsForFinesAndBounties checks the clause of the
+// instructions that names fines_and_bounties: it is among the state tools'
+// clauses, after that of unclaimed_vouchers, the earnings it is not; it is the
+// tool's name and its words; and it is at most maxToolClauseChars long,
+// counted from the first letter of the tool's name up to the semicolon that
+// ends it. The instructions stay under maxInstructionsChars.
+func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
+	const name = "fines_and_bounties"
+	start := strings.Index(instructions, name+", ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
+	}
+	if vouchers := strings.Index(instructions, "unclaimed_vouchers, "); vouchers < 0 || vouchers > start {
+		t.Errorf("the clause of %s does not come after that of unclaimed_vouchers: %q", name, instructions)
+	}
+	clause, _, ended := strings.Cut(instructions[start:], ";")
+	if !ended {
+		t.Fatalf("no semicolon ends the clause of %s: %q", name, instructions[start:])
+	}
+	if want := name + ", " + finesAndBountiesWords; clause != want {
+		t.Errorf("the clause is %q, want %q", clause, want)
+	}
+	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
+		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
 	}
 }
 
@@ -235,6 +271,7 @@ var stateTools = map[string]bool{
 	"powerplay_status":        true,
 	"current_system_politics": true,
 	"current_system_signals":  true,
+	"fines_and_bounties":      true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

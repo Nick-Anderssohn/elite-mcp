@@ -21,6 +21,7 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	"a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, " +
 	"or a station by its name. " +
 	servicesAfterTheUpdate +
+	blackMarketsAfterTheUpdate +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
 	"station_name finds a station by its name, for example to see its services; " +
 	"a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. " +
@@ -40,6 +41,13 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 const servicesAfterTheUpdate = "The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. " +
 	"record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, " +
 	"found only in some systems of medium or high criminal security. "
+
+// blackMarketsAfterTheUpdate is what find_stations says of the black markets
+// the game's update 4.5.0.0 made depend on the system. It says nothing of
+// which security levels or factions, or of any other service: no source read
+// says more.
+const blackMarketsAfterTheUpdate = "Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, " +
+	"so a row last updated before that day can list black_market for a station that no longer has one. "
 
 // findStationsInput is the tool's arguments: the shared station arguments,
 // the settlements switch, the station's name, and the services a station

@@ -1060,14 +1060,14 @@ The owner asked for plans for every open request of `docs/feature-requests.md`, 
 
 **Not planned, with why:** EDSM as a second source (the owner's decision of milestone 1, and the faults found in its faction data); a ring filter on `find_systems` (a system record holds no rings, and the systems search ignores a ring filter); the signals of other systems, a system's merit modifiers and a table of the activities a Powerplay role allows (no source holds them; Frontier states the activities only inside the game and has changed them in at least eight updates); a threshold of a system's Powerplay state (every number is the community's, and two are disputed); an estimate of the rolls that raise an engineer's rank (no source has a figure); a page token (it changes every paging tool's arguments); notoriety (the journal of the game's build 4.5.0.0 gives it nowhere); an allocation limit for a rare good (no source has one).
 
-**Defaults the plans take, which the owner has not confirmed yet:**
+**Defaults the plans take, confirmed by the owner on 2026-12-11** ("Confirm all eight", to the eight points put to them the same day; and of the last, "yes, i do want to base it off the new crime lines from the community schemas"):
 
 - The black-market sentence of F5 goes into `find_stations`.
 - Another ship is named by its id, the number `stored_ships` shows. `material_trade` is not given another ship.
-- The signals tool counts fleet carriers and never names them.
+- The signals tool counts fleet carriers and never names them. Its symbol check may print a signal type word its list lacks: one more exception to what a journal check prints, as a legal state word is.
 - Factions that must be absent are dropped by the server over a bounded scan, because Spansh cannot exclude.
-- Synthesis is built on EDEngineer's 65 recipes alone. EliteDangerousCore's fuller file is not copied: its upstream could not be read, and the file's own comment names Inara as its origin.
-- Fines and bounties are built although no crime line of the build 4.5.0.0 has been seen on the build PC; the tool says what rests on older builds.
+- Synthesis is built on EDEngineer's 65 recipes alone, and where sources differ, EDEngineer's recipe is taken. EliteDangerousCore's fuller file is not copied: its upstream could not be read, and the file's own comment names Inara as its origin.
+- Fines and bounties are built although no crime line of the build 4.5.0.0 has been seen on the build PC. The form of that build is read from the community's journal schemas (`jixxed/ed-journal-schemas`), which `docs/research/journal-schema-comparison.md` found right in every key's name, place and JSON type against every line of the build PC's journals. The owner's rule for such a source: "If it matches us perfectly, then we can consider it reliable and keep the changes based off of that data source." So a key's name, place and type are taken from them and nothing else; what such a line wrote is listed and never added up, since no source says what its figures mean; and the tool says what its reading rests on and what rests on older builds. A payment line clears the estimate by the rule of the older builds whichever build wrote it, and the tool says that its rules are those of the older builds. The crime check may print the name of a key of a crime or payment line that its list lacks, never a value: one more exception to what a journal check prints.
 
 ## Open items
 

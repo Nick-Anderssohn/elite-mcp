@@ -375,7 +375,10 @@ func onlyListedShipLoadout(t *testing.T) {
 	e.Engineer, e.Effect, e.EffectName = commander.Some("M-engineer"), commander.Some("M-effectcode"), commander.Some("M-effectname")
 	e.Values = []commander.Modifier{{
 		Label: "M-label", Value: commander.Some(9501.0), OriginalValue: commander.Some(9502.0),
-		LessIsGood: commander.Some(true), ValueStr: commander.Some("M-valuetext"),
+		LessIsGood: commander.Some(true), ValueStr: commander.Some("M-valuetext"), ValueStrText: commander.Some("M-valuedisplay"),
+	}, {
+		Label: "M-secondlabel", Value: commander.Some(9503.0), OriginalValue: commander.Some(9504.0),
+		LessIsGood: commander.Some(false), ValueStr: commander.Some("M-plaintext"), ValueStrText: commander.Some("M-seconddisplay"),
 	}}
 	m := commander.Fitted{
 		Slot: "M-slotname", SlotKind: "M-kindofslot", Code: "M-fittedcode",
@@ -396,6 +399,9 @@ func onlyListedShipLoadout(t *testing.T) {
 	v.LoginArriving = true
 	v.Warnings = largestWarnings()
 	requireEveryStringMarked(t, reflect.ValueOf(v), "LoadoutView")
+	// The second value has no display text, so its plain text is shown; the
+	// first is shown by its display text alone.
+	v.Loadout.Modules[0].Engineering.Values[1].ValueStrText = commander.Opt[string]{}
 
 	text, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"M-slotname"}})
 	onlyListed(t, text, got, shipLoadoutFields, map[string]string{
@@ -404,9 +410,10 @@ func onlyListedShipLoadout(t *testing.T) {
 		"M-modname": "modules[].name", "M-rating": "modules[].rating", "M-mount": "modules[].mount",
 		"M-engineer": "modules[].engineer", "M-blueprint": "modules[].blueprint",
 		"M-effectcode": "modules[].experimental_effect_code", "M-effectname": "modules[].experimental_effect",
-		"M-label": "modules[].modified_values[].label", "M-valuetext": "modules[].modified_values[].value_text",
+		"M-label": "modules[].modified_values[].label", "M-valuedisplay": "modules[].modified_values[].value_text",
+		"M-secondlabel": "modules[].modified_values[].label", "M-plaintext": "modules[].modified_values[].value_text",
 	})
-	for _, hidden := range []string{"M-modulecode", "M-stem", "M-group", "M-size"} {
+	for _, hidden := range []string{"M-modulecode", "M-stem", "M-group", "M-size", "M-valuetext", "M-seconddisplay"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("the answer holds %s, which no field shows", hidden)
 		}

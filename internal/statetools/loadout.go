@@ -404,9 +404,7 @@ func moduleOut(f commander.Fitted, detailed bool) moduleOutput {
 			if m.LessIsGood.Given {
 				mv.LessIsGood = ptr(m.LessIsGood.Value)
 			}
-			if m.ValueStr.Given {
-				mv.ValueText = m.ValueStr.Value
-			}
+			mv.ValueText = nameOrCode(m.ValueStrText, m.ValueStr.Value) // the display text first
 			values[i] = mv
 		}
 		row.ModifiedValues = &values

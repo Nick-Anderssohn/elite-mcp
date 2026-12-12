@@ -112,6 +112,24 @@ func TestShipLoadoutBuildsOutput(t *testing.T) {
 		}
 	})
 
+	t.Run("value_text_by_its_display_text", func(t *testing.T) {
+		v := loadoutView()
+		drive := &v.Loadout.Modules[1] // FrameShiftDrive, whose third value is WeaponMode, given as text
+		values := append(append([]commander.Modifier(nil), drive.Engineering.Values...),
+			commander.Modifier{Label: "DamageType", ValueStr: commander.Some("$MADE_UP_Damage;")})
+		values[2].ValueStrText = commander.Some("Made Up Mode")
+		drive.Engineering.Values = values
+		_, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": []string{"FrameShiftDrive"}})
+		texts := map[any]any{}
+		for _, mv := range rowsOf(t, got, "modules")[0]["modified_values"].([]any) {
+			m := mv.(map[string]any)
+			texts[m["label"]] = m["value_text"]
+		}
+		if texts["WeaponMode"] != "Made Up Mode" || texts["DamageType"] != "$MADE_UP_Damage;" {
+			t.Errorf("value_text = %v, want the display text of WeaponMode and the plain text of DamageType", texts)
+		}
+	})
+
 	t.Run("only_engineered", func(t *testing.T) {
 		_, got := answerTo(t, &fakeTracker{loadout: loadoutView()}, shipLoadout, map[string]any{"engineering": "engineered"})
 		if slots := fieldsOf(rowsOf(t, got, "modules"), "slot"); !reflect.DeepEqual(slots, []any{"FrameShiftDrive", "MediumHardpoint1"}) {

@@ -208,17 +208,37 @@ func liveRanksAnswer() map[string]any {
 
 // liveShipsAnswer is an answer of stored_ships as a real folder could give
 // it: the ship flown, one ship at a station, named, and one in transit, with
-// no name.
+// no name, each with the rebuy cost of its last loadout.
 func liveShipsAnswer() map[string]any {
 	a := liveAnswer()
 	a["flying"] = a["ship"]
 	delete(a, "ship")
 	a["ships"] = []any{
 		map[string]any{"type": "Type-6 Transporter", "type_code": "type6", "id": 4.0, "system": "Alpha Centauri", "in_transit": false,
-			"name": "Made Up Two", "ident": "TP-04"},
-		map[string]any{"type": "Python", "type_code": "python", "id": 6.0, "in_transit": true, "ident": "TP-06"},
+			"name": "Made Up Two", "ident": "TP-04", "rebuy_cost_cr": 50000.0, "rebuy_as_of": "2026-12-01T09:00:16Z"},
+		map[string]any{"type": "Python", "type_code": "python", "id": 6.0, "in_transit": true, "ident": "TP-06",
+			"rebuy_cost_cr": 2860000.0, "rebuy_as_of": "2026-11-30T09:00:16Z"},
 	}
 	a["total"], a["page"], a["list_as_of"] = 2.0, 0.0, "2026-12-02T09:00:15Z"
+	return a
+}
+
+// liveStoredLoadoutAnswer is an answer of ship_loadout about a ship in
+// storage, named by its id, as a real folder could give it: its loadout and
+// capacity, no draw, and the draw listed in not_known.
+func liveStoredLoadoutAnswer() map[string]any {
+	a := liveLoadoutAnswer()
+	a["ship_in_storage"] = true
+	a["power"] = map[string]any{"capacity_mw": 15.3, "capacity_source": "table"}
+	a["not_known"] = notKnown("power.draw_mw")
+	return a
+}
+
+// liveStoredPlanAnswer is an answer of engineering_plan for a ship in
+// storage, named by its id, as a real folder could give it.
+func liveStoredPlanAnswer() map[string]any {
+	a := livePlanAnswer()
+	a["ship_in_storage"], a["loadout_as_of"] = true, "2026-11-30T09:00:16Z"
 	return a
 }
 
@@ -331,6 +351,14 @@ func TestLiveChecks(t *testing.T) {
 		rows := append([]any(nil), liveShipsAnswer()["ships"].([]any)...)
 		rows[0] = row(rows[0].(map[string]any), change)
 		return map[string]any{"ships": rows}
+	}
+	// rebuyRow returns the stored ships of liveShipsAnswer with a change to
+	// the first, and the other changes of the answer.
+	rebuyRow := func(change map[string]any, answer map[string]any) map[string]any {
+		return row(shipRow(change), answer)
+	}
+	storedModule := func(change map[string]any) []any {
+		return modules(row(map[string]any{"slot": "PowerPlant", "code": "int_powerplant_size5_class2"}, change))
 	}
 	reputationRow := func(i int, change map[string]any) []any {
 		rows := append([]any(nil), liveReputationAnswer()["reputation"].([]any)...)
@@ -463,8 +491,10 @@ func TestLiveChecks(t *testing.T) {
 		{"SS1", "ships_not_known", map[string]any{"ships": []any{}, "total": nil, "list_as_of": nil, "not_known": notKnown("ships")}, ""},
 		{"SS1", "ships_left_out", map[string]any{"ships": nil}, "ships"},
 		{"SS1", "ships_not_a_list", map[string]any{"ships": "Type-6 Transporter"}, "ships"},
-		{"SS1", "ship_without_type", map[string]any{"ships": []any{map[string]any{"system": "Sol", "in_transit": false}}}, "ships[].type"},
-		{"SS1", "ship_nowhere", map[string]any{"ships": []any{map[string]any{"type": "Python", "in_transit": false}}}, "ships[].system"},
+		{"SS1", "ship_without_type", map[string]any{"ships": []any{map[string]any{"system": "Sol", "in_transit": false}},
+			"not_known": notKnown("ships[].rebuy_cost_cr")}, "ships[].type"},
+		{"SS1", "ship_nowhere", map[string]any{"ships": []any{map[string]any{"type": "Python", "in_transit": false}},
+			"not_known": notKnown("ships[].rebuy_cost_cr")}, "ships[].system"},
 		{"SS1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
 		{"SS1", "total_left_out", map[string]any{"total": nil}, "total"},
 		{"SS1", "flying_with_no_name", ship("flying", map[string]any{"name": nil}), ""},
@@ -477,6 +507,28 @@ func TestLiveChecks(t *testing.T) {
 		{"SS1", "row_name_of_one_space", shipRow(map[string]any{"name": " "}), "ships[].name"},
 		{"SS1", "empty_row_ident", shipRow(map[string]any{"ident": ""}), "ships[].ident"},
 		{"SS1", "row_name_not_text", shipRow(map[string]any{"name": 4.0}), "ships[].name"},
+		{"SS1", "row_without_rebuy_unlisted", shipRow(map[string]any{"rebuy_cost_cr": nil, "rebuy_as_of": nil}), "ships[].rebuy_cost_cr"},
+		{"SS1", "zero_without_a_note", shipRow(map[string]any{"rebuy_cost_cr": 0.0}), "rebuy_cost_note"},
+
+		{"SS2", "right", nil, ""},
+		{"SS2", "no_ships", map[string]any{"ships": []any{}, "total": 0.0}, ""},
+		{"SS2", "row_without_rebuy_listed", rebuyRow(map[string]any{"rebuy_cost_cr": nil, "rebuy_as_of": nil},
+			map[string]any{"not_known": notKnown("ships[].rebuy_cost_cr")}), ""},
+		{"SS2", "a_zero_with_its_note", rebuyRow(map[string]any{"rebuy_cost_cr": 0.0}, map[string]any{"rebuy_cost_note": "A note."}), ""},
+		{"SS2", "row_without_rebuy_unlisted", shipRow(map[string]any{"rebuy_cost_cr": nil, "rebuy_as_of": nil}), "ships[].rebuy_cost_cr"},
+		{"SS2", "listed_with_every_rebuy", map[string]any{"not_known": notKnown("ships[].rebuy_cost_cr")}, "ships[].rebuy_cost_cr"},
+		{"SS2", "rebuy_below_zero", shipRow(map[string]any{"rebuy_cost_cr": -1.0}), "ships[].rebuy_cost_cr"},
+		{"SS2", "rebuy_with_a_fraction", shipRow(map[string]any{"rebuy_cost_cr": 50000.5}), "ships[].rebuy_cost_cr"},
+		{"SS2", "rebuy_as_text", shipRow(map[string]any{"rebuy_cost_cr": "50000"}), "ships[].rebuy_cost_cr"},
+		{"SS2", "rebuy_without_its_time", shipRow(map[string]any{"rebuy_as_of": nil}), "ships[].rebuy_as_of"},
+		{"SS2", "rebuy_with_an_empty_time", shipRow(map[string]any{"rebuy_as_of": ""}), "ships[].rebuy_as_of"},
+		{"SS2", "time_without_rebuy", rebuyRow(map[string]any{"rebuy_cost_cr": nil},
+			map[string]any{"not_known": notKnown("ships[].rebuy_cost_cr")}), "ships[].rebuy_as_of"},
+		{"SS2", "zero_without_a_note", shipRow(map[string]any{"rebuy_cost_cr": 0.0}), "rebuy_cost_note"},
+		{"SS2", "zero_with_a_blank_note", rebuyRow(map[string]any{"rebuy_cost_cr": 0.0}, map[string]any{"rebuy_cost_note": " "}), "rebuy_cost_note"},
+		{"SS2", "note_without_a_zero", map[string]any{"rebuy_cost_note": "A note."}, "rebuy_cost_note"},
+		{"SS2", "ships_left_out", map[string]any{"ships": nil}, "ships"},
+		{"SS2", "empty_flying_name", ship("flying", map[string]any{"name": ""}), "flying.name"},
 
 		{"SM1", "right", nil, ""},
 		{"SM1", "none_stored", map[string]any{"modules": []any{}, "total": 0.0, "stored_total": 0.0}, ""},
@@ -609,6 +661,24 @@ func TestLiveChecks(t *testing.T) {
 		{"SL6", "ammunition_with_a_blank_note", map[string]any{"ammunition_note": ""}, "ammunition_note"},
 		{"SL6", "note_without_ammunition", map[string]any{"modules": modules(fsd)}, "ammunition_note"},
 
+		{"SL7", "right", nil, ""},
+		{"SL7", "the_ship_flown", map[string]any{"ship_in_storage": nil, "not_known": []any{},
+			"power": map[string]any{"capacity_mw": 15.3, "draw_mw": 9.75, "draw_retracted_mw": 9.0}}, ""},
+		{"SL7", "loadout_not_known", map[string]any{"modules": nil, "power": nil,
+			"not_known": notKnown("loadout", "power.capacity_mw", "power.draw_mw")}, ""},
+		{"SL7", "storage_said_false", map[string]any{"ship_in_storage": false}, "ship_in_storage"},
+		{"SL7", "storage_as_text", map[string]any{"ship_in_storage": "true"}, "ship_in_storage"},
+		{"SL7", "a_draw", map[string]any{"power": map[string]any{"capacity_mw": 15.3, "draw_mw": 2.0, "draw_retracted_mw": 1.0}}, "power.draw_mw"},
+		{"SL7", "a_draw_time", map[string]any{"power": map[string]any{"capacity_mw": 15.3, "draw_as_of": "2026-12-02T09:00:00Z"}}, "power.draw_as_of"},
+		{"SL7", "a_stale_flag", map[string]any{"power": map[string]any{"capacity_mw": 15.3, "draw_is_stale": false}}, "power.draw_is_stale"},
+		{"SL7", "a_module_figure", map[string]any{"modules": storedModule(map[string]any{"power_mw": 0.5})}, "modules[].power_mw"},
+		{"SL7", "draw_not_listed", map[string]any{"not_known": []any{}}, "power.draw_mw"},
+		{"SL7", "not_known_not_a_list", map[string]any{"not_known": "power.draw_mw"}, "not_known"},
+		{"SL7", "ship_not_listed", map[string]any{"ship": nil}, "ship"},
+		{"SL7", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "asp"}}, "ship"},
+		{"SL7", "empty_ship_name", ship("ship", map[string]any{"name": ""}), "ship.name"},
+		{"SL7", "loadout_not_listed", map[string]any{"modules": nil}, "modules"},
+
 		{"PR1", "right", nil, ""},
 		{"PR1", "no_route", map[string]any{"has_route": false, "stops": []any{}, "stops_total": 0.0, "on_route": nil, "jumps_left": nil}, ""},
 		{"PR1", "at_the_destination", map[string]any{"jumps_left": 0.0, "stops": []any{}, "stops_total": 0.0}, ""},
@@ -704,6 +774,19 @@ func TestLiveChecks(t *testing.T) {
 		{"EP3", "shortfall_above_need", map[string]any{"materials": []any{map[string]any{"symbol": "arsenic", "need": 5.0, "held": 0.0, "shortfall": 6.0}}}, "materials[].shortfall"},
 		{"EP3", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
 
+		{"EP4", "right", nil, ""},
+		{"EP4", "no_ship_named", map[string]any{"ship": nil, "ship_in_storage": nil, "loadout_as_of": nil}, ""},
+		{"EP4", "the_ship_flown", map[string]any{"ship_in_storage": nil}, ""},
+		{"EP4", "loadout_not_known", map[string]any{"entries": nil, "materials": nil, "rolls_total": nil, "loadout_as_of": nil,
+			"not_known": notKnown("loadout")}, ""},
+		{"EP4", "storage_said_false", map[string]any{"ship_in_storage": false}, "ship_in_storage"},
+		{"EP4", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "asp"}}, "ship"},
+		{"EP4", "ship_not_an_object", map[string]any{"ship": "Asp Explorer"}, "ship"},
+		{"EP4", "empty_ship_ident", ship("ship", map[string]any{"ident": " "}), "ship.ident"},
+		{"EP4", "rolls_left_out", map[string]any{"rolls_total": nil}, "rolls_total"},
+		{"EP4", "entries_left_out", map[string]any{"entries": nil}, "entries"},
+		{"EP4", "mark_without_a_note", map[string]any{"entries": livePlanEntries(5)}, "rank_rise_note"},
+
 		{"TR1", "right", nil, ""},
 		{"TR1", "holdings_not_known", map[string]any{"target": nil, "options": nil, "count_planned": nil, "not_known": notKnown("holdings")}, ""},
 		{"TR1", "no_trade", map[string]any{"options": nil, "no_trade_reason": "at_cap"}, ""},
@@ -778,6 +861,8 @@ func TestLiveChecks(t *testing.T) {
 			switch c.id {
 			case "SL1", "SL2", "SL3", "SL4", "SL5", "SL6":
 				base = liveLoadoutAnswer()
+			case "SL7":
+				base = liveStoredLoadoutAnswer()
 			case "PR1":
 				base = liveRouteAnswer()
 			case "MA1", "MA2", "MA3":
@@ -790,11 +875,13 @@ func TestLiveChecks(t *testing.T) {
 				base = livePlanAnswer()
 			case "EP3":
 				base = liveRankRiseAnswer()
+			case "EP4":
+				base = liveStoredPlanAnswer()
 			case "TR1":
 				base = liveTradeAnswer()
 			case "MI1":
 				base = liveMissionsAnswer()
-			case "SS1":
+			case "SS1", "SS2":
 				base = liveShipsAnswer()
 			case "SM1":
 				base = liveModulesAnswer()

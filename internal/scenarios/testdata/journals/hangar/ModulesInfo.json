@@ -1,0 +1,8 @@
+{ "timestamp":"2026-12-09T10:05:00Z", "event":"ModuleInfo", "Modules":[ 
+{ "Slot":"PowerPlant", "Item":"int_powerplant_size7_class2", "Power":0, "Priority":1 },
+{ "Slot":"MainEngines", "Item":"int_engine_size6_class5", "Power":5.5, "Priority":0 },
+{ "Slot":"FrameShiftDrive", "Item":"int_hyperdrive_size5_class5", "Power":0.5, "Priority":0 },
+{ "Slot":"PowerDistributor", "Item":"int_powerdistributor_size7_class5", "Power":0.75, "Priority":0 },
+{ "Slot":"LifeSupport", "Item":"int_lifesupport_size5_class1", "Power":0.5, "Priority":0 },
+{ "Slot":"Radar", "Item":"int_sensors_size6_class5", "Power":0.5, "Priority":2 }
+ ], "Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }

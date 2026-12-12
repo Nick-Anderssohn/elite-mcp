@@ -1,0 +1,124 @@
+{
+  "age_seconds": 584,
+  "as_of": "2026-12-09T10:00:16Z",
+  "cargo_capacity_t": 8,
+  "cosmetic_slots_left_out": 0,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "fuel_capacity_t": 32,
+  "fuel_reserve_t": 0.63,
+  "game_state": "open",
+  "loadout_as_of": "2026-12-08T18:00:16Z",
+  "login_in_progress": false,
+  "max_jump_range_ly": 30.25,
+  "modules": [
+    {
+      "class": 1,
+      "code": "asp_armour_grade1",
+      "name": "Lightweight Alloy",
+      "on": true,
+      "priority": 0,
+      "slot": "Armour",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 5,
+      "code": "int_powerplant_size5_class2",
+      "name": "Power Plant",
+      "on": true,
+      "priority": 1,
+      "rating": "D",
+      "slot": "PowerPlant",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 5,
+      "code": "int_engine_size5_class5",
+      "name": "Thrusters",
+      "on": true,
+      "priority": 0,
+      "rating": "A",
+      "slot": "MainEngines",
+      "slot_kind": "core_internal"
+    },
+    {
+      "blueprint": "FSD_LongRange",
+      "blueprint_name": "Increased FSD Range",
+      "class": 5,
+      "code": "int_hyperdrive_size5_class5",
+      "engineer": "Felicity Farseer",
+      "grade": 4,
+      "grade_progress_percent": 25,
+      "name": "Frame Shift Drive",
+      "on": true,
+      "priority": 0,
+      "rating": "A",
+      "slot": "FrameShiftDrive",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 4,
+      "code": "int_lifesupport_size4_class1",
+      "name": "Life Support",
+      "on": true,
+      "priority": 0,
+      "rating": "E",
+      "slot": "LifeSupport",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 4,
+      "code": "int_powerdistributor_size4_class5",
+      "name": "Power Distributor",
+      "on": true,
+      "priority": 0,
+      "rating": "A",
+      "slot": "PowerDistributor",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 4,
+      "code": "int_sensors_size4_class5",
+      "name": "Sensors",
+      "on": true,
+      "priority": 2,
+      "rating": "A",
+      "slot": "Radar",
+      "slot_kind": "core_internal"
+    },
+    {
+      "class": 5,
+      "code": "int_fueltank_size5_class3",
+      "name": "Fuel Tank",
+      "on": true,
+      "priority": 1,
+      "rating": "C",
+      "slot": "FuelTank",
+      "slot_kind": "core_internal"
+    }
+  ],
+  "modules_changed_at": "2026-12-08T18:10:00Z",
+  "not_known": [
+    {
+      "how_to_get_it": "Open the right-hand modules panel aboard the ship, not in the SRV: the game writes ModulesInfo.json when the panel is opened and a figure has changed.",
+      "part": "power.draw_mw",
+      "why": "This ship is in storage, and the game keeps one power file, ModulesInfo.json, which it writes for the ship the player is aboard, so the server gives no draw for a ship in storage."
+    }
+  ],
+  "power": {
+    "capacity_mw": 15.3,
+    "capacity_source": "table"
+  },
+  "rebuy_cost_cr": 1765000,
+  "ship": {
+    "id": 21,
+    "ident": "EX-21",
+    "name": "Example Stowaway",
+    "type": "Asp Explorer",
+    "type_code": "asp"
+  },
+  "ship_in_storage": true,
+  "unladen_mass_t": 380.5,
+  "warnings": [
+    "A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
+  ]
+}

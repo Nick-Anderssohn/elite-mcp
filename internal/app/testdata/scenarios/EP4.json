@@ -1,0 +1,168 @@
+{
+  "age_seconds": 584,
+  "as_of": "2026-12-09T10:00:16Z",
+  "changes_since_list": 0,
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "early_move_note": "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full.",
+  "entries": [
+    {
+      "blueprint": "Increased FSD Range",
+      "engineer": "Felicity Farseer",
+      "engineer_assumed": true,
+      "engineer_rank": 5,
+      "engineer_unlocked": true,
+      "grades": [
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 3,
+              "name": "Manganese"
+            },
+            {
+              "count": 3,
+              "name": "Chemical Distillery"
+            },
+            {
+              "count": 3,
+              "name": "Eccentric Hyperspace Trajectories"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 3
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Arsenic"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Manipulators"
+            },
+            {
+              "count": 5,
+              "name": "Datamined Wake Exceptions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "Entry 1: Frame Shift Drive",
+      "module": "Frame Shift Drive",
+      "rolls": 8,
+      "slot": "FrameShiftDrive",
+      "starts_at": {
+        "from": "loadout",
+        "grade": 4,
+        "progress_percent": 25
+      },
+      "target_grade": 5
+    }
+  ],
+  "game_state": "open",
+  "holdings_as_of": "2026-12-09T10:00:05Z",
+  "kinds_short": 3,
+  "loadout_as_of": "2026-12-08T18:00:16Z",
+  "login_in_progress": false,
+  "materials": [
+    {
+      "cap": 100,
+      "category": "encoded",
+      "grade": 5,
+      "held": 1,
+      "name": "Datamined Wake Exceptions",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 4,
+      "symbol": "dataminedwake",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "manufactured",
+      "grade": 4,
+      "held": 2,
+      "name": "Chemical Manipulators",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 3,
+      "symbol": "chemicalmanipulators",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "held": 4,
+      "name": "Arsenic",
+      "need": 5,
+      "need_above_cap": false,
+      "shortfall": 1,
+      "symbol": "arsenic",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "manufactured",
+      "grade": 3,
+      "held": 5,
+      "name": "Chemical Distillery",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 0,
+      "symbol": "chemicaldistillery",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "encoded",
+      "grade": 4,
+      "held": 3,
+      "name": "Eccentric Hyperspace Trajectories",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 0,
+      "symbol": "hyperspacetrajectories",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "held": 6,
+      "name": "Manganese",
+      "need": 3,
+      "need_above_cap": false,
+      "shortfall": 0,
+      "symbol": "manganese",
+      "used_by": [
+        "Entry 1: Frame Shift Drive"
+      ]
+    }
+  ],
+  "not_known": [],
+  "rolls_total": 8,
+  "ship": {
+    "id": 21,
+    "ident": "EX-21",
+    "name": "Example Stowaway",
+    "type": "Asp Explorer",
+    "type_code": "asp"
+  },
+  "ship_in_storage": true,
+  "warnings": []
+}

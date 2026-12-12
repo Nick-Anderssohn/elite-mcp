@@ -395,12 +395,16 @@ func markedAnswer() map[string]any {
 		"combat_bonds":          []any{map[string]any{"faction": m("combat_bonds.faction"), "estimated_cr": 20000}},
 		"estimated_bounties_cr": 5000, "estimated_combat_bonds_cr": 20000, "estimated_total_cr": 25000,
 		"counts_from": m("counts_from"), "counts_from_reason": "look_back_limit", "redemptions_naming_no_faction": 2,
-		// stored_ships': one ship at a station; total, which engineers'
-		// rows share, counts it. stored_modules' stored_total is not below
-		// that total.
+		// stored_ships': one ship at a station, with the rebuy cost of its
+		// last loadout; total, which engineers' rows share, counts it.
+		// stored_modules' stored_total is not below that total. Its rebuy
+		// cost is above 0, as is ship_loadout's, so the answer has no
+		// rebuy_cost_note, which both tools name alike; and it has no
+		// ship_in_storage, since it gives a power draw.
 		"ships": []any{map[string]any{
 			"type": m("ships.type"), "type_code": m("ships.type_code"), "id": 4,
 			"system": m("ships.system"), "station": m("ships.station"), "in_transit": false,
+			"rebuy_cost_cr": 50000, "rebuy_as_of": m("ships.rebuy_as_of"),
 		}},
 		"stored_total": 3,
 		// commander_ranks' reputation: the four superpowers in order, each

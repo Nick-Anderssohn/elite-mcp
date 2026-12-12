@@ -19,7 +19,7 @@ import (
 const dataSource = "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service."
 
 // envelopeSentences is what every state tool's description says of the
-// envelope. It is written once, here: each of the fifteen descriptions ends
+// envelope. It is written once, here: each of the sixteen descriptions ends
 // with it, before its example call.
 const envelopeSentences = "In every answer, as_of is the time of the newest journal line the server has read, " +
 	"and age_seconds how long ago that was. " +
@@ -203,6 +203,11 @@ func warningWhy(w commander.Warning) string {
 			"and the game writes no journal line for the materials of a rank reward, so one claimed since then is not in these counts."
 	case commander.WarnGameNewerThanChecked:
 		return newerGameSentence
+	case commander.WarnSignalTypeNotListed:
+		// It holds no word and names no action: nothing the player does in
+		// the game changes the type the game writes.
+		return fmt.Sprintf("%s of a type that is not on the server's list, so %s shown by the game's word for its type, with no name.",
+			plural(w.Count, "signal row of this answer is", "signal rows of this answer are"), isAre(w.Count, "it is", "each is"))
 	}
 	return "The server noted something about this answer that this version has no words for."
 }

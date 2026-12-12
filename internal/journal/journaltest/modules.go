@@ -57,13 +57,21 @@ func Wrapped(code string) string {
 }
 
 // Module is one module of a Loadout line. Write its object with Object.
+//
+// AmmoInClip and AmmoInHopper are each written as given, so that a test can
+// write a text, a fraction or a number below 0, after Priority and before
+// Health, where the game writes them; nil leaves the key out, as the game
+// does for a module with no ammunition, and as the builder did before the
+// fields were added.
 type Module struct {
-	Slot        string       // written as given
-	Item        string       // the module's code, written as given
-	Off         bool         // On is written as false; the default is on
-	Priority    int          // written as given
-	Engineering *Engineering // nil: the module has none, and the key is left out
-	Omit        []string     // keys of the module left out
+	Slot         string       // written as given
+	Item         string       // the module's code, written as given
+	Off          bool         // On is written as false; the default is on
+	Priority     int          // written as given
+	AmmoInClip   any          // written as given; nil leaves the key out
+	AmmoInHopper any          // written as given; nil leaves the key out
+	Engineering  *Engineering // nil: the module has none, and the key is left out
+	Omit         []string     // keys of the module left out
 }
 
 // Object returns the module as a Loadout line writes it, with its health
@@ -74,9 +82,17 @@ func (m Module) Object() string {
 		{"Item", m.Item},
 		{"On", !m.Off},
 		{"Priority", m.Priority},
-		{"Health", 1.0},
-		{"Value", 1000},
 	}
+	if m.AmmoInClip != nil {
+		fields = append(fields, KeyValue{"AmmoInClip", m.AmmoInClip})
+	}
+	if m.AmmoInHopper != nil {
+		fields = append(fields, KeyValue{"AmmoInHopper", m.AmmoInHopper})
+	}
+	fields = append(fields,
+		KeyValue{"Health", 1.0},
+		KeyValue{"Value", 1000},
+	)
 	if m.Engineering != nil {
 		fields = append(fields, KeyValue{"Engineering", verbatim(object(m.Engineering.Omit, m.Engineering.keys("")...))})
 	}

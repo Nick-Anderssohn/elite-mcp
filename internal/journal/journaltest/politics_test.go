@@ -7,10 +7,11 @@ import (
 )
 
 // TestNewFieldsAtZeroWriteTheLineOfBefore checks that a place builder whose
-// politics are left at their zero value, and a Powerplay builder whose
-// fields are, writes byte for byte the line it wrote before either was
-// added: the stored journal folders and every test built on these lines
-// stay as they were.
+// politics are left at their zero value, a Powerplay builder whose fields
+// are, a Loadout whose rebuy cost is and a Module whose ammunition is,
+// writes byte for byte the line it wrote before the field was added: the
+// stored journal folders and every test built on these lines stay as they
+// were. Each case is a subtest of its name.
 func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
 	const unread = `"Unread_Text":"made up", "Unread_Nested":{"Flag":true,"List":[1,2.5,"three"]} }`
 	const head = `{ "timestamp":"2026-12-01T12:00:00Z", "event":`
@@ -35,10 +36,58 @@ func TestNewFieldsAtZeroWriteTheLineOfBefore(t *testing.T) {
 		"powerplay_merits": {PowerplayMerits{}.Line(), head + `"PowerplayMerits", "Power":"Made Up Power", "MeritsGained":50, ` +
 			`"TotalMerits":1284, ` + unread},
 		"powerplay_rank": {PowerplayRank{}.Line(), head + `"PowerplayRank", "Power":"Made Up Power", "Rank":4, ` + unread},
+		"loadout": {Loadout{}.Line(), head + `"Loadout", "Ship":"sidewinder", "ShipID":1, "ShipName":"Made Up", "ShipIdent":"TP-01", ` +
+			`"ModulesValue":0, "HullValue":0, "HullHealth":1, "UnladenMass":26.5, "CargoCapacity":4, "MaxJumpRange":9.25, ` +
+			`"FuelCapacity":{"Main":2,"Reserve":0.25}, "Rebuy":0, ` +
+			`"Modules":[{"Health":1,"Item":"int_powerplant_size2_class1","On":true,"Priority":1,"Slot":"PowerPlant"}], ` + unread},
+		"module": {Module{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", Priority: 2}.Object(),
+			`{ "Slot":"MediumHardpoint2", "Item":"hpt_multicannon_gimbal_medium", "On":true, "Priority":2, "Health":1, "Value":1000 }`},
 	} {
-		if c.got != c.want {
-			t.Errorf("%s:\n got %s\nwant %s", name, c.got, c.want)
-		}
+		t.Run(name, func(t *testing.T) {
+			if c.got != c.want {
+				t.Errorf("\n got %s\nwant %s", c.got, c.want)
+			}
+		})
+	}
+}
+
+// TestLoadoutBuildersWriteWhatTheyAreGiven checks that the rebuy cost of a
+// Loadout and the ammunition of a Module are written as given, a value of a
+// type the game never writes among them, and that a module's two keys stand
+// after Priority and before Health, where the game writes them.
+func TestLoadoutBuildersWriteWhatTheyAreGiven(t *testing.T) {
+	for name, c := range map[string]struct {
+		rebuy, clip, hopper any
+	}{
+		"numbers":     {1234500, 90, 2100},
+		"zero":        {0, 0, 0},
+		"fraction":    {2.5, 1.5, -1},
+		"wrong_types": {"lots", true, map[string]any{"a": 1.0}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := Module{Slot: "MediumHardpoint2", Item: "hpt_multicannon_gimbal_medium", AmmoInClip: c.clip, AmmoInHopper: c.hopper}
+			got := decodeLine(t, Loadout{Rebuy: c.rebuy, Modules: []Module{m}}.Line())
+			if g, _ := json.Marshal(got["Rebuy"]); string(g) != mustJSON(t, c.rebuy) {
+				t.Errorf("Rebuy = %s, want %s", g, mustJSON(t, c.rebuy))
+			}
+			module := got["Modules"].([]any)[0].(map[string]any)
+			for key, want := range map[string]any{"AmmoInClip": c.clip, "AmmoInHopper": c.hopper} {
+				if g, _ := json.Marshal(module[key]); string(g) != mustJSON(t, want) {
+					t.Errorf("%s = %s, want %s", key, g, mustJSON(t, want))
+				}
+			}
+			object := m.Object()
+			order := []int{
+				strings.Index(object, `"Priority"`), strings.Index(object, `"AmmoInClip"`),
+				strings.Index(object, `"AmmoInHopper"`), strings.Index(object, `"Health"`),
+			}
+			for i := 1; i < len(order); i++ {
+				if order[i-1] < 0 || order[i] <= order[i-1] {
+					t.Errorf("keys out of the game's order: %s", object)
+					break
+				}
+			}
+		})
 	}
 }
 

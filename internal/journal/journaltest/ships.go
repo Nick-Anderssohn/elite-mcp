@@ -39,6 +39,10 @@ const (
 // With Modules nil it lists one module, a stock power plant in its slot,
 // switched on. With Modules set it lists those, each as Module.Object
 // writes it.
+//
+// Rebuy is written as given, so that a test can write a text, a fraction or
+// a number below 0; nil writes the 0 the builder wrote before the field was
+// added.
 type Loadout struct {
 	At            time.Time
 	Ship          string  // "" means DefaultShipCode
@@ -50,6 +54,7 @@ type Loadout struct {
 	CargoCapacity int     // 0 means DefaultCargoCapacity
 	FuelMain      float64 // 0 means DefaultFuelMain
 	FuelReserve   float64 // 0 means DefaultFuelReserve
+	Rebuy         any     // credits, written as given; nil means 0
 	Modules       []Module
 	Omit          []string
 }
@@ -79,7 +84,7 @@ func (l Loadout) Line() string {
 		KeyValue{"CargoCapacity", or(l.CargoCapacity, DefaultCargoCapacity)},
 		KeyValue{"MaxJumpRange", or(l.MaxJumpRange, DefaultMaxJumpRange)},
 		KeyValue{"FuelCapacity", map[string]any{"Main": or(l.FuelMain, DefaultFuelMain), "Reserve": or(l.FuelReserve, DefaultFuelReserve)}},
-		KeyValue{"Rebuy", 0},
+		KeyValue{"Rebuy", orAny(l.Rebuy, 0)},
 		KeyValue{"Modules", modules},
 	)
 }

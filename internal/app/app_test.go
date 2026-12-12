@@ -168,6 +168,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
+		"synthesis":              {"synthesis", "what the player can synthesise from the materials held", "how many times"},
 		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
 		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank", "reputation with the superpowers"},
 		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
@@ -265,6 +266,37 @@ func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
 	}
 }
 
+// maxSynthesisWordsChars is the most characters the words of the
+// instructions that name synthesis may have, counted from the space before
+// the tool's name up to the semicolon that ends them.
+const maxSynthesisWordsChars = 90
+
+// TestInstructionsNameSynthesisBriefly checks the words of the instructions
+// that name synthesis: they are exactly the words planned, once, right after
+// those of material_trade, whose recipes the player's materials also feed;
+// they are at most maxSynthesisWordsChars long; and the instructions stay
+// under maxInstructionsChars.
+func TestInstructionsNameSynthesisBriefly(t *testing.T) {
+	const want = " synthesis, what the player can synthesise from the materials held, and how many times;"
+	if synthesisWords != want {
+		t.Errorf("synthesisWords is %q, want %q", synthesisWords, want)
+	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	const after = "leaving alone what an engineering plan needs;"
+	if !strings.Contains(instructions, after+want+" ") {
+		t.Errorf("the words do not come right after those of material_trade: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxSynthesisWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxSynthesisWordsChars, want)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
+}
+
 // maxRolePowerSentenceChars is the most characters the sentence of the
 // instructions on a search by Powerplay role may have.
 const maxRolePowerSentenceChars = 100
@@ -332,6 +364,7 @@ var stateTools = map[string]bool{
 	"engineers":               true,
 	"engineering_plan":        true,
 	"material_trade":          true,
+	"synthesis":               true,
 	"missions":                true,
 	"commander_ranks":         true,
 	"unclaimed_vouchers":      true,

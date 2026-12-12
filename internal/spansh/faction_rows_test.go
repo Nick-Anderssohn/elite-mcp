@@ -1,6 +1,7 @@
 package spansh
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -107,6 +108,89 @@ func TestDecodeFactionEntries(t *testing.T) {
 		}
 		if got[0].Government != "Made Up Rule" {
 			t.Errorf("government = %q, want Spansh's own word", got[0].Government)
+		}
+	})
+}
+
+// TestDecodeStationControllingFaction checks that a station row's
+// controlling_minor_faction is read as Spansh writes it: the faction's name,
+// or whatever else Spansh names, and nothing when the key is missing.
+func TestDecodeStationControllingFaction(t *testing.T) {
+	stationsOf := func(t *testing.T, data []byte) []search.Station {
+		t.Helper()
+		page, err := decodeStations(data, selection{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Stations) == 0 {
+			t.Fatal("no rows")
+		}
+		return page.Stations
+	}
+
+	t.Run("named", func(t *testing.T) {
+		for _, s := range stationsOf(t, readFile(t, "responses/stations/controlled_by_faction.json")) {
+			if s.ControllingFaction != "Mother Gaia" {
+				t.Errorf("%s is controlled by %q, want Mother Gaia", s.Name, s.ControllingFaction)
+			}
+		}
+	})
+	t.Run("the_word_of_a_fleet_carrier", func(t *testing.T) {
+		// No fleet carrier is recorded: the row is written here, as Spansh
+		// names what controls one.
+		got := stationsOf(t, []byte(`{"count":1,"results":[{"name":"Made Up Carrier","type":"Drake-Class Carrier",
+			"system_name":"Sol","controlling_minor_faction":"FleetCarrier"}]}`))
+		if got[0].ControllingFaction != "FleetCarrier" {
+			t.Errorf("controlled by %q, want the word FleetCarrier as Spansh writes it", got[0].ControllingFaction)
+		}
+	})
+	t.Run("absent", func(t *testing.T) {
+		for _, s := range stationsOf(t, readFile(t, "responses/stations/stations_in_reference_system.json")) {
+			if s.ControllingFaction != "" {
+				t.Errorf("%s is controlled by %q; the recorded row names none", s.Name, s.ControllingFaction)
+			}
+		}
+		if got := stationsOf(t, []byte(`{"results":[{"name":"A","controlling_minor_faction":null}]}`)); got[0].ControllingFaction != "" {
+			t.Errorf("a null controller decodes as %q", got[0].ControllingFaction)
+		}
+		if _, err := decodeStations([]byte(`{"results":[{"controlling_minor_faction":["Mother Gaia"]}]}`), selection{}); !isContract(err) {
+			t.Errorf("a controller that is not a text: error %v, want a contract error", err)
+		}
+	})
+}
+
+// TestIgnoredFactionFilterIsCaught serves, for each faction search, an
+// answer recorded for a search that asked for no such faction, as Spansh
+// would answer a faction filter it ignored: rows that do not list the
+// faction, are not controlled by it, or name no controller. Through the real
+// decoder and search.Service each must be a contract error with no rows.
+func TestIgnoredFactionFilterIsCaught(t *testing.T) {
+	ctx := context.Background()
+	t.Run("present", func(t *testing.T) {
+		r := newReplay(t)
+		r.answerSystemSearch(t, "faction_present", file(200, "system_search/boom.json"))
+		page, err := r.svc.Systems(ctx, factionPresentQuery())
+		wantDetail(t, asContract(t, err), `lists no faction named "Mother Gaia"`)
+		if len(page.Systems) != 0 {
+			t.Errorf("%d rows returned with the error", len(page.Systems))
+		}
+	})
+	t.Run("controlling", func(t *testing.T) {
+		r := newReplay(t)
+		r.answerSystemSearch(t, "faction_controls", file(200, "system_search/boom.json"))
+		page, err := r.svc.Systems(ctx, factionControlsQuery())
+		wantDetail(t, asContract(t, err), `is controlled by the faction "Hutton Orbital Truckers Co-Operative", and "Mother Gaia" was asked for`)
+		if len(page.Systems) != 0 {
+			t.Errorf("%d rows returned with the error", len(page.Systems))
+		}
+	})
+	t.Run("station_controlling", func(t *testing.T) {
+		r := newReplay(t)
+		r.answerSearch(t, "controlled_by_faction", file(200, "stations/stations_in_reference_system.json"))
+		page, err := r.svc.Stations(ctx, controlledByFactionQuery())
+		wantDetail(t, asContract(t, err), `is controlled by "", and the faction "Mother Gaia" was asked for`)
+		if len(page.Stations) != 0 {
+			t.Errorf("%d rows returned with the error", len(page.Stations))
 		}
 	})
 }

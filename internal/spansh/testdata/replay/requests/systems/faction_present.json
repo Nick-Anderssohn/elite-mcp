@@ -1,0 +1,23 @@
+{
+  "filters": {
+    "minor_faction_presences": [
+      {
+        "name": {
+          "value": [
+            "Mother Gaia"
+          ]
+        }
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

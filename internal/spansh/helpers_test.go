@@ -140,6 +140,14 @@ var stationCases = []stationCase{
 	}},
 	// Appended last: other tests take a case by its place in the list.
 	{"RecordCleaner", "record_cleaner", recordCleanerQuery()},
+	{"ControlledByFaction", "controlled_by_faction", controlledByFactionQuery()},
+}
+
+// controlledByFactionQuery is a search for the stations of Sol that the
+// minor faction Mother Gaia controls, with a page of 3. Sol cannot be
+// colonised, so every station of its answer has the game's own name.
+func controlledByFactionQuery() search.StationQuery {
+	return search.StationQuery{ReferenceSystem: "Sol", ReferenceSystemOnly: true, ControllingFaction: "mother gaia", Limit: 3}
 }
 
 func rawTraderQuery(page int) search.StationQuery {

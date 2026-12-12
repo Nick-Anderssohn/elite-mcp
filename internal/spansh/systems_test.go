@@ -25,8 +25,10 @@ type systemCase struct {
 // systemCases are the searches of acceptance criterion 7, each within 50 ly
 // with a page of 3: Empire and high security from Achenar, the rest from
 // Sol; and, appended last because other tests take a case by its place in
-// the list, the three criminal security levels within 100 ly of Sol. Some
-// names are written as a caller might, not as Spansh spells them.
+// the list, the three criminal security levels within 100 ly of Sol, then
+// the systems where the minor faction Mother Gaia is present, and those it
+// controls, nearest Sol first with a page of 3. Some names are written as a
+// caller might, not as Spansh spells them.
 var systemCases = []systemCase{
 	{"FactionInBoom", "boom", search.SystemQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
@@ -47,6 +49,22 @@ var systemCases = []systemCase{
 		MinPopulation: 1000000000,
 	}},
 	{"CriminalSecurity", "criminal_security", criminalSecurityQuery()},
+	{"FactionPresent", "faction_present", factionPresentQuery()},
+	{"FactionControls", "faction_controls", factionControlsQuery()},
+}
+
+// factionPresentQuery is a search for the systems where the minor faction
+// Mother Gaia is present, nearest Sol first, with a page of 3. The name is
+// typed as a caller might; the recorded lookup of mother gaia gives
+// Spansh's spelling.
+func factionPresentQuery() search.SystemQuery {
+	return search.SystemQuery{ReferenceSystem: "Sol", Limit: 3, FactionsPresent: []string{"mother gaia"}}
+}
+
+// factionControlsQuery is a search for the systems the minor faction Mother
+// Gaia controls, nearest Sol first, with a page of 3.
+func factionControlsQuery() search.SystemQuery {
+	return search.SystemQuery{ReferenceSystem: "Sol", Limit: 3, ControllingFaction: "mother gaia"}
 }
 
 // criminalSecurityQuery is a search for systems of any of the three

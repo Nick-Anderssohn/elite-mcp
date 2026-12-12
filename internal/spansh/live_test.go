@@ -24,7 +24,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 116 calls,
+// and lookups it caches are fetched once. The suite makes about 122 calls,
 // and every search asks for a page of 3, apart from the star search for any
 // star, which asks for 10, and the two system searches of
 // TestLiveDistanceMatchesSpansh, which ask for 4. Later cycles add their live tests

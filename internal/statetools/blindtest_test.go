@@ -75,7 +75,7 @@ func TestTextsOfTheBlindTest(t *testing.T) {
 // figures, apart from the modules listed.
 var shipFigures = []string{
 	"max_jump_range_ly", "unladen_mass_t", "cargo_capacity_t", "fuel_capacity_t", "fuel_reserve_t",
-	"power", "loadout_as_of", "modules_changed_at",
+	"power", "loadout_as_of", "modules_changed_at", "rebuy_cost_cr", "rebuy_cost_note",
 }
 
 // TestShipLoadoutFiguresComeWithAModulesFilter checks that a modules filter
@@ -86,9 +86,12 @@ func TestShipLoadoutFiguresComeWithAModulesFilter(t *testing.T) {
 	someNotGiven := loadoutView()
 	someNotGiven.Loadout.Figures.MaxJumpRange = commander.Opt[float64]{}
 	someNotGiven.Loadout.Figures.CargoCapacity = commander.Opt[int]{}
+	someNotGiven.Loadout.Figures.Rebuy = commander.Opt[int64]{}
 	someNotGiven.Loadout.ModulesChangedAt = changedAt
+	rebuyOfZero := loadoutView()
+	rebuyOfZero.Loadout.Figures.Rebuy = commander.Some(int64(0))
 
-	for name, v := range map[string]commander.LoadoutView{"every_figure": loadoutView(), "some_not_given": someNotGiven} {
+	for name, v := range map[string]commander.LoadoutView{"every_figure": loadoutView(), "some_not_given": someNotGiven, "rebuy_cost_of_zero": rebuyOfZero} {
 		t.Run(name, func(t *testing.T) {
 			_, without := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
 			figures := func(got map[string]any) map[string]any {
@@ -112,13 +115,21 @@ func TestShipLoadoutFiguresComeWithAModulesFilter(t *testing.T) {
 			if len(figures(without)) < 4 {
 				t.Fatalf("the answer without a filter has the figures %v; the test checks too little", slices.Sorted(maps.Keys(figures(without))))
 			}
+			var filters []map[string]any
 			for _, modules := range [][]string{{"frame shift drive"}, {"MediumHardpoint2"}, {"pulse laser", "power plant"}} {
-				_, with := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": modules})
+				filters = append(filters, map[string]any{"modules": modules})
+			}
+			// An engineering filter leaves out no figure either.
+			for _, e := range []string{"engineered", "not_engineered"} {
+				filters = append(filters, map[string]any{"engineering": e})
+			}
+			for _, args := range filters {
+				_, with := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, args)
 				if !reflect.DeepEqual(figures(with), figures(without)) {
-					t.Errorf("with modules %v the figures are\n%v\nwant, as without it,\n%v", modules, figures(with), figures(without))
+					t.Errorf("with %v the figures are\n%v\nwant, as without it,\n%v", args, figures(with), figures(without))
 				}
 				if a, b := figuresNotKnown(t, with), figuresNotKnown(t, without); !slices.Equal(a, b) {
-					t.Errorf("with modules %v, not_known names the figures %v; without it, %v", modules, a, b)
+					t.Errorf("with %v, not_known names the figures %v; without it, %v", args, a, b)
 				}
 			}
 		})

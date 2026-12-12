@@ -145,7 +145,7 @@ func warningWhy(w commander.Warning) string {
 	case commander.WarnSideFileOfAnotherCommander:
 		return sideFileName(w.File) + " was written while another commander was playing, so it was not used."
 	case commander.WarnFiguresOlderThanModules:
-		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again."
+		return "A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again."
 	case commander.WarnPowerDrawStale:
 		return "The power draw may be out of date: a module changed, or the player left the ship for another and came back, after the game last wrote its power figures, " +
 			"or the journals read do not show the player's ship at that time, and then cannot show what changed since or which ship the figures are of."

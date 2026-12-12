@@ -198,6 +198,8 @@
     "draw_mw": 9.75,
     "draw_retracted_mw": 9
   },
+  "rebuy_cost_cr": 0,
+  "rebuy_cost_note": "The game wrote a rebuy cost of 0 with this ship's last loadout. It has been seen to write 0 with the first loadout of a ship and a cost above 0 with the next, so a 0 is not known to be what a rebuy would cost. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it.",
   "ship": {
     "id": 11,
     "ident": "EX-03",
@@ -207,6 +209,6 @@
   },
   "unladen_mass_t": 412.5,
   "warnings": [
-    "A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
+    "A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."
   ]
 }

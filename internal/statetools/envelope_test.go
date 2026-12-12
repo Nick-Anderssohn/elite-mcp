@@ -241,7 +241,7 @@ func TestWarningWording(t *testing.T) {
 		},
 		"figures_older_than_modules": {
 			{commander.Warning{Kind: commander.WarnFiguresOlderThanModules},
-				"A module changed after the game last wrote this ship's loadout, so the jump range, masses and capacities are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."},
+				"A module changed after the game last wrote this ship's loadout, so the jump range, masses, capacities and rebuy cost are the game's figures from before that change, until its next loadout writes them again. The game writes the ship's next loadout when the player leaves outfitting, boards the ship or logs in aboard it."},
 		},
 		"power_draw_stale": {
 			{commander.Warning{Kind: commander.WarnPowerDrawStale},

@@ -3,6 +3,7 @@ package statetools_test
 import (
 	"context"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -181,7 +182,8 @@ func markedWarning(w commander.Warning) commander.Warning {
 	return w
 }
 
-// largestModule is a module with every field filled, each text long.
+// largestModule is a module with every field filled, each text long and
+// each ammunition figure the largest an int holds.
 func largestModule(slot string, values int) commander.Fitted {
 	long := longText(60)
 	e := engineered(long, 5, 0.123456789)
@@ -196,6 +198,7 @@ func largestModule(slot string, values int) commander.Fitted {
 		Slot: slot, SlotKind: gamedata.SlotOptional, Code: long,
 		InTable: true,
 		OnKnown: commander.KnownYes, On: commander.Some(true), Priority: commander.Some(4),
+		AmmoInClip: commander.Some(math.MaxInt), AmmoInHopper: commander.Some(math.MaxInt),
 		PowerMW: commander.Some(12.345678), Engineering: e,
 	}
 }
@@ -217,7 +220,9 @@ func longestBlueprint() (gamedata.ModuleGroup, gamedata.Blueprint) {
 
 // largestLoadoutView is a view of slots modules, each as largestModule
 // makes it but with the blueprint whose English name is the longest, every
-// part known and every warning given.
+// part known and every warning given. Its rebuy cost is the largest an int64
+// holds; largestShipLoadout also asks it with a rebuy cost of 0, whose note
+// is longer than any figure.
 func largestLoadoutView(slots, values int) commander.LoadoutView {
 	v := loadoutView()
 	long := longText(60)
@@ -226,6 +231,7 @@ func largestLoadoutView(slots, values int) commander.LoadoutView {
 		ID: commander.Some(commander.ShipID(1<<63 + 12345)), Name: commander.Some(long), Ident: commander.Some(long),
 	}
 	v.Loadout.ModulesChangedAt = changedAt
+	v.Loadout.Figures.Rebuy = commander.Some(int64(math.MaxInt64))
 	v.Loadout.Modules = nil
 	group, blueprint := longestBlueprint()
 	for i := range slots {
@@ -257,7 +263,8 @@ const largestShipSlots = 45
 // largestShipLoadout is every slot of a ship larger than the largest,
 // without modified values.
 func largestShipLoadout(t *testing.T) {
-	text, got := answerTo(t, &fakeTracker{loadout: largestLoadoutView(largestShipSlots, 12)}, shipLoadout, map[string]any{})
+	v := largestLoadoutView(largestShipSlots, 12)
+	text, got := answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
 	rows := rowsOf(t, got, "modules")
 	if n := len(rows); n != largestShipSlots {
 		t.Fatalf("the answer lists %d modules, want %d", n, largestShipSlots)
@@ -265,7 +272,31 @@ func largestShipLoadout(t *testing.T) {
 	if _, longest := longestBlueprint(); rows[0]["blueprint_name"] != longest.Name {
 		t.Fatalf("a module's blueprint_name = %v, want the longest in the table, %q", rows[0]["blueprint_name"], longest.Name)
 	}
+	requireLargestAmmunition(t, got, rows)
 	fitsBudget(t, text)
+
+	// A rebuy cost of 0 brings its note, longer than any figure.
+	v.Loadout.Figures.Rebuy = commander.Some(int64(0))
+	text, got = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{})
+	if got["rebuy_cost_note"] == nil {
+		t.Fatalf("the answer has no rebuy_cost_note with a rebuy cost of 0")
+	}
+	fitsBudget(t, text)
+}
+
+// requireLargestAmmunition fails the test unless every row of a largest
+// answer has both ammunition figures and the answer has its note, so that
+// the budget is checked with them.
+func requireLargestAmmunition(t *testing.T, got map[string]any, rows []map[string]any) {
+	t.Helper()
+	for _, r := range rows {
+		if r["ammo_in_clip"] == nil || r["ammo_in_hopper"] == nil {
+			t.Fatalf("the row of %v lacks an ammunition figure: %v", r["slot"], r)
+		}
+	}
+	if got["ammunition_note"] == nil || got["rebuy_cost_cr"] == nil {
+		t.Fatalf("the answer lacks its ammunition_note or rebuy_cost_cr")
+	}
 }
 
 // largestShipLoadoutDetailed is the most modules one call may ask for in
@@ -284,6 +315,11 @@ func largestShipLoadoutDetailed(t *testing.T) {
 	if values, _ := rows[0]["modified_values"].([]any); len(values) != 12 {
 		t.Fatalf("a module has %d modified values, want 12", len(values))
 	}
+	requireLargestAmmunition(t, got, rows)
+	fitsBudget(t, text)
+
+	v.Loadout.Figures.Rebuy = commander.Some(int64(0))
+	text, _ = answerTo(t, &fakeTracker{loadout: v}, shipLoadout, map[string]any{"modules": names})
 	fitsBudget(t, text)
 }
 
@@ -320,9 +356,10 @@ var envelopeFields = []string{
 var shipLoadoutFields = append([]string{
 	"ship", "ship.type", "ship.type_code", "ship.name", "ship.ident", "ship.id",
 	"loadout_as_of", "modules_changed_at", "max_jump_range_ly", "unladen_mass_t", "cargo_capacity_t", "fuel_capacity_t", "fuel_reserve_t",
+	"rebuy_cost_cr", "rebuy_cost_note", "ammunition_note",
 	"power", "power.capacity_mw", "power.capacity_source", "power.draw_mw", "power.draw_retracted_mw", "power.draw_as_of", "power.draw_is_stale",
 	"modules", "modules[]", "modules[].slot", "modules[].slot_kind", "modules[].name", "modules[].class", "modules[].rating", "modules[].mount",
-	"modules[].code", "modules[].on", "modules[].priority", "modules[].power_mw", "modules[].engineer", "modules[].blueprint", "modules[].blueprint_name", "modules[].grade",
+	"modules[].code", "modules[].on", "modules[].priority", "modules[].ammo_in_clip", "modules[].ammo_in_hopper", "modules[].power_mw", "modules[].engineer", "modules[].blueprint", "modules[].blueprint_name", "modules[].grade",
 	"modules[].grade_progress_percent", "modules[].experimental_effect", "modules[].experimental_effect_code",
 	"modules[].modified_values", "modules[].modified_values[]", "modules[].modified_values[].label", "modules[].modified_values[].value",
 	"modules[].modified_values[].original_value", "modules[].modified_values[].less_is_good", "modules[].modified_values[].value_text",
@@ -344,6 +381,7 @@ func onlyListedShipLoadout(t *testing.T) {
 		Slot: "M-slotname", SlotKind: "M-kindofslot", Code: "M-fittedcode",
 		Module: gamedataModule("M-modulecode", "M-stem", "M-modname", "M-group", "M-rating", "M-mount", "M-size"), InTable: true,
 		OnKnown: commander.KnownYes, On: commander.Some(true), Priority: commander.Some(9601), PowerMW: commander.Some(9602.0),
+		AmmoInClip: commander.Some(9603), AmmoInHopper: commander.Some(9604),
 		Engineering: e,
 	}
 	v := loadoutView()
@@ -352,6 +390,7 @@ func onlyListedShipLoadout(t *testing.T) {
 		ID: commander.Some(commander.ShipID(9301)), Name: commander.Some("M-shipname"), Ident: commander.Some("M-shipident"),
 	}
 	v.Loadout.ModulesChangedAt = changedAt
+	v.Loadout.Figures.Rebuy = commander.Some(int64(0))
 	v.Loadout.Modules = []commander.Fitted{m}
 	v.Power.CapacitySource = commander.CapacityFromEngineering
 	v.LoginArriving = true

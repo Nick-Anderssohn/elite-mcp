@@ -241,7 +241,11 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // *search.SourceValueMissingError, a contract error, and no search is sent.
 // The reference system,
 // the station's spellings and the controlling faction's spellings have no
-// list to be checked against: each is written as given.
+// list to be checked against: each is written as given. A query for the
+// stations rare goods come from is sent with the marketplace filter, and each
+// row then holds every market entry Spansh marks both as a rare good and as
+// coming from that station; a market offer of any search carries Spansh's two
+// marks.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -726,6 +730,11 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		}
 		choice.side, commodity = q.Market.Side, q.Market.Commodity
 	}
+	if q.HomeRareGoods {
+		if f.Marketplace, f.MarketUpdatedAt, err = rareGoodsFilters(q); err != nil {
+			return stationSearch{}, err
+		}
+	}
 	if len(q.Ships) > 0 {
 		if f.Ships, f.ShipyardUpdatedAt, err = c.shipFilters(ctx, q); err != nil {
 			return stationSearch{}, err
@@ -772,6 +781,20 @@ func (c *Client) marketFilters(ctx context.Context, q search.StationQuery) ([]ma
 		return nil, nil, err
 	}
 	return tradesAtLeast(m.Commodity, field, m.MinQuantity), updatedWithin(window), nil
+}
+
+// rareGoodsFilters builds the marketplace filter and the market freshness
+// filter of q, which asks for the stations rare goods come from. As with a
+// market search, such a search never runs without its window, and only
+// search.Service sets one, so a query without it is refused: the caller's
+// bug, not a contract error. Nothing it writes has a list to be checked
+// against: the two marks are Spansh's own keys.
+func rareGoodsFilters(q search.StationQuery) ([]homeRareGoodEntry, *rangeFilter[rangeTime], error) {
+	window, ok := q.MarketWindow()
+	if !ok {
+		return nil, nil, fmt.Errorf("spansh: the query for the stations rare goods come from has no market window; did it come from search.Service?")
+	}
+	return comesFromHere(), updatedWithin(window), nil
 }
 
 // shipFilters builds the ships filter and the shipyard freshness filter of

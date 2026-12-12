@@ -49,16 +49,18 @@ func seeds(t testing.TB, set, kind string) []seed {
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
 // ever holds values of the domain's closed sets and, at most, the offers
-// asked for: the offer for the commodity, offers for the ship, and module
-// offers that answer the module filter.
+// asked for: the offer for the commodity, the rare goods that come from the
+// station, each marked both as a rare good and as coming from it, and none
+// unless they were asked for, offers for the ship, and module offers that
+// answer the module filter.
 func FuzzDecodeStations(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindStations) {
 		for _, sel := range seedSelections {
-			f.Add(s.data, sel.commodity, sel.ship, sel.module, sel.class, sel.rating)
+			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.ship, sel.module, sel.class, sel.rating)
 		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte, commodity, ship, module string, class int, rating string) {
-		sel := seedSelection{commodity, ship, module, class, rating}
+	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods bool, ship, module string, class int, rating string) {
+		sel := seedSelection{commodity, homeRareGoods, ship, module, class, rating}
 		want := sel.selection()
 		page, err := decodeStations(data, want)
 		if err != nil {
@@ -92,6 +94,20 @@ func FuzzDecodeStations(f *testing.F) {
 			if s.Market != nil && (commodity == "" || s.Market.Commodity != commodity) {
 				t.Errorf("offer for %q, when %q was asked for", s.Market.Commodity, commodity)
 			}
+			if !homeRareGoods && s.RareGoods != nil {
+				t.Errorf("rare goods %+v, when none were asked for", s.RareGoods)
+			}
+			if s.RareGoods != nil && len(s.RareGoods) == 0 {
+				t.Error("rare goods are an empty list, not nil")
+			}
+			for _, o := range s.RareGoods {
+				if !o.Rare || !o.HomeStation {
+					t.Errorf("rare good %+v is not marked both as a rare good and as coming from the station", o)
+				}
+			}
+			if s.RareGoodsOmitted != 0 {
+				t.Errorf("%d rare goods omitted; only the service trims", s.RareGoodsOmitted)
+			}
 			for _, o := range s.Ships {
 				if !slices.Contains(want.ships, o.Name) {
 					t.Errorf("ship offer %+v, when %q was asked for", o, want.ships)
@@ -110,17 +126,19 @@ func FuzzDecodeStations(f *testing.F) {
 }
 
 // seedSelection is a selection in the fuzz target's arguments: a commodity,
-// a ship and one module filter, each empty for none, with no class when
-// class is negative.
+// whether the home rare goods are asked for, a ship and one module filter,
+// each empty for none, with no class when class is negative.
 type seedSelection struct {
-	commodity, ship, module string
-	class                   int
-	rating                  string
+	commodity     string
+	homeRareGoods bool
+	ship, module  string
+	class         int
+	rating        string
 }
 
 // selection returns the selection s stands for.
 func (s seedSelection) selection() selection {
-	sel := selection{commodity: s.commodity}
+	sel := selection{commodity: s.commodity, homeRareGoods: s.homeRareGoods}
 	if s.ship != "" {
 		sel.ships = []string{s.ship}
 	}
@@ -137,12 +155,15 @@ func (s seedSelection) selection() selection {
 
 // seedSelections are the selections each recorded answer is fuzzed with:
 // none, as for a search that asks for no offer; each commodity the recorded
-// market answers were searched for; and the ships and modules the recorded
-// ship and module answers were searched for, with a module named alone.
+// market answers were searched for; the home rare goods, alone and with a
+// rare good named; and the ships and modules the recorded ship and module
+// answers were searched for, with a module named alone.
 var seedSelections = []seedSelection{
 	{class: -1},
 	{commodity: "Tritium", class: -1},
 	{commodity: "Gold", class: -1},
+	{homeRareGoods: true, class: -1},
+	{commodity: "Indi Bourbon", homeRareGoods: true, class: -1},
 	{ship: "Anaconda", class: -1},
 	{ship: "Python", class: -1},
 	{ship: "Python MkII", class: -1},
@@ -446,7 +467,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

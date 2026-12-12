@@ -192,6 +192,30 @@ func (e marketEntry) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[string]any{"name": e.commodity, string(e.field): e.quantity})
 }
 
+// homeRareGoodEntry is the one entry of the marketplace filter, the
+// combined field Spansh lists beside market:
+// {"is_home_station": {"value": true}, "is_rare": {"value": true}}. A
+// station matches when its market lists a commodity marked as a rare good
+// that comes from that station. It holds both marks in one entry, the one
+// shape verified, and has nothing to set: neither mark is ever sent as false,
+// because Spansh leaves both keys out of an ordinary entry, and a boolean
+// filter on false does not match an absent key. The filter of a named
+// commodity stays market, in its own shape (marketEntry).
+type homeRareGoodEntry struct{}
+
+// comesFromHere builds the marketplace filter: one entry, so that both marks
+// are asked of the market together.
+func comesFromHere() []homeRareGoodEntry {
+	return []homeRareGoodEntry{{}}
+}
+
+func (homeRareGoodEntry) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		IsHomeStation boolFilter `json:"is_home_station"`
+		IsRare        boolFilter `json:"is_rare"`
+	}{boolFilter{value: true}, boolFilter{value: true}})
+}
+
 // measure is the part of a named range that holds its range: a material's
 // share of a body's surface, or a count of signals or hotspots.
 type measure string
@@ -373,14 +397,17 @@ func (k sortKey) MarshalJSON() ([]byte, error) {
 // one row of the filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type stationFilters struct {
-	Distance            *distanceFilter         `json:"distance,omitempty"`
-	Services            []namedEntry            `json:"services,omitempty"`
-	MaterialTrader      *groupFilter            `json:"material_trader,omitempty"`
-	TechnologyBroker    *groupFilter            `json:"technology_broker,omitempty"`
-	HasLargePad         *boolFilter             `json:"has_large_pad,omitempty"`
-	DistanceToArrival   *rangeFilter[float64]   `json:"distance_to_arrival,omitempty"`
-	IsPlanetary         *boolFilter             `json:"is_planetary,omitempty"`
-	Market              []marketEntry           `json:"market,omitempty"`
+	Distance          *distanceFilter       `json:"distance,omitempty"`
+	Services          []namedEntry          `json:"services,omitempty"`
+	MaterialTrader    *groupFilter          `json:"material_trader,omitempty"`
+	TechnologyBroker  *groupFilter          `json:"technology_broker,omitempty"`
+	HasLargePad       *boolFilter           `json:"has_large_pad,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	IsPlanetary       *boolFilter           `json:"is_planetary,omitempty"`
+	Market            []marketEntry         `json:"market,omitempty"`
+	// Marketplace asks for the stations a rare good comes from: one entry,
+	// both marks. Only a search without a market part writes it.
+	Marketplace         []homeRareGoodEntry     `json:"marketplace,omitempty"`
 	MarketUpdatedAt     *rangeFilter[rangeTime] `json:"market_updated_at,omitempty"`
 	Ships               []namedEntry            `json:"ships,omitempty"`
 	ShipyardUpdatedAt   *rangeFilter[rangeTime] `json:"shipyard_updated_at,omitempty"`

@@ -14,6 +14,13 @@ import (
 // none of these can be written in any shape but the verified one. A range,
 // in particular, always carries its comparison: without it Spansh reads the
 // two values as an exact-value match.
+//
+// There is no filter for something that must be absent. Spansh has none for
+// a minor faction, and of the shapes tried, five were read as "is present"
+// or "controls", the opposite, with HTTP 200. search.Service never hands
+// the adapter an absent faction and leaves such systems out itself; no
+// builder here writes a not, an exclude, a comparison other than <=> or a
+// value that starts with "!" (TestNoGoldenRequestAsksForAbsence).
 
 // rangeComparison is the comparison every range carries.
 const rangeComparison = "<=>"
@@ -245,24 +252,53 @@ func (e ringEntry) MarshalJSON() ([]byte, error) {
 	}{nonNil(e.types)})
 }
 
-// factionEntry is the one entry of the minor_faction_presences filter:
-// {"state": {"value": [...]}}. A system matches when one of its factions is
-// in any of the entry's states. Two entries would each be met by a faction
-// of their own, possibly a different one, which is not "any of these
-// states", so the filter never has more than one.
-type factionEntry struct{ states groupFilter }
+// factionKey is the one key of a minor_faction_presences entry: a state, or
+// a faction's name. No entry holds both: it would have to be met by one
+// faction, in that state, which no query asks for.
+type factionKey string
 
-// factionInAnyState builds the minor_faction_presences filter: one entry
-// holding every state, so a system with a faction in any of them matches.
+// The keys of a minor_faction_presences entry.
+const (
+	factionByState factionKey = "state"
+	factionByName  factionKey = "name"
+)
+
+// factionEntry is one entry of the minor_faction_presences filter:
+// {"state": {"value": [...]}} or {"name": {"value": [...]}}. Each entry is
+// met by a faction of its own, possibly a different one for each entry, and
+// a system matches when every entry is met; two values in one entry mean
+// either. So the states asked for share the one state entry, any of them
+// answering, and each faction that must be present has a name entry of its
+// own, holding its spellings.
+type factionEntry struct {
+	key    factionKey
+	values groupFilter
+}
+
+// factionInAnyState builds the minor_faction_presences filter for states
+// alone: one entry holding every state, so a system with a faction in any of
+// them matches.
 func factionInAnyState(states ...string) []factionEntry {
-	return []factionEntry{{states: groupFilter{values: append([]string{}, states...)}}}
+	return []factionEntry{{key: factionByState, values: groupFilter{values: append([]string{}, states...)}}}
+}
+
+// factionNamed builds a minor_faction_presences entry for one faction that
+// must be present, holding every spelling of its name: a system with a
+// faction named any of them matches. A list holds it beside the state entry,
+// and beside the entry of every other faction that must be present.
+func factionNamed(spellings ...string) factionEntry {
+	return factionEntry{key: factionByName, values: groupFilter{values: append([]string{}, spellings...)}}
 }
 
 func (e factionEntry) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		State groupFilter `json:"state"`
-	}{e.states})
+	return json.Marshal(map[factionKey]groupFilter{e.key: e.values})
 }
+
+// controlledBy builds the controlling_minor_faction filter of a system or a
+// station search: {"value": [...]}, holding every spelling of the faction's
+// name, so a system or station controlled by a faction named any of them
+// matches.
+func controlledBy(spellings ...string) *groupFilter { return anyOf(spellings...) }
 
 // populationCeiling is the top of the population range: more people than
 // any system holds, so a range up to it has no upper limit in practice.
@@ -329,7 +365,10 @@ type stationFilters struct {
 	OutfittingUpdatedAt *rangeFilter[rangeTime] `json:"outfitting_updated_at,omitempty"`
 	Name                *groupFilter            `json:"name,omitempty"`        // the station's exact name
 	SystemName          *groupFilter            `json:"system_name,omitempty"` // the reference system's exact name
-	Type                *groupFilter            `json:"type"`
+	// ControllingMinorFaction is the faction that controls the station, by
+	// every spelling of its exact name.
+	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
+	Type                    *groupFilter `json:"type"`
 }
 
 // stationSearch is the body of a station search request.
@@ -396,13 +435,16 @@ type starSearch struct {
 // row of the system filter table and can only hold the filter its builder
 // makes. A nil filter is left out.
 type systemFilters struct {
-	Distance              *distanceFilter       `json:"distance,omitempty"`
-	Allegiance            *groupFilter          `json:"allegiance,omitempty"`
-	Security              *groupFilter          `json:"security,omitempty"`
-	MinorFactionPresences []factionEntry        `json:"minor_faction_presences,omitempty"`
-	ControllingPower      *groupFilter          `json:"controlling_power,omitempty"`
-	PowerState            *groupFilter          `json:"power_state,omitempty"`
-	Population            *rangeFilter[float64] `json:"population,omitempty"`
+	Distance              *distanceFilter `json:"distance,omitempty"`
+	Allegiance            *groupFilter    `json:"allegiance,omitempty"`
+	Security              *groupFilter    `json:"security,omitempty"`
+	MinorFactionPresences []factionEntry  `json:"minor_faction_presences,omitempty"`
+	// ControllingMinorFaction is the faction that controls the system, by
+	// every spelling of its exact name.
+	ControllingMinorFaction *groupFilter          `json:"controlling_minor_faction,omitempty"`
+	ControllingPower        *groupFilter          `json:"controlling_power,omitempty"`
+	PowerState              *groupFilter          `json:"power_state,omitempty"`
+	Population              *rangeFilter[float64] `json:"population,omitempty"`
 	// Name is the system's own name: a system row has no system_name.
 	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }

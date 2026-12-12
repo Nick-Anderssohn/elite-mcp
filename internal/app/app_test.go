@@ -109,6 +109,44 @@ func TestInstructionsSayToPassOnARefresh(t *testing.T) {
 	}
 }
 
+// factionSearchRuns are the two runs of words the instructions gained for
+// the minor faction searches: the systems by a faction present, absent or
+// in control, after the faction state, and every faction of one system,
+// system_factions, before the sentence's full stop.
+var factionSearchRuns = []string{
+	", by a minor faction present, absent or in control",
+	"; and every minor faction of one system",
+}
+
+// maxFactionSearchChars is the most characters the two runs of
+// factionSearchRuns may add together.
+const maxFactionSearchChars = 110
+
+// TestInstructionsNameTheFactionSearches checks that the instructions name
+// the minor faction searches in their two runs of words, each in its place
+// in the sentence of the systems search, and that the two add at most
+// maxFactionSearchChars characters together.
+func TestInstructionsNameTheFactionSearches(t *testing.T) {
+	const sentence = "and star systems by faction state, by a minor faction present, absent or in control, " +
+		"allegiance, security level or Powerplay; and every minor faction of one system. "
+	if n := strings.Count(instructions, sentence); n != 1 {
+		t.Errorf("the instructions hold the sentence of the systems search %d times, want once: %q", n, instructions)
+	}
+	total := 0
+	for _, run := range factionSearchRuns {
+		if n := strings.Count(instructions, run); n != 1 {
+			t.Errorf("the instructions hold %q %d times, want once", run, n)
+		}
+		total += utf8.RuneCountInString(run)
+	}
+	if total > maxFactionSearchChars {
+		t.Errorf("the two runs have %d characters, want at most %d", total, maxFactionSearchChars)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
 // TestInstructionsNameEveryTool checks that the server instructions name
 // the kind of question each tool answers, and that every tool the server
 // offers is in that list, so a new tool cannot be added without its words.
@@ -118,9 +156,10 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
 		"find_ships_and_modules": {"ships and modules"},
 		"find_bodies":            {"planets, moons and stars"},
-		"find_systems":           {"star systems", "faction state", "allegiance", "security level", "Powerplay"},
+		"find_systems":           {"star systems", "faction state", "minor faction present, absent or in control", "allegiance", "security level", "Powerplay"},
 		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
 		"system_distance":        {"distance between two systems", "least number of jumps"},
+		"system_factions":        {"every minor faction of one system"},
 		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
 		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},

@@ -19,6 +19,18 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemAboveMax:  {"is above the largest value allowed", "Use a value within the limit the tool's input schema gives."},
 	search.ProblemBelowMin:  {"is below the least value allowed", "Use a value no lower than the minimum the tool's input schema gives, or leave it out."},
 	search.ProblemNotInSet:  {"is not one of the allowed values", "Use one of the values the tool's input schema lists."},
+	// Only find_systems reports it, for factions_present, whose value is
+	// then how many different factions it and controlling_faction name.
+	search.ProblemAboveJointMax: {
+		fmt.Sprintf("is the number of different minor factions factions_present and controlling_faction name together, above the %d they may name together", search.MaxFactions),
+		fmt.Sprintf("Name at most %d different factions in factions_present and controlling_faction together, and call again.", search.MaxFactions),
+	},
+	// Only find_systems reports it, for factions_absent, whose value is then
+	// the name as the caller wrote it there.
+	search.ProblemContradicts: {
+		"names a faction the same call asks to be present or in control",
+		"A faction cannot be asked for both ways: name it in one place, and call again.",
+	},
 }
 
 // toolError turns an error from the search domain into the error the model
@@ -57,8 +69,11 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 	case errors.As(err, &refused):
 		return toolkit.UserError(refusalText(refused.Names)), true
 	case errors.As(err, &unnamed):
-		if unnamed.Vocabulary == search.VocabStation {
+		switch unnamed.Vocabulary {
+		case search.VocabStation:
 			return toolkit.UserError(unknownStationText(unnamed)), true
+		case search.VocabFaction:
+			return toolkit.UserError(unknownFactionText(unnamed)), true
 		}
 		return toolkit.UserError(refusalText([]*search.UnknownNameError{unnamed})), true
 	case errors.As(err, &unavail):
@@ -153,6 +168,26 @@ func unknownStationText(e *search.UnknownNameError) string {
 	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
 	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+
 		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
+		e.Vocabulary, e.Name, quoteAll(names))
+}
+
+// unknownFactionText is the text of a minor faction's name that is in no
+// system of the source's data: its name lookup offered no name that matches
+// it, and no system lists a faction named exactly so. A faction has no list,
+// so it gives the lookup's own closest names. It does not say that no search
+// was made: the search for the name as typed may have been.
+func unknownFactionText(e *search.UnknownNameError) string {
+	if len(e.Suggestions) == 0 {
+		return fmt.Sprintf("No %s is named %q in "+sourceName+"'s data: its name lookup offers no similar name, "+
+			"and no system lists a faction named exactly so. "+
+			"Check the name with the user and call again, writing it exactly as the game spells it, capitals included.",
+			e.Vocabulary, e.Name)
+	}
+	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
+	return fmt.Sprintf("No %s is named %q in "+sourceName+"'s data: its name lookup offers no such name, "+
+		"and no system lists a faction named exactly so. The closest names the lookup offers are: %s. "+
+		"If one of them is the faction the user meant, call again with that name; "+
+		"otherwise check the name with the user, and write it exactly as the game spells it, capitals included.",
 		e.Vocabulary, e.Name, quoteAll(names))
 }
 

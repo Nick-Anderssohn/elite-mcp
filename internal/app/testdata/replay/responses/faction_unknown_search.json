@@ -1,0 +1,44 @@
+{
+  "count": 0,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [],
+  "search": {
+    "filters": {
+      "minor_faction_presences": [
+        {
+          "name": {
+            "value": [
+              "zzzqqqx"
+            ]
+          }
+        }
+      ]
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 1,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "0A8FB592-F60C-11F1-A110-88C05E32C5F9",
+  "size": 1
+}

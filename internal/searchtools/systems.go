@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -19,9 +20,9 @@ const findSystemsName = "find_systems"
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
-	"systems where a minor faction is in a given state such as Boom or Civil War, systems of a given allegiance and security level, " +
+	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
 	"systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. " +
-	"Several values in one list mean any of them; different properties must all hold. " +
+	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
 	"None is a state too: asking for it finds systems with a faction in no state. " +
@@ -29,11 +30,11 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. " +
 	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. " +
-	fmt.Sprintf("A row lists factions only when faction_states were asked for: at most %d factions in an asked state, those whose main state was asked for chosen first, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions left out. ", search.MaxFactions, search.MaxActiveStates) +
+	fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ", search.MaxFactions, search.MaxActiveStates) +
 	fmt.Sprintf("controlling_power names the Power that controls the system. powers lists at most %d of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. ", search.MaxPowers) +
 	referenceSystemOnlySentence +
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
-	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch, and it lists factions only when faction_states are given. " +
+	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -47,7 +48,13 @@ const securityAfterTheUpdate = "anarchy is the security level of a system with n
 	sourceName + "'s data gives a system its new level when a player next visits it, " +
 	"so an inhabited system nobody has visited since may still be listed as anarchy. "
 
-// findSystemsInput is the tool's arguments.
+// findSystemsInput is the tool's arguments. The texts of factions_present,
+// controlling_faction and factions_absent end with the words every argument
+// that names a minor faction shares, which promise "ignoring case" and no more: a faction's name
+// is matched against the names Spansh's lookup offers, not against a whole
+// list (search.Service holds the rule). A struct tag takes no constant, so
+// TestFactionNameTexts holds the texts to the same words, and the 2 of
+// factions_present to search.MaxFactions.
 type findSystemsInput struct {
 	originArgs
 	Allegiance       []search.Allegiance `json:"allegiance,omitempty" jsonschema:"Allegiances; the system must have one of them."`
@@ -56,6 +63,12 @@ type findSystemsInput struct {
 	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
 	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
+	FactionsPresent  []string            `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// ControllingFaction is blank or absent for none, as Normalize reads it.
+	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the system, by its name. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// FactionsAbsent is never handed to Spansh as a filter: search.Service
+	// leaves the systems that hold one out of each page itself.
+	FactionsAbsent []string `json:"factions_absent,omitempty" jsonschema:"Minor factions none of which may be present in the system, each by its name. Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: a page can then hold fewer rows than limit, or none, while next_page says the search goes on, and total counts the systems before any was left out. A faction named here may not be named in factions_present or controlling_faction too. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
 	pageArgs
 }
 
@@ -71,14 +84,18 @@ type findSystemsOutput struct {
 }
 
 // systemPageInfo is the envelope of a system search: pageInfo, worded for
-// systems.
+// systems, and, for a search with factions_absent alone, how many systems
+// the page looked at and left out. The two counts are pointers, so that a
+// true 0 is shown and a search without factions_absent shows neither.
 type systemPageInfo struct {
-	Total int `json:"total" jsonschema:"How many systems matched."`
+	Total          int  `json:"total" jsonschema:"How many systems matched the filters Spansh applied. With factions_absent it is counted before the server left any system out."`
+	SystemsScanned *int `json:"systems_scanned,omitempty" jsonschema:"Present only with factions_absent: how many systems of Spansh's answer this page looked at."`
+	SystemsDropped *int `json:"systems_dropped,omitempty" jsonschema:"Present only with factions_absent: how many of the systems this page looked at hold a faction named there and were left out."`
 	pageNav
 }
 
 // systemRow is one system in the answer. It carries names and no ids. Its
-// factions are present only when faction states were asked for, and its
+// factions are present only when the search asked about factions, and its
 // Powerplay properties only when it has Powerplay.
 type systemRow struct {
 	Name               string            `json:"name"`
@@ -89,7 +106,7 @@ type systemRow struct {
 	PrimaryEconomy     string            `json:"primary_economy,omitempty" jsonschema:"Spansh's name for the system's primary economy. Absent when Spansh gives none."`
 	Population         int64             `json:"population"`
 	ControllingFaction string            `json:"controlling_faction,omitempty" jsonschema:"The minor faction that controls the system. Absent when Spansh gives none."`
-	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions in a state asked for. When there are more than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when no faction state was asked for."`
+	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions the search asked about: each one named in factions_present, the controlling faction when controlling_faction was given, and factions in a state asked for; the named ones are always shown. When more factions are in a state asked for than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction."`
 	FactionsOmitted    int               `json:"factions_omitted,omitempty" jsonschema:"How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out."`
 	ControllingPower   string            `json:"controlling_power,omitempty" jsonschema:"Spansh's name for the Power that controls the system. Absent when no Power controls it."`
 	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers present in the system. When there are more than fit, the controlling Power is kept if it is among them. Absent when the system has no Powerplay."`
@@ -101,28 +118,41 @@ type systemRow struct {
 	PowerControlPercent *float64 `json:"power_control_percent,omitempty" jsonschema:"The controlling Power's progress in its Powerplay state, in percent, to one decimal. Absent when no Power controls the system."`
 	PowerReinforcement  *int64   `json:"power_reinforcement,omitempty" jsonschema:"Reinforcement of the controlling Power in this cycle. Absent when no Power controls the system."`
 	PowerUndermining    *int64   `json:"power_undermining,omitempty" jsonschema:"Undermining of the controlling Power in this cycle. Absent when no Power controls the system."`
-	UpdatedAt           string   `json:"updated_at" jsonschema:"When the system's data was last reported, in UTC (RFC 3339)."`
+	UpdatedAt           string   `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
 	AgeHours            int64    `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
 
-// factionOut is one minor faction of a system.
+// factionOut is one minor faction of a system row. It shows no pending and no
+// recovering states, which only system_factions shows: with them the largest
+// page would grow by more than a row may.
 type factionOut struct {
 	Name             string   `json:"name"`
 	State            string   `json:"state" jsonschema:"Spansh's name for the faction's main state."`
 	ActiveStates     []string `json:"active_states,omitempty" jsonschema:"Spansh's names for the faction's active states. When there are more than fit, those asked for are kept. Absent when it has none."`
 	InfluencePercent float64  `json:"influence_percent" jsonschema:"The faction's influence in the system, in percent, to one decimal."`
+	factionTraits
 }
 
 // systemQueryFields maps each SystemQuery field find_systems sets, by its
 // Go name, to the property that sets it, for error wording.
 var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
-	"Allegiances":       "allegiance",
-	"Securities":        "security",
-	"FactionStates":     "faction_states",
-	"ControllingPowers": "controlling_power",
-	"PowerStates":       "power_state",
-	"MinPopulation":     "min_population",
+	"Allegiances":        "allegiance",
+	"Securities":         "security",
+	"FactionStates":      "faction_states",
+	"ControllingPowers":  "controlling_power",
+	"PowerStates":        "power_state",
+	"MinPopulation":      "min_population",
+	"FactionsPresent":    "factions_present",
+	"ControllingFaction": "controlling_faction",
+	"FactionsAbsent":     "factions_absent",
 })
+
+// maxFactionsPresent is the most names factions_present holds: with
+// controlling_faction it may name at most search.MaxFactions factions.
+var maxFactionsPresent = search.MaxFactions
+
+// maxFactionsAbsent is the most names factions_absent holds.
+var maxFactionsAbsent = search.MaxFactionsAbsent
 
 // floorPopulation is the floor of min_population: Normalize reads 0 as no
 // limit and rejects a negative, so the least limit worth giving is 1.
@@ -136,10 +166,12 @@ func findSystemsDef() toolkit.Def {
 		Description: findSystemsDescription,
 		OpenWorld:   true,
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
-			"allegiance":     {Enum: strs(search.AllAllegiances())},
-			"security":       {Enum: strs(search.AllSecurities())},
-			"power_state":    {Enum: strs(search.AllPowerStates())},
-			"min_population": {Min: &floorPopulation},
+			"allegiance":       {Enum: strs(search.AllAllegiances())},
+			"security":         {Enum: strs(search.AllSecurities())},
+			"power_state":      {Enum: strs(search.AllPowerStates())},
+			"min_population":   {Min: &floorPopulation},
+			"factions_present": {MaxItems: &maxFactionsPresent},
+			"factions_absent":  {MaxItems: &maxFactionsAbsent},
 		}),
 	}
 }
@@ -178,14 +210,23 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		ControllingPowers:   slices.Clone(in.ControllingPower),
 		PowerStates:         slices.Clone(in.PowerState),
 		MinPopulation:       in.MinPopulation,
+		FactionsPresent:     slices.Clone(in.FactionsPresent),
+		ControllingFaction:  in.ControllingFaction,
+		FactionsAbsent:      slices.Clone(in.FactionsAbsent),
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
 }
 
 // systemsOutput maps a page to the answer. now is the time ages are measured
-// from. A row without a faction when faction states were asked for cannot
-// come from search.Service, which verifies every row; it is an error.
+// from. Which rules apply is the domain's to say: the query's
+// AsksAboutFactions and EveryRowListsAFaction, and the page's Absent. With
+// absent factions applied, the page envelope follows the rows Spansh
+// returned, not the rows shown: next_page is given when Spansh's answer goes
+// on, however many rows were left out, and the answer says how many systems
+// the page looked at and left out (see absentHint). A row without a faction
+// of a query whose every row lists one cannot come from search.Service,
+// which verifies every row and keeps every named faction; it is an error.
 func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (findSystemsOutput, error) {
 	f := pageFacts{
 		reference: p.Reference.Name,
@@ -193,24 +234,51 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Systems),
 	}
+	if p.Absent != nil {
+		f.rows = p.Absent.Scanned
+	}
 	out := findSystemsOutput{
 		ReferenceSystem: p.Reference.Name,
 		Systems:         make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
 		systemPageInfo:  systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
 	}
-	factions := len(in.FactionStates) > 0
+	if p.Absent != nil {
+		scanned, dropped := p.Absent.Scanned, p.Absent.Dropped
+		out.SystemsScanned, out.SystemsDropped = &scanned, &dropped
+		if scanned > 0 {
+			out.Hint = absentHint(scanned, dropped, out.NextPage != nil)
+		}
+	}
+	q := systemQuery(in)
+	factions, mustHave := q.AsksAboutFactions(), q.EveryRowListsAFaction()
 	for i, s := range p.Systems {
-		if factions && len(s.Factions) == 0 {
-			return findSystemsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a faction state search has no faction", i, s.Name)
+		if mustHave && len(s.Factions) == 0 {
+			return findSystemsOutput{}, fmt.Errorf("searchtools: row %d (%q) of a faction search has no faction", i, s.Name)
 		}
 		out.Systems = append(out.Systems, systemRowOf(s, factions, now))
 	}
 	return out, nil
 }
 
-// systemRowOf maps one system to a row, with its factions when faction
-// states were asked for. Each Powerplay property is shown by its own
-// presence; the three figures only when a Power controls the system.
+// absentHint is the hint of a page of a search with factions_absent that
+// looked at scanned systems of Spansh's answer and left out dropped of them:
+// what it looked at and left out, what total counts, and whether Spansh's
+// answer goes on after the page, which more says. It claims nothing of a
+// system the page did not look at. A page that looked at none has the hint
+// of an empty page instead.
+func absentHint(scanned, dropped int, more bool) string {
+	hint := fmt.Sprintf("This page looked at %d systems of %s's answer and left out %d that hold a faction named in factions_absent. "+
+		"total counts the systems before any was left out. ", scanned, sourceName, dropped)
+	if more {
+		return hint + "The scan stopped at the end of this page and says nothing of the systems after it: ask for next_page to go on."
+	}
+	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
+}
+
+// systemRowOf maps one system to a row, with its factions when the search
+// asked about factions; whether a faction controls the system is the
+// domain's to say. Each Powerplay property is shown by its own presence; the
+// three figures only when a Power controls the system.
 func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 	row := systemRow{
 		Name:               s.Name,
@@ -240,6 +308,7 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 				State:            f.State,
 				ActiveStates:     slices.Clone(f.ActiveStates),
 				InfluencePercent: round1(f.Influence * 100),
+				factionTraits:    factionTraitsOf(f, s.ControlledBy(f)),
 			})
 		}
 		row.FactionsOmitted = s.FactionsOmitted
@@ -267,6 +336,12 @@ func widenSystems(in findSystemsInput) []string {
 	}
 	if len(in.FactionStates) > 0 {
 		widen = append(widen, "allow more faction_states or leave them out")
+	}
+	if len(in.FactionsPresent) > 0 {
+		widen = append(widen, "leave factions_present out")
+	}
+	if strings.TrimSpace(in.ControllingFaction) != "" {
+		widen = append(widen, "leave controlling_faction out")
 	}
 	if len(in.ControllingPower) > 0 {
 		widen = append(widen, "allow more Powers in controlling_power or leave it out")

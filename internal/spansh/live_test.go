@@ -24,12 +24,14 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 116 calls,
-// and every search asks for a page of 3, apart from the star search for any
-// star, which asks for 10, and the two system searches of
-// TestLiveDistanceMatchesSpansh, which ask for 4. Later cycles add their live tests
-// here and use liveClient, liveUserAgent and liveBaseURL rather than their
-// own.
+// and lookups it caches are fetched once. The suite makes about 131 calls.
+// Every search asks for a page of 3, apart from these: the star search for
+// any star and TestLiveFactions' search for a faction that must be absent
+// ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
+// for 4; and the search for every faction of Sol, and the search that looks
+// for a faction's name as typed when the name lookup does not offer it, ask
+// for 1. Later cycles add their live tests here and use liveClient,
+// liveUserAgent and liveBaseURL rather than their own.
 //
 // If Spansh answers differently from the verified research, a live test
 // fails. Do not change a filter shape, a verification rule or a golden file
@@ -801,4 +803,101 @@ func TestLiveDistanceMatchesSpansh(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLiveFactions checks the searches by a minor faction against the real
+// Spansh: the faction name lookup, a name it does not know, a faction state
+// asked beside a faction present, a faction that must be absent, which the
+// server leaves out itself, and every faction of one system. Every call
+// names Sol and Mother Gaia, a faction of the game's own story. Each subtest
+// calls liveClient, so each has its own time limit.
+func TestLiveFactions(t *testing.T) {
+	skipUnlessLive(t)
+	const faction = "Mother Gaia"
+	t.Run("name_lookup", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindFactionNames(ctx, "mother gaia")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(found, faction) {
+			t.Errorf("%s is not among the %d names", faction, len(found))
+		}
+		t.Logf("%d names; %s at %d", len(found), faction, slices.Index(found, faction))
+	})
+	t.Run("name_lookup_none", func(t *testing.T) {
+		client, _, ctx := liveClient(t)
+		found, err := client.FindFactionNames(ctx, "zzzqqqx")
+		if err != nil || len(found) != 0 {
+			t.Errorf("FindFactionNames = %d names, %v; want no names and no error", len(found), err)
+		}
+	})
+	t.Run("unknown_name_is_refused", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		const misspelt = "Mother Gaya"
+		_, err := svc.Systems(ctx, search.SystemQuery{ReferenceSystem: "Sol", Limit: 3, FactionsPresent: []string{misspelt}})
+		var unknown *search.UnknownNameError
+		if !errors.As(err, &unknown) {
+			t.Fatalf("error = %v, want an *search.UnknownNameError", err)
+		}
+		if unknown.Vocabulary != search.VocabFaction {
+			t.Errorf("Vocabulary = %q, want %q", unknown.Vocabulary, search.VocabFaction)
+		}
+		if !slices.Contains(unknown.Suggestions, faction) {
+			t.Errorf("suggestions %q lack %s", unknown.Suggestions, faction)
+		}
+		t.Logf("suggestions %q", unknown.Suggestions)
+	})
+	t.Run("state_beside_name", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", Limit: 3, FactionStates: []string{"None"}, FactionsPresent: []string{faction},
+		})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if len(page.Systems) == 0 {
+			t.Fatal("no rows")
+		}
+		first := page.Systems[0]
+		t.Logf("%d of %d (capped %t); first %q at %g ly, factions %+v (%d more)", len(page.Systems), page.Total,
+			page.TotalIsCapped, first.Name, first.DistanceLY, first.Factions, first.FactionsOmitted)
+	})
+	t.Run("absent", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 15, Limit: 10, FactionsAbsent: []string{faction},
+		})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if page.Absent == nil || page.Absent.Scanned == 0 {
+			t.Fatalf("absent %+v: no rows looked at", page.Absent)
+		}
+		for i, s := range page.Systems {
+			if s.Name == "Sol" {
+				t.Errorf("row %d is Sol, where %s is present", i, faction)
+			}
+		}
+		if len(page.Systems)+page.Absent.Dropped != page.Absent.Scanned {
+			t.Errorf("%d rows shown and %d left out, but %d looked at", len(page.Systems), page.Absent.Dropped, page.Absent.Scanned)
+		}
+		t.Logf("%d shown, %d left out, %d looked at, of %d (capped %t)", len(page.Systems), page.Absent.Dropped,
+			page.Absent.Scanned, page.Total, page.TotalIsCapped)
+	})
+	t.Run("system_factions", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		got, err := svc.SystemFactions(ctx, "Sol")
+		if err != nil {
+			t.Fatalf("SystemFactions: %v", err)
+		}
+		if len(got.Factions) == 0 {
+			t.Fatal("no factions")
+		}
+		if !slices.ContainsFunc(got.Factions, got.ControlledBy) {
+			t.Errorf("the controlling faction %q is not among the %d factions", got.ControllingFaction, len(got.Factions))
+		}
+		t.Logf("%d factions; controlled by %q; record of %s", len(got.Factions), got.ControllingFaction,
+			got.UpdatedAt.Format(time.RFC3339))
+	})
 }

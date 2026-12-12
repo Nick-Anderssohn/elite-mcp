@@ -88,10 +88,12 @@ type startArg struct {
 	field string
 }
 
-// The arguments a search, and a distance, start from.
+// The arguments a search, a distance and the factions of one system start
+// from.
 var (
 	referenceArg = startArg{prop: "reference_system", field: "ReferenceSystem"}
 	fromArg      = startArg{prop: "from_system", field: "From"}
+	systemArg    = startArg{prop: "system", field: "System"}
 )
 
 // start is where one search started.
@@ -233,6 +235,12 @@ type fromPlayerLocation struct {
 	locationAge
 }
 
+// systemPlayerLocation is system_factions' counterpart of playerLocation.
+type systemPlayerLocation struct {
+	SystemIsPlayerLocation bool `json:"system_is_player_location,omitempty" jsonschema:"True when system was not named in the call: it is the system the game's journal last placed the player in. Absent when it was named."`
+	locationAge
+}
+
 // age returns how old the player's position is at now, never below zero.
 func (s start) age(now time.Time) locationAge {
 	secs := max(0, int64(now.Sub(s.player.SeenAt)/time.Second))
@@ -253,4 +261,13 @@ func (s start) from(now time.Time) fromPlayerLocation {
 		return fromPlayerLocation{}
 	}
 	return fromPlayerLocation{FromIsPlayerLocation: true, locationAge: s.age(now)}
+}
+
+// system returns what the answer of system_factions says of where it
+// started at now.
+func (s start) system(now time.Time) systemPlayerLocation {
+	if !s.fromPlayer {
+		return systemPlayerLocation{}
+	}
+	return systemPlayerLocation{SystemIsPlayerLocation: true, locationAge: s.age(now)}
 }

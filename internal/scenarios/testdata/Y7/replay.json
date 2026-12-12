@@ -1,0 +1,24 @@
+{
+  "recorded_at": "2026-12-12T09:08:44Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 09:08 UTC on 2026-12-12, by sending the requests the program builds for scenario Y7, the systems the faction Mother Gaia controls, nearest Sol first, then trimmed by hand: the system search keeps all ten rows of its first page, each row keeping only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations a row embeds, is removed. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. requests/search.json is the body the program sent. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/faction_names.json is the faction name lookup of Mother Gaia, from GET /api/systems/field_values/minor_faction_presences/name, whole and only reformatted; both names in it are minor factions as Spansh lists them. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol, which does not change from day to day. ",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/minor_faction_presences/name",
+      "query": "q=Mother%20Gaia",
+      "answers": [{"file": "responses/faction_names.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/search.json",
+      "answers": [{"file": "responses/search.json"}]
+    }
+  ]
+}

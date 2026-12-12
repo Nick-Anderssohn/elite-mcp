@@ -1,8 +1,9 @@
 // Package searchtools is the edge between the search domain and the model:
-// the search tools, and the tool that gives the distance between two
-// systems. Each tool turns its arguments into a domain query, runs it through
-// a Searcher, and turns the page, the distance or the domain error into what
-// the model reads.
+// the search tools, the tool that lists every minor faction of one system,
+// and the tool that gives the distance between two systems. Each tool turns
+// its arguments into a domain query, runs it through a Searcher, and turns
+// the page, the factions, the distance or the domain error into what the
+// model reads.
 //
 // Tools reach a data source only through the search domain, which verifies
 // every result. No tool calls an adapter directly. Every enum list, limit and
@@ -30,6 +31,7 @@ type Searcher interface {
 	Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error)
 	Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error)
 	Distance(ctx context.Context, q search.DistanceQuery) (search.SystemDistance, error)
+	SystemFactions(ctx context.Context, system string) (search.SystemFactions, error)
 }
 
 // sourceName is the name of the data source, as the model reads it in the
@@ -57,7 +59,7 @@ const nameRefused = "a name its list lacks is refused, and the refusal gives the
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
-// Register adds the search tools and system_distance to s. now is the clock
+// Register adds the search tools, system_factions and system_distance to s. now is the clock
 // that row ages, and the age of the player's position, are measured from;
 // nil means time.Now.
 //
@@ -94,6 +96,9 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSy
 		return err
 	}
 	if err := addFindStars(s, svc, now, st); err != nil {
+		return err
+	}
+	if err := addSystemFactions(s, svc, now, st); err != nil {
 		return err
 	}
 	return addSystemDistance(s, svc, now, st)

@@ -1,0 +1,347 @@
+{
+  "count": 7,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "controlling_minor_faction": "Mother Gaia",
+      "distance": 0.0,
+      "distance_to_arrival": 506.076427,
+      "has_large_pad": true,
+      "id": "128016640",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market_id": 128016640,
+      "market_updated_at": "2026-12-12T08:21:00Z",
+      "medium_pads": 13,
+      "name": "Galileo",
+      "outfitting_updated_at": "2026-12-12T08:22:31Z",
+      "primary_economy": "Refinery",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-12T08:21:00Z",
+      "small_pads": 9,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Ocellus Starport",
+      "updated_at": "2026-12-12T08:22:31Z"
+    },
+    {
+      "controlling_minor_faction": "Mother Gaia",
+      "distance": 0.0,
+      "distance_to_arrival": 496.966721,
+      "has_large_pad": true,
+      "id": "128977009",
+      "is_planetary": false,
+      "market_id": 128977009,
+      "market_updated_at": "2021-03-25T06:58:59Z",
+      "name": "Rescue Ship - Li Qing Jao",
+      "outfitting_updated_at": "2021-03-25T06:51:41Z",
+      "primary_economy": "Rescue",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        }
+      ],
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Mega ship",
+      "updated_at": "2021-03-18T16:19:26Z"
+    },
+    {
+      "controlling_minor_faction": "Mother Gaia",
+      "distance": 0.0,
+      "distance_to_arrival": 204.001007,
+      "has_large_pad": true,
+      "id": "128016384",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market_id": 128016384,
+      "market_updated_at": "2026-12-12T06:13:09Z",
+      "medium_pads": 13,
+      "name": "Daedalus",
+      "outfitting_updated_at": "2026-12-12T05:24:32Z",
+      "primary_economy": "Refinery",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-12T05:24:32Z",
+      "small_pads": 10,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-12T08:17:01Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "controlling_minor_faction": {
+        "value": [
+          "Mother Gaia"
+        ]
+      },
+      "system_name": {
+        "value": [
+          "Sol"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "D43F4B24-F606-11F1-B18C-98A8E28FA935",
+  "size": 3
+}

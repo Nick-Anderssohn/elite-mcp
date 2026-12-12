@@ -21,10 +21,18 @@ type Source interface {
 	// The lookup may be fuzzy and may give one name twice: an exact match is
 	// not promised. It returns no names, and no error, when it finds none.
 	FindStationNames(ctx context.Context, name string) ([]string, error)
+	// FindFactionNames returns the names of minor factions like name, each
+	// as the source spells it, in the source's order, which is not best
+	// first. The lookup may be fuzzy and may cut its list short: an exact
+	// match is not promised. It returns no names, and no error, when it
+	// finds none.
+	FindFactionNames(ctx context.Context, name string) ([]string, error)
 	// Stations runs a normalised query whose ReferenceSystem is the canonical
 	// name, whose open names are the source's own spellings, and whose
 	// station names, when set, are names FindStationNames returned, read
-	// through SearchedStationNames: a row named any of them answers. A query
+	// through SearchedStationNames: a row named any of them answers. Its
+	// controlling faction, when set, is read through SearchedFactionNames: a
+	// row controlled by any of its spellings answers. A query
 	// with a market part, ships or modules carries its freshness window. It
 	// returns the rows, Total and TotalIsCapped; Service fills in Reference,
 	// Page, Limit and Market. A row holds only the offers that answer the
@@ -42,10 +50,15 @@ type Source interface {
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
 	// canonical name and whose faction states and Powers are the source's
-	// own spellings. It returns the rows, nearest first, with Total and
+	// own spellings. Each faction it names, present or in control, is read
+	// through SearchedFactionNames: a faction of the row named any of its
+	// spellings answers. Service never hands it an absent faction. It
+	// returns the rows, nearest first, with Total and
 	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
-	// every faction and every Power the source lists for the system, with
-	// allegiance, security and Power state as the domain's values.
+	// every faction and every Power the source lists for the system, each
+	// faction with every state of its three lists, its government and its
+	// allegiance, with allegiances, security and Power state as the domain's
+	// values.
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -98,8 +111,9 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // Stations runs a station search: it normalises q, resolves the reference
 // system to its canonical name, resolves every open name to the source's own
 // spelling, then the station name to every spelling of it (see
-// resolveStationName), sets the freshness window from the clock when q has a
-// market part, ships or modules, runs the search through the source,
+// resolveStationName), then the controlling faction to every spelling of it
+// (see resolveFactionName), sets the freshness window from the clock when q
+// has a market part, ships or modules, runs the search through the source,
 // verifies the result, and trims each row's ship and module offers (see
 // trimOffers). Rows reach the caller only when they pass verification; on any
 // error the page is empty.
@@ -125,6 +139,15 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	n.StationName = ""
 	if len(n.StationSpellings) > 0 {
 		n.StationName = n.StationSpellings[0]
+	}
+	// So are the faction's spellings, resolved after every name of a list.
+	n.FactionSpellings = nil
+	if n.ControllingFaction != "" {
+		f := s.factionResolver(ref.Name)
+		if n.ControllingFaction, err = f.resolve(ctx, n.ControllingFaction); err != nil {
+			return StationPage{}, err
+		}
+		n.FactionSpellings = f.spellings
 	}
 	// The window is the service's alone: one a query brought with it, from
 	// an earlier search, is never reused.
@@ -187,10 +210,20 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 
 // Systems runs a system search: it normalises q, resolves the reference
 // system to its canonical name, resolves every faction state and Power to the
-// source's own spelling, runs the search through the source, verifies the
-// result, and trims each row's factions and Powers (see trimSystems). Rows
-// reach the caller only when they pass verification; on any error the page
-// is empty.
+// source's own spelling, then every named faction, present, in control and
+// absent, to every spelling of it (see resolveFactionName), runs the search
+// through the source, verifies the result, and trims each row's factions and
+// Powers (see trimSystems). Rows reach the caller only when they pass
+// verification; on any error the page is empty.
+//
+// The source is never asked for an absent faction: it is handed the query
+// without them (see withoutAbsent), the one search a call makes is the one
+// it would make without them, and once the whole page is verified every row
+// that lists an absent faction is left out (see dropAbsent). Page and Limit
+// keep their meaning, so a page can then hold fewer rows than Limit, or
+// none, while Spansh's answer goes on; Absent says how many rows the page
+// looked at and left out, and Total is the source's count, before any was
+// left out.
 func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -205,17 +238,28 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	if err := s.resolveSystemNames(ctx, &n); err != nil {
 		return SystemPage{}, err
 	}
+	if err := s.resolveSystemFactions(ctx, &n); err != nil {
+		return SystemPage{}, err
+	}
 
-	p, err := s.src.Systems(ctx, n)
+	sent := n.withoutAbsent()
+	p, err := s.src.Systems(ctx, sent)
 	if err != nil {
 		return SystemPage{}, err
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	if err := VerifySystems(n, p); err != nil {
+	p.Absent = nil
+	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
-	// Rows are trimmed only after the whole of every row passed verification.
-	p.Systems = n.trimSystems(p.Systems)
+	// Rows are left out, and trimmed, only after the whole of every row
+	// passed verification.
+	if len(n.FactionsAbsent) > 0 {
+		scan := AbsentScan{Scanned: len(p.Systems)}
+		p.Systems, scan.Dropped = n.dropAbsent(p.Systems)
+		p.Absent = &scan
+	}
+	p.Systems = sent.trimSystems(p.Systems)
 	return p, nil
 }
 
@@ -274,6 +318,56 @@ func (s *Service) Distance(ctx context.Context, q DistanceQuery) (SystemDistance
 	}, nil
 }
 
+// SystemFactions lists every minor faction of the system named name: it
+// resolves name as a search resolves its reference system, with the field
+// name System, runs the system search kept inside that system with a page of
+// one row, verifies it, and requires exactly one row; any other count is a
+// *SourceContractError. It returns the system, its controlling faction, every
+// faction the row lists, by influence, the highest first and the source's
+// order between equals, each with every state of its three lists, and the
+// record's updated_at. Nothing is cut. A blank name is ProblemMissing for
+// System, and makes no lookup.
+func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactions, error) {
+	given := strings.TrimSpace(name)
+	if given == "" {
+		return SystemFactions{}, invalid("System", ProblemMissing, name)
+	}
+	sys, err := s.resolveSystem(ctx, "System", given)
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	q, err := SystemQuery{ReferenceSystem: sys.Name, ReferenceSystemOnly: true, Limit: 1}.Normalize()
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	p, err := s.src.Systems(ctx, q)
+	if err != nil {
+		return SystemFactions{}, err
+	}
+	p.Reference, p.Page, p.Limit = sys, q.Page, q.Limit
+	if err := VerifySystems(q, p); err != nil {
+		return SystemFactions{}, err
+	}
+	if len(p.Systems) != 1 {
+		return SystemFactions{}, breach("%d rows for the system %q itself, want exactly one", len(p.Systems), sys.Name)
+	}
+	row := p.Systems[0]
+	var factions []FactionPresence
+	for _, f := range row.Factions {
+		f.ActiveStates = slices.Clone(f.ActiveStates)
+		f.PendingStates = slices.Clone(f.PendingStates)
+		f.RecoveringStates = slices.Clone(f.RecoveringStates)
+		factions = append(factions, f)
+	}
+	slices.SortStableFunc(factions, func(a, b FactionPresence) int { return cmp.Compare(b.Influence, a.Influence) })
+	return SystemFactions{
+		System:             sys,
+		ControllingFaction: row.ControllingFaction,
+		Factions:           factions,
+		UpdatedAt:          row.UpdatedAt,
+	}, nil
+}
+
 // resolveSystemNames replaces every open name in n, a normalised system
 // query, with the source's own spelling: each faction state, then each Power,
 // fetching each list only when n uses it. Two names that resolve to one are
@@ -297,34 +391,62 @@ func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error 
 func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 	out := slices.Clone(rows)
 	for i := range out {
-		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i].Factions)
+		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i])
 		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower)
 	}
 	return out
 }
 
-// keptFactions returns at most MaxFactions of the factions in a state q asked
-// for, and how many such factions it left out. Kept first are the factions
-// whose main state q asked for, then those matched only through an active
-// state, each by influence, largest first; the kept factions stay in the
-// source's order. Each kept faction keeps at most MaxActiveStates active
-// states (see keptActiveStates). It returns nil when q asked for no faction
-// state.
-func (q SystemQuery) keptFactions(factions []FactionPresence) ([]FactionPresence, int) {
-	if len(q.FactionStates) == 0 {
+// keptFactions returns at most MaxFactions of row's factions that q asks
+// about, and how many factions in an asked state it left out. Kept first are
+// the factions q names (see namesFaction), then those whose main state q
+// asked for, then those matched only through an active state, each by
+// influence, largest first; the kept factions stay in the source's order.
+// The limit on the factions a query names is MaxFactions too, so a named
+// faction is never left out. Each kept faction keeps at most MaxActiveStates
+// active states (see keptActiveStates). It returns nil when q asks about no
+// faction.
+func (q SystemQuery) keptFactions(row SystemInfo) ([]FactionPresence, int) {
+	if !q.AsksAboutFactions() {
 		return nil, 0
 	}
-	answering := slices.DeleteFunc(slices.Clone(factions), func(f FactionPresence) bool {
-		return !f.InAnyState(q.FactionStates)
+	named := func(f FactionPresence) bool { return q.namesFaction(row, f) }
+	inState := func(f FactionPresence) bool { return f.InAnyState(q.FactionStates) }
+	asked := slices.DeleteFunc(slices.Clone(row.Factions), func(f FactionPresence) bool {
+		return !named(f) && !inState(f)
 	})
 	mainAsked := func(f FactionPresence) bool { return slices.Contains(q.FactionStates, f.State) }
-	kept, omitted := keepBest(answering, MaxFactions, func(a, b FactionPresence) int {
-		return cmp.Or(preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
+	kept, _ := keepBest(asked, MaxFactions, func(a, b FactionPresence) int {
+		return cmp.Or(preferring(named)(a, b), preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
 	})
+	omitted := countFunc(asked, inState) - countFunc(kept, inState)
 	for i := range kept {
 		kept[i].ActiveStates = q.keptActiveStates(kept[i].ActiveStates)
 	}
 	return kept, omitted
+}
+
+// namesFaction reports whether q names f, a faction of row: f's name is a
+// spelling of a faction q asks to be present (see SearchedFactionNames), or q
+// asks for a controlling faction and f is row's (see SystemInfo.ControlledBy).
+func (q SystemQuery) namesFaction(row SystemInfo, f FactionPresence) bool {
+	if q.ControllingFaction != "" && row.ControlledBy(f) {
+		return true
+	}
+	return slices.ContainsFunc(q.FactionsPresent, func(name string) bool {
+		return slices.Contains(q.SearchedFactionNames(name), f.Name)
+	})
+}
+
+// countFunc returns how many of items keep holds for.
+func countFunc[T any](items []T, keep func(T) bool) int {
+	n := 0
+	for _, item := range items {
+		if keep(item) {
+			n++
+		}
+	}
+	return n
 }
 
 // keptActiveStates returns at most MaxActiveStates of states, in their

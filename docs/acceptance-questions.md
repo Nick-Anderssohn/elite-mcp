@@ -2,13 +2,13 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
 
 - as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -20,6 +20,7 @@ System names are well-known public systems, used as examples. Most search and di
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
+| S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
 
 ## `find_commodity_markets`
 
@@ -55,6 +56,9 @@ System names are well-known public systems, used as examples. Most search and di
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
 | Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
 | Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
+| Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
+| Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
+| Y8 | Which systems within 15 ly of Sol is the faction Mother Gaia not in? | A named minor faction absent, left out by the server; the systems the page looked at and left out |
 
 ## `find_stars`
 
@@ -63,6 +67,12 @@ System names are well-known public systems, used as examples. Most search and di
 | T1 | Where is the nearest neutron star to Sol that is the main star of its system? | A kind; the main star only |
 | T2 | Which white dwarfs are within 100 ly of Achenar? | A kind that is many subtypes; a distance limit |
 | T3 | Which systems within 15 ly of Barnard's Star have a main star I can scoop fuel from? | The scoopable kinds; the main star only |
+
+## `system_factions`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| SF1 | Which minor factions are in Sol, and which of them controls it? | Every faction of one system, none left out; the one that controls it |
 
 ## `system_distance`
 

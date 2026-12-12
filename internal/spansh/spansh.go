@@ -43,6 +43,9 @@ const (
 	// stationNameLookupPath sits among the station value lists but is not
 	// one: it answers a name with the names of stations like it.
 	stationNameLookupPath = stationFieldValuesPath + "name" // GET ?q=<name>
+	// factionNameLookupPath sits among the system value lists but is not
+	// one: it answers a name with the names of minor factions like it.
+	factionNameLookupPath = systemFieldValuesPath + "minor_faction_presences/name" // GET ?q=<name>
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -183,6 +186,20 @@ func (c *Client) FindStationNames(ctx context.Context, name string) ([]string, e
 	return decodeStationNames(raw)
 }
 
+// FindFactionNames looks name up with Spansh's minor faction name lookup,
+// which ignores case and matches the beginnings of words. It returns at most
+// 1,000 names, in an order that does not put the best first, and may leave
+// out a name written exactly as given. A name with no faction like it gets
+// no names and no error. As with a station name lookup the answer is not
+// kept: a kept miss would hide a new faction for the life of the process.
+func (c *Client) FindFactionNames(ctx context.Context, name string) ([]string, error) {
+	var raw json.RawMessage
+	if err := c.http.GetJSON(ctx, c.base+factionNameLookupPath+"?q="+queryEscape(name), &raw); err != nil {
+		return nil, failure("the faction name lookup", err)
+	}
+	return decodeFactionNames(raw)
+}
+
 // Names returns Spansh's list for the open vocabulary v, fetching it on first
 // use and keeping it for the life of the process. Each call returns a new
 // slice, so a caller cannot change the kept list.
@@ -204,9 +221,9 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // anything is sent, every value the request would carry is checked against
 // Spansh's list for its field; a value missing from its list is a
 // *search.SourceValueMissingError, a contract error, and no search is sent.
-// The reference system
-// and the station's spellings have no list to be checked against: each is
-// written as given.
+// The reference system,
+// the station's spellings and the controlling faction's spellings have no
+// list to be checked against: each is written as given.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, err := c.stationSearch(ctx, q)
 	if err != nil {
@@ -243,8 +260,10 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 }
 
 // Systems runs a system search. q must be normalised, with its reference
-// system resolved to the canonical name and its faction states and Powers
-// resolved to Spansh's own spellings. Before anything is sent, every value
+// system resolved to the canonical name, its faction states and Powers
+// resolved to Spansh's own spellings, and each faction it names resolved by
+// search.Service to every spelling of it, which are written as given: there
+// is no list of every faction. Before anything is sent, every value
 // the request would carry is checked against Spansh's list for its field; a
 // mapped value missing from its list is a *search.SourceValueMissingError, a
 // contract error, and no search is sent. The rows hold every faction and every Power Spansh lists,
@@ -353,6 +372,16 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 			return systemSearch{}, err
 		}
 		f.MinorFactionPresences = factionInAnyState(q.FactionStates...)
+	}
+	// Each faction that must be present has an entry of its own, after the
+	// state entry, and the controlling faction a filter of its own: every
+	// spelling search.Service resolved, written as given, as there is no list
+	// of every faction to check them against.
+	for _, name := range q.FactionsPresent {
+		f.MinorFactionPresences = append(f.MinorFactionPresences, factionNamed(q.SearchedFactionNames(name)...))
+	}
+	if q.ControllingFaction != "" {
+		f.ControllingMinorFaction = controlledBy(q.SearchedFactionNames(q.ControllingFaction)...)
 	}
 	if len(q.ControllingPowers) > 0 {
 		if err := c.resolved(ctx, fieldControllingPower, q.ControllingPowers...); err != nil {
@@ -508,6 +537,11 @@ func (c *Client) stationSearch(ctx context.Context, q search.StationQuery) (stat
 		// is no list of every station to check them against. One filter
 		// holds them all, so one request is sent.
 		f.Name = anyOf(names...)
+	}
+	if q.ControllingFaction != "" {
+		// Every spelling search.Service resolved, written as given: there is
+		// no list of every faction to check them against.
+		f.ControllingMinorFaction = controlledBy(q.SearchedFactionNames(q.ControllingFaction)...)
 	}
 	f.SystemName = inReference(q.ReferenceSystemOnly, q.ReferenceSystem)
 	loc, ok := locationRules[q.Location]

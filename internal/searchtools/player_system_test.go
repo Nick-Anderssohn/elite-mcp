@@ -38,8 +38,11 @@ const (
 // isPlayerLocation is the property that says the starting system is the
 // player's, for the named tool.
 func isPlayerLocation(tool string) string {
-	if tool == systemDistance {
+	switch tool {
+	case systemDistance:
 		return "from_is_player_location"
+	case systemFactions:
+		return "system_is_player_location"
 	}
 	return "reference_is_player_location"
 }
@@ -47,8 +50,11 @@ func isPlayerLocation(tool string) string {
 // startOut is the property of the answer that names the system the named
 // tool started from.
 func startOut(tool string) string {
-	if tool == systemDistance {
+	switch tool {
+	case systemDistance:
 		return "from_system"
+	case systemFactions:
+		return "system"
 	}
 	return "reference_system"
 }
@@ -90,6 +96,7 @@ func answering(ref string) *fakeSearcher {
 		systemPage: search.SystemPage{Reference: sys},
 		starPage:   search.StarPage{Reference: sys},
 		distance:   search.SystemDistance{From: sys, To: search.System{Name: "Colonia", X: 3}, LY: 3},
+		factions:   search.SystemFactions{System: sys},
 	}
 }
 
@@ -114,10 +121,11 @@ func (f *fakeSearcher) startsOf() []string {
 	for _, q := range f.distQueries {
 		out = append(out, q.From)
 	}
+	out = append(out, f.factionsAsked...)
 	return out
 }
 
-// noSystemArgs are, for each of the seven tools, a call that names no
+// noSystemArgs are, for each of the eight tools, a call that names no
 // starting system and that the tool otherwise accepts.
 var noSystemArgs = map[string]map[string]any{
 	findStations:         {},
@@ -127,6 +135,7 @@ var noSystemArgs = map[string]map[string]any{
 	findSystems:          {},
 	findStars:            {},
 	systemDistance:       {"to_system": "Colonia"},
+	systemFactions:       {},
 }
 
 // argsFor returns the arguments of a call to tool that names no starting
@@ -427,13 +436,8 @@ func TestNoSearchRunsWithoutASystem(t *testing.T) {
 // current system as read from the game's journal, lists what the source
 // offered, and blames no argument.
 func TestUnknownPlayerSystemWording(t *testing.T) {
-	field := map[string]string{systemDistance: "From"}
 	unknown := func(tool string, candidates ...string) error {
-		f := "ReferenceSystem"
-		if v, ok := field[tool]; ok {
-			f = v
-		}
-		return &search.UnknownSystemError{Field: f, Name: playerHome, Candidates: candidates}
+		return &search.UnknownSystemError{Field: startField(tool), Name: playerHome, Candidates: candidates}
 	}
 	ask := func(t *testing.T, tool string, err error) string {
 		t.Helper()
@@ -492,12 +496,8 @@ func TestUnknownNamedSystemWordingIsUnchanged(t *testing.T) {
 		`If one of them is the system the user meant, call again with it as %s; otherwise check the spelling with the user.`
 	for _, name := range allTools {
 		t.Run(name, func(t *testing.T) {
-			field := "ReferenceSystem"
-			if name == systemDistance {
-				field = "From"
-			}
 			f := answering("Sool")
-			f.err = &search.UnknownSystemError{Field: field, Name: "Sool", Candidates: []string{"Sol", "Solati"}}
+			f.err = &search.UnknownSystemError{Field: startField(name), Name: "Sool", Candidates: []string{"Sol", "Solati"}}
 			player := atHome()
 			cs, _ := connectWithPlayer(t, f, fixedNow, player.system)
 			text := errorResultText(t, callTool(t, cs, name, namedArgs(name, "Sool")))

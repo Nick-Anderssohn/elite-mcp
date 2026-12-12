@@ -39,7 +39,7 @@ func TestAllIsComplete(t *testing.T) {
 		// player's own state is asked of the journal folder, and need name
 		// none.
 		if s.HasSet() && !namesItsSystems(s.Args) && s.Journals == "" {
-			t.Errorf("%s: the call names neither a reference_system nor both a from_system and a to_system, and the scenario has no journal folder to give the player's system", s.ID)
+			t.Errorf("%s: the call names neither a reference_system, nor a system, nor both a from_system and a to_system, and the scenario has no journal folder to give the player's system", s.ID)
 		}
 		// The far end of a distance is never the player's system.
 		if s.Tool == "system_distance" && !named(s.Args, "to_system") {
@@ -56,10 +56,10 @@ func TestAllIsComplete(t *testing.T) {
 }
 
 // namesItsSystems reports whether a call names the systems it needs: a
-// search its reference system, a distance both of its ends. Each is a
-// non-empty string.
+// search its reference system, the factions of one system its system, a
+// distance both of its ends. Each is a non-empty string.
 func namesItsSystems(args map[string]any) bool {
-	return named(args, "reference_system") || (named(args, "from_system") && named(args, "to_system"))
+	return named(args, "reference_system") || named(args, "system") || (named(args, "from_system") && named(args, "to_system"))
 }
 
 // named reports whether the call's argument key is a non-empty string.
@@ -193,7 +193,7 @@ func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
 }
 
 // TestFromThePlayersSystem checks the scenarios a test asks from the
-// player's system: one for each of the seven tools that start from a
+// player's system: one for each of the eight tools that start from a
 // system, each the first of its tool that starts from Sol, with its starting
 // system left out and every other argument kept, asked against the folder
 // current_system and its own scenario's recorded set.
@@ -206,8 +206,9 @@ func TestFromThePlayersSystem(t *testing.T) {
 		"find_systems":           "Y1",
 		"find_stars":             "T1",
 		"system_distance":        "D1",
+		"system_factions":        "SF1",
 	}
-	starts := map[string]string{"system_distance": "from_system"}
+	starts := map[string]string{"system_distance": "from_system", "system_factions": "system"}
 	asked := scenarios.FromThePlayersSystem()
 	if len(asked) != len(want) {
 		t.Errorf("%d scenarios, want one for each of the %d tools", len(asked), len(want))
@@ -405,6 +406,37 @@ func TestChecks(t *testing.T) {
 	b4 := map[string]any{"name": "A", "landable": true, "distance_ly": 5.95, "atmosphere": "No atmosphere", "volcanism": "Major Water Geysers"}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
+
+	// The rows of a search by a named faction: Mother Gaia present, and in
+	// control; and a station of Sol it controls.
+	present := map[string]any{"name": "Mother Gaia", "state": "None", "influence_percent": 29.7, "government": "Democracy", "allegiance": "federation"}
+	controls := row(present, map[string]any{"controls_system": true})
+	otherFaction := map[string]any{"name": "Example Union", "state": "Boom", "influence_percent": 40.0}
+	y6 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
+	y7 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
+	s7 := map[string]any{"name": "Abraham Lincoln", "system": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia"}
+	// A search with Mother Gaia absent: a row, and an answer that says how
+	// many systems its page looked at and left out.
+	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
+	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
+		r := systems(rows...)
+		if scanned != nil {
+			r["systems_scanned"] = scanned
+		}
+		if dropped != nil {
+			r["systems_dropped"] = dropped
+		}
+		return r
+	}
+
+	// The factions of one system: Sol's, two of them, the first controlling
+	// it.
+	solGaia := map[string]any{"name": "Mother Gaia", "influence_percent": 29.7, "state": "None", "controls_system": true}
+	solWorkers := map[string]any{"name": "Sol Workers' Party", "influence_percent": 21.0, "state": "Expansion"}
+	sf1 := map[string]any{
+		"system": "Sol", "controlling_faction": "Mother Gaia", "factions": []any{solGaia, solWorkers},
+		"updated_at": "2026-12-12T08:14:50Z", "age_hours": 0.0, "data_source": "Spansh",
+	}
 
 	// A distance is one answer, not a list of rows.
 	d1 := map[string]any{"from_system": "Sol", "to_system": "Colonia", "distance_ly": 22000.47, "min_jumps": 367.0, "data_source": "Spansh"}
@@ -1389,6 +1421,16 @@ func TestChecks(t *testing.T) {
 		{"S5", "other_system", result(row(s5, map[string]any{"system": "Sol"})), false},
 		{"S5", "no_system", result(row(s5, map[string]any{"system": nil})), false},
 
+		// Every row is in Sol, so any order is right.
+		{"S7", "right", result(s7, row(s7, map[string]any{"name": "Ehrlich City", "distance_ly": 0.0})), true},
+		{"S7", "empty", result(), true},
+		{"S7", "other_system", result(row(s7, map[string]any{"system": "Alpha Centauri"})), false},
+		{"S7", "no_system", result(row(s7, map[string]any{"system": nil})), false},
+		{"S7", "other_controller", result(s7, row(s7, map[string]any{"controlling_faction": "Sol Workers' Party"})), false},
+		{"S7", "other_capitals", result(row(s7, map[string]any{"controlling_faction": "mother gaia"})), false},
+		{"S7", "a_fleet_carrier", result(row(s7, map[string]any{"controlling_faction": "FleetCarrier"})), false},
+		{"S7", "no_controller", result(row(s7, map[string]any{"controlling_faction": nil})), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -1540,6 +1582,44 @@ func TestChecks(t *testing.T) {
 		{"Y5", "too_far", systems(row(y5, map[string]any{"distance_ly": 100.01})), false},
 		{"Y5", "no_distance", systems(row(y5, map[string]any{"distance_ly": nil})), false},
 
+		// Another faction may be shown beside the one named, and may control
+		// the system.
+		{"Y6", "right", systems(y6, row(y6, map[string]any{"name": "Example One", "distance_ly": 4.38, "controlling_faction": "Example Union",
+			"factions": []any{otherFaction, present}})), true},
+		{"Y6", "empty", systems(), true},
+		{"Y6", "no_such_faction", systems(row(y6, map[string]any{"factions": []any{otherFaction}})), false},
+		{"Y6", "no_factions", systems(row(y6, map[string]any{"factions": nil})), false},
+		{"Y6", "other_capitals", systems(row(y6, map[string]any{"factions": []any{row(present, map[string]any{"name": "mother gaia"})}})), false},
+		{"Y6", "out_of_order", systems(row(y6, map[string]any{"distance_ly": 5.0}), y6), false},
+		{"Y6", "no_distance", systems(y6, row(y6, map[string]any{"distance_ly": nil})), false},
+
+		{"Y7", "right", systems(y7, row(y7, map[string]any{"name": "Example One", "distance_ly": 4.38,
+			"factions": []any{controls, otherFaction}})), true},
+		{"Y7", "empty", systems(), true},
+		{"Y7", "other_controller", systems(row(y7, map[string]any{"controlling_faction": "Example Union"})), false},
+		{"Y7", "no_controller", systems(row(y7, map[string]any{"controlling_faction": nil})), false},
+		{"Y7", "not_marked", systems(row(y7, map[string]any{"factions": []any{present}})), false},
+		{"Y7", "another_marked", systems(row(y7, map[string]any{"factions": []any{present, row(otherFaction, map[string]any{"controls_system": true})}})), false},
+		{"Y7", "no_factions", systems(row(y7, map[string]any{"factions": nil})), false},
+		{"Y7", "out_of_order", systems(row(y7, map[string]any{"distance_ly": 5.0}), y7), false},
+		{"Y7", "no_distance", systems(y7, row(y7, map[string]any{"distance_ly": nil})), false},
+
+		{"Y8", "right", counted(10.0, 1.0, row(y8, map[string]any{"name": "Test", "distance_ly": 1.0, "controlling_faction": nil}), y8,
+			row(y8, map[string]any{"name": "Barnard's Star", "distance_ly": 5.95}), row(y8, map[string]any{"distance_ly": 6.0}),
+			row(y8, map[string]any{"distance_ly": 7.0}), row(y8, map[string]any{"distance_ly": 8.0}), row(y8, map[string]any{"distance_ly": 9.0}),
+			row(y8, map[string]any{"distance_ly": 10.0}), row(y8, map[string]any{"distance_ly": 15.0})), true},
+		{"Y8", "empty", counted(0.0, 0.0), true},
+		{"Y8", "whole_page_left_out", counted(3.0, 3.0), true},
+		{"Y8", "sol_shown", counted(2.0, 0.0, row(y8, map[string]any{"name": "Sol", "distance_ly": 0.0}), y8), false},
+		{"Y8", "too_far", counted(1.0, 0.0, row(y8, map[string]any{"distance_ly": 15.01})), false},
+		{"Y8", "out_of_order", counted(2.0, 0.0, row(y8, map[string]any{"distance_ly": 5.0}), y8), false},
+		{"Y8", "no_distance", counted(1.0, 0.0, row(y8, map[string]any{"distance_ly": nil})), false},
+		{"Y8", "counts_disagree", counted(3.0, 1.0, y8), false},
+		{"Y8", "more_than_a_page", counted(11.0, 10.0, y8), false},
+		{"Y8", "no_systems_scanned", counted(nil, 0.0, y8), false},
+		{"Y8", "no_systems_dropped", counted(1.0, nil, y8), false},
+		{"Y8", "count_as_text", counted("1", 0.0, y8), false},
+
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},
 		{"T1", "no_stars_list", map[string]any{}, false},
@@ -1565,6 +1645,26 @@ func TestChecks(t *testing.T) {
 		{"T3", "no_scoopable", stars(row(t3, map[string]any{"kind": nil, "scoopable": nil})), false},
 		{"T3", "not_the_main_star", stars(row(t3, map[string]any{"main_star": false})), false},
 		{"T3", "too_far", stars(row(t3, map[string]any{"distance_ly": 15.01})), false},
+
+		{"SF1", "right", sf1, true},
+		{"SF1", "one_faction", row(sf1, map[string]any{"factions": []any{solGaia}}), true},
+		{"SF1", "unrounded_influence", row(sf1, map[string]any{"factions": []any{row(solGaia, map[string]any{"influence_percent": 29.6813}), solWorkers}}), true},
+		{"SF1", "other_system", row(sf1, map[string]any{"system": "Achenar"}), false},
+		{"SF1", "no_system", row(sf1, map[string]any{"system": nil}), false},
+		{"SF1", "no_faction", row(sf1, map[string]any{"factions": []any{}, "hint": "A hint."}), false},
+		{"SF1", "factions_null", row(sf1, map[string]any{"factions": nil}), false},
+		{"SF1", "faction_without_a_name", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"name": nil})}}), false},
+		{"SF1", "faction_with_an_empty_name", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"name": ""})}}), false},
+		{"SF1", "influence_above_100", row(sf1, map[string]any{"factions": []any{row(solGaia, map[string]any{"influence_percent": 100.1}), solWorkers}}), false},
+		{"SF1", "influence_below_0", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"influence_percent": -0.1})}}), false},
+		{"SF1", "influence_as_text", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"influence_percent": "21.0"})}}), false},
+		{"SF1", "no_influence", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"influence_percent": nil})}}), false},
+		{"SF1", "none_controls", row(sf1, map[string]any{"factions": []any{row(solGaia, map[string]any{"controls_system": nil}), solWorkers}}), false},
+		{"SF1", "two_control", row(sf1, map[string]any{"factions": []any{solGaia, row(solWorkers, map[string]any{"controls_system": true})}}), false},
+		{"SF1", "another_controls", row(sf1, map[string]any{"factions": []any{row(solGaia, map[string]any{"controls_system": nil}), row(solWorkers, map[string]any{"controls_system": true})}}), false},
+		{"SF1", "no_controlling_faction", row(sf1, map[string]any{"controlling_faction": nil}), false},
+		{"SF1", "no_updated_at", row(sf1, map[string]any{"updated_at": nil}), false},
+		{"SF1", "empty_updated_at", row(sf1, map[string]any{"updated_at": ""}), false},
 
 		{"D1", "right", d1, true},
 		// Shown unrounded, as the tool does where rounding would change the count.

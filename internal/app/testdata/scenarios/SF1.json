@@ -1,0 +1,61 @@
+{
+  "age_hours": 0,
+  "controlling_faction": "Mother Gaia",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "factions": [
+    {
+      "allegiance": "federation",
+      "controls_system": true,
+      "government": "Democracy",
+      "influence_percent": 29.7,
+      "name": "Mother Gaia",
+      "pending_states": [
+        "Expansion"
+      ],
+      "state": "None"
+    },
+    {
+      "active_states": [
+        "Expansion"
+      ],
+      "allegiance": "federation",
+      "government": "Democracy",
+      "influence_percent": 21,
+      "name": "Sol Workers' Party",
+      "state": "Expansion"
+    },
+    {
+      "active_states": [
+        "Expansion"
+      ],
+      "allegiance": "federation",
+      "government": "Democracy",
+      "influence_percent": 16.6,
+      "name": "Federal Congress",
+      "state": "Expansion"
+    },
+    {
+      "allegiance": "federation",
+      "government": "Democracy",
+      "influence_percent": 16.2,
+      "name": "Sol Nationalists",
+      "state": "None"
+    },
+    {
+      "allegiance": "federation",
+      "government": "Democracy",
+      "influence_percent": 15.4,
+      "name": "Sol Constitution Party",
+      "state": "None"
+    },
+    {
+      "allegiance": "independent",
+      "government": "Cooperative",
+      "influence_percent": 1,
+      "name": "Aegis Core",
+      "state": "None"
+    }
+  ],
+  "system": "Sol",
+  "updated_at": "2026-12-12T08:14:50Z"
+}

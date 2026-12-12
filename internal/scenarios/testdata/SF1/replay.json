@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-12-12T08:44:12Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 08:44 UTC on 2026-12-12, by sending the system search the program builds for scenario SF1, the system search kept inside Sol with a page of 1, then trimmed by hand: Sol's one row keeps only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations the row embeds, is removed. It is the same recording, trimmed the same way, as internal/spansh/testdata/replay/responses/system_search/system_factions_sol.json. Faction names are the game's own minor factions, as Spansh lists them; no station or body name is kept. requests/systems.json is the body the program sends. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was answered. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol; it does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

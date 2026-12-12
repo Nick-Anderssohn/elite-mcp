@@ -25,7 +25,9 @@ import (
 )
 
 // instructions is the server-level text a client shows the model. Key words
-// come first. It names each kind of search the tools make, the distance, and
+// come first. It names each kind of search the tools make, the systems by a
+// minor faction present, absent or in control among them, every minor
+// faction of one system, the distance, and
 // the kind of question each state tool answers, the engineering plan, the
 // material trade, the missions, the pilot ranks and the reputation with the
 // superpowers, the unclaimed vouchers, the fines and bounties on the player,
@@ -40,7 +42,11 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"commodity markets to buy or sell a commodity at; stations whose shipyard or outfitting sells given ships and modules; " +
 	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +
 	"stars by kind, such as neutron stars or the stars a ship can scoop fuel from, and the main star a ship arrives at; " +
-	"and star systems by faction state, allegiance, security level or Powerplay. " +
+	"and star systems by faction state" +
+	", by a minor faction present, absent or in control" +
+	", allegiance, security level or Powerplay" +
+	"; and every minor faction of one system" +
+	". " +
 	"It also gives the straight-line distance between two systems, and the least number of jumps at a given jump range. " +
 	"The search data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
 	"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. " +

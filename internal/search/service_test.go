@@ -30,10 +30,19 @@ type fakeSource struct {
 	namesErr        error
 	stationNames    []string
 	stationNamesErr error
+	// factionNames answers a faction name lookup for its key, and a lookup
+	// for any other name with nothing.
+	factionNames    map[string][]string
+	factionNamesErr error
+	// systemPageFor, when set, answers a systems search instead of
+	// systemPage, so that a search a faction's name stands in for can have
+	// an answer of its own.
+	systemPageFor func(search.SystemQuery) search.SystemPage
 
 	calls         []string
 	lookups       []string
 	nameLookups   []string
+	factionLooks  []string
 	queries       []search.StationQuery
 	bodyQueries   []search.BodyQuery
 	systemQueries []search.SystemQuery
@@ -50,6 +59,9 @@ func (f *fakeSource) Stars(_ context.Context, q search.StarQuery) (search.StarPa
 func (f *fakeSource) Systems(_ context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	f.calls = append(f.calls, "Systems")
 	f.systemQueries = append(f.systemQueries, q)
+	if f.systemPageFor != nil {
+		return f.systemPageFor(q), f.systemSearchErr
+	}
 	return f.systemPage, f.systemSearchErr
 }
 
@@ -72,6 +84,12 @@ func (f *fakeSource) FindStationNames(_ context.Context, name string) ([]string,
 	f.calls = append(f.calls, "FindStationNames")
 	f.nameLookups = append(f.nameLookups, name)
 	return slices.Clone(f.stationNames), f.stationNamesErr
+}
+
+func (f *fakeSource) FindFactionNames(_ context.Context, name string) ([]string, error) {
+	f.calls = append(f.calls, "FindFactionNames")
+	f.factionLooks = append(f.factionLooks, name)
+	return slices.Clone(f.factionNames[name]), f.factionNamesErr
 }
 
 func (f *fakeSource) Names(_ context.Context, v search.OpenVocabulary) ([]string, error) {

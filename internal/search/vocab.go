@@ -364,7 +364,8 @@ func ScoopableStarKinds() []StarKind {
 // commodity names. Unlike a closed set it is not written in this package:
 // Service fetches it from the source and matches the caller's text against
 // it, so a search never runs with a name the source does not list. Station
-// names are the one exception: see VocabStation.
+// and minor faction names are the two exceptions: see VocabStation and
+// VocabFaction.
 type OpenVocabulary string
 
 // The open vocabularies. Each value says what kind of name the list holds,
@@ -395,4 +396,10 @@ const (
 	// a station name carries it so that the error can say what kind of name
 	// was not found.
 	VocabStation OpenVocabulary = "station"
+	// VocabFaction is a minor faction's name, such as Mother Gaia. Like a
+	// station's name it has no whole list behind it, and Source.Names does
+	// not answer for it: Service resolves a faction's name through
+	// Source.FindFactionNames (see Service.resolveFactionName), and an
+	// *UnknownNameError for one carries it.
+	VocabFaction OpenVocabulary = "minor faction"
 )

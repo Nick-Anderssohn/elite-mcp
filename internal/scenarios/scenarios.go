@@ -54,6 +54,10 @@ const (
 	conflictRows   = "conflicts"
 )
 
+// motherGaia is the minor faction the faction scenarios name, as Spansh
+// spells it: a faction of the game's own story that controls Sol.
+const motherGaia = "Mother Gaia"
+
 // rowsKeys names, for each tool, the property of its answer that holds the
 // rows.
 var rowsKeys = map[string]string{
@@ -63,6 +67,7 @@ var rowsKeys = map[string]string{
 	"find_bodies":             bodyRows,
 	"find_systems":            systemRows,
 	"find_stars":              starRows,
+	"system_factions":         factionRows,
 	"ship_loadout":            moduleRows,
 	"plotted_route":           stopRows,
 	"materials":               materialRows,
@@ -356,6 +361,21 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "S7",
+			Question: "Which stations in Sol does the faction Mother Gaia control?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"controlling_faction":   "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				fieldIs("system", "Sol"),
+				fieldIs("controlling_faction", motherGaia),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -614,6 +634,54 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "Y6",
+			Question: "Which systems is the faction Mother Gaia in, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"factions_present": []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia})),
+			),
+		},
+		{
+			ID:       "Y7",
+			Question: "Which systems does the faction Mother Gaia control, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":    "Sol",
+				"controlling_faction": "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				fieldIs("controlling_faction", motherGaia),
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia, "controls_system": true})),
+			),
+		},
+		{
+			// Spansh has no filter for a faction that must be absent: the
+			// server leaves the systems that list it out of the page. Mother
+			// Gaia is Sol's own faction, so Sol is never shown.
+			ID:       "Y8",
+			Question: "Which systems within 15 ly of Sol is the faction Mother Gaia not in?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"factions_absent":  []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIsNot("name", "Sol"),
+				),
+				scannedIsShownPlusDropped(10),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",
@@ -663,6 +731,16 @@ func All() []Scenario {
 				fieldIs("main_star", true),
 				atMost("distance_ly", 15),
 			),
+		},
+		{
+			ID:       "SF1",
+			Question: "Which minor factions are in Sol, and which of them controls it?",
+			Tool:     "system_factions",
+			Args: map[string]any{
+				"system": "Sol",
+			},
+			WantRows: true,
+			Check:    everyFactionOf("Sol"),
 		},
 		{
 			ID:       "D1",
@@ -1976,7 +2054,8 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the six searches and the distance between two systems.
+// from one: the six searches, the distance between two systems and the
+// factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
@@ -1985,6 +2064,7 @@ var startingSystems = map[string]startingSystem{
 	"find_systems":           {"reference_system", "reference_is_player_location"},
 	"find_stars":             {"reference_system", "reference_is_player_location"},
 	"system_distance":        {"from_system", "from_is_player_location"},
+	"system_factions":        {"system", "system_is_player_location"},
 }
 
 // startedFromThePlayersSystem returns a Check that requires an answer of
@@ -2047,8 +2127,9 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // FromThePlayersSystem returns, for each tool whose call starts from a
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
-// AskedFromThePlayersSystem gives it: one for each of the six searches and
-// one for the distance between two systems.
+// AskedFromThePlayersSystem gives it: one for each of the six searches, one
+// for the distance between two systems and one for the factions of one
+// system.
 func FromThePlayersSystem() []Scenario {
 	var out []Scenario
 	done := map[string]bool{}

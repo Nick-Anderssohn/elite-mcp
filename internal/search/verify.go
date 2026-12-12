@@ -189,6 +189,11 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if len(q.PowerStates) > 0 && !slices.Contains(q.PowerStates, s.PowerState) {
 		return fmt.Sprintf("Power state %q is not one of %v", s.PowerState, q.PowerStates)
 	}
+	if q.PledgeRole != "" {
+		if role := s.RoleFor(q.RolePower); role != q.PledgeRole {
+			return roleBreach(role, q, s)
+		}
+	}
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
 	}
@@ -204,6 +209,19 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 		}
 	}
 	return ""
+}
+
+// roleBreach says why a row whose role is role does not answer q's role
+// search: the role the row has for q's Power, or that it has none, and the
+// row's controlling Power and Powerplay state, from which RoleFor worked it
+// out.
+func roleBreach(role PledgeRole, q SystemQuery, s SystemInfo) string {
+	has := "has no role"
+	if role != "" {
+		has = fmt.Sprintf("has the role %s", role)
+	}
+	return fmt.Sprintf("%s for %q (controlled by %q, Power state %q), and %s was asked for",
+		has, q.RolePower, s.ControllingPower, s.PowerState, q.PledgeRole)
 }
 
 // spellingsText writes the spellings of one named faction for an error: the

@@ -607,6 +607,18 @@ type SystemQuery struct {
 	Powers        []string
 	PowerStates   []PowerState // any of these
 	MinPopulation int64        // 0 means no limit
+	// PledgeRole asks for the systems of one role for a pledge to RolePower,
+	// by the rule SystemInfo.RoleFor holds; empty means any. A role needs a
+	// RolePower, and cannot be given with ControllingPowers; acquisition
+	// cannot be given with PowerStates or Powers, and the other two roles not
+	// with PowerStateUnoccupied (see Normalize). A source asks for it through
+	// SearchedControllingPowers, SearchedPowers and SearchedPowerStates.
+	PledgeRole PledgeRole
+	// RolePower is the Power a role is for. A caller writes it as it likes;
+	// Service replaces it with the source's exact spelling, resolving it with
+	// the call's other names, before searching. Given without PledgeRole it
+	// leaves no row out: Service marks every row with its role for it.
+	RolePower string
 	// FactionsPresent asks for a system where every one of these minor
 	// factions is present, unlike the other lists. ControllingFaction asks
 	// for a system this minor faction controls; empty means any. Together
@@ -727,7 +739,12 @@ type SystemInfo struct {
 	// ConflictProgress to keep within MaxConflictPowers and
 	// MaxPowerNameChars.
 	ConflictProgressOmitted int
-	UpdatedAt               time.Time
+	// PledgeRole is the system's role for a pledge to the query's
+	// RolePower, by RoleFor, worked out by Service after verification from
+	// the row as the source returned it; empty when the row has none, or
+	// when the query has no RolePower. A source leaves it empty.
+	PledgeRole PledgeRole
+	UpdatedAt  time.Time
 }
 
 // PowerProgress is one Power's conflict progress in a system: the Power in
@@ -809,6 +826,10 @@ type SystemPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// RolePower is the Power each row's PledgeRole is for, in the source's
+	// spelling, set by Service from the query; empty when the query has no
+	// RolePower, whatever the source set.
+	RolePower string
 	// Absent is set by Service only for a query that names absent factions,
 	// and is nil otherwise, whatever the source set: a caller reads whether
 	// absent factions were applied from it, never from the query. Systems

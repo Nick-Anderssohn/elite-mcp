@@ -50,12 +50,16 @@ type Source interface {
 	// the domain's values.
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
-	// canonical name and whose faction states and Powers are the source's
-	// own spellings. Each faction it names, present or in control, is read
-	// through SearchedFactionNames: a faction of the row named any of its
-	// spellings answers. Service never hands it an absent faction. It
-	// returns the rows, nearest first, with Total and
-	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
+	// canonical name and whose faction states and Powers, the role's among
+	// them, are the source's own spellings. Each faction it names, present or
+	// in control, is read through SearchedFactionNames: a faction of the row
+	// named any of its spellings answers. Its Powerplay filters are read
+	// through SearchedControllingPowers, SearchedPowers and
+	// SearchedPowerStates, which hold the rule of a role; a RolePower with no
+	// PledgeRole filters nothing. Service never hands it an absent faction.
+	// It returns the rows, nearest first, with Total and TotalIsCapped;
+	// Service fills in Reference, Page, Limit, RolePower and each row's
+	// PledgeRole. A row holds
 	// every faction, every Power and every entry of conflict progress the
 	// source lists for the system, each faction with every state of its three
 	// lists, its government and its allegiance, with allegiances, security
@@ -210,12 +214,15 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 }
 
 // Systems runs a system search: it normalises q, resolves the reference
-// system to its canonical name, resolves every faction state and Power to the
-// source's own spelling, then every named faction, present, in control and
-// absent, to every spelling of it (see resolveFactionName), runs the search
-// through the source, verifies the result, and trims each row's factions,
-// Powers and conflict progress (see trimSystems). Rows reach the caller only when they pass
-// verification; on any error the page is empty.
+// system to its canonical name, resolves every faction state and Power, the
+// role's among them, to the source's own spelling, then every named faction,
+// present, in control and absent, to every spelling of it (see
+// resolveFactionName), runs the search through the source, verifies the
+// result, a row of a role search against its role among the rest, marks
+// each row with its role for the query's RolePower and gives the page that
+// Power, and trims each row's factions, Powers and conflict progress (see
+// trimSystems). Rows reach the caller only when they pass verification; on
+// any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
 // without them (see withoutAbsent), the one search a call makes is the one
@@ -250,6 +257,7 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
 	p.Absent = nil
+	p.RolePower = n.RolePower
 	if err := VerifySystems(sent, p); err != nil {
 		return SystemPage{}, err
 	}
@@ -371,10 +379,11 @@ func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactio
 
 // resolveSystemNames replaces every open name in n, a normalised system
 // query, with the source's own spelling: each faction state, then each
-// controlling Power, then each Power of the system's list, fetching each list
-// only when n uses it, and the Power list once for both. Two names that
-// resolve to one are then asked for once. Every unknown name of the three
-// lists is one *UnknownNamesError (see nameResolver).
+// controlling Power, then each Power of the system's list, then the role's
+// Power, fetching each list only when n uses it, and the Power list once for
+// all three. Two names of one list that resolve to one are then asked for
+// once. Every unknown name of them all is one *UnknownNamesError (see
+// nameResolver).
 func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error {
 	r := s.nameResolver()
 	var err error
@@ -387,17 +396,28 @@ func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error 
 	if n.Powers, err = r.distinct(ctx, VocabPower, n.Powers); err != nil {
 		return r.stop(err)
 	}
+	if n.RolePower != "" {
+		names, err := r.names(ctx, VocabPower, []string{n.RolePower})
+		if err != nil {
+			return r.stop(err)
+		}
+		n.RolePower = names[0]
+	}
 	return r.err()
 }
 
 // trimSystems returns rows with each row cut to stay small: the factions
 // keptFactions chooses, the Powers keptPowers chooses and the entries of
-// conflict progress keptConflictProgress chooses. rows have passed
-// verification. The rows are copied; the source's are not changed.
+// conflict progress keptConflictProgress chooses. Before any is cut, each
+// row is marked with its role for q's RolePower, worked out by
+// SystemInfo.RoleFor from the row as the source returned it, and with none
+// when q has no RolePower. rows have passed verification. The rows are
+// copied; the source's are not changed.
 func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 	out := slices.Clone(rows)
 	asked := q.askedPowers()
 	for i := range out {
+		out[i].PledgeRole = out[i].RoleFor(q.RolePower)
 		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i])
 		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower, asked)
 		out[i].ConflictProgress, out[i].ConflictProgressOmitted = keptConflictProgress(out[i].ConflictProgress, asked)
@@ -406,11 +426,15 @@ func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 }
 
 // askedPowers returns the Powers q asks about by name, in the source's
-// spelling once q is resolved: those of Powers. A row keeps their Powers and
-// their entries of conflict progress before any other (see keptPowers and
-// keptConflictProgress). It is the one place the list is written.
+// spelling once q is resolved: those of Powers, then the role's Power. A row
+// keeps their Powers and their entries of conflict progress before any other
+// (see keptPowers and keptConflictProgress). It is the one place the list is
+// written.
 func (q SystemQuery) askedPowers() []string {
-	return q.Powers
+	if q.RolePower == "" || slices.Contains(q.Powers, q.RolePower) {
+		return q.Powers
+	}
+	return append(slices.Clone(q.Powers), q.RolePower)
 }
 
 // keptFactions returns at most MaxFactions of row's factions that q asks

@@ -303,12 +303,13 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// faction state, Power and faction name are removed; a Limit of 0 is
-// DefaultLimit. A value given twice is asked for once, at its first place. A
-// blank ControllingFaction means any. FactionSpellings is kept, copied, as
-// given: only Service fills it in.
+// faction state, Power and faction name, RolePower among them, are removed; a
+// Limit of 0 is DefaultLimit. A value given twice is asked for once, at its
+// first place. A blank ControllingFaction means any, and a blank RolePower
+// none. FactionSpellings is kept, copied, as given: only Service fills it in.
 //
-// Rejected: an empty reference system, faction state, Power name in
+// Rejected: a role and what it cannot be given with (see checkRole); an
+// empty reference system, faction state, Power name in
 // ControllingPowers or Powers, or name in FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
 // naming more than MaxFactions different factions together, names that
 // differ only in case counting once (ProblemAboveJointMax, for
@@ -366,10 +367,51 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 		return SystemQuery{}, err
 	}
 	n.FactionSpellings = q.FactionSpellings.clone()
+	n.RolePower = strings.TrimSpace(q.RolePower)
+	if err := n.checkRole(); err != nil {
+		return SystemQuery{}, err
+	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {
 		return SystemQuery{}, err
 	}
 	return n, nil
+}
+
+// checkRole returns the first problem of n's role, n being normalised in
+// every other field: a role outside AllPledgeRoles (ProblemNotInSet); a role
+// with no RolePower (ProblemMissing, for RolePower); and, with
+// ProblemNotWithRole and the first such value, ControllingPowers with any
+// role, since the role says who controls the system; PowerStates or Powers
+// with acquisition, which is the unoccupied systems that list the role's
+// Power, and the source has no way to ask for two Powers both; and the
+// unoccupied state with reinforcement or undermining, since a Power controls
+// every such system (see SystemInfo.RoleFor). It returns nil for no role.
+func (n SystemQuery) checkRole() error {
+	if n.PledgeRole == "" {
+		return nil
+	}
+	if !slices.Contains(AllPledgeRoles(), n.PledgeRole) {
+		return invalid("PledgeRole", ProblemNotInSet, string(n.PledgeRole))
+	}
+	if n.RolePower == "" {
+		return invalid("RolePower", ProblemMissing, n.RolePower)
+	}
+	if len(n.ControllingPowers) > 0 {
+		return invalid("ControllingPowers", ProblemNotWithRole, n.ControllingPowers[0])
+	}
+	if n.PledgeRole == RoleAcquisition {
+		if len(n.PowerStates) > 0 {
+			return invalid("PowerStates", ProblemNotWithRole, string(n.PowerStates[0]))
+		}
+		if len(n.Powers) > 0 {
+			return invalid("Powers", ProblemNotWithRole, n.Powers[0])
+		}
+		return nil
+	}
+	if slices.Contains(n.PowerStates, PowerStateUnoccupied) {
+		return invalid("PowerStates", ProblemNotWithRole, string(PowerStateUnoccupied))
+	}
+	return nil
 }
 
 // countFolded returns how many different names lists hold together, names

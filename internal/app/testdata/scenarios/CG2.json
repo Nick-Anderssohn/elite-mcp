@@ -13,6 +13,7 @@
       "count": 8,
       "for_a_mission": false,
       "name": "gold",
+      "powerplay_good": false,
       "stolen_count": 0
     },
     {
@@ -20,12 +21,14 @@
       "count": 2,
       "for_a_mission": false,
       "name": "Painite",
+      "powerplay_good": false,
       "stolen_count": 2
     }
   ],
   "legal_state": "Clean",
   "login_in_progress": false,
   "not_known": [],
+  "powerplay_total": 0,
   "room_t": 54,
   "stolen_total": 2,
   "used_t": 10,

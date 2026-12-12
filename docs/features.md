@@ -87,17 +87,19 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `find_commodity_markets` (built)
 
-**Answers:** "Where can I buy Tritium cheapest within 50 ly, with at least 1,000 in stock?" "Where is the best place to sell Platinum with a large pad and demand for at least 500?"
+**Answers:** "Where can I buy Tritium cheapest within 50 ly, with at least 1,000 in stock?" "Where is the best place to sell Platinum with a large pad and demand for at least 500?" "Which rare goods can I buy within 30 ly of Lave, and at which stations?" "Where can I buy Lavian Brandy, and is that the station it comes from?"
 
 - **Filters:**
-  - One commodity, and whether the player wants to buy it or sell it.
-  - Least stock (when buying) or least demand (when selling).
-  - Greatest age of the market data: 3 days by default, up to 365.
-  - Sort by price or by distance.
+  - One commodity, and whether the player wants to buy it or sell it; or, with `rare_goods` and no commodity, the stations that rare goods come from.
+  - Least stock (when buying) or least demand (when selling). A rare goods search takes neither.
+  - Greatest age of the market data, up to 365 days: by default 3 days for a named commodity and 30 days for a rare goods search, since where a rare good comes from still answers the question when the market is weeks old.
+  - Sort by price or by distance. A rare goods search is nearest first, and a sort by price is refused.
   - Large pad only; in space or on a surface; distance from the arrival star.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
-- **Each result gives:** station, system, distance, distance from the arrival star, price per unit, stock or demand, largest pad, station type and kind, and the market data's age.
-- **Limits:** one commodity per call. There is no price limit as a filter; results are sorted by price instead.
+- **Each result gives:** station, system, distance, distance from the arrival star, price per unit, stock or demand, largest pad, station type and kind, and the market data's age. A row of a named commodity also says when Spansh marks the commodity as a rare good (`rare_good`) and when it marks the station as the one that rare good comes from (`home_station`).
+- **A rare goods search gives,** for each station, the rare goods that come from it (`home_rare_goods`), at most 4, each with the price the player pays and the supply Spansh last had for it, either of which can be 0, and how many more there are. Spansh marks which goods are rare and where each comes from; the server holds no list of rare goods.
+- **Not known:** an allocation limit. Spansh holds none: for a rare good it has the supply, demand and prices it has for any commodity, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. To sell a rare good, it is named with intent `sell`; on 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, which is what Spansh held that day and not a rule of the game.
+- **Limits:** one commodity per call, or the rare goods search. There is no price limit as a filter; results are sorted by price instead.
 
 ### `find_ships_and_modules` (built)
 
@@ -308,22 +310,23 @@ It reads the game's journal files on this PC and changes nothing. It calls no ou
 
 ### `ship_cargo` (built)
 
-**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?"
+**Answers:** "What is in my cargo hold, and how much room is left?" "Is any of my cargo stolen, and am I wanted?" "Am I carrying any Powerplay goods?"
 
 It reads the game's journal files and its `Cargo.json` on this PC, and changes nothing. It calls no outside service.
 
 - **Inputs:** none.
 - **Each answer gives:**
   - When the cargo was written, and whether it is the game's `Cargo.json` or the last journal line that listed the hold.
-  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; and whether it is for a mission. At most 100 kinds; the answer counts the kinds and tons left out.
+  - Each kind of goods, the largest first: its name, as the game wrote it in its own language, or else its code; the game's code; its tons; how many are stolen; whether it is for a mission; and whether it is a Powerplay good, that is, whether its code is on the list of Powerplay goods the server bundles. At most 100 kinds; the answer counts the kinds and tons left out.
   - The tons in the hold, the hold's capacity from the ship's last loadout, with when the game wrote it, and the room left.
+  - The units of Powerplay goods in the hold, of every kind, those left out included.
   - The stolen units in all, and the player's legal state, the game's own word, passed on unchanged, as in `commander_status`.
   - What every state answer carries.
 - **Limits:**
   - It is the ship's hold, never the SRV's. When the game's file lists the SRV's hold, the ship's cargo is the last journal line that listed it, with a warning.
   - The capacity is as old as the ship's last loadout.
   - The legal state is known only while the game runs. The server explains none of its words, and says only what has been seen of `Allied` and `Hostile`, as `commander_status` does.
-  - No table of commodities is bundled: goods the game writes no display name for are shown by their code.
+  - The one table of commodities bundled is the list of Powerplay goods: the codes of the commodities of the game's Powerplay category in EDDI, a community tool. It names no English name, so goods the game writes no display name for are shown by their code. The list says neither which Power a good belongs to nor what it is for, and may hold goods the game no longer hands out; the tool says so, and does not judge whether carrying such goods is a risk where the player is. A row is marked by its code alone, and the code the game writes in the hold for a Powerplay good has not yet been seen in a journal: if a Powerplay good's row is not marked, its code is the row to add to the table.
 
 ### `engineers` (built)
 

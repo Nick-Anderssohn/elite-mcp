@@ -1,0 +1,427 @@
+{
+  "count": 4,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3228728832,
+      "id": "3228728832",
+      "name": "Hutton Orbital",
+      "type": "Outpost",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 6395202.977053,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "updated_at": "2026-12-11T18:47:45Z",
+      "market_updated_at": "2026-12-11T18:04:30Z",
+      "outfitting_updated_at": "2026-12-10T20:01:12Z",
+      "market": [
+        {
+          "buy_price": 1849,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1848,
+          "supply": 0
+        },
+        {
+          "buy_price": 2588,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2587,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Legal Drugs",
+          "commodity": "Centauri Mega Gin",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 1931,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Consumer Items",
+          "commodity": "The Hutton Mug",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 704,
+          "supply": 0
+        }
+      ]
+    },
+    {
+      "market_id": 128118520,
+      "id": "128118520",
+      "name": "Mansfield Orbiter",
+      "type": "Orbis Starport",
+      "system_name": "Epsilon Indi",
+      "system_id64": 908486251218,
+      "distance": 11.8024097115801,
+      "distance_to_arrival": 143.33843,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Agriculture",
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "updated_at": "2026-12-12T10:49:46Z",
+      "market_updated_at": "2026-12-12T10:49:46Z",
+      "shipyard_updated_at": "2026-12-07T17:14:39Z",
+      "outfitting_updated_at": "2026-12-09T22:15:29Z",
+      "market": [
+        {
+          "buy_price": 1626,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1609,
+          "supply": 0
+        },
+        {
+          "buy_price": 248,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 245,
+          "supply": 0
+        },
+        {
+          "buy_price": 166,
+          "category": "Legal Drugs",
+          "commodity": "Indi Bourbon",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 166,
+          "supply": 6
+        }
+      ]
+    },
+    {
+      "market_id": 3228939264,
+      "id": "3228939264",
+      "name": "Katzenstein Dock",
+      "type": "Coriolis Starport",
+      "system_name": "36 Ophiuchi",
+      "system_id64": 1865903245675,
+      "distance": 19.3374131381372,
+      "distance_to_arrival": 4216508.749015,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 7,
+      "medium_pads": 16,
+      "small_pads": 11,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Refinery",
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "updated_at": "2026-12-11T01:18:31Z",
+      "market_updated_at": "2026-12-10T22:29:49Z",
+      "shipyard_updated_at": "2026-11-30T23:05:33Z",
+      "outfitting_updated_at": "2026-12-11T01:18:31Z",
+      "market": [
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 121984,
+          "sell_price": 3644,
+          "supply": 0
+        },
+        {
+          "buy_price": 2588,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2587,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Consumer Items",
+          "commodity": "Ophiuch Exino Artefacts",
+          "demand": 1,
+          "is_home_station": true,
+          "is_rare": true,
+          "sell_price": 2458,
+          "supply": 0
+        }
+      ]
+    }
+  ]
+}

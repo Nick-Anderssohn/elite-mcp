@@ -267,6 +267,67 @@ func TestCargo(t *testing.T) {
 			t.Errorf("codes %v, want gold", codes(v.Cargo))
 		}
 	})
+	t.Run("powerplay_goods", func(t *testing.T) {
+		// A code of the Powerplay goods table, written in the forms the
+		// journal writes a symbol in, a stolen unit and a mission's among
+		// them, and goods that are not on it.
+		plain := CargoItem{Name: "restrictedpackage", Count: 3}
+		symbol := CargoItem{Name: "$RestrictedPackage_Name;", DisplayName: Some("Made-up name"), Count: 2, Stolen: 1, MissionID: Some(MissionID(7))}
+		negative := CargoItem{Name: "torvaldeeds", Count: -4}
+		v := cargoWith(t, cargoFile(5, CargoVesselShip, gold, plain, symbol, painite, negative), aboard()...)
+		c := v.Cargo
+		marked := map[string]bool{}
+		for _, r := range c.Items {
+			if r.PowerplayGood {
+				marked[r.Code] = true
+			}
+		}
+		if !marked["restrictedpackage"] || !marked["torvaldeeds"] || marked["gold"] || marked["painite"] {
+			t.Errorf("marked %v, want restrictedpackage and torvaldeeds alone", marked)
+		}
+		for _, r := range c.Items {
+			if r.Code == "restrictedpackage" && r.ForAMission() && (r.Stolen != 1 || r.DisplayName != Some("Made-up name")) {
+				t.Errorf("the mission's row %+v kept nothing else", r)
+			}
+		}
+		// The count below zero adds nothing, as it adds nothing to UsedT.
+		if c.PowerplayTotal != 5 || c.UsedT != 8 || c.StolenTotal != 2 {
+			t.Errorf("powerplay %d, used %d, stolen %d; want 5, 8 and 2", c.PowerplayTotal, c.UsedT, c.StolenTotal)
+		}
+		// A hold with no such goods has a total of 0, and so does an empty
+		// one; the cargo lines are marked as the file is.
+		if v := cargoWith(t, cargoFile(5, CargoVesselShip, gold), aboard()...); v.Cargo.PowerplayTotal != 0 || v.Cargo.Items[0].PowerplayGood {
+			t.Errorf("only gold: %+v", v.Cargo)
+		}
+		if v := cargoWith(t, cargoFile(5, CargoVesselShip), aboard()...); v.Cargo.PowerplayTotal != 0 || len(v.Cargo.Items) != 0 {
+			t.Errorf("an empty hold: %+v", v.Cargo)
+		}
+		v = cargoWith(t, SideFile[CargoFile]{}, aboard(cargoLine(1, CargoVesselShip, plain))...)
+		if c := v.Cargo; c.Source != CargoFromJournal || !c.Items[0].PowerplayGood || c.PowerplayTotal != 3 {
+			t.Errorf("from a line: %+v, want the row marked and 3 units", c)
+		}
+	})
+	t.Run("powerplay_goods_past_the_row_limit", func(t *testing.T) {
+		// More kinds than the row limit, the smallest of them Powerplay goods:
+		// they are left out of the rows and still counted.
+		items := []CargoItem{{Name: "restrictedpackage", Count: 1}, {Name: "$TorvalDeeds_Name;", Count: 1}}
+		for i := range MaxCargoRows {
+			items = append(items, CargoItem{Name: fmt.Sprintf("goods%03d", i), Count: 2})
+		}
+		v := cargoWith(t, cargoFile(5, CargoVesselShip, items...), aboard()...)
+		c := v.Cargo
+		if len(c.Items) != MaxCargoRows || c.KindsLeftOut != 2 || c.TonsLeftOut != 2 {
+			t.Fatalf("%d rows, %d kinds and %d tons left out; want %d, 2 and 2", len(c.Items), c.KindsLeftOut, c.TonsLeftOut, MaxCargoRows)
+		}
+		for _, r := range c.Items {
+			if r.PowerplayGood {
+				t.Errorf("row %+v marked, want no row of the rows listed marked", r)
+			}
+		}
+		if c.PowerplayTotal != 2 {
+			t.Errorf("powerplay total %d, want the 2 units left out", c.PowerplayTotal)
+		}
+	})
 	t.Run("legal_state", func(t *testing.T) {
 		src := source(file(0, aboard()...))
 		src.cargo = cargoFile(5, CargoVesselShip, painite)

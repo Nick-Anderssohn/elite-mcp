@@ -121,10 +121,10 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // spelling, then the station name to every spelling of it (see
 // resolveStationName), then the controlling faction to every spelling of it
 // (see resolveFactionName), sets the freshness window from the clock when q
-// has a market part, ships or modules, runs the search through the source,
-// verifies the result, and trims each row's ship and module offers (see
-// trimOffers). Rows reach the caller only when they pass verification; on any
-// error the page is empty.
+// has a market part, HomeRareGoods, ships or modules, runs the search through
+// the source, verifies the result, and trims each row's ship, module and rare
+// goods offers (see trimOffers). Rows reach the caller only when they pass
+// verification; on any error the page is empty.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -797,23 +797,37 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 }
 
 // trimOffers returns rows with each row's offers cut to what the query asked
-// for: one offer for each ship, in the query's order, and at most
-// MaxModuleOffers module offers. The module offers kept are, first, the best
-// offer for each filter in the query's order, then the best of the rest;
-// ModulesOmitted counts the ones left out. Best is the highest class, then
-// the best rating, then the lowest known price. rows have passed
-// verification, so every ship has an offer and every offer answers a
-// filter. The rows are copied; the source's are not changed.
+// for: one offer for each ship, in the query's order, at most
+// MaxModuleOffers module offers, and at most MaxRareGoods rare goods. The
+// module offers kept are, first, the best offer for each filter in the
+// query's order, then the best of the rest; ModulesOmitted counts the ones
+// left out. Best is the highest class, then the best rating, then the lowest
+// known price. The rare goods kept are the first in the source's order;
+// RareGoodsOmitted counts the ones left out. rows have passed verification,
+// so every ship has an offer and every offer answers a filter. The rows are
+// copied; the source's are not changed.
 func (q StationQuery) trimOffers(rows []Station) []Station {
-	if len(q.Ships) == 0 && len(q.Modules) == 0 {
+	if len(q.Ships) == 0 && len(q.Modules) == 0 && !q.HomeRareGoods {
 		return rows
 	}
 	out := slices.Clone(rows)
 	for i := range out {
 		out[i].Ships = q.keptShips(out[i].Ships)
 		out[i].Modules, out[i].ModulesOmitted = q.keptModules(out[i].Modules)
+		out[i].RareGoods, out[i].RareGoodsOmitted = q.keptRareGoods(out[i].RareGoods)
 	}
 	return out
+}
+
+// keptRareGoods returns at most MaxRareGoods of offers, the first, in a new
+// slice, and how many it left out; nil and 0 for a query without
+// HomeRareGoods.
+func (q StationQuery) keptRareGoods(offers []MarketOffer) ([]MarketOffer, int) {
+	if !q.HomeRareGoods {
+		return nil, 0
+	}
+	kept := slices.Clone(offers[:min(len(offers), MaxRareGoods)])
+	return kept, len(offers) - len(kept)
 }
 
 // keptShips returns the first offer for each of q's ships, in q's order.

@@ -1,0 +1,149 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "buy",
+  "page": 0,
+  "rare_goods": true,
+  "reference_system": "Lave",
+  "stations": [
+    {
+      "arrival_ls": 298,
+      "distance_ly": 0,
+      "home_rare_goods": [
+        {
+          "commodity": "Lavian Brandy",
+          "price_cr": 3500,
+          "supply": 0
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 1,
+      "market_updated_at": "2026-12-12T11:27:56Z",
+      "name": "Lave Station",
+      "planetary": false,
+      "system": "Lave",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 284,
+      "distance_ly": 3.59,
+      "home_rare_goods": [
+        {
+          "commodity": "Diso Ma Corn",
+          "price_cr": 638,
+          "supply": 45
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 7,
+      "market_updated_at": "2026-12-12T05:31:23Z",
+      "name": "Shifnalport",
+      "planetary": false,
+      "system": "Diso",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 256,
+      "distance_ly": 3.91,
+      "home_rare_goods": [
+        {
+          "commodity": "Azure Milk",
+          "price_cr": 4536,
+          "supply": 21
+        },
+        {
+          "commodity": "Leestian Evil Juice",
+          "price_cr": 800,
+          "supply": 42
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 9,
+      "market_updated_at": "2026-12-12T04:04:17Z",
+      "name": "George Lucas",
+      "planetary": false,
+      "system": "Leesti",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 388,
+      "distance_ly": 5.22,
+      "home_rare_goods": [
+        {
+          "commodity": "Leathery Eggs",
+          "price_cr": 24107,
+          "supply": 5
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 8,
+      "market_updated_at": "2026-12-12T04:19:15Z",
+      "name": "Ridley Scott",
+      "planetary": false,
+      "system": "Zaonce",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 4350,
+      "distance_ly": 7.98,
+      "home_rare_goods": [
+        {
+          "commodity": "Uszaian Tree Grub",
+          "price_cr": 1248,
+          "supply": 21
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 8,
+      "market_updated_at": "2026-12-12T04:35:54Z",
+      "name": "Guest Installation",
+      "planetary": false,
+      "system": "Uszaa",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 962,
+      "distance_ly": 9.15,
+      "home_rare_goods": [
+        {
+          "commodity": "Orrerian Vicious Brew",
+          "price_cr": 630,
+          "supply": 32
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 0,
+      "market_updated_at": "2026-12-12T12:29:35Z",
+      "name": "Sharon Lee Free Market",
+      "planetary": false,
+      "system": "Orrere",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 589,
+      "distance_ly": 17.1,
+      "home_rare_goods": [
+        {
+          "commodity": "Shan's Charis Orchid",
+          "price_cr": 2390,
+          "supply": 48
+        }
+      ],
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 14,
+      "market_updated_at": "2026-12-11T22:29:33Z",
+      "name": "Baird Gateway",
+      "planetary": false,
+      "system": "Arque",
+      "type": "Coriolis Starport"
+    }
+  ],
+  "total": 7,
+  "total_is_capped": false
+}

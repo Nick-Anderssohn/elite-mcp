@@ -115,7 +115,8 @@ func TestProcess(t *testing.T) {
 		// they share moved in time, of one child process: SL1 to SL6 each
 		// make their own call, as do MA1 to MA3, CG1 and CG2, EN1 to EN3, EP1
 		// and EP2, TR1, MI1, UV1, SS1 and SM1. EP3 is asked against the
-		// folder of EN1 to EN3, so it is asked of a child of its own; SL7,
+		// folder of EN1 to EN3, and CG3 against its own folder,
+		// powerplay_cargo, so each is asked of a child of its own; SL7,
 		// EP4 and SS2 are asked against the folder hangar, in
 		// another_ship_answers.
 		t.Run("ship_loadout_answers", func(t *testing.T) {
@@ -129,6 +130,9 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("ship_cargo_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "ship_cargo", "CG1")
+			t.Run("CG3", func(t *testing.T) {
+				askEveryScenarioOf(t, p, "ship_cargo", "CG3")
+			})
 		})
 		t.Run("engineers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "engineers", "EN1")
@@ -322,6 +326,24 @@ func TestProcess(t *testing.T) {
 		// answer passes verification only because the set is re-based.
 		t.Run("find_commodity_markets_answers", func(t *testing.T) {
 			sc := scenarioByID(t, "M1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// A rare goods search has a market window too, of its own default
+		// age, cut from the child's real clock: as for M1, the answer
+		// passes verification only because the set is re-based.
+		t.Run("find_commodity_markets_rare_goods_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "M4")
 			srv := replayScenario(t, sc, asIfRecordedEarlier)
 			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
 			cs := proc.Connect(p)

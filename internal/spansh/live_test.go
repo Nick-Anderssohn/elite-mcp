@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -24,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 131 calls.
+// and lookups it caches are fetched once. The suite makes about 134 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -919,5 +920,72 @@ func TestLiveFactions(t *testing.T) {
 		}
 		t.Logf("%d factions; controlled by %q; record of %s", len(got.Factions), got.ControllingFaction,
 			got.UpdatedAt.Format(time.RFC3339))
+	})
+}
+
+// TestLiveRareGoods runs the recorded rare goods search, and a search for
+// one rare good by name, against the real Spansh through search.Service,
+// each with a page of 3. The rare goods search must pass verification and
+// return rows, each with the rare goods that come from it. The search for
+// Lavian Brandy, to buy from Sol nearest first, must pass verification, and
+// each row's offer must be marked rare; a day on which no station lists a
+// supply within the age limit is a correct empty answer, and is logged. It
+// also logs, without asserting, how many stations a search to sell Lavian
+// Brandy finds with the default types, which the tool's description speaks
+// of.
+func TestLiveRareGoods(t *testing.T) {
+	skipUnlessLive(t)
+	t.Run("RareGoodsNearSol", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, rareGoodsNearSol())
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Fatal("no rows")
+		}
+		for i, s := range page.Stations {
+			if len(s.RareGoods) == 0 {
+				t.Errorf("row %d (%s) lists no rare good", i, s.Name)
+			}
+			var goods []string
+			for _, o := range s.RareGoods {
+				goods = append(goods, fmt.Sprintf("%s (supply %d, %d cr)", o.Commodity, o.Supply, o.BuyPrice))
+			}
+			t.Logf("row %d: %s in %s at %g ly, market data from %s: %s, %d left out", i, s.Name, s.SystemName,
+				s.DistanceLY, s.MarketUpdatedAt.Format(time.RFC3339), strings.Join(goods, ", "), s.RareGoodsOmitted)
+		}
+		t.Logf("%d of %d (capped %t)", len(page.Stations), page.Total, page.TotalIsCapped)
+	})
+	t.Run("BuyLavianBrandy", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, search.StationQuery{
+			ReferenceSystem: "Sol", Sort: search.SortDistance, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideBuy},
+		})
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Logf("no rows: no station lists a supply of Lavian Brandy within %d days", search.DefaultMarketMaxAgeDays)
+		}
+		for i, s := range page.Stations {
+			if !s.Market.Rare {
+				t.Errorf("row %d (%s): offer %+v is not marked rare", i, s.Name, *s.Market)
+			}
+			t.Logf("row %d: %s in %s at %g ly, home station %t, supply %d at %d cr, market data from %s", i, s.Name,
+				s.SystemName, s.DistanceLY, s.Market.HomeStation, s.Market.Supply, s.Market.BuyPrice,
+				s.MarketUpdatedAt.Format(time.RFC3339))
+		}
+
+		page, err = svc.Stations(ctx, search.StationQuery{
+			ReferenceSystem: "Sol", MaxAgeDays: search.MaxAgeDaysLimit, Limit: 3,
+			Market: &search.MarketFilter{Commodity: "Lavian Brandy", Side: search.SideSell},
+		})
+		if err != nil {
+			t.Fatalf("Stations, to sell: %v", err)
+		}
+		t.Logf("to sell, with the default types and a demand of at least %d: %d stations (capped %t)",
+			search.DefaultMinDemand, page.Total, page.TotalIsCapped)
 	})
 }

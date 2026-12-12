@@ -14,8 +14,9 @@
 // Its tables: module names with their groups, stock power plant capacities,
 // star classes, materials with their category, grade and trader group, the
 // engineers and who works on what, the engineering blueprints with their
-// recipes by grade, the experimental effects with theirs, and the names of the
-// pilot ranks. Each table is a
+// recipes by grade, the experimental effects with theirs, the names of the
+// pilot ranks, and the codes of the commodities of the Powerplay category.
+// Each table is a
 // file under data/, embedded in the binary
 // and read once at its first use, with an entry in data/manifest.json that
 // says where its values came from. table.go describes the pattern; a new

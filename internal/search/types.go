@@ -641,22 +641,28 @@ func (s FactionSpellings) clone() FactionSpellings {
 
 // SystemInfo is one row of a system search.
 type SystemInfo struct {
-	ID                 uint64
-	Name               string
-	DistanceLY         float64
-	Allegiance         Allegiance // empty when the source gives none, or one the domain does not know
-	Government         string     // the source's own name, for display
-	Security           Security   // empty when the source gives none, or one the domain does not know
-	PrimaryEconomy     string     // the source's own name, for display
-	Population         int64
+	ID             uint64
+	Name           string
+	DistanceLY     float64
+	Allegiance     Allegiance // empty when the source gives none, or one the domain does not know
+	Government     string     // the source's own name, for display
+	Security       Security   // empty when the source gives none, or one the domain does not know
+	PrimaryEconomy string     // the source's own name, for display
+	Population     int64
+	// ControllingFaction is the source's own name for the minor faction that
+	// controls the system; empty when it gives none. ControlledBy is the one
+	// rule that reads a faction of the row against it.
 	ControllingFaction string
-	// Factions are the system's factions in a state the query asked for;
-	// nil when the query asked for none. A source returns every faction it
-	// lists for the system; Service cuts the list after verification and
-	// keeps at most MaxFactions.
+	// Factions are the system's factions the query asked about: each faction
+	// it names present, the row's controlling faction when it names one in
+	// control, then factions in a state it asked for; nil when it asked about
+	// no faction. A source returns every faction it lists for the system;
+	// Service cuts the list after verification and keeps at most MaxFactions,
+	// the named ones first (see SystemQuery.keptFactions).
 	Factions []FactionPresence
 	// FactionsOmitted is how many factions in an asked state Service left out
-	// of Factions to keep within MaxFactions.
+	// of Factions to keep within MaxFactions. A named faction is never left
+	// out, and is not counted.
 	FactionsOmitted int
 	// ControllingPower is the source's own name; empty without Powerplay.
 	ControllingPower string
@@ -673,15 +679,30 @@ type SystemInfo struct {
 	UpdatedAt            time.Time
 }
 
+// ControlledBy reports whether f is the minor faction that controls s: f has
+// a name, and it is s's ControllingFaction, as the source writes both. It is
+// the one place the rule is written: Service keeps a row's controlling
+// faction by it, and a tool marks the faction that controls a system by it.
+func (s SystemInfo) ControlledBy(f FactionPresence) bool {
+	return f.Name != "" && f.Name == s.ControllingFaction
+}
+
 // FactionPresence is a minor faction's presence in a system.
 type FactionPresence struct {
 	Name  string
 	State string // the faction's main state, in the source's own spelling
 	// ActiveStates are the faction's active states, in the source's own
 	// spelling; empty when the source gives none. Service keeps at most
-	// MaxActiveStates of them.
+	// MaxActiveStates of them in a row of a system search.
 	ActiveStates []string
-	Influence    float64 // a fraction of 1
+	// PendingStates and RecoveringStates are the faction's pending and
+	// recovering states, in the source's own spelling; empty when the source
+	// gives none. Service cuts neither.
+	PendingStates    []string
+	RecoveringStates []string
+	Influence        float64    // a fraction of 1
+	Government       string     // the source's own name, for display; empty when it gives none
+	Allegiance       Allegiance // empty when the source gives none, or one the domain does not know
 }
 
 // InAnyState reports whether f is in any of states: its main state is one

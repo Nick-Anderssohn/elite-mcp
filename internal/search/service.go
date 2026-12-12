@@ -54,8 +54,10 @@ type Source interface {
 	// through SearchedFactionNames: a faction of the row named any of its
 	// spellings answers. It returns the rows, nearest first, with Total and
 	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
-	// every faction and every Power the source lists for the system, with
-	// allegiance, security and Power state as the domain's values.
+	// every faction and every Power the source lists for the system, each
+	// faction with every state of its three lists, its government and its
+	// allegiance, with allegiances, security and Power state as the domain's
+	// values.
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -321,34 +323,62 @@ func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error 
 func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 	out := slices.Clone(rows)
 	for i := range out {
-		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i].Factions)
+		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i])
 		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower)
 	}
 	return out
 }
 
-// keptFactions returns at most MaxFactions of the factions in a state q asked
-// for, and how many such factions it left out. Kept first are the factions
-// whose main state q asked for, then those matched only through an active
-// state, each by influence, largest first; the kept factions stay in the
-// source's order. Each kept faction keeps at most MaxActiveStates active
-// states (see keptActiveStates). It returns nil when q asked for no faction
-// state.
-func (q SystemQuery) keptFactions(factions []FactionPresence) ([]FactionPresence, int) {
-	if len(q.FactionStates) == 0 {
+// keptFactions returns at most MaxFactions of row's factions that q asks
+// about, and how many factions in an asked state it left out. Kept first are
+// the factions q names (see namesFaction), then those whose main state q
+// asked for, then those matched only through an active state, each by
+// influence, largest first; the kept factions stay in the source's order.
+// The limit on the factions a query names is MaxFactions too, so a named
+// faction is never left out. Each kept faction keeps at most MaxActiveStates
+// active states (see keptActiveStates). It returns nil when q asks about no
+// faction.
+func (q SystemQuery) keptFactions(row SystemInfo) ([]FactionPresence, int) {
+	if len(q.FactionStates) == 0 && len(q.FactionsPresent) == 0 && q.ControllingFaction == "" {
 		return nil, 0
 	}
-	answering := slices.DeleteFunc(slices.Clone(factions), func(f FactionPresence) bool {
-		return !f.InAnyState(q.FactionStates)
+	named := func(f FactionPresence) bool { return q.namesFaction(row, f) }
+	inState := func(f FactionPresence) bool { return f.InAnyState(q.FactionStates) }
+	asked := slices.DeleteFunc(slices.Clone(row.Factions), func(f FactionPresence) bool {
+		return !named(f) && !inState(f)
 	})
 	mainAsked := func(f FactionPresence) bool { return slices.Contains(q.FactionStates, f.State) }
-	kept, omitted := keepBest(answering, MaxFactions, func(a, b FactionPresence) int {
-		return cmp.Or(preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
+	kept, _ := keepBest(asked, MaxFactions, func(a, b FactionPresence) int {
+		return cmp.Or(preferring(named)(a, b), preferring(mainAsked)(a, b), cmp.Compare(b.Influence, a.Influence))
 	})
+	omitted := countFunc(asked, inState) - countFunc(kept, inState)
 	for i := range kept {
 		kept[i].ActiveStates = q.keptActiveStates(kept[i].ActiveStates)
 	}
 	return kept, omitted
+}
+
+// namesFaction reports whether q names f, a faction of row: f's name is a
+// spelling of a faction q asks to be present (see SearchedFactionNames), or q
+// asks for a controlling faction and f is row's (see SystemInfo.ControlledBy).
+func (q SystemQuery) namesFaction(row SystemInfo, f FactionPresence) bool {
+	if q.ControllingFaction != "" && row.ControlledBy(f) {
+		return true
+	}
+	return slices.ContainsFunc(q.FactionsPresent, func(name string) bool {
+		return slices.Contains(q.SearchedFactionNames(name), f.Name)
+	})
+}
+
+// countFunc returns how many of items keep holds for.
+func countFunc[T any](items []T, keep func(T) bool) int {
+	n := 0
+	for _, item := range items {
+		if keep(item) {
+			n++
+		}
+	}
+	return n
 }
 
 // keptActiveStates returns at most MaxActiveStates of states, in their

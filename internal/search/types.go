@@ -619,6 +619,11 @@ type SystemQuery struct {
 	// the call's other names, before searching. Given without PledgeRole it
 	// leaves no row out: Service marks every row with its role for it.
 	RolePower string
+	// StationService asks for a system with a station that offers this
+	// service and is of a class a station search includes by default, by the
+	// rule MatchesStation holds; empty means any. One service, because what
+	// several mean in one entry of the source's filter is not settled.
+	StationService StationService
 	// FactionsPresent asks for a system where every one of these minor
 	// factions is present, unlike the other lists. ControllingFaction asks
 	// for a system this minor faction controls; empty means any. Together
@@ -651,6 +656,20 @@ type SystemQuery struct {
 // change the slice.
 func (q SystemQuery) SearchedFactionNames(name string) []string {
 	return q.FactionSpellings.Of(name)
+}
+
+// MatchesStation reports whether st, a station a system row embeds, answers
+// q's StationService: q asks for a service, st has a type, is of a class a
+// station search includes by default (StationQuery.IncludesClass of a query
+// that includes neither fleet carriers nor settlements), and offers the
+// service. A station with no type never answers: the source's filter on a
+// station's type cannot match it. This is the one place the rule is written:
+// VerifySystems checks rows with it, Service keeps a row's matching station
+// by it, and a source builds its request from the same class rule.
+func (q SystemQuery) MatchesStation(st SystemStation) bool {
+	return q.StationService != "" && st.Type != "" &&
+		StationQuery{}.IncludesClass(st.Class) &&
+		slices.Contains(st.Services, q.StationService)
 }
 
 // FactionSpellings holds, for each minor faction a query names, every
@@ -744,7 +763,33 @@ type SystemInfo struct {
 	// the row as the source returned it; empty when the row has none, or
 	// when the query has no RolePower. A source leaves it empty.
 	PledgeRole PledgeRole
-	UpdatedAt  time.Time
+	// Stations are the stations the source embeds in the system's record,
+	// returned only for a query with a StationService and nil otherwise, so
+	// that no other search reads them. Service drops them once the row is
+	// verified, keeping MatchingStation and MatchingStations.
+	Stations []SystemStation
+	// MatchingStation is the station nearest the arrival star of those that
+	// answer the query's StationService (see SystemQuery.MatchesStation), and
+	// MatchingStations how many answer it. Service sets both after
+	// verification; both are nil and 0 for a query with no StationService. A
+	// source leaves them empty.
+	MatchingStation  *SystemStation
+	MatchingStations int
+	UpdatedAt        time.Time
+}
+
+// SystemStation is a station a system row embeds: fewer facts than a row of a
+// station search holds.
+type SystemStation struct {
+	MarketID uint64
+	Name     string
+	// Type is the source's own type name; empty when it gives none, and such
+	// a station never answers a StationService.
+	Type       string
+	Class      StationClass
+	ArrivalLS  float64
+	LargestPad PadSize
+	Services   []StationService // the ones the domain knows; others are dropped
 }
 
 // PowerProgress is one Power's conflict progress in a system: the Power in

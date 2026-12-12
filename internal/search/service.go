@@ -63,7 +63,10 @@ type Source interface {
 	// every faction, every Power and every entry of conflict progress the
 	// source lists for the system, each faction with every state of its three
 	// lists, its government and its allegiance, with allegiances, security
-	// and Power state as the domain's values.
+	// and Power state as the domain's values. For a query with a
+	// StationService, and only then, a row also holds every station the
+	// source embeds in the system's record, each with the services the domain
+	// knows; SystemQuery.MatchesStation is the rule a station answers by.
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -220,8 +223,9 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // resolveFactionName), runs the search through the source, verifies the
 // result, a row of a role search against its role among the rest, marks
 // each row with its role for the query's RolePower and gives the page that
-// Power, and trims each row's factions, Powers and conflict progress (see
-// trimSystems). Rows reach the caller only when they pass verification; on
+// Power, and trims each row's factions, Powers and conflict progress, and its
+// stations to the one nearest the arrival star that answers the query's
+// StationService (see trimSystems). Rows reach the caller only when they pass verification; on
 // any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
@@ -407,10 +411,11 @@ func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error 
 }
 
 // trimSystems returns rows with each row cut to stay small: the factions
-// keptFactions chooses, the Powers keptPowers chooses and the entries of
-// conflict progress keptConflictProgress chooses. Before any is cut, each
-// row is marked with its role for q's RolePower, worked out by
-// SystemInfo.RoleFor from the row as the source returned it, and with none
+// keptFactions chooses, the Powers keptPowers chooses, the entries of
+// conflict progress keptConflictProgress chooses, and, in place of its
+// stations, the matching station and the count matchingStation gives. Before
+// any is cut, each row is marked with its role for q's RolePower, worked out
+// by SystemInfo.RoleFor from the row as the source returned it, and with none
 // when q has no RolePower. rows have passed verification. The rows are
 // copied; the source's are not changed.
 func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
@@ -421,8 +426,31 @@ func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i])
 		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower, asked)
 		out[i].ConflictProgress, out[i].ConflictProgressOmitted = keptConflictProgress(out[i].ConflictProgress, asked)
+		out[i].MatchingStation, out[i].MatchingStations = q.matchingStation(out[i].Stations)
+		out[i].Stations = nil
 	}
 	return out
+}
+
+// matchingStation returns, of stations, the one nearest the arrival star of
+// those that answer q's StationService (see MatchesStation), the first in
+// stations' order among equals, as a copy, and how many answer it. It returns
+// nil and 0 when q asks for no service.
+func (q SystemQuery) matchingStation(stations []SystemStation) (*SystemStation, int) {
+	var nearest *SystemStation
+	count := 0
+	for _, st := range stations {
+		if !q.MatchesStation(st) {
+			continue
+		}
+		count++
+		if nearest == nil || st.ArrivalLS < nearest.ArrivalLS {
+			kept := st
+			kept.Services = slices.Clone(st.Services)
+			nearest = &kept
+		}
+	}
+	return nearest, count
 }
 
 // askedPowers returns the Powers q asks about by name, in the source's

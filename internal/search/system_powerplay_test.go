@@ -146,6 +146,30 @@ func TestNormalizeSystemPowerplay(t *testing.T) {
 			t.Errorf("a blank Power: %q, %v; want none and no error", n.RolePower, err)
 		}
 	})
+	t.Run("station_service_outside_the_set", func(t *testing.T) {
+		refused(t, search.SystemQuery{StationService: "interstellar_factors"}, "StationService", search.ProblemNotInSet, "interstellar_factors")
+		// Every service of the closed set is kept, with any role; none is
+		// none.
+		for _, svc := range search.AllStationServices() {
+			n, err := search.SystemQuery{ReferenceSystem: "Sol", StationService: svc,
+				PledgeRole: search.RoleAcquisition, RolePower: "Jerome Archer"}.Normalize()
+			if err != nil || n.StationService != svc {
+				t.Errorf("%s: %q, %v; want it kept", svc, n.StationService, err)
+			}
+		}
+		if n, err := (search.SystemQuery{ReferenceSystem: "Sol"}).Normalize(); err != nil || n.StationService != "" {
+			t.Errorf("no service: %q, %v; want none", n.StationService, err)
+		}
+	})
+}
+
+// marketStation is a station a system row embeds, of a type that makes an
+// ordinary station, offering a market and repair.
+func marketStation(name string, arrivalLS float64) search.SystemStation {
+	return search.SystemStation{
+		MarketID: 1, Name: name, Type: "Coriolis Starport", Class: search.ClassStation, ArrivalLS: arrivalLS,
+		LargestPad: search.PadLarge, Services: []search.StationService{search.ServiceMarket, search.ServiceRepair},
+	}
 }
 
 // TestResolveSystemPowerplayNames checks that every Power a system query
@@ -314,6 +338,64 @@ func TestVerifySystemsPowerplay(t *testing.T) {
 				}
 			}
 		}
+	})
+	market := systemServiced(t, search.SystemQuery{ReferenceSystem: "Sol", StationService: search.ServiceMarket})
+	// rejected checks that a row whose stations are stations fails a search
+	// for a market, naming the service.
+	rejected := func(t *testing.T, stations ...search.SystemStation) {
+		t.Helper()
+		row := strictSystem(1, 1)
+		row.Stations = stations
+		err := search.VerifySystems(market, search.SystemPage{Systems: []search.SystemInfo{row}})
+		var ce *search.SourceContractError
+		if !errors.As(err, &ce) {
+			t.Fatalf("error = %v, want a contract error", err)
+		}
+		if want := "offers the service market"; !strings.Contains(ce.Detail, want) {
+			t.Errorf("detail = %q, want it to hold %q", ce.Detail, want)
+		}
+	}
+	t.Run("station_service_accepts", func(t *testing.T) {
+		// One station of the row answers: an ordinary station, a planetary
+		// port and an outpost alike, among stations that do not.
+		var rows []search.SystemInfo
+		for i, typ := range []string{"Coriolis Starport", "Planetary Port", "Outpost"} {
+			row := strictSystem(uint64(i+1), float64(i+1))
+			st := marketStation("Example Station", 100)
+			st.Type = typ
+			row.Stations = []search.SystemStation{{Name: "Example Carrier", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
+				Services: []search.StationService{search.ServiceMarket}}, st}
+			rows = append(rows, row)
+		}
+		if err := search.VerifySystems(market, search.SystemPage{Systems: rows}); err != nil {
+			t.Fatal(err)
+		}
+		// A query with no service reads no station: a row with none passes.
+		q := systemServiced(t, search.SystemQuery{ReferenceSystem: "Sol"})
+		if err := search.VerifySystems(q, search.SystemPage{Systems: []search.SystemInfo{strictSystem(1, 1)}}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("station_service_rejects_carriers_and_settlements", func(t *testing.T) {
+		carrier := marketStation("Example Carrier", 10)
+		carrier.Type, carrier.Class = "Drake-Class Carrier", search.ClassFleetCarrier
+		settlement := marketStation("Example Settlement", 20)
+		settlement.Type, settlement.Class = "Settlement", search.ClassSettlement
+		rejected(t, carrier)
+		rejected(t, settlement)
+		rejected(t, carrier, settlement)
+	})
+	t.Run("station_service_rejects_a_station_without_it", func(t *testing.T) {
+		repairOnly := marketStation("Example Station", 10)
+		repairOnly.Services = []search.StationService{search.ServiceRepair}
+		rejected(t, repairOnly)
+		// A station with no type never answers: Spansh's filter on a type
+		// cannot match it.
+		untyped := marketStation("Example Station", 10)
+		untyped.Type = ""
+		rejected(t, untyped)
+		// No station at all.
+		rejected(t)
 	})
 	t.Run("role_power_alone_rejects_nothing", func(t *testing.T) {
 		// A Power with no role filters nothing: every row passes.
@@ -573,6 +655,40 @@ func TestServiceTrimsSystemPowerplay(t *testing.T) {
 		got := trimmed(t, search.SystemQuery{}, strictSystem(1, 4.5))
 		if got.ConflictProgress != nil || got.ConflictProgressOmitted != 0 {
 			t.Errorf("ConflictProgress, omitted = %+v, %d, want nil, 0", got.ConflictProgress, got.ConflictProgressOmitted)
+		}
+	})
+	t.Run("matching_station", func(t *testing.T) {
+		// Of five stations, three answer: the nearest of them to the arrival
+		// star is kept, the first of two at the same distance, and all three
+		// are counted. A fleet carrier and a station without the service are
+		// nearer, and neither kept nor counted.
+		carrier := marketStation("Example Carrier", 1)
+		carrier.Type, carrier.Class = "Drake-Class Carrier", search.ClassFleetCarrier
+		repairOnly := marketStation("Example Repair", 2)
+		repairOnly.Services = []search.StationService{search.ServiceRepair}
+		s := strictSystem(1, 4.5)
+		s.Stations = []search.SystemStation{marketStation("Example Far", 900), carrier, repairOnly,
+			marketStation("Example Near", 50), marketStation("Example Also Near", 50)}
+		got := trimmed(t, search.SystemQuery{StationService: search.ServiceMarket}, s)
+		want := marketStation("Example Near", 50)
+		if got.MatchingStation == nil || !reflect.DeepEqual(*got.MatchingStation, want) || got.MatchingStations != 3 {
+			t.Errorf("MatchingStation, MatchingStations = %+v, %d; want %+v, 3", got.MatchingStation, got.MatchingStations, want)
+		}
+		// The stations themselves are dropped once the match is kept.
+		if got.Stations != nil {
+			t.Errorf("Stations = %+v, want them dropped", got.Stations)
+		}
+		// The kept station shares nothing with the source's.
+		got.MatchingStation.Services[0] = search.ServiceShipyard
+		if s.Stations[3].Services[0] != search.ServiceMarket {
+			t.Error("the kept station shares its services with the source's row")
+		}
+
+		// With no service asked for, neither is given, whatever the source
+		// returned.
+		got = trimmed(t, search.SystemQuery{}, s)
+		if got.MatchingStation != nil || got.MatchingStations != 0 || got.Stations != nil {
+			t.Errorf("no service asked for: %+v, %d, %+v; want none", got.MatchingStation, got.MatchingStations, got.Stations)
 		}
 	})
 	t.Run("role_on_every_row", func(t *testing.T) {

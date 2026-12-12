@@ -197,6 +197,10 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
 	}
+	if q.StationService != "" && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
+		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement offers the service %s",
+			len(s.Stations), q.StationService)
+	}
 	for _, name := range q.FactionsPresent {
 		spellings := q.SearchedFactionNames(name)
 		if !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool { return slices.Contains(spellings, f.Name) }) {

@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status` and `current_system_politics`, added after it; a search that names no system starts from the system the player is in.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status`, `current_system_politics` and `current_system_signals`, added after it; a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -39,6 +39,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Stored ships, stored modules | 2 | Built: the ships in storage and where each is, with each one's rebuy cost where its last loadout gives one, beside the ship flown (`stored_ships`); the modules in storage, by name, class and rating, with where each is and its engineering (`stored_modules`) |
 | Fleet carrier | none | Not planned (owner, 2026-12-05: the account has no carrier, so there is no real journal line to build or test against) |
 | Powerplay pledge, rank and merits; the Powerplay and faction state of the current system; reputation with the superpowers and with the factions there | After 2, requests P1, P2 and P5 | Built: the Power the player is pledged to, their rank and merits, the merits the next rank takes and those of the current weekly cycle (`powerplay_status`); the Powerplay state of the system the player is in, its Powers and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each, and its conflicts (`current_system_politics`); the reputation with the four superpowers (`commander_ranks`). The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
+| The signals of the current system: stations, carriers, conflict zones, extraction sites and signal sources | After 2, request 7 of the second round | Built: the signals the game has listed in the system the player is in, each by the game's type and name with how many of it the game listed at one time, the carriers counted by type with no name, and each unidentified signal source with its kind, threat level, expiry and what spawned it (`current_system_signals`) |
 | Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
@@ -523,7 +524,29 @@ It reads the politics of the system the player is in from the game's journal fil
   - Every word is the game's own, passed on unchanged, and every number the one it wrote. Frontier documents none of the control figures. Community tools read the control progress as a fraction of the control points of the system's state, below 0 when the system is set to fall a state at the cycle's end and above 1 when set to rise, with a value in the thousands a negative number the game wrote wrongly; reinforcement and undermining as the control points of the current cycle; and a conflict progress as a fraction of what taking the system needs, above 1 once passed.
   - The reputation with a faction is a number community tools read on a scale from -100 to 100, within which every value seen lies; it has no word.
   - What the game does to a pledged player in another Power's system is not shown.
-  - Other systems, the owners of the stations, the system's economy and population, and its signals are not shown. `find_systems` searches other systems by faction state, allegiance, security and Powerplay.
+  - Other systems, the owners of the stations, and the system's economy and population are not shown. `find_systems` searches other systems by faction state, allegiance, security and Powerplay, and `current_system_signals` lists the signals of the system the player is in.
+
+### `current_system_signals` (built)
+
+**Answers:** "Which signals has the game listed in this system, and is there a Power conflict zone?" "Are there unidentified signal sources here, and how long do they last?" "Which extraction sites are here?"
+
+It reads the signals of the system the player is in from the game's journal files on this PC. It changes nothing and calls no outside service.
+
+- **Inputs:** the game's signal types to keep (`types`), such as `Combat`, `ResourceExtraction` or `USS`, and a page of rows (`limit`, `page`).
+- **Each answer gives:**
+  - The system, the time the list counts from (the last login, or the line that placed the player in the system when that came later) and the time of the newest signal line in it.
+  - One row for each type and name: the game's type, the name as the game's own English text where its line gives one, how many of it the game listed at one time, and the times of its first and newest line.
+  - The fleet carriers and the squadron carriers, each type one row with a count and no name.
+  - Each unidentified signal source as a row of its own: its kind, threat level, when it expires (the time of its line plus the time left the line gave) and whether that has passed, and the state, faction or Powers that spawned it.
+  - How many rows the list holds, how many the filter keeps, and the page.
+  - What every state answer carries.
+- **How it keeps them:** the game writes a system's signals as a list just before the line of an arrival, of a login, of a discovery scan and of leaving supercruise, though not at each of them, and line by line in between. The list of the system jumped into is written while the journal still places the player in the system left, so each signal line goes by the system its own line names. The list starts anew at each login and each time the player arrives in another system. The game writes a list again, and one list holds several signals of one name, so a row's count is the most of its lines written in one second, never a sum. The decoding is checked over the owner's real journals: every signal line must be read, no carrier's name may be read, and every type must be on the server's list.
+- **Limits:**
+  - The list is what the game wrote, not what is there now: signals expire and new ones appear, and a signal that has gone stays in the list. An expired signal source stays, marked. An empty list does not mean the system has no signals.
+  - A carrier's name is another player's, so the server never reads it.
+  - A signal of a type that is not on the server's list is shown by its type alone, with a warning.
+  - Which Powers fight in a Power conflict zone is not in the signal's line; `current_system_politics` gives the system's Powers.
+  - Where in the system a signal is, the signals of other systems and the surface signals of bodies are not shown. `find_bodies` searches bodies by surface signal.
 
 ### The engineering planner
 

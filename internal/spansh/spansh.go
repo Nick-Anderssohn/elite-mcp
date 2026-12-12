@@ -43,6 +43,9 @@ const (
 	// stationNameLookupPath sits among the station value lists but is not
 	// one: it answers a name with the names of stations like it.
 	stationNameLookupPath = stationFieldValuesPath + "name" // GET ?q=<name>
+	// factionNameLookupPath sits among the system value lists but is not
+	// one: it answers a name with the names of minor factions like it.
+	factionNameLookupPath = systemFieldValuesPath + "minor_faction_presences/name" // GET ?q=<name>
 )
 
 // listField is one list of values Spansh keeps for a field of one kind of
@@ -181,6 +184,20 @@ func (c *Client) FindStationNames(ctx context.Context, name string) ([]string, e
 		return nil, failure("the station name lookup", err)
 	}
 	return decodeStationNames(raw)
+}
+
+// FindFactionNames looks name up with Spansh's minor faction name lookup,
+// which ignores case and matches the beginnings of words. It returns at most
+// 1,000 names, in an order that does not put the best first, and may leave
+// out a name written exactly as given. A name with no faction like it gets
+// no names and no error. As with a station name lookup the answer is not
+// kept: a kept miss would hide a new faction for the life of the process.
+func (c *Client) FindFactionNames(ctx context.Context, name string) ([]string, error) {
+	var raw json.RawMessage
+	if err := c.http.GetJSON(ctx, c.base+factionNameLookupPath+"?q="+queryEscape(name), &raw); err != nil {
+		return nil, failure("the faction name lookup", err)
+	}
+	return decodeFactionNames(raw)
 }
 
 // Names returns Spansh's list for the open vocabulary v, fetching it on first

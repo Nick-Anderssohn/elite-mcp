@@ -621,6 +621,33 @@ func decodeStationNames(data []byte) ([]string, error) {
 	return resp.Values, nil
 }
 
+// factionNamesResponse is the answer to a minor faction name lookup:
+// {"min_max": {}, "values": {"allegiance": [], "government": [],
+// "influence": [], "name": ["Mother Gaia", ...], "state": []}}. It looks like
+// a combined value list and is not one: an empty name list is the normal
+// answer for a name no faction has. Only values.name is read; the other
+// lists come empty.
+type factionNamesResponse struct {
+	Values *struct {
+		Name []string `json:"name"` // at most 1,000, not best first
+	} `json:"values"`
+}
+
+// decodeFactionNames decodes a minor faction name lookup's answer into its
+// names, in its order. A missing or null values, or a missing, null or empty
+// name list in it, is no names and no error. An answer that does not decode
+// is a *search.SourceContractError.
+func decodeFactionNames(data []byte) ([]string, error) {
+	var resp factionNamesResponse
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, contractError("the faction name lookup answer does not decode", err)
+	}
+	if resp.Values == nil {
+		return nil, nil
+	}
+	return resp.Values.Name, nil
+}
+
 // systemLookupResponse is the answer to a system name lookup.
 type systemLookupResponse struct {
 	Results []lookupRow `json:"results"` // at most 10, best first

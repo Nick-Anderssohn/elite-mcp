@@ -33,6 +33,7 @@ const (
 	kindSystemLookup      = "system_lookup" // the system name lookups
 	kindSystemSearch      = "system_search"
 	kindSystemFieldValues = "system_field_values"
+	kindFactionNames      = "faction_names" // the minor faction name lookups
 	kindErrors            = "errors"
 )
 
@@ -231,10 +232,9 @@ func seededClient(t testing.TB) *Client {
 var builderNow = time.Date(2026, 12, 4, 23, 25, 0, 0, time.UTC)
 
 // querySource is a search.Source that answers each open vocabulary from its
-// recorded list, resolves every system and station name to itself, and keeps
-// the query
-// the service hands to Stations, Bodies, Systems or Stars, answering it with
-// no rows.
+// recorded list, resolves every system, station and faction name to itself,
+// and keeps the query the service hands to Stations, Bodies, Systems or
+// Stars, answering it with no rows.
 type querySource struct {
 	names     map[search.OpenVocabulary][]string
 	got       *search.StationQuery
@@ -250,6 +250,12 @@ func (s *querySource) FindSystems(_ context.Context, name string) ([]search.Syst
 // FindStationNames offers name as the one station like it, so a station name
 // resolves to itself.
 func (s *querySource) FindStationNames(_ context.Context, name string) ([]string, error) {
+	return []string{strings.TrimSpace(name)}, nil
+}
+
+// FindFactionNames offers name as the one faction like it, so a faction's
+// name resolves to itself.
+func (s *querySource) FindFactionNames(_ context.Context, name string) ([]string, error) {
 	return []string{strings.TrimSpace(name)}, nil
 }
 

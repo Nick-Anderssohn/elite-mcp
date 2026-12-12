@@ -604,7 +604,10 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		// that the questions by a ship's id have a ship in storage to show.
 		shipList(4, []ListedShip{aspHere()}), swapTo(4, "asp", 3),
 		ShipSeen{Stamp: st(4), TypeCode: "asp", ShipID: 3, ShipName: Some("Made Up Three"), ShipIdent: Some("TP-03"), Rebuy: Some(int64(9000))},
-		ShipSwitched{Stamp: st(4), TypeCode: "sidewinder", ShipID: 1, StoreShipID: Some(ShipID(3)), StoreOldShip: Some("Asp"), MarketID: Some(lincolnMarket)})...)
+		ShipSwitched{Stamp: st(4), TypeCode: "sidewinder", ShipID: 1, StoreShipID: Some(ShipID(3)), StoreOldShip: Some("Asp"), MarketID: Some(lincolnMarket)},
+		// A crime of each form and a payment matching nothing, so that the
+		// fines and bounties hold a row and records of both kinds.
+		fined(4, gaia, 100), newForm(4, entry(workers, 0, 50, false)), payment(4, CrimeBounty, consti))...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -653,6 +656,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, s)
 	} else {
 		t.Fatalf("StoredShips: %+v, %v; want ship 3 with its rebuy cost", s.StoredShips, err)
+	}
+	if f := finesFrom(t, tr); len(f.FinesAndBounties.Fines.Rows) == 1 && len(f.FinesAndBounties.Records) == 2 {
+		views = append(views, f)
+	} else {
+		t.Fatalf("FinesAndBounties: %+v; want a row of fines and two records", f.FinesAndBounties)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

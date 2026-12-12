@@ -196,6 +196,12 @@ var (
 	// list of them, so the ledger is built from every award and redemption
 	// since.
 	vouchersNeeds = []Need{needLogin, needVouchersSinceDeath}
+	// finesAndBountiesNeeds are a login and every journal file inside the
+	// look-back: the game writes no list of the fines and bounties, and a
+	// payment clears what crime lines of any age gave, so the estimate is
+	// built from every crime and payment line inside it, and the answer does
+	// not depend on what was asked before.
+	finesAndBountiesNeeds = []Need{needLogin, needWholeLookBack}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

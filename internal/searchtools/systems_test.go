@@ -319,19 +319,51 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 		}
 	})
 
-	// This page cannot come from search.Service, which verifies that every
-	// row of a faction state search has a faction in an asked state. The
-	// tool does not guess.
+	// A row with no faction cannot come from search.Service for a search of
+	// faction states or factions present, whose every row it verifies to
+	// list one: the tool does not guess. A search for a controlling faction
+	// alone checks the row's controlling faction, not its list, so such a
+	// row is shown, with no factions.
 	t.Run("faction_row_without_faction", func(t *testing.T) {
-		p := systemsPage()
-		p.Systems[1].Factions = nil
-		cs, logs := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
-		res := callTool(t, cs, findSystems, map[string]any{"reference_system": "Sol", "faction_states": []string{"Boom"}})
-		if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
-			t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
-		}
-		if recs := logs.ToolCalls(t); len(recs) != 1 || recs[0]["level"] != "ERROR" {
-			t.Errorf("log lines = %v, want one at error level", recs)
+		for _, c := range []struct {
+			name string
+			args map[string]any
+			fail bool
+		}{
+			{"faction_states", map[string]any{"faction_states": []string{"Boom"}}, true},
+			{"factions_present", map[string]any{"factions_present": []string{"Test Faction Two"}}, true},
+			{"controlling_faction", map[string]any{"controlling_faction": "Test Faction Two"}, false},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				p := systemsPage()
+				p.Systems[1].Factions = nil
+				cs, logs := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
+				c.args["reference_system"] = "Sol"
+				res := callTool(t, cs, findSystems, c.args)
+				recs := logs.ToolCalls(t)
+				if c.fail {
+					if !res.IsError || mcptest.OnlyText(t, res) != toolkit.GenericFailure {
+						t.Errorf("result = %s (error %t), want the generic failure", mcptest.OnlyText(t, res), res.IsError)
+					}
+					if len(recs) != 1 || recs[0]["level"] != "ERROR" {
+						t.Errorf("log lines = %v, want one at error level", recs)
+					}
+					return
+				}
+				_, got := mcptest.Answer(t, res)
+				rows, _ := got["systems"].([]any)
+				if len(rows) != len(p.Systems) {
+					t.Fatalf("the answer shows %d rows, want %d", len(rows), len(p.Systems))
+				}
+				if row := rows[1].(map[string]any); row["name"] != p.Systems[1].Name {
+					t.Errorf("row 1 is %v, want %s", row["name"], p.Systems[1].Name)
+				} else if f, ok := row["factions"]; ok {
+					t.Errorf("row 1 gives factions %v, want the key absent", f)
+				}
+				if len(recs) != 1 || recs[0]["level"] == "ERROR" {
+					t.Errorf("log lines = %v, want one, not at error level", recs)
+				}
+			})
 		}
 	})
 
@@ -829,7 +861,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
 		// A search with factions_absent that left nothing out of a full
 		// page: every row shown, both counts and the longer of its hints.
-		Scanned: search.MaxLimit, Dropped: 0,
+		Absent: &search.AbsentScan{Scanned: search.MaxLimit, Dropped: 0},
 	}
 	var states []string
 	for i := range search.MaxActiveStates {

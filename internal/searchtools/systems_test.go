@@ -673,6 +673,7 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", ControllingPowers: []string{""}},
 		{ReferenceSystem: "Sol", Powers: []string{""}},
 		{ReferenceSystem: "Sol", PowerStates: []search.PowerState{"x"}},
+		{ReferenceSystem: "Sol", StationService: "x"},
 		{ReferenceSystem: "Sol", PledgeRole: "x", RolePower: "A"},
 		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement},
 		{ReferenceSystem: "Sol", PledgeRole: search.RoleReinforcement, RolePower: "A", ControllingPowers: []string{"A"}},

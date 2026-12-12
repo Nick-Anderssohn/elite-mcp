@@ -828,6 +828,9 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnSideFileUnusable.String(), "side file unusable"},
 		{WarnSignalTypeNotListed.String(), "signal type not listed"},
 		{WarningKind(0).String(), "unknown warning kind"},
+		{CrimeFine.String(), "fines"},
+		{CrimeBounty.String(), "bounties"},
+		{CrimeKind(0).String(), "unknown crime kind"},
 	} {
 		if c.got != c.want {
 			t.Errorf("String() = %q, want %q", c.got, c.want)

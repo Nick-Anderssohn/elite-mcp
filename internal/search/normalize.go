@@ -236,16 +236,18 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // so Service may write into them.
 //
 // Defaults: the surrounding spaces of the reference system and of every
-// subtype, material, mineral, volcanism and atmosphere name are removed; a
-// Limit of 0 is DefaultLimit; a signal or hotspot filter's MinCount of 0 is
-// DefaultMinCount. A value given twice is asked for once, at its first
-// place: a repeated subtype, ring type, volcanism or atmosphere is dropped,
-// and a repeated material, signal kind or mineral keeps the larger minimum.
+// subtype, material, mineral, volcanism, atmosphere and controlling Power
+// name are removed; a Limit of 0 is DefaultLimit; a signal or hotspot
+// filter's MinCount of 0 is DefaultMinCount. A value given twice is asked
+// for once, at its first place: a repeated subtype, ring type, volcanism,
+// atmosphere, system Powerplay state or controlling Power is dropped, and a
+// repeated material, signal kind or mineral keeps the larger minimum.
 //
 // Rejected: an empty reference system, subtype, material, mineral,
-// volcanism or atmosphere; a negative, NaN or infinite distance, gravity or
-// arrival limit; a share that is not a number from 0 to MaxMaterialPercent;
-// a negative count; a signal kind or ring type outside its closed set; more
+// volcanism, atmosphere or controlling Power; a negative, NaN or infinite
+// distance, gravity or arrival limit; a share that is not a number from 0 to
+// MaxMaterialPercent; a negative count; a signal kind, ring type or system
+// Powerplay state outside its closed set; more
 // than MaxMaterials material filters or MaxHotspots hotspot filters; a
 // negative page; a limit outside 0 to MaxLimit.
 //
@@ -290,6 +292,12 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		return BodyQuery{}, err
 	}
 	if n.Atmospheres, err = uniqueNames("Atmospheres", q.Atmospheres); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.SystemPowerStates, err = uniqueInSet("SystemPowerStates", q.SystemPowerStates, AllPowerStates()); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.SystemControllingPowers, err = uniqueNames("SystemControllingPowers", q.SystemControllingPowers); err != nil {
 		return BodyQuery{}, err
 	}
 	if n.Limit, err = normalizePaging(q.Limit, q.Page); err != nil {

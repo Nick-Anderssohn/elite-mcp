@@ -139,6 +139,12 @@ func verifyBody(q BodyQuery, b Body) string {
 	if len(q.Atmospheres) > 0 && !slices.Contains(q.Atmospheres, b.Atmosphere) {
 		return fmt.Sprintf("atmosphere %q is not one of %q", b.Atmosphere, q.Atmospheres)
 	}
+	if len(q.SystemPowerStates) > 0 && !slices.Contains(q.SystemPowerStates, b.SystemPowerState) {
+		return fmt.Sprintf("system Power state %q is not one of %v", b.SystemPowerState, q.SystemPowerStates)
+	}
+	if len(q.SystemControllingPowers) > 0 && !slices.Contains(q.SystemControllingPowers, b.SystemControllingPower) {
+		return fmt.Sprintf("system controlling Power %q is not one of %q", b.SystemControllingPower, q.SystemControllingPowers)
+	}
 	return ""
 }
 

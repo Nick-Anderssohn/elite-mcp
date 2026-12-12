@@ -496,6 +496,16 @@ type BodyQuery struct {
 	// writes each as it likes; Service replaces it with the source's exact
 	// spelling before searching.
 	Atmospheres []string
+	// SystemPowerStates asks for a body in a system in any of these
+	// Powerplay states.
+	SystemPowerStates []PowerState
+	// SystemControllingPowers asks for a body in a system controlled by any
+	// of these Powers. A caller writes each as it likes; Service replaces it
+	// with the source's exact spelling, after the query's other names,
+	// before searching. A body's row carries no list of a system's Powers, so
+	// a Power that is present without control is asked for with
+	// SystemQuery.Powers, never here.
+	SystemControllingPowers []string
 	// ReferenceSystemOnly asks only for bodies in the reference system
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
@@ -515,6 +525,12 @@ type Body struct {
 	GravityG   float64 // 0 when the source gives none
 	Volcanism  string  // the source's own name; empty when the source has none recorded
 	Atmosphere string  // the source's own name; empty when the source gives none
+	// SystemPowerState is the Powerplay state of the body's system; empty
+	// when the source gives none, or one the domain does not know.
+	SystemPowerState PowerState
+	// SystemControllingPower is the source's own name for the Power that
+	// controls the body's system; empty when the source gives none.
+	SystemControllingPower string
 	// Materials are the body's shares of the materials the query asked for,
 	// in the source's order, which is alphabetical. Nil when the query asked
 	// for none. A source returns every material it lists for the body;

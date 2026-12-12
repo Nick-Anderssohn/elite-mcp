@@ -604,11 +604,12 @@ func preferring[T any](preferred func(T) bool) func(a, b T) int {
 
 // resolveBodyNames replaces every open name in n, a normalised body query,
 // with the source's own spelling: each material, each hotspot mineral, each
-// subtype, each volcanism and each atmosphere, in that order, fetching each
-// list only when n uses it. Normalize gave n its own slices, so writing into
-// them changes nothing of the caller's. Two names that resolve to one are
-// then asked for once, keeping the larger minimum. Every unknown name of the
-// five lists is one *UnknownNamesError (see nameResolver); n is then never
+// subtype, each volcanism, each atmosphere and, after them all, each
+// controlling Power of the body's system, in that order, fetching each list
+// only when n uses it. Normalize gave n its own slices, so writing into them
+// changes nothing of the caller's. Two names that resolve to one are then
+// asked for once, keeping the larger minimum. Every unknown name of the six
+// lists is one *UnknownNamesError (see nameResolver); n is then never
 // searched with.
 func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 	r := s.nameResolver()
@@ -648,6 +649,9 @@ func (s *Service) resolveBodyNames(ctx context.Context, n *BodyQuery) error {
 		return r.stop(err)
 	}
 	if n.Atmospheres, err = r.distinct(ctx, VocabAtmosphere, n.Atmospheres); err != nil {
+		return r.stop(err)
+	}
+	if n.SystemControllingPowers, err = r.distinct(ctx, VocabPower, n.SystemControllingPowers); err != nil {
 		return r.stop(err)
 	}
 	return r.err()

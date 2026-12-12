@@ -730,3 +730,47 @@ func notListed(parts ...string) func(map[string]any) error {
 		return nil
 	}
 }
+
+// expiresUnlessExpired requires a row of current_system_signals that is not
+// marked expired to give the time it expires.
+func expiresUnlessExpired(row map[string]any) error {
+	if row["expired"] == true {
+		return nil
+	}
+	return fieldHasText("expires_at")(row)
+}
+
+// noTextHolds returns a Check that requires no text anywhere in the result,
+// in a property, a row or a list at any depth, to hold any of unwanted: an
+// answer never shows a carrier's name, nor a signal of another system.
+func noTextHolds(unwanted ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		return textsHoldNone(result, unwanted)
+	}
+}
+
+// textsHoldNone reports a text of v, at any depth, that holds one of
+// unwanted.
+func textsHoldNone(v any, unwanted []string) error {
+	switch v := v.(type) {
+	case string:
+		for _, u := range unwanted {
+			if strings.Contains(v, u) {
+				return fmt.Errorf("the result holds %q in %q", u, v)
+			}
+		}
+	case map[string]any:
+		for _, x := range v {
+			if err := textsHoldNone(x, unwanted); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, x := range v {
+			if err := textsHoldNone(x, unwanted); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

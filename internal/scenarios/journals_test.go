@@ -1,12 +1,14 @@
 package scenarios
 
 import (
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +52,7 @@ var journalBuilders = map[string]func() storedFolder{
 	currentSystemFolder: buildCurrentSystemFolder,
 	powerplayFolder:     buildPowerplayFolder,
 	unoccupiedFolder:    buildUnoccupiedFolder,
+	signalsFolder:       buildSignalsFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -1100,6 +1103,193 @@ func TestPowerplayFoldersNameMadeUpPowers(t *testing.T) {
 	if powerplayPower != journaltest.DefaultPower || powerplayRival != journaltest.OtherPower {
 		t.Errorf("the folders name %q and %q, want journaltest's made-up %q and %q",
 			powerplayPower, powerplayRival, journaltest.DefaultPower, journaltest.OtherPower)
+	}
+}
+
+// buildSignalsFolder writes the folder of SG1 and SG2, asked at a time T.
+// In the older file a commander logs in in Alpha Centauri, with a list of
+// that system's signals before its Location. In the newest file the same
+// commander logs in more than an hour before T, with a list of Sol's
+// signals, a station and a carrier among them, before its Location in Sol;
+// the game writes a signal source in Sol; then, an hour before T and in one
+// second, the list of Lave's signals and the FSDJump into Lave, which the
+// list comes before. Lave's list holds signalsStation, an installation, a
+// nav beacon, two extraction sites of one name, two conflict zones of one
+// name with two indices, one Power conflict zone, two fleet carriers and one
+// squadron carrier. Forty minutes before T the game writes the list again,
+// with a third fleet carrier and a third conflict zone of the same name;
+// thirty minutes before T, one line of a fleet carrier alone. Three signal
+// sources are written in Lave: one of a faction whose time ran out forty
+// minutes before T; one of a faction with a state, whose text is a
+// sentence, that expires thirty minutes after T; and one of a Power with an
+// opposing Power that expires twenty-five minutes after T. No expiry lies
+// within twenty minutes of T, so a test on the real clock sees the same
+// rows expired. Every carrier is named by journaltest's made-up names;
+// every faction, Power and figure is made up.
+func buildSignalsFolder() storedFolder {
+	older := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
+	newest := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	jump := newest.Add(90 * time.Minute)
+	askedAt := jump.Add(time.Hour)
+	const (
+		alphaCentauri = journaltest.DefaultSystemAddress + 1
+		lave          = journaltest.DefaultSystemAddress + 2
+		sol           = journaltest.DefaultSystemAddress
+	)
+
+	// signal returns the line of a signal of a system, with no name text.
+	signal := func(at time.Time, address uint64, kind, name string) string {
+		return journaltest.FSSSignalDiscovered{At: at, SystemAddress: address, SignalType: kind, SignalName: name}.Line()
+	}
+	// named returns the line of a signal whose name is a symbol, with the
+	// game's English text for it.
+	named := func(at time.Time, address uint64, kind, symbol, text string) string {
+		return journaltest.FSSSignalDiscovered{
+			At: at, SystemAddress: address, SignalType: kind, SignalName: symbol, SignalNameLocalised: text,
+		}.Line()
+	}
+	// station returns the line of a station or a carrier, which the game
+	// marks as one.
+	station := func(at time.Time, address uint64, kind, name string) string {
+		return journaltest.FSSSignalDiscovered{At: at, SystemAddress: address, SignalType: kind, SignalName: name, IsStation: true}.Line()
+	}
+	conflictZone := func(at time.Time, index int) string {
+		return named(at, lave, "Combat", "$Warzone_PointRace_Low:#index="+strconv.Itoa(index)+";", signalsConflictZone)
+	}
+	// laveList returns Lave's list, written at at.
+	laveList := func(at time.Time) []string {
+		return []string{
+			station(at, lave, "StationCoriolis", signalsStation),
+			signal(at, lave, "Installation", signalsInstallation),
+			named(at, lave, "NavBeacon", "$MULTIPLAYER_SCENARIO42_TITLE;", signalsNavBeacon),
+			named(at, lave, "ResourceExtraction", "$MULTIPLAYER_SCENARIO78_TITLE;", signalsExtractionSite),
+			named(at, lave, "ResourceExtraction", "$MULTIPLAYER_SCENARIO78_TITLE;", signalsExtractionSite),
+			conflictZone(at, 1),
+			conflictZone(at, 2),
+			named(at, lave, "Combat", "$Warzone_Powerplay_Med:#index=1;", signalsPowerConflictZone),
+			station(at, lave, journaltest.FleetCarrierSignal, journaltest.MadeUpFleetCarrier),
+			station(at, lave, journaltest.FleetCarrierSignal, journaltest.OtherMadeUpFleetCarrier),
+			station(at, lave, journaltest.SquadronCarrierSignal, journaltest.MadeUpSquadronCarrier),
+		}
+	}
+	// source returns the line of a signal source of Lave, written at at with
+	// left seconds left.
+	source := func(at time.Time, left float64, s journaltest.FSSSignalDiscovered) string {
+		s.At, s.SystemAddress, s.SignalType, s.TimeRemaining = at, lave, signalSourceType, left
+		s.SignalName, s.SignalNameLocalised = "$USS;", signalsSignalSource
+		return s.Line()
+	}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		station(older.Add(10*time.Second), alphaCentauri, "Outpost", signalsAlphaCentauriOutpost),
+		named(older.Add(10*time.Second), alphaCentauri, "NavBeacon", "$MULTIPLAYER_SCENARIO42_TITLE;", signalsNavBeacon),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: "Alpha Centauri", SystemAddress: alphaCentauri, Body: "Alpha Centauri", BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.Shutdown{At: older.Add(30 * time.Minute)}.Line(),
+	)
+
+	placed := newest.Add(10 * time.Second)
+	newestLines := []string{
+		journaltest.Fileheader{At: newest}.Line(),
+		journaltest.Commander{At: newest.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newest.Add(5 * time.Second)}.Line(),
+		station(placed, sol, "StationONeilOrbis", signalsSolStation),
+		station(placed, sol, journaltest.FleetCarrierSignal, journaltest.ThirdMadeUpFleetCarrier),
+		journaltest.Location{At: placed, StarSystem: "Sol", SystemAddress: sol, Body: "Sol", BodyType: "Star"}.Line(),
+		journaltest.Missions{At: newest.Add(15 * time.Second)}.Line(),
+		journaltest.FSSSignalDiscovered{
+			At: newest.Add(20 * time.Minute), SystemAddress: sol, SignalType: signalSourceType,
+			SignalName: "$USS;", SignalNameLocalised: signalsSignalSource,
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 0, TimeRemaining: 1800.0,
+		}.Line(),
+	}
+	newestLines = append(newestLines, laveList(jump)...)
+	newestLines = append(newestLines,
+		journaltest.FSDJump{At: jump, StarSystem: signalsSystem, SystemAddress: lave}.Line(),
+		// The faction's signal source whose time runs out forty minutes
+		// before T.
+		source(jump.Add(5*time.Minute), 15*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 0,
+			SpawningFaction: signalsSpawningFaction, SpawningState: "$FactionState_None;", SpawningStateLocalised: "None",
+		}),
+		// The faction's signal source with a state, which expires thirty
+		// minutes after T.
+		source(jump.Add(10*time.Minute), 80*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_ValuableSalvage;", USSTypeLocalised: "High grade emissions", ThreatLevel: 2,
+			SpawningFaction: signalsSpawningFaction, SpawningState: "$FactionState_Boom_desc;", SpawningStateLocalised: signalsSpawningState,
+		}),
+		// The Power's signal source, which expires twenty-five minutes after
+		// T.
+		source(jump.Add(15*time.Minute), 70*60, journaltest.FSSSignalDiscovered{
+			USSType: "$USS_Type_Salvage;", USSTypeLocalised: "Degraded emissions", ThreatLevel: 3,
+			SpawningPower: powerplayPower, OpposingPower: powerplayRival,
+		}),
+	)
+	again := askedAt.Add(-40 * time.Minute)
+	newestLines = append(newestLines, laveList(again)...)
+	newestLines = append(newestLines,
+		station(again, lave, journaltest.FleetCarrierSignal, journaltest.ThirdMadeUpFleetCarrier),
+		conflictZone(again, 3),
+		station(askedAt.Add(-30*time.Minute), lave, journaltest.FleetCarrierSignal, journaltest.MadeUpFleetCarrier),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1):  olderFile,
+			journaltest.Name(newest, 1): lines(newestLines...),
+		},
+		askedAt: askedAt,
+	}
+}
+
+// TestSignalsFolderNamesMadeUpCarriers checks that the carriers the stored
+// folder signals names are journaltest's made-up ones, which no player
+// owns: the names its checks look for are those, and every carrier's line of
+// the folder gives one of them.
+func TestSignalsFolderNamesMadeUpCarriers(t *testing.T) {
+	madeUp := journaltest.MadeUpCarrierNames()
+	if !slices.Equal(signalsCarriers, madeUp) {
+		t.Errorf("the checks look for the carriers %q, want journaltest's made-up %q", signalsCarriers, madeUp)
+	}
+	jf, err := Journals(signalsFolder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := fs.ReadDir(jf.Files, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	carriers := 0
+	for _, e := range entries {
+		data, err := fs.ReadFile(jf.Files, e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			var l struct {
+				Event      string `json:"event"`
+				SignalName string
+				SignalType string
+			}
+			if json.Unmarshal([]byte(line), &l) != nil || l.Event != "FSSSignalDiscovered" {
+				continue
+			}
+			if l.SignalType != journaltest.FleetCarrierSignal && l.SignalType != journaltest.SquadronCarrierSignal {
+				continue
+			}
+			carriers++
+			if !slices.Contains(madeUp, l.SignalName) {
+				t.Errorf("%s names a carrier %q, which is not one of journaltest's made-up names", e.Name(), l.SignalName)
+			}
+		}
+	}
+	if carriers == 0 {
+		t.Error("the folder holds no carrier's line")
 	}
 }
 

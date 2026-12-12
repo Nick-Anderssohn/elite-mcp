@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal/journaltest"
@@ -734,6 +735,53 @@ func TestChecks(t *testing.T) {
 	po2 := row(politics(unoccupied, []any{systemFaction("Alpha Centauri Inc", 0.6, true)}), map[string]any{"system": "Alpha Centauri"})
 	po3 := map[string]any{"system": "Sol", "factions": []any{}, "conflicts": []any{}, "not_known": []any{}, "warnings": []any{}}
 
+	// The answers from the stored journal folder signals, as SG1 asks it and
+	// as SG2 does, with its filter; and from the folder commander, as SG3
+	// does.
+	signalRow := func(kind string, name any, count float64) map[string]any {
+		r := map[string]any{"type": kind, "count": count, "first_listed": "2026-12-08T19:30:00Z", "last_listed": "2026-12-08T19:50:00Z"}
+		if name != nil {
+			r["name"] = name
+		}
+		return r
+	}
+	signalSource := func(expires string, expired bool, more map[string]any) map[string]any {
+		return row(signalRow("USS", "Unidentified signal source", 1), row(map[string]any{"expires_at": expires, "expired": expired}, more))
+	}
+	byPower := signalSource("2026-12-08T21:25:00Z", false, map[string]any{"spawning_power": "Made Up Power", "opposing_power": "Another Made Up Power"})
+	byState := signalSource("2026-12-08T21:30:00Z", false, map[string]any{
+		"spawning_faction": "Made Up Signal Faction", "spawning_state": "This made up faction is in a made up boom.",
+	})
+	ranOut := signalSource("2026-12-08T19:50:00Z", true, map[string]any{"spawning_faction": "Made Up Signal Faction", "spawning_state": "None"})
+	laveStation := signalRow("StationCoriolis", "Lave Station", 1)
+	extraction := signalRow("ResourceExtraction", "Resource Extraction Site [Low]", 2)
+	conflict := signalRow("Combat", "Conflict Zone [Low Intensity]", 3)
+	fleetCarriers := signalRow("FleetCarrier", nil, 3)
+	signalsOf := func(rows ...map[string]any) map[string]any {
+		return map[string]any{
+			"system": "Lave", "listed_since": "2026-12-08T19:30:00Z", "signals_as_of": "2026-12-08T20:00:00Z",
+			"signals": result(rows...)["stations"], "signals_total": float64(len(rows)), "total": float64(len(rows)), "page": 0.0,
+			"not_known": []any{}, "warnings": []any{},
+		}
+	}
+	laveRows := func(sources ...map[string]any) []map[string]any {
+		return append([]map[string]any{
+			laveStation, signalRow("Installation", "Made Up Installation", 1), signalRow("NavBeacon", "Nav Beacon", 1),
+			extraction, conflict, signalRow("Combat", "Power Conflict Zone [Medium Intensity]", 1),
+			fleetCarriers, signalRow("SquadronCarrier", nil, 1),
+		}, sources...)
+	}
+	sg1 := signalsOf(laveRows(byPower, byState, ranOut)...)
+	// lave returns SG1's answer with the rows of Lave changed.
+	lave := func(change func(rows []map[string]any) []map[string]any) map[string]any {
+		return row(sg1, map[string]any{"signals": result(change(laveRows(byPower, byState, ranOut))...)["stations"]})
+	}
+	sg2 := row(signalsOf(byPower, byState, ranOut), map[string]any{"signals_total": 11.0})
+	sg3 := map[string]any{
+		"system": "Sol", "listed_since": "2026-12-02T09:00:05Z", "signals": []any{}, "signals_total": 0.0, "total": 0.0, "page": 0.0,
+		"not_known": []any{}, "warnings": []any{},
+	}
+
 	// The answers from the stored journal folder hangar: the Asp Explorer in
 	// storage, as SL7 asks ship_loadout of it and EP4 engineering_plan; and
 	// stored_ships, as SS2 asks it.
@@ -891,6 +939,58 @@ func TestChecks(t *testing.T) {
 		{"PO3", "factions_listed", row(po3, map[string]any{"not_known": listed("factions")}), false},
 		{"PO3", "conflicts_left_out", row(po3, map[string]any{"conflicts": nil}), false},
 		{"PO3", "other_system", row(po3, map[string]any{"system": "Alpha Centauri"}), false},
+
+		{"SG1", "right", sg1, true},
+		{"SG1", "other_system", row(sg1, map[string]any{"system": "Sol"}), false},
+		{"SG1", "listed_twice_summed", lave(func(r []map[string]any) []map[string]any {
+			r[3] = row(extraction, map[string]any{"count": 4.0})
+			return r
+		}), false},
+		{"SG1", "conflict_zones_split", lave(func(r []map[string]any) []map[string]any {
+			return slices.Insert(r, 5, row(conflict, map[string]any{"count": 1.0}))
+		}), false},
+		{"SG1", "carriers_counted_by_name", lave(func(r []map[string]any) []map[string]any {
+			r[6] = row(fleetCarriers, map[string]any{"count": 2.0})
+			return r
+		}), false},
+		{"SG1", "a_carrier_named", lave(func(r []map[string]any) []map[string]any {
+			r[6] = row(fleetCarriers, map[string]any{"name": "MADE UP CARRIER ONE XXX-001"})
+			return r
+		}), false},
+		{"SG1", "a_carrier_name_elsewhere", row(sg1, map[string]any{"warnings": []any{"MADE UP CARRIER TWO XXX-002 is here."}}), false},
+		{"SG1", "no_power_conflict_zone", lave(func(r []map[string]any) []map[string]any { return slices.Delete(r, 5, 6) }), false},
+		{"SG1", "a_row_of_sol", lave(func(r []map[string]any) []map[string]any {
+			return slices.Insert(r, 0, signalRow("StationONeilOrbis", "Abraham Lincoln", 1))
+		}), false},
+		{"SG1", "expired_first", signalsOf(laveRows(ranOut, byPower, byState)...), false},
+		{"SG1", "latest_expiry_first", signalsOf(laveRows(byState, byPower, ranOut)...), false},
+		{"SG1", "expired_dropped", signalsOf(laveRows(byPower, byState)...), false},
+		{"SG1", "expired_not_marked", signalsOf(laveRows(byPower, byState, row(ranOut, map[string]any{"expired": false}))...), false},
+		{"SG1", "station_unnamed", lave(func(r []map[string]any) []map[string]any {
+			r[0] = row(laveStation, map[string]any{"name": nil})
+			return r
+		}), false},
+		{"SG1", "total_of_another_filter", row(sg1, map[string]any{"total": 3.0}), false},
+		{"SG1", "signals_total_left_out", row(sg1, map[string]any{"signals_total": nil}), false},
+
+		{"SG2", "right", sg2, true},
+		{"SG2", "a_row_of_another_type", row(sg2, map[string]any{"signals": result(byPower, byState, ranOut, laveStation)["stations"], "total": 4.0}), false},
+		{"SG2", "two_rows", row(sg2, map[string]any{"signals": result(byPower, byState)["stations"], "total": 2.0}), false},
+		{"SG2", "signals_total_of_the_filter", row(sg2, map[string]any{"signals_total": 3.0}), false},
+		{"SG2", "no_opposing_power", row(sg2, map[string]any{
+			"signals": result(row(byPower, map[string]any{"opposing_power": nil}), byState, ranOut)["stations"],
+		}), false},
+		{"SG2", "no_expiry", row(sg2, map[string]any{
+			"signals": result(byPower, row(byState, map[string]any{"expires_at": nil, "expired": nil}), ranOut)["stations"],
+		}), false},
+
+		{"SG3", "right", sg3, true},
+		{"SG3", "other_system", row(sg3, map[string]any{"system": "Alpha Centauri"}), false},
+		{"SG3", "a_row", row(sg3, map[string]any{"signals": result(laveStation)["stations"], "signals_total": 1.0, "total": 1.0}), false},
+		{"SG3", "no_listed_since", row(sg3, map[string]any{"listed_since": nil}), false},
+		{"SG3", "with_signals_as_of", row(sg3, map[string]any{"signals_as_of": "2026-12-02T09:00:10Z"}), false},
+		{"SG3", "signals_listed", row(sg3, map[string]any{"not_known": listed("signals")}), false},
+		{"SG3", "system_listed", row(sg3, map[string]any{"not_known": listed("system")}), false},
 
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},

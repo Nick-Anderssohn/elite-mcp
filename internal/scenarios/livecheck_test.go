@@ -301,6 +301,21 @@ func livePoliticsAnswer() map[string]any {
 	return a
 }
 
+// liveSignalsAnswer is an answer of current_system_signals as a real folder
+// could give it: a station, the fleet carriers as one row with no name, and
+// a signal source.
+func liveSignalsAnswer() map[string]any {
+	a := liveAnswer()
+	a["listed_since"], a["signals_as_of"] = "2026-12-02T09:00:05Z", "2026-12-02T09:00:10Z"
+	a["signals"] = []any{
+		map[string]any{"type": "StationCoriolis", "name": "Abraham Lincoln", "count": 1.0},
+		map[string]any{"type": "FleetCarrier", "count": 3.0},
+		map[string]any{"type": "USS", "name": "Unidentified signal source", "count": 1.0, "expires_at": "2026-12-02T10:00:00Z", "expired": false},
+	}
+	a["signals_total"], a["total"], a["page"] = 3.0, 3.0, 0.0
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -391,6 +406,25 @@ func TestLiveChecks(t *testing.T) {
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
 		"engineers": engineer(map[string]any{"status": nil, "rank": nil, "rank_progress_percent": nil}),
+	}
+	signalRow := func(i int, change map[string]any) []any {
+		rows := append([]any(nil), liveSignalsAnswer()["signals"].([]any)...)
+		rows[i] = row(rows[i].(map[string]any), change)
+		return rows
+	}
+	// sources returns the signals of an answer of SG2: rows, and total that
+	// counts them.
+	sources := func(rows ...map[string]any) map[string]any {
+		list := make([]any, len(rows))
+		for i, r := range rows {
+			list[i] = r
+		}
+		return map[string]any{"signals": list, "total": float64(len(rows))}
+	}
+	source := map[string]any{"type": "USS", "count": 1.0, "expires_at": "2026-12-02T10:00:00Z", "expired": false}
+	signalsNotKnown := map[string]any{
+		"system": nil, "listed_since": nil, "signals_as_of": nil, "signals": []any{}, "signals_total": nil, "total": nil,
+		"not_known": notKnown("system", "signals"),
 	}
 	cases := []struct {
 		id     string
@@ -485,6 +519,38 @@ func TestLiveChecks(t *testing.T) {
 		{"PO2", "lowest_first", map[string]any{"factions": politicsFaction(1, map[string]any{"influence": 0.7})}, "factions[].influence"},
 		{"PO3", "right", nil, ""},
 		{"PO3", "factions_left_out", map[string]any{"factions": nil}, "factions"},
+
+		{"SG1", "right", nil, ""},
+		{"SG1", "nothing_listed", map[string]any{"signals": []any{}, "signals_total": 0.0, "total": 0.0, "signals_as_of": nil}, ""},
+		{"SG1", "signals_not_known", signalsNotKnown, ""},
+		{"SG1", "a_type_not_on_the_list", map[string]any{"signals": signalRow(0, map[string]any{"type": "Titan", "name": nil})}, ""},
+		{"SG1", "system_left_out", map[string]any{"system": nil}, "system"},
+		{"SG1", "listed_since_left_out", map[string]any{"listed_since": nil}, "listed_since"},
+		{"SG1", "signals_left_out", map[string]any{"signals": nil}, "signals"},
+		{"SG1", "signals_not_a_list", map[string]any{"signals": "Combat"}, "signals"},
+		{"SG1", "row_without_a_type", map[string]any{"signals": signalRow(0, map[string]any{"type": nil})}, "signals[].type"},
+		{"SG1", "row_of_an_empty_type", map[string]any{"signals": signalRow(2, map[string]any{"type": ""})}, "signals[].type"},
+		{"SG1", "count_zero", map[string]any{"signals": signalRow(0, map[string]any{"count": 0.0})}, "signals[].count"},
+		{"SG1", "count_left_out", map[string]any{"signals": signalRow(2, map[string]any{"count": nil})}, "signals[].count"},
+		{"SG1", "a_fleet_carrier_named", map[string]any{"signals": signalRow(1, map[string]any{"name": "Made Up"})}, "signals[].name"},
+		{"SG1", "a_squadron_carrier_named", map[string]any{"signals": signalRow(1, map[string]any{"type": "SquadronCarrier", "name": ""})}, "signals[].name"},
+		{"SG1", "total_above_signals_total", map[string]any{"total": 4.0}, "total"},
+		{"SG1", "signals_total_left_out", map[string]any{"signals_total": nil}, "total"},
+		{"SG1", "totals_left_out_unlisted", map[string]any{"total": nil, "signals_total": nil}, "total"},
+		{"SG1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"SG2", "right", sources(source, row(source, map[string]any{"expired": true})), ""},
+		{"SG2", "none", sources(), ""},
+		{"SG2", "signals_not_known", signalsNotKnown, ""},
+		{"SG2", "a_station", nil, "signals[].type"},
+		{"SG2", "a_carrier", sources(source, map[string]any{"type": "FleetCarrier", "count": 2.0}), "signals[].type"},
+		{"SG2", "total_above_signals_total", row(sources(source), map[string]any{"total": 4.0}), "total"},
+
+		{"SG3", "right", nil, ""},
+		{"SG3", "nothing_listed", map[string]any{"signals": []any{}, "signals_total": 0.0, "total": 0.0, "signals_as_of": nil}, ""},
+		{"SG3", "signals_not_known", signalsNotKnown, ""},
+		{"SG3", "system_listed_alone", map[string]any{"system": nil, "listed_since": nil, "not_known": notKnown("system")}, "listed_since"},
+		{"SG3", "a_carrier_named", map[string]any{"signals": signalRow(1, map[string]any{"name": "Made Up"})}, "signals[].name"},
 
 		{"SS1", "right", nil, ""},
 		{"SS1", "no_ships", map[string]any{"ships": []any{}, "total": 0.0}, ""},
@@ -895,6 +961,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveReputationAnswer()
 			case "PO1", "PO2", "PO3":
 				base = livePoliticsAnswer()
+			case "SG1", "SG2", "SG3":
+				base = liveSignalsAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

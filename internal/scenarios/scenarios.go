@@ -43,6 +43,7 @@ const (
 	rankRows     = "ranks"
 	shipRows     = "ships"
 	factionRows  = "factions"
+	signalRows   = "signals"
 )
 
 // The properties of an answer that hold lists beside its rows: the
@@ -74,6 +75,7 @@ var rowsKeys = map[string]string{
 	"stored_ships":            shipRows,
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
+	"current_system_signals":  signalRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -1695,6 +1697,73 @@ func All() []Scenario {
 			),
 			LiveCheck: politicsLiveCheck,
 		},
+		{
+			ID:       "SG1",
+			Question: "Which signals has the game listed in this system, and is there a Power conflict zone?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{},
+			Journals: signalsFolder,
+			WantRows: true,
+			// The list written before the jump into Lave, written again forty
+			// minutes before the question with a third fleet carrier and a
+			// third conflict zone, and one carrier's line since: each row
+			// counts the most lines of one second, never a sum. The carriers
+			// are a row a type with no name. Of the three signal sources the
+			// Power's expires first; the faction's whose time ran out is
+			// last, marked. Nothing of Sol or Alpha Centauri is shown.
+			Check: all(
+				resultIs("system", signalsSystem),
+				rowFieldsAre(signalRows, "type", signalsTypes...),
+				rowFieldsAre(signalRows, "name", signalsNames...),
+				rowFieldsAre(signalRows, "count", signalsCounts...),
+				rowFieldsAre(signalRows, "expired", signalsExpired...),
+				rowFieldsAre(signalRows, "spawning_power", signalsSpawningPowers...),
+				resultIs("signals_total", float64(len(signalsTypes))),
+				resultIs("total", float64(len(signalsTypes))),
+				resultGives("listed_since"),
+				resultGives("signals_as_of"),
+				noTextHolds(signalsCarriers...),
+				noTextHolds(signalsOtherSystemsNames...),
+			),
+			LiveCheck: signalsLiveCheckWith(),
+		},
+		{
+			ID:       "SG2",
+			Question: "Are there unidentified signal sources here, and how long do they last?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{"types": []any{signalSourceType}},
+			Journals: signalsFolder,
+			WantRows: true,
+			// The filter keeps the three signal sources of Lave, and the list
+			// still holds every row.
+			Check: all(
+				eachRowOf(signalRows, anyOrder, fieldIs("type", signalSourceType), expiresUnlessExpired),
+				rowCount(signalRows, 3),
+				resultIs("total", 3.0),
+				resultIs("signals_total", float64(len(signalsTypes))),
+				someRowOf(signalRows, fieldIs("spawning_power", powerplayPower), fieldIs("opposing_power", powerplayRival)),
+				someRowOf(signalRows, fieldIs("spawning_faction", signalsSpawningFaction), fieldIs("spawning_state", signalsSpawningState)),
+			),
+			LiveCheck: signalsLiveCheckWith(rowsFieldIs(signalRows, "type", signalSourceType)),
+		},
+		{
+			ID:       "SG3",
+			Question: "Has the game listed any signals where I am?",
+			Tool:     "current_system_signals",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The login placed the player in Sol, and the game has written no
+			// signal of it since: an empty list, known, from the login.
+			Check: all(
+				resultIs("system", commanderSystem),
+				rowCount(signalRows, 0),
+				resultIs("signals_total", 0.0),
+				resultGives("listed_since"),
+				resultLacks("signals_as_of"),
+				notListed("system", "signals"),
+			),
+			LiveCheck: signalsLiveCheckWith(),
+		},
 	}
 }
 
@@ -1710,6 +1779,26 @@ var politicsLiveCheck = liveChecks(
 	conflictsAreSound,
 	systemPowerplayIsSound,
 )
+
+// signalsLiveCheckWith returns the LiveCheck of SG1 to SG3, what holds of
+// any answer of current_system_signals, with the rules of extra after it:
+// the system and the time the list counts from given, or the system and the
+// signals listed in not_known; every row with a type and a count above 0; no
+// carrier's row with a name; and total not above signals_total.
+func signalsLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("system", "system", nonEmptyText),
+		knownOrListed("listed_since", "signals", nonEmptyText),
+		isAListOfRows(signalRows),
+		rowsHaveText(signalRows, "type"),
+		rowsAboveZero(signalRows, "count"),
+		carrierRowsHaveNoName,
+		totalNotAbove("signals_total", checkNotAboveSignals, "signals"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
 
 // storedShipsLiveCheck is the LiveCheck of SS1 and SS2: what holds of any
 // answer of stored_ships, its rebuy costs among it.
@@ -2010,6 +2099,64 @@ const (
 var (
 	unoccupiedPowers   = []any{powerplayRival, powerplayPower}
 	unoccupiedProgress = []any{0.5, 0.25}
+)
+
+// The stored journal folder of SG1 and SG2, and the values it holds that
+// their checks assert. Its systems and its station are well-known public
+// ones; its installation, its faction and its Powers are made up, and its
+// carriers are named by journaltest's made-up names. Its builder, in this
+// package's tests, writes the same values.
+const (
+	signalsFolder = "signals"
+	// signalsSystem is the system the player jumps into, an hour before the
+	// question.
+	signalsSystem               = "Lave"
+	signalsStation              = "Lave Station"
+	signalsInstallation         = "Made Up Installation"
+	signalsNavBeacon            = "Nav Beacon"
+	signalsExtractionSite       = "Resource Extraction Site [Low]"
+	signalsConflictZone         = "Conflict Zone [Low Intensity]"
+	signalsPowerConflictZone    = "Power Conflict Zone [Medium Intensity]"
+	signalsSignalSource         = "Unidentified signal source"
+	signalsSpawningFaction      = "Made Up Signal Faction"
+	signalsSpawningState        = "This made up faction is in a made up boom."
+	signalsSolStation           = "Abraham Lincoln"
+	signalsAlphaCentauriOutpost = "Hutton Orbital"
+	// signalSourceType is the game's type of an unidentified signal source.
+	signalSourceType = "USS"
+)
+
+// The rows of SG1's answer, in order, field by field: the station, the
+// installation, the nav beacon, the extraction sites, the conflict zones
+// and the Power conflict zone, the fleet carriers and the squadron carrier,
+// each a row of its type and name with the most of its lines of one second;
+// then the signal sources, the Power's first, which expires twenty-five
+// minutes after the question, the faction's that expires thirty minutes
+// after it, and the faction's whose time ran out forty minutes before it.
+var (
+	signalsTypes = []any{
+		"StationCoriolis", "Installation", "NavBeacon", "ResourceExtraction", "Combat", "Combat",
+		"FleetCarrier", "SquadronCarrier", signalSourceType, signalSourceType, signalSourceType,
+	}
+	signalsNames = []any{
+		signalsStation, signalsInstallation, signalsNavBeacon, signalsExtractionSite, signalsConflictZone, signalsPowerConflictZone,
+		nil, nil, signalsSignalSource, signalsSignalSource, signalsSignalSource,
+	}
+	signalsCounts         = []any{1.0, 1.0, 1.0, 2.0, 3.0, 1.0, 3.0, 1.0, 1.0, 1.0, 1.0}
+	signalsExpired        = []any{nil, nil, nil, nil, nil, nil, nil, nil, false, false, true}
+	signalsSpawningPowers = []any{nil, nil, nil, nil, nil, nil, nil, nil, powerplayPower, nil, nil}
+)
+
+// signalsCarriers are the names the folder's carrier lines give: journaltest's
+// made-up ones, which no answer may hold. signalsOtherSystemsNames are the
+// names of the signals the folder lists in Sol and in Alpha Centauri, which
+// an answer in Lave does not show.
+var (
+	signalsCarriers = []string{
+		"MADE UP CARRIER ONE XXX-001", "MADE UP CARRIER TWO XXX-002",
+		"MADE UP CARRIER THREE XXX-003", "MADE UP SQUADRON CARRIER XXX-004",
+	}
+	signalsOtherSystemsNames = []string{signalsSolStation, signalsAlphaCentauriOutpost}
 )
 
 // pledgeCountsFromReasons are the reasons an answer of powerplay_status can

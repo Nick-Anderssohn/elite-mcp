@@ -388,6 +388,28 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// The factions of one system take the system lookup and one system
+		// search kept inside it, and no faction lookup: the call names no
+		// faction. A system search has no freshness window; the set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("system_factions_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "SF1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 2 {
+				t.Errorf("%d requests reached the replay server, want the system lookup and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// A star search is a body search, sent to the same path, and has no
 		// freshness window either; the set is served a year earlier for the
 		// same reason as B1's.

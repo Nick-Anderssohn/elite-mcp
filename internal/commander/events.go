@@ -433,8 +433,8 @@ type LoginListsArrived struct {
 // with its figures and every module fitted. The line never gives the type's
 // display name. The game writes none after an engineering roll.
 //
-// HullValue, ModulesValue, each module's Health and Value, and the
-// ammunition counts are not read.
+// HullValue, ModulesValue, HullHealth, and each module's Health and Value
+// are not read.
 type ShipSeen struct {
 	Stamp
 	TypeCode  string      // Ship: the game's code of the ship's type, in lower case
@@ -448,6 +448,10 @@ type ShipSeen struct {
 	CargoCapacity Opt[int]     // CargoCapacity: tonnes
 	FuelMain      Opt[float64] // FuelCapacity.Main: tonnes
 	FuelReserve   Opt[float64] // FuelCapacity.Reserve: tonnes
+	// Rebuy is the ship's rebuy cost in credits, as the game wrote it with
+	// this loadout: a whole number not below 0, 0 among them; not given when
+	// the line holds no such number.
+	Rebuy Opt[int64]
 
 	// Modules is every slot the line lists, cosmetic ones among them, in
 	// the line's order.

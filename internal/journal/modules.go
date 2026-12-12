@@ -14,9 +14,12 @@ import (
 // compares its normal form.
 
 // decodeLoadout decodes a Loadout line into a ShipSeen: the ship's identity,
-// its figures and its modules. HullValue, ModulesValue, Rebuy, and each
-// module's Health, Value and ammunition are not read, and a line without
-// any of them is an ordinary one.
+// its figures, its rebuy cost and its modules, each with its ammunition.
+// The rebuy cost and the ammunition are read apart from the rest of the
+// line, through wholeCount, so that no value of them drops the line or
+// changes anything else it decodes. HullValue, ModulesValue, HullHealth, and
+// each module's Health and Value are not read, and a line without any of
+// them, or without the rebuy cost or the ammunition, is an ordinary one.
 func decodeLoadout(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
@@ -31,6 +34,7 @@ func decodeLoadout(line []byte) ([]commander.Event, bool) {
 			Main    field[float64] `json:"Main"`
 			Reserve field[float64] `json:"Reserve"`
 		}] `json:"FuelCapacity"`
+		Rebuy   json.RawMessage    `json:"Rebuy"`
 		Modules field[[]rawFitted] `json:"Modules"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.Ship, raw.ShipID) {
@@ -51,17 +55,37 @@ func decodeLoadout(line []byte) ([]commander.Event, bool) {
 		CargoCapacity: raw.CargoCapacity.opt(),
 		FuelMain:      raw.FuelCapacity.Value.Main.opt(),
 		FuelReserve:   raw.FuelCapacity.Value.Reserve.opt(),
+		Rebuy:         wholeCount[int64](raw.Rebuy),
 		Modules:       modules,
 	}}, true
 }
 
-// rawFitted is one module of a Loadout line. Slot and Item are required.
+// wholeCount reads one key's raw value as a whole number not below 0, apart
+// from the rest of its line, as loosely does: given when the key holds an
+// integer as JSON writes one, with no decimal point and no exponent, that is
+// not below 0 and fits a T, a 0 among them; not given when the line lacks the
+// key, or it holds null, a number written with a decimal point or an
+// exponent, a number below 0 or too large for a T, or a value that is no
+// number.
+func wholeCount[T int | int64](raw json.RawMessage) commander.Opt[T] {
+	v := loosely[T](raw)
+	if !v.Given || v.Value < 0 {
+		return commander.Opt[T]{}
+	}
+	return v
+}
+
+// rawFitted is one module of a Loadout line. Slot and Item are required. The
+// ammunition is read apart, through wholeCount, so that no value of it drops
+// the line.
 type rawFitted struct {
-	Slot        field[string]         `json:"Slot"`
-	Item        field[string]         `json:"Item"`
-	On          field[bool]           `json:"On"`
-	Priority    field[int]            `json:"Priority"`
-	Engineering field[rawEngineering] `json:"Engineering"`
+	Slot         field[string]         `json:"Slot"`
+	Item         field[string]         `json:"Item"`
+	On           field[bool]           `json:"On"`
+	Priority     field[int]            `json:"Priority"`
+	AmmoInClip   json.RawMessage       `json:"AmmoInClip"`
+	AmmoInHopper json.RawMessage       `json:"AmmoInHopper"`
+	Engineering  field[rawEngineering] `json:"Engineering"`
 }
 
 // fittedModules turns the modules of a Loadout line into commander's. ok is
@@ -77,10 +101,12 @@ func fittedModules(raw field[[]rawFitted]) (commander.Opt[[]commander.FittedModu
 			return commander.Opt[[]commander.FittedModule]{}, false
 		}
 		fitted := commander.FittedModule{
-			Slot:     m.Slot.Value,
-			Item:     m.Item.Value,
-			On:       m.On.opt(),
-			Priority: m.Priority.opt(),
+			Slot:         m.Slot.Value,
+			Item:         m.Item.Value,
+			On:           m.On.opt(),
+			Priority:     m.Priority.opt(),
+			AmmoInClip:   wholeCount[int](m.AmmoInClip),
+			AmmoInHopper: wholeCount[int](m.AmmoInHopper),
 		}
 		if m.Engineering.Given {
 			e, ok := m.Engineering.Value.engineering()

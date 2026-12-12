@@ -26,13 +26,23 @@ type (
 // EmptyItem is the item a ModuleSwap line names for an empty slot.
 const EmptyItem = "Null"
 
-// FittedModule is one slot of a Loadout line and the module in it.
+// FittedModule is one slot of a Loadout line and the module in it, as the
+// line gives it. The ammunition is the line's figure for any module: the
+// journal's documentation says that a passenger cabin's AmmoInClip is the
+// number of places in the cabin, and the rule that holds none for a cabin is
+// the loadout's.
 type FittedModule struct {
-	Slot        string           // Slot
-	Item        string           // Item: the module's code
-	On          Opt[bool]        // On: whether the module is switched on
-	Priority    Opt[int]         // Priority: its power priority, counted from 0
-	Engineering Opt[Engineering] // Engineering: left out for a module with none
+	Slot     string    // Slot
+	Item     string    // Item: the module's code
+	On       Opt[bool] // On: whether the module is switched on
+	Priority Opt[int]  // Priority: its power priority, counted from 0
+	// AmmoInClip and AmmoInHopper are the ammunition in the module's clip
+	// and in its hopper, as the game wrote them with this loadout: each a
+	// whole number not below 0, and not given for a module the line gives
+	// no such number for.
+	AmmoInClip   Opt[int]
+	AmmoInHopper Opt[int]
+	Engineering  Opt[Engineering] // Engineering: left out for a module with none
 }
 
 // Engineering is the engineering of a module as a Loadout or an

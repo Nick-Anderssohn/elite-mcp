@@ -22,7 +22,9 @@ import (
 // grade, progress and experimental effect; and each modified value, as
 // numbers equal to within one part in a million. A slot filled in one and
 // empty in the other is a mismatch. Health, ammunition, on or off, priority
-// and the ship's figures are not compared. A part the loadout held says is
+// and the ship's figures, its rebuy cost among them, are not compared: no line
+// reports the ammunition or the figures between two loadout lines, so the
+// value held is by rule the older one. A part the loadout held says is
 // not known since a change is not compared: that is the only reason a part
 // is left out. The first loadout line of a ship is set aside: nothing was
 // held.

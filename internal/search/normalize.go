@@ -34,8 +34,14 @@ import (
 // market part together with ships or modules: each kind of data has its own
 // age limit. Ships and Modules are copied, so Service may write into them.
 //
-// A query with no market part, no ships and no modules does not use
-// MaxAgeDays, and keeps it as given.
+// With HomeRareGoods: a MaxAgeDays of 0 is DefaultRareGoodsMaxAgeDays.
+// HomeRareGoods together with a market part, ships or modules is rejected,
+// for the field HomeRareGoods: each kind of data has its own age limit. It
+// has no market part, so its sort is by distance, and SortPrice is rejected
+// by the rule above.
+//
+// A query with no market part, no HomeRareGoods, no ships and no modules
+// does not use MaxAgeDays, and keeps it as given.
 //
 // Normalize does not set the freshness window: only Service does.
 //
@@ -95,6 +101,11 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 		// their own, and no tool asks for both.
 		return StationQuery{}, invalid("Market", ProblemNotInSet, q.Market.Commodity)
 	}
+	if n.HomeRareGoods && (n.Market != nil || n.Ships != nil || n.Modules != nil) {
+		// The stations rare goods come from are a market search of their
+		// own, with an age limit of their own.
+		return StationQuery{}, invalid("HomeRareGoods", ProblemNotInSet, strconv.FormatBool(q.HomeRareGoods))
+	}
 	if n.needsWindow() {
 		switch {
 		case q.MaxAgeDays < 0:
@@ -103,6 +114,8 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 			return StationQuery{}, invalid("MaxAgeDays", ProblemAboveMax, strconv.Itoa(q.MaxAgeDays))
 		case q.MaxAgeDays == 0 && n.Market != nil:
 			n.MaxAgeDays = DefaultMarketMaxAgeDays
+		case q.MaxAgeDays == 0 && n.HomeRareGoods:
+			n.MaxAgeDays = DefaultRareGoodsMaxAgeDays
 		case q.MaxAgeDays == 0:
 			n.MaxAgeDays = DefaultShipsAndModulesMaxAgeDays
 		}

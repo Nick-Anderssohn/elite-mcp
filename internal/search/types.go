@@ -35,6 +35,12 @@ const (
 	// DefaultShipsAndModulesMaxAgeDays is the age limit for shipyard and
 	// outfitting data when a query that asks for ships or modules gives none.
 	DefaultShipsAndModulesMaxAgeDays = 30
+	// DefaultRareGoodsMaxAgeDays is the age limit for market data when a
+	// query for the stations rare goods come from (StationQuery.HomeRareGoods)
+	// gives none. Where a rare good comes from still answers the question
+	// when the market is weeks old; a limit of 3 days left out 20 of the 114
+	// such stations on the day it was measured, 2026-12-11.
+	DefaultRareGoodsMaxAgeDays = 30
 	// MaxAgeDaysLimit is the greatest age limit a query may give.
 	MaxAgeDaysLimit = 365
 	// DefaultMinSupply is the least supply when buying and a market part
@@ -63,6 +69,11 @@ const (
 	// and counts the offers it left out in Station.ModulesOmitted. It is at
 	// least MaxModules, so every filter keeps an offer.
 	MaxModuleOffers = 4
+	// MaxRareGoods is the most rare goods a row of a search for the stations
+	// rare goods come from keeps in Station.RareGoods. Service keeps the
+	// first in the source's order and counts the rest in
+	// Station.RareGoodsOmitted. It is twice the most seen at one station.
+	MaxRareGoods = 4
 
 	// MaxMaterialPercent is the greatest share of a body's surface a
 	// material filter may ask for, in percent.
@@ -189,6 +200,21 @@ type MarketOffer struct {
 	SellPrice int    // what the player is paid per unit
 	Supply    int    // units the station has to sell
 	Demand    int    // units the station will buy
+	// Rare is true when the source marks the commodity as a rare good, and
+	// HomeStation when it marks this station as the one that rare good comes
+	// from. Each is false when the source marks nothing. The server holds no
+	// list of rare goods: these marks are the one place it learns of them.
+	Rare        bool
+	HomeStation bool
+}
+
+// IsHomeRareGood reports whether o is a rare good that comes from the
+// station whose offer it is: the source marks it both as a rare good and as
+// coming from this station. It is the one place the rule is written; a
+// source keeps a row's rare goods by it, and VerifyStations checks rows with
+// it.
+func (o MarketOffer) IsHomeRareGood() bool {
+	return o.Rare && o.HomeStation
 }
 
 // For returns the price and quantity of o that matter to a player on side
@@ -272,11 +298,18 @@ type StationQuery struct {
 	// every one of these filters. A query with modules only runs inside a
 	// freshness window on the outfitting data.
 	Modules []ModuleFilter
+	// HomeRareGoods asks for the stations that some rare good comes from:
+	// each row's market lists an offer the source marks both as a rare good
+	// and as coming from that station (MarketOffer.IsHomeRareGood). It cannot
+	// be given with a market part, ships or modules, and such a query only
+	// runs inside a freshness window on the market data.
+	HomeRareGoods bool
 	// MaxAgeDays is how old the data the query asks about may be, in days:
-	// the market data with a market part, the shipyard data with ships, the
-	// outfitting data with modules. 0 means DefaultMarketMaxAgeDays with a
-	// market part and DefaultShipsAndModulesMaxAgeDays with ships or
-	// modules. A query with none of the three does not use it.
+	// the market data with a market part or HomeRareGoods, the shipyard data
+	// with ships, the outfitting data with modules. 0 means
+	// DefaultMarketMaxAgeDays with a market part, DefaultRareGoodsMaxAgeDays
+	// with HomeRareGoods and DefaultShipsAndModulesMaxAgeDays with ships or
+	// modules. A query with none of these does not use it.
 	MaxAgeDays int
 
 	// StationName asks for stations of this name. A caller writes it as it
@@ -305,8 +338,9 @@ type StationQuery struct {
 	FactionSpellings FactionSpellings
 
 	// window is the span the data the query asks about must lie in. One is
-	// enough: Normalize refuses a market part with ships or modules, and the
-	// shipyard and outfitting data share MaxAgeDays. Only Service sets it,
+	// enough: Normalize refuses a market part or HomeRareGoods with ships or
+	// modules, and either of the first two with the other, and the shipyard
+	// and outfitting data share MaxAgeDays. Only Service sets it,
 	// from its clock, so no caller can run such a search without one or with
 	// one of its own.
 	window TimeWindow
@@ -338,10 +372,11 @@ func (q StationQuery) SearchedFactionNames(name string) []string {
 }
 
 // MarketWindow returns the span the market data of q's results must lie in,
-// and whether q has one. Only Service sets it: a query with a market part
-// that did not come from Service has none, and no source may search with it.
+// and whether q has one. Only Service sets it, for a query with a market
+// part or HomeRareGoods: such a query that did not come from Service has
+// none, and no source may search with it.
 func (q StationQuery) MarketWindow() (TimeWindow, bool) {
-	return q.windowIf(q.Market != nil)
+	return q.windowIf(q.Market != nil || q.HomeRareGoods)
 }
 
 // ShipyardWindow returns the span the shipyard data of q's results must lie
@@ -367,9 +402,9 @@ func (q StationQuery) windowIf(asks bool) (TimeWindow, bool) {
 }
 
 // needsWindow reports whether q asks for data that must be fresh: a market
-// part, ships or modules.
+// part, HomeRareGoods, ships or modules.
 func (q StationQuery) needsWindow() bool {
-	return q.Market != nil || len(q.Ships) > 0 || len(q.Modules) > 0
+	return q.Market != nil || q.HomeRareGoods || len(q.Ships) > 0 || len(q.Modules) > 0
 }
 
 // IncludesClass reports whether q's results may hold stations of class c:
@@ -409,9 +444,19 @@ type Station struct {
 	UpdatedAt          time.Time
 
 	// Market is the station's offer for the commodity the query asked
-	// about, and nothing else. It is nil when the query has no market part,
-	// or when the station's market does not list that commodity.
+	// about, and nothing else, with the source's marks of a rare good. It is
+	// nil when the query has no market part, or when the station's market
+	// does not list that commodity.
 	Market *MarketOffer
+	// RareGoods are the station's offers that the source marks both as a
+	// rare good and as coming from this station (MarketOffer.IsHomeRareGood),
+	// in the source's order, and nothing else. Nil for a query without
+	// HomeRareGoods. A source returns every such offer; Service keeps at most
+	// MaxRareGoods of them, the first.
+	RareGoods []MarketOffer
+	// RareGoodsOmitted is how many such offers Service left out of RareGoods
+	// to keep within MaxRareGoods.
+	RareGoodsOmitted int
 	// MarketUpdatedAt is when the station's market data was last updated.
 	MarketUpdatedAt time.Time
 

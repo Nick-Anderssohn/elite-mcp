@@ -283,15 +283,14 @@ func verifyStar(q StarQuery, s Star) string {
 // VerifyStations reports whether every row satisfies the query and the rows
 // are in the requested order. q must be normalised, with its open names, its
 // station names and its controlling faction in the source's spelling, and a
-// query with a market part,
-// ships or modules must carry its freshness window. A breach is a
-// *SourceContractError naming the first row that broke the query; it proves
-// the source ignored part of the request.
+// query with a market part, HomeRareGoods, ships or modules must carry its
+// freshness window. A breach is a *SourceContractError naming the first row
+// that broke the query; it proves the source ignored part of the request.
 func VerifyStations(q StationQuery, p StationPage) error {
 	if q.needsWindow() && q.window.From.IsZero() {
 		// Only Service sets the window, so this is a bug in the caller, not
 		// a breach by the source.
-		return fmt.Errorf("search: a query with a market part, ships or modules has no freshness window; did it come from Service?")
+		return fmt.Errorf("search: a query with a market part, rare goods, ships or modules has no freshness window; did it come from Service?")
 	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
@@ -358,10 +357,41 @@ func verifyStation(q StationQuery, s Station) string {
 			return why
 		}
 	}
+	if why := verifyRareGoods(q, s); why != "" {
+		return why
+	}
 	if why := verifyShips(q, s); why != "" {
 		return why
 	}
 	return verifyModules(q, s)
+}
+
+// verifyRareGoods returns why s's rare goods do not satisfy q, or "" when
+// they do. For a query with HomeRareGoods, s lists at least one rare good,
+// which proves the source applied the filter, every one it lists is marked
+// both as a rare good and as coming from s (MarketOffer.IsHomeRareGood), and
+// its market data lies inside the window. A row of any other query lists
+// none.
+func verifyRareGoods(q StationQuery, s Station) string {
+	if !q.HomeRareGoods {
+		if len(s.RareGoods) > 0 {
+			return fmt.Sprintf("lists %d rare goods, which the query did not ask for", len(s.RareGoods))
+		}
+		return ""
+	}
+	if len(s.RareGoods) == 0 {
+		return "lists no rare good that comes from it, and the stations rare goods come from were asked for"
+	}
+	for _, o := range s.RareGoods {
+		if !o.IsHomeRareGood() {
+			return fmt.Sprintf("lists %s among the rare goods that come from it, and it is not marked both as a rare good and as coming from it (rare %t, home station %t)",
+				o.Commodity, o.Rare, o.HomeStation)
+		}
+	}
+	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
+		return outsideWindow("market", s.MarketUpdatedAt, w)
+	}
+	return ""
 }
 
 // verifyShips returns why s's ship offers do not satisfy q's ships, or ""

@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-12T13:15:40Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev on 2026-12-12, by sending the requests the program builds for scenario M5 on the real clock, then trimmed by hand: the system lookup keeps at most three systems; the type list is kept whole; the commodity list (responses/market.json) keeps all 411 of its names, and its min_max keeps only the entry for Lavian Brandy. Spansh answered the station search with no row that day, because Lave Station listed a supply of 0 of Lavian Brandy, so responses/stations.json is that answer with one row added by hand, its count set to 1: the row of Lave Station from M4's recorded answer of the same day, recorded four seconds earlier, trimmed as M4's rows are (its market list cut to Lavian Brandy, marked is_rare and is_home_station, one entry marked is_rare alone and one entry with neither mark), with the supply of its Lavian Brandy entry set to 24, the figure measured on 2026-12-11. No other recorded answer was edited by hand. requests/stations.json is the body the program sent: its market_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. The row's market data, 2026-12-12T11:27:56Z, lies 70.2 hours inside the 3-day window cut from it (the default age limit of a named commodity).",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Lave",
+      "answers": [{"file": "responses/systems.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/market",
+      "answers": [{"file": "responses/market.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

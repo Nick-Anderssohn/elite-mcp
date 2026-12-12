@@ -438,6 +438,54 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "M4",
+			Question: "Which rare goods can I buy within 30 ly of Lave, and at which stations?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Lave",
+				"rare_goods":       true,
+				"max_distance_ly":  30,
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("rare_goods", true),
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIsNot("kind", "fleet_carrier"),
+					// 30 days, the default age of a rare goods search.
+					atMost("market_age_hours", 720),
+					eachEntry("home_rare_goods",
+						fieldHasText("commodity"),
+						atLeast("price_cr", 0),
+						atLeast("supply", 0),
+					),
+				),
+			),
+		},
+		{
+			ID:       "M5",
+			Question: "Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Lave",
+				"commodity":        "Lavian Brandy",
+				"intent":           "buy",
+				"max_distance_ly":  30,
+				"sort_by":          "distance",
+			},
+			// A day on which the one station lists no supply is a correct
+			// empty answer.
+			WantRows: false,
+			Check: all(
+				resultIs("commodity", "Lavian Brandy"),
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIsNot("kind", "fleet_carrier"),
+					fieldIs("rare_good", true),
+				),
+			),
+		},
+		{
 			ID:       "P1",
 			Question: "Which is the nearest station to Sol that sells a Python Mk II?",
 			Tool:     "find_ships_and_modules",

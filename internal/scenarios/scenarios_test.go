@@ -358,6 +358,15 @@ func TestChecks(t *testing.T) {
 	m1 := map[string]any{"name": "A", "quantity": 1000.0, "distance_ly": 50.0, "market_age_hours": 72.0, "kind": "station", "price_cr": 47000.0}
 	m2 := map[string]any{"name": "A", "quantity": 500.0, "distance_ly": 100.0, "largest_pad": "large", "price_cr": 300000.0}
 	m3 := map[string]any{"name": "A", "quantity": 200.0, "market_age_hours": 24.0, "distance_ly": 3.9}
+	// A row of a rare goods search, and the result that holds such rows.
+	rareGood := map[string]any{"commodity": "Example Brandy", "price_cr": 0.0, "supply": 0.0}
+	m4 := map[string]any{"name": "A", "kind": "station", "distance_ly": 30.0, "market_age_hours": 720.0, "home_rare_goods": []any{rareGood}}
+	rareGoods := func(rows ...map[string]any) map[string]any {
+		r := result(rows...)
+		r["rare_goods"] = true
+		return r
+	}
+	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
 	python := map[string]any{"name": "Python MkII", "price_cr": 67527360.0}
 	p1 := map[string]any{"name": "A", "ships": []any{python}, "shipyard_age_days": 30.0, "distance_ly": 0.0}
 	fsd := func(class float64, rating string) map[string]any {
@@ -1512,6 +1521,27 @@ func TestChecks(t *testing.T) {
 		{"M3", "too_old", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": 25.0})), false},
 		{"M3", "no_age", market("Agronomic Treatment", row(m3, map[string]any{"market_age_hours": nil})), false},
 		{"M3", "out_of_order", market("Agronomic Treatment", m3, row(m3, map[string]any{"distance_ly": 1.0})), false},
+
+		{"M4", "right", rareGoods(row(m4, map[string]any{"distance_ly": 0.0}), m4), true},
+		{"M4", "empty", rareGoods(), true},
+		{"M4", "not_rare_goods", result(m4), false},
+		{"M4", "a_row_with_no_rare_goods", rareGoods(row(m4, map[string]any{"home_rare_goods": []any{}})), false},
+		{"M4", "no_rare_goods_list", rareGoods(row(m4, map[string]any{"home_rare_goods": nil})), false},
+		{"M4", "a_good_with_no_name", rareGoods(row(m4, map[string]any{"home_rare_goods": []any{row(rareGood, map[string]any{"commodity": ""})}})), false},
+		{"M4", "a_good_below_zero", rareGoods(row(m4, map[string]any{"home_rare_goods": []any{rareGood, row(rareGood, map[string]any{"supply": -1.0})}})), false},
+		{"M4", "a_good_with_no_price", rareGoods(row(m4, map[string]any{"home_rare_goods": []any{row(rareGood, map[string]any{"price_cr": nil})}})), false},
+		{"M4", "too_far", rareGoods(row(m4, map[string]any{"distance_ly": 30.01})), false},
+		{"M4", "too_old", rareGoods(row(m4, map[string]any{"market_age_hours": 721.0})), false},
+		{"M4", "fleet_carrier", rareGoods(row(m4, map[string]any{"kind": "fleet_carrier"})), false},
+		{"M4", "out_of_order", rareGoods(m4, row(m4, map[string]any{"distance_ly": 1.0})), false},
+
+		{"M5", "right", market("Lavian Brandy", m5, row(m5, map[string]any{"distance_ly": 30.0, "home_station": nil})), true},
+		{"M5", "empty", market("Lavian Brandy"), true},
+		{"M5", "other_commodity", market("Lavian Brandy Two", m5), false},
+		{"M5", "not_marked_rare", market("Lavian Brandy", row(m5, map[string]any{"rare_good": nil, "home_station": nil})), false},
+		{"M5", "too_far", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 30.5})), false},
+		{"M5", "fleet_carrier", market("Lavian Brandy", row(m5, map[string]any{"kind": "fleet_carrier"})), false},
+		{"M5", "out_of_order", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 2.0}), m5), false},
 
 		{"P1", "right", result(p1, row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python MkII"}}, "distance_ly": 4.0})), true},
 		{"P1", "empty", result(), true},

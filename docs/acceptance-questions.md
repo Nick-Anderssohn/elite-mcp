@@ -29,6 +29,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | M1 | Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock? | Buying, minimum supply, sort by price, fresh data only |
 | M2 | Where is the best place to sell Platinum within 100 ly of Sol? I need a large pad and demand for at least 500. | Selling, minimum demand, pad size, sort by price |
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
+| M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
+| M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 
 ## `find_ships_and_modules`
 

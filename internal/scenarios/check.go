@@ -508,6 +508,27 @@ func resultGives(field string) func(map[string]any) error {
 	}
 }
 
+// eachEntry requires the row's list field to hold at least one entry, and
+// every entry to pass every one of rules, as each rare good of a row must
+// have a name, a price and a supply.
+func eachEntry(field string, rules ...rowRule) rowRule {
+	return func(row map[string]any) error {
+		if err := listNotEmpty(field)(row); err != nil {
+			return err
+		}
+		for i, v := range row[field].([]any) {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				return fmt.Errorf("entry %d of %s is %T, want an object", i, field, v)
+			}
+			if err := passes(entry, asEntryTests(rules)); err != nil {
+				return fmt.Errorf("entry %d of %s: %w", i, field, err)
+			}
+		}
+		return nil
+	}
+}
+
 // listNotEmpty requires the row's list field to hold at least one entry.
 func listNotEmpty(field string) rowRule {
 	return func(row map[string]any) error {

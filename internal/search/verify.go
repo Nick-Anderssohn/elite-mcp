@@ -183,6 +183,9 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if len(q.ControllingPowers) > 0 && !slices.Contains(q.ControllingPowers, s.ControllingPower) {
 		return fmt.Sprintf("controlling Power %q is not one of %q", s.ControllingPower, q.ControllingPowers)
 	}
+	if len(q.Powers) > 0 && !slices.ContainsFunc(s.Powers, func(p string) bool { return slices.Contains(q.Powers, p) }) {
+		return fmt.Sprintf("lists the Powers %q, none of %q", s.Powers, q.Powers)
+	}
 	if len(q.PowerStates) > 0 && !slices.Contains(q.PowerStates, s.PowerState) {
 		return fmt.Sprintf("Power state %q is not one of %v", s.PowerState, q.PowerStates)
 	}

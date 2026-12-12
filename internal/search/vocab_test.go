@@ -139,9 +139,18 @@ func TestLimits(t *testing.T) {
 		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
 	}
 	// The bounds keep a full page of systems inside the tools' result budget.
-	if search.MaxPowers != 2 || search.MaxFactions != 2 || search.MaxActiveStates != 2 {
-		t.Errorf("MaxPowers, MaxFactions, MaxActiveStates = %d, %d, %d, want 2, 2, 2",
-			search.MaxPowers, search.MaxFactions, search.MaxActiveStates)
+	if search.MaxFactions != 2 || search.MaxActiveStates != 2 {
+		t.Errorf("MaxFactions, MaxActiveStates = %d, %d, want 2, 2", search.MaxFactions, search.MaxActiveStates)
+	}
+	// A row can hold every Power of the game, twelve, when no name is longer
+	// than the bound, which is above the 16 characters of the longest name
+	// Spansh lists; and the conflict progress of five Powers.
+	if search.MaxPowers != 12 || search.MaxPowerNameChars != 24 || search.MaxConflictPowers != 5 {
+		t.Errorf("MaxPowers, MaxPowerNameChars, MaxConflictPowers = %d, %d, %d, want 12, 24, 5",
+			search.MaxPowers, search.MaxPowerNameChars, search.MaxConflictPowers)
+	}
+	if search.MaxConflictPowers > search.MaxPowers {
+		t.Errorf("MaxConflictPowers %d is above MaxPowers %d", search.MaxConflictPowers, search.MaxPowers)
 	}
 }
 

@@ -308,8 +308,8 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // blank ControllingFaction means any. FactionSpellings is kept, copied, as
 // given: only Service fills it in.
 //
-// Rejected: an empty reference system, faction state, Power name or name in
-// FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
+// Rejected: an empty reference system, faction state, Power name in
+// ControllingPowers or Powers, or name in FactionsPresent or FactionsAbsent; FactionsPresent and ControllingFaction
 // naming more than MaxFactions different factions together, names that
 // differ only in case counting once (ProblemAboveJointMax, for
 // FactionsPresent); more than MaxFactionsAbsent names in FactionsAbsent
@@ -344,6 +344,9 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 		return SystemQuery{}, err
 	}
 	if n.ControllingPowers, err = uniqueNames("ControllingPowers", q.ControllingPowers); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.Powers, err = uniqueNames("Powers", q.Powers); err != nil {
 		return SystemQuery{}, err
 	}
 	if n.PowerStates, err = uniqueInSet("PowerStates", q.PowerStates, AllPowerStates()); err != nil {

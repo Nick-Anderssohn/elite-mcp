@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
@@ -55,10 +56,10 @@ type Source interface {
 	// spellings answers. Service never hands it an absent faction. It
 	// returns the rows, nearest first, with Total and
 	// TotalIsCapped; Service fills in Reference, Page and Limit. A row holds
-	// every faction and every Power the source lists for the system, each
-	// faction with every state of its three lists, its government and its
-	// allegiance, with allegiances, security and Power state as the domain's
-	// values.
+	// every faction, every Power and every entry of conflict progress the
+	// source lists for the system, each faction with every state of its three
+	// lists, its government and its allegiance, with allegiances, security
+	// and Power state as the domain's values.
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -212,8 +213,8 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // system to its canonical name, resolves every faction state and Power to the
 // source's own spelling, then every named faction, present, in control and
 // absent, to every spelling of it (see resolveFactionName), runs the search
-// through the source, verifies the result, and trims each row's factions and
-// Powers (see trimSystems). Rows reach the caller only when they pass
+// through the source, verifies the result, and trims each row's factions,
+// Powers and conflict progress (see trimSystems). Rows reach the caller only when they pass
 // verification; on any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
@@ -369,10 +370,11 @@ func (s *Service) SystemFactions(ctx context.Context, name string) (SystemFactio
 }
 
 // resolveSystemNames replaces every open name in n, a normalised system
-// query, with the source's own spelling: each faction state, then each Power,
-// fetching each list only when n uses it. Two names that resolve to one are
-// then asked for once. Every unknown name of both lists is one
-// *UnknownNamesError (see nameResolver).
+// query, with the source's own spelling: each faction state, then each
+// controlling Power, then each Power of the system's list, fetching each list
+// only when n uses it, and the Power list once for both. Two names that
+// resolve to one are then asked for once. Every unknown name of the three
+// lists is one *UnknownNamesError (see nameResolver).
 func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error {
 	r := s.nameResolver()
 	var err error
@@ -382,19 +384,33 @@ func (s *Service) resolveSystemNames(ctx context.Context, n *SystemQuery) error 
 	if n.ControllingPowers, err = r.distinct(ctx, VocabPower, n.ControllingPowers); err != nil {
 		return r.stop(err)
 	}
+	if n.Powers, err = r.distinct(ctx, VocabPower, n.Powers); err != nil {
+		return r.stop(err)
+	}
 	return r.err()
 }
 
 // trimSystems returns rows with each row cut to stay small: the factions
-// keptFactions chooses and the Powers keptPowers chooses. rows have passed
+// keptFactions chooses, the Powers keptPowers chooses and the entries of
+// conflict progress keptConflictProgress chooses. rows have passed
 // verification. The rows are copied; the source's are not changed.
 func (q SystemQuery) trimSystems(rows []SystemInfo) []SystemInfo {
 	out := slices.Clone(rows)
+	asked := q.askedPowers()
 	for i := range out {
 		out[i].Factions, out[i].FactionsOmitted = q.keptFactions(out[i])
-		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower)
+		out[i].Powers, out[i].PowersOmitted = keptPowers(out[i].Powers, out[i].ControllingPower, asked)
+		out[i].ConflictProgress, out[i].ConflictProgressOmitted = keptConflictProgress(out[i].ConflictProgress, asked)
 	}
 	return out
+}
+
+// askedPowers returns the Powers q asks about by name, in the source's
+// spelling once q is resolved: those of Powers. A row keeps their Powers and
+// their entries of conflict progress before any other (see keptPowers and
+// keptConflictProgress). It is the one place the list is written.
+func (q SystemQuery) askedPowers() []string {
+	return q.Powers
 }
 
 // keptFactions returns at most MaxFactions of row's factions that q asks
@@ -459,11 +475,42 @@ func (q SystemQuery) keptActiveStates(states []string) []string {
 	return kept
 }
 
-// keptPowers returns at most MaxPowers of powers, in their order, in a new
-// slice, and how many it left out. The controlling Power is kept first when
-// powers lists it, then the rest. It returns nil for no Powers.
-func keptPowers(powers []string, controlling string) ([]string, int) {
-	return keepBest(powers, MaxPowers, preferring(func(p string) bool { return p != "" && p == controlling }))
+// keptPowers returns at most MaxPowers of powers, none with a name longer
+// than MaxPowerNameChars, in their order, in a new slice, and how many it left
+// out, a name too long among them. Kept first is the controlling Power when
+// powers lists it, then the Powers of asked, then the rest. It returns nil for
+// no Powers.
+func keptPowers(powers []string, controlling string, asked []string) ([]string, int) {
+	fits := slices.DeleteFunc(slices.Clone(powers), func(p string) bool { return !powerNameFits(p) })
+	kept, _ := keepBest(fits, MaxPowers, func(a, b string) int {
+		return cmp.Or(
+			preferring(func(p string) bool { return p != "" && p == controlling })(a, b),
+			preferring(func(p string) bool { return slices.Contains(asked, p) })(a, b),
+		)
+	})
+	return kept, len(powers) - len(kept)
+}
+
+// keptConflictProgress returns at most MaxConflictPowers of entries, none
+// with a Power's name longer than MaxPowerNameChars, in a new slice, and how
+// many it left out, a name too long among them. Kept first are the entries of
+// the Powers of asked, then those of the highest progress; the kept entries
+// are ordered highest first, ties in the order of entries. It returns nil for
+// no entries.
+func keptConflictProgress(entries []PowerProgress, asked []string) ([]PowerProgress, int) {
+	fits := slices.DeleteFunc(slices.Clone(entries), func(e PowerProgress) bool { return !powerNameFits(e.Power) })
+	highest := func(a, b PowerProgress) int { return cmp.Compare(b.Progress, a.Progress) }
+	kept, _ := keepBest(fits, MaxConflictPowers, func(a, b PowerProgress) int {
+		return cmp.Or(preferring(func(e PowerProgress) bool { return slices.Contains(asked, e.Power) })(a, b), highest(a, b))
+	})
+	slices.SortStableFunc(kept, highest)
+	return kept, len(entries) - len(kept)
+}
+
+// powerNameFits reports whether name, a Power's name as the source writes
+// it, has at most MaxPowerNameChars characters.
+func powerNameFits(name string) bool {
+	return utf8.RuneCountInString(name) <= MaxPowerNameChars
 }
 
 // keepBest returns the n best of items by better, which orders the best
@@ -785,6 +832,7 @@ func freshnessWindow(now time.Time, maxAgeDays int) TimeWindow {
 // with all of them. Each list is fetched once, when the call uses it.
 type nameResolver struct {
 	s       *Service
+	lists   map[OpenVocabulary][]string // the lists fetched so far
 	unknown []*UnknownNameError
 }
 
@@ -793,13 +841,20 @@ func (s *Service) nameResolver() *nameResolver { return &nameResolver{s: s} }
 
 // names returns the source's own spelling of each of given in its list for v,
 // in order, with "" in the place of a name the list does not hold. The list
-// is fetched once. Each name is resolved by resolveName; each unknown one is
+// is fetched once for the call, however many of its lists use it. Each name is resolved by resolveName; each unknown one is
 // kept, once however often it was typed, for err. The error is the source's
 // alone.
 func (r *nameResolver) names(ctx context.Context, v OpenVocabulary, given []string) ([]string, error) {
-	names, err := r.s.src.Names(ctx, v)
-	if err != nil {
-		return nil, err
+	names, ok := r.lists[v]
+	if !ok {
+		var err error
+		if names, err = r.s.src.Names(ctx, v); err != nil {
+			return nil, err
+		}
+		if r.lists == nil {
+			r.lists = map[OpenVocabulary][]string{}
+		}
+		r.lists[v] = names
 	}
 	out := make([]string, len(given))
 	for i, g := range given {

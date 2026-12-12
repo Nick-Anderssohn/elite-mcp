@@ -84,17 +84,37 @@ const (
 	// filter keeps its ring.
 	MaxRings = 2
 
-	// MaxPowers, MaxFactions and MaxActiveStates bound how long a system
-	// row's lists can be, so that a full page of answers stays small. A
-	// system can hold every Power and many factions, and a faction can be in
-	// many states at once; the query does not bound any of them. They keep a
-	// full page inside the tools' result budget with every name at 60
-	// characters (searchtools' TestLargestAnswerFitsBudget).
+	// MaxPowers, MaxConflictPowers, MaxFactions and MaxActiveStates bound how
+	// long a system row's lists can be, so that a full page of answers stays
+	// small. A system can hold every Power and many factions, and a faction
+	// can be in many states at once; the query does not bound any of them.
+	// They keep a full page inside the tools' result budget with every name
+	// at 60 characters, but a Power's name in a list, which is at
+	// MaxPowerNameChars (searchtools' TestLargestAnswerFitsBudget).
 	//
-	// MaxPowers is the most Powers a system row keeps. Service keeps the
-	// controlling Power first, then the rest in the source's order, and counts
-	// the Powers it left out in SystemInfo.PowersOmitted.
-	MaxPowers = 2
+	// MaxPowers is the most Powers a system row keeps: 12, the number of
+	// Powers the game has, so that a row can show every Power the source
+	// lists for it. Service keeps the controlling Power first, then the
+	// Powers the query asked for (see SystemQuery.askedPowers), then the rest,
+	// the kept ones in the source's order, none with a name longer than
+	// MaxPowerNameChars, and counts the Powers it left out in
+	// SystemInfo.PowersOmitted (see keptPowers).
+	MaxPowers = 12
+	// MaxPowerNameChars is the most characters a Power's name in a row's list
+	// of Powers, or in an entry of its conflict progress, may have to be kept.
+	// The longest name of Spansh's closed list of Powers has 16; the bound is
+	// what lets MaxPowers names fit a full page. A longer name is left out and
+	// counted with the others left out. spansh's
+	// TestRecordedPowerListFitsTheBounds and TestLiveSystemLists hold
+	// Spansh's list inside MaxPowers names of at most this many characters,
+	// so that a Power the game adds is seen before a row loses it.
+	MaxPowerNameChars = 24
+	// MaxConflictPowers is the most entries of conflict progress a system row
+	// keeps. Service keeps the entries of the Powers the query asked for
+	// first, then those of the highest progress, orders the kept ones highest
+	// first, and counts the entries it left out in
+	// SystemInfo.ConflictProgressOmitted (see keptConflictProgress).
+	MaxConflictPowers = 5
 	// MaxFactions is the most factions a system row keeps. Service keeps
 	// only the factions in a state the query asked for: those whose main state
 	// was asked for first, then those matched only through an active state,
@@ -578,8 +598,15 @@ type SystemQuery struct {
 	// A caller writes each as it likes; Service replaces it with the source's
 	// exact spelling before searching.
 	ControllingPowers []string
-	PowerStates       []PowerState // any of these
-	MinPopulation     int64        // 0 means no limit
+	// Powers asks for a system whose list of Powers holds any of these,
+	// whoever controls it. A caller writes each as it likes; Service replaces
+	// it with the source's exact spelling before searching. The source's
+	// list has been seen to leave out the Power that controls a system, so
+	// a Power's own systems are asked for with ControllingPowers, never
+	// with Powers.
+	Powers        []string
+	PowerStates   []PowerState // any of these
+	MinPopulation int64        // 0 means no limit
 	// FactionsPresent asks for a system where every one of these minor
 	// factions is present, unlike the other lists. ControllingFaction asks
 	// for a system this minor faction controls; empty means any. Together
@@ -679,16 +706,36 @@ type SystemInfo struct {
 	// ControllingPower is the source's own name; empty without Powerplay.
 	ControllingPower string
 	// Powers are the Powers the source lists for the system, in its own
-	// spelling. A source returns every one; Service keeps at most MaxPowers.
+	// spelling. A source returns every one; Service keeps at most MaxPowers,
+	// none with a name longer than MaxPowerNameChars (see keptPowers).
 	Powers []string
 	// PowersOmitted is how many Powers Service left out of Powers to keep
-	// within MaxPowers.
+	// within MaxPowers and MaxPowerNameChars.
 	PowersOmitted        int
 	PowerState           PowerState // empty without Powerplay, or one the domain does not know
-	PowerControlProgress float64    // a fraction of 1
+	PowerControlProgress float64    // as the source gives it; community tools read it as a fraction of the state's control points
 	PowerReinforcement   int64
 	PowerUndermining     int64
-	UpdatedAt            time.Time
+	// ConflictProgress is the source's figure of each Power's progress toward
+	// taking the system, nil when it gives none; Spansh has been seen to give
+	// it for a system in the unoccupied state alone, some of which also name
+	// a controlling Power. A source returns every entry, in its own order;
+	// Service keeps at most MaxConflictPowers, none with a name longer than
+	// MaxPowerNameChars (see keptConflictProgress).
+	ConflictProgress []PowerProgress
+	// ConflictProgressOmitted is how many entries Service left out of
+	// ConflictProgress to keep within MaxConflictPowers and
+	// MaxPowerNameChars.
+	ConflictProgressOmitted int
+	UpdatedAt               time.Time
+}
+
+// PowerProgress is one Power's conflict progress in a system: the Power in
+// the source's spelling, and the figure as the source gives it, which
+// community tools read as a fraction of what taking the system needs.
+type PowerProgress struct {
+	Power    string
+	Progress float64
 }
 
 // ControlledBy reports whether f is the minor faction that controls s: f has

@@ -67,6 +67,10 @@ import (
 //     symbol is the table's name, character for character: nothing is
 //     matched loosely and no "s" is dropped. Its code is the symbol, in
 //     normal form; the display name is never printed.
+//   - signal_types: the type of every signal line, read through journal,
+//     judged against commander.AllSignalTypes as the server compares it, as
+//     written, case and all. Its code is the word as the game wrote it. A
+//     signal's name is never read here.
 //
 // It also counts, and reports without asserting, the four display texts the
 // reader gives beside a plain value (display_texts): the twin of a station's
@@ -83,11 +87,13 @@ import (
 // for the first such line to show whether the reader took it.
 //
 // It is the one check allowed to print a value: a game code its table
-// lacks, a legal state word the list lacks, or the symbol of a material
-// whose display name is not the table's name, one on a line, and nothing
-// else of the line or file it stood in (approved by the owner on 2026-12-05,
-// for the legal state on 2026-12-06, and for the material names with the
-// plan of cycle 23, docs/decisions.md).
+// lacks, a legal state word the list lacks, the symbol of a material whose
+// display name is not the table's name, or a signal type word the list
+// lacks, one on a line, and nothing else of the line or file it stood in
+// (approved by the owner on 2026-12-05, for the legal state on 2026-12-06,
+// for the material names with the plan of cycle 23, and for the signal types
+// with the plan of cycle 32, docs/decisions.md): a signal type is a word the
+// game defines and no player types.
 
 // The tables the check covers, in the order it reports them.
 const (
@@ -101,10 +107,11 @@ const (
 	tableRanks         = "ranks"
 	tableLegal         = "legal_states"
 	tableMaterialNames = "material_names"
+	tableSignalTypes   = "signal_types"
 )
 
 // symbolTables are the tables, in report order.
-var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames}
+var symbolTables = []string{tableMaterials, tableModules, tablePowerPlants, tableStarClasses, tableEngineers, tableBlueprints, tableEffects, tableRanks, tableLegal, tableMaterialNames, tableSignalTypes}
 
 // powerCapacityLabel is the label of a modified value that states a power
 // plant's capacity.
@@ -204,7 +211,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 	}
 
 	materials, modules, plants, stars, engineers := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
-	blueprints, effects, ranks, legal := codeSet{}, codeSet{}, codeSet{}, codeSet{}
+	blueprints, effects, ranks, legal, signalTypes := codeSet{}, codeSet{}, codeSet{}, codeSet{}, codeSet{}
 	displayNames := map[string]map[string]bool{}
 	r := symbolReading{Unreadable: unreadable}
 	for _, b := range batches {
@@ -215,6 +222,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			engineerIDs(e, engineers)
 			engineeringCodes(e, blueprints, effects)
 			rankCodes(e, ranks)
+			signalTypeOf(e, signalTypes)
 			givenDisplayTexts(e, &r.DisplayTexts)
 		}
 	}
@@ -275,6 +283,7 @@ func checkSymbols(ctx context.Context, dir string) (symbolReading, error) {
 			}
 			return true
 		}),
+		tableSignalTypes: signalTypes.count(tableSignalTypes, commander.SignalTypeListed),
 	}
 	return r, nil
 }
@@ -468,6 +477,16 @@ func listedLegalState(word string) bool {
 	return slices.ContainsFunc(commander.AllLegalStateWords(), func(w string) bool { return strings.EqualFold(w, word) })
 }
 
+// signalTypeOf adds the type of a signal line to signalTypes, as the game
+// wrote it: not in normal form, as the server compares it as written, so
+// that a word the list lacks is printed as written. A line with no type adds
+// nothing: the reader gives none for a type that is empty or only spaces.
+func signalTypeOf(e commander.Event, signalTypes codeSet) {
+	if s, ok := e.(commander.SignalDiscovered); ok && s.Type.Given {
+		signalTypes[s.Type.Value] = true
+	}
+}
+
 // statesCapacity reports whether a module's engineering states its power
 // capacity among its modified values.
 func statesCapacity(e commander.Opt[commander.Engineering]) bool {
@@ -648,7 +667,8 @@ func rawDisplayTexts(data []byte, c *displayTextCount) {
 // on a line, and nothing else. The materials, modules, engineers, blueprints,
 // experimental_effects, ranks and material_names subtests also need one of
 // their kind to have been seen; legal_states passes with nothing seen, when
-// there is no Status.json or it holds no legal state. The check needs every
+// there is no Status.json or it holds no legal state, and signal_types with no
+// signal line. The check needs every
 // journal file to be read and every line to be decoded, or it could miss a
 // code. It also logs the line of the display texts, which no subtest
 // asserts.

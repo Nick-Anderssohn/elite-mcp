@@ -493,16 +493,28 @@ func TestOutageEndToEnd(t *testing.T) {
 	})
 }
 
-// TestBadArgumentsSendNoRequest checks that arguments outside the tool's
-// schema are rejected, by the SDK and in its own words, before any request
-// reaches Spansh. The cases that name no starting system, or an empty one,
-// are not bad arguments: such a search starts from the player's system. On
-// this server, whose journal folder is the test's own missing folder, each
-// gets the error that names the journal folder flag, and still sends no
-// request.
+// TestBadArgumentsSendNoRequest checks that bad arguments are rejected
+// before any request reaches Spansh: most are outside the tool's schema and
+// are rejected by the SDK, in its own words. find_commodity_markets requires
+// neither a commodity nor an intent in its schema, since a rare goods search
+// takes neither: a call with neither a commodity nor rare_goods, and a rare
+// goods call with an argument of one commodity, are refused by the tool's
+// own rules, and a commodity with no intent by the domain's, each still
+// before any request. The cases that name no starting system, or an empty
+// one, are not bad arguments: such a search starts from the player's
+// system. On this server, whose journal folder is the test's own missing
+// folder, each gets the error that names the journal folder flag, and
+// still sends no request.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
 	market := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
+	rareGoods := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "rare_goods": true}
 		for k, v := range extra {
 			args[k] = v
 		}
@@ -591,6 +603,11 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
 		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
 		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
+		{"market_rare_goods_with_commodity", "find_commodity_markets", rareGoods(map[string]any{"commodity": "Tritium"})},
+		{"market_rare_goods_to_sell", "find_commodity_markets", rareGoods(map[string]any{"intent": "sell"})},
+		{"market_rare_goods_min_quantity", "find_commodity_markets", rareGoods(map[string]any{"min_quantity": 5})},
+		{"market_rare_goods_by_price", "find_commodity_markets", rareGoods(map[string]any{"sort_by": "price"})},
+		{"market_rare_goods_not_a_boolean", "find_commodity_markets", rareGoods(map[string]any{"rare_goods": "yes"})},
 		{"ships_too_many", shipsTool, ships(map[string]any{"ships": []string{"Anaconda", "Python", "Cutter", "Corvette"}})},
 		{"ships_not_strings", shipsTool, ships(map[string]any{"ships": []any{5}})},
 		{"modules_too_many", shipsTool, ships(map[string]any{"modules": tooMany(search.MaxModules + 1)})},

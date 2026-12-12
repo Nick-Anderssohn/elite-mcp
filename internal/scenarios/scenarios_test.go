@@ -407,6 +407,15 @@ func TestChecks(t *testing.T) {
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
+	// The rows of a search by a named faction: Mother Gaia present, and in
+	// control; and a station of Sol it controls.
+	present := map[string]any{"name": "Mother Gaia", "state": "None", "influence_percent": 29.7, "government": "Democracy", "allegiance": "federation"}
+	controls := row(present, map[string]any{"controls_system": true})
+	otherFaction := map[string]any{"name": "Example Union", "state": "Boom", "influence_percent": 40.0}
+	y6 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
+	y7 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
+	s7 := map[string]any{"name": "Abraham Lincoln", "system": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia"}
+
 	// The factions of one system: Sol's, two of them, the first controlling
 	// it.
 	solGaia := map[string]any{"name": "Mother Gaia", "influence_percent": 29.7, "state": "None", "controls_system": true}
@@ -1399,6 +1408,16 @@ func TestChecks(t *testing.T) {
 		{"S5", "other_system", result(row(s5, map[string]any{"system": "Sol"})), false},
 		{"S5", "no_system", result(row(s5, map[string]any{"system": nil})), false},
 
+		// Every row is in Sol, so any order is right.
+		{"S7", "right", result(s7, row(s7, map[string]any{"name": "Ehrlich City", "distance_ly": 0.0})), true},
+		{"S7", "empty", result(), true},
+		{"S7", "other_system", result(row(s7, map[string]any{"system": "Alpha Centauri"})), false},
+		{"S7", "no_system", result(row(s7, map[string]any{"system": nil})), false},
+		{"S7", "other_controller", result(s7, row(s7, map[string]any{"controlling_faction": "Sol Workers' Party"})), false},
+		{"S7", "other_capitals", result(row(s7, map[string]any{"controlling_faction": "mother gaia"})), false},
+		{"S7", "a_fleet_carrier", result(row(s7, map[string]any{"controlling_faction": "FleetCarrier"})), false},
+		{"S7", "no_controller", result(row(s7, map[string]any{"controlling_faction": nil})), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -1549,6 +1568,28 @@ func TestChecks(t *testing.T) {
 		{"Y5", "spansh_raw_value", systems(row(y5, map[string]any{"security": "$GALAXY_MAP_SECURITY_low_criminal;"})), false},
 		{"Y5", "too_far", systems(row(y5, map[string]any{"distance_ly": 100.01})), false},
 		{"Y5", "no_distance", systems(row(y5, map[string]any{"distance_ly": nil})), false},
+
+		// Another faction may be shown beside the one named, and may control
+		// the system.
+		{"Y6", "right", systems(y6, row(y6, map[string]any{"name": "Example One", "distance_ly": 4.38, "controlling_faction": "Example Union",
+			"factions": []any{otherFaction, present}})), true},
+		{"Y6", "empty", systems(), true},
+		{"Y6", "no_such_faction", systems(row(y6, map[string]any{"factions": []any{otherFaction}})), false},
+		{"Y6", "no_factions", systems(row(y6, map[string]any{"factions": nil})), false},
+		{"Y6", "other_capitals", systems(row(y6, map[string]any{"factions": []any{row(present, map[string]any{"name": "mother gaia"})}})), false},
+		{"Y6", "out_of_order", systems(row(y6, map[string]any{"distance_ly": 5.0}), y6), false},
+		{"Y6", "no_distance", systems(y6, row(y6, map[string]any{"distance_ly": nil})), false},
+
+		{"Y7", "right", systems(y7, row(y7, map[string]any{"name": "Example One", "distance_ly": 4.38,
+			"factions": []any{controls, otherFaction}})), true},
+		{"Y7", "empty", systems(), true},
+		{"Y7", "other_controller", systems(row(y7, map[string]any{"controlling_faction": "Example Union"})), false},
+		{"Y7", "no_controller", systems(row(y7, map[string]any{"controlling_faction": nil})), false},
+		{"Y7", "not_marked", systems(row(y7, map[string]any{"factions": []any{present}})), false},
+		{"Y7", "another_marked", systems(row(y7, map[string]any{"factions": []any{present, row(otherFaction, map[string]any{"controls_system": true})}})), false},
+		{"Y7", "no_factions", systems(row(y7, map[string]any{"factions": nil})), false},
+		{"Y7", "out_of_order", systems(row(y7, map[string]any{"distance_ly": 5.0}), y7), false},
+		{"Y7", "no_distance", systems(y7, row(y7, map[string]any{"distance_ly": nil})), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

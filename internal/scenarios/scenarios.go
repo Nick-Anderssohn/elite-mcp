@@ -54,6 +54,10 @@ const (
 	conflictRows   = "conflicts"
 )
 
+// motherGaia is the minor faction the faction scenarios name, as Spansh
+// spells it: a faction of the game's own story that controls Sol.
+const motherGaia = "Mother Gaia"
+
 // rowsKeys names, for each tool, the property of its answer that holds the
 // rows.
 var rowsKeys = map[string]string{
@@ -357,6 +361,21 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "S7",
+			Question: "Which stations in Sol does the faction Mother Gaia control?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"controlling_faction":   "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachRow(anyOrder,
+				fieldIs("system", "Sol"),
+				fieldIs("controlling_faction", motherGaia),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -612,6 +631,33 @@ func All() []Scenario {
 			Check: eachSystem(anyOrder,
 				fieldIsOneOf("security", "low_criminal", "medium_criminal", "high_criminal"),
 				atMost("distance_ly", 100),
+			),
+		},
+		{
+			ID:       "Y6",
+			Question: "Which systems is the faction Mother Gaia in, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"factions_present": []string{"Mother Gaia"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia})),
+			),
+		},
+		{
+			ID:       "Y7",
+			Question: "Which systems does the faction Mother Gaia control, nearest to Sol first?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":    "Sol",
+				"controlling_faction": "Mother Gaia",
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				fieldIs("controlling_faction", motherGaia),
+				listHasEntryThat("factions", fieldsAre(map[string]any{"name": motherGaia, "controls_system": true})),
 			),
 		},
 		{

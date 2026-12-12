@@ -1,0 +1,319 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 0,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 29.7,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Sol",
+      "population": 18320926115,
+      "power_control_percent": 47.4,
+      "power_reinforcement": 24765,
+      "power_state": "stronghold",
+      "power_undermining": 73740,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-12T08:14:50Z"
+    },
+    {
+      "age_hours": 8,
+      "allegiance": "independent",
+      "controlling_faction": "Leviathan Scout Regiment",
+      "controlling_power": "Li Yong-Rui",
+      "distance_ly": 47.57,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 21.9,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Patronage",
+      "name": "LP 837-53",
+      "population": 2195822,
+      "power_control_percent": 3.8,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Denton Patreus",
+        "Li Yong-Rui"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "Military",
+      "security": "medium",
+      "updated_at": "2026-12-12T01:08:27Z"
+    },
+    {
+      "age_hours": 0,
+      "allegiance": "independent",
+      "controlling_faction": "Civitas Dei",
+      "distance_ly": 52.09,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 12.9,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Dictatorship",
+      "name": "BD+15 1957",
+      "population": 159331,
+      "power_state": "unoccupied",
+      "powers": [
+        "Edmund Mahon",
+        "Felicia Winters"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-12T08:15:22Z"
+    },
+    {
+      "age_hours": 12,
+      "allegiance": "federation",
+      "controlling_faction": "L 119-33 United Co",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 55.02,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 8.9,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Lai",
+      "population": 100648082,
+      "power_control_percent": 26.4,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 468,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Zemina Torval"
+      ],
+      "powers_omitted": 6,
+      "primary_economy": "Industrial",
+      "security": "medium",
+      "updated_at": "2026-12-11T20:18:58Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "independent",
+      "controlling_faction": "Civitas Dei",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 55.47,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 25.7,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Dictatorship",
+      "name": "G 41-9",
+      "population": 47819116,
+      "power_control_percent": 12.3,
+      "power_reinforcement": 134,
+      "power_state": "exploited",
+      "power_undermining": 310,
+      "powers": [
+        "Edmund Mahon",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 3,
+      "primary_economy": "Industrial",
+      "security": "low",
+      "updated_at": "2026-12-12T05:22:25Z"
+    },
+    {
+      "age_hours": 32,
+      "allegiance": "independent",
+      "controlling_faction": "Elite Republic Squad",
+      "controlling_power": "Zemina Torval",
+      "distance_ly": 56.92,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 21.5,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Cooperative",
+      "name": "Col 285 Sector SJ-W b16-3",
+      "population": 50738767,
+      "power_control_percent": 18.2,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Zemina Torval"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Refinery",
+      "security": "low",
+      "updated_at": "2026-12-11T00:52:51Z"
+    },
+    {
+      "age_hours": 9,
+      "allegiance": "federation",
+      "controlling_faction": "Falcons' Nest",
+      "controlling_power": "Li Yong-Rui",
+      "distance_ly": 58.24,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 12.6,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Confederacy",
+      "name": "LHS 1351",
+      "population": 1598731,
+      "power_control_percent": 27.2,
+      "power_reinforcement": 0,
+      "power_state": "fortified",
+      "power_undermining": 2973,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Li Yong-Rui"
+      ],
+      "powers_omitted": 5,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-11T23:10:31Z"
+    },
+    {
+      "age_hours": 11,
+      "allegiance": "independent",
+      "controlling_faction": "EG Union",
+      "distance_ly": 72.42,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 22.5,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Dictatorship",
+      "name": "Alrai Sector JB-O a6-0",
+      "population": 65943932,
+      "power_state": "unoccupied",
+      "powers": [
+        "Yuri Grom",
+        "Zemina Torval"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Extraction",
+      "security": "low",
+      "updated_at": "2026-12-11T21:44:10Z"
+    },
+    {
+      "age_hours": 184,
+      "allegiance": "independent",
+      "controlling_faction": "Oblivion Fleet",
+      "controlling_power": "Nakato Kaine",
+      "distance_ly": 75.04,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 27,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Alrai Sector CL-X b1-5",
+      "population": 2254714,
+      "power_control_percent": 3.5,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Edmund Mahon",
+        "Nakato Kaine"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Industrial",
+      "security": "high",
+      "updated_at": "2026-12-04T16:23:50Z"
+    },
+    {
+      "age_hours": 156,
+      "allegiance": "independent",
+      "controlling_faction": "NLTT 6667 Union",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 82.36,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "government": "Democracy",
+          "influence_percent": 30.1,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Communism",
+      "name": "Tascheter Sector NY-R a4-1",
+      "population": 24215473,
+      "power_control_percent": 1.6,
+      "power_reinforcement": 2512,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Li Yong-Rui",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-12-05T20:21:40Z"
+    }
+  ],
+  "total": 1848,
+  "total_is_capped": false
+}

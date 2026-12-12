@@ -20,6 +20,7 @@ System names are well-known public systems, used as examples. Most search and di
 | S4 | Which stations in Sol have a shipyard? | A search kept inside one system |
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
+| S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
 
 ## `find_commodity_markets`
 
@@ -55,6 +56,8 @@ System names are well-known public systems, used as examples. Most search and di
 | Y3 | Which systems within 40 ly of Sol does Jerome Archer control? | Powerplay: controlling Power |
 | Y4 | What is the security level of Achenar, and which Power controls it? | One system's own row |
 | Y5 | Which systems within 100 ly of Sol have a criminal security level? | The three criminal security levels the game's update 4.5.0.0 added |
+| Y6 | Which systems is the faction Mother Gaia in, nearest to Sol first? | A named minor faction present; its entry in each row |
+| Y7 | Which systems does the faction Mother Gaia control, nearest to Sol first? | A named minor faction in control; the faction marked as controlling |
 
 ## `find_stars`
 

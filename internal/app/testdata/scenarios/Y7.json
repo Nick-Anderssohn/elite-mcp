@@ -1,0 +1,280 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 0,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 29.7,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Sol",
+      "population": 18320926115,
+      "power_control_percent": 47.4,
+      "power_reinforcement": 24765,
+      "power_state": "stronghold",
+      "power_undermining": 73740,
+      "powers": [
+        "Aisling Duval",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 4,
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-12T08:14:50Z"
+    },
+    {
+      "age_hours": 166,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 132.91,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 65.5,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Arietis Sector JS-S b4-4",
+      "population": 110451600,
+      "power_control_percent": 3.4,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Li Yong-Rui",
+        "Jerome Archer"
+      ],
+      "powers_omitted": 1,
+      "primary_economy": "Military",
+      "security": "high",
+      "updated_at": "2026-12-05T10:43:14Z"
+    },
+    {
+      "age_hours": 349,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 177.61,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 65.5,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector RT-X a44-4",
+      "population": 123342,
+      "power_state": "unoccupied",
+      "powers": [
+        "Archon Delaine"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-11-27T19:39:54Z"
+    },
+    {
+      "age_hours": 1675,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 177.72,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 80.1,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector RT-X a44-1",
+      "population": 146341,
+      "power_state": "unoccupied",
+      "powers": [
+        "Archon Delaine"
+      ],
+      "primary_economy": "Military",
+      "security": "low",
+      "updated_at": "2026-10-03T13:43:02Z"
+    },
+    {
+      "age_hours": 110,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 186.82,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 38.6,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Democracy",
+      "name": "HIP 38084",
+      "population": 410087786,
+      "power_state": "unoccupied",
+      "powers": [
+        "Felicia Winters",
+        "Li Yong-Rui"
+      ],
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-07T18:28:29Z"
+    },
+    {
+      "age_hours": 962,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 196.83,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 59.8,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector ND-P a49-3",
+      "population": 69190247,
+      "power_state": "unoccupied",
+      "powers": [
+        "Edmund Mahon",
+        "Yuri Grom"
+      ],
+      "primary_economy": "Industrial",
+      "security": "low",
+      "updated_at": "2026-11-02T06:59:18Z"
+    },
+    {
+      "age_hours": 912,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 208.1,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 53.3,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector WV-L c8-18",
+      "population": 60015456,
+      "primary_economy": "Tourism",
+      "security": "medium",
+      "updated_at": "2026-11-04T08:24:06Z"
+    },
+    {
+      "age_hours": 11,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 216.33,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 50.4,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector XX-V b17-0",
+      "population": 198883,
+      "primary_economy": "Industrial",
+      "security": "low",
+      "updated_at": "2026-12-11T21:32:24Z"
+    },
+    {
+      "age_hours": 1540,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 233.45,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 53,
+          "name": "Mother Gaia",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "Col 285 Sector WX-V b17-0",
+      "population": 395167,
+      "primary_economy": "Extraction",
+      "security": "low",
+      "updated_at": "2026-10-09T04:55:39Z"
+    },
+    {
+      "age_hours": 1380,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "distance_ly": 234.16,
+      "factions": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 80.8,
+          "name": "Mother Gaia",
+          "state": "Expansion"
+        }
+      ],
+      "government": "Democracy",
+      "name": "HIP 91611",
+      "population": 2192331,
+      "primary_economy": "Agriculture",
+      "security": "low",
+      "updated_at": "2026-10-15T20:31:27Z"
+    }
+  ],
+  "total": 434,
+  "total_is_capped": false
+}

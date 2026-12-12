@@ -7,7 +7,7 @@
 // -journal, and a test that uses the network only with -network; without its
 // flag a test reports as skipped:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
@@ -20,7 +20,11 @@
 // list material_names, that every display name the game's full lists of
 // materials give a material the table holds is the table's name for it,
 // character for character, with no "s" dropped; it prints the symbol of a
-// material whose name differs, never the display name. It also logs one line,
+// material whose name differs, never the display name; and, in its list
+// signal_types, that the type of every signal line the reader decoded is on
+// commander.AllSignalTypes, compared as written, case and all, printing a
+// type the list lacks as the game wrote it, a word the game defines and no
+// player types. It also logs one line,
 // live symbols display_texts:, which no test asserts: for each of the four
 // display texts the reader gives beside a plain value (a station's name, a
 // listed mission's name, a conflict's stake and a modified value given as
@@ -138,6 +142,22 @@
 // figure, so a value the reader does not give, and a line it drops, fail it;
 // a folder with no Loadout line passes. Its line, which starts "live rebuy and
 // ammunition:", holds counts only.
+// TestLiveSignals checks the decoding of the signal lines the same way: it
+// counts the SignalDiscovered events, those that give a name, those of a
+// carrier's type and those that give seconds left, against the raw
+// FSSSignalDiscovered lines, those of a listed type that is not a carrier's
+// whose SignalName or SignalName_Localised is a text that is not empty or
+// only spaces, those of a carrier's type and those whose TimeRemaining is a
+// number, counted from the raw bytes with no decoder, before the reader reads
+// the folder and again after it, taken again at most three times while a
+// signal line was written in between. Each figure given must equal its raw
+// figure, no event of a carrier's type may give a name, since a carrier's
+// name is another player's, and none may lack its address or its type; it
+// passes with no signal line. It reports, without asserting, the events of a
+// type the closed list lacks, which the symbol check asserts, and the raw
+// lines not of type USS that hold a key of a signal source, which say that a
+// person must look. Its line, which starts "live signals:", holds counts
+// only.
 // TestReplayStoredModules is the stored-module replay: each list of stored
 // modules the game wrote is compared as a whole with the modules the State
 // held for that commander just before it, with transit judged at the list's
@@ -176,7 +196,7 @@
 // live comparisons too, and so are TestLiveRanks, TestLiveMissions,
 // TestLiveStoredShips, TestLivePower, TestLiveStations, TestLiveShipLoadouts,
 // TestLivePowerplay, TestLivePolitics, TestLiveSideFiles,
-// TestLiveRebuyAndAmmunition,
+// TestLiveRebuyAndAmmunition, TestLiveSignals,
 // TestReplayMaterials, TestReplayStoredModules and the recipe and roll
 // replays. Each of these is a function over a journal folder, which the flagged test hands the real
 // folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one

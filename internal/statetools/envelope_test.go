@@ -571,7 +571,7 @@ var timePropertyWords = map[string]map[string]string{
 		"ranks_as_of": "at a login", "ranks[].progress_as_of": "promotion", "reputation_as_of": "at each login",
 	},
 	"unclaimed_vouchers": {},
-	"stored_ships":       {"list_as_of": "at a shipyard"},
+	"stored_ships":       {"list_as_of": "at a shipyard", "ships[].rebuy_as_of": "leaves outfitting"},
 	"stored_modules":     {"list_as_of": "in outfitting"},
 	"powerplay_status": {
 		"pledge_as_of": "joins or leaves a Power", "rank_as_of": "when it changes", "merits_as_of": "gains merits",

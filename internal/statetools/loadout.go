@@ -163,9 +163,12 @@ const loadoutHow = "The game writes the ship's next loadout when the player leav
 // game has been seen to write 0 with the first loadout of a ship and a cost
 // above 0 with the next, so the answer passes a 0 on as written and never
 // calls it no rebuy cost.
-const rebuyCostNote = "The game wrote a rebuy cost of 0 with this ship's last loadout. " +
-	"It has been seen to write 0 with the first loadout of a ship and a cost above 0 with the next, " +
-	"so a 0 is not known to be what a rebuy would cost. " + loadoutHow
+const rebuyCostNote = "The game wrote a rebuy cost of 0 with this ship's last loadout. " + rebuyZeroSeen + loadoutHow
+
+// rebuyZeroSeen is what has been seen of a rebuy cost of 0, the one source
+// of the sentence for ship_loadout's and stored_ships' notes.
+const rebuyZeroSeen = "It has been seen to write 0 with the first loadout of a ship and a cost above 0 with the next, " +
+	"so a 0 is not known to be what a rebuy would cost. "
 
 // ammunitionNote is ammunition_note: the ammunition of the modules listed is
 // as old as the loadout, since the game writes no loadout when ammunition is

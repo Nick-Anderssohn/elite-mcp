@@ -27,8 +27,9 @@ type systemCase struct {
 // Sol; and, appended last because other tests take a case by its place in
 // the list, the three criminal security levels within 100 ly of Sol, then
 // the systems where the minor faction Mother Gaia is present, and those it
-// controls, nearest Sol first with a page of 3. Some names are written as a
-// caller might, not as Spansh spells them.
+// controls, nearest Sol first with a page of 3; then the unoccupied systems
+// within 50 ly of Sol that list Jerome Archer among their Powers, with a page
+// of 3. Some names are written as a caller might, not as Spansh spells them.
 var systemCases = []systemCase{
 	{"FactionInBoom", "boom", search.SystemQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
@@ -51,6 +52,18 @@ var systemCases = []systemCase{
 	{"CriminalSecurity", "criminal_security", criminalSecurityQuery()},
 	{"FactionPresent", "faction_present", factionPresentQuery()},
 	{"FactionControls", "faction_controls", factionControlsQuery()},
+	{"PowersOnUnoccupied", "powers_on_unoccupied", powersOnUnoccupiedQuery()},
+}
+
+// powersOnUnoccupiedQuery is a search for the unoccupied systems within 50 ly
+// of Sol whose list of Powers holds Jerome Archer, typed as a caller might,
+// with a page of 3.
+func powersOnUnoccupiedQuery() search.SystemQuery {
+	return search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
+		Powers:      []string{"jerome archer"},
+		PowerStates: []search.PowerState{search.PowerStateUnoccupied},
+	}
 }
 
 // factionPresentQuery is a search for the systems where the minor faction
@@ -165,6 +178,24 @@ func TestSystemFilterBuilders(t *testing.T) {
 		sameJSON(t, b.filter(t, "controlling_power"), `{"value":["Li Yong-Rui","A. Lavigny-Duval","Jerome Archer"]}`)
 		b.onlyFilters(t, "controlling_power")
 	})
+	t.Run("Powers", func(t *testing.T) {
+		// Any of them: one group on the system's list of Powers, in Spansh's
+		// spelling, and no controlling_power filter.
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.Powers = []string{"jerome archer", "A Lavigny Duval"}
+		}))
+		sameJSON(t, b.filter(t, "power"), `{"value":["Jerome Archer","A. Lavigny-Duval"]}`)
+		b.onlyFilters(t, "power")
+
+		// With controlling_power each has its own filter, and both must hold.
+		b = buildSystem(t, with(func(q *search.SystemQuery) {
+			q.ControllingPowers = []string{"Li Yong-Rui"}
+			q.Powers = []string{"Jerome Archer"}
+		}))
+		sameJSON(t, b.filter(t, "controlling_power"), `{"value":["Li Yong-Rui"]}`)
+		sameJSON(t, b.filter(t, "power"), `{"value":["Jerome Archer"]}`)
+		b.onlyFilters(t, "controlling_power", "power")
+	})
 	t.Run("PowerStates", func(t *testing.T) {
 		b := buildSystem(t, with(func(q *search.SystemQuery) {
 			q.PowerStates = []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}
@@ -210,10 +241,11 @@ func TestSystemFilterBuilders(t *testing.T) {
 			Securities:        []search.Security{search.SecurityHigh},
 			FactionStates:     []string{"Boom"},
 			ControllingPowers: []string{"Jerome Archer"},
+			Powers:            []string{"Yuri Grom"},
 			PowerStates:       []search.PowerState{search.PowerStateStronghold},
 			MinPopulation:     1,
 		}).onlyFilters(t, "distance", "allegiance", "security", "minor_faction_presences", "controlling_power",
-			"power_state", "population")
+			"power", "power_state", "population")
 	})
 	t.Run("EntryKeepsItsOwnStates", func(t *testing.T) {
 		states := []string{"Boom"}
@@ -261,7 +293,8 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 				{fieldAllegiance, len(q.Allegiances) > 0},
 				{fieldSecurity, len(q.Securities) > 0},
 				{fieldFactionStates, len(q.FactionStates) > 0},
-				{fieldControllingPower, len(q.ControllingPowers) > 0},
+				{fieldControllingPower, len(q.ControllingPowers) > 0 || len(q.Powers) > 0},
+				{fieldPower, len(q.Powers) > 0},
 				{fieldPowerState, len(q.PowerStates) > 0},
 			} {
 				want := 0
@@ -520,7 +553,7 @@ func TestDecodeSystems(t *testing.T) {
 	})
 }
 
-// TestDecodeSystemValueLists checks that the five system value lists decode
+// TestDecodeSystemValueLists checks that the six system value lists decode
 // from the recorded answers, with Spansh's own spellings, and that Names
 // serves the two open vocabularies read from them.
 func TestDecodeSystemValueLists(t *testing.T) {
@@ -534,6 +567,7 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		{fieldSecurity, 8, mapValues(securityNames)},
 		{fieldPowerState, 4, mapValues(powerStateNames)},
 		{fieldControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
+		{fieldPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldFactionStates, 21, []string{"Boom", "Civil War", "None", "Infrastructure Failure"}},
 	} {
 		t.Run(c.field.name, func(t *testing.T) {
@@ -738,6 +772,7 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 	for name, q := range map[string]search.SystemQuery{
 		"UnresolvedFactionState": every(func(q *search.SystemQuery) { q.FactionStates[0] = "boom" }),
 		"UnresolvedPower":        every(func(q *search.SystemQuery) { q.ControllingPowers[0] = "jerome archer" }),
+		"UnresolvedPowerOfAList": every(func(q *search.SystemQuery) { q.Powers = []string{"jerome archer"} }),
 		"UnmappedAllegiance":     every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
 		"UnmappedSecurity":       every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
 		"UnmappedPowerState":     every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),

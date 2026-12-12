@@ -451,7 +451,9 @@ type systemSearchResponse struct {
 // systemRow is one system in a system search's answer. A field Spansh has no
 // value for is a missing key, never null, and decodes as a zero value: an
 // empty system has no allegiance, government, security, economy or factions,
-// and a system without Powerplay has none of the six Powerplay keys.
+// and a system without Powerplay has none of the six Powerplay keys. A system
+// in the Unoccupied state has power_conflict_progress, and some such rows also
+// name a controlling Power and give its three figures.
 //
 // Each record also embeds the system's bodies and stations, tens of
 // kilobytes of it. They are not declared here, so they are never decoded.
@@ -472,7 +474,18 @@ type systemRow struct {
 	PowerStateControlProgress float64      `json:"power_state_control_progress"` // a fraction of 1
 	PowerStateReinforcement   int64        `json:"power_state_reinforcement"`
 	PowerStateUndermining     int64        `json:"power_state_undermining"`
-	UpdatedAt                 time.Time    `json:"updated_at"`
+	// PowerConflictProgress has been seen on every row in the Unoccupied
+	// state, one entry for each Power of its list, and on no row in another
+	// state.
+	PowerConflictProgress []conflictProgressRow `json:"power_conflict_progress"`
+	UpdatedAt             time.Time             `json:"updated_at"`
+}
+
+// conflictProgressRow is one entry of a system row's power_conflict_progress:
+// a Power and its progress, a fraction as Spansh gives it.
+type conflictProgressRow struct {
+	Power    string  `json:"power"`
+	Progress float64 `json:"progress"`
 }
 
 // factionRow is one minor faction of a system, read whole. Each of its three
@@ -491,8 +504,8 @@ type factionRow struct {
 }
 
 // decodeSystemSearch decodes a system search's answer into a page holding
-// the rows, Total and TotalIsCapped. Each row holds every faction, whole, and
-// every Power the answer lists; an allegiance, a faction's included, a
+// the rows, Total and TotalIsCapped. Each row holds every faction, whole,
+// every Power and every entry of conflict progress the answer lists; an allegiance, a faction's included, a
 // security level or a Power state the domain does not know, such as the junk
 // security values, decodes as empty.
 // An answer that does not decode is a *search.SourceContractError.
@@ -532,6 +545,9 @@ func (r systemRow) system() search.SystemInfo {
 		UpdatedAt:            r.UpdatedAt,
 	}
 	s.Powers = nonEmpty(r.Power)
+	for _, e := range r.PowerConflictProgress {
+		s.ConflictProgress = append(s.ConflictProgress, search.PowerProgress{Power: e.Power, Progress: e.Progress})
+	}
 	for _, f := range r.MinorFactionPresences {
 		s.Factions = append(s.Factions, f.presence())
 	}

@@ -441,10 +441,13 @@ type systemFilters struct {
 	MinorFactionPresences []factionEntry  `json:"minor_faction_presences,omitempty"`
 	// ControllingMinorFaction is the faction that controls the system, by
 	// every spelling of its exact name.
-	ControllingMinorFaction *groupFilter          `json:"controlling_minor_faction,omitempty"`
-	ControllingPower        *groupFilter          `json:"controlling_power,omitempty"`
-	PowerState              *groupFilter          `json:"power_state,omitempty"`
-	Population              *rangeFilter[float64] `json:"population,omitempty"`
+	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
+	ControllingPower        *groupFilter `json:"controlling_power,omitempty"`
+	// Power is the system's whole list of Powers: a system listing any of
+	// the values matches, whoever controls it.
+	Power      *groupFilter          `json:"power,omitempty"`
+	PowerState *groupFilter          `json:"power_state,omitempty"`
+	Population *rangeFilter[float64] `json:"population,omitempty"`
 	// Name is the system's own name: a system row has no system_name.
 	Name *groupFilter `json:"name,omitempty"` // the reference system's exact name
 }

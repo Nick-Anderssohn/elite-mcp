@@ -1,0 +1,286 @@
+{
+  "count": 170,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "size": 3,
+  "results": [
+    {
+      "id": "5068732573097",
+      "id64": 5068732573097,
+      "name": "LHS 3558",
+      "x": -24.8125,
+      "y": 6.78125,
+      "z": -4.4375,
+      "distance": 26.1024311906477,
+      "allegiance": "Independent",
+      "government": "Democracy",
+      "security": "Low",
+      "primary_economy": "High Tech",
+      "secondary_economy": "None",
+      "population": 159282,
+      "body_count": 2,
+      "controlling_minor_faction": "C.O.N.T.R.A.I.L",
+      "controlling_minor_faction_state": "Civil Unrest",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.337325,
+          "name": "Blood Brothers from Alrai",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "Civil Unrest"
+        },
+        {
+          "active_states": [
+            "Civil Unrest"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.499002,
+          "name": "C.O.N.T.R.A.I.L",
+          "recovering_states": [
+            "Outbreak"
+          ],
+          "state": "Civil Unrest"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.163673,
+          "name": "Democrats of LHS 71",
+          "state": "Boom"
+        }
+      ],
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "power_conflict_progress": [
+        {
+          "power": "Aisling Duval",
+          "progress": 0.121575
+        },
+        {
+          "power": "Edmund Mahon",
+          "progress": 0.004475
+        },
+        {
+          "power": "Yuri Grom",
+          "progress": 0.040133
+        },
+        {
+          "power": "Nakato Kaine",
+          "progress": 0.024208
+        },
+        {
+          "power": "Jerome Archer",
+          "progress": 0.658583
+        }
+      ],
+      "updated_at": "2026-12-12T10:24:40Z"
+    },
+    {
+      "id": "3657265320666",
+      "id64": 3657265320666,
+      "name": "41 G. Arae",
+      "x": 8.5,
+      "y": -2.9375,
+      "z": 27.25,
+      "distance": 28.6956687716108,
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "security": "Low",
+      "primary_economy": "High Tech",
+      "secondary_economy": "None",
+      "population": 219293,
+      "body_count": 2,
+      "controlling_minor_faction": "Sol Workers' Party",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Patronage",
+          "influence": 0.194332,
+          "name": "Arbor Caelum Internal Defense",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Confederacy",
+          "influence": 0.246964,
+          "name": "Social LHS 449 Partnership",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.558704,
+          "name": "Sol Workers' Party",
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Yuri Grom",
+        "Zemina Torval"
+      ],
+      "power_state": "Unoccupied",
+      "power_state_control_progress": 0.025712,
+      "power_state_reinforcement": 0,
+      "power_state_undermining": 0,
+      "power_conflict_progress": [
+        {
+          "power": "A. Lavigny-Duval",
+          "progress": 0.0
+        },
+        {
+          "power": "Aisling Duval",
+          "progress": 0.0
+        },
+        {
+          "power": "Yuri Grom",
+          "progress": 0.0
+        },
+        {
+          "power": "Zemina Torval",
+          "progress": 0.0
+        }
+      ],
+      "updated_at": "2026-12-12T09:14:27Z"
+    },
+    {
+      "id": "9467315889577",
+      "id64": 9467315889577,
+      "name": "L 32-9",
+      "x": 24.96875,
+      "y": -13.5625,
+      "z": 7.53125,
+      "distance": 29.3955712544424,
+      "allegiance": "Independent",
+      "government": "Democracy",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "None",
+      "population": 158830,
+      "body_count": 1,
+      "controlling_minor_faction": "The Dark Wheel",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.287139,
+          "name": "Lu Yupik Creative Network",
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.189432,
+          "name": "Minutemen",
+          "state": "None"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.130608,
+          "name": "Star Pilots",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.392822,
+          "name": "The Dark Wheel",
+          "state": "Expansion"
+        }
+      ],
+      "power": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Unoccupied",
+      "power_conflict_progress": [
+        {
+          "power": "A. Lavigny-Duval",
+          "progress": 0.0
+        },
+        {
+          "power": "Aisling Duval",
+          "progress": 0.000267
+        },
+        {
+          "power": "Denton Patreus",
+          "progress": 0.000525
+        },
+        {
+          "power": "Edmund Mahon",
+          "progress": 0.0
+        },
+        {
+          "power": "Felicia Winters",
+          "progress": 0.0
+        },
+        {
+          "power": "Li Yong-Rui",
+          "progress": 0.000583
+        },
+        {
+          "power": "Yuri Grom",
+          "progress": 0.0
+        },
+        {
+          "power": "Zemina Torval",
+          "progress": 0.0
+        },
+        {
+          "power": "Jerome Archer",
+          "progress": 0.003425
+        }
+      ],
+      "updated_at": "2026-12-12T09:32:41Z"
+    }
+  ]
+}

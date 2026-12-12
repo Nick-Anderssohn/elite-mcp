@@ -344,7 +344,12 @@ func TestLiveSystemLists(t *testing.T) {
 		t.Logf("%s: %d values", field, len(list))
 		return list
 	}
-	check(fieldControllingPower, []string{"Jerome Archer"})
+	controlling := check(fieldControllingPower, []string{"Jerome Archer"})
+	// A row can show every Power of the power list only while the list fits
+	// the bounds: a Power the game adds is seen here before a row loses it.
+	if problems := powerListProblems(check(fieldPower, []string{"Jerome Archer"}), controlling); len(problems) > 0 {
+		t.Errorf("power: %q", problems)
+	}
 	check(fieldFactionStates, []string{"Boom", "Civil War"})
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))

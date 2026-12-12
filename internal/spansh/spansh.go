@@ -95,12 +95,15 @@ var (
 // The value lists a system search needs. Spansh's security list also holds
 // junk values, raw game text keys, which no Security maps to.
 // minor_faction_presences is a combined list; its name key is empty, so only
-// its states are read.
+// its states are read. power is the list of the field that holds a system's
+// whole list of Powers; it has held the same twelve names as
+// controlling_power, which the Power vocabulary is read from.
 var (
 	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
 	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
 	fieldPowerState       = listField{dir: systemFieldValuesPath, name: "power_state"}
 	fieldControllingPower = listField{dir: systemFieldValuesPath, name: "controlling_power"}                     // the Power names
+	fieldPower            = listField{dir: systemFieldValuesPath, name: "power"}                                 // the Power names of a system's list
 	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
 )
 
@@ -111,7 +114,7 @@ var listFields = []listField{
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere,
-	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldFactionStates,
+	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
 }
 
 // path is where the list is fetched from, below the base URL. It is also
@@ -266,9 +269,12 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // is no list of every faction. Before anything is sent, every value
 // the request would carry is checked against Spansh's list for its field; a
 // mapped value missing from its list is a *search.SourceValueMissingError, a
-// contract error, and no search is sent. The rows hold every faction and every Power Spansh lists,
-// with allegiance, security and Power state as the domain's values; the
-// bodies and stations each record embeds are not decoded.
+// contract error, and no search is sent; so is a Power of the system's list
+// that Spansh's power list lacks while its controlling_power list holds it.
+// The rows hold every faction, every Power and every entry of conflict
+// progress Spansh lists, with allegiance, security and Power state as the
+// domain's values; the bodies and stations each record embeds are not
+// decoded.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	body, err := c.systemSearch(ctx, q)
 	if err != nil {
@@ -389,6 +395,12 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		}
 		f.ControllingPower = anyOf(q.ControllingPowers...)
 	}
+	if len(q.Powers) > 0 {
+		if err := c.powersListed(ctx, q.Powers); err != nil {
+			return systemSearch{}, err
+		}
+		f.Power = anyOf(q.Powers...)
+	}
 	if len(q.PowerStates) > 0 {
 		names, err := mapped(ctx, c, fieldPowerState, q.PowerStates, powerStateNames)
 		if err != nil {
@@ -408,6 +420,30 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		Page:            q.Page,
 		ReferenceSystem: q.ReferenceSystem,
 	}, nil
+}
+
+// powersListed checks that each of powers, Power names the service resolved
+// through the Power vocabulary, Spansh's controlling_power list, is in
+// Spansh's power list too, the list of the field the filter on a system's
+// Powers is written to. One the controlling_power list lacks did not come
+// through Names: the caller's bug. One the power list lacks while the
+// controlling_power list holds it is a contract error: the two lists
+// disagree, and a filter on a name Spansh's field does not hold would find
+// nothing.
+func (c *Client) powersListed(ctx context.Context, powers []string) error {
+	if err := c.resolved(ctx, fieldControllingPower, powers...); err != nil {
+		return err
+	}
+	listed, err := c.list(ctx, fieldPower)
+	if err != nil {
+		return err
+	}
+	for _, p := range powers {
+		if !slices.Contains(listed, p) {
+			return contractError(fmt.Sprintf("%q is in Spansh's %s list and not in its %s list", p, fieldControllingPower, fieldPower), nil)
+		}
+	}
+	return nil
 }
 
 // bodySearch builds the request for q. This is the one place the body filter

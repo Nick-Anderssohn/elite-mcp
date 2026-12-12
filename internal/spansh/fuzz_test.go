@@ -226,8 +226,11 @@ func FuzzDecodeSystems(f *testing.F) {
 			if s.Powers != nil && len(s.Powers) == 0 {
 				t.Error("Powers is an empty list, not nil")
 			}
-			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 {
-				t.Errorf("omitted counts %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted)
+			if s.ConflictProgress != nil && len(s.ConflictProgress) == 0 {
+				t.Error("ConflictProgress is an empty list, not nil")
+			}
+			if s.FactionsOmitted != 0 || s.PowersOmitted != 0 || s.ConflictProgressOmitted != 0 {
+				t.Errorf("omitted counts %d, %d and %d; only the service trims", s.FactionsOmitted, s.PowersOmitted, s.ConflictProgressOmitted)
 			}
 			for _, f := range s.Factions {
 				if f.ActiveStates != nil && len(f.ActiveStates) == 0 {

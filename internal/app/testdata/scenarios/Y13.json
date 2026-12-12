@@ -1,0 +1,36 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Sol",
+  "role_power": "Jerome Archer",
+  "systems": [
+    {
+      "age_hours": 0,
+      "allegiance": "federation",
+      "controlling_faction": "Mother Gaia",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 0,
+      "government": "Democracy",
+      "name": "Sol",
+      "pledge_role": "reinforcement",
+      "population": 18320926115,
+      "power_control_percent": 47.4,
+      "power_reinforcement": 25161,
+      "power_state": "stronghold",
+      "power_undermining": 74459,
+      "powers": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "high",
+      "updated_at": "2026-12-12T10:36:50Z"
+    }
+  ],
+  "total": 1,
+  "total_is_capped": false
+}

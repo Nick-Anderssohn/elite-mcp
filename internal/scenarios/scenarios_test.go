@@ -422,6 +422,27 @@ func TestChecks(t *testing.T) {
 	y9 := map[string]any{"name": "A", "distance_ly": 26.1, "power_state": "unoccupied",
 		"powers":            []any{"Aisling Duval", "Jerome Archer"},
 		"conflict_progress": []any{map[string]any{"power": "Jerome Archer", "percent": 65.9}}}
+	// A system Jerome Archer does not control, for a pilot pledged to him:
+	// undermining, in an answer whose Power the call named.
+	y10 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_power": "Aisling Duval",
+		"power_state": "stronghold", "pledge_role": "undermining"}
+	byJerome := func(rows ...map[string]any) map[string]any {
+		return row(systems(rows...), map[string]any{"role_power": "Jerome Archer"})
+	}
+	// Sol, controlled by the Power the folder's player is pledged to, in an
+	// answer that read the system and the Power from the journal.
+	y12 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Made Up Power",
+		"power_state": "stronghold", "pledge_role": "reinforcement"}
+	pledgedAnswer := func(rows ...map[string]any) map[string]any {
+		return row(systems(rows...), map[string]any{
+			"reference_system": "Sol", "reference_is_player_location": true,
+			"player_location_seen_at": "2026-12-05T04:11:20Z", "player_location_age_seconds": 600.0,
+			"role_power": "Made Up Power", "role_power_is_pledged_power": true, "pledge_as_of": "2026-12-05T04:11:20Z",
+		})
+	}
+	// Sol's own row, marked with its role for Jerome Archer.
+	y13 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Jerome Archer", "power_state": "stronghold",
+		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "reinforcement"}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -1631,6 +1652,46 @@ func TestChecks(t *testing.T) {
 		{"Y9", "other_state", systems(row(y9, map[string]any{"power_state": "fortified"})), false},
 		{"Y9", "too_far", systems(row(y9, map[string]any{"distance_ly": 50.01})), false},
 		{"Y9", "out_of_order", systems(row(y9, map[string]any{"distance_ly": 30.0}), y9), false},
+
+		{"Y10", "right", byJerome(y10, row(y10, map[string]any{"distance_ly": 15.0, "controlling_power": "Yuri Grom", "power_state": "exploited"})), true},
+		{"Y10", "empty", byJerome(), true},
+		{"Y10", "his_own_system", byJerome(row(y10, map[string]any{"controlling_power": "Jerome Archer", "pledge_role": "reinforcement"})), false},
+		{"Y10", "role_against_the_rule", byJerome(row(y10, map[string]any{"controlling_power": "Jerome Archer"})), false},
+		{"Y10", "unoccupied", byJerome(row(y10, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y10", "no_role", byJerome(row(y10, map[string]any{"pledge_role": nil})), false},
+		{"Y10", "too_far", byJerome(row(y10, map[string]any{"distance_ly": 15.01})), false},
+		{"Y10", "out_of_order", byJerome(row(y10, map[string]any{"distance_ly": 9.0}), y10), false},
+		{"Y10", "no_role_power", systems(y10), false},
+		{"Y10", "other_role_power", row(byJerome(y10), map[string]any{"role_power": "Aisling Duval"}), false},
+		{"Y10", "said_to_be_pledged", row(byJerome(y10), map[string]any{"role_power_is_pledged_power": true, "pledge_as_of": "2026-12-12T11:00:00Z"}), false},
+
+		{"Y12", "right", pledgedAnswer(y12, row(y12, map[string]any{"name": "Ross 248", "distance_ly": 40.0, "power_state": "exploited"})), true},
+		{"Y12", "empty", pledgedAnswer(), true},
+		{"Y12", "another_power", pledgedAnswer(row(y12, map[string]any{"controlling_power": "Jerome Archer"})), false},
+		{"Y12", "undermining", pledgedAnswer(row(y12, map[string]any{"controlling_power": "Jerome Archer", "pledge_role": "undermining"})), false},
+		{"Y12", "unoccupied", pledgedAnswer(row(y12, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y12", "too_far", pledgedAnswer(row(y12, map[string]any{"distance_ly": 40.01})), false},
+		{"Y12", "out_of_order", pledgedAnswer(row(y12, map[string]any{"distance_ly": 9.0}), y12), false},
+		{"Y12", "named_system", row(pledgedAnswer(y12), map[string]any{"reference_is_player_location": nil}), false},
+		{"Y12", "named_power", row(pledgedAnswer(y12), map[string]any{"role_power_is_pledged_power": nil}), false},
+		{"Y12", "no_pledge_time", row(pledgedAnswer(y12), map[string]any{"pledge_as_of": nil}), false},
+		{"Y12", "other_role_power", row(pledgedAnswer(y12), map[string]any{"role_power": "Jerome Archer"}), false},
+		{"Y12", "from_another_system", row(pledgedAnswer(y12), map[string]any{"reference_system": "Achenar"}), false},
+
+		{"Y13", "right", byJerome(y13), true},
+		{"Y13", "another_controller", byJerome(row(y13, map[string]any{"controlling_power": "Aisling Duval", "pledge_role": "undermining"})), true},
+		{"Y13", "unoccupied_and_listed", byJerome(row(y13, map[string]any{"power_state": "unoccupied", "pledge_role": "acquisition"})), true},
+		// Spansh names a controlling Power for some unoccupied systems: the
+		// state decides.
+		{"Y13", "unoccupied_and_not_listed", byJerome(row(y13, map[string]any{"power_state": "unoccupied", "powers": []any{"Aisling Duval"}, "pledge_role": nil})), true},
+		{"Y13", "no_powerplay", byJerome(row(y13, map[string]any{"controlling_power": nil, "power_state": nil, "powers": nil, "pledge_role": nil})), true},
+		{"Y13", "role_against_the_rule", byJerome(row(y13, map[string]any{"pledge_role": "undermining"})), false},
+		{"Y13", "unoccupied_marked_reinforcement", byJerome(row(y13, map[string]any{"power_state": "unoccupied"})), false},
+		{"Y13", "role_missing", byJerome(row(y13, map[string]any{"pledge_role": nil})), false},
+		{"Y13", "role_without_powerplay", byJerome(row(y13, map[string]any{"controlling_power": nil, "power_state": nil, "powers": nil})), false},
+		{"Y13", "other_system", byJerome(row(y13, map[string]any{"name": "Achenar"})), false},
+		{"Y13", "no_role_power", systems(y13), false},
+		{"Y13", "said_to_be_pledged", row(byJerome(y13), map[string]any{"role_power_is_pledged_power": true}), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

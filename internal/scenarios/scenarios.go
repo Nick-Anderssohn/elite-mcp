@@ -702,6 +702,75 @@ func All() []Scenario {
 			),
 		},
 		{
+			// A role for a named Power: every other Power's systems, in a
+			// state a Power controls. The check states the rule itself.
+			ID:       "Y10",
+			Question: "Which systems within 15 ly of Sol could a pilot pledged to Jerome Archer undermine?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  15,
+				"pledge_role":      "undermining",
+				"role_power":       "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 15),
+					fieldIs("pledge_role", "undermining"),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// No system and no Power named: the search starts from the
+			// player's system and is for the Power they are pledged to, both
+			// read from the folder powerplay, whose player is in Sol and
+			// pledged to a Power that does not exist in the game. Its set is
+			// Y3's, edited by hand for that Power; nothing was recorded.
+			ID:       "Y12",
+			Question: "Which systems within 40 ly does my Power control?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"max_distance_ly": 40,
+				"pledge_role":     "reinforcement",
+			},
+			WantRows: true,
+			Journals: powerplayFolder,
+			Check: all(
+				eachSystem(byDistance,
+					atMost("distance_ly", 40),
+					fieldIs("controlling_power", powerplayPower),
+					fieldIs("pledge_role", "reinforcement"),
+					roleFollowsTheRule(powerplayPower),
+				),
+				startedFromThePlayersSystem("find_systems"),
+				pledgedPowerGiven(powerplayPower),
+			),
+		},
+		{
+			// One system's row, marked with its role for a named Power,
+			// which leaves no row out.
+			ID:       "Y13",
+			Question: "What role does Sol have for a pilot pledged to Jerome Archer?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":      "Sol",
+				"reference_system_only": true,
+				"role_power":            "Jerome Archer",
+			},
+			WantRows: true,
+			Check: all(
+				eachSystem(anyOrder,
+					fieldIs("name", "Sol"),
+					atMost("distance_ly", 0),
+					roleFollowsTheRule("Jerome Archer"),
+				),
+				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
 			ID:       "T1",
 			Question: "Where is the nearest neutron star to Sol that is the main star of its system?",
 			Tool:     "find_stars",

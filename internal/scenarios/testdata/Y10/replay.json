@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-12T11:13:24Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:13 UTC on 2026-12-12, by sending the system search the program builds for scenario Y10, the systems within 15 ly of Sol that a pilot pledged to Jerome Archer could undermine: every other Power of Spansh's controlling_power list in control, in any Powerplay state but Unoccupied. It was then trimmed by hand: the system search keeps all ten of its rows, and each row keeps only the fields the adapter reads plus a few it does not (id, x, y, z, secondary_economy, body_count, controlling_minor_faction_state, and every key of each faction, pending_states and recovering_states included); the rest, including the bodies and stations a row embeds, is removed. Faction names are the game's minor factions as Spansh lists them; no station or body name is kept. requests/systems.json is the body the program sends. A system search has no freshness window, so nothing reads its times against the clock. recorded_at is when the system search was sent. responses/system_lookup.json and responses/controlling_power.json are copies of scenario Y3's, and responses/power_state.json a copy of scenario Y9's, itself a copy of the systems power_state list recorded at 04:10 UTC on 2026-12-05 in internal/spansh/testdata/replay/responses/system_field_values; none of them changes from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/controlling_power",
+      "answers": [{"file": "responses/controlling_power.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/systems/field_values/power_state",
+      "answers": [{"file": "responses/power_state.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/systems/search",
+      "body": "requests/systems.json",
+      "answers": [{"file": "responses/systems.json"}]
+    }
+  ]
+}

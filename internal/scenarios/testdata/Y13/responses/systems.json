@@ -1,0 +1,99 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "size": 10,
+  "results": [
+    {
+      "allegiance": "Federation",
+      "body_count": 40,
+      "controlling_minor_faction": "Mother Gaia",
+      "controlling_minor_faction_state": "None",
+      "controlling_power": "Jerome Archer",
+      "distance": 0.0,
+      "government": "Democracy",
+      "id": "10477373803",
+      "id64": 10477373803,
+      "minor_faction_presences": [
+        {
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.00996,
+          "name": "Aegis Core",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.166335,
+          "name": "Federal Congress",
+          "state": "Expansion"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.296813,
+          "name": "Mother Gaia",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.154382,
+          "name": "Sol Constitution Party",
+          "state": "None"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.162351,
+          "name": "Sol Nationalists",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.210159,
+          "name": "Sol Workers' Party",
+          "state": "Expansion"
+        }
+      ],
+      "name": "Sol",
+      "population": 18320926115,
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Stronghold",
+      "power_state_control_progress": 0.473702,
+      "power_state_reinforcement": 25161,
+      "power_state_undermining": 74459,
+      "primary_economy": "Refinery",
+      "secondary_economy": "Service",
+      "security": "High",
+      "updated_at": "2026-12-12T10:36:50Z",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    }
+  ]
+}

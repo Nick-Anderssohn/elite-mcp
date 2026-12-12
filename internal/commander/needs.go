@@ -216,6 +216,11 @@ var (
 	// politicsNeeds are a login, the place, whose line gives the politics,
 	// and the pledged Power, which the answer compares with the system's.
 	politicsNeeds = []Need{needLogin, needPlace, needPledgedPower}
+	// signalsNeeds is a login alone: the signals shown are those the game
+	// wrote since the commander's last login, which every reading holds. The
+	// place is not a need: a place from before the login is not the
+	// signals' system.
+	signalsNeeds = []Need{needLogin}
 	// engineeringInputsNeeds are the needs of the three questions it joins,
 	// each once, and no other.
 	engineeringInputsNeeds = joinNeeds(loadoutNeeds, materialsNeeds, engineersNeeds)

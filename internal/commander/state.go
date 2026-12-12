@@ -25,7 +25,8 @@ import (
 //   - Each event replaces only its own part of the state. Nothing is reset
 //     at a login, so a login still arriving serves the earlier values of the
 //     parts that have not come yet. A partial block after a death is the
-//     same.
+//     same. The one exception is the signals of the system, which a login
+//     empties: the place held from before a login is not their system.
 //   - A login arrives from its Login until the LoginListsArrived of the
 //     same block. A GameClosed ends it, and so does the start of a file
 //     that is not a continued part, a Legacy file included: a login block
@@ -81,6 +82,11 @@ import (
 //     the rules are those of politics.go.
 //   - The reputation with the superpowers is the game's last list; the
 //     rules are those of reputation.go.
+//   - The signals of the system are the lines the game wrote since the last
+//     login for the system the last place line since it names, a signal
+//     line's own address saying whose it is, with the batch the game wrote
+//     ahead of the place line; a login empties them. The rules are those of
+//     signals.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -239,6 +245,10 @@ type commanderState struct {
 	// reputation is the game's last list of the commander's reputation with
 	// the superpowers; the rules are those of reputation.go.
 	reputation heldReputation
+	// signals are the signals of the system since the last login, and the
+	// batch the game wrote ahead of a place line; the rules are those of
+	// signals.go.
+	signals heldSignals
 }
 
 // shipState is the ship flown.
@@ -433,8 +443,10 @@ func (s *State) Apply(e Event) {
 	case Located:
 		c.located(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
 	case Jumped:
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
 		c.placeIn(e.System, e.At)
 		c.place.Body = ""
 		c.place.Docked, c.place.Landed = false, false
@@ -442,6 +454,9 @@ func (s *State) Apply(e Event) {
 	case CarrierJumped:
 		c.carrierJumped(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.signals.place(e.Address, e.System, e.At)
+	case SignalDiscovered:
+		c.signals.line(e)
 	case Docked:
 		c.seen(e.System, e.At)
 		c.place.Docked, c.place.Landed = true, false
@@ -553,7 +568,8 @@ func (s *State) Apply(e Event) {
 }
 
 // login makes the commander of l the current one. Nothing of its state is
-// reset: each part keeps its value until the line that replaces it arrives.
+// reset but the signals of the system, which a login empties: each other
+// part keeps its value until the line that replaces it arrives.
 func (s *State) login(l Login) {
 	key := accountOf(l)
 	c := s.commanders[key]
@@ -564,6 +580,7 @@ func (s *State) login(l Login) {
 	c.name = l.Name
 	c.arriving = true
 	c.loaded = false
+	c.signals.login(l.At)
 	s.current, s.currentKey = c, key
 	s.logins = append(s.logins, loginMark{at: l.At, who: key})
 	s.file.hasLogin = true

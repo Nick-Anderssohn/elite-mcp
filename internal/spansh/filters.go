@@ -14,6 +14,13 @@ import (
 // none of these can be written in any shape but the verified one. A range,
 // in particular, always carries its comparison: without it Spansh reads the
 // two values as an exact-value match.
+//
+// There is no filter for something that must be absent. Spansh has none for
+// a minor faction, and of the shapes tried, five were read as "is present"
+// or "controls", the opposite, with HTTP 200. search.Service never hands
+// the adapter an absent faction and leaves such systems out itself; no
+// builder here writes a not, an exclude, a comparison other than <=> or a
+// value that starts with "!" (TestNoGoldenRequestAsksForAbsence).
 
 // rangeComparison is the comparison every range carries.
 const rangeComparison = "<=>"

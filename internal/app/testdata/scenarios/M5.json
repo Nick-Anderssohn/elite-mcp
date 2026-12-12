@@ -1,0 +1,27 @@
+{
+  "commodity": "Lavian Brandy",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "buy",
+  "page": 0,
+  "reference_system": "Lave",
+  "stations": [
+    {
+      "arrival_ls": 298,
+      "distance_ly": 0,
+      "home_station": true,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 1,
+      "market_updated_at": "2026-12-12T11:27:56Z",
+      "name": "Lave Station",
+      "planetary": false,
+      "price_cr": 3500,
+      "quantity": 24,
+      "rare_good": true,
+      "system": "Lave",
+      "type": "Coriolis Starport"
+    }
+  ],
+  "total": 1,
+  "total_is_capped": false
+}

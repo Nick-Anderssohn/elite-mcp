@@ -21,7 +21,7 @@ const findSystemsName = "find_systems"
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
 	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
-	"systems a given Power controls, systems in a given Powerplay state, and systems with at least a given population. " +
+	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
@@ -29,9 +29,8 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
 	"controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. " +
 	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
-	"The Powerplay properties of a row (controlling_power, powers, power_state, and the control, reinforcement and undermining figures) appear only for systems that have Powerplay. " +
 	fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ", search.MaxFactions, search.MaxActiveStates) +
-	fmt.Sprintf("controlling_power names the Power that controls the system. powers lists at most %d of the Powers present, keeping the controlling Power when it is among them, and powers_omitted counts the others. ", search.MaxPowers) +
+	fmt.Sprintf("powers lists the Powers %s lists for the system, at most %d. ", sourceName, search.MaxPowers) +
 	referenceSystemOnlySentence +
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
 	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
@@ -61,6 +60,7 @@ type findSystemsInput struct {
 	Security         []search.Security   `json:"security,omitempty" jsonschema:"Security levels; the system must have one of them."`
 	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War."`
 	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
+	Powers           []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
 	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
 	FactionsPresent  []string            `json:"factions_present,omitempty" jsonschema:"Minor factions that must all be present in the system, each by its name, for example Mother Gaia. With controlling_faction they may name at most 2 different factions together. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
@@ -109,17 +109,28 @@ type systemRow struct {
 	Factions           []factionOut      `json:"factions,omitempty" jsonschema:"The system's factions the search asked about: each one named in factions_present, the controlling faction when controlling_faction was given, and factions in a state asked for; the named ones are always shown. When more factions are in a state asked for than fit, those whose main state was asked for are kept before those in it only as an active state, then those of more influence. Absent when the search asked about no faction."`
 	FactionsOmitted    int               `json:"factions_omitted,omitempty" jsonschema:"How many more of the system's factions are in a state asked for, left out to keep the answer short. Absent when none was left out."`
 	ControllingPower   string            `json:"controlling_power,omitempty" jsonschema:"Spansh's name for the Power that controls the system. Absent when no Power controls it."`
-	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers present in the system. When there are more than fit, the controlling Power is kept if it is among them. Absent when the system has no Powerplay."`
-	PowersOmitted      int               `json:"powers_omitted,omitempty" jsonschema:"How many more Powers are present, left out to keep the answer short. Absent when none was left out."`
+	Powers             []string          `json:"powers,omitempty" jsonschema:"Spansh's names for the Powers its record lists for the system, whoever controls it, in Spansh's order; Spansh's list has been seen to leave out the Power that controls a system. At most 12, none with a name of more than 24 characters: when Spansh lists more, the controlling Power and those of the input's powers are kept first, and powers_omitted counts the rest. Absent when Spansh lists none, as for a system without Powerplay."`
+	PowersOmitted      int               `json:"powers_omitted,omitempty" jsonschema:"How many more Powers Spansh lists for the system, left out to keep the answer short. Absent when none was left out."`
 	PowerState         search.PowerState `json:"power_state,omitempty" jsonschema:"The system's Powerplay state, as the input's power_state names it. Absent when the system has no Powerplay, or Spansh gives a state this server does not know."`
 	// The three Powerplay figures measure the controlling Power's hold, so
 	// they are shown only when a Power controls the system. Pointers, so that
 	// a true 0 is shown and an absent figure is not.
-	PowerControlPercent *float64 `json:"power_control_percent,omitempty" jsonschema:"The controlling Power's progress in its Powerplay state, in percent, to one decimal. Absent when no Power controls the system."`
-	PowerReinforcement  *int64   `json:"power_reinforcement,omitempty" jsonschema:"Reinforcement of the controlling Power in this cycle. Absent when no Power controls the system."`
-	PowerUndermining    *int64   `json:"power_undermining,omitempty" jsonschema:"Undermining of the controlling Power in this cycle. Absent when no Power controls the system."`
-	UpdatedAt           string   `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
-	AgeHours            int64    `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	PowerControlPercent *float64 `json:"power_control_percent,omitempty" jsonschema:"Spansh's control progress of the system, in percent, to one decimal: its figure times 100. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read the figure, before it is made a percentage, as a fraction of the control points of the system's state. Absent when no Power controls the system."`
+	PowerReinforcement  *int64   `json:"power_reinforcement,omitempty" jsonschema:"Spansh's reinforcement figure of the system. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read it as the control points of the current cycle. Absent when no Power controls the system."`
+	PowerUndermining    *int64   `json:"power_undermining,omitempty" jsonschema:"Spansh's undermining figure of the system. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read it as the control points of the current cycle. Absent when no Power controls the system."`
+	// Conflict progress is shown only when Spansh gives it, which it has been
+	// seen to do for a system in the unoccupied state alone.
+	ConflictProgress        []conflictProgressOut `json:"conflict_progress,omitempty" jsonschema:"Spansh's conflict progress of the system's Powers, which it has been seen to give for a system in the unoccupied state alone; at most 5 entries: those of the Powers of the input's powers first, then those of the highest progress, ordered highest first. Absent when Spansh gives none."`
+	ConflictProgressOmitted int                   `json:"conflict_progress_omitted,omitempty" jsonschema:"How many more Powers have an entry of conflict progress, left out to keep the answer short. Absent when none was left out."`
+	UpdatedAt               string                `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
+	AgeHours                int64                 `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+}
+
+// conflictProgressOut is one Power's entry of a system row's conflict
+// progress.
+type conflictProgressOut struct {
+	Power   string  `json:"power" jsonschema:"Spansh's name for the Power."`
+	Percent float64 `json:"percent" jsonschema:"The Power's conflict progress, in percent, to one decimal: Spansh's figure times 100. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read the figure, before it is made a percentage, as a fraction of what taking the system needs."`
 }
 
 // factionOut is one minor faction of a system row. It shows no pending and no
@@ -140,6 +151,7 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"Securities":         "security",
 	"FactionStates":      "faction_states",
 	"ControllingPowers":  "controlling_power",
+	"Powers":             "powers",
 	"PowerStates":        "power_state",
 	"MinPopulation":      "min_population",
 	"FactionsPresent":    "factions_present",
@@ -208,6 +220,7 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		Securities:          slices.Clone(in.Security),
 		FactionStates:       slices.Clone(in.FactionStates),
 		ControllingPowers:   slices.Clone(in.ControllingPower),
+		Powers:              slices.Clone(in.Powers),
 		PowerStates:         slices.Clone(in.PowerState),
 		MinPopulation:       in.MinPopulation,
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
@@ -278,7 +291,8 @@ func absentHint(scanned, dropped int, more bool) string {
 // systemRowOf maps one system to a row, with its factions when the search
 // asked about factions; whether a faction controls the system is the
 // domain's to say. Each Powerplay property is shown by its own presence; the
-// three figures only when a Power controls the system.
+// three figures only when a Power controls the system, and the conflict
+// progress only when the source gives it.
 func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 	row := systemRow{
 		Name:               s.Name,
@@ -301,6 +315,10 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 		reinforcement, undermining := s.PowerReinforcement, s.PowerUndermining
 		row.PowerControlPercent, row.PowerReinforcement, row.PowerUndermining = &percent, &reinforcement, &undermining
 	}
+	for _, e := range s.ConflictProgress {
+		row.ConflictProgress = append(row.ConflictProgress, conflictProgressOut{Power: e.Power, Percent: round1(e.Progress * 100)})
+	}
+	row.ConflictProgressOmitted = s.ConflictProgressOmitted
 	if factions {
 		for _, f := range s.Factions {
 			row.Factions = append(row.Factions, factionOut{
@@ -345,6 +363,9 @@ func widenSystems(in findSystemsInput) []string {
 	}
 	if len(in.ControllingPower) > 0 {
 		widen = append(widen, "allow more Powers in controlling_power or leave it out")
+	}
+	if len(in.Powers) > 0 {
+		widen = append(widen, "allow more Powers in powers or leave it out")
 	}
 	if narrows(in.PowerState, search.AllPowerStates()) {
 		widen = append(widen, "allow more power_state values")

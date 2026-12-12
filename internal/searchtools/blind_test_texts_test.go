@@ -34,7 +34,7 @@ var matchedNameProps = map[string][]string{
 	findCommodityMarkets: {"commodity"},
 	findShipsAndModules:  {"modules.name", "ships"},
 	findBodies:           {"atmospheres", "materials.name", "ring_hotspots.mineral", "subtypes", "volcanism"},
-	findSystems:          {"controlling_power", "faction_states"},
+	findSystems:          {"controlling_power", "faction_states", "powers"},
 }
 
 // ownMatchProps are the input properties whose text says how a name is

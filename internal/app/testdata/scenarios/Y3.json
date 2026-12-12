@@ -19,9 +19,12 @@
       "power_undermining": 77166,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "high",
       "updated_at": "2026-12-05T03:27:41Z"
@@ -41,9 +44,12 @@
       "power_undermining": 150030,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "medium",
       "updated_at": "2026-12-05T03:17:45Z"
@@ -63,9 +69,12 @@
       "power_undermining": 34018,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Industrial",
       "security": "medium",
       "updated_at": "2026-12-05T03:07:35Z"
@@ -85,9 +94,12 @@
       "power_undermining": 2258,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Military",
       "security": "low",
       "updated_at": "2026-12-04T22:47:58Z"
@@ -107,9 +119,13 @@
       "power_undermining": 2427,
       "powers": [
         "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Military",
       "security": "low",
       "updated_at": "2026-12-05T01:20:09Z"
@@ -129,9 +145,12 @@
       "power_undermining": 15588,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "low",
       "updated_at": "2026-12-04T23:23:40Z"
@@ -151,9 +170,12 @@
       "power_undermining": 0,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Military",
       "security": "low",
       "updated_at": "2026-12-04T18:42:40Z"
@@ -173,9 +195,12 @@
       "power_undermining": 9370,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "High Tech",
       "security": "high",
       "updated_at": "2026-12-05T03:03:23Z"
@@ -195,9 +220,12 @@
       "power_undermining": 2258,
       "powers": [
         "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 4,
       "primary_economy": "Refinery",
       "security": "low",
       "updated_at": "2026-12-05T03:23:05Z"
@@ -217,9 +245,13 @@
       "power_undermining": 7642,
       "powers": [
         "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
         "Jerome Archer"
       ],
-      "powers_omitted": 5,
       "primary_economy": "Agriculture",
       "security": "medium",
       "updated_at": "2026-12-05T00:12:17Z"

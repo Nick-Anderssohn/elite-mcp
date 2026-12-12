@@ -60,6 +60,15 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("ControllingPowers = %q, want %q", q.ControllingPowers, want)
 			}
 		}},
+		{"powers", map[string]any{"powers": []string{"lavigny duval", "Jerome Archer"}}, func(t *testing.T, q search.SystemQuery) {
+			// The tool passes the caller's text on; the service resolves it.
+			if want := []string{"lavigny duval", "Jerome Archer"}; !reflect.DeepEqual(q.Powers, want) {
+				t.Errorf("Powers = %q, want %q", q.Powers, want)
+			}
+			if q.ControllingPowers != nil {
+				t.Errorf("ControllingPowers = %q, want none: a Power of the list is not a controlling Power", q.ControllingPowers)
+			}
+		}},
 		{"power_state", map[string]any{"power_state": []string{"stronghold", "unoccupied"}}, func(t *testing.T, q search.SystemQuery) {
 			if want := []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}; !reflect.DeepEqual(q.PowerStates, want) {
 				t.Errorf("PowerStates = %v, want %v", q.PowerStates, want)
@@ -96,7 +105,7 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
-			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.PowerStates != nil || q.MinPopulation != 0 {
+			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -418,11 +427,11 @@ func TestFindSystemsZeroResults(t *testing.T) {
 				"reference_system": "Sol", "max_distance_ly": 10, "min_population": 1000,
 				"allegiance": []string{"empire"}, "security": []string{"high"},
 				"faction_states": []string{"Boom"}, "controlling_power": []string{"Jerome Archer"},
-				"power_state": []string{"stronghold"},
+				"powers": []string{"Yuri Grom"}, "power_state": []string{"stronghold"},
 			},
 			page: emptySystemPage(),
 			wantHint: []string{"No system matched", "Sol", "max_distance_ly", "min_population", "allegiance",
-				"security", "faction_states", "controlling_power", "power_state"},
+				"security", "faction_states", "controlling_power", "allow more Powers in powers", "power_state"},
 			notHint: []string{"station", "body"},
 		},
 		{
@@ -512,6 +521,11 @@ func TestSystemsErrorWording(t *testing.T) {
 			want: `The argument controlling_power has the value "", which is empty, and a value is required. Give it a value and call again.`,
 		},
 		{
+			name: "blank_power_of_a_list",
+			args: map[string]any{"reference_system": "Sol", "powers": []string{" "}},
+			want: `The argument powers has the value " ", which is empty, and a value is required. Give it a value and call again.`,
+		},
+		{
 			name: "unknown_faction_state",
 			args: map[string]any{"reference_system": "Sol", "faction_states": []string{"Boon"}},
 			err: refused(&search.UnknownNameError{Vocabulary: search.VocabFactionState, Name: "Boon", Suggestions: []string{"Boom"},
@@ -583,6 +597,7 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", Securities: []search.Security{"x"}},
 		{ReferenceSystem: "Sol", FactionStates: []string{""}},
 		{ReferenceSystem: "Sol", ControllingPowers: []string{""}},
+		{ReferenceSystem: "Sol", Powers: []string{""}},
 		{ReferenceSystem: "Sol", PowerStates: []search.PowerState{"x"}},
 		{ReferenceSystem: "Sol", FactionsPresent: []string{""}},
 		{ReferenceSystem: "Sol", FactionsPresent: []string{"A", "B"}, ControllingFaction: "C"},
@@ -626,7 +641,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
 		}
 	}
-	for _, name := range []string{"faction_states", "controlling_power", "factions_present", "factions_absent"} {
+	for _, name := range []string{"faction_states", "controlling_power", "powers", "factions_present", "factions_absent"} {
 		if p := props[name]; p.Items == nil || p.Items.Type != "string" || p.Items.Enum != nil {
 			t.Errorf("%s items = %+v, want free strings", name, p.Items)
 		}
@@ -659,7 +674,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "power_state", "min_population",
+	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "powers", "power_state", "min_population",
 		"factions_present", "controlling_faction", "factions_absent")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
@@ -676,8 +691,9 @@ func testSystemsDescriptionRules(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
 	d := listedToolNamed(t, cs, findSystems).Description
 
+	t.Logf("description: %d bytes", len(d))
 	if len(d) >= 4000 {
-		t.Errorf("description is %d characters, want under 4000", len(d))
+		t.Errorf("description is %d bytes, want under 4000", len(d))
 	}
 	if !strings.HasPrefix(d, "Finds Elite Dangerous star systems") {
 		t.Errorf("description does not start with what the tool finds: %q", d)
@@ -692,18 +708,26 @@ func testSystemsDescriptionRules(t *testing.T) {
 	for _, want := range []string{
 		"matched against each faction's main state",                            // what Spansh's filter matches
 		"several values in one list mean any of them",                          // a list is "any of"
-		"appear only for systems that have Powerplay",                          // Powerplay properties
+		"systems that list a given Power",                                      // the filter on a system's Powers
 		"power_state is the system's Powerplay state", "not a faction's state", // the two kinds of state
 		fmt.Sprintf("at most %d factions", search.MaxFactions), "factions_omitted", // the trims
 		fmt.Sprintf("at most %d of its active states", search.MaxActiveStates),
-		fmt.Sprintf("at most %d of the Powers", search.MaxPowers), "powers_omitted",
-		"controlling_power names the Power that controls the system", "keeping the controlling Power when it is among them",
+		fmt.Sprintf("powers lists the Powers Spansh lists for the system, at most %d.", search.MaxPowers),
 		"ignoring case, spaces and punctuation",
 		"reported by players", "updated_at", "age_hours",
 		"reference_system may be left out", "sent to spansh", // where a search starts
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) {
 			t.Errorf("description does not say %q", want)
+		}
+	}
+
+	// The two passages this text had on the Powerplay properties are gone:
+	// each property's own text says when it is absent, and every Power a
+	// system lists is shown.
+	for _, gone := range []string{"appear only for systems that have Powerplay", "of the Powers present, keeping the controlling Power"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("description still says %q", gone)
 		}
 	}
 
@@ -837,13 +861,17 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 // find_systems. It builds the true maximum the domain's bounds allow: the
 // most rows; faction states, factions present and a controlling faction
 // asked for, so that factions are present; in every row Powerplay with a
-// Power in control, the most Powers a row keeps and the most factions, each
-// named, with the most active states, a government as long as a name, the
-// widest allegiance and controls_system true; every omitted count, population
-// and Powerplay figure at its widest; the widest closed-set values; and
-// names, states included, longer than any in the game. Both factions carry
-// the controlling faction's name, which no real row does, so that each shows
-// controls_system.
+// Power in control, the most Powers a row keeps, each with a name at
+// search.MaxPowerNameChars, the longest a row keeps, the most entries of
+// conflict progress a row keeps, each with such a name, and the most
+// factions, each named, with the most active states, a government as long as
+// a name, the widest allegiance and controls_system true; every omitted count,
+// population, Powerplay figure and conflict progress at its widest; the
+// widest closed-set values; and every other name, states included, longer
+// than any in the game. Both factions carry the controlling faction's name,
+// which no real row does, so that each shows controls_system. No real row
+// has both a Power in control and conflict progress; the largest page has
+// both.
 // absentNames returns search.MaxFactionsAbsent different names, each as
 // long as long, none of them long itself.
 func absentNames(long string) []string {
@@ -877,9 +905,14 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 			PendingStates: states, RecoveringStates: states,
 		})
 	}
+	powerName := strings.Repeat("W", search.MaxPowerNameChars)
 	var powers []string
 	for range search.MaxPowers {
-		powers = append(powers, long)
+		powers = append(powers, powerName)
+	}
+	var conflict []search.PowerProgress
+	for range search.MaxConflictPowers {
+		conflict = append(conflict, search.PowerProgress{Power: powerName, Progress: -123.456}) // shown as -12345.6
 	}
 	for i := range search.MaxLimit {
 		p.Systems = append(p.Systems, search.SystemInfo{
@@ -892,7 +925,8 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 			PowerControlProgress: -123.456, // shown as -12345.6
 			PowerReinforcement:   math.MinInt64,
 			PowerUndermining:     math.MinInt64,
-			UpdatedAt:            fixedNow.Add(-99999 * time.Hour),
+			ConflictProgress:     conflict, ConflictProgressOmitted: 999999,
+			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{systemPage: p}, fixedNow)
@@ -924,7 +958,11 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 	if pw, _ := row["powers"].([]any); len(pw) != search.MaxPowers {
 		t.Fatalf("a row has %d Powers, want %d", len(pw), search.MaxPowers)
 	}
-	for _, key := range []string{"factions_omitted", "powers_omitted", "power_control_percent", "power_reinforcement", "power_undermining"} {
+	if cp, _ := row["conflict_progress"].([]any); len(cp) != search.MaxConflictPowers {
+		t.Fatalf("a row has %d entries of conflict progress, want %d", len(cp), search.MaxConflictPowers)
+	}
+	for _, key := range []string{"factions_omitted", "powers_omitted", "conflict_progress_omitted",
+		"power_control_percent", "power_reinforcement", "power_undermining"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("a row has no %s: %v", key, row)
 		}

@@ -549,6 +549,17 @@ func TestChecks(t *testing.T) {
 		"items": []any{gold, painite}, "stolen_total": 2.0, "legal_state": "Clean",
 	}
 
+	// The answer from the stored journal folder powerplay_cargo, as CG3 asks
+	// it.
+	marked := func(code string, count float64, powerplay bool) map[string]any {
+		return row(item(code, count, 0), map[string]any{"powerplay_good": powerplay})
+	}
+	restricted, fourGold := marked("restrictedpackage", 6, true), marked("gold", 4, false)
+	powerplayCargo := map[string]any{
+		"cargo_source": "cargo_file", "used_t": 10.0, "capacity_t": 32.0, "room_t": 22.0,
+		"items": []any{restricted, fourGold}, "stolen_total": 0.0, "powerplay_total": 6.0, "legal_state": "Clean",
+	}
+
 	// The answers from the stored journal folder engineers, as EN1 to EN3 ask
 	// it.
 	engineer := func(name string, rank float64) map[string]any {
@@ -1351,6 +1362,14 @@ func TestChecks(t *testing.T) {
 		{"CG2", "gold_stolen", row(cargo, map[string]any{"items": []any{item("gold", 8, 8), painite}}), false},
 		{"CG2", "wanted", row(cargo, map[string]any{"legal_state": "Wanted"}), false},
 		{"CG2", "no_legal_state", row(cargo, map[string]any{"legal_state": nil}), false},
+
+		{"CG3", "right", powerplayCargo, true},
+		{"CG3", "not_marked", row(powerplayCargo, map[string]any{"items": []any{marked("restrictedpackage", 6, false), fourGold}}), false},
+		{"CG3", "gold_marked", row(powerplayCargo, map[string]any{"items": []any{restricted, marked("gold", 4, true)}}), false},
+		{"CG3", "mark_left_out", row(powerplayCargo, map[string]any{"items": []any{item("restrictedpackage", 6, 0), fourGold}}), false},
+		{"CG3", "other_total", row(powerplayCargo, map[string]any{"powerplay_total": 10.0}), false},
+		{"CG3", "no_total", row(powerplayCargo, map[string]any{"powerplay_total": nil}), false},
+		{"CG3", "other_order", row(powerplayCargo, map[string]any{"items": []any{fourGold, restricted}}), false},
 
 		{"SL1", "right", sl1, true},
 		{"SL1", "grade_4", map[string]any{"modules": []any{row(drive, map[string]any{"grade": 4.0})}}, false},

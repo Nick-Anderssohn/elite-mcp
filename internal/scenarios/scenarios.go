@@ -1339,6 +1339,25 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "CG3",
+			Question: "Am I carrying any Powerplay goods?",
+			Tool:     "ship_cargo",
+			Args:     map[string]any{},
+			Journals: powerplayCargoFolder,
+			WantRows: true,
+			// Cargo.json lists 6 units of a code of the Powerplay goods table,
+			// with no display name, and 4 of gold, which is not on it.
+			Check: all(
+				rowFieldsAre(cargoRows, "code", powerplayCargoGood, "gold"),
+				rowFieldsAre(cargoRows, "powerplay_good", true, false),
+				resultIs("powerplay_total", float64(powerplayCargoUnits)),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(cargoRows, "cargo", isList),
+				powerplayGoodsAreSound,
+			),
+		},
+		{
 			ID:       "EN1",
 			Question: "Which engineers have I unlocked, and at what rank?",
 			Tool:     "engineers",
@@ -2371,6 +2390,16 @@ var materialsGrade5Encoded = []any{"adaptiveencryptors", "dataminedwake"}
 const (
 	cargoFolder   = "cargo"
 	cargoCapacity = 64
+)
+
+// The stored journal folder of CG3, the code of the Powerplay goods its
+// Cargo.json lists, a code of the bundled table whose name names no Power,
+// and how many units of them. Its builder, in this package's tests, writes
+// them.
+const (
+	powerplayCargoFolder = "powerplay_cargo"
+	powerplayCargoGood   = "restrictedpackage"
+	powerplayCargoUnits  = 6
 )
 
 // The stored journal folder of EN1 to EN3, and of EP3.

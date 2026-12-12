@@ -129,6 +129,7 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | CG1 | What is in my cargo hold, and how much room is left? | The cargo file; capacity from the loadout |
 | CG2 | Is any of my cargo stolen, and am I wanted? | Stolen goods; the legal state |
+| CG3 | Am I carrying any Powerplay goods? | A row marked from the bundled Powerplay goods table; the units of such goods |
 
 ## `engineers`
 

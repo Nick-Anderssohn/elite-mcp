@@ -85,6 +85,25 @@ func liveCargoAnswer() map[string]any {
 	return a
 }
 
+// liveCargoRow is a row of ship_cargo as a real folder could give it: 4
+// units of goods, marked as Powerplay goods or not.
+func liveCargoRow(powerplay bool) map[string]any {
+	return map[string]any{"name": "goods", "code": "goods", "count": 4.0, "stolen_count": 0.0, "for_a_mission": false, "powerplay_good": powerplay}
+}
+
+// livePowerplayCargoAnswer is an answer of ship_cargo, as CG3 asks it, as a
+// real folder could give it: 10 tons, 4 of them goods that are marked, and 6
+// of gold, which are not.
+func livePowerplayCargoAnswer() map[string]any {
+	a := liveAnswer()
+	a["cargo_source"], a["used_t"], a["capacity_t"], a["room_t"], a["stolen_total"], a["powerplay_total"] = "journal", 10.0, 64.0, 54.0, 0.0, 4.0
+	a["items"] = []any{
+		map[string]any{"name": "gold", "code": "gold", "count": 6.0, "stolen_count": 0.0, "for_a_mission": false, "powerplay_good": false},
+		liveCargoRow(true),
+	}
+	return a
+}
+
 // liveEngineersAnswer is an answer of engineers as a real folder could give
 // it: one row, an engineer unlocked, with every part known.
 func liveEngineersAnswer() map[string]any {
@@ -966,6 +985,18 @@ func TestLiveChecks(t *testing.T) {
 		{"CG2", "stolen_above_used", map[string]any{"stolen_total": 11.0}, "stolen_total"},
 		{"CG2", "stolen_left_out", map[string]any{"stolen_total": nil}, "stolen_total"},
 
+		{"CG3", "right", nil, ""},
+		{"CG3", "nothing_marked", map[string]any{"powerplay_total": 0.0, "items": []any{liveCargoRow(false)}}, ""},
+		{"CG3", "cargo_not_known", map[string]any{"items": nil, "used_t": nil, "room_t": nil, "stolen_total": nil, "powerplay_total": nil,
+			"cargo_source": nil, "not_known": notKnown("cargo")}, ""},
+		{"CG3", "cargo_not_listed", map[string]any{"items": nil, "powerplay_total": nil}, "items"},
+		{"CG3", "mark_not_true_or_false", map[string]any{"items": []any{row(liveCargoRow(true), map[string]any{"powerplay_good": "true"})}}, "items[].powerplay_good"},
+		{"CG3", "mark_left_out", map[string]any{"items": []any{row(liveCargoRow(true), map[string]any{"powerplay_good": nil})}}, "items[].powerplay_good"},
+		{"CG3", "total_left_out", map[string]any{"powerplay_total": nil}, "powerplay_total"},
+		{"CG3", "total_below_zero", map[string]any{"powerplay_total": -1.0}, "powerplay_total"},
+		{"CG3", "total_as_text", map[string]any{"powerplay_total": "4"}, "powerplay_total"},
+		{"CG3", "total_above_used", map[string]any{"powerplay_total": 11.0}, "powerplay_total"},
+
 		{"CS1", "right", nil, ""},
 		{"CS1", "starting", map[string]any{"game_state": "starting"}, ""},
 		{"CS1", "no_line_read", map[string]any{"as_of": nil, "age_seconds": nil}, ""},
@@ -1017,6 +1048,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveMaterialsAnswer()
 			case "CG1", "CG2":
 				base = liveCargoAnswer()
+			case "CG3":
+				base = livePowerplayCargoAnswer()
 			case "EN1", "EN2", "EN3":
 				base = liveEngineersAnswer()
 			case "EP1", "EP2":

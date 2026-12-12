@@ -1017,6 +1017,34 @@ func stolenIsSound(result map[string]any) *Finding {
 	return nil
 }
 
+// powerplayGoodsAreSound requires every row of the cargo to have
+// powerplay_good true or false, and powerplay_total to be given whenever
+// items are and, when given, to be a number not below zero and not above
+// used_t.
+func powerplayGoodsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, cargoRows)
+	for _, row := range rows {
+		if _, ok := row["powerplay_good"].(bool); !ok {
+			return &Finding{Check: checkIsABool, Field: cargoRows + "[].powerplay_good"}
+		}
+	}
+	raw, given := result["powerplay_total"]
+	if !given {
+		if _, items := result[cargoRows]; items {
+			return &Finding{Check: checkGivenWithItems, Field: "powerplay_total"}
+		}
+		return nil
+	}
+	total, ok := raw.(float64)
+	if !ok || total < 0 {
+		return &Finding{Check: checkNotBelowZero, Field: "powerplay_total"}
+	}
+	if used, ok := result["used_t"].(float64); !ok || total > used {
+		return &Finding{Check: checkNotAboveUsed, Field: "powerplay_total"}
+	}
+	return nil
+}
+
 // planMaterialsAreSound requires, of every row of a plan's materials, its
 // need to be a number not below zero, and its shortfall, where given, to be
 // a number not below zero and not above the need. A shortfall is left out

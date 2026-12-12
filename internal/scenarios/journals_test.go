@@ -55,6 +55,8 @@ var journalBuilders = map[string]func() storedFolder{
 	signalsFolder:       buildSignalsFolder,
 	crimesFolder:        buildCrimesFolder,
 	crimesNewFormFolder: buildCrimesNewFormFolder,
+
+	powerplayCargoFolder: buildPowerplayCargoFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -386,6 +388,51 @@ func buildCargoFolder() storedFolder {
 	hold := journaltest.Cargo{At: loaded, Inventory: []journaltest.CargoItem{
 		gold,
 		{Name: "painite", NameLocalised: "Painite", Count: 2, Stolen: 2},
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): file,
+			journaltest.CargoFile:   stored(hold.Content()),
+			journaltest.StatusFile:  lines(journaltest.Status{At: loaded.Add(time.Minute), LegalState: "Clean"}.Line()),
+		},
+		askedAt: loaded.Add(2 * time.Minute),
+	}
+}
+
+// buildPowerplayCargoFolder writes the folder of CG3, as buildCargoFolder
+// writes that of CG1 and CG2. The commander logs in aboard a Type-6
+// Transporter of a made-up name and ident, docked, and the ship's loadout
+// gives the hold's capacity. Later the game writes a cargo line that lists no
+// hold, and Cargo.json at the same time, with powerplayCargoUnits units of
+// powerplayCargoGood, a code of the Powerplay goods table, with no display
+// name, and 4 of gold. Status.json, written after that, says Clean.
+func buildPowerplayCargoFolder() storedFolder {
+	at := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	loaded := at.Add(10 * time.Minute)
+	const (
+		shipID    = 36
+		shipName  = "Example Courier"
+		shipIdent = "EX-36"
+		capacity  = 32
+	)
+	file := lines(
+		journaltest.Fileheader{At: at}.Line(),
+		journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{
+			At: at.Add(5 * time.Second), Ship: "Type6", ShipLocalised: "Type-6 Transporter",
+			ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+		}.Line(),
+		journaltest.Location{At: at.Add(10 * time.Second), Docked: true}.Line(),
+		journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+		journaltest.Loadout{
+			At: at.Add(16 * time.Second), Ship: "type6", ShipID: shipID, ShipName: shipName, ShipIdent: shipIdent,
+			CargoCapacity: capacity,
+		}.Line(),
+		journaltest.Cargo{At: loaded, Count: powerplayCargoUnits + 4, Omit: []string{"Inventory"}}.Line(),
+	)
+	hold := journaltest.Cargo{At: loaded, Inventory: []journaltest.CargoItem{
+		{Name: "gold", Count: 4},
+		{Name: powerplayCargoGood, Count: powerplayCargoUnits},
 	}}
 	return storedFolder{
 		files: map[string]string{

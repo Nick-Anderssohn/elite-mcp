@@ -78,7 +78,7 @@ var decoders = map[string]decoder{
 	"MaterialDiscarded":    oneMaterial(spends),
 	"MaterialTrade":        decodeMaterialTrade,
 	"EngineerContribution": decodeEngineerContribution,
-	"Synthesis":            decodeMaterialsSpent,
+	"Synthesis":            decodeSynthesis,
 	"TechnologyBroker":     decodeMaterialsSpent,
 	"ScientificResearch":   oneMaterial(spends),
 	"MissionCompleted":     decodeMissionCompleted,

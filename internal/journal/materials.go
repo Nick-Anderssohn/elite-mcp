@@ -97,10 +97,9 @@ func oneMaterial(sign int) decoder {
 	}
 }
 
-// decodeMaterialsSpent decodes a line that spends each material of its
-// Materials list, each by Name with its Count: Synthesis and
-// TechnologyBroker. The list may be absent; then the line changes no
-// material.
+// decodeMaterialsSpent decodes a TechnologyBroker line, which spends each
+// material of its Materials list, each by Name with its Count. The list may
+// be absent; then the line changes no material.
 func decodeMaterialsSpent(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
@@ -110,6 +109,31 @@ func decodeMaterialsSpent(line []byte) ([]commander.Event, bool) {
 		return nil, false
 	}
 	return changedBy(raw.stamp(), raw.Materials, spends)
+}
+
+// decodeSynthesis decodes a Synthesis line into two events, as a roll gives
+// two: the MaterialsChanged that spends each material of its Materials list,
+// each by Name with its Count, and the Synthesised that says the spend was a
+// synthesis, with the materials as the line lists them. The list may be
+// absent or empty; then the line gives neither. Its Name is not read: no
+// table names a recipe by it.
+func decodeSynthesis(line []byte) ([]commander.Event, bool) {
+	var raw struct {
+		stamped
+		Materials field[[]rawAmount] `json:"Materials"`
+	}
+	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp) {
+		return nil, false
+	}
+	s := raw.stamp()
+	listed, spent, ok := listedAndSpent(raw.Materials, s)
+	if !ok {
+		return nil, false
+	}
+	if len(listed) == 0 {
+		return nil, true
+	}
+	return append(spent, commander.Synthesised{Stamp: s, Materials: listed}), true
 }
 
 // decodeMissionCompleted decodes a MissionCompleted line into two events: the
@@ -207,7 +231,15 @@ func craftIngredients(line []byte, s commander.Stamp) (listed []commander.Materi
 	if json.Unmarshal(line, &raw) != nil {
 		return nil, nil, false
 	}
-	listed, ok = amounts(raw.Ingredients, adds)
+	return listedAndSpent(raw.Ingredients, s)
+}
+
+// listedAndSpent returns a list of materials a line spent: as the line lists
+// them, for the event that says what spent them to carry, and as the
+// MaterialsChanged that spends them. Both are none when the list is absent or
+// empty. ok is false when a material lacks its symbol or its count.
+func listedAndSpent(list field[[]rawAmount], s commander.Stamp) (listed []commander.MaterialAmount, spent []commander.Event, ok bool) {
+	listed, ok = amounts(list, adds)
 	if !ok {
 		return nil, nil, false
 	}

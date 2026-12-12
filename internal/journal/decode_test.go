@@ -776,7 +776,8 @@ func TestDecodeTable(t *testing.T) {
 		{"EngineerContribution", "", journaltest.EngineerContribution{At: at, Material: "iron", Quantity: 5}.Line(),
 			[]commander.Event{changed(amt("iron", -5))}},
 		{"Synthesis", "", journaltest.Synthesis{At: at, Materials: []journaltest.Material{m("iron", 10), m("Nickel", 10)}}.Line(),
-			[]commander.Event{changed(amt("iron", -10), amt("Nickel", -10))}},
+			[]commander.Event{changed(amt("iron", -10), amt("Nickel", -10)),
+				commander.Synthesised{Stamp: stamp, Materials: []commander.MaterialAmount{amt("iron", 10), amt("Nickel", 10)}}}},
 		{"TechnologyBroker", "", journaltest.TechnologyBroker{At: at, Materials: []journaltest.Material{m("shieldsoakanalysis", 15)}}.Line(),
 			[]commander.Event{changed(amt("shieldsoakanalysis", -15))}},
 		{"ScientificResearch", "", journaltest.ScientificResearch{At: at, Name: "nickel", Count: 5}.Line(),
@@ -1396,10 +1397,10 @@ func TestEveryBuilderWritesALineItsDecoderReads(t *testing.T) {
 			continue
 		}
 		// One event for each line, but a roll, which also spends its
-		// ingredients, and a completed mission, which also rewards
-		// materials.
+		// ingredients, a synthesis, which also says what it spent, and a
+		// completed mission, which also rewards materials.
 		want := 1
-		if event == "EngineerCraft" || event == "MissionCompleted" {
+		if event == "EngineerCraft" || event == "Synthesis" || event == "MissionCompleted" {
 			want = 2
 		}
 		events, known, ok := decodeLine([]byte(line))
@@ -1667,6 +1668,9 @@ func FuzzDecodeLine(f *testing.F) {
 		if roll, isRoll := firstRoll(events); isRoll && !rollSpendsItsIngredients(roll, events[1:]) {
 			t.Fatalf("a roll's ingredients and what its line spent disagree: %d ingredients, %d other events", len(roll.Ingredients), len(events)-1)
 		}
+		if name == "Synthesis" && known && ok && !synthesisSpendsWhatItSays(events) {
+			t.Fatalf("a synthesis gave %d events, not what it spent and the same materials as a Synthesised", len(events))
+		}
 	})
 }
 
@@ -1677,6 +1681,30 @@ func firstRoll(events []commander.Event) (commander.ModuleEngineered, bool) {
 	}
 	roll, ok := events[0].(commander.ModuleEngineered)
 	return roll, ok
+}
+
+// synthesisSpendsWhatItSays says whether the events of a Synthesis line are
+// none, or a MaterialsChanged that spends exactly the materials of the
+// Synthesised that follows it, in their order and at its time: so that a
+// replay may read what a synthesis spent through the Synthesised alone.
+func synthesisSpendsWhatItSays(events []commander.Event) bool {
+	if len(events) == 0 {
+		return true
+	}
+	if len(events) != 2 {
+		return false
+	}
+	spent, isSpend := events[0].(commander.MaterialsChanged)
+	said, isSynthesis := events[1].(commander.Synthesised)
+	if !isSpend || !isSynthesis || !spent.At.Equal(said.At) || len(said.Materials) == 0 || len(spent.Changes) != len(said.Materials) {
+		return false
+	}
+	for i, m := range said.Materials {
+		if spent.Changes[i] != (commander.MaterialAmount{Name: m.Name, Count: -m.Count}) {
+			return false
+		}
+	}
+	return true
 }
 
 // rollSpendsItsIngredients says whether the events a roll's line gave after

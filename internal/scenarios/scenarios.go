@@ -773,6 +773,56 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "SL5",
+			Question: "What would it cost to rebuy my ship?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The rebuy cost is the game's loadout line's, which is not 0, so
+			// no note is given; the roll after that line makes it older than
+			// the modules, and the answer says from when.
+			Check: all(
+				resultIs("rebuy_cost_cr", float64(loadoutRebuy)),
+				resultLacks("rebuy_cost_note"),
+				resultGives("modules_changed_at"),
+			),
+			LiveCheck: liveChecks(
+				knownOrAnyListed("rebuy_cost_cr", []string{"loadout", "rebuy_cost_cr"}, wholeNumberNotBelowZero),
+				noteExactlyWhen("rebuy_cost_note", checkNoteWithZero, rebuyCostIsZero),
+			),
+		},
+		{
+			ID:       "SL6",
+			Question: "How much ammunition do my weapons have?",
+			Tool:     "ship_loadout",
+			Args:     map[string]any{},
+			Journals: loadoutFolder,
+			WantRows: true,
+			// The multi-cannon's clip and hopper are as the loadout line gave
+			// them, and the roll on the drive after that line keeps them; the
+			// pulse laser has none, and the answer says how old the figures
+			// are.
+			Check: all(
+				someRowOf(moduleRows,
+					fieldIs("slot", loadoutCannonSlot),
+					fieldIs("ammo_in_clip", float64(loadoutCannonClip)),
+					fieldIs("ammo_in_hopper", float64(loadoutCannonHopper)),
+				),
+				someRowOf(moduleRows,
+					fieldIs("slot", loadoutLaserSlot),
+					fieldAbsent("ammo_in_clip"),
+					fieldAbsent("ammo_in_hopper"),
+				),
+				resultPasses(fieldHasText("ammunition_note")),
+			),
+			LiveCheck: liveChecks(
+				knownOrListed(moduleRows, "loadout", isList),
+				rowsWholeNotBelowZero(moduleRows, "ammo_in_clip", "ammo_in_hopper"),
+				noteExactlyWhen("ammunition_note", checkNoteWithAmmunition, aRowHasAmmunition),
+			),
+		},
+		{
 			ID:       "PR1",
 			Question: "How many jumps are left on my plotted route, and which stars on it can I scoop fuel from?",
 			Tool:     "plotted_route",
@@ -1007,6 +1057,9 @@ func All() []Scenario {
 				resultIs("rolls_total", 12.0),
 				someRowOf(materialRows, above("shortfall", 0)),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				// Every engineer of the folder is at rank 5, so no grade is
+				// above the rank.
+				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1014,6 +1067,7 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
 			),
 		},
 		{
@@ -1040,6 +1094,7 @@ func All() []Scenario {
 				resultPasses(above("kinds_short", 0)),
 				resultGives("early_move_note"),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1047,6 +1102,40 @@ func All() []Scenario {
 				rowCountUnlessListed(planRows, "loadout", 2),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
+			),
+		},
+		{
+			ID:       "EP3",
+			Question: "What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{map[string]any{
+				"blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer",
+			}}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The player is at rank 3 with her, so grades 1 to 3 take 3, 4
+			// and 5 rolls, and grades 4 and 5, above the rank, are counted at
+			// their own rank, 5 rolls each, and marked: 22 in all, and the
+			// note says that the totals leave out the rolls that raise the
+			// rank. A kind of module needs no loadout.
+			Check: all(
+				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer_rank", 3.0),
+					listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0),
+					listFieldsAre("grades", "rank_must_rise_first", false, false, false, true, true),
+				),
+				resultIs("rolls_total", 22.0),
+				resultPasses(fieldStartsWith("rank_rise_note", "2 grades of this plan are marked rank_must_rise_first")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				hasAtLeastOneRow(planRows),
+				givenNumberNotBelowZero("rolls_total"),
+				planMaterialsAreSound,
+				rankRiseNoteExactlyWhenMarked,
 			),
 		},
 		{
@@ -1075,6 +1164,8 @@ func All() []Scenario {
 					fieldIs("pay_count", 30.0), fieldIs("receive_count", 5.0), fieldIs("gives_whole_count", false),
 				),
 				eachRowOf(tradeRows, anyOrder, objectFieldIsNoneOf("pay", "symbol", tradeLeftOut...)),
+				// No plan is passed, so nothing is kept for one.
+				resultLacks("kept_for_plan_note"),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1082,6 +1173,7 @@ func All() []Scenario {
 				knownOrListed("target", "holdings", isObject),
 				tradeHasOptionsOrReason,
 				tradeOptionsAreSound,
+				absentWithoutAPlan("kept_for_plan_note"),
 			),
 		},
 		{
@@ -1609,7 +1701,7 @@ const (
 	cargoCapacity = 64
 )
 
-// The stored journal folder of EN1 to EN3.
+// The stored journal folder of EN1 to EN3, and of EP3.
 const engineersFolder = "engineers"
 
 // The stored journal folder of EP1 and EP2.

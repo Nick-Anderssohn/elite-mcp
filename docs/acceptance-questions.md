@@ -88,6 +88,8 @@ System names are well-known public systems, used as examples. Most search and di
 | SL2 | Which of my modules are not engineered yet? | The engineering filter |
 | SL3 | How much power do my modules draw, against what my power plant gives? | Power draw and capacity |
 | SL4 | What is my ship's jump range? | The game's own figure, and how old it is |
+| SL5 | What would it cost to rebuy my ship? | The rebuy cost the game wrote with its last loadout, and how old it is |
+| SL6 | How much ammunition do my weapons have? | The ammunition the game wrote with its last loadout, not the count now; a weapon with none |
 
 ## `plotted_route`
 
@@ -124,6 +126,7 @@ System names are well-known public systems, used as examples. Most search and di
 |---|---|---|
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
+| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; grades above the player's rank, and the note that the totals leave out the rolls that raise it |
 
 ## `material_trade`
 

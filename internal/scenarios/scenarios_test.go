@@ -442,6 +442,10 @@ func TestChecks(t *testing.T) {
 	power := map[string]any{"capacity_mw": 15.3, "capacity_source": "table", "draw_mw": 9.75, "draw_retracted_mw": 9.0, "draw_is_stale": false}
 	sl3 := map[string]any{"power": power}
 	sl4 := map[string]any{"max_jump_range_ly": 38.75, "modules_changed_at": "2026-12-03T19:10:00Z", "loadout_as_of": "2026-12-03T19:00:16Z"}
+	sl5 := map[string]any{"rebuy_cost_cr": 1234500.0, "modules_changed_at": "2026-12-03T19:10:00Z", "loadout_as_of": "2026-12-03T19:00:16Z"}
+	laser := map[string]any{"slot": "MediumHardpoint1", "code": "hpt_pulselaser_gimbal_medium"}
+	cannon := map[string]any{"slot": "MediumHardpoint2", "code": "hpt_multicannon_gimbal_medium", "ammo_in_clip": 90.0, "ammo_in_hopper": 2100.0}
+	sl6 := map[string]any{"modules": []any{laser, cannon}, "ammunition_note": "A note."}
 	stop := func(system string, scoopable bool) map[string]any {
 		return map[string]any{"system": system, "star_class": "M", "scoopable": scoopable}
 	}
@@ -520,6 +524,21 @@ func TestChecks(t *testing.T) {
 	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
 	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
 	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
+	// The answer from the stored journal folder engineers, as EP3 asks it:
+	// five grades at rank 3, the two above it marked.
+	markedGrades := func(rolls []float64, marks ...bool) []any {
+		out := grades(rolls...)
+		for i := range out {
+			out[i].(map[string]any)["rank_must_rise_first"] = marks[i]
+		}
+		return out
+	}
+	driveEntry := map[string]any{
+		"engineer": "Felicity Farseer", "engineer_rank": 3.0, "engineer_assumed": false,
+		"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, true),
+	}
+	riseNote := "2 grades of this plan are marked rank_must_rise_first and counted at the grade's own rank: rolls_total and materials leave out the rolls."
+	ep3 := row(plan([]any{driveEntry}), map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote})
 
 	// A trade's answer: its target, and options that each pay with one
 	// material.
@@ -871,6 +890,7 @@ func TestChecks(t *testing.T) {
 		{"TR1", "iron_pays", trade(gradeUp, otherGroup, option("iron", 1, 100, 1, false)), false},
 		{"TR1", "no_options", row(tr1, map[string]any{"options": nil, "no_trade_reason": "nothing_to_pay_with"}), false},
 		{"TR1", "empty_options", trade(), false},
+		{"TR1", "with_a_kept_for_plan_note", row(tr1, map[string]any{"kept_for_plan_note": "A note."}), false},
 
 		{"EP1", "right", ep1, true},
 		{"EP1", "other_engineer", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
@@ -887,6 +907,7 @@ func TestChecks(t *testing.T) {
 		{"EP1", "shortfall_not_need_less_held", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 5)}}), false},
 		{"EP1", "no_held", row(ep1, map[string]any{"materials": []any{row(need("arsenic", 5, 2, 3), map[string]any{"held": nil})}}), false},
 		{"EP1", "no_plan", map[string]any{}, false},
+		{"EP1", "with_a_rank_rise_note", row(ep1, map[string]any{"rank_rise_note": "A note."}), false},
 
 		{"EP2", "right", ep2, true},
 		{"EP2", "engineers_swapped", row(ep2, map[string]any{"entries": []any{row(thrusters, map[string]any{"engineer": "Hera Tani"}), row(plant, map[string]any{"engineer": "Professor Palin"})}}), false},
@@ -896,6 +917,23 @@ func TestChecks(t *testing.T) {
 		{"EP2", "nothing_short", row(ep2, map[string]any{"kinds_short": 0.0}), false},
 		{"EP2", "no_note", row(ep2, map[string]any{"early_move_note": nil}), false},
 		{"EP2", "shortfall_wrong", row(ep2, map[string]any{"materials": []any{need("arsenic", 9, 2, 9)}}), false},
+		{"EP2", "with_a_rank_rise_note", row(ep2, map[string]any{"rank_rise_note": "A note."}), false},
+
+		{"EP3", "right", ep3, true},
+		{"EP3", "no_note", row(ep3, map[string]any{"rank_rise_note": nil}), false},
+		{"EP3", "note_of_one_grade", row(ep3, map[string]any{"rank_rise_note": "1 grade of this plan is marked rank_must_rise_first and counted at the grade's own rank."}), false},
+		{"EP3", "note_not_a_text", row(ep3, map[string]any{"rank_rise_note": 2.0}), false},
+		{"EP3", "grade_4_not_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, false, true)})}}), false},
+		{"EP3", "grade_3_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, true, true, true)})}}), false},
+		{"EP3", "other_rolls", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
+			"grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, true, true)})}}), false},
+		{"EP3", "other_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": 5.0})}}), false},
+		{"EP3", "no_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": nil})}}), false},
+		{"EP3", "other_engineer", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
+		{"EP3", "other_total", row(ep3, map[string]any{"rolls_total": 15.0}), false},
+		{"EP3", "no_entries", map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote}, false},
 
 		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
 		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
@@ -992,6 +1030,24 @@ func TestChecks(t *testing.T) {
 		{"SL4", "other_range", row(sl4, map[string]any{"max_jump_range_ly": 40.0}), false},
 		{"SL4", "no_range", row(sl4, map[string]any{"max_jump_range_ly": nil}), false},
 		{"SL4", "no_change_said", row(sl4, map[string]any{"modules_changed_at": nil}), false},
+
+		{"SL5", "right", sl5, true},
+		{"SL5", "other_cost", row(sl5, map[string]any{"rebuy_cost_cr": 1234000.0}), false},
+		{"SL5", "no_cost", row(sl5, map[string]any{"rebuy_cost_cr": nil}), false},
+		{"SL5", "cost_as_text", row(sl5, map[string]any{"rebuy_cost_cr": "1234500"}), false},
+		{"SL5", "with_a_note", row(sl5, map[string]any{"rebuy_cost_note": "A note."}), false},
+		{"SL5", "no_change_said", row(sl5, map[string]any{"modules_changed_at": nil}), false},
+
+		{"SL6", "right", sl6, true},
+		{"SL6", "in_the_other_order", row(sl6, map[string]any{"modules": []any{cannon, laser}}), true},
+		{"SL6", "no_ammunition", row(sl6, map[string]any{"modules": []any{laser, row(cannon, map[string]any{"ammo_in_clip": nil, "ammo_in_hopper": nil})}}), false},
+		{"SL6", "other_clip", row(sl6, map[string]any{"modules": []any{laser, row(cannon, map[string]any{"ammo_in_clip": 89.0})}}), false},
+		{"SL6", "no_hopper", row(sl6, map[string]any{"modules": []any{laser, row(cannon, map[string]any{"ammo_in_hopper": nil})}}), false},
+		{"SL6", "clip_and_hopper_swapped", row(sl6, map[string]any{"modules": []any{laser, row(cannon, map[string]any{"ammo_in_clip": 2100.0, "ammo_in_hopper": 90.0})}}), false},
+		{"SL6", "ammunition_on_the_laser", row(sl6, map[string]any{"modules": []any{row(laser, map[string]any{"ammo_in_clip": 90.0, "ammo_in_hopper": 2100.0}), cannon}}), false},
+		{"SL6", "laser_left_out", row(sl6, map[string]any{"modules": []any{cannon}}), false},
+		{"SL6", "no_note", row(sl6, map[string]any{"ammunition_note": nil}), false},
+		{"SL6", "empty_note", row(sl6, map[string]any{"ammunition_note": ""}), false},
 
 		{"PR1", "right", pr1, true},
 		{"PR1", "no_route", row(pr1, map[string]any{"has_route": false}), false},

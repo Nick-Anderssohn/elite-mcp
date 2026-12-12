@@ -89,6 +89,17 @@ const (
 	checkAgreesWithPowers = "agrees_with_the_powers_named"
 )
 
+// The names of the live checks of the rebuy cost, the ammunition and the
+// notes beside a plan's totals, as a finding carries them.
+const (
+	checkWholeNotBelowZero  = "is_a_whole_number_not_below_zero"
+	checkAtLeastOneRow      = "has_at_least_one_row"
+	checkNoteWithZero       = "is_given_exactly_when_rebuy_cost_cr_is_0"
+	checkNoteWithAmmunition = "is_given_exactly_when_a_row_has_ammunition"
+	checkNoteWithMark       = "is_given_exactly_when_a_grade_is_marked_rank_must_rise_first"
+	checkAbsentWithoutPlan  = "is_absent_when_no_plan_is_passed"
+)
+
 // gameStates are the values game_state can have.
 var gameStates = []string{"closed", "starting", "open"}
 
@@ -232,6 +243,123 @@ func isBool(v any) bool {
 func numberAboveZero(v any) bool {
 	n, ok := v.(float64)
 	return ok && n > 0
+}
+
+// wholeNumberNotBelowZero reports whether v is a whole number, as JSON
+// decodes one, not below zero: a figure the game writes as an integer.
+func wholeNumberNotBelowZero(v any) bool {
+	n, ok := v.(float64)
+	return ok && n >= 0 && !math.IsInf(n, 0) && n == math.Trunc(n)
+}
+
+// givenNumberNotBelowZero requires the result's field to be a number not
+// below zero, whatever else the answer holds: a total that is given whenever
+// the answer is.
+func givenNumberNotBelowZero(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if !numberNotBelowZero(result[field]) {
+			return &Finding{Check: checkNotBelowZero, Field: field}
+		}
+		return nil
+	}
+}
+
+// hasAtLeastOneRow requires the result to hold a list of objects under key
+// with at least one row, and of no exact number.
+func hasAtLeastOneRow(key string) liveRule {
+	return func(result map[string]any) *Finding {
+		if rows, ok := liveRows(result, key); !ok || len(rows) == 0 {
+			return &Finding{Check: checkAtLeastOneRow, Field: key}
+		}
+		return nil
+	}
+}
+
+// rowsWholeNotBelowZero requires each of fields, in every row of the list
+// under key that has it, to be a whole number not below zero.
+func rowsWholeNotBelowZero(key string, fields ...string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			for _, f := range fields {
+				if raw, present := row[f]; present && !wholeNumberNotBelowZero(raw) {
+					return &Finding{Check: checkWholeNotBelowZero, Field: key + "[]." + f}
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// noteExactlyWhen requires the result's note to be a text that is not blank
+// when given reports true of the result, and to be absent when it reports
+// false: a note that says what is known of a figure is given exactly when
+// the figure it speaks of is. Its finding is named check.
+func noteExactlyWhen(note, check string, given func(result map[string]any) bool) liveRule {
+	return func(result map[string]any) *Finding {
+		raw, present := result[note]
+		if given(result) {
+			if s, ok := raw.(string); ok && strings.TrimSpace(s) != "" {
+				return nil
+			}
+			return &Finding{Check: check, Field: note}
+		}
+		if present {
+			return &Finding{Check: check, Field: note}
+		}
+		return nil
+	}
+}
+
+// rebuyCostIsZero reports whether rebuy_cost_cr is the number 0.
+func rebuyCostIsZero(result map[string]any) bool {
+	n, ok := result["rebuy_cost_cr"].(float64)
+	return ok && n == 0
+}
+
+// aRowHasAmmunition reports whether a row of modules has ammo_in_clip or
+// ammo_in_hopper, whatever its value.
+func aRowHasAmmunition(result map[string]any) bool {
+	rows, _ := liveRows(result, moduleRows)
+	for _, row := range rows {
+		_, clip := row["ammo_in_clip"]
+		_, hopper := row["ammo_in_hopper"]
+		if clip || hopper {
+			return true
+		}
+	}
+	return false
+}
+
+// aGradeIsMarked reports whether a grade of an entry of a plan has
+// rank_must_rise_first true.
+func aGradeIsMarked(result map[string]any) bool {
+	entries, _ := liveRows(result, planRows)
+	for _, entry := range entries {
+		grades, _ := liveRows(entry, "grades")
+		for _, grade := range grades {
+			if grade["rank_must_rise_first"] == true {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// rankRiseNoteExactlyWhenMarked requires an answer of engineering_plan to
+// give rank_rise_note, a text that is not blank, exactly when a grade of an
+// entry is marked rank_must_rise_first.
+var rankRiseNoteExactlyWhenMarked = noteExactlyWhen("rank_rise_note", checkNoteWithMark, aGradeIsMarked)
+
+// absentWithoutAPlan requires the result to have no field of that name: a
+// note about what is kept for a plan, of a call that passes none.
+func absentWithoutAPlan(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if _, present := result[field]; present {
+			return &Finding{Check: checkAbsentWithoutPlan, Field: field}
+		}
+		return nil
+	}
 }
 
 // liveRows returns the rows of the list under key, and false when there is

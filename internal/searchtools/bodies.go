@@ -35,6 +35,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"About half of all bodies have no volcanism recorded, and a volcanism search never finds them. " +
 	"An atmosphere's name can carry a prefix, as Thin Ammonia and Thick Ammonia do beside Ammonia; " +
 	"a body that can be landed on has No atmosphere or a thin one, whose name starts with Thin or Hot thin. " +
+	systemPowerplaySentence +
 	"Material, mineral, subtype, volcanism and atmosphere names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
 	"A row lists only the materials asked for, and its surface signals, volcanism and atmosphere. " +
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
@@ -44,6 +45,12 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 50, "landable": true, "materials": [{"name": "Polonium", "min_percent": 1}]}` + "\n" +
 	`Example: {"reference_system": "Sol", "ring_hotspots": [{"mineral": "Painite", "min_count": 2}]}`
+
+// systemPowerplaySentence is the description's one sentence on the two
+// filters on the Powerplay of a body's system; their arguments' texts say
+// the rest.
+const systemPowerplaySentence = "system_power_state keeps the search to bodies in systems of a given Powerplay state, " +
+	"and system_controlling_power to those in systems a given Power controls. "
 
 // findBodiesInput is the tool's arguments.
 type findBodiesInput struct {
@@ -58,6 +65,10 @@ type findBodiesInput struct {
 	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the body from the arrival star, in light seconds. No limit when absent."`
 	Volcanism    []string          `json:"volcanism,omitempty" jsonschema:"Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Major Water Geysers or No volcanism."`
 	Atmospheres  []string          `json:"atmospheres,omitempty" jsonschema:"Kinds of atmosphere; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example No atmosphere or Thin Ammonia."`
+
+	// The Powerplay of the body's system.
+	SystemPowerState       []search.PowerState `json:"system_power_state,omitempty" jsonschema:"Powerplay states of the body's system; the system must be in one of them. Not a faction's state."`
+	SystemControllingPower []string            `json:"system_controlling_power,omitempty" jsonschema:"Powers; one of them must be the Power Spansh names as controlling the body's system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh has been seen to name a controlling Power for some systems in the unoccupied Powerplay state too; give system_power_state without unoccupied to leave those out. A body's row carries no list of the Powers present in its system, so find_systems with powers is the search for the systems where a Power is present without control."`
 	pageArgs
 }
 
@@ -121,6 +132,11 @@ type bodyRow struct {
 	RingsOmitted int         `json:"rings_omitted,omitempty" jsonschema:"How many more of the body's rings answer the search, left out to keep the answer short. Absent when none was left out."`
 	UpdatedAt    string      `json:"updated_at" jsonschema:"When the body's data was last reported, in UTC (RFC 3339)."`
 	AgeDays      int64       `json:"age_days" jsonschema:"Whole days since updated_at."`
+
+	// The Powerplay of the body's system, shown whether or not it was asked
+	// about.
+	SystemPowerState       search.PowerState `json:"system_power_state,omitempty" jsonschema:"The Powerplay state of the body's system, as the input's system_power_state names it. Absent when Spansh gives none, or gives a state this server does not know."`
+	SystemControllingPower string            `json:"system_controlling_power,omitempty" jsonschema:"Spansh's name for the Power that controls the body's system, as its record of the system gives it; Spansh has been seen to name one for some systems in the unoccupied state too. Absent when Spansh gives none."`
 }
 
 // shareOut is the share of a body's surface one raw material makes up.
@@ -169,6 +185,9 @@ var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"MaxArrivalLS":         "max_arrival_ls",
 	"Volcanism":            "volcanism",
 	"Atmospheres":          "atmospheres",
+
+	"SystemPowerStates":       "system_power_state",
+	"SystemControllingPowers": "system_controlling_power",
 })
 
 // The floors of find_bodies' own numeric properties, each a bound Normalize
@@ -196,6 +215,7 @@ func findBodiesDef() toolkit.Def {
 			"ring_hotspots":           {MaxItems: &maxHotspots},
 			"ring_hotspots.min_count": {Min: &floorCount, Default: search.DefaultMinCount},
 			"ring_types":              {Enum: strs(search.AllRingTypes())},
+			"system_power_state":      {Enum: strs(search.AllPowerStates())},
 			"max_gravity_g":           {ExclusiveMin: &floorAboveZero},
 			"max_arrival_ls":          {ExclusiveMin: &floorAboveZero},
 		}),
@@ -238,6 +258,9 @@ func bodyQuery(in findBodiesInput) search.BodyQuery {
 		Atmospheres:         slices.Clone(in.Atmospheres),
 		Limit:               in.Limit,
 		Page:                in.Page,
+
+		SystemPowerStates:       slices.Clone(in.SystemPowerState),
+		SystemControllingPowers: slices.Clone(in.SystemControllingPower),
 	}
 	if in.Landable != nil {
 		landable := *in.Landable
@@ -306,6 +329,9 @@ func bodyRowOf(b search.Body, materials, rings bool, minimums []float64, maxGrav
 		Atmosphere: b.Atmosphere,
 		UpdatedAt:  timestamp(b.UpdatedAt),
 		AgeDays:    ageDays(b.UpdatedAt, now),
+
+		SystemPowerState:       b.SystemPowerState,
+		SystemControllingPower: b.SystemControllingPower,
 	}
 	if materials {
 		for _, m := range b.Materials {
@@ -391,6 +417,12 @@ func widenBodies(in findBodiesInput) []string {
 	}
 	if len(in.Atmospheres) > 0 {
 		widen = append(widen, "allow more atmospheres")
+	}
+	if narrows(in.SystemPowerState, search.AllPowerStates()) {
+		widen = append(widen, "allow more system_power_state values")
+	}
+	if len(in.SystemControllingPower) > 0 {
+		widen = append(widen, "allow more Powers in system_controlling_power or leave it out")
 	}
 	if in.Landable != nil && len(in.Materials) == 0 {
 		// A body with material shares is landable, so with materials asked

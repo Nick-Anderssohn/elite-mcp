@@ -307,7 +307,8 @@ func TestSystemPoliticsTexts(t *testing.T) {
 			"influence is a fraction of 1", "a number community tools read on a scale from -100 to 100, within which every value seen lies",
 		},
 		"not_shown": {
-			"other systems, the stations' owners, the system's economy and its signals are not shown", "find_systems searches other systems",
+			"other systems, the stations' owners and the system's economy are not shown", "find_systems searches other systems",
+			"current_system_signals lists the signals of this one",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

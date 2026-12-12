@@ -410,6 +410,33 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// The systems a faction is absent from take the system lookup, the
+		// faction's name lookup and one system search, whose body holds no
+		// faction: Spansh has no filter for an absent one, so the program
+		// leaves those systems out itself, and the replay server accepts no
+		// body but the golden one of the search without it. The set is served
+		// a year earlier for the same reason as B1's.
+		t.Run("find_systems_without_a_faction_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "Y8")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/systems/search"); n != 1 {
+				t.Errorf("%d system searches reached the replay server, want 1", n)
+			}
+			if n := srv.RequestsTo("/api/systems/field_values/minor_faction_presences/name"); n != 1 {
+				t.Errorf("%d faction name lookups reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 3 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the faction's lookup and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// A star search is a body search, sent to the same path, and has no
 		// freshness window either; the set is served a year earlier for the
 		// same reason as B1's.

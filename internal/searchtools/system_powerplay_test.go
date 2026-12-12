@@ -130,12 +130,53 @@ func TestFindSystemsPowerplayOutput(t *testing.T) {
 			}
 		}
 	})
+	t.Run("matching_station", func(t *testing.T) {
+		// As search.Service keeps it: the nearest matching station, with its
+		// name, distance from the arrival star in whole light seconds and
+		// largest pad, and the count of all that match. Its type and services
+		// are not shown.
+		s := unoccupied()
+		s.MatchingStation = &search.SystemStation{
+			MarketID: 1, Name: "Example Terminal", Type: "Outpost", Class: search.ClassStation, ArrivalLS: 6.5,
+			LargestPad: search.PadMedium, Services: []search.StationService{search.ServiceMarket},
+		}
+		s.MatchingStations = 3
+		row := answer(t, s, map[string]any{"station_service": "market"})
+		want := map[string]any{"name": "Example Terminal", "arrival_ls": 7.0, "largest_pad": "medium"}
+		if !reflect.DeepEqual(row["matching_station"], want) {
+			t.Errorf("matching_station = %v, want %v", row["matching_station"], want)
+		}
+		if row["matching_stations"] != 3.0 {
+			t.Errorf("matching_stations = %v, want 3", row["matching_stations"])
+		}
+
+		// The texts say what counts, and when each is absent.
+		cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
+		tool := listedToolNamed(t, cs, findSystems)
+		texts := schemaTexts(t, tool.OutputSchema)
+		for _, path := range []string{"systems.matching_station", "systems.matching_stations"} {
+			for _, want := range []string{"station_service", "fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted",
+				"Absent when the search did not give station_service"} {
+				if !strings.Contains(texts[path], want) {
+					t.Errorf("the text of %s does not say %q: %q", path, want, texts[path])
+				}
+			}
+		}
+		in, _ := propertyDescription(t, tool, "station_service")
+		for _, want := range []string{"one of the system's stations must offer", "Fleet carriers and on-foot settlements do not count",
+			"matching_station", "matching_stations"} {
+			if !strings.Contains(in, want) {
+				t.Errorf("the text of the argument station_service does not say %q: %q", want, in)
+			}
+		}
+	})
 	t.Run("absent_when_not_asked", func(t *testing.T) {
 		// A controlled system: no conflict progress, and nothing left out.
 		s := unoccupied()
 		s.ControllingPower, s.PowerState, s.Powers = "Made Up Power", search.PowerStateFortified, []string{"Made Up Power"}
 		row := answer(t, s, nil)
-		for _, key := range []string{"conflict_progress", "conflict_progress_omitted", "powers_omitted", "pledge_role"} {
+		for _, key := range []string{"conflict_progress", "conflict_progress_omitted", "powers_omitted", "pledge_role",
+			"matching_station", "matching_stations"} {
 			if v, ok := row[key]; ok {
 				t.Errorf("%s = %v, want it absent", key, v)
 			}

@@ -21,7 +21,7 @@ const findSystemsName = "find_systems"
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
 	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
-	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, and systems with at least a given population. " +
+	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a station that offers a given service, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
@@ -35,7 +35,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	pledgedPowerSentence +
 	referenceSystemOnlySentence +
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
-	"That row holds no stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
+	"That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
@@ -78,6 +78,10 @@ type findSystemsInput struct {
 	Powers           []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
 	MinPopulation    int64               `json:"min_population,omitempty" jsonschema:"Least population. No limit when absent."`
+	// StationService is one service: what several mean in one entry of
+	// Spansh's filter is not settled. search.SystemQuery's MatchesStation
+	// holds the rule a station counts by.
+	StationService search.StationService `json:"station_service,omitempty" jsonschema:"A service one of the system's stations must offer. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station, the nearest such station to the arrival star, and matching_stations, how many there are; find_stations with reference_system_only lists them all."`
 	// PledgeRole and RolePower: the rule of a role is search.SystemInfo's
 	// RoleFor, and the texts say it in words. A RolePower that is blank once
 	// trimmed is none: with a role, the Power is then the pledged one.
@@ -143,9 +147,12 @@ type systemRow struct {
 	// seen to do for a system in the unoccupied state alone.
 	ConflictProgress        []conflictProgressOut `json:"conflict_progress,omitempty" jsonschema:"Spansh's conflict progress of the system's Powers, which it has been seen to give for a system in the unoccupied state alone; at most 5 entries: those of the Powers of the input's powers first, then those of the highest progress, ordered highest first. Absent when Spansh gives none."`
 	ConflictProgressOmitted int                   `json:"conflict_progress_omitted,omitempty" jsonschema:"How many more Powers have an entry of conflict progress, left out to keep the answer short. Absent when none was left out."`
-	PledgeRole              search.PledgeRole     `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
-	UpdatedAt               string                `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
-	AgeHours                int64                 `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	// The matching station is shown only for a search with station_service.
+	MatchingStation  *matchingStationOut `json:"matching_station,omitempty" jsonschema:"The station nearest the arrival star of the system's stations that offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted, as Spansh's record of the system embeds them. Absent when the search did not give station_service."`
+	MatchingStations int                 `json:"matching_stations,omitempty" jsonschema:"How many of the system's stations offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search did not give station_service."`
+	PledgeRole       search.PledgeRole   `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
+	UpdatedAt        string              `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
+	AgeHours         int64               `json:"age_hours" jsonschema:"Whole hours since updated_at."`
 }
 
 // conflictProgressOut is one Power's entry of a system row's conflict
@@ -153,6 +160,14 @@ type systemRow struct {
 type conflictProgressOut struct {
 	Power   string  `json:"power" jsonschema:"Spansh's name for the Power."`
 	Percent float64 `json:"percent" jsonschema:"The Power's conflict progress, in percent, to one decimal: Spansh's figure times 100. This and the other Powerplay figures are Spansh's, from the game, and Frontier documents none of them. Community tools read the figure, before it is made a percentage, as a fraction of what taking the system needs."`
+}
+
+// matchingStationOut is the station of a system row that answers the
+// search's station_service, nearest the arrival star.
+type matchingStationOut struct {
+	Name       string         `json:"name"`
+	ArrivalLS  int64          `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
+	LargestPad search.PadSize `json:"largest_pad" jsonschema:"small, medium, large or unknown."`
 }
 
 // factionOut is one minor faction of a system row. It shows no pending and no
@@ -178,6 +193,7 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"PledgeRole":         "pledge_role",
 	"RolePower":          rolePowerArg,
 	"MinPopulation":      "min_population",
+	"StationService":     "station_service",
 	"FactionsPresent":    "factions_present",
 	"ControllingFaction": "controlling_faction",
 	"FactionsAbsent":     "factions_absent",
@@ -206,6 +222,7 @@ func findSystemsDef() toolkit.Def {
 			"security":         {Enum: strs(search.AllSecurities())},
 			"power_state":      {Enum: strs(search.AllPowerStates())},
 			"pledge_role":      {Enum: strs(search.AllPledgeRoles())},
+			"station_service":  {Enum: strs(search.AllStationServices())},
 			"min_population":   {Min: &floorPopulation},
 			"factions_present": {MaxItems: &maxFactionsPresent},
 			"factions_absent":  {MaxItems: &maxFactionsAbsent},
@@ -254,6 +271,7 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		Powers:              slices.Clone(in.Powers),
 		PowerStates:         slices.Clone(in.PowerState),
 		MinPopulation:       in.MinPopulation,
+		StationService:      in.StationService,
 		PledgeRole:          in.PledgeRole,
 		RolePower:           in.RolePower,
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
@@ -325,7 +343,9 @@ func absentHint(scanned, dropped int, more bool) string {
 // asked about factions; whether a faction controls the system is the
 // domain's to say. Each Powerplay property is shown by its own presence; the
 // three figures only when a Power controls the system, and the conflict
-// progress only when the source gives it.
+// progress only when the source gives it. The matching station and its count
+// are shown only for a search with station_service, which alone gives a row
+// one.
 func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 	row := systemRow{
 		Name:               s.Name,
@@ -353,6 +373,10 @@ func systemRowOf(s search.SystemInfo, factions bool, now time.Time) systemRow {
 		row.ConflictProgress = append(row.ConflictProgress, conflictProgressOut{Power: e.Power, Percent: round1(e.Progress * 100)})
 	}
 	row.ConflictProgressOmitted = s.ConflictProgressOmitted
+	if st := s.MatchingStation; st != nil {
+		row.MatchingStation = &matchingStationOut{Name: st.Name, ArrivalLS: int64(math.Round(st.ArrivalLS)), LargestPad: st.LargestPad}
+		row.MatchingStations = s.MatchingStations
+	}
 	if factions {
 		for _, f := range s.Factions {
 			row.Factions = append(row.Factions, factionOut{
@@ -406,6 +430,9 @@ func widenSystems(in findSystemsInput) []string {
 	}
 	if in.PledgeRole != "" {
 		widen = append(widen, "ask for another pledge_role or leave it out")
+	}
+	if in.StationService != "" {
+		widen = append(widen, "ask for another station_service or leave it out")
 	}
 	return widen
 }

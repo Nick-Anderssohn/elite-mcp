@@ -85,6 +85,11 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("RolePower, PledgeRole = %q, %q; want the text as typed and no role", q.RolePower, q.PledgeRole)
 			}
 		}},
+		{"station_service", map[string]any{"station_service": "market"}, func(t *testing.T, q search.SystemQuery) {
+			if q.StationService != search.ServiceMarket {
+				t.Errorf("StationService = %q, want market", q.StationService)
+			}
+		}},
 		{"power_state", map[string]any{"power_state": []string{"stronghold", "unoccupied"}}, func(t *testing.T, q search.SystemQuery) {
 			if want := []search.PowerState{search.PowerStateStronghold, search.PowerStateUnoccupied}; !reflect.DeepEqual(q.PowerStates, want) {
 				t.Errorf("PowerStates = %v, want %v", q.PowerStates, want)
@@ -122,7 +127,7 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
 			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 ||
-				q.PledgeRole != "" || q.RolePower != "" {
+				q.PledgeRole != "" || q.RolePower != "" || q.StationService != "" {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -459,7 +464,14 @@ func TestFindSystemsZeroResults(t *testing.T) {
 			},
 			page:     emptySystemPage(),
 			wantHint: []string{"No system matched", "max_distance_ly", "ask for another pledge_role or leave it out"},
-			notHint:  []string{"role_power", "controlling_power"},
+			notHint:  []string{"role_power", "controlling_power", "station_service"},
+		},
+		{
+			name:     "station_service",
+			args:     map[string]any{"reference_system": "Sol", "max_distance_ly": 10, "station_service": "shipyard"},
+			page:     emptySystemPage(),
+			wantHint: []string{"No system matched", "max_distance_ly", "ask for another station_service or leave it out"},
+			notHint:  []string{"pledge_role"},
 		},
 		{
 			// A Power with no role leaves no row out: nothing to widen.
@@ -714,6 +726,11 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 	if r := props["role_power"]; r.Type != "string" || r.Enum != nil || r.Default != nil {
 		t.Errorf("role_power = %+v, want a free string with no default", r)
 	}
+	// One service, from the domain's closed set, with no default: absent is
+	// none.
+	if s := props["station_service"]; s.Type != "string" || !reflect.DeepEqual(s.Enum, anyStrings(search.AllStationServices())) || s.Default != nil {
+		t.Errorf("station_service = %+v, want a string of the enum %v with no default", s, search.AllStationServices())
+	}
 	for _, name := range []string{"faction_states", "controlling_power", "powers", "factions_present", "factions_absent"} {
 		if p := props[name]; p.Items == nil || p.Items.Type != "string" || p.Items.Enum != nil {
 			t.Errorf("%s items = %+v, want free strings", name, p.Items)
@@ -748,7 +765,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		}
 	}
 	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "powers", "power_state", "min_population",
-		"pledge_role", "role_power", "factions_present", "controlling_faction", "factions_absent")
+		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}
@@ -783,6 +800,7 @@ func testSystemsDescriptionRules(t *testing.T) {
 		"several values in one list mean any of them",                          // a list is "any of"
 		"systems that list a given Power",                                      // the filter on a system's Powers
 		"systems by their role for a Powerplay pledge",                         // the role
+		"systems with a station that offers a given service",                   // the station's service
 		"pledge_role finds the systems of one role for a pledge to role_power", // what the role finds
 		"the server works the role out from the row",                           // whose working it is
 		"power_state is the system's Powerplay state", "not a faction's state", // the two kinds of state
@@ -907,7 +925,8 @@ func TestSystemTextsAfterTheUpdate(t *testing.T) {
 // TestFindSystemsDescriptionExplainsOneSystem checks that the find_systems
 // description says what reference_system_only gives on this tool: the
 // reference system's own row, the way to ask about one system, and what
-// that row does not hold.
+// that row does not hold: no list of stations, since with station_service it
+// holds the matching station.
 func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
 	d := listedToolNamed(t, cs, findSystems).Description
@@ -920,7 +939,7 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 		}
 	}
 	lacks := sentenceStarting(t, d, "That row holds")
-	for _, want := range []string{"no stations and no bodies", "find_stations, find_bodies and find_stars list with the same switch",
+	for _, want := range []string{"no list of stations and no bodies", "find_stations, find_bodies and find_stars list with the same switch",
 		"system_factions lists all the factions of one system"} {
 		if !strings.Contains(lacks, want) {
 			t.Errorf("the sentence on what the row holds does not say %q: %q", want, lacks)
@@ -940,8 +959,9 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 // Power in control, the most Powers a row keeps, each with a name at
 // search.MaxPowerNameChars, the longest a row keeps, the most entries of
 // conflict progress a row keeps, each with such a name, the widest role
-// for a pledge, and the most factions, each named, with the most active states, a government as long as
-// a name, the widest allegiance and controls_system true; every omitted count,
+// for a pledge, a matching station with a name as long as any other and the
+// widest pad, and the most factions, each named, with the most active states, a government as long as
+// a name, the widest allegiance and controls_system true; every omitted count, the count of matching stations,
 // population, Powerplay figure and conflict progress at its widest; the
 // widest closed-set values; and every other name, states included, longer
 // than any in the game. Both factions carry the controlling faction's name,
@@ -1012,7 +1032,12 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 			PowerUndermining:     math.MinInt64,
 			ConflictProgress:     conflict, ConflictProgressOmitted: 999999,
 			PledgeRole: widestRole,
-			UpdatedAt:  fixedNow.Add(-99999 * time.Hour),
+			MatchingStation: &search.SystemStation{
+				Name: long, Type: long, Class: search.ClassStation, ArrivalLS: 99999999, LargestPad: widestPad(),
+				Services: search.AllStationServices(), // shown in no row, so they add nothing
+			},
+			MatchingStations: 999999,
+			UpdatedAt:        fixedNow.Add(-99999 * time.Hour),
 		})
 	}
 	pledge := &fakePledge{power: searchtools.PledgedPower{Name: long, AsOf: fixedNow.Add(-99999 * time.Hour)}}
@@ -1021,6 +1046,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		"reference_system": long, "faction_states": []string{long}, "limit": search.MaxLimit,
 		"factions_present": []string{long}, "controlling_faction": long,
 		"factions_absent": absentNames(long), "pledge_role": string(widestRole),
+		"station_service": string(search.ServiceMarket),
 	}))
 	rows, _ := got["systems"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -1049,7 +1075,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		t.Fatalf("a row has %d entries of conflict progress, want %d", len(cp), search.MaxConflictPowers)
 	}
 	for _, key := range []string{"factions_omitted", "powers_omitted", "conflict_progress_omitted",
-		"power_control_percent", "power_reinforcement", "power_undermining", "pledge_role"} {
+		"power_control_percent", "power_reinforcement", "power_undermining", "pledge_role", "matching_station", "matching_stations"} {
 		if _, ok := row[key]; !ok {
 			t.Fatalf("a row has no %s: %v", key, row)
 		}
@@ -1075,6 +1101,18 @@ func widestAllegiance() search.Allegiance {
 	for _, a := range search.AllAllegiances() {
 		if len(a) > len(widest) {
 			widest = a
+		}
+	}
+	return widest
+}
+
+// widestPad returns the pad size whose value is the longest, as an answer
+// writes it.
+func widestPad() search.PadSize {
+	var widest search.PadSize
+	for _, p := range search.AllPadSizes() {
+		if len(p) > len(widest) {
+			widest = p
 		}
 	}
 	return widest

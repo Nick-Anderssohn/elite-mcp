@@ -20,6 +20,14 @@ import (
 // state, government, influence, allegiance, happiness, the player's
 // reputation with it and its lists of states are read, and never its
 // SquadronFaction, HomeSystem or HappiestSystem.
+//
+// Docked, Location and CarrierJump also give the station's government, its
+// StationGovernment_Localised text or else its StationGovernment symbol,
+// through localised, as a system's government is read: both keys are kept as
+// raw values, read apart from the rest of the line, so that no value of them
+// drops the line or changes what else it decodes. On a CarrierJump the keys
+// are those of the journal's documentation and the community's schemas
+// alone, and no real line of it has been seen.
 
 // decodeLoadGame decodes a LoadGame line into a GameLoaded.
 func decodeLoadGame(line []byte) ([]commander.Event, bool) {
@@ -70,21 +78,22 @@ func decodeLocation(line []byte) ([]commander.Event, bool) {
 		return nil, false
 	}
 	return []commander.Event{commander.Located{
-		Stamp:       raw.stamp(),
-		System:      raw.StarSystem.Value,
-		Address:     raw.SystemAddress.Value,
-		Body:        raw.Body.opt(),
-		BodyType:    raw.BodyType.opt(),
-		Docked:      raw.Docked.opt(),
-		StationName: raw.StationName.opt(),
-		StationText: displayText(raw.StationNameLocalised),
-		StationType: raw.StationType.opt(),
-		MarketID:    raw.MarketID.opt(),
-		OnFoot:      raw.OnFoot.opt(),
-		InSRV:       raw.InSRV.opt(),
-		Taxi:        raw.Taxi.opt(),
-		Multicrew:   raw.Multicrew.opt(),
-		Politics:    politicsOf(line),
+		Stamp:             raw.stamp(),
+		System:            raw.StarSystem.Value,
+		Address:           raw.SystemAddress.Value,
+		Body:              raw.Body.opt(),
+		BodyType:          raw.BodyType.opt(),
+		Docked:            raw.Docked.opt(),
+		StationName:       raw.StationName.opt(),
+		StationText:       displayText(raw.StationNameLocalised),
+		StationType:       raw.StationType.opt(),
+		MarketID:          raw.MarketID.opt(),
+		StationGovernment: raw.government(),
+		OnFoot:            raw.OnFoot.opt(),
+		InSRV:             raw.InSRV.opt(),
+		Taxi:              raw.Taxi.opt(),
+		Multicrew:         raw.Multicrew.opt(),
+		Politics:          politicsOf(line),
 	}}, true
 }
 
@@ -122,16 +131,17 @@ func decodeCarrierJump(line []byte) ([]commander.Event, bool) {
 		return nil, false
 	}
 	return []commander.Event{commander.CarrierJumped{
-		Stamp:       raw.stamp(),
-		System:      raw.StarSystem.Value,
-		Address:     raw.SystemAddress.Value,
-		Body:        raw.Body.opt(),
-		BodyType:    raw.BodyType.opt(),
-		Docked:      raw.Docked.opt(),
-		StationName: raw.StationName.opt(),
-		StationType: raw.StationType.opt(),
-		MarketID:    raw.MarketID.opt(),
-		Politics:    politicsOf(line),
+		Stamp:             raw.stamp(),
+		System:            raw.StarSystem.Value,
+		Address:           raw.SystemAddress.Value,
+		Body:              raw.Body.opt(),
+		BodyType:          raw.BodyType.opt(),
+		Docked:            raw.Docked.opt(),
+		StationName:       raw.StationName.opt(),
+		StationType:       raw.StationType.opt(),
+		MarketID:          raw.MarketID.opt(),
+		StationGovernment: raw.government(),
+		Politics:          politicsOf(line),
 	}}, true
 }
 
@@ -147,20 +157,22 @@ func decodeDocked(line []byte) ([]commander.Event, bool) {
 		MarketID             field[commander.MarketID]      `json:"MarketID"`
 		Taxi                 field[bool]                    `json:"Taxi"`
 		Multicrew            field[bool]                    `json:"Multicrew"`
+		stationGovernment
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.StationName) {
 		return nil, false
 	}
 	return []commander.Event{commander.Docked{
-		Stamp:       raw.stamp(),
-		System:      raw.StarSystem.opt(),
-		Address:     raw.SystemAddress.opt(),
-		StationName: raw.StationName.Value,
-		StationText: displayText(raw.StationNameLocalised),
-		StationType: raw.StationType.opt(),
-		MarketID:    raw.MarketID.opt(),
-		Taxi:        raw.Taxi.opt(),
-		Multicrew:   raw.Multicrew.opt(),
+		Stamp:             raw.stamp(),
+		System:            raw.StarSystem.opt(),
+		Address:           raw.SystemAddress.opt(),
+		StationName:       raw.StationName.Value,
+		StationText:       displayText(raw.StationNameLocalised),
+		StationType:       raw.StationType.opt(),
+		MarketID:          raw.MarketID.opt(),
+		StationGovernment: raw.government(),
+		Taxi:              raw.Taxi.opt(),
+		Multicrew:         raw.Multicrew.opt(),
 	}}, true
 }
 
@@ -450,4 +462,19 @@ type station struct {
 	StationName field[string]             `json:"StationName"`
 	StationType field[string]             `json:"StationType"`
 	MarketID    field[commander.MarketID] `json:"MarketID"`
+	stationGovernment
+}
+
+// stationGovernment is the station's government a Docked, Location or
+// CarrierJump line gives, kept as raw values to be read apart: no value of
+// either key drops the line.
+type stationGovernment struct {
+	StationGovernment          json.RawMessage `json:"StationGovernment"`
+	StationGovernmentLocalised json.RawMessage `json:"StationGovernment_Localised"` // read through displayText, by localised
+}
+
+// government returns the station's government: the _Localised text, or the
+// symbol when the line has no such text, as a system's government is read.
+func (g stationGovernment) government() commander.Opt[string] {
+	return localised(g.StationGovernmentLocalised, g.StationGovernment)
 }

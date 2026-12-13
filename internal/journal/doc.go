@@ -51,8 +51,29 @@
 // and `ModuleBuyAndStore`), no price read, with `ShipyardSwap` also reading
 // the ship flown before, stored or sold, and the market; and the crime and
 // payment lines, in `crimes.go` (`CommitCrime`, `PayFines`, `PayBounties`,
-// `CrimeConfirm`, `CrimeBountyPayoff` and `Surrender`); chat, friends and wing
+// `CrimeConfirm`, `CrimeBountyPayoff` and `Surrender`); and the market trade
+// lines, in `trades.go` (`MarketBuy` and `MarketSell`); chat, friends and wing
 // lines have none.
+//
+// # Market trade lines
+//
+// `MarketBuy` gives one `commander.CommodityBought` and `MarketSell` one
+// `commander.CommoditySold`. Each requires its time, the commodity's `Type`,
+// its `Count` and the line's figures: `BuyPrice` and `TotalCost` of a
+// purchase; `SellPrice`, `TotalSale` and `AvgPricePaid` of a sale. Each figure
+// and the `Count` is a JSON integer, read into a 64-bit integer whatever its
+// size or sign; the `Type` is a text, given as the line writes it, and one
+// that is empty or only spaces drops the line, as a line that lacks a required
+// key, or holds a value of the wrong type in one, is dropped and counted. The
+// `MarketID` is optional and read as every decoder reads an id, a value of the
+// wrong type dropping the line, as on `Docked`. Read apart, so that no value
+// of them drops the line: the `Type_Localised`, through `displayText`, given
+// beside the code and never in its place; and each of the three marks of a
+// sale, `BlackMarket`, `StolenGoods` and `IllegalGoods`, through `loosely`,
+// given for a JSON `true` or `false` and not given otherwise, the game writing
+// a mark only when it is true. No other key is read. The keys, their places
+// and their JSON types are those Frontier's journal manual and the community's
+// journal schemas at commit `128c100` give.
 //
 // # Crime and payment lines
 //
@@ -152,24 +173,36 @@
 // and none of a faction's `SquadronFaction`, `HomeSystem` or `HappiestSystem`
 // is read.
 //
+// `Docked`, `Location` and `CarrierJump` also give the station's government,
+// `StationGovernment` of their events: the line's `StationGovernment_Localised`
+// text, or its `StationGovernment` symbol when it has no such text, through
+// `localised`, as a system's government is read; both keys are read as raw
+// values apart from the rest of the line, on every such line that holds them,
+// so that no value of them drops the line or changes what else it decodes. On
+// a `CarrierJump` the keys are taken from the journal's documentation and the
+// community's journal schemas alone: no real line of it has been seen, and a
+// line without them changes nothing.
+//
 // # Display texts
 //
 // One function, `displayText`, says when a twin, a key of the same name as a
 // value the game can write as a symbol with `_Localised` at its end, holds a
 // display text: when it holds a JSON text that is not empty or only spaces,
 // the text as the line writes it; `localised` calls it for a system's
-// government and security, and four twins are read through it, each as a raw
-// value apart from the rest of its line and given beside the plain value,
-// never in its place, the plain key being read as before:
-// `StationName_Localised` of `Docked`, `Location` and `Undocked`;
-// `Name_Localised` of each mission of the three lists of `Missions`, its
-// title; `Stake_Localised` of both sides of each conflict of the three place
-// lines; and `ValueStr_Localised` of each modified value of a `Loadout` module
-// and of `EngineerCraft`. None drops a line, makes a part of the politics
-// unreadable or leaves the mission lists not given. The names and places of
-// the four keys are those the community's journal schemas
-// (`jixxed/ed-journal-schemas`) give, read at the commit the function's
-// comment names.
+// government and security and for a station's government
+// (`StationGovernment_Localised` of `Docked`, `Location` and `CarrierJump`),
+// and five twins are read through it, each as a raw value apart from the rest
+// of its line and given beside the plain value, never in its place, the plain
+// key being read as before: `StationName_Localised` of `Docked`, `Location`
+// and `Undocked`; `Name_Localised` of each mission of the three lists of
+// `Missions`, its title; `Stake_Localised` of both sides of each conflict of
+// the three place lines; `ValueStr_Localised` of each modified value of a
+// `Loadout` module and of `EngineerCraft`; and `Type_Localised` of
+// `MarketBuy` and `MarketSell`, beside the commodity's code. None drops a
+// line, makes a part of the politics unreadable or leaves the mission lists
+// not given. The names and places of these keys are those the community's
+// journal schemas (`jixxed/ed-journal-schemas`) give, read at the commit the
+// function's comment names.
 //
 // # The signal line
 //

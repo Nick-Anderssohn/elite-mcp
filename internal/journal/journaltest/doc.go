@@ -64,7 +64,18 @@
 // `ShipID`, and its `BrokerPercentage` when given; a payoff's
 // `WasGlobalPayoff` and `MaxTierPaidOff`; and an entry's `FactionID` or
 // `PowerID`, the one that fits its `Type`, and its `Hostile` and `CrimeTier`
-// when given.
+// when given; and the market trade lines, in `trades.go` (`MarketBuy` and
+// `MarketSell`), whose `MarketID` defaults to `DefaultMarketID` and whose
+// commodity, `DefaultCommodity` by default, is a well-known public one, every
+// figure made up.
+//
+// Each figure and the `Count` of a trade line is an `any` written as given,
+// so that a test can write a text or a fraction, nil writing the default; its
+// `Type_Localised` and each of a sale's three marks, `StolenGoods`,
+// `IllegalGoods` and `BlackMarket`, is an `any` written as given too, nil
+// writing no key, as the game writes a mark only when it is true. `Every`
+// writes the purchase with its `Type_Localised`, and the sale with its
+// `Type_Localised` and all three marks true.
 //
 // The old form names well-known public factions, `DefaultCrimeFaction` by
 // default, as the voucher builders do; a jurisdiction's default name is made
@@ -103,6 +114,19 @@
 // `Modifier`; left unset, each builder writes the line it wrote before, a
 // `Modifier` given as text with its `"ValueStr_Localised":"Made Up"` among
 // them, and `Every` writes each of the four, with made-up symbols and texts.
+//
+// `Docked`, `Location` and `CarrierJump` take the station's government,
+// `StationGovernment` and `StationGovernmentLocalised`, each an `any` written
+// as given after the station's keys (after `MarketID` on `Docked`, after the
+// station's faction on the other two, which write them only when docked), nil
+// writing no key, so that each builder left unset writes byte for byte the
+// line it wrote before; `Every` writes both on its `Docked` line and on its
+// docked `Location` and `CarrierJump` lines, the game's symbols with made-up
+// display texts (`EveryStationGovernment`, `EveryStationGovernmentText`,
+// `EveryCarrierGovernment` and `EveryCarrierGovernmentText`). The keys of a
+// `CarrierJump`'s government are those of the journal's documentation and the
+// community's journal schemas: no real such line had been seen when they were
+// added.
 //
 // A place line whose `Politics` is the zero value writes no key of the
 // politics, the very line its builder wrote before the politics were read,

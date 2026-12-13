@@ -32,6 +32,13 @@ System names are well-known public systems, used as examples, and the minor fact
 | M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 
+## `station_market`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MK1 | What does Daedalus in Sol buy and sell? | One station's whole market, found by its name: what it sells and what it buys, ordered by category and then by name; what is neither, left out and counted |
+| MK2 | Which goods are banned at Abraham Lincoln in Sol? | The goods Spansh lists the station as prohibiting, or the note that it lists none, which does not mean that the station prohibits nothing |
+
 ## `find_ships_and_modules`
 
 | Id | Question | What it exercises |

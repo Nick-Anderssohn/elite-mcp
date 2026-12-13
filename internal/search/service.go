@@ -39,7 +39,12 @@ type Source interface {
 	// Page, Limit and Market. A row holds only the offers that answer the
 	// query: the market offer for its commodity, an offer for each ship asked
 	// for, and the module offers that match one of its filters.
-	// ModuleFilter.Matches is the rule.
+	// ModuleFilter.Matches is the rule. A row of a query that asks for the
+	// whole market (StationQuery.WholeMarket) also holds every entry of its
+	// market, each with its category, in the source's order; a row of a query
+	// that reads them (StationQuery.ReadsProhibitedCommodities) also holds
+	// the goods the source lists the station as prohibiting, in its order,
+	// none empty. A row of any other query holds neither.
 	Stations(ctx context.Context, q StationQuery) (StationPage, error)
 	// Bodies runs a normalised body query whose ReferenceSystem is the
 	// canonical name and whose open names are the source's own spellings. It
@@ -163,6 +168,9 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if n.needsWindow() {
 		n.window = freshnessWindow(s.now(), n.MaxAgeDays)
 	}
+	// So is the whole market: a page of rows never carries whole markets,
+	// whatever query a caller brought.
+	n.wholeMarket = false
 
 	p, err := s.src.Stations(ctx, n)
 	if err != nil {

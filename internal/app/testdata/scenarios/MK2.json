@@ -1,0 +1,373 @@
+{
+  "commodities": [
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Agronomic Treatment",
+      "demand": 1744,
+      "for_sale": false,
+      "sell_price_cr": 3584,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 85,
+      "category": "Chemicals",
+      "commodity": "Hydrogen Fuel",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 80,
+      "supply": 1551454,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Water",
+      "demand": 128001,
+      "for_sale": false,
+      "sell_price_cr": 418,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Clothing",
+      "demand": 625754,
+      "for_sale": false,
+      "sell_price_cr": 758,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Consumer Technology",
+      "demand": 88259,
+      "for_sale": false,
+      "sell_price_cr": 7407,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Domestic Appliances",
+      "demand": 197256,
+      "for_sale": false,
+      "sell_price_cr": 974,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Animal Meat",
+      "demand": 169704,
+      "for_sale": false,
+      "sell_price_cr": 1838,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Coffee",
+      "demand": 48381,
+      "for_sale": false,
+      "sell_price_cr": 1838,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Fish",
+      "demand": 486596,
+      "for_sale": false,
+      "sell_price_cr": 873,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Food Cartridges",
+      "demand": 11099,
+      "for_sale": false,
+      "sell_price_cr": 141,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Fruit and Vegetables",
+      "demand": 174568,
+      "for_sale": false,
+      "sell_price_cr": 776,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Grain",
+      "demand": 1075491,
+      "for_sale": false,
+      "sell_price_cr": 661,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Synthetic Meat",
+      "demand": 112722,
+      "for_sale": false,
+      "sell_price_cr": 708,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Tea",
+      "demand": 155308,
+      "for_sale": false,
+      "sell_price_cr": 2025,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Beer",
+      "demand": 486181,
+      "for_sale": false,
+      "sell_price_cr": 630,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Liquor",
+      "demand": 31373,
+      "for_sale": false,
+      "sell_price_cr": 1116,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Wine",
+      "demand": 557697,
+      "for_sale": false,
+      "sell_price_cr": 708,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Machinery",
+      "commodity": "Power Generators",
+      "demand": 54637,
+      "for_sale": false,
+      "sell_price_cr": 2780,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Machinery",
+      "commodity": "Water Purifiers",
+      "demand": 189360,
+      "for_sale": false,
+      "sell_price_cr": 731,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Advanced Medicines",
+      "demand": 197051,
+      "for_sale": false,
+      "sell_price_cr": 1675,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Basic Medicines",
+      "demand": 23948,
+      "for_sale": false,
+      "sell_price_cr": 498,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Progenitor Cells",
+      "demand": 46409,
+      "for_sale": false,
+      "sell_price_cr": 7407,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Metals",
+      "commodity": "Gold",
+      "demand": 214306,
+      "for_sale": false,
+      "sell_price_cr": 50829,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Metals",
+      "commodity": "Palladium",
+      "demand": 171591,
+      "for_sale": false,
+      "sell_price_cr": 53677,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Metals",
+      "commodity": "Platinum",
+      "demand": 134056,
+      "for_sale": false,
+      "sell_price_cr": 54548,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Metals",
+      "commodity": "Silver",
+      "demand": 1866050,
+      "for_sale": false,
+      "sell_price_cr": 40686,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Jadeite",
+      "demand": 134056,
+      "for_sale": false,
+      "sell_price_cr": 41447,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Moissanite",
+      "demand": 273474,
+      "for_sale": false,
+      "sell_price_cr": 24030,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Taaffeite",
+      "demand": 134056,
+      "for_sale": false,
+      "sell_price_cr": 51088,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Salvage",
+      "commodity": "Rare Artwork",
+      "demand": 6723,
+      "for_sale": false,
+      "sell_price_cr": 16691,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Salvage",
+      "commodity": "Unoccupied Escape Pod",
+      "demand": 18417,
+      "for_sale": false,
+      "sell_price_cr": 4073,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Technology",
+      "commodity": "Medical Diagnostic Equipment",
+      "demand": 279360,
+      "for_sale": false,
+      "sell_price_cr": 3434,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 61,
+      "category": "Waste",
+      "commodity": "Biowaste",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 36,
+      "supply": 78658,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Weapons",
+      "commodity": "Non-Lethal Weapons",
+      "demand": 1051,
+      "for_sale": false,
+      "sell_price_cr": 1766,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Weapons",
+      "commodity": "Reactive Armour",
+      "demand": 5136,
+      "for_sale": false,
+      "sell_price_cr": 2323,
+      "supply": 0,
+      "wanted": true
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "market_age_hours": 3,
+  "market_updated_at": "2026-12-13T08:34:18Z",
+  "not_traded": 320,
+  "other_stations_named": 0,
+  "page": 0,
+  "prohibited_note": "Spansh lists no prohibited goods for this station. That does not mean it prohibits none: Spansh has such a list for only some stations.",
+  "reference_system": "Sol",
+  "station": {
+    "arrival_ls": 507,
+    "distance_ly": 0,
+    "kind": "station",
+    "largest_pad": "large",
+    "name": "Abraham Lincoln",
+    "planetary": false,
+    "system": "Sol",
+    "type": "Orbis Starport"
+  },
+  "total": 35
+}

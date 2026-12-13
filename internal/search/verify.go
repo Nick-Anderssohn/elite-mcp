@@ -284,8 +284,11 @@ func verifyStar(q StarQuery, s Star) string {
 // are in the requested order. q must be normalised, with its open names, its
 // station names and its controlling faction in the source's spelling, and a
 // query with a market part, HomeRareGoods, ships or modules must carry its
-// freshness window. A breach is a *SourceContractError naming the first row
-// that broke the query; it proves the source ignored part of the request.
+// freshness window. A row carries market entries only for a query that asks
+// for the whole market, prohibited goods only for a query that reads them,
+// and no entry of a whole market without a commodity's name. A breach is a
+// *SourceContractError naming the first row that broke the query; it proves
+// the source ignored part of the request.
 func VerifyStations(q StationQuery, p StationPage) error {
 	if q.needsWindow() && q.window.From.IsZero() {
 		// Only Service sets the window, so this is a bug in the caller, not
@@ -360,6 +363,9 @@ func verifyStation(q StationQuery, s Station) string {
 	if why := verifyRareGoods(q, s); why != "" {
 		return why
 	}
+	if why := verifyWholeMarket(q, s); why != "" {
+		return why
+	}
 	if why := verifyShips(q, s); why != "" {
 		return why
 	}
@@ -390,6 +396,27 @@ func verifyRareGoods(q StationQuery, s Station) string {
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
 		return outsideWindow("market", s.MarketUpdatedAt, w)
+	}
+	return ""
+}
+
+// verifyWholeMarket returns why s's market entries or prohibited goods do not
+// satisfy q, or "" when they do. A row of a query that does not ask for the
+// whole market (StationQuery.WholeMarket) carries no market entry, and a row
+// of a query that does not read prohibited goods
+// (StationQuery.ReadsProhibitedCommodities) carries none; every entry of a
+// whole market names its commodity.
+func verifyWholeMarket(q StationQuery, s Station) string {
+	if !q.WholeMarket() && len(s.MarketEntries) > 0 {
+		return fmt.Sprintf("lists %d market entries, and the query did not ask for the whole market", len(s.MarketEntries))
+	}
+	if !q.ReadsProhibitedCommodities() && len(s.ProhibitedCommodities) > 0 {
+		return fmt.Sprintf("lists %d prohibited goods, which the query did not ask for", len(s.ProhibitedCommodities))
+	}
+	for i, e := range s.MarketEntries {
+		if strings.TrimSpace(e.Commodity) == "" {
+			return fmt.Sprintf("market entry %d names no commodity", i)
+		}
 	}
 	return ""
 }

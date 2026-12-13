@@ -141,15 +141,22 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 // 0, after checking limit and page. Its errors name the fields Limit and
 // Page.
 func normalizePaging(limit, page int) (int, error) {
+	return pageSize(limit, page, DefaultLimit, MaxLimit)
+}
+
+// pageSize returns the page size for limit, def when it is 0, after checking
+// limit against 0 and most and page against 0. Its errors name the fields
+// Limit and Page.
+func pageSize(limit, page, def, most int) (int, error) {
 	switch {
 	case limit < 0:
 		return 0, invalid("Limit", ProblemNegative, strconv.Itoa(limit))
-	case limit > MaxLimit:
+	case limit > most:
 		return 0, invalid("Limit", ProblemAboveMax, strconv.Itoa(limit))
 	case page < 0:
 		return 0, invalid("Page", ProblemNegative, strconv.Itoa(page))
 	case limit == 0:
-		return DefaultLimit, nil
+		return def, nil
 	}
 	return limit, nil
 }

@@ -435,6 +435,30 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// One station's market takes four requests: the system lookup, the
+		// station name lookup, the stations type list and one station search
+		// of one row, nearest first, for every spelling the lookup gave. The
+		// name lookup is not kept, so the service makes it once and never
+		// searches again. A station market has no freshness window; the set
+		// is served a year earlier for the same reason as B1's.
+		t.Run("station_market_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "MK1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 4 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the station name lookup, the type list and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// The systems a faction is absent from take the system lookup, the
 		// faction's name lookup and one system search, whose body holds no
 		// faction: Spansh has no filter for an absent one, so the program

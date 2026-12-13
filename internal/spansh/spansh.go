@@ -230,7 +230,14 @@ func (c *Client) Names(ctx context.Context, v search.OpenVocabulary) ([]string, 
 // stations rare goods come from is sent with the marketplace filter, and each
 // row then holds every market entry Spansh marks both as a rare good and as
 // coming from that station; a market offer of any search carries Spansh's two
-// marks.
+// marks. A query that asks for the whole market
+// (search.StationQuery.WholeMarket), which only search.Service builds, is
+// sent as the station search by name is, with its page of one row, and no
+// filter of its own: each row then holds every entry of its market, with its
+// category, in Spansh's order. A query that reads them
+// (search.StationQuery.ReadsProhibitedCommodities) gets each row's goods
+// Spansh lists as prohibited, from prohibited_commodities; no other query
+// reads the whole market or that list, so no other search fails on them.
 func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.StationPage, error) {
 	body, err := c.stationSearch(ctx, q)
 	if err != nil {

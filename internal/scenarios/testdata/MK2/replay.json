@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2026-12-13T12:10:36Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 12:10 and 12:11 UTC on 2026-12-13, by sending the requests the program builds for scenario MK2, five requests for MK1 and MK2 together, at least 3 seconds apart, public names only, then trimmed by hand. requests/stations.json is the body the program sends: the station search by name, nearest Sol first, with a page of one row, with neither fleet carriers nor settlements searched. responses/stations.json is its answer: count kept as recorded, 1; its one row, Abraham Lincoln in Sol, keeps only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy), its market kept whole, 355 entries, every one with a category, 2 for sale, 33 wanted and 320 neither; its ships, modules and every other key are removed. The row had no prohibited_commodities that day, so the answer holds no such key. It is the same recording, trimmed the same way, as internal/spansh/testdata/replay/responses/stations/station_market_abraham_lincoln.json, which was recorded at 11:45 UTC the same day. responses/station_names.json is the station name lookup of Abraham Lincoln, cut in values to the names equal to it (Abraham Lincoln once) and in min_max to the record of the station in Sol: the other names are names players chose. Sol cannot be colonised, so the station's name is the game's own; no fleet carrier is recorded. responses/type.json is the stations type list, whole and as sent, the same answer for MK1 and MK2. responses/system_lookup.json is a copy of scenario S1's system lookup for Sol; it does not change from day to day. A station market has no freshness window, so nothing reads the rows' times against the clock but the market's age the answer shows. recorded_at is when the station search was answered.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/name",
+      "query": "q=Abraham%20Lincoln",
+      "answers": [{"file": "responses/station_names.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

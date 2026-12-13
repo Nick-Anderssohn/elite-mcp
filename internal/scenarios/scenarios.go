@@ -32,6 +32,8 @@ const (
 	factionRows  = "factions"
 	signalRows   = "signals"
 	recipeRows   = "recipes"
+	// The commodities of one station's market.
+	commodityRows = "commodities"
 )
 
 // The properties of an answer that hold lists beside its rows: the
@@ -51,6 +53,7 @@ const motherGaia = "Mother Gaia"
 var rowsKeys = map[string]string{
 	"find_stations":           stationRows,
 	"find_commodity_markets":  stationRows,
+	"station_market":          commodityRows,
 	"find_ships_and_modules":  stationRows,
 	"find_bodies":             bodyRows,
 	"find_systems":            systemRows,
@@ -476,6 +479,30 @@ func All() []Scenario {
 					fieldIs("rare_good", true),
 				),
 			),
+		},
+		{
+			ID:       "MK1",
+			Question: "What does Daedalus in Sol buy and sell?",
+			Tool:     "station_market",
+			Args: map[string]any{
+				"station_name":     "Daedalus",
+				"reference_system": "Sol",
+			},
+			WantRows: true,
+			Check:    marketOf("Daedalus"),
+		},
+		{
+			ID:       "MK2",
+			Question: "Which goods are banned at Abraham Lincoln in Sol?",
+			Tool:     "station_market",
+			Args: map[string]any{
+				"station_name":     "Abraham Lincoln",
+				"reference_system": "Sol",
+			},
+			// The question is of the goods banned, which Spansh lists for
+			// only some stations: an answer with no commodity can be right.
+			WantRows: false,
+			Check:    all(marketOf("Abraham Lincoln"), prohibitedListOrNote),
 		},
 		{
 			ID:       "P1",
@@ -2373,11 +2400,12 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the six searches, the distance between two systems and the
+// from one: the seven searches, the distance between two systems and the
 // factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
+	"station_market":         {"reference_system", "reference_is_player_location"},
 	"find_ships_and_modules": {"reference_system", "reference_is_player_location"},
 	"find_bodies":            {"reference_system", "reference_is_player_location"},
 	"find_systems":           {"reference_system", "reference_is_player_location"},
@@ -2446,7 +2474,7 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // FromThePlayersSystem returns, for each tool whose call starts from a
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
-// AskedFromThePlayersSystem gives it: one for each of the six searches, one
+// AskedFromThePlayersSystem gives it: one for each of the seven searches, one
 // for the distance between two systems and one for the factions of one
 // system.
 func FromThePlayersSystem() []Scenario {

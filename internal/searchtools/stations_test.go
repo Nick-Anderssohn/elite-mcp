@@ -641,6 +641,7 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketSchemaComesFromDomain)
+	t.Run("station_market", testStationMarketSchemaComesFromDomain)
 	t.Run("find_ships_and_modules", testShipsSchemaComesFromDomain)
 	t.Run("find_bodies", testBodiesSchemaComesFromDomain)
 	t.Run("find_systems", testSystemsSchemaComesFromDomain)
@@ -699,6 +700,7 @@ func TestDescriptionRules(t *testing.T) {
 		}
 	})
 	t.Run("find_commodity_markets", testMarketDescriptionRules)
+	t.Run("station_market", testStationMarketDescriptionRules)
 	t.Run("find_ships_and_modules", testShipsDescriptionRules)
 	t.Run("find_bodies", testBodiesDescriptionRules)
 	t.Run("find_systems", testSystemsDescriptionRules)
@@ -737,6 +739,7 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	})
 	t.Run("find_commodity_markets", testMarketLargestAnswerFitsBudget)
 	t.Run("find_commodity_markets_rare_goods", testMarketRareGoodsLargestAnswerFitsBudget)
+	t.Run("station_market", testStationMarketLargestAnswerFitsBudget)
 	t.Run("find_ships_and_modules", testShipsLargestAnswerFitsBudget)
 	t.Run("find_bodies", testBodiesLargestAnswerFitsBudget)
 	t.Run("find_systems", testSystemsLargestAnswerFitsBudget)

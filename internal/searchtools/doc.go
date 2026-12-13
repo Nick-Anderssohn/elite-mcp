@@ -12,7 +12,7 @@
 // what the model reads. Every enum list, limit and default in a tool's schema
 // comes from `search`.
 //
-// The `page` text of `pageArgs`, which the six searches share, ends with the
+// The `page` text of `pageArgs`, which the seven searches share, ends with the
 // sentence that `limit` must stay the same from page to page, since a page
 // starts at `page` times `limit` and the server keeps nothing between calls; a
 // test holds every tool with both `limit` and `page` to it. `find_stations`
@@ -32,7 +32,7 @@
 // then, so a search that names its system reads no journal file; when it
 // cannot give the system, the search does not run, and the text says why.
 //
-// Every search with a query, the six searches and `system_distance`, starts
+// Every search with a query, the seven searches and `system_distance`, starts
 // through `checkedStart` in `start.go`, which checks the call's arguments by
 // the domain's own rules before it reads a journal file: it runs the
 // `Normalize` of the call's query built with a stand-in, `standIn`, for each
@@ -237,6 +237,60 @@
 // every schema text of the rare goods word for word, the most rare goods a row
 // lists to `search.MaxRareGoods`. The server holds no list of rare goods, and
 // no text gives a figure for an allocation.
+//
+// # One station's market
+//
+// `station_market`, in `station_market.go`, is the seventh search: it gives
+// the market of one station found by its name, through `Searcher`'s
+// `StationMarket` (`search.Service.StationMarket`), which makes one name
+// lookup and one search. Like every search it starts through `checkedStart`,
+// with the stand-in for a left-out `reference_system`, so a `station_name` of
+// only spaces, which the schema lets through and the domain refuses, reads no
+// journal file (`TestRefusedArgumentsReadNoJournal`); it joins the lists of
+// searches the tests keep, pages, and holds `referenceSystemSentence`, but
+// not `referenceSystemOnlySentence`, since it has no `reference_system_only`.
+//
+// Its arguments are `station_name`, required by the schema and passed on as
+// typed, whose text is `find_stations`' word for word; `reference_system`,
+// with a text of its own that says the station nearest it is shown;
+// `include_fleet_carriers`, with the text of `stationArgs`, and
+// `settlementArg`; and `pageArgs`, whose `limit` has the maximum and default
+// of `search.MaxMarketEntries` and `search.DefaultMarketEntries`. It takes
+// none of `stationArgs`' filters. `TestStationMarketTexts` holds every text
+// shared with another tool to that tool's words, since a struct tag cannot
+// take a constant.
+//
+// The answer gives `reference_system` and the player's location as every
+// search does; `station`, the eight properties of `stationBase`;
+// `other_stations_named`, always shown; `market_updated_at` and
+// `market_age_hours`, both absent when Spansh gives no time; `commodities`,
+// the domain's page of the entries for sale or wanted, in its order, each
+// with `commodity`, `category`, the two marks `for_sale` and `wanted` taken
+// from `search.MarketOffer.ForSale` and `Wanted` (the tool compares no figure
+// itself), the four figures, each shown when it is 0, and `rare_good` and
+// `home_station` with the texts of `find_commodity_markets`' row; `total` and
+// `not_traded`; `prohibited_commodities` with `prohibited_commodities_omitted`;
+// `page`, `next_page` by the rule of `pageFacts.hasMore`; `hint`; and
+// `data_source`.
+//
+// Its fixed texts are its own. `prohibited_note`, present exactly when
+// `prohibited_commodities` is absent, says that Spansh lists no prohibited
+// goods for the station and that this does not mean it prohibits none. Its
+// three hints, present exactly when `commodities` is empty, are written by
+// `noCommodityHint`, not by `pageFacts.nav`, whose empty hint says no station
+// matched: a page past the end names the last page; a market whose entries
+// are all neither for sale nor wanted gives their count; and no market says
+// so. A `*search.NoStationOfTheNameError` gets `noStationOfTheNameText`
+// through `domainError`: the lookup offered the name, the search found no
+// station of it among the kinds searched, the switch for each kind left out,
+// or, when every kind was searched, to check the name, and that no market was
+// read. The numbers its texts give, the demand of 2 and the 25 prohibited
+// goods, are held to `search.DefaultMinDemand` and
+// `search.MaxProhibitedCommodities`, and "above 0" to `search.DefaultMinSupply`
+// being 1. No text it gives says that a station prohibits nothing because
+// Spansh lists no prohibited goods for it
+// (`TestStationMarketTexts/never_says_nothing_is_prohibited`), and its largest
+// answer is held to the budget by `TestLargestAnswerFitsBudget/station_market`.
 //
 // # Imports
 //

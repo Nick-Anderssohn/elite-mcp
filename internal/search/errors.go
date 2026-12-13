@@ -136,6 +136,27 @@ func (e *UnknownNamesError) Unwrap() []error {
 	return out
 }
 
+// NoStationOfTheNameError reports that the source's station name lookup
+// offered the name, but its station search found no station of that name
+// among the kinds searched, so no market was read. Service.StationMarket
+// returns it. A station of the name may be of a kind the search left out: a
+// fleet carrier or a settlement, which the two switches say were searched or
+// not.
+type NoStationOfTheNameError struct {
+	// Name is the name searched, as the lookup offered it: the first of the
+	// spellings searched.
+	Name string
+	// IncludeFleetCarriers and IncludeSettlements are the query's switches:
+	// whether fleet carriers and settlements were searched.
+	IncludeFleetCarriers bool
+	IncludeSettlements   bool
+}
+
+func (e *NoStationOfTheNameError) Error() string {
+	return fmt.Sprintf("no station named %q among the kinds searched (fleet carriers %t, settlements %t)",
+		e.Name, e.IncludeFleetCarriers, e.IncludeSettlements)
+}
+
 // SourceUnavailableError reports that the source could not answer: a network
 // failure, a timeout, a 5xx, a 429, or a response too large.
 type SourceUnavailableError struct {

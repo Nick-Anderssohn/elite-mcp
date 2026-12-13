@@ -1,0 +1,16 @@
+{
+  "min_max": [
+    {
+      "market_id": 128016384,
+      "name": "Daedalus",
+      "system_id64": 10477373803,
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0
+    }
+  ],
+  "values": [
+    "Daedalus",
+    "Daedalus"
+  ]
+}

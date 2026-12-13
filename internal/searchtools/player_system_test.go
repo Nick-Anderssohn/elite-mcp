@@ -214,6 +214,13 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"a_subtype_of_only_spaces", findBodies, map[string]any{"subtypes": []string{"  "}}, empty("subtypes")},
 		{"a_destination_of_only_spaces", systemDistance, map[string]any{"to_system": "  "}, empty("to_system")},
 		{"a_station_name_of_only_spaces", stationMarket, map[string]any{"station_name": "  "}, empty("station_name")},
+		// find_stations' own rules of updated_after come before the domain's.
+		{"an_updated_after_in_the_future", findStations, map[string]any{"updated_after": "3311-03-15"},
+			`The argument updated_after has the value "3311-03-15", which is later than now, so no record can have been updated since. ` +
+				"Give an earlier time, or leave updated_after out, and call again."},
+		{"an_updated_after_that_is_no_time", findStations, map[string]any{"updated_after": "soon"},
+			`The argument updated_after has the value "soon", which is not a time this tool reads. ` +
+				"Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, and call again."},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

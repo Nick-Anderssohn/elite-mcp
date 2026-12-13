@@ -56,6 +56,7 @@ var journalBuilders = map[string]func() storedFolder{
 	crimesFolder:        buildCrimesFolder,
 	crimesNewFormFolder: buildCrimesNewFormFolder,
 	marketTradesFolder:  buildMarketTradesFolder,
+	marketFileFolder:    buildMarketFileFolder,
 
 	powerplayCargoFolder: buildPowerplayCargoFolder,
 
@@ -1621,6 +1622,64 @@ func TestSignalsFolderNamesMadeUpCarriers(t *testing.T) {
 	}
 	if carriers == 0 {
 		t.Error("the folder holds no carrier's line")
+	}
+}
+
+// buildMarketFileFolder writes the folder of CM1 and CM2. The commander
+// logs in docked at Abraham Lincoln, an Orbis in Sol, of the market id
+// journaltest.DefaultMarketID, and a minute later the game writes Market.json
+// of that station with eight items, by id: the gold and the silver in stock,
+// the bauxite traded by nobody, the tobacco wanted and marked illegal
+// elsewhere, the narcotics traded by nobody and marked illegal elsewhere, the
+// tritium and the water wanted, and the Lavian Brandy, a rare good, traded by
+// nobody. Each item has its display name and its category's display text.
+// The codes and categories are the game's own; every id and figure is made
+// up.
+func buildMarketFileFolder() storedFolder {
+	at := time.Date(2026, 12, 12, 19, 0, 0, 0, time.UTC)
+	opened := at.Add(time.Minute)
+	type figures struct{ buy, sell, mean, stock, demand, stockBracket, demandBracket int }
+	type flags struct{ producer, consumer, rare, illegalElsewhere bool }
+	item := func(id uint64, code, name, category, categoryText string, f figures, g flags) journaltest.MarketItem {
+		return journaltest.MarketItem{
+			ID: id, Name: code, NameLocalised: name, Category: category, CategoryLocalised: categoryText,
+			BuyPrice: f.buy, SellPrice: f.sell, MeanPrice: f.mean, Stock: f.stock, Demand: f.demand,
+			StockBracket: f.stockBracket, DemandBracket: f.demandBracket,
+			Producer: g.producer, Consumer: g.consumer, Rare: g.rare, IllegalElsewhere: g.illegalElsewhere,
+		}
+	}
+	const (
+		metals    = "$MARKET_category_metals;"
+		minerals  = "$MARKET_category_minerals;"
+		drugs     = "$MARKET_category_drugs;"
+		chemicals = "$MARKET_category_chemicals;"
+	)
+	market := journaltest.Market{At: opened, Items: []journaltest.MarketItem{
+		item(1001, "$gold_name;", "Gold", metals, "Metals", figures{9500, 9100, 9400, 1200, 1, 2, 0}, flags{true, false, false, false}),
+		item(1002, "$silver_name;", "Silver", metals, "Metals", figures{4800, 4600, 4700, 300, 1, 1, 0}, flags{true, false, false, false}),
+		item(1003, "$bauxite_name;", "Bauxite", minerals, "Minerals", figures{400, 380, 390, 0, 0, 0, 0}, flags{false, false, false, false}),
+		item(1004, "$tobacco_name;", "Tobacco", drugs, "Legal Drugs", figures{0, 5300, 5000, 0, 2400, 0, 3}, flags{false, true, false, true}),
+		item(1005, "$basicnarcotics_name;", "Narcotics", drugs, "Legal Drugs", figures{9800, 9600, 9700, 0, 0, 0, 0}, flags{false, false, false, true}),
+		item(1006, "$tritium_name;", "Tritium", chemicals, "Chemicals", figures{0, 51000, 49000, 0, 800, 0, 2}, flags{false, true, false, false}),
+		item(1007, "$water_name;", "Water", chemicals, "Chemicals", figures{0, 300, 260, 0, 15000, 0, 3}, flags{false, true, false, false}),
+		item(1008, "$lavianbrandy_name;", "Lavian Brandy", drugs, "Legal Drugs", figures{11000, 10500, 10800, 0, 0, 0, 0}, flags{false, false, true, false}),
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): lines(
+				journaltest.Fileheader{At: at}.Line(),
+				journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.Location{
+					At: at.Add(10 * time.Second), Docked: true,
+					StarSystem: marketFileSystem, StationName: marketFileStation, StationType: marketFileStationType,
+					MarketID: journaltest.DefaultMarketID,
+				}.Line(),
+				journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+			),
+			journaltest.MarketFile: stored(market.Content()),
+		},
+		askedAt: opened.Add(time.Minute),
 	}
 }
 

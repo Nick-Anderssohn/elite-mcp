@@ -1291,3 +1291,47 @@ func prohibitedListOrNote(result map[string]any) error {
 	}
 	return fmt.Errorf("the result has no prohibited_commodities and a prohibited_note of %v, want a text", result["prohibited_note"])
 }
+
+// noRowOf returns a Check that requires no row of the result's list of rows
+// under key to have field equal to any of unwanted: a commodity the station
+// does not trade is left out of current_market's rows.
+func noRowOf(key, field string, unwanted ...any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			if slices.Contains(unwanted, row[field]) {
+				return fmt.Errorf("row %d of the result's %s has %s %v, which no row may have", i, key, field, row[field])
+			}
+		}
+		return nil
+	}
+}
+
+// notKnownHowHolds returns a Check that requires the entry of the result's
+// not_known that names part to have a how_to_get_it that is a text holding
+// each of words: the answer says how the game comes to write what it lacks.
+func notKnownHowHolds(part string, words ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		list, _ := result["not_known"].([]any)
+		for _, e := range list {
+			entry, _ := e.(map[string]any)
+			if entry["part"] != part {
+				continue
+			}
+			how, ok := entry["how_to_get_it"].(string)
+			if !ok {
+				return fmt.Errorf("the not_known entry of %s has how_to_get_it %v, want a text", part, entry["how_to_get_it"])
+			}
+			for _, w := range words {
+				if !strings.Contains(how, w) {
+					return fmt.Errorf("the how_to_get_it of %s is %q, which lacks %q", part, how, w)
+				}
+			}
+			return nil
+		}
+		return fmt.Errorf("the result's not_known has no entry of %s: %v", part, result["not_known"])
+	}
+}

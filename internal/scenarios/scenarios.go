@@ -32,7 +32,8 @@ const (
 	factionRows  = "factions"
 	signalRows   = "signals"
 	recipeRows   = "recipes"
-	// The commodities of one station's market.
+	// The commodities of one station's market: of station_market, from
+	// Spansh, and of current_market, from the game's Market.json.
 	commodityRows = "commodities"
 )
 
@@ -74,6 +75,7 @@ var rowsKeys = map[string]string{
 	"current_system_politics": factionRows,
 	"current_system_signals":  signalRows,
 	"trade_log":               marketTradeRows,
+	"current_market":          commodityRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -2400,7 +2402,102 @@ func All() []Scenario {
 			),
 			LiveCheck: tradeLogLiveCheckWith(),
 		},
+		{
+			ID:       "CM1",
+			Question: "What does the market here sell and buy, and at what prices?",
+			Tool:     "current_market",
+			Args:     map[string]any{},
+			Journals: marketFileFolder,
+			WantRows: true,
+			// The player is docked at the station Market.json is of, by its
+			// market id. Of the eight items the five with a stock or a demand
+			// above 0 are shown, in the file's order, with every figure and
+			// flag as the file wrote it, a 0 and a false among them; the
+			// three others, a rare good and one marked illegal elsewhere
+			// among them, are counted and left out.
+			Check: all(
+				resultIs("station", marketFileStation),
+				resultIs("station_type", marketFileStationType),
+				resultIs("system", marketFileSystem),
+				resultIs("player_at_this_station", true),
+				resultGives("market_as_of"),
+				rowFieldsAre(commodityRows, "code", marketFileTradedCodes...),
+				rowsExactly(commodityRows, marketRowFields, marketFileRows()...),
+				resultIs("total", float64(len(marketFileTradedCodes))),
+				resultIs("not_traded", 3.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				noRowOf(commodityRows, "code", marketFileNotTradedCodes...),
+				notListed(marketPart, playerAtThisStationPart),
+			),
+			LiveCheck: marketLiveCheckWith(),
+		},
+		{
+			ID:       "CM2",
+			Question: "Show me more of that market's commodities.",
+			Tool:     "current_market",
+			Args:     map[string]any{"limit": 2, "page": 1},
+			Journals: marketFileFolder,
+			WantRows: true,
+			// The second page of two: the third and fourth commodities
+			// traded, in the file's order, with the total of every page.
+			Check: all(
+				rowsExactly(commodityRows, marketRowFields, pick(marketFileRows(), 2, 3)...),
+				resultIs("total", float64(len(marketFileTradedCodes))),
+				resultIs("not_traded", 3.0),
+				resultIs("page", 1.0),
+				resultIs("next_page", 2.0),
+			),
+			LiveCheck: marketLiveCheckWith(rowsAtMost(commodityRows, 2)),
+		},
+		{
+			ID:       "CM3",
+			Question: "What does the commodity market here trade?",
+			Tool:     "current_market",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The folder holds no Market.json: the market is not known, with
+			// how the game comes to write the file, and nothing of a market
+			// is given.
+			Check: all(
+				listedInNotKnown(marketPart),
+				notKnownHowHolds(marketPart, "Market.json", "commodity market"),
+				rowCount(commodityRows, 0),
+				resultLacks("station"),
+				resultLacks("station_type"),
+				resultLacks("system"),
+				resultLacks("market_as_of"),
+				resultLacks("total"),
+				resultLacks("not_traded"),
+				resultLacks("player_at_this_station"),
+			),
+			LiveCheck: marketLiveCheckWith(),
+		},
 	}
+}
+
+// marketLiveCheckWith returns the LiveCheck of CM1 to CM3, what holds of any
+// answer of current_market, with the rules of extra after it: market_as_of a
+// text unless the market is listed in not_known; the commodities a list;
+// every row with a name and a code, each figure it gives a whole number not
+// below 0, and a stock or a demand above 0; total not below the rows shown
+// unless the market is listed; not_traded, when given, not below 0; and
+// player_at_this_station true or false unless it or the market is listed. It
+// requires no number of rows and no bracket's range.
+func marketLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("market_as_of", marketPart, nonEmptyText),
+		isAListOfRows(commodityRows),
+		rowsHaveText(commodityRows, "name", "code"),
+		rowsWholeNotBelowZero(commodityRows, marketFigureFields...),
+		marketRowsAreTraded,
+		totalCoversRows(commodityRows, marketPart),
+		notBelowZeroWhenGiven("not_traded"),
+		knownOrAnyListed("player_at_this_station", []string{playerAtThisStationPart, marketPart}, isBool),
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // tradeLogLiveCheckWith returns the LiveCheck of TL1 to TL3, what holds of
@@ -3148,6 +3245,69 @@ func commodityTotal(name, code string, figures ...float64) map[string]any {
 	out := tradeFigures(figures...)
 	out["commodity"], out["commodity_code"] = name, code
 	return out
+}
+
+// The stored journal folder of CM1 and CM2, the parts of an answer of
+// current_market that can be not known, and the values the folder holds that
+// their checks assert. The station is a well-known public one, the
+// commodities and categories are the game's own, and every id and figure is
+// made up and shows no rule of the game. Its builder, in this package's
+// tests, writes the same values.
+const (
+	marketFileFolder = "market_file"
+	// marketPart is the part not_known lists when the market is not known,
+	// and playerAtThisStationPart the part it lists when whether the player
+	// is at the market's station is not.
+	marketPart              = "market"
+	playerAtThisStationPart = "player_at_this_station"
+	// The station Market.json is of, the one the player is docked at.
+	marketFileStation     = "Abraham Lincoln"
+	marketFileStationType = "Orbis"
+	marketFileSystem      = "Sol"
+)
+
+// marketFileTradedCodes are the codes of the commodities the station of
+// market_file trades, in the file's order; marketFileNotTradedCodes those of
+// the items it lists and does not trade: a stock and a demand of 0, with
+// prices above 0, a commodity marked illegal elsewhere and a rare good among
+// them.
+var (
+	marketFileTradedCodes    = []any{"gold", "silver", "tobacco", "tritium", "water"}
+	marketFileNotTradedCodes = []any{"bauxite", "basicnarcotics", "lavianbrandy"}
+)
+
+// marketFigureFields are the seven figures of a row of current_market, each
+// a whole number; marketRowFields every field of a row.
+var (
+	marketFigureFields = []string{
+		"buy_price_cr", "sell_price_cr", "mean_price_cr", "stock", "demand", "stock_bracket", "demand_bracket",
+	}
+	marketRowFields = append([]string{"name", "code", "category"}, append(marketFigureFields,
+		"producer", "consumer", "rare", "illegal_elsewhere")...)
+)
+
+// marketFileRows returns the five commodities current_market shows of the
+// folder market_file, in the file's order, each with every field of
+// marketRowFields: the gold and the silver in stock, and the tobacco, the
+// tritium and the water the station wants.
+func marketFileRows() []map[string]any {
+	r := func(name, code, category string, figures [7]float64, flags [4]bool) map[string]any {
+		row := map[string]any{"name": name, "code": code, "category": category}
+		for i, f := range marketFigureFields {
+			row[f] = figures[i]
+		}
+		for i, f := range []string{"producer", "consumer", "rare", "illegal_elsewhere"} {
+			row[f] = flags[i]
+		}
+		return row
+	}
+	return []map[string]any{
+		r("Gold", "gold", "Metals", [7]float64{9500, 9100, 9400, 1200, 1, 2, 0}, [4]bool{true, false, false, false}),
+		r("Silver", "silver", "Metals", [7]float64{4800, 4600, 4700, 300, 1, 1, 0}, [4]bool{true, false, false, false}),
+		r("Tobacco", "tobacco", "Legal Drugs", [7]float64{0, 5300, 5000, 0, 2400, 0, 3}, [4]bool{false, true, false, true}),
+		r("Tritium", "tritium", "Chemicals", [7]float64{0, 51000, 49000, 0, 800, 0, 2}, [4]bool{false, true, false, false}),
+		r("Water", "water", "Chemicals", [7]float64{0, 300, 260, 0, 15000, 0, 3}, [4]bool{false, true, false, false}),
+	}
 }
 
 // The stored journal folder of UV1, its two lists of rows, and the factions

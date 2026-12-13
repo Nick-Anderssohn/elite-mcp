@@ -19,6 +19,7 @@
   "powerplay_status",
   "ship_cargo",
   "ship_loadout",
+  "station_market",
   "stored_modules",
   "stored_ships",
   "synthesis",

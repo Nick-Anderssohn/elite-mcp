@@ -567,6 +567,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		}
 		return args
 	}
+	const marketTool = "station_market"
+	stationMarket := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "station_name": "Daedalus"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
 	materials := func(n int, fields map[string]any) []any {
 		out := make([]any, n)
 		for i := range out {
@@ -671,6 +679,15 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
+		{"station_market_no_station_name", marketTool, map[string]any{"reference_system": "Sol"}},
+		{"station_market_station_name_not_a_string", marketTool, stationMarket(map[string]any{"station_name": 5})},
+		// A name of only spaces passes the schema and is refused by the
+		// domain, before the player's system or Spansh is asked.
+		{"station_market_station_name_blank", marketTool, stationMarket(map[string]any{"station_name": "   "})},
+		{"station_market_limit_zero", marketTool, stationMarket(map[string]any{"limit": 0})},
+		{"station_market_limit_above_max", marketTool, stationMarket(map[string]any{"limit": search.MaxMarketEntries + 1})},
+		{"station_market_negative_page", marketTool, stationMarket(map[string]any{"page": -1})},
+		{"station_market_unknown_property", marketTool, stationMarket(map[string]any{"max_distance_ly": 10})},
 		// The empty name means the player's system, which this server
 		// cannot read; the range below the least is refused by the schema.
 		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},

@@ -363,7 +363,7 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 	slices.Sort(tools)
 	want := []string{
 		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
-		"find_stations", "find_systems", "system_distance", "system_factions",
+		"find_stations", "find_systems", "station_market", "system_distance", "system_factions",
 	}
 	if !slices.Equal(tools, want) {
 		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)

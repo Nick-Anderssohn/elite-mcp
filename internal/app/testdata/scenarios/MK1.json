@@ -1,0 +1,973 @@
+{
+  "commodities": [
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Agronomic Treatment",
+      "demand": 2060,
+      "for_sale": false,
+      "sell_price_cr": 3633,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 261,
+      "category": "Chemicals",
+      "commodity": "Explosives",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 234,
+      "supply": 1282045,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Helium",
+      "demand": 5436,
+      "for_sale": false,
+      "sell_price_cr": 79573,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Helium-3",
+      "demand": 5436,
+      "for_sale": false,
+      "sell_price_cr": 74470,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 85,
+      "category": "Chemicals",
+      "commodity": "Hydrogen Fuel",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 81,
+      "supply": 1584970,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Hydrogen Peroxide",
+      "demand": 5136032,
+      "for_sale": false,
+      "sell_price_cr": 2935,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 886,
+      "category": "Chemicals",
+      "commodity": "Liquid oxygen",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 780,
+      "supply": 161253,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Mineral Oil",
+      "demand": 5291007,
+      "for_sale": false,
+      "sell_price_cr": 647,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 467,
+      "category": "Chemicals",
+      "commodity": "Surface Stabilisers",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 433,
+      "supply": 1014054,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 50208,
+      "category": "Chemicals",
+      "commodity": "Tritium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 49177,
+      "supply": 303417,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Chemicals",
+      "commodity": "Water",
+      "demand": 836945,
+      "for_sale": false,
+      "sell_price_cr": 560,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Clothing",
+      "demand": 701833,
+      "for_sale": false,
+      "sell_price_cr": 760,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Consumer Technology",
+      "demand": 98676,
+      "for_sale": false,
+      "sell_price_cr": 7407,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Consumer Items",
+      "commodity": "Domestic Appliances",
+      "demand": 221863,
+      "for_sale": false,
+      "sell_price_cr": 978,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Animal Meat",
+      "demand": 189734,
+      "for_sale": false,
+      "sell_price_cr": 1838,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Coffee",
+      "demand": 54091,
+      "for_sale": false,
+      "sell_price_cr": 1838,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Fish",
+      "demand": 544029,
+      "for_sale": false,
+      "sell_price_cr": 873,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Food Cartridges",
+      "demand": 12409,
+      "for_sale": false,
+      "sell_price_cr": 141,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Fruit and Vegetables",
+      "demand": 195173,
+      "for_sale": false,
+      "sell_price_cr": 776,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Grain",
+      "demand": 1202434,
+      "for_sale": false,
+      "sell_price_cr": 661,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Synthetic Meat",
+      "demand": 126027,
+      "for_sale": false,
+      "sell_price_cr": 708,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Foods",
+      "commodity": "Tea",
+      "demand": 173640,
+      "for_sale": false,
+      "sell_price_cr": 2025,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 10509,
+      "category": "Industrial Materials",
+      "commodity": "Insulating Membrane",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 10287,
+      "supply": 3892,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 91,
+      "category": "Industrial Materials",
+      "commodity": "Polymers",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 67,
+      "supply": 4515222,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 953,
+      "category": "Industrial Materials",
+      "commodity": "Semiconductors",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 903,
+      "supply": 401612,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 6015,
+      "category": "Industrial Materials",
+      "commodity": "Superconductors",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 5885,
+      "supply": 1410885,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Beer",
+      "demand": 777258,
+      "for_sale": false,
+      "sell_price_cr": 630,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Liquor",
+      "demand": 49859,
+      "for_sale": false,
+      "sell_price_cr": 1116,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Legal Drugs",
+      "commodity": "Wine",
+      "demand": 891874,
+      "for_sale": false,
+      "sell_price_cr": 708,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Machinery",
+      "commodity": "Microbial Furnaces",
+      "demand": 1672853,
+      "for_sale": false,
+      "sell_price_cr": 654,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Machinery",
+      "commodity": "Power Generators",
+      "demand": 491481,
+      "for_sale": false,
+      "sell_price_cr": 2893,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Machinery",
+      "commodity": "Water Purifiers",
+      "demand": 192200,
+      "for_sale": false,
+      "sell_price_cr": 731,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Advanced Medicines",
+      "demand": 220310,
+      "for_sale": false,
+      "sell_price_cr": 1675,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Basic Medicines",
+      "demand": 29020,
+      "for_sale": false,
+      "sell_price_cr": 527,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Performance Enhancers",
+      "demand": 26639,
+      "for_sale": false,
+      "sell_price_cr": 7407,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Medicines",
+      "commodity": "Progenitor Cells",
+      "demand": 51887,
+      "for_sale": false,
+      "sell_price_cr": 7407,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 2193,
+      "category": "Metals",
+      "commodity": "Aluminium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 2116,
+      "supply": 266885,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 39416,
+      "category": "Metals",
+      "commodity": "Beryllium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 38606,
+      "supply": 39283,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 2848,
+      "category": "Metals",
+      "commodity": "Cobalt",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 2694,
+      "supply": 809661,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 416,
+      "category": "Metals",
+      "commodity": "Copper",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 385,
+      "supply": 5442584,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 24684,
+      "category": "Metals",
+      "commodity": "Gallium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 24174,
+      "supply": 36509,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 45170,
+      "category": "Metals",
+      "commodity": "Gold",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 44214,
+      "supply": 39992,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 22315,
+      "category": "Metals",
+      "commodity": "Indium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 21851,
+      "supply": 655401,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 1677,
+      "category": "Metals",
+      "commodity": "Lithium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 1617,
+      "supply": 240357,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 34476,
+      "category": "Metals",
+      "commodity": "Silver",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 33322,
+      "supply": 106483,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 3767,
+      "category": "Metals",
+      "commodity": "Steel",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 3639,
+      "supply": 489524,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 12872,
+      "category": "Metals",
+      "commodity": "Tantalum",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 12602,
+      "supply": 773960,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 4011,
+      "category": "Metals",
+      "commodity": "Titanium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 3876,
+      "supply": 464023,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 6818,
+      "category": "Metals",
+      "commodity": "Uranium",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 6672,
+      "supply": 79106,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Alexandrite",
+      "demand": 21225,
+      "for_sale": false,
+      "sell_price_cr": 203385,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Bastnasite",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 66823,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Bauxite",
+      "demand": 2036881,
+      "for_sale": false,
+      "sell_price_cr": 1465,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Benitoite",
+      "demand": 21225,
+      "for_sale": false,
+      "sell_price_cr": 139153,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Bertrandite",
+      "demand": 471776,
+      "for_sale": false,
+      "sell_price_cr": 21250,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Coltan",
+      "demand": 750024,
+      "for_sale": false,
+      "sell_price_cr": 7379,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Cryolite",
+      "demand": 3494676,
+      "for_sale": false,
+      "sell_price_cr": 14050,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Deuterium",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 34501,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Diamond",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 98447,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Gallite",
+      "demand": 3749913,
+      "for_sale": false,
+      "sell_price_cr": 13426,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Goslarite",
+      "demand": 1129833,
+      "for_sale": false,
+      "sell_price_cr": 7348,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Grandidierite",
+      "demand": 21225,
+      "for_sale": false,
+      "sell_price_cr": 183594,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Haematite",
+      "demand": 3217494,
+      "for_sale": false,
+      "sell_price_cr": 2237,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Indite",
+      "demand": 3480987,
+      "for_sale": false,
+      "sell_price_cr": 13033,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Lepidolite",
+      "demand": 1534431,
+      "for_sale": false,
+      "sell_price_cr": 1077,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Lithium Hydroxide",
+      "demand": 282618,
+      "for_sale": false,
+      "sell_price_cr": 5466,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Low Temperature Diamonds",
+      "demand": 13694,
+      "for_sale": false,
+      "sell_price_cr": 94739,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Magnesite",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 32307,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Methane Clathrate",
+      "demand": 8146996,
+      "for_sale": false,
+      "sell_price_cr": 1485,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Monazite",
+      "demand": 7644,
+      "for_sale": false,
+      "sell_price_cr": 185745,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Musgravite",
+      "demand": 21225,
+      "for_sale": false,
+      "sell_price_cr": 185037,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Olivine",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 26543,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Painite",
+      "demand": 17117,
+      "for_sale": false,
+      "sell_price_cr": 48191,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Periclase Dunite",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 144282,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Pyrophyllite",
+      "demand": 972312,
+      "for_sale": false,
+      "sell_price_cr": 13562,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Quartz Pyroxenite",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 39355,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Rhodplumsite",
+      "demand": 17117,
+      "for_sale": false,
+      "sell_price_cr": 168842,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Ruby",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 80734,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Rutile",
+      "demand": 2907109,
+      "for_sale": false,
+      "sell_price_cr": 2479,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Sapphire",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 90858,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Serendibite",
+      "demand": 21225,
+      "for_sale": false,
+      "sell_price_cr": 160954,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Thortveitite",
+      "demand": 201094,
+      "for_sale": false,
+      "sell_price_cr": 144282,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Uraninite",
+      "demand": 3587070,
+      "for_sale": false,
+      "sell_price_cr": 3795,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Minerals",
+      "commodity": "Void Opal",
+      "demand": 8217,
+      "for_sale": false,
+      "sell_price_cr": 127437,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Salvage",
+      "commodity": "Unoccupied Escape Pod",
+      "demand": 2060,
+      "for_sale": false,
+      "sell_price_cr": 4073,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Technology",
+      "commodity": "Advanced Catalysers",
+      "demand": 2855292,
+      "for_sale": false,
+      "sell_price_cr": 3434,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Technology",
+      "commodity": "H.E. Suits",
+      "demand": 1111602,
+      "for_sale": false,
+      "sell_price_cr": 732,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Technology",
+      "commodity": "Resonating Separators",
+      "demand": 245207,
+      "for_sale": false,
+      "sell_price_cr": 6553,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 416,
+      "category": "Textiles",
+      "commodity": "Conductive Fabrics",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 385,
+      "supply": 1170126,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 697,
+      "category": "Textiles",
+      "commodity": "Military Grade Fabrics",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 660,
+      "supply": 785018,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 138,
+      "category": "Textiles",
+      "commodity": "Synthetic Fabrics",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 115,
+      "supply": 3189364,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 61,
+      "category": "Waste",
+      "commodity": "Biowaste",
+      "demand": 1,
+      "for_sale": true,
+      "sell_price_cr": 36,
+      "supply": 79816,
+      "wanted": false
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Waste",
+      "commodity": "Chemical Waste",
+      "demand": 671222,
+      "for_sale": false,
+      "sell_price_cr": 596,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Waste",
+      "commodity": "Scrap",
+      "demand": 789692,
+      "for_sale": false,
+      "sell_price_cr": 605,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Weapons",
+      "commodity": "Non-Lethal Weapons",
+      "demand": 1540,
+      "for_sale": false,
+      "sell_price_cr": 1819,
+      "supply": 0,
+      "wanted": true
+    },
+    {
+      "buy_price_cr": 0,
+      "category": "Weapons",
+      "commodity": "Reactive Armour",
+      "demand": 6072,
+      "for_sale": false,
+      "sell_price_cr": 2354,
+      "supply": 0,
+      "wanted": true
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "market_age_hours": 0,
+  "market_updated_at": "2026-12-13T11:16:36Z",
+  "not_traded": 260,
+  "other_stations_named": 1,
+  "page": 0,
+  "prohibited_note": "Spansh lists no prohibited goods for this station. That does not mean it prohibits none: Spansh has such a list for only some stations.",
+  "reference_system": "Sol",
+  "station": {
+    "arrival_ls": 207,
+    "distance_ly": 0,
+    "kind": "station",
+    "largest_pad": "large",
+    "name": "Daedalus",
+    "planetary": false,
+    "system": "Sol",
+    "type": "Orbis Starport"
+  },
+  "total": 95
+}

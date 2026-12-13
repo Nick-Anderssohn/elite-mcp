@@ -83,7 +83,7 @@
       "distance": 35.8997491939359,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "security": "Low Criminal",
       "primary_economy": "Industrial",
       "secondary_economy": "High Tech",
       "population": 125470190,
@@ -273,8 +273,11 @@
       },
       "security": {
         "value": [
+          "Low Criminal",
           "$GALAXY_MAP_SECURITY_low_criminal;",
+          "Medium Criminal",
           "$GALAXY_MAP_SECURITY_medium_criminal;",
+          "High Criminal",
           "$GALAXY_MAP_SECURITY_high_criminal;"
         ]
       }

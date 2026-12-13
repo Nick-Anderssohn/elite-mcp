@@ -100,11 +100,11 @@ var (
 	fieldSystemControllingPower = listField{dir: bodyFieldValuesPath, name: "system_controlling_power"} // the Powers that control a body's system
 )
 
-// The value lists a system search needs. Spansh's security list also holds
-// junk values, raw game text keys, which no Security maps to.
-// minor_faction_presences is a combined list; its name key is empty, so only
-// its states are read. power is the list of the field that holds a system's
-// whole list of Powers; it has held the same twelve names as
+// The value lists a system search needs. A value of Spansh's security list
+// that no Security maps to is never sent, and a row holding one decodes with
+// no security. minor_faction_presences is a combined list; its name key is
+// empty, so only its states are read. power is the list of the field that
+// holds a system's whole list of Powers; it has held the same twelve names as
 // controlling_power, which the Power vocabulary is read from. stations is a
 // combined list of the stations a system record embeds: its type key has
 // held the same types as the station search's type list, and its services
@@ -406,7 +406,7 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 		f.Allegiance = anyOf(names...)
 	}
 	if len(q.Securities) > 0 {
-		names, err := mapped(ctx, c, fieldSecurity, q.Securities, securityNames)
+		names, err := mappedSpellings(ctx, c, fieldSecurity, q.Securities, securityNames)
 		if err != nil {
 			return systemSearch{}, err
 		}
@@ -952,13 +952,44 @@ func mappedMany[T comparable](ctx context.Context, c *Client, field listField, v
 	})
 }
 
+// mappedSpellings returns Spansh's strings for each of values, where one
+// value has several spellings of the same thing: its current name first,
+// which the field's list must hold, as mappedEach checks, and then each older
+// spelling the list still holds, in the mapping's order. An older spelling
+// the list no longer holds is left out, not refused: Spansh's list has been
+// seen to drop a value once no record held it, so leaving it out is expected
+// to lose no row, while a current name gone from the list means Spansh
+// renamed it. mappedMany is for
+// strings that each name something of their own, every one of which is
+// needed. A value mapped to no string is unmapped.
+func mappedSpellings[T comparable](ctx context.Context, c *Client, field listField, values []T, spellings map[T][]string) ([]string, error) {
+	list, err := c.list(ctx, field)
+	if err != nil {
+		return nil, err
+	}
+	return mappedEach(ctx, c, field, values, func(v T) ([]string, bool) {
+		strs, ok := spellings[v]
+		if !ok || len(strs) == 0 {
+			return nil, false
+		}
+		out := []string{strs[0]}
+		for _, s := range strs[1:] {
+			if slices.Contains(list, s) {
+				out = append(out, s)
+			}
+		}
+		return out, true
+	})
+}
+
 // mappedEach holds the two rules of every mapping, whether a value stands for
 // one string or for several: a value with no mapping is the caller's bug, not
 // a contract error, because Normalize lets no such value through; and a
 // mapped string missing from the field's list is a
 // *search.SourceValueMissingError that names the value, a contract error,
-// because the mapping is out of date. lookup
-// gives a value's strings, and whether it has any.
+// because the mapping is out of date. lookup gives a value's strings, and
+// whether it has any; mappedSpellings gives it no older spelling the list
+// lacks, so only a current name can be missing there.
 func mappedEach[T comparable](ctx context.Context, c *Client, field listField, values []T, lookup func(T) ([]string, bool)) ([]string, error) {
 	list, err := c.list(ctx, field)
 	if err != nil {

@@ -14,22 +14,36 @@ import (
 // the same strings against today's lists.
 func namesMapped[T comparable](t *testing.T, all []T, names map[T]string, list []string) {
 	t.Helper()
+	many := make(map[T][]string, len(names))
+	for v, name := range names {
+		many[v] = []string{name}
+	}
+	namesMappedMany(t, all, many, list)
+}
+
+// namesMappedMany is namesMapped for a mapping in which one value stands for
+// several strings: every domain value has at least one, and no string is
+// under two values.
+func namesMappedMany[T comparable](t *testing.T, all []T, names map[T][]string, list []string) {
+	t.Helper()
 	if len(names) != len(all) {
 		t.Errorf("the table maps %d values; the domain has %d", len(names), len(all))
 	}
 	seen := map[string]T{}
 	for _, v := range all {
-		name, ok := names[v]
-		if !ok {
+		strs, ok := names[v]
+		if !ok || len(strs) == 0 {
 			t.Errorf("%v has no Spansh string", v)
 			continue
 		}
-		if other, dup := seen[name]; dup {
-			t.Errorf("%v and %v both map to %q", other, v, name)
-		}
-		seen[name] = v
-		if !slices.Contains(list, name) {
-			t.Errorf("%v maps to %q, which the recorded list does not hold", v, name)
+		for _, name := range strs {
+			if other, dup := seen[name]; dup {
+				t.Errorf("%v and %v both map to %q", other, v, name)
+			}
+			seen[name] = v
+			if !slices.Contains(list, name) {
+				t.Errorf("%v maps to %q, which the recorded list does not hold", v, name)
+			}
 		}
 	}
 }
@@ -220,9 +234,9 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 	t.Run("Security", func(t *testing.T) {
 		// The recorded list also holds junk values; they are not mapped (see
 		// TestJunkSecurityValuesAreNeverSent).
-		namesMapped(t, search.AllSecurities(), securityNames, recordedList(t, fieldSecurity))
+		namesMappedMany(t, search.AllSecurities(), securityNames, recordedList(t, fieldSecurity))
 		for name, s := range securitiesByName {
-			if securityNames[s] != name {
+			if !slices.Contains(securityNames[s], name) {
 				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, securityNames[s])
 			}
 		}
@@ -307,9 +321,13 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 }
 
 // TestTheUpdatesSpanshNames pins the Spansh names of the service and the
-// security levels the game's update 4.5.0.0 added. Each is Spansh's raw
-// value, written exactly so; TestLiveValueLists and TestLiveSystemLists
-// check that Spansh's lists still hold them.
+// security levels the game's update 4.5.0.0 added. The service is Spansh's
+// raw value, written exactly so; each criminal level is its new name and
+// then its raw game text key, both of which Spansh's list held on
+// 2026-12-12. TestLiveValueLists checks that Spansh's list still holds the
+// service's name, and TestLiveSystemLists that it still holds each level's
+// new name; it logs a raw key the list no longer holds, which a search then
+// leaves out.
 func TestTheUpdatesSpanshNames(t *testing.T) {
 	t.Run(string(search.ServiceRecordCleaner), func(t *testing.T) {
 		if got := serviceNames[search.ServiceRecordCleaner]; got != "UnderworldContact" {
@@ -318,18 +336,20 @@ func TestTheUpdatesSpanshNames(t *testing.T) {
 	})
 	for _, c := range []struct {
 		level search.Security
-		raw   string
+		names []string // the new name, then the raw key
 	}{
-		{search.SecurityLowCriminal, "$GALAXY_MAP_SECURITY_low_criminal;"},
-		{search.SecurityMediumCriminal, "$GALAXY_MAP_SECURITY_medium_criminal;"},
-		{search.SecurityHighCriminal, "$GALAXY_MAP_SECURITY_high_criminal;"},
+		{search.SecurityLowCriminal, []string{"Low Criminal", "$GALAXY_MAP_SECURITY_low_criminal;"}},
+		{search.SecurityMediumCriminal, []string{"Medium Criminal", "$GALAXY_MAP_SECURITY_medium_criminal;"}},
+		{search.SecurityHighCriminal, []string{"High Criminal", "$GALAXY_MAP_SECURITY_high_criminal;"}},
 	} {
 		t.Run(string(c.level), func(t *testing.T) {
-			if got := securityNames[c.level]; got != c.raw {
-				t.Errorf("the Spansh name is %q, want %q", got, c.raw)
+			if got := securityNames[c.level]; !slices.Equal(got, c.names) {
+				t.Errorf("the Spansh names are %q, want %q", got, c.names)
 			}
-			if got := securitiesByName[c.raw]; got != c.level {
-				t.Errorf("%q decodes as %q, want %q", c.raw, got, c.level)
+			for _, name := range c.names {
+				if got := securitiesByName[name]; got != c.level {
+					t.Errorf("%q decodes as %q, want %q", name, got, c.level)
+				}
 			}
 		})
 	}

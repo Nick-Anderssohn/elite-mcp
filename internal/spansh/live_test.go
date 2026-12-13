@@ -138,6 +138,17 @@ func mapValues[K comparable](m map[K]string) []string {
 	return out
 }
 
+// mapManyValues is mapValues for a map whose values are lists: every string
+// of every list, sorted.
+func mapManyValues[K comparable](m map[K][]string) []string {
+	var out []string
+	for _, v := range m {
+		out = append(out, v...)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // TestLiveStationSearches runs each search of the golden set against the
 // real Spansh through search.Service: it must pass verification and return
 // at least one row.
@@ -335,10 +346,13 @@ func TestLiveBodySearches(t *testing.T) {
 
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// and every string the allegiance, security and Power state mappings give,
-// and, in the stations list, every service the service mapping gives and the
-// types of fleet carriers and settlements. Junk values in the security list
-// are logged, not required.
+// every string the allegiance and Power state mappings give, and each
+// security level's current name, logging an older spelling of a level that
+// the security list no longer holds, and, in the stations list, every service the service mapping gives and the
+// types of fleet carriers and settlements. A value of the security list that
+// the security mapping lacks fails it, since such a value is never sent and a
+// row holding it decodes with no security: it is how the next rename of a
+// level by Spansh is caught.
 func TestLiveSystemLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -369,11 +383,47 @@ func TestLiveSystemLists(t *testing.T) {
 	check(fieldStationTypes, mapValues(classTypes))
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))
-	for _, v := range check(fieldSecurity, mapValues(securityNames)) {
-		if _, ok := securitiesByName[v]; !ok {
-			t.Logf("security: %q is not mapped and is never sent", v)
+	// Each level's current name must be in the security list. An older
+	// spelling is sent only while the list holds it, so one the list no
+	// longer holds is logged, not failed: Spansh's list has been seen to drop
+	// a value once no record held it, and the mapping can then lose it.
+	security := check(fieldSecurity, currentSpellings(securityNames))
+	for _, v := range olderSpellings(securityNames) {
+		if !slices.Contains(security, v) {
+			t.Logf("security: the older spelling %q is no longer listed and is not sent", v)
 		}
 	}
+	for _, v := range security {
+		if _, ok := securitiesByName[v]; !ok {
+			t.Errorf("security: %q is not mapped and is never sent", v)
+		}
+	}
+}
+
+// currentSpellings is the first string of each list of m, the current name
+// of a value mappedSpellings sends, sorted.
+func currentSpellings[K comparable](m map[K][]string) []string {
+	var out []string
+	for _, v := range m {
+		if len(v) > 0 {
+			out = append(out, v[0])
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// olderSpellings is every string of each list of m after its first, the
+// older spellings mappedSpellings sends while Spansh lists them, sorted.
+func olderSpellings[K comparable](m map[K][]string) []string {
+	var out []string
+	for _, v := range m {
+		if len(v) > 1 {
+			out = append(out, v[1:]...)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // TestLiveSystemSearches runs each system search of the golden set against

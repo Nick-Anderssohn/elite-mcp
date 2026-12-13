@@ -8,7 +8,7 @@
 //
 // Its instructions name the kind of question every tool answers, the
 // reputation with the superpowers among those of `commander_ranks`, in fewer
-// characters than `maxInstructionsChars`, 4,000, since Claude Code cuts
+// characters than `maxInstructionsChars`, 4,090, since Claude Code cuts
 // instructions at 4,096; a test holds the words of each tool,
 // `TestInstructionsNameTheFactionSearches` holds the two runs of words that
 // name the searches by a minor faction and `system_factions` to at most 110
@@ -24,7 +24,15 @@
 // on a search by Powerplay role, `rolePowerSentence`, which says that such a
 // search takes the pledged Power from the journal files when no Power is
 // named, to its words, right after the sentence on where a search starts, and
-// to at most 100 characters.
+// to at most 100 characters. `TestInstructionsNameTheStationMarket` holds the
+// words that name `station_market`, `stationMarketWords`, one named station's
+// market and the goods it prohibits, to its words, once, right after those of
+// the commodity market search, and to at most 60 characters from the space
+// before them to the semicolon. `TestInstructionsShortenedWords` holds the
+// fifteen runs that were shortened to make room for new tools, each tool
+// keeping its name and the kind of question it answers: each run that came is
+// in the instructions once, none that went is in them, and the runs that went
+// hold at least 160 characters more than those that came.
 //
 // # The pledged Power and other wiring
 //

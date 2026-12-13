@@ -36,7 +36,7 @@ func TestAbsentFactionsNeverReachSpansh(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					req, err := seededClient(t).systemSearch(ctx, n)
+					req, _, err := seededClient(t).systemSearch(ctx, n)
 					if err != nil {
 						t.Fatal(err)
 					}

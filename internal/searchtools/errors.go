@@ -64,6 +64,7 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		unknown  *search.UnknownSystemError
 		refused  *search.UnknownNamesError
 		unnamed  *search.UnknownNameError
+		noRow    *search.NoStationOfTheNameError
 		unavail  *search.SourceUnavailableError
 		missing  *search.SourceValueMissingError
 		contract *search.SourceContractError
@@ -83,6 +84,9 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 			return toolkit.UserError(unknownFactionText(unnamed)), true
 		}
 		return toolkit.UserError(refusalText([]*search.UnknownNameError{unnamed})), true
+	case errors.As(err, &noRow):
+		// Only station_market gets it; the text is the tool's own.
+		return toolkit.UserError(noStationOfTheNameText(noRow)), true
 	case errors.As(err, &unavail):
 		if unavail.RetryLater {
 			return toolkit.UserError(sourceName + " could not be reached, or is limiting requests, so the search did not run. Try again shortly."), true

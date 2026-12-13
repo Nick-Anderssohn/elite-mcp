@@ -136,8 +136,8 @@ func TestGameNewerThanChecked(t *testing.T) {
 			{gamedata.CheckedGameVersion, 0},
 		} {
 			got := views(t, track(source(versionFile(0, c.version, true))))
-			if len(got) != 17 {
-				t.Errorf("asked %d questions, want the 17 a Tracker answers: %v", len(got), got)
+			if len(got) != 19 {
+				t.Errorf("asked %d questions, want the 19 a Tracker answers: %v", len(got), got)
 			}
 			for name, meta := range got {
 				if n := newerGameWarnings(t, meta.Warnings); n != c.warnings {

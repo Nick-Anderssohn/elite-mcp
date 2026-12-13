@@ -148,7 +148,7 @@ func buildSystem(t *testing.T, q search.SystemQuery) built {
 // may have edited.
 func buildSystemWith(t *testing.T, c *Client, q search.SystemQuery) built {
 	t.Helper()
-	req, err := c.systemSearch(context.Background(), servicedSystem(t, q))
+	req, _, err := c.systemSearch(context.Background(), servicedSystem(t, q))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1046,7 +1046,7 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 			ControllingPowers: []string{"Jerome Archer"},
 			PowerStates:       []search.PowerState{search.PowerStateStronghold},
 		})
-		if _, err := c.systemSearch(ctx, q); err != nil {
+		if _, _, err := c.systemSearch(ctx, q); err != nil {
 			t.Fatalf("the service's own query: %v", err)
 		}
 		q.Allegiances, q.Securities, q.PowerStates = slices.Clone(q.Allegiances), slices.Clone(q.Securities), slices.Clone(q.PowerStates)
@@ -1071,7 +1071,7 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnmappedStationService": every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := c.systemSearch(ctx, q)
+			_, _, err := c.systemSearch(ctx, q)
 			if err == nil {
 				t.Fatal("no error")
 			}

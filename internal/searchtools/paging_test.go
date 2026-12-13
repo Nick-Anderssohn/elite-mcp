@@ -8,11 +8,11 @@ import (
 )
 
 // keepLimitSentence is what the text of page says after its first words, in
-// each of the six searches that page.
+// each of the seven searches that page.
 const keepLimitSentence = "Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows."
 
 // TestEveryPagingToolSaysToKeepTheLimit checks that the text of page of each
-// of the six searches says to keep limit the same from page to page, once,
+// of the seven searches says to keep limit the same from page to page, once,
 // after its own first words, and that no other tool has both limit and page.
 func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 	cs, _ := connect(t, &fakeSearcher{}, fixedNow)
@@ -42,7 +42,7 @@ func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 			_, hasLimit := propertyDescription(t, tool, "limit")
 			_, hasPage := propertyDescription(t, tool, "page")
 			if (hasLimit && hasPage) != slices.Contains(searchTools, tool.Name) {
-				t.Errorf("%s has limit %t and page %t; the six searches alone have both", tool.Name, hasLimit, hasPage)
+				t.Errorf("%s has limit %t and page %t; the seven searches alone have both", tool.Name, hasLimit, hasPage)
 			}
 		}
 	})

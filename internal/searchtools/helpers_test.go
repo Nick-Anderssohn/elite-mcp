@@ -17,7 +17,7 @@ import (
 )
 
 // fakeSearcher records the queries it is given and answers with page,
-// bodyPage, systemPage, starPage, distance or factions, or err. Like
+// bodyPage, systemPage, starPage, distance, factions or market, or err. Like
 // search.Service, it normalises a query first and returns the domain's error
 // for one that is invalid, and refuses a blank system's factions.
 type fakeSearcher struct {
@@ -36,6 +36,8 @@ type fakeSearcher struct {
 	// as the tool passed them on.
 	factionsAsked []string
 	factions      search.SystemFactions
+	marketQueries []search.StationMarketQuery
+	market        search.StationMarket
 	err           error
 }
 
@@ -117,13 +119,39 @@ func (f *fakeSearcher) SystemFactions(_ context.Context, system string) (search.
 	return f.factions, nil
 }
 
+func (f *fakeSearcher) StationMarket(_ context.Context, q search.StationMarketQuery) (search.StationMarket, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.marketQueries = append(f.marketQueries, q)
+	if _, err := q.Normalize(); err != nil {
+		return search.StationMarket{}, err
+	}
+	if f.err != nil {
+		return search.StationMarket{}, f.err
+	}
+	return f.market, nil
+}
+
+// lastMarketQuery returns the one station market query the fake was given,
+// failing the test when it was also given any other query.
+func (f *fakeSearcher) lastMarketQuery(t *testing.T) search.StationMarketQuery {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.distQueries) + len(f.factionsAsked)
+	if len(f.marketQueries) != 1 || others != 0 {
+		t.Fatalf("the searcher got %d station market queries and %d other queries, want 1 and 0", len(f.marketQueries), others)
+	}
+	return f.marketQueries[0]
+}
+
 // lastFactionsSystem returns the one system whose factions the fake was
 // asked for, failing the test when it was also given any query.
 func (f *fakeSearcher) lastFactionsSystem(t *testing.T) string {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.distQueries)
+	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.distQueries) + len(f.marketQueries)
 	if len(f.factionsAsked) != 1 || others != 0 {
 		t.Fatalf("the searcher was asked for the factions of %d systems and got %d queries, want 1 and 0", len(f.factionsAsked), others)
 	}
@@ -136,7 +164,7 @@ func (f *fakeSearcher) lastDistanceQuery(t *testing.T) search.DistanceQuery {
 	t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.factionsAsked)
+	others := len(f.queries) + len(f.bodyQueries) + len(f.sysQueries) + len(f.starQueries) + len(f.factionsAsked) + len(f.marketQueries)
 	if len(f.distQueries) != 1 || others != 0 {
 		t.Fatalf("the searcher got %d distance queries and %d other queries, want 1 and 0", len(f.distQueries), others)
 	}
@@ -234,6 +262,7 @@ func connectWithJournal(t *testing.T, svc searchtools.Searcher, now time.Time, p
 const (
 	findStations         = "find_stations"
 	findCommodityMarkets = "find_commodity_markets"
+	stationMarket        = "station_market"
 )
 
 // call calls find_stations and fails the test on a protocol error.

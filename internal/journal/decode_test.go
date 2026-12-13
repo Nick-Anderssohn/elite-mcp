@@ -713,6 +713,12 @@ func TestDecodeTable(t *testing.T) {
 			{Faction: "Mother Gaia", Amount: 7500},
 		}}.Line(), commander.VouchersRedeemed{Stamp: stamp, Kind: commander.VoucherBounty, Amount: 7500, BrokerPercent: commander.Some(25.0),
 			Parts: []commander.FactionAmount{{Faction: "Mother Gaia", Amount: 7500}}}},
+		{"MarketBuy", "", journaltest.MarketBuy{At: at, Type: "basicmedicines", TypeLocalised: "Basic Medicines", Count: 10, BuyPrice: 300,
+			TotalCost: 3000}.Line(), commander.CommodityBought{Stamp: stamp, Code: "basicmedicines", Name: str("Basic Medicines"),
+			Count: 10, Price: 300, Total: 3000, MarketID: commander.Some(market)}},
+		{"MarketSell", "", journaltest.MarketSell{At: at, Type: "basicmedicines", Count: 10, SellPrice: 450, TotalSale: 4500,
+			AvgPricePaid: 300, BlackMarket: true, StolenGoods: false}.Line(), commander.CommoditySold{Stamp: stamp, Code: "basicmedicines",
+			Count: 10, Price: 450, Total: 4500, MarketID: commander.Some(market), AvgPricePaid: 300, BlackMarket: yes, Stolen: no}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -1004,6 +1010,11 @@ var requiredKeys = map[string][]string{
 	"Surrender":         nil,
 	"PayFines":          nil,
 	"PayBounties":       nil,
+
+	// A trade line is dropped without its commodity, its count or a figure:
+	// a sum over trades of which one lacked a figure would be partial.
+	"MarketBuy":  {"Type", "Count", "BuyPrice", "TotalCost"},
+	"MarketSell": {"Type", "Count", "SellPrice", "TotalSale", "AvgPricePaid"},
 }
 
 // isRequired reports whether a line of the kind event, a key of
@@ -1297,6 +1308,18 @@ func TestOptionalFieldsMayBeAbsent(t *testing.T) {
 		got := decodeOne(t, `{ "timestamp":"2026-12-01T18:00:00Z", "event":"Undocked", "StationName":null, "MarketID":null }`).(commander.Undocked)
 		if got.StationName.Given || got.MarketID.Given {
 			t.Errorf("an Undocked with null values = %+v, want neither given", got)
+		}
+	})
+
+	t.Run("trade_lines_with_their_required_keys_alone", func(t *testing.T) {
+		buy := decodeOne(t, journaltest.MarketBuy{Omit: []string{"MarketID", "Unread_Text", "Unread_Nested"}}.Line()).(commander.CommodityBought)
+		if buy.MarketID.Given || buy.Name.Given || buy.Code != journaltest.DefaultCommodity || buy.Total != journaltest.DefaultBuyTotal {
+			t.Errorf("a purchase with its required keys alone = %+v", buy)
+		}
+		sale := decodeOne(t, journaltest.MarketSell{Omit: []string{"MarketID", "Unread_Text", "Unread_Nested"}}.Line()).(commander.CommoditySold)
+		if sale.MarketID.Given || sale.Name.Given || sale.BlackMarket.Given || sale.Stolen.Given || sale.Illegal.Given ||
+			sale.AvgPricePaid != journaltest.DefaultAvgPricePaid || sale.Total != journaltest.DefaultSellTotal {
+			t.Errorf("a sale with its required keys alone = %+v", sale)
 		}
 	})
 }
@@ -1645,6 +1668,22 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"yesterday", "event":"Surrender", "Jurisdictions":[] }`,
 		`{ "event":"PayFines", "AllFines":true }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":{ "Notoriety":3 } }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.MarketBuy{MarketID: math.MaxUint64, Count: int64(math.MaxInt64), BuyPrice: int64(math.MinInt64), TotalCost: -1}.Line(),
+		journaltest.MarketBuy{Type: " ", TypeLocalised: 7}.Line(),
+		journaltest.MarketBuy{Count: 1.5, BuyPrice: "300"}.Line(),
+		journaltest.MarketSell{AvgPricePaid: 0, StolenGoods: "yes", IllegalGoods: 1, BlackMarket: false}.Line(),
+		journaltest.MarketSell{Type: journaltest.Empty, TypeLocalised: " ", BlackMarket: []bool{true}}.Line(),
+		journaltest.Docked{StationGovernment: 7, StationGovernmentLocalised: []string{"x"}}.Line(),
+		journaltest.Location{Docked: true, StationGovernment: "$government_Anarchy;", StationGovernmentLocalised: " "}.Line(),
+		journaltest.CarrierJump{Docked: true, StationGovernment: map[string]any{}, StationGovernmentLocalised: "Made Up"}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MarketSell", "Type":"gold", "Count":1, "SellPrice":1, "TotalSale":1, "AvgPricePaid":1e400 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MarketBuy", "MarketID":"1", "Type":"gold", "Count":1, "BuyPrice":1, "TotalCost":1 }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MarketSell", "Type":null, "Count":null }`,
+		`{ "timestamp":"yesterday", "event":"MarketBuy", "Type":"gold", "Count":1, "BuyPrice":1, "TotalCost":1 }`,
 	} {
 		f.Add(seed)
 	}

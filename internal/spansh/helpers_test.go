@@ -141,6 +141,32 @@ var stationCases = []stationCase{
 	// Appended last: other tests take a case by its place in the list.
 	{"RecordCleaner", "record_cleaner", recordCleanerQuery()},
 	{"ControlledByFaction", "controlled_by_faction", controlledByFactionQuery()},
+	{"ProhibitedNarcotics", "prohibited_narcotics", prohibitedNarcoticsQuery()},
+}
+
+// prohibitedNarcoticsQuery is a search for the stations within 30 ly of Sol
+// that Spansh lists as prohibiting Narcotics, with a page of 3. It is the one
+// case of the golden set that reads the prohibited goods.
+func prohibitedNarcoticsQuery() search.StationQuery {
+	return search.StationQuery{ReferenceSystem: "Sol", MaxDistanceLY: 30, ProhibitedCommodity: "Narcotics", Limit: 3}
+}
+
+// stationMarketCase is one station market search of the golden set: the
+// market of one station named by its name, of the stations of Sol, through
+// search.Service.StationMarket. The live test asks the same of the real
+// Spansh.
+type stationMarketCase struct {
+	name   string // the subtest's name
+	golden string // the golden body and answer: requests/stations/<golden>.json
+	query  search.StationMarketQuery
+}
+
+// stationMarketCases are the two recorded station market searches. Each
+// station is in Sol, which cannot be colonised, so its name is the game's
+// own; neither switch is set.
+var stationMarketCases = []stationMarketCase{
+	{"Daedalus", "station_market_daedalus", search.StationMarketQuery{ReferenceSystem: "Sol", StationName: "Daedalus"}},
+	{"AbrahamLincoln", "station_market_abraham_lincoln", search.StationMarketQuery{ReferenceSystem: "Sol", StationName: "Abraham Lincoln"}},
 }
 
 // controlledByFactionQuery is a search for the stations of Sol that the
@@ -324,6 +350,21 @@ func serviced(t testing.TB, q search.StationQuery, now time.Time) search.Station
 	if _, err := svc.Stations(context.Background(), q); err != nil {
 		t.Fatalf("Service.Stations: %v", err)
 	}
+	if src.got == nil {
+		t.Fatal("no search reached the source")
+	}
+	return *src.got
+}
+
+// servicedWholeMarket returns the station query search.Service.StationMarket
+// hands to a source for q: one row, nearest first, asking for the whole
+// market. Only the service can set that switch, so this is how a test gets
+// such a query. The source answers with no row, so the service's error is
+// not looked at.
+func servicedWholeMarket(t testing.TB, q search.StationMarketQuery) search.StationQuery {
+	t.Helper()
+	src := recordedSource(t)
+	_, _ = search.NewService(src, nil).StationMarket(context.Background(), q)
 	if src.got == nil {
 		t.Fatal("no search reached the source")
 	}

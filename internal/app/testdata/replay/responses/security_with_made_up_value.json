@@ -1,0 +1,27 @@
+{
+  "min_max": {
+    "$GALAXY_MAP_SECURITY_high_criminal;": 61,
+    "$GALAXY_MAP_SECURITY_low_criminal;": 311,
+    "$GALAXY_MAP_SECURITY_medium_criminal;": 91,
+    "Anarchy": 58504009,
+    "High": 13446,
+    "High Criminal": 123,
+    "Low": 115553,
+    "Low Criminal": 988,
+    "Medium": 23171,
+    "Medium Criminal": 207
+  },
+  "values": [
+    "$GALAXY_MAP_SECURITY_high_criminal;",
+    "$GALAXY_MAP_SECURITY_low_criminal;",
+    "$GALAXY_MAP_SECURITY_made_up;",
+    "$GALAXY_MAP_SECURITY_medium_criminal;",
+    "Anarchy",
+    "High",
+    "High Criminal",
+    "Low",
+    "Low Criminal",
+    "Medium",
+    "Medium Criminal"
+  ]
+}

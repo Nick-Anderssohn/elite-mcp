@@ -1,5 +1,3 @@
-// Package buildinfo owns the program's name and version. No other package
-// repeats either value.
 package buildinfo
 
 // Name is the program and MCP server name.

@@ -1,19 +1,3 @@
-// Package statetools is the edge between the player's state and the model:
-// the tools that answer from the game's journal files on this PC.
-//
-// Each tool asks a Tracker one question, and turns the view or the error into
-// what the model reads. What every state tool shares is built here once: the
-// envelope of an answer (the time of the newest journal line read, the game's
-// state, what is not known and why, the warnings), the texts of folder errors, of a call out of time
-// and of each kind of warning, and the counts each call adds to its log line.
-//
-// Only fields of a tool's output type reach the model. No raw journal line,
-// no account id and no folder path is ever part of an answer: the views hold
-// none of the first two, and the path of a folder error goes to the log
-// alone, through the error's cause.
-//
-// It imports no adapter: it reaches the journal files only through the
-// Tracker.
 package statetools
 
 import (
@@ -47,6 +31,8 @@ type Tracker interface {
 	Pledge(ctx context.Context) (commander.PledgeView, error)
 	Politics(ctx context.Context) (commander.PoliticsView, error)
 	Signals(ctx context.Context) (commander.SignalsView, error)
+	Trades(ctx context.Context) (commander.TradesView, error)
+	Market(ctx context.Context) (commander.MarketView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -70,6 +56,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addPlottedRoute,
 		addMaterials,
 		addShipCargo,
+		addCurrentMarket,
 		addEngineers,
 		addEngineeringPlan,
 		addMaterialTrade,
@@ -83,6 +70,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addPowerplayStatus,
 		addCurrentSystemPolitics,
 		addCurrentSystemSignals,
+		addTradeLog,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

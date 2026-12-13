@@ -319,6 +319,22 @@ func (t *Tracker) FinesAndBounties(ctx context.Context) (FinesAndBountiesView, e
 	})
 }
 
+// Trades answers which market purchases and sales the player made: every
+// trade line of the current commander inside the look-back, each with the
+// station, its government, the system and its security as they were when the
+// line was written. It needs a login and every journal file inside the
+// look-back, so the walk goes on to the look-back cap or the oldest file, and
+// reads no side file. The answer does not depend on what was asked before.
+// Its Meta carries no warning of its own.
+func (t *Tracker) Trades(ctx context.Context) (TradesView, error) {
+	return ask(ctx, t, question[TradesView]{
+		needs: tradesNeeds,
+		take: func(r reading) TradesView {
+			return TradesView{Meta: r.meta, MarketTrades: r.state.Trades()}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every
@@ -396,6 +412,26 @@ func (t *Tracker) Cargo(ctx context.Context) (CargoView, error) {
 	})
 }
 
+// Market answers the commodity market the player last opened, from
+// Market.json, of whatever station it is, and whether the player is at that
+// station now, judged by market id alone. It needs a login and a place, the
+// place because the player's station is judged against it, and, when the
+// player is at a station whose market id the state does not hold, every older
+// journal file back to the line that gives it, or to the look-back cap: a
+// line of the same station that gives no market id, as an on-foot login in a
+// station, keeps the one held, so without that need the answer would depend
+// on what was asked before. No need depends on the file's time. It reads
+// Market.json alone, and no other question reads it.
+func (t *Tracker) Market(ctx context.Context) (MarketView, error) {
+	return ask(ctx, t, question[MarketView]{
+		needs:  marketNeeds,
+		market: true,
+		take: func(r reading) MarketView {
+			return MarketView{Meta: r.meta, Market: r.market}
+		},
+	})
+}
+
 // StoredModules answers what modules the player has in storage, and where:
 // the game's last list, with every store, retrieval, purchase, sale and
 // fetch since applied. It needs a login, the last list of stored modules,
@@ -442,6 +478,7 @@ type question[V any] struct {
 	modulePower bool // reads ModulesInfo.json, in step 1: a need depends on its time
 	route       bool // reads NavRoute.json
 	cargo       bool // reads Cargo.json
+	market      bool // reads Market.json
 	// callNeeds, when set, adds needs built for the call from the Tracker's
 	// clock, read once before the walk.
 	callNeeds func(now time.Time) []Need
@@ -457,6 +494,7 @@ type reading struct {
 	power  powerJudgement  // zero unless the question reads ModulesInfo.json
 	route  PlottedRoute    // zero unless the question reads NavRoute.json
 	cargo  Cargo           // zero unless the question reads Cargo.json
+	market Market          // zero unless the question reads Market.json
 	meta   Meta
 	// ofNoSideFile are the warnings of meta that come of no side file: those
 	// of the state and of the game's version.
@@ -540,6 +578,15 @@ func ask[V any](ctx context.Context, t *Tracker, q question[V]) (V, error) {
 		}
 		var w []Warning
 		r.cargo, w = t.state.judgeCargo(f)
+		sideWarnings = append(sideWarnings, w...)
+	}
+	if q.market {
+		f, err := t.src.Market(ctx)
+		if err != nil {
+			return zero, err
+		}
+		var w []Warning
+		r.market, w = t.state.judgeMarket(f)
 		sideWarnings = append(sideWarnings, w...)
 	}
 	// 5. Copy out the part asked for.

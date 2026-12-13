@@ -126,6 +126,12 @@ var decoders = map[string]decoder{
 	"CrimeConfirm":      crimeRecorded(commander.CrimeConfirmLine),
 	"CrimeBountyPayoff": crimeRecorded(commander.CrimeBountyPayoffLine),
 	"Surrender":         crimeRecorded(commander.SurrenderLine),
+
+	// The market trade lines, in trades.go. Each requires its time, the
+	// commodity, the count and the line's figures; the marks of a sale and
+	// the display name are read apart.
+	"MarketBuy":  decodeMarketBuy,
+	"MarketSell": decodeMarketSell,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

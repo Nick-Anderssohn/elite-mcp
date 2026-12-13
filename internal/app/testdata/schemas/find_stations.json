@@ -1,12 +1,40 @@
 {
   "name": "find_stations",
-  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, or a given location, nearest first, or a station by its name. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a row last updated before that day can list black_market for a station that no longer has one. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. A row gives controlling_faction when Spansh names what controls the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Spansh cannot search stations by the factions present in their system: to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}\nExample: {\"material_trader\": [\"raw\"], \"large_pad_only\": true}",
+  "description": "Finds Elite Dangerous stations near a reference system that offer given services, a material trader or technology broker of a given kind, a large landing pad, a given location, type or government, or that prohibit a commodity, nearest first, or a station by its name. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a row last updated before that day can list black_market for a station that no longer has one. criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy. Spansh lists prohibited goods for only some stations. updated_after keeps stations whose record Spansh updated since a given time. Each row gives the station's government and allegiance, each when Spansh gives one this server knows, and, on a planet's surface, the body Spansh names. Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. station_name finds a station by its name, for example to see its services; a fleet carrier is found by name only with include_fleet_carriers true, and a settlement only with include_settlements true. controlling_faction finds the stations a named minor faction controls, and the faction's name is sent to Spansh. A row gives controlling_faction when Spansh names what controls the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Spansh cannot search stations by the factions present in their system: to leave out the systems a faction is in, search find_systems with factions_absent, then find_stations inside a system it returns. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. The data comes from Spansh and is reported by players, so it can be hours or days old: each row gives updated_at and age_hours, and an answer should say how old its data is. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Sol\", \"material_trader\": [\"raw\"], \"large_pad_only\": true}\nExample: {\"reference_system\": \"Shinrarta Dezhra\", \"station_name\": \"Jameson Memorial\", \"reference_system_only\": true}\nExample: {\"material_trader\": [\"raw\"], \"large_pad_only\": true}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
       "controlling_faction": {
         "description": "The minor faction that must control the station, by its name, for example Mother Gaia. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
         "type": "string"
+      },
+      "government": {
+        "description": "Governments of what controls the station, most often a minor faction; it must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: in find_systems it is the security level of a system with no police. find_systems and system_factions show Spansh's own word for a government, such as Anarchy.",
+        "items": {
+          "enum": [
+            "communism",
+            "confederacy",
+            "cooperative",
+            "corporate",
+            "criminal",
+            "democracy",
+            "dictatorship",
+            "engineer",
+            "feudal",
+            "megaconstruction",
+            "none",
+            "patronage",
+            "prison",
+            "prison_colony",
+            "private_ownership",
+            "theocracy"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       },
       "include_fleet_carriers": {
         "default": false,
@@ -70,6 +98,10 @@
         "minimum": 0,
         "type": "integer"
       },
+      "prohibited_commodity": {
+        "description": "A commodity the station must prohibit, by its name, for example Narcotics. It is matched against Spansh's list of prohibited goods, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from. Spansh lists prohibited goods for only some stations, so a station it leaves out may prohibit the commodity too. A row does not list the goods a station prohibits.",
+        "type": "string"
+      },
       "reference_system": {
         "description": "The star system to measure distance from, by its exact name, for example Sol. Left out, the search starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
         "type": "string"
@@ -113,6 +145,31 @@
         "description": "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back.",
         "type": "string"
       },
+      "station_types": {
+        "description": "Types of station; the station must be of one of them. Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. Fleet carriers and on-foot settlements are no types here: include_fleet_carriers and include_settlements add them to the types given.",
+        "items": {
+          "enum": [
+            "asteroid_base",
+            "coriolis_starport",
+            "dockable_planet_station",
+            "dodec_starport",
+            "mega_ship",
+            "ocellus_starport",
+            "orbis_starport",
+            "outpost",
+            "planetary_construction_depot",
+            "planetary_outpost",
+            "planetary_port",
+            "space_construction_depot",
+            "surface_settlement"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "technology_broker": {
         "description": "Kinds of technology broker; the station must have one of these.",
         "items": {
@@ -126,6 +183,10 @@
           "null",
           "array"
         ]
+      },
+      "updated_after": {
+        "description": "Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
+        "type": "string"
       }
     },
     "type": "object"
@@ -180,9 +241,17 @@
               "description": "Whole hours since updated_at.",
               "type": "integer"
             },
+            "allegiance": {
+              "description": "The allegiance of what controls the station, most often a minor faction, in the words of find_systems' allegiance. Absent when Spansh gives none, as it does for nearly every station of an independent faction, so an absent allegiance does not mean there is none; absent too when Spansh gives one this server does not know.",
+              "type": "string"
+            },
             "arrival_ls": {
               "description": "Distance from the arrival star, in light seconds.",
               "type": "integer"
+            },
+            "body": {
+              "description": "The body a station on a planet's surface is on, by Spansh's name for it. Present only when planetary is true and Spansh names the body; Spansh has been seen to name no body for a station in space.",
+              "type": "string"
             },
             "controlling_faction": {
               "description": "What Spansh names as controlling the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Absent when Spansh gives none.",
@@ -191,6 +260,10 @@
             "distance_ly": {
               "description": "Distance from the reference system, in light years.",
               "type": "number"
+            },
+            "government": {
+              "description": "The government of what controls the station, most often a minor faction, in the words of the input's government: criminal for what Spansh calls Anarchy. Absent when Spansh gives none, or gives one this server does not know.",
+              "type": "string"
             },
             "kind": {
               "description": "station, fleet_carrier or settlement.",
@@ -263,6 +336,16 @@
       "total_is_capped": {
         "description": "True when Spansh stopped counting; total is then a lower bound.",
         "type": "boolean"
+      },
+      "warnings": {
+        "description": "Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, and that the server needs an update to read such a value.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       }
     },
     "required": [

@@ -1,16 +1,3 @@
-// Package scenarios holds the owner's questions from
-// docs/acceptance-questions.md as executable scenarios: for each one, the
-// tool call a model would make, what must be true of any correct answer, and
-// the data it is asked against: the Spansh answers recorded for that call, a
-// hand-built journal folder, or both.
-//
-// It is test support: only test files import it. The in-process tests in app
-// and the child-process tests in cmd/elite-mcp run the same scenarios
-// against the same recorded sets and journal folders, so the two levels
-// cannot drift apart, and the live tests run the same calls against the real
-// Spansh or the real journal folder. It imports no project package; the test
-// that uses a set hands it to spanshtest, and the test that uses a journal
-// folder hands it to journaltest.
 package scenarios
 
 import (
@@ -45,6 +32,9 @@ const (
 	factionRows  = "factions"
 	signalRows   = "signals"
 	recipeRows   = "recipes"
+	// The commodities of one station's market: of station_market, from
+	// Spansh, and of current_market, from the game's Market.json.
+	commodityRows = "commodities"
 )
 
 // The properties of an answer that hold lists beside its rows: the
@@ -64,6 +54,7 @@ const motherGaia = "Mother Gaia"
 var rowsKeys = map[string]string{
 	"find_stations":           stationRows,
 	"find_commodity_markets":  stationRows,
+	"station_market":          commodityRows,
 	"find_ships_and_modules":  stationRows,
 	"find_bodies":             bodyRows,
 	"find_systems":            systemRows,
@@ -83,6 +74,8 @@ var rowsKeys = map[string]string{
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
 	"current_system_signals":  signalRows,
+	"trade_log":               marketTradeRows,
+	"current_market":          commodityRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -381,6 +374,49 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "S8",
+			Question: "Which stations within 30 ly of Sol prohibit Narcotics?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":     "Sol",
+				"max_distance_ly":      30,
+				"prohibited_commodity": "Narcotics",
+			},
+			WantRows: true,
+			// The search uses no filter whose list the warning covers, so a
+			// right answer has no warnings.
+			Check: all(
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIs("kind", "station"),
+					bodyOnlyOnASurface,
+				),
+				resultLacks("warnings"),
+			),
+		},
+		{
+			ID:       "S9",
+			Question: "Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  60,
+				"station_types":    []string{"planetary_outpost", "planetary_port"},
+				"government":       []string{"criminal"},
+				"updated_after":    "2026-12-09",
+			},
+			WantRows: true,
+			// Nothing is asserted of warnings: a right answer holds one if
+			// Spansh's government list gains a value the server does not map.
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 60),
+				fieldIsOneOf("type", "Planetary Outpost", "Planetary Port"),
+				fieldIs("government", "criminal"),
+				notBefore("updated_at", time.Date(2026, time.December, 9, 0, 0, 0, 0, time.UTC)),
+				bodyOnlyOnASurface,
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -489,6 +525,30 @@ func All() []Scenario {
 					fieldIs("rare_good", true),
 				),
 			),
+		},
+		{
+			ID:       "MK1",
+			Question: "What does Daedalus in Sol buy and sell?",
+			Tool:     "station_market",
+			Args: map[string]any{
+				"station_name":     "Daedalus",
+				"reference_system": "Sol",
+			},
+			WantRows: true,
+			Check:    marketOf("Daedalus"),
+		},
+		{
+			ID:       "MK2",
+			Question: "Which goods are banned at Abraham Lincoln in Sol?",
+			Tool:     "station_market",
+			Args: map[string]any{
+				"station_name":     "Abraham Lincoln",
+				"reference_system": "Sol",
+			},
+			// The question is of the goods banned, which Spansh lists for
+			// only some stations: an answer with no commodity can be right.
+			WantRows: false,
+			Check:    all(marketOf("Abraham Lincoln"), prohibitedListOrNote),
 		},
 		{
 			ID:       "P1",
@@ -2254,7 +2314,219 @@ func All() []Scenario {
 			),
 			LiveCheck: finesAndBountiesLiveCheck,
 		},
+		{
+			ID:       "TL1",
+			Question: "What have I bought and sold at markets, and what profit did I make on each commodity?",
+			Tool:     "trade_log",
+			Args:     map[string]any{},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// Every trade of both files, the older found only by the walk,
+			// newest first. The sale at a market that is not the station
+			// held has its system and security and no station or
+			// government; the sale whose line named no commodity is shown by
+			// the name the next line gave its code; the sale of goods not
+			// bought has no profit and is counted apart. The station of a
+			// login docked is the station of its Location. Each smuggling
+			// price is the newest marked sale of its commodity and market,
+			// the stolen sale with no black market mark among them.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, marketTrades()...),
+				eachRowOf(marketTradeRows, anyOrder, fieldHasText("traded_at")),
+				resultHas("totals", fieldsAre(tradeTotals(9, 3, 6, 22, 134000, 24, 193000, 41000, 3, 12000))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesGoldName, tradesGold, 1, 2, 10, 90000, 12, 119000, 11000, 0, 0),
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0),
+					commodityTotal(tradesPersonalWeaponsName, tradesPersonalWeapons, 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+					commodityTotal(tradesBattleWeaponsName, tradesBattleWeapons, 1, 1, 4, 28000, 4, 36000, 8000, 0, 0),
+				),
+				eachRowOf(commodityTotalRows, anyOrder, fieldHasText("last_traded_at")),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, smugglingPrices()...),
+				eachRowOf(smugglingPriceRows, anyOrder, fieldHasText("sold_at")),
+				resultIs("total", 9.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultLacks("commodities_left_out"),
+				resultLacks("smuggling_prices_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(),
+		},
+		{
+			ID:       "TL2",
+			Question: "Where have I sold smuggled goods, and what did each sale pay?",
+			Tool:     "trade_log",
+			Args:     map[string]any{"only": "smuggled"},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// The four sales with a mark, the stolen sale with no black
+			// market mark among them, and no purchase: every figure is of
+			// those four alone, and the smuggling prices are TL1's.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, pick(marketTrades(), 1, 2, 4, 5)...),
+				resultHas("totals", fieldsAre(tradeTotals(4, 0, 4, 0, 0, 12, 74000, 30000, 3, 12000))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 0, 2, 0, 0, 8, 38000, 22000, 0, 0),
+					commodityTotal(tradesPersonalWeaponsName, tradesPersonalWeapons, 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+					commodityTotal(tradesBattleWeaponsName, tradesBattleWeapons, 0, 1, 0, 0, 4, 36000, 8000, 0, 0),
+				),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, smugglingPrices()...),
+				resultIs("total", 4.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(tradesAreMarkedSales),
+		},
+		{
+			ID:       "TL3",
+			Question: "What profit did I make on narcotics?",
+			Tool:     "trade_log",
+			Args:     map[string]any{"commodity": "narcotics"},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// The commodity is matched against the name shown, so the sale
+			// whose line named none is kept with the other two; the figures
+			// are of those three alone.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, pick(marketTrades(), 1, 2, 3)...),
+				resultHas("totals", fieldsAre(tradeTotals(3, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0),
+				),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, pick(smugglingPrices(), 0)...),
+				resultIs("total", 3.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(),
+		},
+		{
+			ID:       "CM1",
+			Question: "What does the market here sell and buy, and at what prices?",
+			Tool:     "current_market",
+			Args:     map[string]any{},
+			Journals: marketFileFolder,
+			WantRows: true,
+			// The player is docked at the station Market.json is of, by its
+			// market id. Of the eight items the five with a stock or a demand
+			// above 0 are shown, in the file's order, with every figure and
+			// flag as the file wrote it, a 0 and a false among them; the
+			// three others, a rare good and one marked illegal elsewhere
+			// among them, are counted and left out.
+			Check: all(
+				resultIs("station", marketFileStation),
+				resultIs("station_type", marketFileStationType),
+				resultIs("system", marketFileSystem),
+				resultIs("player_at_this_station", true),
+				resultGives("market_as_of"),
+				rowFieldsAre(commodityRows, "code", marketFileTradedCodes...),
+				rowsExactly(commodityRows, marketRowFields, marketFileRows()...),
+				resultIs("total", float64(len(marketFileTradedCodes))),
+				resultIs("not_traded", 3.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				noRowOf(commodityRows, "code", marketFileNotTradedCodes...),
+				notListed(marketPart, playerAtThisStationPart),
+			),
+			LiveCheck: marketLiveCheckWith(),
+		},
+		{
+			ID:       "CM2",
+			Question: "Show me more of that market's commodities.",
+			Tool:     "current_market",
+			Args:     map[string]any{"limit": 2, "page": 1},
+			Journals: marketFileFolder,
+			WantRows: true,
+			// The second page of two: the third and fourth commodities
+			// traded, in the file's order, with the total of every page.
+			Check: all(
+				rowsExactly(commodityRows, marketRowFields, pick(marketFileRows(), 2, 3)...),
+				resultIs("total", float64(len(marketFileTradedCodes))),
+				resultIs("not_traded", 3.0),
+				resultIs("page", 1.0),
+				resultIs("next_page", 2.0),
+			),
+			LiveCheck: marketLiveCheckWith(rowsAtMost(commodityRows, 2)),
+		},
+		{
+			ID:       "CM3",
+			Question: "What does the commodity market here trade?",
+			Tool:     "current_market",
+			Args:     map[string]any{},
+			Journals: commanderFolder,
+			// The folder holds no Market.json: the market is not known, with
+			// how the game comes to write the file, and nothing of a market
+			// is given.
+			Check: all(
+				listedInNotKnown(marketPart),
+				notKnownHowHolds(marketPart, "Market.json", "commodity market"),
+				rowCount(commodityRows, 0),
+				resultLacks("station"),
+				resultLacks("station_type"),
+				resultLacks("system"),
+				resultLacks("market_as_of"),
+				resultLacks("total"),
+				resultLacks("not_traded"),
+				resultLacks("player_at_this_station"),
+			),
+			LiveCheck: marketLiveCheckWith(),
+		},
 	}
+}
+
+// marketLiveCheckWith returns the LiveCheck of CM1 to CM3, what holds of any
+// answer of current_market, with the rules of extra after it: market_as_of a
+// text unless the market is listed in not_known; the commodities a list;
+// every row with a name and a code, each figure it gives a whole number not
+// below 0, and a stock or a demand above 0; total not below the rows shown
+// unless the market is listed; not_traded, when given, not below 0; and
+// player_at_this_station true or false unless it or the market is listed. It
+// requires no number of rows and no bracket's range.
+func marketLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("market_as_of", marketPart, nonEmptyText),
+		isAListOfRows(commodityRows),
+		rowsHaveText(commodityRows, "name", "code"),
+		rowsWholeNotBelowZero(commodityRows, marketFigureFields...),
+		marketRowsAreTraded,
+		totalCoversRows(commodityRows, marketPart),
+		notBelowZeroWhenGiven("not_traded"),
+		knownOrAnyListed("player_at_this_station", []string{playerAtThisStationPart, marketPart}, isBool),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
+// tradeLogLiveCheckWith returns the LiveCheck of TL1 to TL3, what holds of
+// any answer of trade_log, with the rules of extra after it: where it counts
+// from one of its reasons, or the trades listed in not_known; its three lists
+// lists; every trade a buy or a sell, with a commodity and its code, and a
+// count, a price and a total that are numbers; no not_bought on a purchase,
+// and no profit_cr beside not_bought; total not below the number of trades
+// shown; the totals, where given, an object whose trades is its buys plus
+// its sales; and every smuggling price with a commodity, a price, one sale
+// or more and a mark. It requires no number of rows.
+func tradeLogLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("counts_from_reason", tradesPart, isOneOf(tradeCountsFromReasons...)),
+		isAListOfRows(marketTradeRows),
+		isAListOfRows(commodityTotalRows),
+		isAListOfRows(smugglingPriceRows),
+		rowsFieldIsOneOf(marketTradeRows, "kind", tradeKinds...),
+		rowsHaveText(marketTradeRows, "commodity", "commodity_code"),
+		rowsAreNumbers(marketTradeRows, "count", "price_cr", "total_cr"),
+		tradeRowsAreSound,
+		totalCoversRows(marketTradeRows, tradesPart),
+		tradeTotalsAreSound,
+		rowsHaveText(smugglingPriceRows, "commodity"),
+		smugglingPricesAreSound,
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // finesAndBountiesLiveCheck is the LiveCheck of LS1 and LS2: what holds of
@@ -2386,11 +2658,12 @@ type startingSystem struct {
 }
 
 // startingSystems holds the starting system of each tool whose call starts
-// from one: the six searches, the distance between two systems and the
+// from one: the seven searches, the distance between two systems and the
 // factions of one system.
 var startingSystems = map[string]startingSystem{
 	"find_stations":          {"reference_system", "reference_is_player_location"},
 	"find_commodity_markets": {"reference_system", "reference_is_player_location"},
+	"station_market":         {"reference_system", "reference_is_player_location"},
 	"find_ships_and_modules": {"reference_system", "reference_is_player_location"},
 	"find_bodies":            {"reference_system", "reference_is_player_location"},
 	"find_systems":           {"reference_system", "reference_is_player_location"},
@@ -2459,7 +2732,7 @@ func (s Scenario) AskedFromThePlayersSystem() (Scenario, error) {
 // FromThePlayersSystem returns, for each tool whose call starts from a
 // system, in the order of All, the first scenario of All with that tool
 // whose call starts from Sol, asked from the player's system as
-// AskedFromThePlayersSystem gives it: one for each of the six searches, one
+// AskedFromThePlayersSystem gives it: one for each of the seven searches, one
 // for the distance between two systems and one for the factions of one
 // system.
 func FromThePlayersSystem() []Scenario {
@@ -2782,6 +3055,260 @@ var (
 // crimeCountsFromReasons are the reasons an answer of fines_and_bounties can
 // give for the time it counts from.
 var crimeCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
+
+// The stored journal folder of TL1 to TL3, the lists of an answer of
+// trade_log, and the values its folder holds that their checks assert. The
+// systems and stations are well-known public ones, and the commodities are
+// the game's own; every count and price is made up and shows no rule of the
+// game, and each station's government is one of the game's words assigned by
+// hand, which shows no real station's government. Its builder, in this
+// package's tests, writes the same values.
+const (
+	marketTradesFolder = "market_trades"
+	marketTradeRows    = "trades"
+	commodityTotalRows = "commodity_totals"
+	smugglingPriceRows = "latest_smuggling_prices"
+	// tradesPart is the part not_known lists when the trades are not known.
+	tradesPart = "trades"
+	// tradesOldGameVersion is the game version of the older file of
+	// market_trades, a build before update 4.5.0.0, and tradesNewGameVersion
+	// that of the newer file.
+	tradesOldGameVersion = "4.4.2.1"
+	tradesNewGameVersion = "4.5.0.0"
+	// The systems of the folder, and the station of each that the player
+	// docks at.
+	tradesSol              = "Sol"
+	tradesSolStation       = "Abraham Lincoln"
+	tradesLave             = "Lave"
+	tradesLaveStation      = "Lave Station"
+	tradesShinrarta        = "Shinrarta Dezhra"
+	tradesShinrartaStation = "Jameson Memorial"
+	tradesCentauri         = "Alpha Centauri"
+	tradesCentauriStation  = "Hutton Orbital"
+	// The display texts of the securities of the four systems, as the game
+	// writes them.
+	tradesSolSecurity       = "High Security"
+	tradesLaveSecurity      = "Low Security"
+	tradesShinrartaSecurity = "Medium Criminal"
+	tradesCentauriSecurity  = "Medium Security"
+	// The display texts of the governments of the four stations. Lave
+	// Station's and Jameson Memorial's are the one symbol,
+	// $government_Anarchy;, which the build before update 4.5.0.0 writes as
+	// Anarchy and update 4.5.0.0 as Criminal.
+	tradesSolGovernment       = "Democracy"
+	tradesLaveGovernment      = "Anarchy"
+	tradesShinrartaGovernment = "Criminal"
+	tradesCentauriGovernment  = "Corporate"
+	// The codes of the commodities traded, and their display names.
+	tradesGold                = "gold"
+	tradesGoldName            = "Gold"
+	tradesBattleWeapons       = "battleweapons"
+	tradesBattleWeaponsName   = "Battle Weapons"
+	tradesPersonalWeapons     = "personalweapons"
+	tradesPersonalWeaponsName = "Personal Weapons"
+	tradesNarcotics           = "basicnarcotics"
+	tradesNarcoticsName       = "Narcotics"
+)
+
+// tradeRowFields are the fields of a trade of trade_log that are no time;
+// commodityTotalFields those of a row of commodity_totals, and
+// smugglingPriceFields those of a row of latest_smuggling_prices.
+var (
+	tradeRowFields = []string{
+		"kind", "commodity", "commodity_code", "count", "price_cr", "total_cr", "avg_price_paid_cr", "profit_cr", "not_bought",
+		"black_market", "stolen", "illegal", "station", "system", "station_government", "system_security",
+	}
+	commodityTotalFields = append([]string{"commodity", "commodity_code"}, tradeFigureFields...)
+	smugglingPriceFields = []string{
+		"commodity", "commodity_code", "station", "system", "station_government", "system_security",
+		"price_cr", "black_market", "stolen", "illegal", "sales",
+	}
+)
+
+// tradeFigureFields are the figures of a set of trades, in totals and in a
+// row of commodity_totals, in the order tradeTotals and commodityTotal take
+// them.
+var tradeFigureFields = []string{
+	"buys", "sales", "bought_t", "cost_cr", "sold_t", "revenue_cr", "profit_cr", "sold_not_bought_t", "revenue_not_bought_cr",
+}
+
+// tradeKinds are the kinds of a trade of trade_log.
+var tradeKinds = []any{"buy", "sell"}
+
+// tradeCountsFromReasons are the reasons an answer of trade_log can give for
+// the time it counts from: those of fines_and_bounties, whose ledger counts
+// from the same journal files.
+var tradeCountsFromReasons = crimeCountsFromReasons
+
+// tradeMarks are the three marks of a sale of trade_log.
+var tradeMarks = []string{"black_market", "stolen", "illegal"}
+
+// marketTrades returns the nine trades of the folder market_trades as
+// trade_log shows them, newest first, each with the fields of tradeRowFields
+// it has: the gold sold at a market that was not the station held, in Alpha
+// Centauri; the two sales of narcotics at Hutton Orbital, the older of whose
+// lines named no commodity; the narcotics bought and the personal weapons,
+// not bought, sold at Jameson Memorial; the battle weapons and the gold sold
+// at Lave Station; and the battle weapons and the gold bought at Abraham
+// Lincoln.
+func marketTrades() []map[string]any {
+	at := func(station, system, government, security string) map[string]any {
+		place := map[string]any{"system": system, "system_security": security}
+		if station != "" {
+			place["station"], place["station_government"] = station, government
+		}
+		return place
+	}
+	hutton := at(tradesCentauriStation, tradesCentauri, tradesCentauriGovernment, tradesCentauriSecurity)
+	jameson := at(tradesShinrartaStation, tradesShinrarta, tradesShinrartaGovernment, tradesShinrartaSecurity)
+	lave := at(tradesLaveStation, tradesLave, tradesLaveGovernment, tradesLaveSecurity)
+	lincoln := at(tradesSolStation, tradesSol, tradesSolGovernment, tradesSolSecurity)
+	trade := func(kind, name, code string, count, price float64, place map[string]any, more map[string]any) map[string]any {
+		row := map[string]any{"kind": kind, "commodity": name, "commodity_code": code, "count": count, "price_cr": price, "total_cr": count * price}
+		maps.Copy(row, place)
+		maps.Copy(row, more)
+		return row
+	}
+	smuggled := map[string]any{"black_market": true, "illegal": true}
+	sold := func(paid, profit float64, marks map[string]any) map[string]any {
+		out := map[string]any{"avg_price_paid_cr": paid, "profit_cr": profit}
+		maps.Copy(out, marks)
+		return out
+	}
+	return []map[string]any{
+		trade("sell", tradesGoldName, tradesGold, 2, 9500, at("", tradesCentauri, "", tradesCentauriSecurity), sold(9000, 1000, nil)),
+		trade("sell", tradesNarcoticsName, tradesNarcotics, 4, 4500, hutton, sold(2000, 10000, smuggled)),
+		trade("sell", tradesNarcoticsName, tradesNarcotics, 4, 5000, hutton, sold(2000, 12000, smuggled)),
+		trade("buy", tradesNarcoticsName, tradesNarcotics, 8, 2000, jameson, nil),
+		trade("sell", tradesPersonalWeaponsName, tradesPersonalWeapons, 3, 4000, jameson,
+			map[string]any{"avg_price_paid_cr": 0.0, "not_bought": true, "stolen": true}),
+		trade("sell", tradesBattleWeaponsName, tradesBattleWeapons, 4, 9000, lave, sold(7000, 8000, smuggled)),
+		trade("sell", tradesGoldName, tradesGold, 10, 10000, lave, sold(9000, 10000, nil)),
+		trade("buy", tradesBattleWeaponsName, tradesBattleWeapons, 4, 7000, lincoln, nil),
+		trade("buy", tradesGoldName, tradesGold, 10, 9000, lincoln, nil),
+	}
+}
+
+// smugglingPrices returns the three rows of latest_smuggling_prices of the
+// folder market_trades, newest first: the narcotics at Hutton Orbital, the
+// newer of two sales; the stolen personal weapons at Jameson Memorial, with
+// no black market mark; and the battle weapons at Lave Station.
+func smugglingPrices() []map[string]any {
+	return []map[string]any{
+		{
+			"commodity": tradesNarcoticsName, "commodity_code": tradesNarcotics, "station": tradesCentauriStation, "system": tradesCentauri,
+			"station_government": tradesCentauriGovernment, "system_security": tradesCentauriSecurity,
+			"price_cr": 4500.0, "black_market": true, "illegal": true, "sales": 2.0,
+		},
+		{
+			"commodity": tradesPersonalWeaponsName, "commodity_code": tradesPersonalWeapons, "station": tradesShinrartaStation, "system": tradesShinrarta,
+			"station_government": tradesShinrartaGovernment, "system_security": tradesShinrartaSecurity,
+			"price_cr": 4000.0, "stolen": true, "sales": 1.0,
+		},
+		{
+			"commodity": tradesBattleWeaponsName, "commodity_code": tradesBattleWeapons, "station": tradesLaveStation, "system": tradesLave,
+			"station_government": tradesLaveGovernment, "system_security": tradesLaveSecurity,
+			"price_cr": 9000.0, "black_market": true, "illegal": true, "sales": 1.0,
+		},
+	}
+}
+
+// pick returns the rows of rows at the places given, in that order.
+func pick(rows []map[string]any, places ...int) []map[string]any {
+	out := make([]map[string]any, len(places))
+	for i, p := range places {
+		out[i] = rows[p]
+	}
+	return out
+}
+
+// tradeFigures returns the nine figures of tradeFigureFields, in its order.
+func tradeFigures(figures ...float64) map[string]any {
+	out := map[string]any{}
+	for i, f := range figures {
+		out[tradeFigureFields[i]] = f
+	}
+	return out
+}
+
+// tradeTotals returns the totals of an answer of trade_log: how many trades,
+// and the nine figures of tradeFigureFields, in its order.
+func tradeTotals(trades float64, figures ...float64) map[string]any {
+	out := tradeFigures(figures...)
+	out["trades"] = trades
+	return out
+}
+
+// commodityTotal returns a row of commodity_totals: the commodity's name and
+// code, and the nine figures of tradeFigureFields, in its order.
+func commodityTotal(name, code string, figures ...float64) map[string]any {
+	out := tradeFigures(figures...)
+	out["commodity"], out["commodity_code"] = name, code
+	return out
+}
+
+// The stored journal folder of CM1 and CM2, the parts of an answer of
+// current_market that can be not known, and the values the folder holds that
+// their checks assert. The station is a well-known public one, the
+// commodities and categories are the game's own, and every id and figure is
+// made up and shows no rule of the game. Its builder, in this package's
+// tests, writes the same values.
+const (
+	marketFileFolder = "market_file"
+	// marketPart is the part not_known lists when the market is not known,
+	// and playerAtThisStationPart the part it lists when whether the player
+	// is at the market's station is not.
+	marketPart              = "market"
+	playerAtThisStationPart = "player_at_this_station"
+	// The station Market.json is of, the one the player is docked at.
+	marketFileStation     = "Abraham Lincoln"
+	marketFileStationType = "Orbis"
+	marketFileSystem      = "Sol"
+)
+
+// marketFileTradedCodes are the codes of the commodities the station of
+// market_file trades, in the file's order; marketFileNotTradedCodes those of
+// the items it lists and does not trade: a stock and a demand of 0, with
+// prices above 0, a commodity marked illegal elsewhere and a rare good among
+// them.
+var (
+	marketFileTradedCodes    = []any{"gold", "silver", "tobacco", "tritium", "water"}
+	marketFileNotTradedCodes = []any{"bauxite", "basicnarcotics", "lavianbrandy"}
+)
+
+// marketFigureFields are the seven figures of a row of current_market, each
+// a whole number; marketRowFields every field of a row.
+var (
+	marketFigureFields = []string{
+		"buy_price_cr", "sell_price_cr", "mean_price_cr", "stock", "demand", "stock_bracket", "demand_bracket",
+	}
+	marketRowFields = append([]string{"name", "code", "category"}, append(marketFigureFields,
+		"producer", "consumer", "rare", "illegal_elsewhere")...)
+)
+
+// marketFileRows returns the five commodities current_market shows of the
+// folder market_file, in the file's order, each with every field of
+// marketRowFields: the gold and the silver in stock, and the tobacco, the
+// tritium and the water the station wants.
+func marketFileRows() []map[string]any {
+	r := func(name, code, category string, figures [7]float64, flags [4]bool) map[string]any {
+		row := map[string]any{"name": name, "code": code, "category": category}
+		for i, f := range marketFigureFields {
+			row[f] = figures[i]
+		}
+		for i, f := range []string{"producer", "consumer", "rare", "illegal_elsewhere"} {
+			row[f] = flags[i]
+		}
+		return row
+	}
+	return []map[string]any{
+		r("Gold", "gold", "Metals", [7]float64{9500, 9100, 9400, 1200, 1, 2, 0}, [4]bool{true, false, false, false}),
+		r("Silver", "silver", "Metals", [7]float64{4800, 4600, 4700, 300, 1, 1, 0}, [4]bool{true, false, false, false}),
+		r("Tobacco", "tobacco", "Legal Drugs", [7]float64{0, 5300, 5000, 0, 2400, 0, 3}, [4]bool{false, true, false, true}),
+		r("Tritium", "tritium", "Chemicals", [7]float64{0, 51000, 49000, 0, 800, 0, 2}, [4]bool{false, true, false, false}),
+		r("Water", "water", "Chemicals", [7]float64{0, 300, 260, 0, 15000, 0, 3}, [4]bool{false, true, false, false}),
+	}
+}
 
 // The stored journal folder of UV1, its two lists of rows, and the factions
 // it awards vouchers of, well-known public ones.

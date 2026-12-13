@@ -380,6 +380,68 @@ func liveCrimesAnswer() map[string]any {
 	return a
 }
 
+// liveTradeLogAnswer is an answer of trade_log as a real folder could give
+// it: two sales with a mark, one of goods bought with its profit and one of
+// goods not bought with none, their totals, a row per commodity and a
+// smuggling price each.
+func liveTradeLogAnswer() map[string]any {
+	a := liveAnswer()
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	a["trades"] = []any{
+		map[string]any{
+			"traded_at": "2026-12-01T18:24:00Z", "kind": "sell", "commodity": "Narcotics", "commodity_code": "basicnarcotics",
+			"count": 4.0, "price_cr": 4500.0, "total_cr": 18000.0, "avg_price_paid_cr": 2000.0, "profit_cr": 10000.0,
+			"black_market": true, "illegal": true, "station": "Hutton Orbital", "system": "Alpha Centauri",
+		},
+		map[string]any{
+			"traded_at": "2026-12-01T18:05:00Z", "kind": "sell", "commodity": "Personal Weapons", "commodity_code": "personalweapons",
+			"count": 3.0, "price_cr": 4000.0, "total_cr": 12000.0, "avg_price_paid_cr": 0.0, "not_bought": true, "stolen": true,
+			"system": "Shinrarta Dezhra",
+		},
+	}
+	a["total"], a["page"] = 2.0, 0.0
+	a["totals"] = map[string]any{
+		"trades": 2.0, "buys": 0.0, "sales": 2.0, "bought_t": 0.0, "cost_cr": 0.0, "sold_t": 4.0, "revenue_cr": 18000.0,
+		"profit_cr": 10000.0, "sold_not_bought_t": 3.0, "revenue_not_bought_cr": 12000.0,
+	}
+	a["commodity_totals"] = []any{
+		map[string]any{"commodity": "Narcotics", "commodity_code": "basicnarcotics", "sales": 1.0, "sold_t": 4.0, "revenue_cr": 18000.0},
+		map[string]any{"commodity": "Personal Weapons", "commodity_code": "personalweapons", "sales": 1.0, "sold_not_bought_t": 3.0},
+	}
+	a["latest_smuggling_prices"] = []any{
+		map[string]any{"commodity": "Narcotics", "price_cr": 4500.0, "black_market": true, "illegal": true, "sales": 1.0},
+		map[string]any{"commodity": "Personal Weapons", "price_cr": 4000.0, "stolen": true, "sales": 1.0},
+	}
+	return a
+}
+
+// liveMarketAnswer is an answer of current_market as a real folder could
+// give it: the market of the station the player is at, one commodity in
+// stock and one wanted, every figure and flag given, and a count of those
+// left out.
+func liveMarketAnswer() map[string]any {
+	a := liveAnswer()
+	a["station"], a["station_type"], a["system"] = "Abraham Lincoln", "Orbis", "Sol"
+	a["market_as_of"], a["player_at_this_station"] = "2026-12-02T09:01:00Z", true
+	a["commodities"] = []any{liveMarketRow(nil), liveMarketRow(map[string]any{
+		"name": "Water", "code": "water", "category": "Chemicals", "buy_price_cr": 0.0, "sell_price_cr": 300.0,
+		"mean_price_cr": 260.0, "stock": 0.0, "demand": 15000.0, "stock_bracket": 0.0, "demand_bracket": 3.0,
+		"producer": false, "consumer": true,
+	})}
+	a["total"], a["not_traded"], a["page"] = 2.0, 3.0, 0.0
+	return a
+}
+
+// liveMarketRow is the row of a commodity in stock of liveMarketAnswer, with
+// a change.
+func liveMarketRow(change map[string]any) map[string]any {
+	return row(map[string]any{
+		"name": "Gold", "code": "gold", "category": "Metals", "buy_price_cr": 9500.0, "sell_price_cr": 9100.0,
+		"mean_price_cr": 9400.0, "stock": 1200.0, "demand": 1.0, "stock_bracket": 2.0, "demand_bracket": 0.0,
+		"producer": true, "consumer": false, "rare": false, "illegal_elsewhere": false,
+	}, change)
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -466,6 +528,40 @@ func TestLiveChecks(t *testing.T) {
 		"pledged": false, "pledged_power": nil, "rank": nil, "rank_as_of": nil, "merits": nil, "merits_as_of": nil,
 		"pledged_since": nil, "next_rank_merits": nil, "merits_to_next_rank": nil, "merits_this_cycle": nil,
 		"cycle_merits_counted_from": nil, "cycle_merits_counted_from_reason": nil,
+	}
+	// liveTrade returns the trades of liveTradeLogAnswer with a change to
+	// the first.
+	liveTrade := func(change map[string]any) map[string]any {
+		rows := append([]any(nil), liveTradeLogAnswer()["trades"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return map[string]any{"trades": rows}
+	}
+	// liveSmugglingPrice returns the smuggling prices of liveTradeLogAnswer
+	// with a change to the first.
+	liveSmugglingPrice := func(change map[string]any) map[string]any {
+		rows := append([]any(nil), liveTradeLogAnswer()["latest_smuggling_prices"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return map[string]any{"latest_smuggling_prices": rows}
+	}
+	liveTotals := func(change map[string]any) map[string]any {
+		return map[string]any{"totals": row(liveTradeLogAnswer()["totals"].(map[string]any), change)}
+	}
+	// marketNotKnown is an answer of current_market whose market is not
+	// known: no row, total, count or station, and the market listed.
+	marketNotKnown := map[string]any{
+		"station": nil, "station_type": nil, "system": nil, "market_as_of": nil, "player_at_this_station": nil,
+		"commodities": []any{}, "total": nil, "not_traded": nil, "not_known": notKnown("market"),
+	}
+	tradesNotKnown := map[string]any{
+		"counts_from": nil, "counts_from_reason": nil, "trades": []any{}, "total": nil, "page": nil, "totals": nil,
+		"commodity_totals": []any{}, "latest_smuggling_prices": []any{}, "not_known": notKnown("trades"),
+	}
+	nothingTraded := map[string]any{
+		"trades": []any{}, "total": 0.0, "commodity_totals": []any{}, "latest_smuggling_prices": []any{},
+		"totals": map[string]any{"trades": 0.0, "buys": 0.0, "sales": 0.0},
+	}
+	purchase := map[string]any{
+		"kind": "buy", "commodity": "Narcotics", "commodity_code": "basicnarcotics", "count": 8.0, "price_cr": 2000.0, "total_cr": 16000.0,
 	}
 	progressNotKnown := map[string]any{
 		"progress_as_of": nil, "not_known": notKnown("progress"),
@@ -1088,6 +1184,84 @@ func TestLiveChecks(t *testing.T) {
 		{"CS2", "no_source", map[string]any{"credits_source": nil}, "credits_source"},
 		{"CS2", "empty_ship_ident", ship("ship", map[string]any{"ident": ""}), "ship.ident"},
 
+		{"TL1", "right", nil, ""},
+		{"TL1", "not_known", tradesNotKnown, ""},
+		{"TL1", "nothing_traded", nothingTraded, ""},
+		{"TL1", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"TL1", "a_purchase", map[string]any{"trades": []any{purchase}, "total": 1.0}, ""},
+		{"TL1", "a_loss", liveTrade(map[string]any{"profit_cr": -2000.0}), ""},
+		{"TL1", "trades_left_out", map[string]any{"trades": nil}, "trades"},
+		{"TL1", "trades_not_a_list", map[string]any{"trades": "Narcotics"}, "trades"},
+		{"TL1", "commodity_totals_left_out", map[string]any{"commodity_totals": nil}, "commodity_totals"},
+		{"TL1", "smuggling_prices_left_out", map[string]any{"latest_smuggling_prices": nil}, "latest_smuggling_prices"},
+		{"TL1", "a_kind_not_in_the_list", liveTrade(map[string]any{"kind": "swap"}), "trades[].kind"},
+		{"TL1", "a_trade_without_a_commodity", liveTrade(map[string]any{"commodity": nil}), "trades[].commodity"},
+		{"TL1", "a_trade_without_a_code", liveTrade(map[string]any{"commodity_code": ""}), "trades[].commodity_code"},
+		{"TL1", "a_count_as_text", liveTrade(map[string]any{"count": "4"}), "trades[].count"},
+		{"TL1", "a_price_left_out", liveTrade(map[string]any{"price_cr": nil}), "trades[].price_cr"},
+		{"TL1", "a_total_as_text", liveTrade(map[string]any{"total_cr": "18000"}), "trades[].total_cr"},
+		{"TL1", "a_purchase_not_bought", map[string]any{"trades": []any{row(purchase, map[string]any{"not_bought": true})}, "total": 1.0},
+			"trades[].not_bought"},
+		{"TL1", "a_profit_beside_not_bought", liveTrade(map[string]any{"not_bought": true}), "trades[].profit_cr"},
+		{"TL1", "total_below_the_trades_shown", map[string]any{"total": 1.0}, "total"},
+		{"TL1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"TL1", "totals_not_an_object", map[string]any{"totals": "2"}, "totals"},
+		{"TL1", "trades_not_buys_plus_sales", liveTotals(map[string]any{"trades": 3.0}), "totals.trades"},
+		{"TL1", "totals_without_sales", liveTotals(map[string]any{"sales": nil}), "totals.trades"},
+		{"TL1", "a_smuggling_price_without_a_commodity", liveSmugglingPrice(map[string]any{"commodity": nil}), "latest_smuggling_prices[].commodity"},
+		{"TL1", "a_smuggling_price_as_text", liveSmugglingPrice(map[string]any{"price_cr": "4500"}), "latest_smuggling_prices[].price_cr"},
+		{"TL1", "a_smuggling_price_of_no_sale", liveSmugglingPrice(map[string]any{"sales": 0.0}), "latest_smuggling_prices[].sales"},
+		{"TL1", "a_smuggling_price_of_half_a_sale", liveSmugglingPrice(map[string]any{"sales": 1.5}), "latest_smuggling_prices[].sales"},
+		{"TL1", "a_smuggling_price_without_a_mark", liveSmugglingPrice(map[string]any{"black_market": nil, "illegal": false}),
+			"latest_smuggling_prices[]"},
+		{"TL1", "reason_not_in_the_list", map[string]any{"counts_from_reason": "last_death"}, "counts_from_reason"},
+		{"TL1", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
+		{"TL1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"TL2", "right", nil, ""},
+		{"TL2", "not_known", tradesNotKnown, ""},
+		{"TL2", "a_purchase", map[string]any{"trades": []any{purchase}, "total": 1.0}, "trades[]"},
+		{"TL2", "a_sale_without_a_mark", liveTrade(map[string]any{"black_market": nil, "illegal": nil}), "trades[]"},
+
+		{"TL3", "right", nil, ""},
+		{"TL3", "a_purchase", map[string]any{"trades": []any{purchase}, "total": 1.0}, ""},
+		{"TL3", "a_profit_beside_not_bought", liveTrade(map[string]any{"not_bought": true}), "trades[].profit_cr"},
+
+		{"CM1", "right", nil, ""},
+		{"CM1", "market_not_known", marketNotKnown, ""},
+		{"CM1", "here_not_known", map[string]any{"player_at_this_station": nil, "not_known": notKnown("player_at_this_station")}, ""},
+		{"CM1", "another_station", map[string]any{"player_at_this_station": false}, ""},
+		{"CM1", "nothing_traded", map[string]any{"commodities": []any{}, "total": 0.0}, ""},
+		{"CM1", "a_figure_left_out", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"mean_price_cr": nil, "rare": nil})}}, ""},
+		{"CM1", "a_stock_only", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"demand": nil})}}, ""},
+		{"CM1", "market_as_of_left_out", map[string]any{"market_as_of": nil}, "market_as_of"},
+		{"CM1", "market_as_of_empty", map[string]any{"market_as_of": ""}, "market_as_of"},
+		{"CM1", "commodities_left_out", map[string]any{"commodities": nil}, "commodities"},
+		{"CM1", "commodities_not_a_list", map[string]any{"commodities": "Gold"}, "commodities"},
+		{"CM1", "a_row_without_a_name", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"name": nil})}}, "commodities[].name"},
+		{"CM1", "a_row_of_an_empty_code", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"code": ""})}}, "commodities[].code"},
+		{"CM1", "a_price_below_zero", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"buy_price_cr": -1.0})}}, "commodities[].buy_price_cr"},
+		{"CM1", "a_price_as_text", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"sell_price_cr": "9100"})}}, "commodities[].sell_price_cr"},
+		{"CM1", "a_mean_price_of_a_fraction", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"mean_price_cr": 9400.5})}}, "commodities[].mean_price_cr"},
+		{"CM1", "a_bracket_below_zero", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"demand_bracket": -1.0})}}, "commodities[].demand_bracket"},
+		{"CM1", "a_row_not_traded", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"stock": 0.0, "demand": 0.0})}}, "commodities[]"},
+		{"CM1", "a_row_without_stock_or_demand", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"stock": nil, "demand": nil})}}, "commodities[]"},
+		{"CM1", "total_below_the_rows", map[string]any{"total": 1.0}, "total"},
+		{"CM1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"CM1", "not_traded_below_zero", map[string]any{"not_traded": -1.0}, "not_traded"},
+		{"CM1", "not_traded_as_text", map[string]any{"not_traded": "3"}, "not_traded"},
+		{"CM1", "here_as_text", map[string]any{"player_at_this_station": "true"}, "player_at_this_station"},
+		{"CM1", "here_not_listed", map[string]any{"player_at_this_station": nil}, "player_at_this_station"},
+		{"CM1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"CM2", "right", nil, ""},
+		{"CM2", "market_not_known", marketNotKnown, ""},
+		{"CM2", "three_rows", map[string]any{"commodities": []any{liveMarketRow(nil), liveMarketRow(nil), liveMarketRow(nil)}, "total": 3.0}, "commodities"},
+
+		{"CM3", "right", nil, ""},
+		{"CM3", "market_not_known", marketNotKnown, ""},
+		{"CM3", "a_row_not_traded", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"stock": 0.0, "demand": 0.0})}}, "commodities[]"},
+
 		{"CS3", "right", nil, ""},
 		{"CS3", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
 		{"CS3", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "cobramkiii"}}, "ship"},
@@ -1149,6 +1323,10 @@ func TestLiveChecks(t *testing.T) {
 				base = liveSignalsAnswer()
 			case "LS1", "LS2":
 				base = liveCrimesAnswer()
+			case "TL1", "TL2", "TL3":
+				base = liveTradeLogAnswer()
+			case "CM1", "CM2", "CM3":
+				base = liveMarketAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

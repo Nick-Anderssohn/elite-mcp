@@ -1,0 +1,272 @@
+{
+  "count": 7,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "body_name": "LP 734-32 3 d",
+      "controlling_minor_faction": "LP 734-32 Crimson Dragons",
+      "distance": 29.1007644605344,
+      "distance_to_arrival": 2674.0294,
+      "government": "Anarchy",
+      "has_large_pad": true,
+      "id": "3534103552",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 3534103552,
+      "market_updated_at": "2026-11-26T22:50:48Z",
+      "medium_pads": 2,
+      "name": "Sargent Arsenal",
+      "outfitting_updated_at": "2026-12-06T12:45:50Z",
+      "primary_economy": "Military",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 13865362531753,
+      "system_name": "LP 734-32",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-12T15:05:46Z"
+    },
+    {
+      "body_name": "Sin 3 a",
+      "controlling_minor_faction": "Black Hand of Orion",
+      "distance": 35.8997491939359,
+      "distance_to_arrival": 472.614436,
+      "government": "Anarchy",
+      "has_large_pad": true,
+      "id": "4372076547",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 4372076547,
+      "market_updated_at": "2026-11-16T14:11:23Z",
+      "medium_pads": 4,
+      "name": "Example Station",
+      "primary_economy": "High Tech",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 5369246010208,
+      "system_name": "Sin",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-12T15:38:41Z"
+    },
+    {
+      "body_name": "Sin 4 a",
+      "controlling_minor_faction": "Black Hand of Orion",
+      "distance": 35.8997491939359,
+      "distance_to_arrival": 1340.494168,
+      "government": "Anarchy",
+      "has_large_pad": true,
+      "id": "4224770051",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 4224770051,
+      "market_updated_at": "2026-12-10T02:30:03Z",
+      "medium_pads": 4,
+      "name": "Example Vista",
+      "primary_economy": "High Tech",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 5369246010208,
+      "system_name": "Sin",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-12T14:38:06Z"
+    }
+  ]
+}

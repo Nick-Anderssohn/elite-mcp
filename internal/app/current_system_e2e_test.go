@@ -272,6 +272,10 @@ func (f failingSearcher) SystemFactions(context.Context, string) (search.SystemF
 	return search.SystemFactions{}, f.err
 }
 
+func (f failingSearcher) StationMarket(context.Context, search.StationMarketQuery) (search.StationMarket, error) {
+	return search.StationMarket{}, f.err
+}
+
 // connectStub builds a server with the search tools over svc and the
 // player's system from a Tracker on the journal folder dir, wired as New
 // wires them, on a clock fixed at now and a protected server logging at
@@ -359,7 +363,7 @@ func TestEverySearchToolStartsFromThePlayersSystem(t *testing.T) {
 	slices.Sort(tools)
 	want := []string{
 		"find_bodies", "find_commodity_markets", "find_ships_and_modules", "find_stars",
-		"find_stations", "find_systems", "system_distance", "system_factions",
+		"find_stations", "find_systems", "station_market", "system_distance", "system_factions",
 	}
 	if !slices.Equal(tools, want) {
 		t.Errorf("scenarios are asked from the player's system for %v, want %v", tools, want)

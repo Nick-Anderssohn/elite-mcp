@@ -1,6 +1,7 @@
 [
   "commander_ranks",
   "commander_status",
+  "current_market",
   "current_system_politics",
   "current_system_signals",
   "engineering_plan",
@@ -19,10 +20,12 @@
   "powerplay_status",
   "ship_cargo",
   "ship_loadout",
+  "station_market",
   "stored_modules",
   "stored_ships",
   "synthesis",
   "system_distance",
   "system_factions",
+  "trade_log",
   "unclaimed_vouchers"
 ]

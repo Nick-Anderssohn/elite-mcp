@@ -55,6 +55,8 @@ var journalBuilders = map[string]func() storedFolder{
 	signalsFolder:       buildSignalsFolder,
 	crimesFolder:        buildCrimesFolder,
 	crimesNewFormFolder: buildCrimesNewFormFolder,
+	marketTradesFolder:  buildMarketTradesFolder,
+	marketFileFolder:    buildMarketFileFolder,
 
 	powerplayCargoFolder: buildPowerplayCargoFolder,
 
@@ -1312,6 +1314,130 @@ func TestCrimesFolderNamesAMadeUpPower(t *testing.T) {
 	}
 }
 
+// buildMarketTradesFolder writes the folder of TL1 to TL3: two files, asked
+// one hour after the start of the newer. The market ids M1 to M5 are
+// journaltest's DefaultMarketID and it plus 1 to 4, and each system has an
+// address of its own; every place line gives its system's security and its
+// text, and every docking line its station's government, a symbol of the
+// game with its text, assigned by hand.
+//
+// The older file, of game version tradesOldGameVersion, starts on
+// 2026-12-08 at 18:00 UTC: a login docked at tradesSolStation in tradesSol,
+// market M1; at +5 minutes 10 gold bought at 9,000, at +6 minutes 4 battle
+// weapons at 7,000; undocked; a jump to tradesLave; docked at
+// tradesLaveStation, market M2, whose government the build writes as
+// Anarchy; at +22 minutes the 10 gold sold at 10,000, having cost 9,000; at
+// +23 minutes the 4 battle weapons sold at 9,000, having cost 7,000, marked
+// illegal and black market; then the game is closed.
+//
+// The newer file, of game version tradesNewGameVersion, starts on
+// 2026-12-10 at 18:00 UTC: a login docked at tradesShinrartaStation in
+// tradesShinrarta, market M3, with no Docked line, whose government, of the
+// same symbol, the build writes as Criminal; at +5 minutes 3 personal weapons
+// sold at 4,000, of an average price paid of 0, marked stolen and nothing
+// else; at +6 minutes 8 narcotics bought at 2,000; undocked; a jump to
+// tradesCentauri; docked at tradesCentauriStation, market M4; at +22 minutes 4
+// narcotics sold at 5,000 on a line that names no commodity, at +24 minutes 4
+// more at 4,500, each having cost 2,000 and marked illegal and black market;
+// and at +26 minutes 2 gold sold at 9,500, having cost 9,000, at market M5,
+// which is not the station held. Every count and price is made up.
+func buildMarketTradesFolder() storedFolder {
+	older := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
+	const (
+		m1 = journaltest.DefaultMarketID + iota
+		m2
+		m3
+		m4
+		m5
+	)
+	const (
+		solAddress       = journaltest.DefaultSystemAddress
+		centauriAddress  = journaltest.DefaultSystemAddress + 1
+		laveAddress      = journaltest.DefaultSystemAddress + 2
+		shinrartaAddress = journaltest.DefaultSystemAddress + 3
+		anarchy          = "$government_Anarchy;"
+	)
+	security := func(symbol, text string) journaltest.Politics {
+		return journaltest.Politics{Security: symbol, SecurityLocalised: text}
+	}
+	// login returns the lines of a login at base, docked at station in
+	// system, with the government and security given.
+	login := func(base time.Time, version, system string, address uint64, station string, market uint64,
+		government, governmentText string, place journaltest.Politics) []string {
+		return []string{
+			journaltest.Fileheader{At: base, GameVersion: version}.Line(),
+			journaltest.Commander{At: base.Add(5 * time.Second)}.Line(),
+			journaltest.LoadGame{At: base.Add(5 * time.Second)}.Line(),
+			journaltest.Location{
+				At: base.Add(10 * time.Second), StarSystem: system, SystemAddress: address, Body: station, BodyType: "Station",
+				Docked: true, StationName: station, MarketID: market,
+				StationGovernment: government, StationGovernmentLocalised: governmentText, Politics: place,
+			}.Line(),
+			journaltest.Missions{At: base.Add(15 * time.Second)}.Line(),
+			journaltest.Loadout{At: base.Add(16 * time.Second)}.Line(),
+		}
+	}
+	// travel returns the lines of undocking from station at market, a jump
+	// to system and docking at its station, at base plus 10, 15 and 20
+	// minutes.
+	travel := func(base time.Time, from string, fromMarket uint64, system string, address uint64, place journaltest.Politics,
+		station string, market uint64, government, governmentText string) []string {
+		return []string{
+			journaltest.Undocked{At: base.Add(10 * time.Minute), StationName: from, MarketID: fromMarket}.Line(),
+			journaltest.FSDJump{At: base.Add(15 * time.Minute), StarSystem: system, SystemAddress: address, Politics: place}.Line(),
+			journaltest.Docked{
+				At: base.Add(20 * time.Minute), StationName: station, StarSystem: system, SystemAddress: address, MarketID: market,
+				StationGovernment: government, StationGovernmentLocalised: governmentText,
+			}.Line(),
+		}
+	}
+
+	olderFile := login(older, tradesOldGameVersion, tradesSol, solAddress, tradesSolStation, m1,
+		"$government_Democracy;", tradesSolGovernment, security("$SYSTEM_SECURITY_high;", tradesSolSecurity))
+	olderFile = append(olderFile,
+		journaltest.MarketBuy{At: older.Add(5 * time.Minute), MarketID: m1, Type: tradesGold, TypeLocalised: tradesGoldName,
+			Count: 10, BuyPrice: 9000, TotalCost: 90000}.Line(),
+		journaltest.MarketBuy{At: older.Add(6 * time.Minute), MarketID: m1, Type: tradesBattleWeapons, TypeLocalised: tradesBattleWeaponsName,
+			Count: 4, BuyPrice: 7000, TotalCost: 28000}.Line(),
+	)
+	olderFile = append(olderFile, travel(older, tradesSolStation, m1, tradesLave, laveAddress,
+		security("$SYSTEM_SECURITY_low;", tradesLaveSecurity), tradesLaveStation, m2, anarchy, tradesLaveGovernment)...)
+	olderFile = append(olderFile,
+		journaltest.MarketSell{At: older.Add(22 * time.Minute), MarketID: m2, Type: tradesGold, TypeLocalised: tradesGoldName,
+			Count: 10, SellPrice: 10000, TotalSale: 100000, AvgPricePaid: 9000}.Line(),
+		journaltest.MarketSell{At: older.Add(23 * time.Minute), MarketID: m2, Type: tradesBattleWeapons, TypeLocalised: tradesBattleWeaponsName,
+			Count: 4, SellPrice: 9000, TotalSale: 36000, AvgPricePaid: 7000, IllegalGoods: true, BlackMarket: true}.Line(),
+		journaltest.Shutdown{At: older.Add(30 * time.Minute)}.Line(),
+	)
+
+	newerFile := login(newer, tradesNewGameVersion, tradesShinrarta, shinrartaAddress, tradesShinrartaStation, m3,
+		anarchy, tradesShinrartaGovernment, security("$GALAXY_MAP_SECURITY_medium_criminal;", tradesShinrartaSecurity))
+	newerFile = append(newerFile,
+		journaltest.MarketSell{At: newer.Add(5 * time.Minute), MarketID: m3, Type: tradesPersonalWeapons, TypeLocalised: tradesPersonalWeaponsName,
+			Count: 3, SellPrice: 4000, TotalSale: 12000, AvgPricePaid: 0, StolenGoods: true}.Line(),
+		journaltest.MarketBuy{At: newer.Add(6 * time.Minute), MarketID: m3, Type: tradesNarcotics, TypeLocalised: tradesNarcoticsName,
+			Count: 8, BuyPrice: 2000, TotalCost: 16000}.Line(),
+	)
+	newerFile = append(newerFile, travel(newer, tradesShinrartaStation, m3, tradesCentauri, centauriAddress,
+		security("$SYSTEM_SECURITY_medium;", tradesCentauriSecurity), tradesCentauriStation, m4, "$government_Corporate;", tradesCentauriGovernment)...)
+	newerFile = append(newerFile,
+		journaltest.MarketSell{At: newer.Add(22 * time.Minute), MarketID: m4, Type: tradesNarcotics,
+			Count: 4, SellPrice: 5000, TotalSale: 20000, AvgPricePaid: 2000, IllegalGoods: true, BlackMarket: true}.Line(),
+		journaltest.MarketSell{At: newer.Add(24 * time.Minute), MarketID: m4, Type: tradesNarcotics, TypeLocalised: tradesNarcoticsName,
+			Count: 4, SellPrice: 4500, TotalSale: 18000, AvgPricePaid: 2000, IllegalGoods: true, BlackMarket: true}.Line(),
+		journaltest.MarketSell{At: newer.Add(26 * time.Minute), MarketID: m5, Type: tradesGold, TypeLocalised: tradesGoldName,
+			Count: 2, SellPrice: 9500, TotalSale: 19000, AvgPricePaid: 9000}.Line(),
+	)
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): lines(olderFile...),
+			journaltest.Name(newer, 1): lines(newerFile...),
+		},
+		askedAt: newer.Add(time.Hour),
+	}
+}
+
 // buildSignalsFolder writes the folder of SG1 and SG2, asked at a time T.
 // In the older file a commander logs in in Alpha Centauri, with a list of
 // that system's signals before its Location. In the newest file the same
@@ -1496,6 +1622,64 @@ func TestSignalsFolderNamesMadeUpCarriers(t *testing.T) {
 	}
 	if carriers == 0 {
 		t.Error("the folder holds no carrier's line")
+	}
+}
+
+// buildMarketFileFolder writes the folder of CM1 and CM2. The commander
+// logs in docked at Abraham Lincoln, an Orbis in Sol, of the market id
+// journaltest.DefaultMarketID, and a minute later the game writes Market.json
+// of that station with eight items, by id: the gold and the silver in stock,
+// the bauxite traded by nobody, the tobacco wanted and marked illegal
+// elsewhere, the narcotics traded by nobody and marked illegal elsewhere, the
+// tritium and the water wanted, and the Lavian Brandy, a rare good, traded by
+// nobody. Each item has its display name and its category's display text.
+// The codes and categories are the game's own; every id and figure is made
+// up.
+func buildMarketFileFolder() storedFolder {
+	at := time.Date(2026, 12, 12, 19, 0, 0, 0, time.UTC)
+	opened := at.Add(time.Minute)
+	type figures struct{ buy, sell, mean, stock, demand, stockBracket, demandBracket int }
+	type flags struct{ producer, consumer, rare, illegalElsewhere bool }
+	item := func(id uint64, code, name, category, categoryText string, f figures, g flags) journaltest.MarketItem {
+		return journaltest.MarketItem{
+			ID: id, Name: code, NameLocalised: name, Category: category, CategoryLocalised: categoryText,
+			BuyPrice: f.buy, SellPrice: f.sell, MeanPrice: f.mean, Stock: f.stock, Demand: f.demand,
+			StockBracket: f.stockBracket, DemandBracket: f.demandBracket,
+			Producer: g.producer, Consumer: g.consumer, Rare: g.rare, IllegalElsewhere: g.illegalElsewhere,
+		}
+	}
+	const (
+		metals    = "$MARKET_category_metals;"
+		minerals  = "$MARKET_category_minerals;"
+		drugs     = "$MARKET_category_drugs;"
+		chemicals = "$MARKET_category_chemicals;"
+	)
+	market := journaltest.Market{At: opened, Items: []journaltest.MarketItem{
+		item(1001, "$gold_name;", "Gold", metals, "Metals", figures{9500, 9100, 9400, 1200, 1, 2, 0}, flags{true, false, false, false}),
+		item(1002, "$silver_name;", "Silver", metals, "Metals", figures{4800, 4600, 4700, 300, 1, 1, 0}, flags{true, false, false, false}),
+		item(1003, "$bauxite_name;", "Bauxite", minerals, "Minerals", figures{400, 380, 390, 0, 0, 0, 0}, flags{false, false, false, false}),
+		item(1004, "$tobacco_name;", "Tobacco", drugs, "Legal Drugs", figures{0, 5300, 5000, 0, 2400, 0, 3}, flags{false, true, false, true}),
+		item(1005, "$basicnarcotics_name;", "Narcotics", drugs, "Legal Drugs", figures{9800, 9600, 9700, 0, 0, 0, 0}, flags{false, false, false, true}),
+		item(1006, "$tritium_name;", "Tritium", chemicals, "Chemicals", figures{0, 51000, 49000, 0, 800, 0, 2}, flags{false, true, false, false}),
+		item(1007, "$water_name;", "Water", chemicals, "Chemicals", figures{0, 300, 260, 0, 15000, 0, 3}, flags{false, true, false, false}),
+		item(1008, "$lavianbrandy_name;", "Lavian Brandy", drugs, "Legal Drugs", figures{11000, 10500, 10800, 0, 0, 0, 0}, flags{false, false, true, false}),
+	}}
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(at, 1): lines(
+				journaltest.Fileheader{At: at}.Line(),
+				journaltest.Commander{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.LoadGame{At: at.Add(5 * time.Second)}.Line(),
+				journaltest.Location{
+					At: at.Add(10 * time.Second), Docked: true,
+					StarSystem: marketFileSystem, StationName: marketFileStation, StationType: marketFileStationType,
+					MarketID: journaltest.DefaultMarketID,
+				}.Line(),
+				journaltest.Missions{At: at.Add(15 * time.Second)}.Line(),
+			),
+			journaltest.MarketFile: stored(market.Content()),
+		},
+		askedAt: opened.Add(time.Minute),
 	}
 }
 

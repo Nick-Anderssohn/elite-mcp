@@ -1,36 +1,3 @@
-// Package journal is the adapter for the game's files: the journal folder,
-// its journal files and its side files. It hands what they hold to
-// commander, in commander's vocabulary, through commander.Source.
-//
-// It finds the folder, puts the journal files in order, reads what is new up
-// to the last whole line, hands over older files one at a time, and decodes
-// raw lines into commander's events through one table. It holds a read
-// position and no player state, and knows nothing of MCP.
-//
-// The rules it keeps, each observed with the game running or in another
-// project's history:
-//
-//   - It never creates, changes or deletes anything in the folder.
-//   - No handle on a game file outlives the read that opened it. Files are
-//     opened with os.Open, which on Windows shares read and write, as the
-//     game needs.
-//   - Nothing is read and no folder is looked for before the first call of a
-//     method: New touches no file.
-//   - The read position moves only to the last line end. What follows it is
-//     read again next time, so a line split across two writes is handed
-//     over exactly once.
-//   - A folder listing finds files and never decides whether to read one.
-//   - A line is decoded only when its event has a decoder: its name is read
-//     first, and every other line is skipped without being parsed. The
-//     line's time, which the game writes before the name, is kept from that
-//     first read, so that a batch knows the time of its newest line. A line
-//     that does not parse, and a file that does not open, are counted and
-//     skipped; the line's content is never kept, logged or put in an error.
-//   - Every side file is read by one routine: open, read whole, close at
-//     once. An absent file is normal; an empty or unparsable one is read
-//     again after a short wait, a few times, and is then "not ready", which
-//     is not an error. Every wait goes through Options.Wait and ends when
-//     the context ends.
 package journal
 
 import (

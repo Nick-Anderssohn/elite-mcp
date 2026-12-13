@@ -1,20 +1,3 @@
-// Package searchtools is the edge between the search domain and the model:
-// the search tools, the tool that lists every minor faction of one system,
-// and the tool that gives the distance between two systems. Each tool turns
-// its arguments into a domain query, runs it through a Searcher, and turns
-// the page, the factions, the distance or the domain error into what the
-// model reads.
-//
-// Tools reach a data source only through the search domain, which verifies
-// every result. No tool calls an adapter directly. Every enum list, limit and
-// default in a tool's schema comes from package search; none is typed here.
-//
-// A search that names no system starts from the system the player is in,
-// which a plain function handed to Register gives (start.go); a
-// find_systems call that asks for a Powerplay role and names no Power
-// searches for the Power the player is pledged to, which another such
-// function gives (pledge.go). This package imports nothing of the state
-// side.
 package searchtools
 
 import (
@@ -35,6 +18,7 @@ type Searcher interface {
 	Stars(ctx context.Context, q search.StarQuery) (search.StarPage, error)
 	Distance(ctx context.Context, q search.DistanceQuery) (search.SystemDistance, error)
 	SystemFactions(ctx context.Context, system string) (search.SystemFactions, error)
+	StationMarket(ctx context.Context, q search.StationMarketQuery) (search.StationMarket, error)
 }
 
 // sourceName is the name of the data source, as the model reads it in the
@@ -62,9 +46,9 @@ const nameRefused = "a name its list lacks is refused, and the refusal gives the
 // dataSource is the data_source property of every search result.
 const dataSource = sourceName + " (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old."
 
-// Register adds the search tools, system_factions and system_distance to s. now is the clock
-// that row ages, and the age of the player's position, are measured from;
-// nil means time.Now.
+// Register adds the search tools, station_market among them, system_factions
+// and system_distance to s. now is the clock that row ages, market ages and
+// the age of the player's position are measured from; nil means time.Now.
 //
 // player gives the system the player is in, for a search that names no
 // system; it is called for no other search. A nil player means the server
@@ -91,6 +75,9 @@ func Register(s *mcp.Server, svc Searcher, now func() time.Time, player PlayerSy
 		return err
 	}
 	if err := addFindCommodityMarkets(s, svc, now, st); err != nil {
+		return err
+	}
+	if err := addStationMarket(s, svc, now, st); err != nil {
 		return err
 	}
 	if err := addFindShipsAndModules(s, svc, now, st); err != nil {

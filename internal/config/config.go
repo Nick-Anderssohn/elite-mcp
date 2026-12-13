@@ -1,4 +1,3 @@
-// Package config parses the program's command-line flags.
 package config
 
 import (

@@ -1,32 +1,3 @@
-// Package gamedata holds the game facts the journal does not state outright,
-// and owns the normal form of a game symbol.
-//
-// Its rules: the normal form of a symbol; which vessel codes of a login name
-// something other than the player's ship; how a module code gives its class,
-// rating, mount and size; what kind of slot a slot name is; a material's
-// cap from its grade; and the order of game versions, with the version the
-// server was last checked against.
-//
-// Its lists in code, beside the module groups: the kinds of module the game
-// has removed, and the kinds whose engineering no source read settles, each
-// with its update. Beside the synthesis table: the kinds of synthesis that
-// another source lists and the table lacks, with the date of its list.
-//
-// Its tables: module names with their groups, stock power plant capacities,
-// star classes, materials with their category, grade and trader group, the
-// engineers and who works on what, the engineering blueprints with their
-// recipes by grade, the experimental effects with theirs, the names of the
-// pilot ranks, the codes of the commodities of the Powerplay category, and
-// the synthesis recipes by kind and grade.
-// Each table is a
-// file under data/, embedded in the binary
-// and read once at its first use, with an entry in data/manifest.json that
-// says where its values came from. table.go describes the pattern; a new
-// table follows it: a data file, a tableDef added to tableDefs, a manifest
-// entry, and a subtest of TestTableIntegrity.
-//
-// It imports match, to look a typed name up loosely, and nothing else of the
-// project: no file access but its own embedded files, and no MCP.
 package gamedata
 
 import (

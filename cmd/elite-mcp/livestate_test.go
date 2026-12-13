@@ -656,6 +656,40 @@ func markedAnswer() map[string]any {
 			"game_version": m("crime_records.game_version"), "jurisdiction": m("crime_records.jurisdiction"), "all_fines": false,
 		}},
 		"payments_matching_nothing": 1,
+		// trade_log's: one sale of goods bought, at a black market, with its
+		// profit, so that TL2, which keeps only sales with a mark, passes
+		// too; the totals it gives, one row of its commodity and one
+		// smuggling price. total, which engineers' rows share, counts it;
+		// counts_from and counts_from_reason are unclaimed_vouchers' own.
+		"trades": []any{map[string]any{
+			"traded_at": m("trades.traded_at"), "kind": "sell", "commodity": m("trades.commodity"), "commodity_code": m("trades.commodity_code"),
+			"count": 4, "price_cr": 4500, "total_cr": 18000, "avg_price_paid_cr": 2000, "profit_cr": 10000, "black_market": true,
+			"station": m("trades.station"), "system": m("trades.system"),
+			"station_government": m("trades.station_government"), "system_security": m("trades.system_security"),
+		}},
+		"totals": map[string]any{
+			"trades": 1, "buys": 0, "sales": 1, "bought_t": 0, "cost_cr": 0, "sold_t": 4, "revenue_cr": 18000, "profit_cr": 10000,
+			"sold_not_bought_t": 0, "revenue_not_bought_cr": 0,
+		},
+		"commodity_totals": []any{map[string]any{
+			"commodity": m("commodity_totals.commodity"), "commodity_code": m("commodity_totals.commodity_code"),
+			"last_traded_at": m("commodity_totals.last_traded_at"), "buys": 0, "sales": 1, "sold_t": 4, "revenue_cr": 18000, "profit_cr": 10000,
+		}},
+		"latest_smuggling_prices": []any{map[string]any{
+			"commodity": m("latest_smuggling_prices.commodity"), "commodity_code": m("latest_smuggling_prices.commodity_code"),
+			"station": m("latest_smuggling_prices.station"), "price_cr": 4500, "sold_at": m("latest_smuggling_prices.sold_at"),
+			"black_market": true, "sales": 1,
+		}},
+		// current_market's: one commodity in stock, with every field, and the
+		// player at the market's station. station, station_type and system
+		// are commander_status' own, above; total, which engineers' rows
+		// share, counts the one row; not_known lists no market.
+		"market_as_of": m("market_as_of"), "not_traded": 3, "player_at_this_station": true,
+		"commodities": []any{map[string]any{
+			"name": m("commodities.name"), "code": m("commodities.code"), "category": m("commodities.category"),
+			"buy_price_cr": 9500, "sell_price_cr": 9100, "mean_price_cr": 9400, "stock": 1200, "demand": 1,
+			"stock_bracket": 2, "demand_bracket": 0, "producer": true, "consumer": false, "rare": false, "illegal_elsewhere": false,
+		}},
 	}
 }
 

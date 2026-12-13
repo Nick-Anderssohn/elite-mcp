@@ -48,19 +48,29 @@ func seeds(t testing.TB, set, kind string) []seed {
 
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
-// ever holds values of the domain's closed sets and, at most, the offers
+// ever holds values of the domain's closed sets, its government, allegiance
+// and station type each empty or one of its set, and, at most, the offers
 // asked for: the offer for the commodity, the rare goods that come from the
 // station, each marked both as a rare good and as coming from it, and none
-// unless they were asked for, offers for the ship, and module offers that
-// answer the module filter.
+// unless they were asked for, the entries of the whole market only when it
+// was asked for, the prohibited goods only when they were read, none of them
+// without text, offers for the ship, and module offers that answer the
+// module filter.
 func FuzzDecodeStations(f *testing.F) {
-	for _, s := range seeds(f, replayDir, kindStations) {
+	answers := seeds(f, replayDir, kindStations)
+	// One recorded answer, prohibited_narcotics.json, holds prohibited lists;
+	// these written ones seed what it does not: a list with a market, one
+	// with names without text, and one of another shape.
+	for i, data := range writtenStationAnswers {
+		answers = append(answers, seed{name: "written " + strconv.Itoa(i), data: []byte(data)})
+	}
+	for _, s := range answers {
 		for _, sel := range seedSelections {
-			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.ship, sel.module, sel.class, sel.rating)
+			f.Add(s.data, sel.commodity, sel.homeRareGoods, sel.wholeMarket, sel.prohibited, sel.ship, sel.module, sel.class, sel.rating)
 		}
 	}
-	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods bool, ship, module string, class int, rating string) {
-		sel := seedSelection{commodity, homeRareGoods, ship, module, class, rating}
+	f.Fuzz(func(t *testing.T, data []byte, commodity string, homeRareGoods, wholeMarket, prohibited bool, ship, module string, class int, rating string) {
+		sel := seedSelection{commodity, homeRareGoods, wholeMarket, prohibited, ship, module, class, rating}
 		want := sel.selection()
 		page, err := decodeStations(data, want)
 		if err != nil {
@@ -86,6 +96,15 @@ func FuzzDecodeStations(f *testing.F) {
 			if s.TechBroker != "" && !slices.Contains(search.AllTechBrokers(), s.TechBroker) {
 				t.Errorf("broker %q", s.TechBroker)
 			}
+			if s.Government != "" && !slices.Contains(search.AllGovernments(), s.Government) {
+				t.Errorf("government %q", s.Government)
+			}
+			if s.Allegiance != "" && !slices.Contains(search.AllAllegiances(), s.Allegiance) {
+				t.Errorf("allegiance %q", s.Allegiance)
+			}
+			if s.StationType != "" && !slices.Contains(search.AllStationTypes(), s.StationType) {
+				t.Errorf("station type %q", s.StationType)
+			}
 			for i, svc := range s.Services {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
 					t.Errorf("services %q", s.Services)
@@ -108,6 +127,26 @@ func FuzzDecodeStations(f *testing.F) {
 			if s.RareGoodsOmitted != 0 {
 				t.Errorf("%d rare goods omitted; only the service trims", s.RareGoodsOmitted)
 			}
+			if !wholeMarket && s.MarketEntries != nil {
+				t.Errorf("%d market entries, when the whole market was not asked for", len(s.MarketEntries))
+			}
+			if s.MarketEntries != nil && len(s.MarketEntries) == 0 {
+				t.Error("market entries are an empty list, not nil")
+			}
+			if !prohibited && s.ProhibitedCommodities != nil {
+				t.Errorf("prohibited goods %q, when they were not read", s.ProhibitedCommodities)
+			}
+			if s.ProhibitedCommodities != nil && len(s.ProhibitedCommodities) == 0 {
+				t.Error("prohibited goods are an empty list, not nil")
+			}
+			for _, name := range s.ProhibitedCommodities {
+				if strings.TrimSpace(name) == "" {
+					t.Errorf("prohibited goods %q hold a name without text", s.ProhibitedCommodities)
+				}
+			}
+			if s.ProhibitedCommoditiesOmitted != 0 {
+				t.Errorf("%d prohibited goods omitted; only the service trims", s.ProhibitedCommoditiesOmitted)
+			}
 			for _, o := range s.Ships {
 				if !slices.Contains(want.ships, o.Name) {
 					t.Errorf("ship offer %+v, when %q was asked for", o, want.ships)
@@ -126,11 +165,14 @@ func FuzzDecodeStations(f *testing.F) {
 }
 
 // seedSelection is a selection in the fuzz target's arguments: a commodity,
-// whether the home rare goods are asked for, a ship and one module filter,
-// each empty for none, with no class when class is negative.
+// whether the home rare goods, the whole market and the prohibited goods are
+// asked for, a ship and one module filter, each empty for none, with no class
+// when class is negative.
 type seedSelection struct {
 	commodity     string
 	homeRareGoods bool
+	wholeMarket   bool
+	prohibited    bool
 	ship, module  string
 	class         int
 	rating        string
@@ -138,7 +180,7 @@ type seedSelection struct {
 
 // selection returns the selection s stands for.
 func (s seedSelection) selection() selection {
-	sel := selection{commodity: s.commodity, homeRareGoods: s.homeRareGoods}
+	sel := selection{commodity: s.commodity, homeRareGoods: s.homeRareGoods, wholeMarket: s.wholeMarket, prohibited: s.prohibited}
 	if s.ship != "" {
 		sel.ships = []string{s.ship}
 	}
@@ -156,14 +198,19 @@ func (s seedSelection) selection() selection {
 // seedSelections are the selections each recorded answer is fuzzed with:
 // none, as for a search that asks for no offer; each commodity the recorded
 // market answers were searched for; the home rare goods, alone and with a
-// rare good named; and the ships and modules the recorded ship and module
-// answers were searched for, with a module named alone.
+// rare good named; the whole market with the prohibited goods, as the
+// station market query asks, and each of the two alone; and the ships and
+// modules the recorded ship and module answers were searched for, with a
+// module named alone.
 var seedSelections = []seedSelection{
 	{class: -1},
 	{commodity: "Tritium", class: -1},
 	{commodity: "Gold", class: -1},
 	{homeRareGoods: true, class: -1},
 	{commodity: "Indi Bourbon", homeRareGoods: true, class: -1},
+	{wholeMarket: true, prohibited: true, class: -1},
+	{wholeMarket: true, class: -1},
+	{prohibited: true, class: -1},
 	{ship: "Anaconda", class: -1},
 	{ship: "Python", class: -1},
 	{ship: "Python MkII", class: -1},
@@ -171,6 +218,16 @@ var seedSelections = []seedSelection{
 	{module: "Fuel Scoop", class: 6, rating: "A"},
 	{module: "Life Support", class: 5, rating: "D"},
 	{module: "Fuel Scoop", class: -1},
+}
+
+// writtenStationAnswers are station search answers written by hand, with
+// made-up names, that seed what no recorded answer holds: a row with a
+// prohibited list and a market with categories, one whose list holds names
+// without text, and one whose list is of another shape.
+var writtenStationAnswers = []string{
+	`{"count":1,"results":[{"name":"Example Port","type":"Coriolis Starport","market":[{"commodity":"Example Ore","category":"Example Metals","supply":5,"demand":1},{"commodity":"Example Brandy","category":"Example Foods","demand":40,"is_rare":true,"is_home_station":true}],"prohibited_commodities":[{"name":"Example Narcotics"},{"name":"Example Slaves"}]}]}`,
+	`{"count":2,"results":[{"name":"Example Port","prohibited_commodities":[{"name":""},{"name":" "},{},null,{"name":"Example Arms"}]}]}`,
+	`{"count":1,"results":[{"name":"Example Port","market":[],"prohibited_commodities":{"name":"Example Slaves"}}]}`,
 }
 
 // FuzzDecodeBodies checks that no input makes the body decoder panic, that

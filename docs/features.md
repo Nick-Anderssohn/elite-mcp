@@ -7,7 +7,7 @@
 `elite-mcp` is a program that runs on the gaming PC and gives Claude tools for answering Elite Dangerous questions. It has two sources of data:
 
 - **Spansh** (spansh.co.uk), a public community database of stations, markets, bodies and systems. The data is reported by players, so it can be hours or days old. Every answer says how old its data is.
-- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status`, `current_system_politics`, `current_system_signals` and `fines_and_bounties`, added after it; a search that names no system starts from the system the player is in.
+- **The game's own journal files** on the PC, which record the player's state: location, ship, materials, cargo, missions and so on. The tools of milestone 2 that read them are built, from `commander_status` to `stored_modules`, and so are `powerplay_status`, `current_system_politics`, `current_system_signals`, `fines_and_bounties`, `trade_log` and `current_market`, added after it; a search that names no system starts from the system the player is in.
 
 Every tool only reads. The server never writes to the game, to Spansh or to any other site. It does not use Inara.
 
@@ -24,6 +24,8 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 |---|---|---|
 | Find stations by service, material trader, technology broker | 1 | Built |
 | Find where to buy or sell a commodity | 1 | Built |
+| The whole market of one named station, with the goods it prohibits | After 2, request 4 of the fifth round | Built: every commodity a station found by its name sells or buys, with its category, prices, supply and demand, those that are neither left out and counted, and the goods Spansh lists the station as prohibiting (`station_market`). Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
+| Stations by government, type, a commodity they prohibit and the time of their record; a warning when Spansh lists a value the server does not map | After 2, request 5 of the fifth round | Built: `find_stations` filters by `government`, `station_types`, `prohibited_commodity` and `updated_after`, and each row gives the station's government and allegiance and, on a planet's surface, its body; `find_stations`, `find_systems` and `find_bodies` warn when Spansh's list for a filter the search used holds a value the server does not map. Not built: a filter by allegiance, the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
 | Find where a ship or a module is sold | 1 | Built |
 | Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
 | Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
@@ -44,6 +46,8 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Powerplay pledge, rank and merits; the Powerplay and faction state of the current system; reputation with the superpowers and with the factions there | After 2, requests P1, P2 and P5 | Built: the Power the player is pledged to, their rank and merits, the merits the next rank takes and those of the current weekly cycle (`powerplay_status`); the Powerplay state of the system the player is in, its Powers and whether the player's Power controls it, and its factions with their influence, states and the player's reputation with each, and its conflicts (`current_system_politics`); the reputation with the four superpowers (`commander_ranks`). The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
 | The signals of the current system: stations, carriers, conflict zones, extraction sites and signal sources | After 2, request 7 of the second round | Built: the signals the game has listed in the system the player is in, each by the game's type and name with how many of it the game listed at one time, the carriers counted by type with no name, and each unidentified signal source with its kind, threat level, expiry and what spawned it (`current_system_signals`) |
 | The fines and bounties on the player, by faction and system | After 2, request 8 of the second round | Built: the fines and bounties on the player as the journal recorded them (`fines_and_bounties`): for the crime lines of the builds before update 4.5.0.0 an estimate by faction and system, less what the payment lines cleared, with its sums; for those of update 4.5.0.0 what each line wrote, jurisdiction by jurisdiction, with no sum, since no source says what those figures mean. Notoriety, crime tiers and where the player is wanted are not shown |
+| A log of the player's market trades, with the prices their smuggled goods fetched | After 2, requests 1 and 2 of the fifth round | Built: the player's purchases and sales at commodity markets, newest first, with the totals, the figures and profit of each commodity, and the latest price per commodity and station of each sale the game marked as at a black market, of stolen goods or of illegal goods (`trade_log`). The profit is at the game's own average price paid, and a sale of goods not bought is counted apart. The commodity market the player last opened, read from the game's `Market.json`, is `current_market`'s. Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
+| The market of the station the player last opened the commodity market at, from the game's own file | After 2, request 3 of the fifth round | Built: the commodities the station of the last commodity market opened trades, a stock or a demand above 0, in the file's order with every price, stock, demand, level and flag as the game wrote them, those it does not trade left out and counted, the station and its system, when the game wrote the file, and whether the player is at that station now, judged by its market id (`current_market`). The game's mean price, levels and flags, and its undocumented flag `IllegalElsewhere`, are passed on as written: no source says what they mean. Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |
 | Searches start from the player's current system by default | 2 | Built: a search that leaves out `reference_system`, and `system_distance` when it leaves out `from_system`, starts from the system the player is in, read from the journal; the answer says so and how old that position is |
 | Licence, install guide, one-click install package | After 2 | Built: the licence (Apache-2.0). Planned: the install guide and package |
 
@@ -67,7 +71,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `find_stations` (built)
 
-**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Record Cleaner that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
+**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Record Cleaner that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?" "Which stations near Sol prohibit Narcotics?" "Which surface ports near Sol have a criminal government, and on which body is each?"
 
 - **Filters:**
   - The station's name. Capitals do not matter. A misspelt name gets the closest names back. A fleet carrier or a settlement is found by name only when the search also asks for carriers or settlements.
@@ -79,12 +83,20 @@ The tool names below are provisional. They may change after the owner's hands-on
   - Greatest distance from the arrival star, in light seconds.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
   - The minor faction that controls the station, by its name (`controlling_faction`).
-- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, what controls it as Spansh names it, and the data's age. What controls a station is most often a minor faction, and can be a name that is no faction of its system, such as the word `FleetCarrier` on a fleet carrier.
+  - The government of what controls the station, any of those named (`government`): communism, confederacy, cooperative, corporate, criminal, democracy, dictatorship, engineer, feudal, megaconstruction, none, patronage, prison, prison colony, private ownership, theocracy. Criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy; anarchy is no government here, and stays `find_systems`' security level of a system with no police. `find_systems` and `system_factions` show Spansh's own word for a government, such as Anarchy.
+  - The type of station, any of those named (`station_types`), each Spansh's type name in lower case with `_` for a space, such as `planetary_port` for Planetary Port. Fleet carriers and settlements are no types here: their own switches add them to the types given.
+  - A commodity the station prohibits (`prohibited_commodity`), by its name, matched against Spansh's list of prohibited goods ignoring case, spaces and punctuation; a name the list lacks is refused with the names to choose from.
+  - The time Spansh last updated the station's record (`updated_after`): at or after a time with its zone, or a date read as the start of that day in UTC, and no later than now, so a record dated in the future is left out. A time later than now, or one the tool cannot read, is refused before anything is read or sent.
+- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, the government and allegiance of what controls it, each when Spansh gives one the server knows, the government in the words of the filter (`criminal` for Spansh's Anarchy), for a station on a planet's surface the body it is on (`body`), when Spansh names one, what controls it as Spansh names it, and the data's age. What controls a station is most often a minor faction, and can be a name that is no faction of its system, such as the word `FleetCarrier` on a fleet carrier.
 - **Limits:**
   - There is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
   - Spansh cannot search stations by the factions present in their system: it ignores that filter. To leave out the systems a faction is in, search `find_systems` with `factions_absent`, then `find_stations` inside a system it returns. What controls a fleet carrier cannot be asked for.
   - Interstellar Factors cannot be asked for: the game's update 4.5.0.0 removed the service. Spansh still lists it on many stations whose data was reported before the update, and a result leaves it out.
   - Since the game's update 4.5.0.0, where a black market is depends on the system's security level and on the criminal factions in it, so a row last updated before the update can list a black market the station no longer has. The description says so; it says nothing of which security levels or factions, nor of a station that gained one.
+  - Spansh lists prohibited goods for only some stations, so a station a `prohibited_commodity` search leaves out may prohibit the commodity too. A row does not list the goods a station prohibits; `station_market` does.
+  - Allegiance is not a filter: Spansh leaves a station's allegiance out when its faction is independent, so a filter for independent would find almost none. A row without an allegiance does not mean the station has none.
+  - Spansh names no body for a station in space, so only a station on a planet's surface has a `body`, and the body an orbital station orbits is not shown.
+  - When Spansh's list for the government, material trader or technology broker holds a value the server does not map, a search by that filter says so in `warnings`: stations with such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_commodity_markets` (built)
 
@@ -101,6 +113,18 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **A rare goods search gives,** for each station, the rare goods that come from it (`home_rare_goods`), at most 4, each with the price the player pays and the supply Spansh last had for it, either of which can be 0, and how many more there are. Spansh marks which goods are rare and where each comes from; the server holds no list of rare goods.
 - **Not known:** an allocation limit. Spansh holds none: for a rare good it has the supply, demand and prices it has for any commodity, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. To sell a rare good, it is named with intent `sell`; on 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, which is what Spansh held that day and not a rule of the game.
 - **Limits:** one commodity per call, or the rare goods search. There is no price limit as a filter; results are sorted by price instead.
+
+### `station_market` (built)
+
+**Answers:** "What does Daedalus in Sol buy and sell?" "Which goods are banned at Abraham Lincoln in Sol?"
+
+- **The station is found by its name,** matched as `find_stations` matches a station's name. Fleet carriers and Odyssey settlements are left out unless asked for. When several stations of the kinds searched carry the name, the answer is the one nearest the reference system, and it counts the others; `find_stations` with `station_name` lists them, and naming a system near another one gives that one's market.
+- **Each commodity gives:** its name and category as Spansh names them, whether it is for sale and whether it is wanted, the price the player pays and the supply, the price the player is paid and the demand, each as Spansh last had it, and Spansh's marks of a rare good and of the station it comes from. A commodity is for sale when its supply is above 0, and wanted when its demand is 2 or more: Spansh lists a commodity a station sells with a demand of 1, which is no demand.
+- **Left out and counted:** the commodities Spansh lists at the station that are neither for sale nor wanted. An entry with no supply may be a good sold out, so the answer never says the station does not trade it.
+- **The goods the station prohibits,** as Spansh lists them, at most 25, with how many more there are. Spansh has such a list for only some stations: a station without one is one Spansh lists no prohibited goods for, never one that prohibits nothing, and the answer says so in words.
+- **Pages and order:** the commodities come ordered by category and then by name, up to 175 a page, which holds the whole of every market measured; the answer gives how many there are in all and the next page to ask for.
+- **Data age:** when the market was last reported, and the whole hours since. The market is shown whatever its age.
+- **Not known:** the galactic average price and black market prices, which Spansh does not hold.
 
 ### `find_ships_and_modules` (built)
 
@@ -140,6 +164,7 @@ The tool names below are provisional. They may change after the owner's hands-on
   - About half of all bodies have no volcanism recorded, and a volcanism search does not find those.
   - There is no filter for temperature, terraformable bodies or undiscovered bodies.
   - It does not say which species the biological signals are.
+  - When Spansh's list of the Powerplay states of a body's system holds a value the server does not map, a search by `system_power_state` says so in `warnings`: bodies whose system has such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_systems` (built)
 
@@ -165,6 +190,7 @@ The tool names below are provisional. They may change after the owner's hands-on
   - There is no filter by government or by economy. Results show these, but a search cannot ask for them. Nor is there one for a named faction in a given state, or for a faction's government, allegiance or influence.
   - Spansh has no filter for a faction that must be absent, so the server never asks it for one: it makes the search without `factions_absent` and leaves out of the page the systems that list such a faction. A page means what it always means, the rows from page times limit in Spansh's answer, so it can hold fewer rows than the limit, or none, while `next_page` says the search goes on. The answer then gives `systems_scanned` and `systems_dropped`, how many systems of Spansh's answer the page looked at and how many it left out, and `total` counts the systems before any was left out; the hint says whether the scan reached the end of Spansh's answer, and the answer says nothing of the systems after the page.
   - A row shows no pending or recovering states; `system_factions` shows them.
+  - When Spansh's list of allegiances, security levels or Powerplay states holds a value the server does not map, a search by that filter, a search by `pledge_role` of reinforcement or undermining among them, says so in `warnings`: systems with such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_stars` (built)
 
@@ -627,6 +653,52 @@ It reads the signals of the system the player is in from the game's journal file
   - Which Powers fight in a Power conflict zone is not in the signal's line; `current_system_politics` gives the system's Powers.
   - Where in the system a signal is, the signals of other systems and the surface signals of bodies are not shown. `find_bodies` searches bodies by surface signal.
 
+### `current_market` (built)
+
+**Answers:** "What does the market here sell and buy, and at what prices?" "Show me more of that market's commodities." "What does the commodity market here trade?"
+
+It reads the commodity market the player last opened from the game's own `Market.json` on this PC, and where the player is from the journal files. It changes nothing and calls no outside service.
+
+- **Inputs:** a page of commodities (`limit`, `page`), at most 100 on a page.
+- **Each answer gives:**
+  - The station, by the name the file gives it (its display text when it gives one), its type and its star system, as the file writes them.
+  - When the game wrote the file, which it does each time the player opens a commodity market.
+  - Whether the player is docked at, or on foot in, that station now, judged by the station's market id and never by its name.
+  - One page of the commodities the station trades, in the file's order: each one's name and code, its category, the price the player pays for one unit and the price the station pays for one, the game's mean price, the stock, the demand, the game's levels of the stock and the demand, and its flags `producer`, `consumer`, `rare` and `illegal_elsewhere`, each as the game wrote it, a 0 and a false among them.
+  - How many commodities the station trades, and how many the file lists that it does not trade.
+  - What every state answer carries.
+- **How it keeps them:** a commodity is traded when its stock or its demand is above 0. The file lists many commodities a station does not trade, with a stock and a demand of 0 and both prices above 0, every rare good among them on the build PC, so a price alone does not mean that a station trades a commodity; those are left out and counted. Whether the player is at the file's station is judged by the market id of the file and that of the station the journal holds the player at, and when the player is at a station whose market id the newest journal file does not give, the server reads back to the line that gives it, so the answer is the same whatever was asked before. A file the server cannot read is refused whole, with a warning, as every side file is.
+- **Limits:**
+  - The market shown is the last one opened, whatever station it is of, and its figures are as of when it was opened: prices, stock and demand change after it, and the figures can be from an earlier visit even when the player is at that station.
+  - No documentation explains the game's `MeanPrice`: by its name it is probably the galactic average the market screen shows, a figure Frontier sets and has changed in its updates, and no source ties a black market's price to it. No documentation says what the levels and the flags `Producer`, `Consumer` and `Rare` mean. Each is passed on as written.
+  - `IllegalElsewhere` is named neither in Frontier's journal manual nor in the community's journal schemas, and was first seen in the files of update 4.5.0.0. What it means is not known; by its name it would say that the commodity is illegal somewhere other than this station, and it does not say whether the commodity is legal at the station. No file of the game says which commodities a station prohibits, so the server never says that a commodity is legal or illegal there.
+  - Whether opening a black market writes the file is not known, and no black market price is shown.
+  - The market id, the game's id of each commodity, a fleet carrier's docking access, the Powerplay mark of a commodity and the commodities the station does not trade are not shown. The server keeps no market between calls: only the last one opened is known.
+
+### `trade_log` (built)
+
+**Answers:** "What have I bought and sold at markets, and what profit did I make on each commodity?" "Where have I sold smuggled goods, and what did each sale pay?" "What profit did I make on narcotics?"
+
+It reads the player's purchases and sales at commodity markets from the game's journal files on this PC, every one inside the look-back of 180 days, from the `MarketBuy` and `MarketSell` lines, and the station's government from the `Docked` line, a `Location` docked at a station and a `CarrierJump` docked on a carrier. It changes nothing and calls no outside service.
+
+- **Inputs:** a time the trades are kept at or after (`since`), in RFC 3339 or as a date read as its start in UTC; a commodity (`commodity`), matched against its code and its name ignoring case, spaces and punctuation; one mark of a sale (`only`): `smuggled`, any of the three, `black_market`, `stolen` or `illegal`, which keeps no purchase; and a page of trades (`limit`, `page`).
+- **Each answer gives:**
+  - The time it counts from, and why: the start of the oldest journal file read, which is the oldest on the PC (`oldest_journal`) or the oldest of the look-back (`look_back_limit`).
+  - One page of the trades the filters keep, newest first: when, a purchase or a sale, the commodity's name and code, the count, the price and the total; of a sale, the average price paid, the profit, or the mark that its goods were not bought, and each of its three marks that is true; the station, the system, the station's government and the system's security.
+  - How many trades the filters keep, and the totals of all of them: the trades, purchases and sales, the tons bought and their cost, the tons sold of goods bought and their revenue, the profit, and the tons and revenue of the sales of goods not bought.
+  - The same figures for each commodity, the commodity of the newest trade kept first, at most 25, with how many are left out.
+  - The latest smuggling prices: for each commodity and station, the newest sale kept that carries any of the three marks, with its price, its marks, its station, system, government and security, and how many such sales there are; the newest first, at most 25, with how many are left out.
+  - What every state answer carries.
+- **How it keeps them:** each trade is kept when its line is read, with what the journal held then: the station the player was docked at or on foot in, when that station's market is the trade's; the government the last docking, login docked or carrier jump docked gave that market; the system the journal last placed the player in, and the security that place line gave. A trade names only its market, so a trade at another market, or with no station held, has its system and security and no station or government. The commodity's name is the display name the game last wrote beside its code on a trade line, so a line that wrote none is shown by the name a later line gave. The server reads every journal file of the look-back, so the answer is the same whatever was asked before. The decoding is checked over the owner's real journals: every trade line, every display name, every mark and every station's government must be read.
+- **Limits:**
+  - Every figure of a trade is the game's own but the profit, which is the sale's total less its average price paid, as the game wrote it, times its count. It is not the revenue less the cost: purchases and sales do not pair, so goods bought and not sold are in the cost and take nothing from the profit. What the game writes as the average price paid of a hold that mixes goods bought and goods collected is not known.
+  - A sale whose average price paid is 0 or less is of goods the player did not buy, such as goods stolen or collected: it has no profit and is counted apart, never as profit.
+  - The game writes a sale's black market, stolen and illegal marks only when they are true, as Frontier's journal manual says they are not always present; a sale without one is taken as not so marked. By Frontier's notes on update 4.5.0.0, criminal factions now take stolen goods on their open market, and the sales of stolen goods seen in a journal of that update were marked stolen and not black market, so the smuggling prices take a sale with any of the three marks.
+  - The station's government and the system's security are the game's own words, as it displayed them: since update 4.5.0.0 it displays the government whose symbol is `$government_Anarchy;` as Criminal, where it wrote Anarchy before, and the security it displayed as Anarchy as Un-policed, so one government or security can show either word by the build that wrote the line.
+  - A login on foot in a station gives no market, so a trade after it can have no station until the next docking or disembarking.
+  - A smuggling price is the price the player was paid, as the journal recorded it, not what a market pays now; no other black market price is shown, and Spansh holds none.
+  - Market ids, what a market buys or sells now, goods never sold, where goods came from and which goods a station holds illegal are not shown. The government of a `CarrierJump` is read as the journal's documentation and the community's schemas give it; no real line of it had been seen.
+
 ### The engineering planner
 
 Approved on 2026-12-05. It joins the player's materials and loadout with tables of game facts built into the server. Its tables are blueprints, from EDDI, and experimental effects, from EDEngineer; see `engineering_plan`, above.
@@ -662,7 +734,7 @@ The research found that these can be read from the journal or its companion file
 
 | Data | Note |
 |---|---|
-| Market, outfitting and shipyard of the station the player is docked at | Exact and current, unlike Spansh's copy. |
+| Outfitting and shipyard of the station the player is docked at | Exact and current, unlike Spansh's copy. The commodity market is `current_market`'s. |
 | Bodies the player has scanned, with materials and signals | Includes species found with the surface scanner. |
 | Unsold exploration and exobiology data | Has to be worked out from many events; can span many files. |
 | On-foot inventory: goods, components, data, consumables | The files are in the outline; no tool is named. |

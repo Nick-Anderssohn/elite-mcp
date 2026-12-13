@@ -1,0 +1,44 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 30
+    },
+    "prohibited_commodities": [
+      {
+        "name": {
+          "value": [
+            "Narcotics"
+          ]
+        }
+      }
+    ],
+    "type": {
+      "value": [
+        "Asteroid base",
+        "Coriolis Starport",
+        "Dockable Planet Station",
+        "Dodec Starport",
+        "Mega ship",
+        "Ocellus Starport",
+        "Orbis Starport",
+        "Outpost",
+        "Planetary Construction Depot",
+        "Planetary Outpost",
+        "Planetary Port",
+        "Space Construction Depot",
+        "Surface Settlement"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

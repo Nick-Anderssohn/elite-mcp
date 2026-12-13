@@ -408,6 +408,28 @@ func TestWarningWording(t *testing.T) {
 		})
 	}
 
+	// The three warnings a market file can give, each naming Market.json.
+	for name, c := range map[string]struct {
+		w    commander.Warning
+		want string
+	}{
+		"market_file_not_ready": {commander.Warning{Kind: commander.WarnSideFileNotReady, File: commander.MarketSideFile},
+			"The game's Market.json file was being rewritten by the game and could not be read, so what it supplies is from the journal, or not known. Ask again in a moment."},
+		"market_file_unusable": {commander.Warning{Kind: commander.WarnSideFileUnusable, File: commander.MarketSideFile},
+			"The game's Market.json file is complete, and this version of the server cannot read it: it lacks something the server requires, or holds a value of a kind the server does not expect. What the file supplies is from the journal, or not known. Asking again will not change that until the game writes the file again; if it stays so, the server must be updated to read it."},
+		"market_file_of_another_commander": {commander.Warning{Kind: commander.WarnSideFileOfAnotherCommander, File: commander.MarketSideFile},
+			"The game's Market.json file was written while another commander was playing, so it was not used."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := knownView()
+			v.Warnings = []commander.Warning{c.w}
+			_, got := answerOf(t, v)
+			if ws := warningsOf(t, got); len(ws) != 1 || ws[0] != c.want {
+				t.Errorf("warnings = %q\nwant      [%q]", ws, c.want)
+			}
+		})
+	}
+
 	t.Run("in_order", func(t *testing.T) {
 		v := knownView()
 		for _, k := range warningKinds {
@@ -493,7 +515,8 @@ const envelopeStart = "In every answer, as_of is the time of the newest journal 
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
-	"powerplay_status", "current_system_politics", "current_system_signals",
+	"powerplay_status", "current_system_politics", "current_system_signals", "trade_log",
+	"current_market",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -610,11 +633,13 @@ var timePropertyWords = map[string]map[string]string{
 	},
 	"current_system_politics": {"politics_as_of": "at a jump, at a login and after a death"},
 	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
+	"trade_log":               {},
+	"current_market":          {"market_as_of": "opens a commodity market"},
 }
 
 // eventTimes are the time properties that each give the time of one event,
 // not of a part the game writes again.
-var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at"}
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at", "traded_at", "last_traded_at", "sold_at"}
 
 // TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
 // time property of a state answer that dates a part says what makes the game

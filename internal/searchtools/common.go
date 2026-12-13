@@ -30,7 +30,7 @@ type originArgs struct {
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
 // playerSystemSentSentence says what leaving the starting system out sends
-// to the source. Every one of the eight descriptions holds it.
+// to the source. Every one of the nine descriptions holds it.
 const playerSystemSentSentence = "The name of the player's current system is then sent to " + sourceName + ", as a named system's is. "
 
 // referenceSystemSentence is what every search tool's description says about
@@ -38,7 +38,7 @@ const playerSystemSentSentence = "The name of the player's current system is the
 // player is in, and the answer then says so and how old that position is. A
 // later page names the system the answer gave, since the player may have
 // moved between two calls and the system is read again on each one. It is
-// written once, here, so that the six descriptions cannot drift apart.
+// written once, here, so that the seven descriptions cannot drift apart.
 const referenceSystemSentence = "reference_system may be left out: the search then starts from the system the player is in, " +
 	"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
 	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
@@ -245,4 +245,72 @@ func strs[T ~string](vs []T) []string {
 		out[i] = string(v)
 	}
 	return out
+}
+
+// unmappedWarnings is the part of an answer of find_stations, find_systems
+// and find_bodies that says a list of the source's, for a filter the search
+// used, holds values this server does not map: one warning for each of the
+// page's notes, in the page's order (warningsOf). The schema text is one
+// text in the three tools, since the three embed this one type.
+type unmappedWarnings struct {
+	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, and that the server needs an update to read such a value."`
+}
+
+// warningWords is what a tool's warnings say that is the tool's own.
+type warningWords struct {
+	// subject is what is not found by the filter and shows no value for
+	// it: "stations with such a value".
+	subject string
+	// args is the tool's map of query fields, which names the argument a
+	// note's field came from.
+	args map[string]string
+	// shows names, for a query field whose row property is not the
+	// argument's own name, the row property its list fills.
+	shows map[string]string
+}
+
+// warningsOf words each of notes, a page's notes of the values its source's
+// lists hold that the mapping lacks, as one warning, in the notes' order, by
+// the one template every tool shares. It returns nil for no notes, so the
+// answer has no warnings. A note that names no value, none shown and none
+// left out, says nothing and gives no warning. A note whose field the tool
+// does not map cannot come from search.Service for this tool's query, and is
+// an error: a warning must name the argument the model gave.
+func warningsOf(notes []search.UnmappedNote, w warningWords) ([]string, error) {
+	var out []string
+	for _, n := range notes {
+		if len(n.Values) == 0 && n.Omitted == 0 {
+			continue
+		}
+		arg, ok := w.args[n.Field]
+		if !ok {
+			return nil, fmt.Errorf("searchtools: a note of the values the %s list holds that the mapping lacks names the query field %q, which the tool does not map", n.List, n.Field)
+		}
+		shows := arg
+		if p, ok := w.shows[n.Field]; ok {
+			shows = p
+		}
+		out = append(out, fmt.Sprintf("%s's %s list holds %s, which this server does not map: "+
+			"%s are not found by %s, and show no %s. This server needs an update to read such a value; tell the user.",
+			sourceName, n.List, unmappedValuesText(n), w.subject, arg, shows))
+	}
+	return out, nil
+}
+
+// unmappedValuesText writes a note's values as a warning shows them: each in
+// double quotes, with a comma and a space between them, and then how many
+// were left out, as in "A", "B" and 3 more; or, when none is shown, how many
+// there are.
+func unmappedValuesText(n search.UnmappedNote) string {
+	if len(n.Values) == 0 {
+		if n.Omitted == 1 {
+			return "1 value"
+		}
+		return fmt.Sprintf("%d values", n.Omitted)
+	}
+	text := quoteAll(n.Values)
+	if n.Omitted > 0 {
+		text += fmt.Sprintf(" and %d more", n.Omitted)
+	}
+	return text
 }

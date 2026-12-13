@@ -128,6 +128,18 @@ const (
 	checkSameKind        = "is_the_same_in_every_row"
 )
 
+// The names of the live checks of an answer of trade_log, as a finding
+// carries them.
+const (
+	checkIsANumber               = "is_a_number"
+	checkNoNotBoughtOnABuy       = "is_absent_from_every_purchase"
+	checkNoProfitBesideNotBought = "is_absent_beside_not_bought"
+	checkTradesAreBuysAndSales   = "is_buys_plus_sales"
+	checkAtLeastOneSale          = "is_a_whole_number_of_1_or_more"
+	checkCarriesAMark            = "carries_at_least_one_of_the_three_marks"
+	checkIsAMarkedSale           = "is_a_sale_that_carries_a_mark"
+)
+
 // The fields those checks look at, as an answer names them.
 const (
 	shipInStorageField       = "ship_in_storage"
@@ -1484,4 +1496,148 @@ func rowsShareAKind(result map[string]any) *Finding {
 		}
 	}
 	return nil
+}
+
+// rowsAreNumbers requires each of fields, in every row of the list under
+// key, to be a number, as JSON decodes one, of any sign: a figure the game
+// writes.
+func rowsAreNumbers(key string, fields ...string) liveRule {
+	return func(result map[string]any) *Finding {
+		rows, _ := liveRows(result, key)
+		for _, row := range rows {
+			for _, f := range fields {
+				if _, ok := row[f].(float64); !ok {
+					return &Finding{Check: checkIsANumber, Field: key + "[]." + f}
+				}
+			}
+		}
+		return nil
+	}
+}
+
+// tradeRowsAreSound requires no trade of trade_log that is a purchase to be
+// marked not_bought, and no trade marked not_bought to have a profit_cr: a
+// sale of goods the player did not buy is counted apart, never as profit.
+func tradeRowsAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, marketTradeRows)
+	for _, row := range rows {
+		_, notBought := row["not_bought"]
+		if !notBought {
+			continue
+		}
+		if row["kind"] == "buy" {
+			return &Finding{Check: checkNoNotBoughtOnABuy, Field: marketTradeRows + "[].not_bought"}
+		}
+		if _, profit := row["profit_cr"]; profit {
+			return &Finding{Check: checkNoProfitBesideNotBought, Field: marketTradeRows + "[].profit_cr"}
+		}
+	}
+	return nil
+}
+
+// tradeTotalsAreSound requires the totals of trade_log, when given, to be an
+// object whose trades, buys and sales are numbers, trades being buys plus
+// sales. Absent, they are not looked at: they are left out when the trades
+// are not known.
+func tradeTotalsAreSound(result map[string]any) *Finding {
+	raw, present := result["totals"]
+	if !present {
+		return nil
+	}
+	totals, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: "totals"}
+	}
+	trades, okT := totals["trades"].(float64)
+	buys, okB := totals["buys"].(float64)
+	sales, okS := totals["sales"].(float64)
+	if !okT || !okB || !okS || trades != buys+sales {
+		return &Finding{Check: checkTradesAreBuysAndSales, Field: "totals.trades"}
+	}
+	return nil
+}
+
+// smugglingPricesAreSound requires every row of latest_smuggling_prices of
+// trade_log to have a price that is a number, a count of sales of 1 or more,
+// and at least one of the three marks true: each row is made of the sales
+// that carry a mark.
+func smugglingPricesAreSound(result map[string]any) *Finding {
+	rows, _ := liveRows(result, smugglingPriceRows)
+	for _, row := range rows {
+		if _, ok := row["price_cr"].(float64); !ok {
+			return &Finding{Check: checkIsANumber, Field: smugglingPriceRows + "[].price_cr"}
+		}
+		if n, ok := row["sales"].(float64); !ok || n < 1 || n != math.Trunc(n) {
+			return &Finding{Check: checkAtLeastOneSale, Field: smugglingPriceRows + "[].sales"}
+		}
+		if !carriesAMark(row) {
+			return &Finding{Check: checkCarriesAMark, Field: smugglingPriceRows + "[]"}
+		}
+	}
+	return nil
+}
+
+// tradesAreMarkedSales requires every trade of trade_log to be a sale that
+// carries at least one of the three marks: what a filter by any mark keeps.
+func tradesAreMarkedSales(result map[string]any) *Finding {
+	rows, _ := liveRows(result, marketTradeRows)
+	for _, row := range rows {
+		if row["kind"] != "sell" || !carriesAMark(row) {
+			return &Finding{Check: checkIsAMarkedSale, Field: marketTradeRows + "[]"}
+		}
+	}
+	return nil
+}
+
+// carriesAMark reports whether at least one of the three marks of a sale is
+// true in row.
+func carriesAMark(row map[string]any) bool {
+	for _, mark := range tradeMarks {
+		if row[mark] == true {
+			return true
+		}
+	}
+	return false
+}
+
+// The names of the live checks of an answer of current_market, as a finding
+// carries them.
+const (
+	checkStockOrDemand = "has_a_stock_or_a_demand_above_zero_in_every_row"
+	checkAtMostRows    = "has_at_most_the_rows_asked_for"
+)
+
+// marketRowsAreTraded requires every row of current_market's commodities to
+// have a stock or a demand that is a number above zero: the tool shows only
+// the commodities the station trades.
+func marketRowsAreTraded(result map[string]any) *Finding {
+	rows, _ := liveRows(result, commodityRows)
+	for _, row := range rows {
+		if !numberAboveZero(row["stock"]) && !numberAboveZero(row["demand"]) {
+			return &Finding{Check: checkStockOrDemand, Field: commodityRows + "[]"}
+		}
+	}
+	return nil
+}
+
+// notBelowZeroWhenGiven requires the result's field, when given, to be a
+// number not below zero: a count an answer gives only when it knows it.
+func notBelowZeroWhenGiven(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if raw, present := result[field]; present && !numberNotBelowZero(raw) {
+			return &Finding{Check: checkNotBelowZero, Field: field}
+		}
+		return nil
+	}
+}
+
+// rowsAtMost requires the list under key, when it is a list of objects, to
+// hold at most n rows: a page asked with a limit of n.
+func rowsAtMost(key string, n int) liveRule {
+	return func(result map[string]any) *Finding {
+		if rows, ok := liveRows(result, key); ok && len(rows) > n {
+			return &Finding{Check: checkAtMostRows, Field: key}
+		}
+		return nil
+	}
 }

@@ -284,13 +284,24 @@ func verifyStar(q StarQuery, s Star) string {
 // are in the requested order. q must be normalised, with its open names, its
 // station names and its controlling faction in the source's spelling, and a
 // query with a market part, HomeRareGoods, ships or modules must carry its
-// freshness window. A breach is a *SourceContractError naming the first row
-// that broke the query; it proves the source ignored part of the request.
+// freshness window, and a query with an UpdatedAfter its window of it. A
+// row's government is one of Governments, its class and type are admitted by
+// IncludesStation, it lists the ProhibitedCommodity among its prohibited
+// goods, exactly as resolved, and its record's time lies inside the window of
+// UpdatedAfter. A row carries market entries only for a query that asks for
+// the whole market, prohibited goods only for a query that reads them, and no
+// entry of a whole market without a commodity's name. A breach is a
+// *SourceContractError naming the first row that broke the query; it proves
+// the source ignored part of the request. The page's notes are not read.
 func VerifyStations(q StationQuery, p StationPage) error {
 	if q.needsWindow() && q.window.From.IsZero() {
 		// Only Service sets the window, so this is a bug in the caller, not
 		// a breach by the source.
 		return fmt.Errorf("search: a query with a market part, rare goods, ships or modules has no freshness window; did it come from Service?")
+	}
+	if _, ok := q.UpdatedWindow(); !q.UpdatedAfter.IsZero() && !ok {
+		// So is the window of UpdatedAfter.
+		return fmt.Errorf("search: a query with an UpdatedAfter has no window of it; did it come from Service?")
 	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
@@ -332,8 +343,14 @@ func verifyStation(q StationQuery, s Station) string {
 	if len(q.TechBrokers) > 0 && !slices.Contains(q.TechBrokers, s.TechBroker) {
 		return fmt.Sprintf("technology broker %q is not one of %v", s.TechBroker, q.TechBrokers)
 	}
-	if !q.IncludesClass(s.Class) {
-		return fmt.Sprintf("is a %s, which the query left out", strings.ReplaceAll(string(s.Class), "_", " "))
+	if len(q.Governments) > 0 && !slices.Contains(q.Governments, s.Government) {
+		return fmt.Sprintf("government %q is not one of %v", s.Government, q.Governments)
+	}
+	if !q.IncludesStation(s.Class, s.StationType) {
+		if !q.IncludesClass(s.Class) {
+			return fmt.Sprintf("is a %s, which the query left out", strings.ReplaceAll(string(s.Class), "_", " "))
+		}
+		return fmt.Sprintf("is of the type %q (%q), which is not one of %v", s.StationType, s.Type, q.StationTypes)
 	}
 	if q.LargePadOnly && s.LargestPad != PadLarge {
 		return fmt.Sprintf("largest pad is %s, and a large pad was required", s.LargestPad)
@@ -352,12 +369,22 @@ func verifyStation(q StationQuery, s Station) string {
 			return fmt.Sprintf("is controlled by %q, and the faction %s was asked for", s.ControllingFaction, spellingsText(spellings))
 		}
 	}
+	if q.ProhibitedCommodity != "" && !slices.Contains(s.ProhibitedCommodities, q.ProhibitedCommodity) {
+		return fmt.Sprintf("does not list %s among the %d goods it prohibits, and stations that prohibit it were asked for",
+			q.ProhibitedCommodity, len(s.ProhibitedCommodities))
+	}
+	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
+		return outsideWindow("record", s.UpdatedAt, w)
+	}
 	if q.Market != nil {
 		if why := verifyMarket(q, s); why != "" {
 			return why
 		}
 	}
 	if why := verifyRareGoods(q, s); why != "" {
+		return why
+	}
+	if why := verifyWholeMarket(q, s); why != "" {
 		return why
 	}
 	if why := verifyShips(q, s); why != "" {
@@ -390,6 +417,27 @@ func verifyRareGoods(q StationQuery, s Station) string {
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
 		return outsideWindow("market", s.MarketUpdatedAt, w)
+	}
+	return ""
+}
+
+// verifyWholeMarket returns why s's market entries or prohibited goods do not
+// satisfy q, or "" when they do. A row of a query that does not ask for the
+// whole market (StationQuery.WholeMarket) carries no market entry, and a row
+// of a query that does not read prohibited goods
+// (StationQuery.ReadsProhibitedCommodities) carries none; every entry of a
+// whole market names its commodity.
+func verifyWholeMarket(q StationQuery, s Station) string {
+	if !q.WholeMarket() && len(s.MarketEntries) > 0 {
+		return fmt.Sprintf("lists %d market entries, and the query did not ask for the whole market", len(s.MarketEntries))
+	}
+	if !q.ReadsProhibitedCommodities() && len(s.ProhibitedCommodities) > 0 {
+		return fmt.Sprintf("lists %d prohibited goods, which the query did not ask for", len(s.ProhibitedCommodities))
+	}
+	for i, e := range s.MarketEntries {
+		if strings.TrimSpace(e.Commodity) == "" {
+			return fmt.Sprintf("market entry %d names no commodity", i)
+		}
 	}
 	return ""
 }

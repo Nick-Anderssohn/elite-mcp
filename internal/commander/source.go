@@ -1,21 +1,3 @@
-// Package commander is the player's state and the rules that build it, in
-// the project's own vocabulary.
-//
-// It owns the events it consumes, the Source interface a reader of the
-// game's files implements, the batch and side-file types that cross that
-// interface, and the typed error for a journal folder that cannot be used.
-// It owns the rules that build the player's state from the events (State),
-// the needs that decide how far back into older files a question reaches,
-// with the one cap on that walk (LookBack), and the Tracker the tools ask,
-// which runs every question through the same steps and hands out copies.
-// It is given the time as a function, never reads the clock itself, and
-// starts no goroutine.
-//
-// It imports no file access, no MCP and no adapter, and never sees a raw
-// journal line: the journal package decodes the lines into the events
-// declared here. It asks gamedata for the normal form of a symbol, which
-// vessel codes are not a ship, the kind of a slot, what the tables say of a
-// module code and a star class, and a stock power plant's capacity.
 package commander
 
 import (
@@ -49,6 +31,9 @@ type Source interface {
 	// Cargo returns Cargo.json: what the hold of the vessel the player is
 	// in holds.
 	Cargo(ctx context.Context) (SideFile[CargoFile], error)
+	// Market returns Market.json: the commodity market the player last
+	// opened.
+	Market(ctx context.Context) (SideFile[MarketFile], error)
 }
 
 // Batch is the events of one journal file, or of the part of it just read.
@@ -220,3 +205,51 @@ const (
 	CargoVesselShip = "Ship"
 	CargoVesselSRV  = "SRV"
 )
+
+// MarketFile is Market.json: the commodity market the player last opened,
+// which the game writes each time the player opens one. It is the station of
+// the last market opened, not the station the player is at. Its own timestamp
+// is the SideFile's At.
+//
+// It holds nothing of the file but what the reader reads: each value the file
+// may leave out is an Opt, not given when the file lacks the key or holds
+// null, and every value is as the file writes it.
+type MarketFile struct {
+	MarketID    Opt[MarketID] // MarketID: the market's id, which identifies the station
+	Station     Opt[string]   // StationName, as written; not given when empty or only spaces
+	StationText Opt[string]   // StationName_Localised: the station's display text, beside its name
+	StationType Opt[string]   // StationType, the game's word; not given when empty or only spaces
+	System      Opt[string]   // StarSystem; not given when empty or only spaces
+	Items       []MarketItem  // in the file's order
+}
+
+// MarketItem is one commodity of Market.json. The file lists many commodities
+// a station does not trade, with a stock and a demand of 0 and prices above 0:
+// which are traded is commander's rule, not the reader's. No documentation
+// says what MeanPrice, the brackets, Producer, Consumer, Rare or
+// IllegalElsewhere mean; each is kept as written.
+type MarketItem struct {
+	// Name is the commodity's code as the file writes it, a symbol such as
+	// "$gold_name;". Compare its normal form only.
+	Name        string
+	DisplayName Opt[string] // Name_Localised: the commodity's display name, beside its code
+	// Category is the category's code as the file writes it, a symbol such
+	// as "$MARKET_category_metals;"; not given when empty or only spaces.
+	Category     Opt[string]
+	CategoryText Opt[string] // Category_Localised: the category's display text, beside its code
+	// The figures, each the whole number the file holds, of any size or
+	// sign, in credits for the three prices and in units for the stock and
+	// the demand.
+	BuyPrice      Opt[int64] // BuyPrice: what the player pays the station for one unit
+	SellPrice     Opt[int64] // SellPrice: what the station pays the player for one unit
+	MeanPrice     Opt[int64] // MeanPrice, as written
+	Stock         Opt[int64] // Stock
+	Demand        Opt[int64] // Demand
+	StockBracket  Opt[int64] // StockBracket, the game's level, as written
+	DemandBracket Opt[int64] // DemandBracket, the game's level, as written
+	// The game's four flags, as written.
+	Consumer         Opt[bool] // Consumer
+	Producer         Opt[bool] // Producer
+	Rare             Opt[bool] // Rare
+	IllegalElsewhere Opt[bool] // IllegalElsewhere, a key no documentation names
+}

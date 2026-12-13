@@ -1,0 +1,359 @@
+// Package search is the search domain: what a search is, independent of any
+// data source and of MCP. It owns the query and result types, the closed
+// vocabularies, every limit and default, validation, name matching, the check
+// that a source's results satisfy the query, the typed errors, and the Source
+// interface a data source implements.
+//
+// In full, it is the search domain: query and result types, the distance
+// between two systems, closed vocabularies, every limit and default,
+// validation, the check that results satisfy the query, typed errors, and the
+// `Source` interface a data source implements. Matches names through `match`.
+//
+// # Reading typed names
+//
+// A typed name of each of the eleven open vocabularies is read as typed alone:
+// `resolveName` finds a name of the source's list only as `match.Match` does,
+// equal once case, spaces and punctuation are set aside, and a final `s`
+// dropped or an abbreviation written out finds none. A name the list lacks is
+// an `*UnknownNameError`, built by `refusal`, that holds the name as typed,
+// the count of its list in `ListSize`, and its closest names in `Suggestions`,
+// each once, ranked in five steps: the names that fit once a final `s` is
+// dropped from each word of both (`match.MatchDroppingS`); for a module's name
+// alone, the name found by its abbreviations written out through the function
+// the `Service` was given through `WithModuleAbbreviations`, a `search.Option`
+// that `NewService` takes after its two arguments; the closest names by
+// letters (`match.Match`); the names that share a word with it
+// (`match.SharingWords`); and, for a module's written-out name, its closest
+// names by letters and then the names that share a word with it. Letters come
+// before words, and ranking is not reading: no name so ranked is searched for.
+// A list of at most `MaxNamesListed`, 200, names is given whole in `Listed`,
+// with at most `MaxSuggestions` closest names; a longer list is held back,
+// `Listed` nil, when between one and `MaxWordMatches`, 25, of its names fit by
+// an `s` or share a word, and `Suggestions` is then exactly those, all of
+// them; otherwise it too is given whole.
+//
+// `nameResolver` resolves a call's names list by list, in the order the
+// service resolves them, each list fetched once, and gathers every unknown
+// name, a name typed twice once, so that a call is refused once, with one
+// `*UnknownNamesError` that holds them all in order and whose `Unwrap` lets
+// `errors.As` find the first; no search is made for it.
+//
+// A station's name and a system's are never read so: `resolveStationName` and
+// `resolveSystem` drop no `s` and write out no abbreviation, and an unknown
+// station is an `*UnknownNameError` for `VocabStation` with the lookup's own
+// names, no `Listed` and a `ListSize` of 0. A station name is resolved to
+// every spelling the source's lookup returned that matches it, the first in
+// `StationName` and all of them in `StationSpellings`, which only `Service`
+// fills in; `StationQuery.SearchedStationNames` is the one rule the adapter
+// and the verification read, and gives the one name of a query only
+// `Normalize` prepared.
+//
+// # Minor factions
+//
+// A minor faction's name is read by one rule, `resolveFactionName`, for every
+// argument that names one: the names that `Source.FindFactionNames`, the
+// source's faction name lookup, returned and that `match.AllMatches` finds,
+// the one written exactly as typed first, with no `s` dropped and no
+// abbreviation written out; when none matches, the name as typed, if a systems
+// search from the call's reference system for a system where a faction of
+// exactly that name is present, with a page of one row, returns a row that
+// passes verification; and otherwise an `*UnknownNameError` for
+// `VocabFaction`, returned alone, with the lookup's closest names by letters
+// and then by words, no `Listed` and a `ListSize` of 0. The lookup is fuzzy
+// and does not put the best name first, so its first name is never taken on
+// trust, and only a name so found is ever written into a search. Every
+// spelling found is searched, held in a query's `FactionSpellings` and read
+// through `SearchedFactionNames`, the one rule the adapter, the verification
+// and the drop of absent factions read. Faction names are resolved after the
+// names of Spansh's lists, present, then controlling, then absent, and the
+// first unknown one ends the call; no search is made for it.
+//
+// `SystemQuery` takes `FactionsPresent`, every one present, and
+// `ControllingFaction`, which together name at most `MaxFactions`, 2,
+// different factions, names that differ only in case counted once, more being
+// `ProblemAboveJointMax`, and `FactionsAbsent`, at most `MaxFactionsAbsent`,
+// 3, none of them also present or in control once resolved
+// (`ProblemContradicts`); `StationQuery` takes `ControllingFaction`. `Service`
+// hands the source a query with no absent faction (`withoutAbsent`), verifies
+// the page, and then leaves out every row that lists a spelling of an absent
+// faction itself (`dropAbsent`), a system with no faction kept;
+// `SystemPage.Absent`, an `*AbsentScan` that the service sets only then and is
+// nil otherwise, counts the rows the page looked at and left out, and `Total`
+// stays the source's count.
+//
+// Whether a query asks about factions, so that its rows keep and show them, is
+// `SystemQuery.AsksAboutFactions`, the same before and after `Normalize`, and
+// whether every row of its page lists a faction is `EveryRowListsAFaction`;
+// `searchtools` reads both, and `Absent`, and derives none of them from its
+// arguments. A row keeps at most `MaxFactions` factions: the named ones first,
+// each faction of `FactionsPresent` and the controlling one when asked, then
+// those in an asked state, `FactionsOmitted` counting only those in an asked
+// state left out; whether a faction controls its system is
+// `SystemInfo.ControlledBy`. `Service.SystemFactions` lists every minor
+// faction of one system, resolved as a reference system is, from the systems
+// search kept inside it with a page of one row, by influence, none left out
+// and none of a faction's three lists of states cut, with the record's one
+// time, `updated_at`.
+//
+// # Powers and Powerplay roles
+//
+// `SystemQuery` also takes `Powers`, Powers one of which a system's whole list
+// of Powers must hold, whoever controls it, a Power's own systems being asked
+// with `ControllingPowers`, never with the list, since the source's list has
+// been seen to leave out the controlling Power; `PledgeRole` with `RolePower`;
+// and `StationService`, one service. `BodyQuery` takes `SystemPowerStates` and
+// `SystemControllingPowers`, the Powerplay state and the controlling Power of
+// a body's system, any of each. Every Power name of a call, of
+// `ControllingPowers`, `Powers`, `RolePower` or `SystemControllingPowers`, is
+// resolved through `VocabPower` with the call's other names, the body's after
+// the query's other names, the list fetched once for all of them, so that one
+// refusal names every unknown name.
+//
+// A system's role for a pledge is the closed set `PledgeRole`
+// (`AllPledgeRoles`: `reinforcement`, `undermining`, `acquisition`), worked
+// out by one rule, `SystemInfo.RoleFor` in `role.go`, which verification, the
+// mark on a row and the requests a source builds all follow: a system in the
+// unoccupied state is acquisition when its list of Powers, as the source
+// returned it, holds the Power, and has no role otherwise, whatever
+// controlling Power the source names for it, as Spansh does for some; any
+// other system is reinforcement when the Power controls it and undermining
+// when another Power does; and a system no Power controls that is not
+// unoccupied has none; Powers are compared exactly, in the source's spelling.
+// A source asks for a role through `SearchedControllingPowers`,
+// `SearchedPowers` and `SearchedPowerStates`, `RolePowerStates` saying whether
+// the states are the role's own.
+//
+// `Normalize` refuses a role with no `RolePower`, and, with
+// `ProblemNotWithRole` and the field's first such value, `ControllingPowers`
+// with any role, `PowerStates` or `Powers` with acquisition, and the
+// unoccupied state with reinforcement or undermining, whose searches
+// `PowerStates` and `Powers` narrow; a `RolePower` with no role filters
+// nothing. Verification rejects a row whose list of Powers holds none of
+// `Powers`, a row of a role search whose role by `RoleFor` is not the one
+// asked for, a row of a `StationService` search with no station that answers
+// it by `SystemQuery.MatchesStation`, the one rule (the station has a type, is
+// neither a fleet carrier nor a settlement, and offers the service), and a
+// body whose system is in none of `SystemPowerStates` or controlled by none of
+// `SystemControllingPowers`.
+//
+// After verification `Service` marks every row with its role for the query's
+// `RolePower`, none without one, gives the page that Power in the source's
+// spelling (`SystemPage.RolePower`), and trims each row: it keeps at most
+// `MaxPowers`, 12, the number of Powers the game has, of its Powers, none with
+// a name of more than `MaxPowerNameChars`, 24 characters, the controlling
+// Power first, then the Powers the query asks about (`askedPowers`, those of
+// `Powers` and then the role's), then the rest, the kept ones in the source's
+// order, `PowersOmitted` counting the others; at most `MaxConflictPowers`, 5,
+// of its entries of conflict progress, which Spansh has been seen to give for
+// a system in the unoccupied state alone, under the same bound on a name, the
+// asked Powers' first and then those of the highest progress, ordered highest
+// first, ties in the source's order, `ConflictProgressOmitted` counting the
+// others; and, in place of the stations a `StationService` search alone has a
+// source return, the matching station nearest the arrival star,
+// `MatchingStation`, and how many match, `MatchingStations`.
+//
+// # Values a source no longer lists
+//
+// A string a source maps a value to that the source's own list no longer holds
+// is a `*SourceValueMissingError`: it holds the source's word for the list,
+// the missing string and, when the adapter knows it, the domain's value that
+// maps to it as a caller writes it in an argument, and embeds the
+// `SourceContractError` it is, which its `Unwrap` returns, so `errors.As`
+// finds a contract error in it.
+//
+// # Values a source lists that it does not map
+//
+// The other way round, a value a source's list holds that its mapping lacks
+// is noted on the page: `StationPage`, `SystemPage` and `BodyPage` each hold
+// `Unmapped`, a list of `UnmappedNote`s, nil when there is none. A note holds
+// the query field its filter came from, by its Go name as
+// `InvalidQueryError` names a field, the source's word for the list, the
+// values, and how many were left out. A source notes only the covered
+// filters it sends, from the lists it already holds, so no request is added:
+// a system search's allegiance (`Allegiances`), security (`Securities`) and
+// Powerplay state (`PowerStates` when the query names states, `PledgeRole`
+// when the states are a role's of reinforcement or undermining, none for
+// acquisition); a body search's Powerplay state of the body's system
+// (`SystemPowerStates`); and a station search's government (`Governments`),
+// material trader (`MaterialTraders`) and technology broker
+// (`TechBrokers`), in that order on each page. A list with no unmapped value
+// gives no note. A row with such a value is not found by that filter and
+// shows no value for it. `Service` carries the notes through verification,
+// which does not read them, unchanged, and then bounds each: at most
+// `MaxUnmappedValues`, 5, values, none with more than
+// `MaxUnmappedValueChars`, 64, characters, kept in the source's order, the
+// others counted in `Omitted` with those the source left out; a note none of
+// whose values is kept stays, counting them all. A page returned with an
+// error has none, and `Service.SystemFactions` and `Service.StationMarket`
+// read none.
+//
+// # Rare goods
+//
+// `StationQuery.HomeRareGoods` asks for the stations that some rare good comes
+// from: `Normalize` refuses it with a market part, ships or modules
+// (`ProblemNotInSet`, for the field `HomeRareGoods`), since each kind of data
+// has its own age limit, and with no market part its sort is by distance and a
+// sort by price is refused by the rule that exists; a `MaxAgeDays` of 0 is
+// `DefaultRareGoodsMaxAgeDays`, 30, since where a rare good comes from still
+// answers the question when the market is weeks old. Such a query runs only
+// inside a freshness window on the market data, set by `Service` alone, which
+// `MarketWindow` gives as for a market query.
+//
+// A market offer carries the source's two marks, `MarketOffer.Rare` and
+// `HomeStation`, and `MarketOffer.IsHomeRareGood`, both, is the one rule a
+// source keeps a row's rare goods by and verification reads: a row of such a
+// search holds in `Station.RareGoods` every offer so marked, in the source's
+// order, and a row of any other search none. Verification rejects a row of
+// such a search that lists no such offer, which proves the source ignored the
+// filter, or one not so marked, or whose market data lies outside the window,
+// and a row of any other search that lists one; the rows are in order of
+// distance, and every rule of any station query holds as before.
+//
+// After verification `Service` keeps at most `MaxRareGoods`, 4, twice the most
+// seen at one station, of a row's rare goods, the first in the source's order,
+// and counts the rest in `RareGoodsOmitted`. For a query with a market part,
+// the row's `Market` offer carries the two marks as the source gives them, and
+// verification asks nothing of them. No list of rare goods is held: the marks
+// are the one source.
+//
+// # One station's market
+//
+// `StationMarketQuery` asks for the market of one station named by its name:
+// `ReferenceSystem`, `StationName`, `IncludeFleetCarriers`,
+// `IncludeSettlements`, `Limit` and `Page`. Its `Normalize` returns a copy
+// with both names trimmed, and refuses, in this order, a blank reference
+// system and then a blank station name (`ProblemMissing`), a negative limit
+// or one above `MaxMarketEntries`, and a negative page; a `Limit` of 0 is
+// `DefaultMarketEntries`. Both are 175, more than the 162 entries for sale or
+// wanted at the largest market measured, so that one call gives the whole of
+// every market measured.
+//
+// `Service.StationMarket` takes each step once, in this order: it normalises
+// the query, an invalid one making no lookup; resolves the reference system as
+// a search does; resolves the station name to every spelling the source's
+// lookup returned that matches it, by `resolveStationName`, an unknown name
+// being the `*UnknownNameError` for `VocabStation` with no search made; and
+// runs one station search through the source, for every spelling, of the
+// kinds the two switches include, nearest first, a page of one row, asking for
+// the whole market, and verifies it with `VerifyStations`. It never calls
+// `Service.Stations`, which would look the name up again: one lookup of the
+// name and one search. With no row it returns a `*NoStationOfTheNameError`,
+// holding the name as the lookup offered it and the two switches: the lookup
+// offered the name, but no station of the kinds searched carries it, and no
+// market was read. Otherwise its `StationMarket` holds the reference system;
+// the station, the row, whose `MarketEntries` it leaves nil; in `Commodities`
+// the entries for sale or wanted, ordered by category and then by commodity,
+// each compared ignoring case and then as written (`compareEntries`), cut to
+// the page, `Page` × `Limit` up to `Limit` entries and none past the end;
+// `Total`, how many entries are for sale or wanted, and `NotTraded`, how many
+// are neither, which are left out; `OthersNamed`, the source's count for the
+// search less the one shown, never below 0; and `Page` and `Limit`. The market
+// has no freshness window: it is shown whatever its age, with its age.
+//
+// What is for sale and what is wanted is one rule, read through
+// `MarketOffer.ForSale` and `MarketOffer.Wanted` beside `DefaultMinSupply` and
+// `DefaultMinDemand`: an offer is for sale when its supply is at least
+// `DefaultMinSupply`, above 0, and wanted when its demand is at least
+// `DefaultMinDemand`, 2, since the source lists a commodity a station sells
+// with a demand of 1. The tools take both marks from the methods and compare
+// no figure themselves.
+//
+// A `StationQuery` asks for the whole market (`StationQuery.WholeMarket`) only
+// when `Service.StationMarket` built it: the switch is unexported and set by
+// that service alone, as the freshness window is, and `Service.Stations`
+// clears it, so no caller can ask a page of rows for whole markets. A row of
+// such a query holds in `Station.MarketEntries` every entry of its market, a
+// `MarketEntry`, which is a `MarketOffer` and the source's category, empty
+// when it gives none, in the source's order; a row of any other query holds
+// none. `MarketOffer` has no category of its own.
+//
+// `Station.ProhibitedCommodities` are the goods the source lists the station
+// as prohibiting, as the source names them, in its order, none empty, for a
+// query that reads them, and nil for any other. Which queries read them is one
+// rule, `StationQuery.ReadsProhibitedCommodities`, which the adapter and the
+// verification both read: two queries read them, the whole-market query,
+// which shows them, and a query with a `ProhibitedCommodity`, whose rows
+// verification reads them on; only the whole-market query reads the whole
+// market. None means the source lists no prohibited goods for the station,
+// which never means that the station prohibits nothing: the source has such a
+// list for only some stations. `Service.StationMarket` keeps at most
+// `MaxProhibitedCommodities`, 25, more than the 19 names of Spansh's list, the
+// first in the source's order, and counts the rest in
+// `Station.ProhibitedCommoditiesOmitted`.
+//
+// `VerifyStations` also rejects a row of a query that does not ask for the
+// whole market that carries market entries, a row of a query that does not
+// read prohibited goods that carries any, and an entry of a whole market with
+// no commodity's name. Every rule of any station query holds as before.
+//
+// # The station filters
+//
+// A station's government is the closed set `Government` (`AllGovernments`:
+// `communism`, `confederacy`, `cooperative`, `corporate`, `criminal`,
+// `democracy`, `dictatorship`, `engineer`, `feudal`, `megaconstruction`,
+// `none`, `patronage`, `prison`, `prison_colony`, `private_ownership`,
+// `theocracy`), each the source's name in lower case with _ for a space but
+// `criminal`, the government the game has shown as Criminal since its update
+// 4.5.0.0, which Spansh and the game's symbol still call Anarchy; no value is
+// `anarchy`, which stays a system's security level of no police, and a
+// system's or a faction's government stays the source's own text. A type of
+// station is the closed set `StationType` (`AllStationTypes`:
+// `asteroid_base`, `coriolis_starport`, `dockable_planet_station`,
+// `dodec_starport`, `mega_ship`, `ocellus_starport`, `orbis_starport`,
+// `outpost`, `planetary_construction_depot`, `planetary_outpost`,
+// `planetary_port`, `space_construction_depot`, `surface_settlement`), each
+// the source's type name in lower case with _ for a space; the fleet
+// carrier's and the settlement's are not in it. Each set's function returns a
+// new slice each call, and the tool's enums read it.
+//
+// `StationQuery` takes `Governments`, any of them; `StationTypes`, any of
+// them; `ProhibitedCommodity`, one name; and `UpdatedAfter`, a time, the zero
+// time for none. `Normalize` drops a repeated government or type, keeping the
+// first, refuses one outside its set (`ProblemNotInSet`, for `Governments` or
+// `StationTypes`), trims `ProhibitedCommodity`, a blank one meaning none, and
+// keeps `UpdatedAfter`. One rule, `StationQuery.IncludesStation`, decides
+// whether a station of a class and a type is in a query's results: a fleet
+// carrier only with `IncludeFleetCarriers`, a settlement only with
+// `IncludeSettlements`, and any other station when `StationTypes` is empty
+// or holds its type, a type the domain does not know only when it is empty.
+// So `StationTypes` narrows the stations of the default class, and the two
+// switches add carriers and settlements to the types given; the adapter
+// builds its type list from the rule and verification reads it.
+// `IncludesClass` keeps its meaning, which `SystemQuery.MatchesStation` reads.
+//
+// The window of `UpdatedAfter` is the service's alone, as the freshness window
+// is: `Service.Stations` sets it from its clock, from `UpdatedAfter` to now,
+// both in UTC, read through `StationQuery.UpdatedWindow`, and never uses one a
+// query brought. When the window holds no whole second, `UpdatedAfter` later
+// than now among them, the service asks for no search, after resolving the
+// call's names, and answers an empty page: its reference, page, limit and
+// market part set, no row and a total of 0. So no request ever carries a
+// range whose start is after its end. A query whose `UpdatedAfter` is set and
+// that did not come from `Service` has no window, and verification refuses it
+// as the caller's bug, not a breach by the source.
+//
+// `ProhibitedCommodity` is an open name of `VocabProhibitedCommodity`,
+// "prohibited commodity", whose list is the source's list of prohibited goods.
+// `Service` resolves it by `resolveName` with the call's other open names, in
+// the one `nameResolver`, after the commodity, the ships and the modules, so a
+// name the list lacks is refused in the call's one `*UnknownNamesError`, with
+// the list given whole, and no search is made. No final `s` is dropped.
+//
+// A station row holds `Government`, the domain's value, empty when the source
+// gives none or one the domain does not know; `Allegiance`, likewise, empty
+// too for nearly every station of an independent faction, so an empty one
+// never means independent; `Body`, the source's name for the body a surface
+// station is on, empty when it gives none; and `StationType`, the domain's
+// value, empty for a type it does not know, the carrier's and the
+// settlement's among them, beside `Type`, the source's own name.
+//
+// `VerifyStations` reads every new filter on every row: its government is one
+// of `Governments`; `IncludesStation` admits its class and type; it lists
+// `ProhibitedCommodity` among its prohibited goods, exactly as resolved; and
+// its `UpdatedAt` lies inside the window of `UpdatedAfter`, ends included. A
+// row that breaks one is a `*SourceContractError` naming the row.
+//
+// # Imports
+//
+// Imports no HTTP, no MCP and no adapter.
+package search

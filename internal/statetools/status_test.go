@@ -291,6 +291,8 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("powerplay_status", onlyListedPowerplayStatus)
 	t.Run("current_system_politics", onlyListedCurrentSystemPolitics)
 	t.Run("current_system_signals", onlyListedCurrentSystemSignals)
+	t.Run("trade_log", onlyListedTradeLog)
+	t.Run("current_market", onlyListedCurrentMarket)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -508,6 +510,8 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("powerplay_status", powerplayStatusDescriptionRules)
 	t.Run("current_system_politics", currentSystemPoliticsDescriptionRules)
 	t.Run("current_system_signals", currentSystemSignalsDescriptionRules)
+	t.Run("trade_log", tradeLogDescriptionRules)
+	t.Run("current_market", currentMarketDescriptionRules)
 }
 
 // noLegalStateExample checks that neither the description nor the output
@@ -656,6 +660,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("powerplay_status", largestPowerplayStatus)
 	t.Run("current_system_politics", largestCurrentSystemPolitics)
 	t.Run("current_system_signals", largestCurrentSystemSignals)
+	t.Run("trade_log", largestTradeLog)
+	t.Run("current_market", largestCurrentMarket)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

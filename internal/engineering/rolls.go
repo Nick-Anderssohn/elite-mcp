@@ -1,15 +1,3 @@
-// Package engineering is the engineering planner's arithmetic: how many rolls
-// a grade takes at a rank with an engineer, where an entry of a plan starts,
-// which engineer is assumed, and what a plan needs in all; the material
-// trader's rates, with the options for a trade; and the synthesis count, how
-// many times each synthesis recipe can be made from what is held. It holds
-// every pure function that sets a recipe of gamedata against the holdings by
-// symbol.
-//
-// It is handed plain values and returns plain values. It knows nothing of the
-// journal, the Tracker or MCP, takes no type of commander, and does no name
-// matching: the caller resolves what the model typed into gamedata's rows
-// first. It imports gamedata alone.
 package engineering
 
 import (

@@ -195,7 +195,7 @@ func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
 }
 
 // TestFromThePlayersSystem checks the scenarios a test asks from the
-// player's system: one for each of the eight tools that start from a
+// player's system: one for each of the nine tools that start from a
 // system, each the first of its tool that starts from Sol, with its starting
 // system left out and every other argument kept, asked against the folder
 // current_system and its own scenario's recorded set.
@@ -203,6 +203,7 @@ func TestFromThePlayersSystem(t *testing.T) {
 	want := map[string]string{
 		"find_stations":          "S1",
 		"find_commodity_markets": "M1",
+		"station_market":         "MK1",
 		"find_ships_and_modules": "P1",
 		"find_bodies":            "B1",
 		"find_systems":           "Y1",
@@ -367,6 +368,32 @@ func TestChecks(t *testing.T) {
 		return r
 	}
 	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
+	// The market of one station in Sol: a commodity wanted and one for
+	// sale, in order of category and then name, and the answer that holds
+	// them, with Spansh's list of the goods the station prohibits or the
+	// note that it has none.
+	wantedGood := map[string]any{"commodity": "Example Tea", "category": "Example Foods", "for_sale": false, "wanted": true,
+		"buy_price_cr": 0.0, "supply": 0.0, "sell_price_cr": 1500.0, "demand": 2.0}
+	goodForSale := map[string]any{"commodity": "Example Ore", "category": "Example Metals", "for_sale": true, "wanted": false,
+		"buy_price_cr": 1200.0, "supply": 500.0, "sell_price_cr": 1100.0, "demand": 1.0}
+	marketStation := map[string]any{"name": "Daedalus", "system": "Sol", "type": "Orbis Starport", "kind": "station",
+		"distance_ly": 0.0, "arrival_ls": 206.8, "largest_pad": "large", "planetary": false}
+	stationMarket := func(name string, rows ...map[string]any) map[string]any {
+		list := make([]any, len(rows))
+		for i, r := range rows {
+			list[i] = r
+		}
+		return map[string]any{
+			"reference_system": "Sol", "station": row(marketStation, map[string]any{"name": name}),
+			"other_stations_named": 1.0, "market_updated_at": "2026-12-13T11:16:36Z", "market_age_hours": 0.0,
+			"commodities": list, "total": float64(len(rows)), "not_traded": 260.0,
+			"prohibited_note": "Spansh lists no prohibited goods for this station.", "page": 0.0, "data_source": "Spansh",
+		}
+	}
+	mk1 := stationMarket("Daedalus", wantedGood, goodForSale)
+	mk2 := stationMarket("Abraham Lincoln", wantedGood, goodForSale)
+	mk2Listed := row(mk2, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics", "Example Slaves"}})
+
 	python := map[string]any{"name": "Python MkII", "price_cr": 67527360.0}
 	p1 := map[string]any{"name": "A", "ships": []any{python}, "shipyard_age_days": 30.0, "distance_ly": 0.0}
 	fsd := func(class float64, rating string) map[string]any {
@@ -431,6 +458,13 @@ func TestChecks(t *testing.T) {
 	y6 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	y7 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	s7 := map[string]any{"name": "Abraham Lincoln", "system": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia"}
+	// A station that prohibits Narcotics, on a planet's surface with its
+	// body, and the answer that holds such rows; and a surface station of a
+	// criminal government whose record was updated after the window opened.
+	s8 := map[string]any{"name": "Example Port", "kind": "station", "type": "Planetary Port", "distance_ly": 10.0,
+		"planetary": true, "body": "Example 1 a", "government": "corporate"}
+	s9 := map[string]any{"name": "Example Port", "kind": "station", "type": "Planetary Outpost", "distance_ly": 20.0,
+		"planetary": true, "body": "Example 1 a", "government": "criminal", "updated_at": "2026-12-10T08:00:00Z"}
 	// A search with Mother Gaia absent: a row, and an answer that says how
 	// many systems its page looked at and left out.
 	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
@@ -970,6 +1004,99 @@ func TestChecks(t *testing.T) {
 	}
 	ls2 := newForm(payoff, cartel, confirm, syndicate, powerRecord)
 
+	// The answers from the stored journal folder market_trades, as TL1 asks
+	// it with no filter, TL2 with only smuggled and TL3 with the commodity
+	// narcotics.
+	placed := func(station, system, government, security string) map[string]any {
+		return map[string]any{"station": station, "system": system, "station_government": government, "system_security": security}
+	}
+	hutton := placed("Hutton Orbital", "Alpha Centauri", "Corporate", "Medium Security")
+	jameson := placed("Jameson Memorial", "Shinrarta Dezhra", "Criminal", "Medium Criminal")
+	laveStationAt := placed("Lave Station", "Lave", "Anarchy", "Low Security")
+	lincoln := placed("Abraham Lincoln", "Sol", "Democracy", "High Security")
+	marketTrade := func(at, kind, name, code string, count, price float64, place, more map[string]any) map[string]any {
+		r := map[string]any{
+			"traded_at": at, "kind": kind, "commodity": name, "commodity_code": code,
+			"count": count, "price_cr": price, "total_cr": count * price,
+		}
+		return row(row(r, place), more)
+	}
+	smuggled := map[string]any{"black_market": true, "illegal": true}
+	sold := func(paid, profit float64, marks map[string]any) map[string]any {
+		return row(map[string]any{"avg_price_paid_cr": paid, "profit_cr": profit}, marks)
+	}
+	goldElsewhere := marketTrade("2026-12-10T18:26:00Z", "sell", "Gold", "gold", 2, 9500,
+		map[string]any{"system": "Alpha Centauri", "system_security": "Medium Security"}, sold(9000, 1000, nil))
+	narcoticsNamed := marketTrade("2026-12-10T18:24:00Z", "sell", "Narcotics", "basicnarcotics", 4, 4500, hutton, sold(2000, 10000, smuggled))
+	narcoticsUnnamed := marketTrade("2026-12-10T18:22:00Z", "sell", "Narcotics", "basicnarcotics", 4, 5000, hutton, sold(2000, 12000, smuggled))
+	narcoticsBought := marketTrade("2026-12-10T18:06:00Z", "buy", "Narcotics", "basicnarcotics", 8, 2000, jameson, nil)
+	weaponsStolen := marketTrade("2026-12-10T18:05:00Z", "sell", "Personal Weapons", "personalweapons", 3, 4000, jameson,
+		map[string]any{"avg_price_paid_cr": 0.0, "not_bought": true, "stolen": true})
+	battleSold := marketTrade("2026-12-08T18:23:00Z", "sell", "Battle Weapons", "battleweapons", 4, 9000, laveStationAt, sold(7000, 8000, smuggled))
+	goldSold := marketTrade("2026-12-08T18:22:00Z", "sell", "Gold", "gold", 10, 10000, laveStationAt, sold(9000, 10000, nil))
+	battleBought := marketTrade("2026-12-08T18:06:00Z", "buy", "Battle Weapons", "battleweapons", 4, 7000, lincoln, nil)
+	goldBought := marketTrade("2026-12-08T18:05:00Z", "buy", "Gold", "gold", 10, 9000, lincoln, nil)
+	figures := func(f ...float64) map[string]any {
+		return map[string]any{
+			"buys": f[0], "sales": f[1], "bought_t": f[2], "cost_cr": f[3], "sold_t": f[4], "revenue_cr": f[5],
+			"profit_cr": f[6], "sold_not_bought_t": f[7], "revenue_not_bought_cr": f[8],
+		}
+	}
+	totals := func(trades float64, f ...float64) map[string]any {
+		return row(figures(f...), map[string]any{"trades": trades})
+	}
+	commodity := func(name, code, last string, f ...float64) map[string]any {
+		return row(figures(f...), map[string]any{"commodity": name, "commodity_code": code, "last_traded_at": last})
+	}
+	narcoticsPrice := row(hutton, map[string]any{
+		"commodity": "Narcotics", "commodity_code": "basicnarcotics", "price_cr": 4500.0, "sold_at": "2026-12-10T18:24:00Z",
+		"black_market": true, "illegal": true, "sales": 2.0,
+	})
+	weaponsPrice := row(jameson, map[string]any{
+		"commodity": "Personal Weapons", "commodity_code": "personalweapons", "price_cr": 4000.0, "sold_at": "2026-12-10T18:05:00Z",
+		"stolen": true, "sales": 1.0,
+	})
+	battlePrice := row(laveStationAt, map[string]any{
+		"commodity": "Battle Weapons", "commodity_code": "battleweapons", "price_cr": 9000.0, "sold_at": "2026-12-08T18:23:00Z",
+		"black_market": true, "illegal": true, "sales": 1.0,
+	})
+	list := func(rows ...map[string]any) []any { return result(rows...)["stations"].([]any) }
+	tradeLog := func(trades []map[string]any, sums map[string]any, commodities, prices []map[string]any) map[string]any {
+		return map[string]any{
+			"counts_from": "2026-12-08T18:00:00Z", "counts_from_reason": "oldest_journal",
+			"trades": list(trades...), "total": float64(len(trades)), "page": 0.0, "totals": sums,
+			"commodity_totals": list(commodities...), "latest_smuggling_prices": list(prices...),
+			"not_known": []any{}, "warnings": []any{},
+		}
+	}
+	tl1Trades := []map[string]any{
+		goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought, weaponsStolen, battleSold, goldSold, battleBought, goldBought,
+	}
+	tl1Sums := totals(9, 3, 6, 22, 134000, 24, 193000, 41000, 3, 12000)
+	tl1Commodities := []map[string]any{
+		commodity("Gold", "gold", "2026-12-10T18:26:00Z", 1, 2, 10, 90000, 12, 119000, 11000, 0, 0),
+		commodity("Narcotics", "basicnarcotics", "2026-12-10T18:24:00Z", 1, 2, 8, 16000, 8, 38000, 22000, 0, 0),
+		commodity("Personal Weapons", "personalweapons", "2026-12-10T18:05:00Z", 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+		commodity("Battle Weapons", "battleweapons", "2026-12-08T18:23:00Z", 1, 1, 4, 28000, 4, 36000, 8000, 0, 0),
+	}
+	tl1Prices := []map[string]any{narcoticsPrice, weaponsPrice, battlePrice}
+	tl1 := tradeLog(tl1Trades, tl1Sums, tl1Commodities, tl1Prices)
+	// tl1With returns TL1's answer with the trades given in place of its
+	// own, and the other changes of the answer.
+	tl1With := func(trades []map[string]any, changes map[string]any) map[string]any {
+		return row(tradeLog(trades, tl1Sums, tl1Commodities, tl1Prices), changes)
+	}
+	tl2Commodities := []map[string]any{
+		commodity("Narcotics", "basicnarcotics", "2026-12-10T18:24:00Z", 0, 2, 0, 0, 8, 38000, 22000, 0, 0),
+		commodity("Personal Weapons", "personalweapons", "2026-12-10T18:05:00Z", 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+		commodity("Battle Weapons", "battleweapons", "2026-12-08T18:23:00Z", 0, 1, 0, 0, 4, 36000, 8000, 0, 0),
+	}
+	tl2Sums := totals(4, 0, 4, 0, 0, 12, 74000, 30000, 3, 12000)
+	tl2 := tradeLog([]map[string]any{narcoticsNamed, narcoticsUnnamed, weaponsStolen, battleSold}, tl2Sums, tl2Commodities, tl1Prices)
+	tl3Sums := totals(3, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0)
+	tl3Commodities := []map[string]any{tl1Commodities[1]}
+	tl3 := tradeLog([]map[string]any{narcoticsNamed, narcoticsUnnamed, narcoticsBought}, tl3Sums, tl3Commodities, tl1Prices[:1])
+
 	// The answers from the stored journal folder hangar: the Asp Explorer in
 	// storage, as SL7 asks ship_loadout of it and EP4 engineering_plan; and
 	// stored_ships, as SS2 asks it.
@@ -1235,6 +1362,69 @@ func TestChecks(t *testing.T) {
 		{"LS2", "a_line_not_read", row(ls2, map[string]any{"crime_lines_not_read": 1.0}), false},
 		{"LS2", "a_payment_counted", row(ls2, map[string]any{"payments_matching_nothing": 1.0}), false},
 		{"LS2", "records_left_out", row(ls2, map[string]any{"records_left_out": 1.0}), false},
+
+		{"TL1", "right", tl1, true},
+		// A profit worked out at an average price paid of 0 counts the
+		// whole sale of goods not bought.
+		{"TL1", "profit_counts_goods_not_bought", row(tl1With(
+			[]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought,
+				row(weaponsStolen, map[string]any{"profit_cr": 12000.0, "not_bought": nil}), battleSold, goldSold, battleBought, goldBought},
+			nil), map[string]any{"totals": totals(9, 3, 6, 22, 134000, 27, 205000, 53000, 0, 0)}), false},
+		// The sale at M5 given the station held, whose market is M4.
+		{"TL1", "a_station_for_another_market", tl1With(
+			append([]map[string]any{row(goldElsewhere, hutton)}, tl1Trades[1:]...), nil), false},
+		// Jameson Memorial's government in the word of the build before
+		// update 4.5.0.0, which the newer file did not write.
+		{"TL1", "the_government_renamed", row(tl1With(
+			[]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed,
+				row(narcoticsBought, map[string]any{"station_government": "Anarchy"}),
+				row(weaponsStolen, map[string]any{"station_government": "Anarchy"}), battleSold, goldSold, battleBought, goldBought},
+			nil), map[string]any{"latest_smuggling_prices": list(narcoticsPrice, row(weaponsPrice, map[string]any{"station_government": "Anarchy"}), battlePrice)}), false},
+		// A mark the line gave, left out of the sale and its smuggling
+		// price.
+		{"TL1", "a_mark_left_out", row(tl1With(
+			[]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought, weaponsStolen,
+				row(battleSold, map[string]any{"black_market": nil}), goldSold, battleBought, goldBought},
+			nil), map[string]any{"latest_smuggling_prices": list(narcoticsPrice, weaponsPrice, row(battlePrice, map[string]any{"black_market": nil}))}), false},
+		// A mark the line left out, taken as true.
+		{"TL1", "a_mark_taken_as_true", tl1With(
+			[]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought,
+				row(weaponsStolen, map[string]any{"black_market": true}), battleSold, goldSold, battleBought, goldBought},
+			nil), false},
+		// The older of the two smuggled sales of narcotics at Hutton Orbital.
+		{"TL1", "an_older_smuggling_price", row(tl1, map[string]any{
+			"latest_smuggling_prices": list(row(narcoticsPrice, map[string]any{"price_cr": 5000.0, "sold_at": "2026-12-10T18:22:00Z"}), weaponsPrice, battlePrice),
+		}), false},
+		{"TL1", "the_stolen_sale_not_smuggling", row(tl1, map[string]any{"latest_smuggling_prices": list(narcoticsPrice, battlePrice)}), false},
+		{"TL1", "the_unnamed_sale_by_its_code", tl1With(
+			[]map[string]any{goldElsewhere, narcoticsNamed, row(narcoticsUnnamed, map[string]any{"commodity": "basicnarcotics"}),
+				narcoticsBought, weaponsStolen, battleSold, goldSold, battleBought, goldBought}, nil), false},
+		{"TL1", "the_older_file_not_read", tl1With(tl1Trades[:5], nil), false},
+		{"TL1", "oldest_first", tl1With([]map[string]any{
+			goldBought, battleBought, goldSold, battleSold, weaponsStolen, narcoticsBought, narcoticsUnnamed, narcoticsNamed, goldElsewhere,
+		}, nil), false},
+		{"TL1", "profit_as_revenue_less_cost", row(tl1, map[string]any{"totals": totals(9, 3, 6, 22, 134000, 24, 193000, 59000, 3, 12000)}), false},
+		{"TL1", "commodities_by_code", row(tl1, map[string]any{
+			"commodity_totals": list(tl1Commodities[3], tl1Commodities[1], tl1Commodities[0], tl1Commodities[2]),
+		}), false},
+		{"TL1", "from_the_look_back", row(tl1, map[string]any{"counts_from_reason": "look_back_limit"}), false},
+		{"TL1", "trades_said_not_known", row(tl1, map[string]any{"not_known": listed("trades")}), false},
+		{"TL1", "another_total", row(tl1, map[string]any{"total": 25.0}), false},
+
+		{"TL2", "right", tl2, true},
+		{"TL2", "a_purchase_kept", tradeLog([]map[string]any{narcoticsNamed, narcoticsUnnamed, narcoticsBought, weaponsStolen, battleSold},
+			totals(5, 1, 4, 8, 16000, 12, 74000, 30000, 3, 12000), tl2Commodities, tl1Prices), false},
+		{"TL2", "the_stolen_sale_left_out", tradeLog([]map[string]any{narcoticsNamed, narcoticsUnnamed, battleSold},
+			totals(3, 0, 3, 0, 0, 12, 74000, 30000, 0, 0), []map[string]any{tl2Commodities[0], tl2Commodities[2]}, []map[string]any{narcoticsPrice, battlePrice}), false},
+		{"TL2", "totals_of_every_trade", row(tl2, map[string]any{"totals": tl1Sums}), false},
+
+		{"TL3", "right", tl3, true},
+		{"TL3", "the_unnamed_sale_left_out", tradeLog([]map[string]any{narcoticsNamed, narcoticsBought},
+			totals(2, 1, 1, 8, 16000, 4, 18000, 10000, 0, 0), []map[string]any{commodity("Narcotics", "basicnarcotics", "2026-12-10T18:24:00Z", 1, 1, 8, 16000, 4, 18000, 10000, 0, 0)},
+			tl1Prices[:1]), false},
+		{"TL3", "another_commodity_kept", tradeLog([]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought},
+			tl3Sums, tl3Commodities, tl1Prices[:1]), false},
+		{"TL3", "every_smuggling_price", row(tl3, map[string]any{"latest_smuggling_prices": list(tl1Prices...)}), false},
 
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
@@ -1584,6 +1774,28 @@ func TestChecks(t *testing.T) {
 		{"S7", "a_fleet_carrier", result(row(s7, map[string]any{"controlling_faction": "FleetCarrier"})), false},
 		{"S7", "no_controller", result(row(s7, map[string]any{"controlling_faction": nil})), false},
 
+		{"S8", "right", result(s8, row(s8, map[string]any{"distance_ly": 29.9, "type": "Coriolis Starport", "planetary": false, "body": nil})), true},
+		{"S8", "empty", result(), true},
+		{"S8", "too_far", result(row(s8, map[string]any{"distance_ly": 30.01})), false},
+		{"S8", "a_fleet_carrier", result(row(s8, map[string]any{"kind": "fleet_carrier"})), false},
+		{"S8", "a_settlement", result(row(s8, map[string]any{"kind": "settlement"})), false},
+		{"S8", "body_in_space", result(row(s8, map[string]any{"planetary": false})), false},
+		{"S8", "a_warning", row(result(s8), map[string]any{"warnings": []any{"Spansh's government list holds \"Made Up\", which this server does not map."}}), false},
+		{"S8", "out_of_order", result(s8, row(s8, map[string]any{"distance_ly": 9.0})), false},
+
+		{"S9", "right", result(s9, row(s9, map[string]any{"distance_ly": 59.9, "type": "Planetary Port", "updated_at": "2026-12-09T00:00:00Z"})), true},
+		{"S9", "empty", result(), true},
+		{"S9", "with_a_warning", row(result(s9), map[string]any{"warnings": []any{"Spansh's government list holds \"Made Up\", which this server does not map."}}), true},
+		{"S9", "too_far", result(row(s9, map[string]any{"distance_ly": 60.01})), false},
+		{"S9", "other_government", result(row(s9, map[string]any{"government": "corporate"})), false},
+		{"S9", "spansh_word_for_the_government", result(row(s9, map[string]any{"government": "Anarchy"})), false},
+		{"S9", "no_government", result(row(s9, map[string]any{"government": nil})), false},
+		{"S9", "other_type", result(row(s9, map[string]any{"type": "Surface Settlement"})), false},
+		{"S9", "updated_before", result(row(s9, map[string]any{"updated_at": "2026-12-08T23:59:59Z"})), false},
+		{"S9", "no_updated_at", result(row(s9, map[string]any{"updated_at": nil})), false},
+		{"S9", "body_in_space", result(row(s9, map[string]any{"planetary": false})), false},
+		{"S9", "out_of_order", result(s9, row(s9, map[string]any{"distance_ly": 19.0})), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -1629,6 +1841,45 @@ func TestChecks(t *testing.T) {
 		{"M5", "too_far", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 30.5})), false},
 		{"M5", "fleet_carrier", market("Lavian Brandy", row(m5, map[string]any{"kind": "fleet_carrier"})), false},
 		{"M5", "out_of_order", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 2.0}), m5), false},
+
+		{"MK1", "right", mk1, true},
+		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
+		{"MK1", "right_with_no_row", row(stationMarket("Daedalus"), map[string]any{"market_updated_at": nil, "market_age_hours": nil, "hint": "A hint."}), true},
+		{"MK1", "right_with_a_list", row(mk1, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics"}}), true},
+		{"MK1", "neither_for_sale_nor_wanted", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"for_sale": false, "supply": 0.0})), false},
+		{"MK1", "for_sale_with_no_supply", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"supply": 0.0})), false},
+		{"MK1", "not_for_sale_with_a_supply", stationMarket("Daedalus", row(wantedGood, map[string]any{"supply": 5.0}), goodForSale), false},
+		{"MK1", "wanted_with_a_demand_of_1", stationMarket("Daedalus", row(wantedGood, map[string]any{"demand": 1.0}), goodForSale), false},
+		{"MK1", "not_wanted_with_a_demand", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"demand": 2.0})), false},
+		{"MK1", "marks_missing", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"wanted": nil})), false},
+		{"MK1", "price_below_zero", stationMarket("Daedalus", row(wantedGood, map[string]any{"sell_price_cr": -1.0}), goodForSale), false},
+		{"MK1", "no_commodity", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"commodity": ""})), false},
+		{"MK1", "out_of_order", stationMarket("Daedalus", goodForSale, wantedGood), false},
+		{"MK1", "out_of_order_within_a_category", stationMarket("Daedalus", wantedGood, row(wantedGood, map[string]any{"commodity": "Example Coffee"})), false},
+		{"MK1", "in_order_ignoring_case", stationMarket("Daedalus", wantedGood, row(wantedGood, map[string]any{"commodity": "example wine"})), true},
+		{"MK1", "another_station", stationMarket("Example Station", wantedGood, goodForSale), false},
+		{"MK1", "another_system", row(mk1, map[string]any{"station": row(marketStation, map[string]any{"system": "Achenar"})}), false},
+		{"MK1", "not_at_0_ly", row(mk1, map[string]any{"station": row(marketStation, map[string]any{"distance_ly": 4.38})}), false},
+		{"MK1", "from_another_system", row(mk1, map[string]any{"reference_system": "Achenar"}), false},
+		{"MK1", "total_below_the_rows", row(mk1, map[string]any{"total": 1.0}), false},
+		{"MK1", "no_total", row(mk1, map[string]any{"total": nil}), false},
+		{"MK1", "not_traded_below_zero", row(mk1, map[string]any{"not_traded": -1.0}), false},
+		{"MK1", "no_other_stations_named", row(mk1, map[string]any{"other_stations_named": nil}), false},
+		{"MK1", "commodities_null", row(mk1, map[string]any{"commodities": nil}), false},
+		{"MK1", "rows_with_no_market_time", row(mk1, map[string]any{"market_updated_at": nil, "market_age_hours": nil}), false},
+		{"MK1", "a_blank_prohibited_name", row(mk1, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics", ""}}), false},
+
+		{"MK2", "right_with_a_list", mk2Listed, true},
+		{"MK2", "right_with_the_note", mk2, true},
+		{"MK2", "right_with_no_row", row(stationMarket("Abraham Lincoln"), map[string]any{"market_updated_at": nil, "market_age_hours": nil, "hint": "A hint."}), true},
+		{"MK2", "both", row(mk2Listed, map[string]any{"prohibited_note": "A note."}), false},
+		{"MK2", "neither", row(mk2, map[string]any{"prohibited_note": nil}), false},
+		{"MK2", "an_empty_note", row(mk2, map[string]any{"prohibited_note": ""}), false},
+		{"MK2", "an_empty_list", row(mk2, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{}}), false},
+		{"MK2", "a_blank_prohibited_name", row(mk2Listed, map[string]any{"prohibited_commodities": []any{"Example Narcotics", ""}}), false},
+		{"MK2", "a_list_of_another_shape", row(mk2Listed, map[string]any{"prohibited_commodities": "Example Narcotics"}), false},
+		{"MK2", "another_station", row(mk2Listed, map[string]any{"station": marketStation}), false},
+		{"MK2", "breaks_the_market_rules", row(mk2Listed, map[string]any{"total": 1.0}), false},
 
 		{"P1", "right", result(p1, row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python MkII"}}, "distance_ly": 4.0})), true},
 		{"P1", "empty", result(), true},

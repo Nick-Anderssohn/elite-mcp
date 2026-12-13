@@ -705,6 +705,39 @@ func cycleWeek(result map[string]any) (field string, ok bool) {
 	return "", true
 }
 
+// notBefore requires the row's field to be a time in RFC 3339, in UTC, at or
+// after earliest.
+func notBefore(field string, earliest time.Time) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s", field)
+		}
+		t, ok := utcTime(raw)
+		if !ok {
+			return fmt.Errorf("%s is %v, want a time in RFC 3339 in UTC", field, raw)
+		}
+		if t.Before(earliest) {
+			return fmt.Errorf("%s is %v, before %s", field, raw, earliest.Format(time.RFC3339))
+		}
+		return nil
+	}
+}
+
+// bodyOnlyOnASurface requires a station row to have no body unless its
+// planetary is true: find_stations names the body of a station on a
+// planet's surface alone.
+func bodyOnlyOnASurface(row map[string]any) error {
+	body, ok := row["body"]
+	if !ok {
+		return nil
+	}
+	if row["planetary"] != true {
+		return fmt.Errorf("has body %v, and planetary is %v, want true", body, row["planetary"])
+	}
+	return nil
+}
+
 // utcTime returns v as a time when it is a text in RFC 3339 that names UTC.
 func utcTime(v any) (time.Time, bool) {
 	s, ok := v.(string)
@@ -1094,5 +1127,211 @@ func warningNames(name string) func(map[string]any) error {
 			}
 		}
 		return fmt.Errorf("no warning of the result names %s: %v", name, warnings)
+	}
+}
+
+// leastDemandWanted is the least demand at which a station wants a
+// commodity: search.DefaultMinDemand, written out here, as the comment on
+// Scenario.Check allows, because this package imports no project package.
+// Spansh lists a commodity a station sells with a demand of 1, which is no
+// demand.
+const leastDemandWanted = 2
+
+// marketOf returns a Check that requires an answer of station_market to be
+// the market of the station named station in Sol, asked from Sol: the
+// answer names Sol, and its station is station, in Sol, at 0 ly; its counts
+// other_stations_named, total and not_traded are numbers of 0 or more, and
+// total is at least the rows of the page; every row has a commodity with
+// text, both marks, at least one of them true, each following its figure,
+// for_sale exactly when supply is above 0 and wanted exactly when demand is
+// leastDemandWanted or more, and no price below 0; the rows are in order of
+// category and then commodity, ignoring case; with rows, market_updated_at
+// has text; and a list of prohibited goods, when present, names each with
+// text. It asserts no count, price or commodity's name, which change from
+// day to day.
+func marketOf(station string) func(map[string]any) error {
+	return all(
+		resultIs("reference_system", "Sol"),
+		resultHas("station", fieldsAre(map[string]any{"name": station, "system": "Sol", "distance_ly": 0.0})),
+		resultPasses(atLeast("other_stations_named", 0)),
+		resultPasses(atLeast("total", 0)),
+		resultPasses(atLeast("not_traded", 0)),
+		totalCoversCommodities,
+		eachRowOf(commodityRows, byCategoryThenCommodity,
+			fieldHasText("commodity"),
+			marksFollowFigures,
+			atLeast("buy_price_cr", 0),
+			atLeast("sell_price_cr", 0),
+		),
+		marketTimeWithRows,
+		prohibitedNamesHaveText,
+	)
+}
+
+// totalCoversCommodities requires an answer of station_market to give a
+// total of at least the rows of its page.
+func totalCoversCommodities(result map[string]any) error {
+	rows, err := rowsUnder(result, commodityRows)
+	if err != nil {
+		return err
+	}
+	total, err := number(result, "total")
+	if err != nil {
+		return fmt.Errorf("the result %w", err)
+	}
+	if total < float64(len(rows)) {
+		return fmt.Errorf("total is %v, below the %d rows of the page", total, len(rows))
+	}
+	return nil
+}
+
+// marksFollowFigures requires a row of station_market to have for_sale and
+// wanted, each true or false, at least one of them true, for_sale true
+// exactly when supply is above 0, and wanted true exactly when demand is
+// leastDemandWanted or more.
+func marksFollowFigures(row map[string]any) error {
+	forSale, ok := row["for_sale"].(bool)
+	if !ok {
+		return fmt.Errorf("for_sale is %v, want true or false", row["for_sale"])
+	}
+	wanted, ok := row["wanted"].(bool)
+	if !ok {
+		return fmt.Errorf("wanted is %v, want true or false", row["wanted"])
+	}
+	if !forSale && !wanted {
+		return errors.New("is neither for_sale nor wanted")
+	}
+	supply, err := number(row, "supply")
+	if err != nil {
+		return err
+	}
+	demand, err := number(row, "demand")
+	if err != nil {
+		return err
+	}
+	if forSale != (supply > 0) {
+		return fmt.Errorf("for_sale is %v with a supply of %v", forSale, supply)
+	}
+	if wanted != (demand >= leastDemandWanted) {
+		return fmt.Errorf("wanted is %v with a demand of %v", wanted, demand)
+	}
+	return nil
+}
+
+// byCategoryThenCommodity requires the rows of station_market in order of
+// category and then commodity, each compared ignoring case; a row with no
+// category sorts as an empty one.
+func byCategoryThenCommodity(rows []map[string]any) error {
+	key := func(row map[string]any) (string, string) {
+		category, _ := row["category"].(string)
+		commodity, _ := row["commodity"].(string)
+		return strings.ToLower(category), strings.ToLower(commodity)
+	}
+	for i := 1; i < len(rows); i++ {
+		ac, an := key(rows[i-1])
+		bc, bn := key(rows[i])
+		if ac > bc || (ac == bc && an > bn) {
+			return fmt.Errorf("rows %d and %d are not in order of category and then commodity: %v, %v before %v, %v",
+				i-1, i, rows[i-1]["category"], rows[i-1]["commodity"], rows[i]["category"], rows[i]["commodity"])
+		}
+	}
+	return nil
+}
+
+// marketTimeWithRows requires an answer of station_market that has rows to
+// say when the market was last reported, in market_updated_at.
+func marketTimeWithRows(result map[string]any) error {
+	rows, err := rowsUnder(result, commodityRows)
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return resultPasses(fieldHasText("market_updated_at"))(result)
+}
+
+// prohibitedNamesHaveText requires the prohibited_commodities of an answer
+// of station_market, when present, to be a list of texts that are not
+// empty.
+func prohibitedNamesHaveText(result map[string]any) error {
+	raw, ok := result["prohibited_commodities"]
+	if !ok {
+		return nil
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return fmt.Errorf("prohibited_commodities is %T, want a list", raw)
+	}
+	for i, v := range list {
+		if s, ok := v.(string); !ok || s == "" {
+			return fmt.Errorf("entry %d of prohibited_commodities is %v, want a text that is not empty", i, v)
+		}
+	}
+	return nil
+}
+
+// prohibitedListOrNote requires an answer of station_market to give exactly
+// one of these: a list of prohibited goods, each named with text, or a
+// prohibited_note with text, which says that Spansh lists none.
+func prohibitedListOrNote(result map[string]any) error {
+	_, listed := result["prohibited_commodities"]
+	note, _ := result["prohibited_note"].(string)
+	_, noted := result["prohibited_note"]
+	switch {
+	case listed && noted:
+		return errors.New("the result has both prohibited_commodities and prohibited_note")
+	case listed:
+		if err := listNotEmpty("prohibited_commodities")(result); err != nil {
+			return fmt.Errorf("the result's %w", err)
+		}
+		return prohibitedNamesHaveText(result)
+	case note != "":
+		return nil
+	}
+	return fmt.Errorf("the result has no prohibited_commodities and a prohibited_note of %v, want a text", result["prohibited_note"])
+}
+
+// noRowOf returns a Check that requires no row of the result's list of rows
+// under key to have field equal to any of unwanted: a commodity the station
+// does not trade is left out of current_market's rows.
+func noRowOf(key, field string, unwanted ...any) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		for i, row := range rows {
+			if slices.Contains(unwanted, row[field]) {
+				return fmt.Errorf("row %d of the result's %s has %s %v, which no row may have", i, key, field, row[field])
+			}
+		}
+		return nil
+	}
+}
+
+// notKnownHowHolds returns a Check that requires the entry of the result's
+// not_known that names part to have a how_to_get_it that is a text holding
+// each of words: the answer says how the game comes to write what it lacks.
+func notKnownHowHolds(part string, words ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		list, _ := result["not_known"].([]any)
+		for _, e := range list {
+			entry, _ := e.(map[string]any)
+			if entry["part"] != part {
+				continue
+			}
+			how, ok := entry["how_to_get_it"].(string)
+			if !ok {
+				return fmt.Errorf("the not_known entry of %s has how_to_get_it %v, want a text", part, entry["how_to_get_it"])
+			}
+			for _, w := range words {
+				if !strings.Contains(how, w) {
+					return fmt.Errorf("the how_to_get_it of %s is %q, which lacks %q", part, how, w)
+				}
+			}
+			return nil
+		}
+		return fmt.Errorf("the result's not_known has no entry of %s: %v", part, result["not_known"])
 	}
 }

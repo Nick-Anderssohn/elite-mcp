@@ -126,7 +126,7 @@ func TestStationNameFilterHoldsEverySpelling(t *testing.T) {
 	ctx := context.Background()
 	nameFilter := func(t *testing.T, q search.StationQuery) built {
 		t.Helper()
-		req, err := seededClient(t).stationSearch(ctx, q)
+		req, _, err := seededClient(t).stationSearch(ctx, q)
 		if err != nil {
 			t.Fatal(err)
 		}

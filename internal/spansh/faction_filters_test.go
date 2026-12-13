@@ -48,7 +48,7 @@ func TestFactionFilterBuilders(t *testing.T) {
 		if src.gotSystem == nil {
 			t.Fatal("no search reached the source")
 		}
-		req, err := seededClient(t).systemSearch(ctx, *src.gotSystem)
+		req, _, err := seededClient(t).systemSearch(ctx, *src.gotSystem)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,7 +85,7 @@ func TestFactionFilterBuilders(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req, err := seededClient(t).stationSearch(ctx, q)
+		req, _, err := seededClient(t).stationSearch(ctx, q)
 		if err != nil {
 			t.Fatal(err)
 		}

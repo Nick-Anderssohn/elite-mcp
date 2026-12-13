@@ -1,0 +1,3127 @@
+{
+  "count": 1,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "controlling_minor_faction": "Mother Gaia",
+      "distance": 0.0,
+      "distance_to_arrival": 507.060455,
+      "has_large_pad": true,
+      "id": "128016896",
+      "is_planetary": false,
+      "large_pads": 5,
+      "market": [
+        {
+          "buy_price": 2005,
+          "category": "Technology",
+          "commodity": "Advanced Catalysers",
+          "demand": 0,
+          "sell_price": 1985,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Advanced Medicines",
+          "demand": 197051,
+          "sell_price": 1675,
+          "supply": 0
+        },
+        {
+          "buy_price": 2146,
+          "category": "Foods",
+          "commodity": "Aepyornis Egg",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2124,
+          "supply": 0
+        },
+        {
+          "buy_price": 715,
+          "category": "Medicines",
+          "commodity": "Agri-Medicines",
+          "demand": 0,
+          "sell_price": 707,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Chemicals",
+          "commodity": "Agronomic Treatment",
+          "demand": 1744,
+          "sell_price": 3584,
+          "supply": 0
+        },
+        {
+          "buy_price": 1149,
+          "category": "Consumer Items",
+          "commodity": "Alacarakmo Skin Art",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1137,
+          "supply": 0
+        },
+        {
+          "buy_price": 2052,
+          "category": "Foods",
+          "commodity": "Albino Quechua Mammoth Meat",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2031,
+          "supply": 0
+        },
+        {
+          "buy_price": 124429,
+          "category": "Minerals",
+          "commodity": "Alexandrite",
+          "demand": 0,
+          "sell_price": 123197,
+          "supply": 0
+        },
+        {
+          "buy_price": 49,
+          "category": "Foods",
+          "commodity": "Algae",
+          "demand": 0,
+          "sell_price": 48,
+          "supply": 0
+        },
+        {
+          "buy_price": 614,
+          "category": "Consumer Items",
+          "commodity": "Altairian Skin",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 607,
+          "supply": 0
+        },
+        {
+          "buy_price": 1755,
+          "category": "Metals",
+          "commodity": "Aluminium",
+          "demand": 0,
+          "sell_price": 1737,
+          "supply": 0
+        },
+        {
+          "buy_price": 368,
+          "category": "Medicines",
+          "commodity": "Alya Body Soap",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 364,
+          "supply": 0
+        },
+        {
+          "buy_price": 15127,
+          "category": "Salvage",
+          "commodity": "Ancient Key",
+          "demand": 0,
+          "sell_price": 14977,
+          "supply": 0
+        },
+        {
+          "buy_price": 714,
+          "category": "Consumer Items",
+          "commodity": "Anduliga Fire Works",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 706,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Animal Meat",
+          "demand": 169704,
+          "sell_price": 1838,
+          "supply": 0
+        },
+        {
+          "buy_price": 210,
+          "category": "Technology",
+          "commodity": "Animal Monitors",
+          "demand": 0,
+          "sell_price": 207,
+          "supply": 0
+        },
+        {
+          "buy_price": 33201,
+          "category": "Salvage",
+          "commodity": "Anomaly Particles",
+          "demand": 0,
+          "sell_price": 32872,
+          "supply": 0
+        },
+        {
+          "buy_price": 141510,
+          "category": "Salvage",
+          "commodity": "Antique Jewellery",
+          "demand": 0,
+          "sell_price": 140108,
+          "supply": 0
+        },
+        {
+          "buy_price": 1448,
+          "category": "Foods",
+          "commodity": "Any Na Coffee",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1433,
+          "supply": 0
+        },
+        {
+          "buy_price": 2825,
+          "category": "Legal Drugs",
+          "commodity": "Apa Vietii",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2797,
+          "supply": 0
+        },
+        {
+          "buy_price": 189,
+          "category": "Technology",
+          "commodity": "Aquaponic Systems",
+          "demand": 0,
+          "sell_price": 187,
+          "supply": 0
+        },
+        {
+          "buy_price": 963,
+          "category": "Foods",
+          "commodity": "Arouca Conventual Sweets",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 953,
+          "supply": 0
+        },
+        {
+          "buy_price": 4812,
+          "category": "Machinery",
+          "commodity": "Articulation Motors",
+          "demand": 0,
+          "sell_price": 4764,
+          "supply": 0
+        },
+        {
+          "buy_price": 14312,
+          "category": "Salvage",
+          "commodity": "Assault Plans",
+          "demand": 0,
+          "sell_price": 14170,
+          "supply": 0
+        },
+        {
+          "buy_price": 286,
+          "category": "Machinery",
+          "commodity": "Atmospheric Processors",
+          "demand": 0,
+          "sell_price": 283,
+          "supply": 0
+        },
+        {
+          "buy_price": 2629,
+          "category": "Technology",
+          "commodity": "Auto-Fabricators",
+          "demand": 0,
+          "sell_price": 2602,
+          "supply": 0
+        },
+        {
+          "buy_price": 5206,
+          "category": "Technology",
+          "commodity": "Az Cancri Formula 42",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 5154,
+          "supply": 0
+        },
+        {
+          "buy_price": 3332,
+          "category": "Foods",
+          "commodity": "Azure Milk",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 3299,
+          "supply": 0
+        },
+        {
+          "buy_price": 361,
+          "category": "Foods",
+          "commodity": "Baked Greebles",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 357,
+          "supply": 0
+        },
+        {
+          "buy_price": 668,
+          "category": "Foods",
+          "commodity": "Baltah'sine Vacuum Krill",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 661,
+          "supply": 0
+        },
+        {
+          "buy_price": 507,
+          "category": "Textiles",
+          "commodity": "Banki Amphibious Leather",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 501,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Basic Medicines",
+          "demand": 23948,
+          "sell_price": 498,
+          "supply": 0
+        },
+        {
+          "buy_price": 874,
+          "category": "Legal Drugs",
+          "commodity": "Bast Snake Gin",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 865,
+          "supply": 0
+        },
+        {
+          "buy_price": 50647,
+          "category": "Minerals",
+          "commodity": "Bastnasite",
+          "demand": 0,
+          "sell_price": 50145,
+          "supply": 0
+        },
+        {
+          "buy_price": 668,
+          "category": "Minerals",
+          "commodity": "Bauxite",
+          "demand": 0,
+          "sell_price": 661,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Legal Drugs",
+          "commodity": "Beer",
+          "demand": 486181,
+          "sell_price": 630,
+          "supply": 0
+        },
+        {
+          "buy_price": 714,
+          "category": "Textiles",
+          "commodity": "Belalans Ray Leather",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 706,
+          "supply": 0
+        },
+        {
+          "buy_price": 75784,
+          "category": "Minerals",
+          "commodity": "Benitoite",
+          "demand": 0,
+          "sell_price": 75033,
+          "supply": 0
+        },
+        {
+          "buy_price": 13301,
+          "category": "Minerals",
+          "commodity": "Bertrandite",
+          "demand": 0,
+          "sell_price": 13169,
+          "supply": 0
+        },
+        {
+          "buy_price": 31058,
+          "category": "Metals",
+          "commodity": "Beryllium",
+          "demand": 0,
+          "sell_price": 30750,
+          "supply": 0
+        },
+        {
+          "buy_price": 668,
+          "category": "Technology",
+          "commodity": "Bioreducing Lichen",
+          "demand": 0,
+          "sell_price": 661,
+          "supply": 0
+        },
+        {
+          "buy_price": 61,
+          "category": "Waste",
+          "commodity": "Biowaste",
+          "demand": 1,
+          "sell_price": 36,
+          "supply": 78658
+        },
+        {
+          "buy_price": 1653,
+          "category": "Metals",
+          "commodity": "Bismuth",
+          "demand": 0,
+          "sell_price": 1636,
+          "supply": 0
+        },
+        {
+          "buy_price": 72878,
+          "category": "Salvage",
+          "commodity": "Bone Fragments",
+          "demand": 0,
+          "sell_price": 72156,
+          "supply": 0
+        },
+        {
+          "buy_price": 19984,
+          "category": "Minerals",
+          "commodity": "Bromellite",
+          "demand": 0,
+          "sell_price": 19786,
+          "supply": 0
+        },
+        {
+          "buy_price": 70,
+          "category": "Consumer Items",
+          "commodity": "Buckyball Beer Mats",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 69,
+          "supply": 0
+        },
+        {
+          "buy_price": 1538,
+          "category": "Machinery",
+          "commodity": "Building Fabricators",
+          "demand": 0,
+          "sell_price": 1522,
+          "supply": 0
+        },
+        {
+          "buy_price": 1918,
+          "category": "Foods",
+          "commodity": "CD-75 Kitten Brand Coffee",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1899,
+          "supply": 0
+        },
+        {
+          "buy_price": 4234,
+          "category": "Industrial Materials",
+          "commodity": "CMM Composite",
+          "demand": 0,
+          "sell_price": 4192,
+          "supply": 0
+        },
+        {
+          "buy_price": 52236,
+          "category": "Salvage",
+          "commodity": "Caustic Tissue Sample",
+          "demand": 0,
+          "sell_price": 51718,
+          "supply": 0
+        },
+        {
+          "buy_price": 2659,
+          "category": "Legal Drugs",
+          "commodity": "Centauri Mega Gin",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2632,
+          "supply": 0
+        },
+        {
+          "buy_price": 119,
+          "category": "Industrial Materials",
+          "commodity": "Ceramic Composites",
+          "demand": 0,
+          "sell_price": 117,
+          "supply": 0
+        },
+        {
+          "buy_price": 1553,
+          "category": "Foods",
+          "commodity": "Ceremonial Heike Tea",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1537,
+          "supply": 0
+        },
+        {
+          "buy_price": 1355,
+          "category": "Foods",
+          "commodity": "Ceti Rabbits",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1341,
+          "supply": 0
+        },
+        {
+          "buy_price": 1346,
+          "category": "Textiles",
+          "commodity": "Chameleon Cloth",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1332,
+          "supply": 0
+        },
+        {
+          "buy_price": 1025,
+          "category": "Legal Drugs",
+          "commodity": "Chateau De Aegaeon",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1014,
+          "supply": 0
+        },
+        {
+          "buy_price": 27,
+          "category": "Waste",
+          "commodity": "Chemical Waste",
+          "demand": 0,
+          "sell_price": 26,
+          "supply": 0
+        },
+        {
+          "buy_price": 10105,
+          "category": "Metals",
+          "commodity": "Cherbones Blood Crystals",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 10004,
+          "supply": 0
+        },
+        {
+          "buy_price": 635,
+          "category": "Foods",
+          "commodity": "Chi Eridani Marine Paste",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 628,
+          "supply": 0
+        },
+        {
+          "buy_price": 4042,
+          "category": "Technology",
+          "commodity": "Classified Experimental Equipment",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 4001,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Consumer Items",
+          "commodity": "Clothing",
+          "demand": 625754,
+          "sell_price": 758,
+          "supply": 0
+        },
+        {
+          "buy_price": 2279,
+          "category": "Metals",
+          "commodity": "Cobalt",
+          "demand": 0,
+          "sell_price": 2256,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Coffee",
+          "demand": 48381,
+          "sell_price": 1838,
+          "supply": 0
+        },
+        {
+          "buy_price": 4091,
+          "category": "Minerals",
+          "commodity": "Coltan",
+          "demand": 0,
+          "sell_price": 4050,
+          "supply": 0
+        },
+        {
+          "buy_price": 805,
+          "category": "Salvage",
+          "commodity": "Commercial Samples",
+          "demand": 0,
+          "sell_price": 797,
+          "supply": 0
+        },
+        {
+          "buy_price": 374,
+          "category": "Technology",
+          "commodity": "Computer Components",
+          "demand": 0,
+          "sell_price": 370,
+          "supply": 0
+        },
+        {
+          "buy_price": 334,
+          "category": "Textiles",
+          "commodity": "Conductive Fabrics",
+          "demand": 0,
+          "sell_price": 330,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Consumer Items",
+          "commodity": "Consumer Technology",
+          "demand": 88259,
+          "sell_price": 7407,
+          "supply": 0
+        },
+        {
+          "buy_price": 334,
+          "category": "Metals",
+          "commodity": "Copper",
+          "demand": 0,
+          "sell_price": 330,
+          "supply": 0
+        },
+        {
+          "buy_price": 208,
+          "category": "Foods",
+          "commodity": "Coquim Spongiform Victuals",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 205,
+          "supply": 0
+        },
+        {
+          "buy_price": 100080,
+          "category": "Salvage",
+          "commodity": "Coral Sap",
+          "demand": 0,
+          "sell_price": 99089,
+          "supply": 0
+        },
+        {
+          "buy_price": 1538,
+          "category": "Machinery",
+          "commodity": "Crop Harvesters",
+          "demand": 0,
+          "sell_price": 1522,
+          "supply": 0
+        },
+        {
+          "buy_price": 8234,
+          "category": "Minerals",
+          "commodity": "Cryolite",
+          "demand": 0,
+          "sell_price": 8152,
+          "supply": 0
+        },
+        {
+          "buy_price": 4951,
+          "category": "Salvage",
+          "commodity": "Crystalline Spheres",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 4901,
+          "supply": 0
+        },
+        {
+          "buy_price": 263,
+          "category": "Industrial Materials",
+          "commodity": "Curated Commodity Package",
+          "demand": 0,
+          "sell_price": 260,
+          "supply": 0
+        },
+        {
+          "buy_price": 72878,
+          "category": "Salvage",
+          "commodity": "Cyst Specimen",
+          "demand": 0,
+          "sell_price": 72156,
+          "supply": 0
+        },
+        {
+          "buy_price": 256,
+          "category": "Textiles",
+          "commodity": "Damna Carapaces",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 253,
+          "supply": 0
+        },
+        {
+          "buy_price": 4234,
+          "category": "Salvage",
+          "commodity": "Data Core",
+          "demand": 0,
+          "sell_price": 4192,
+          "supply": 0
+        },
+        {
+          "buy_price": 334,
+          "category": "Chemicals",
+          "commodity": "Delta Phoenicis Palms",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 330,
+          "supply": 0
+        },
+        {
+          "buy_price": 1530,
+          "category": "Foods",
+          "commodity": "Deuringas Truffles",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1514,
+          "supply": 0
+        },
+        {
+          "buy_price": 25158,
+          "category": "Minerals",
+          "commodity": "Deuterium",
+          "demand": 0,
+          "sell_price": 24908,
+          "supply": 0
+        },
+        {
+          "buy_price": 63386,
+          "category": "Minerals",
+          "commodity": "Diamond",
+          "demand": 0,
+          "sell_price": 62758,
+          "supply": 0
+        },
+        {
+          "buy_price": 18106,
+          "category": "Salvage",
+          "commodity": "Diplomatic Bag",
+          "demand": 0,
+          "sell_price": 17926,
+          "supply": 0
+        },
+        {
+          "buy_price": 272,
+          "category": "Foods",
+          "commodity": "Diso Ma Corn",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 269,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Consumer Items",
+          "commodity": "Domestic Appliances",
+          "demand": 197256,
+          "sell_price": 974,
+          "supply": 0
+        },
+        {
+          "buy_price": 13132,
+          "category": "Consumer Items",
+          "commodity": "Duradrives",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 13001,
+          "supply": 0
+        },
+        {
+          "buy_price": 10298,
+          "category": "Salvage",
+          "commodity": "Earth Relics",
+          "demand": 0,
+          "sell_price": 10196,
+          "supply": 0
+        },
+        {
+          "buy_price": 498,
+          "category": "Foods",
+          "commodity": "Eden Apples of Aerial",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 493,
+          "supply": 0
+        },
+        {
+          "buy_price": 699,
+          "category": "Consumer Items",
+          "commodity": "Eleu Thermals",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 692,
+          "supply": 0
+        },
+        {
+          "buy_price": 1538,
+          "category": "Machinery",
+          "commodity": "Emergency Power Cells",
+          "demand": 0,
+          "sell_price": 1522,
+          "supply": 0
+        },
+        {
+          "buy_price": 4350,
+          "category": "Salvage",
+          "commodity": "Encrypted Correspondence",
+          "demand": 0,
+          "sell_price": 4306,
+          "supply": 0
+        },
+        {
+          "buy_price": 4468,
+          "category": "Salvage",
+          "commodity": "Encrypted Data Storage",
+          "demand": 0,
+          "sell_price": 4423,
+          "supply": 0
+        },
+        {
+          "buy_price": 1755,
+          "category": "Machinery",
+          "commodity": "Energy Grid Assembly",
+          "demand": 0,
+          "sell_price": 1737,
+          "supply": 0
+        },
+        {
+          "buy_price": 1658,
+          "category": "Consumer Items",
+          "commodity": "Eshu Umbrellas",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1641,
+          "supply": 0
+        },
+        {
+          "buy_price": 1981,
+          "category": "Foods",
+          "commodity": "Esuseku Caviar",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1961,
+          "supply": 0
+        },
+        {
+          "buy_price": 2636,
+          "category": "Foods",
+          "commodity": "Ethgreze Tea Buds",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2609,
+          "supply": 0
+        },
+        {
+          "buy_price": 220,
+          "category": "Consumer Items",
+          "commodity": "Evacuation Shelter",
+          "demand": 0,
+          "sell_price": 217,
+          "supply": 0
+        },
+        {
+          "buy_price": 1187,
+          "category": "Machinery",
+          "commodity": "Exhaust Manifold",
+          "demand": 0,
+          "sell_price": 1175,
+          "supply": 0
+        },
+        {
+          "buy_price": 210,
+          "category": "Chemicals",
+          "commodity": "Explosives",
+          "demand": 0,
+          "sell_price": 207,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Fish",
+          "demand": 486596,
+          "sell_price": 873,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Food Cartridges",
+          "demand": 11099,
+          "sell_price": 141,
+          "supply": 0
+        },
+        {
+          "buy_price": 7838,
+          "category": "Salvage",
+          "commodity": "Fossil Remnants",
+          "demand": 0,
+          "sell_price": 7760,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Fruit and Vegetables",
+          "demand": 174568,
+          "sell_price": 776,
+          "supply": 0
+        },
+        {
+          "buy_price": 802,
+          "category": "Foods",
+          "commodity": "Fujin Tea",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 794,
+          "supply": 0
+        },
+        {
+          "buy_price": 315,
+          "category": "Salvage",
+          "commodity": "Galactic Travel Guide",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 311,
+          "supply": 0
+        },
+        {
+          "buy_price": 8409,
+          "category": "Minerals",
+          "commodity": "Gallite",
+          "demand": 0,
+          "sell_price": 8325,
+          "supply": 0
+        },
+        {
+          "buy_price": 19285,
+          "category": "Metals",
+          "commodity": "Gallium",
+          "demand": 0,
+          "sell_price": 19094,
+          "supply": 0
+        },
+        {
+          "buy_price": 40655,
+          "category": "Salvage",
+          "commodity": "Gene Bank",
+          "demand": 0,
+          "sell_price": 40252,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Machinery",
+          "commodity": "Geological Equipment",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 4468,
+          "category": "Salvage",
+          "commodity": "Geological Samples",
+          "demand": 0,
+          "sell_price": 4423,
+          "supply": 0
+        },
+        {
+          "buy_price": 365,
+          "category": "Legal Drugs",
+          "commodity": "Gerasian Gueuze Beer",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 361,
+          "supply": 0
+        },
+        {
+          "buy_price": 1464,
+          "category": "Foods",
+          "commodity": "Giant Irukama Snails",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1449,
+          "supply": 0
+        },
+        {
+          "buy_price": 5271,
+          "category": "Machinery",
+          "commodity": "Giant Verrix",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 5218,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Gold",
+          "demand": 214306,
+          "sell_price": 50829,
+          "supply": 0
+        },
+        {
+          "buy_price": 1173,
+          "category": "Foods",
+          "commodity": "Goman Yaupon Coffee",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1161,
+          "supply": 0
+        },
+        {
+          "buy_price": 3632,
+          "category": "Minerals",
+          "commodity": "Goslarite",
+          "demand": 0,
+          "sell_price": 3596,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Grain",
+          "demand": 1075491,
+          "sell_price": 661,
+          "supply": 0
+        },
+        {
+          "buy_price": 106052,
+          "category": "Minerals",
+          "commodity": "Grandidierite",
+          "demand": 0,
+          "sell_price": 105001,
+          "supply": 0
+        },
+        {
+          "buy_price": 8186,
+          "category": "Salvage",
+          "commodity": "Guardian Casket",
+          "demand": 0,
+          "sell_price": 8104,
+          "supply": 0
+        },
+        {
+          "buy_price": 8759,
+          "category": "Salvage",
+          "commodity": "Guardian Orb",
+          "demand": 0,
+          "sell_price": 8672,
+          "supply": 0
+        },
+        {
+          "buy_price": 13148,
+          "category": "Salvage",
+          "commodity": "Guardian Relic",
+          "demand": 0,
+          "sell_price": 13017,
+          "supply": 0
+        },
+        {
+          "buy_price": 8759,
+          "category": "Salvage",
+          "commodity": "Guardian Tablet",
+          "demand": 0,
+          "sell_price": 8672,
+          "supply": 0
+        },
+        {
+          "buy_price": 10599,
+          "category": "Salvage",
+          "commodity": "Guardian Totem",
+          "demand": 0,
+          "sell_price": 10494,
+          "supply": 0
+        },
+        {
+          "buy_price": 6643,
+          "category": "Salvage",
+          "commodity": "Guardian Urn",
+          "demand": 0,
+          "sell_price": 6577,
+          "supply": 0
+        },
+        {
+          "buy_price": 189,
+          "category": "Technology",
+          "commodity": "H.E. Suits",
+          "demand": 0,
+          "sell_price": 187,
+          "supply": 0
+        },
+        {
+          "buy_price": 1702,
+          "category": "Foods",
+          "commodity": "HIP 10175 Bush Meat",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1685,
+          "supply": 0
+        },
+        {
+          "buy_price": 313,
+          "category": "Chemicals",
+          "commodity": "HIP Organophosphates",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 309,
+          "supply": 0
+        },
+        {
+          "buy_price": 1203,
+          "category": "Foods",
+          "commodity": "HIP Proto-Squid",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1191,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Machinery",
+          "commodity": "HN Shock Mount",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 337,
+          "category": "Foods",
+          "commodity": "HR 7221 Wheat",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 333,
+          "supply": 0
+        },
+        {
+          "buy_price": 1187,
+          "category": "Minerals",
+          "commodity": "Haematite",
+          "demand": 0,
+          "sell_price": 1175,
+          "supply": 0
+        },
+        {
+          "buy_price": 1077,
+          "category": "Foods",
+          "commodity": "Haiden Black Brew",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1066,
+          "supply": 0
+        },
+        {
+          "buy_price": 4812,
+          "category": "Technology",
+          "commodity": "Hardware Diagnostic Sensor",
+          "demand": 0,
+          "sell_price": 4764,
+          "supply": 0
+        },
+        {
+          "buy_price": 2139,
+          "category": "Legal Drugs",
+          "commodity": "Harma Silver Sea Rum",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2117,
+          "supply": 0
+        },
+        {
+          "buy_price": 7726,
+          "category": "Consumer Items",
+          "commodity": "Havasupai Dream Catcher",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 7649,
+          "supply": 0
+        },
+        {
+          "buy_price": 1350,
+          "category": "Machinery",
+          "commodity": "Heatsink Interlink",
+          "demand": 0,
+          "sell_price": 1336,
+          "supply": 0
+        },
+        {
+          "buy_price": 52956,
+          "category": "Chemicals",
+          "commodity": "Helium",
+          "demand": 0,
+          "sell_price": 52431,
+          "supply": 0
+        },
+        {
+          "buy_price": 48967,
+          "category": "Chemicals",
+          "commodity": "Helium-3",
+          "demand": 0,
+          "sell_price": 48482,
+          "supply": 0
+        },
+        {
+          "buy_price": 2926,
+          "category": "Metals",
+          "commodity": "Helvetitj Pearls",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2897,
+          "supply": 0
+        },
+        {
+          "buy_price": 1104,
+          "category": "Medicines",
+          "commodity": "Honesty Pills",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1093,
+          "supply": 0
+        },
+        {
+          "buy_price": 85,
+          "category": "Chemicals",
+          "commodity": "Hydrogen Fuel",
+          "demand": 1,
+          "sell_price": 80,
+          "supply": 1551454
+        },
+        {
+          "buy_price": 1290,
+          "category": "Chemicals",
+          "commodity": "Hydrogen Peroxide",
+          "demand": 0,
+          "sell_price": 1277,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Salvage",
+          "commodity": "Impure Spire Mineral",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 1042,
+          "category": "Legal Drugs",
+          "commodity": "Indi Bourbon",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1031,
+          "supply": 0
+        },
+        {
+          "buy_price": 7926,
+          "category": "Minerals",
+          "commodity": "Indite",
+          "demand": 0,
+          "sell_price": 7847,
+          "supply": 0
+        },
+        {
+          "buy_price": 17852,
+          "category": "Metals",
+          "commodity": "Indium",
+          "demand": 0,
+          "sell_price": 17675,
+          "supply": 0
+        },
+        {
+          "buy_price": 7838,
+          "category": "Industrial Materials",
+          "commodity": "Insulating Membrane",
+          "demand": 0,
+          "sell_price": 7760,
+          "supply": 0
+        },
+        {
+          "buy_price": 1538,
+          "category": "Machinery",
+          "commodity": "Ion Distributor",
+          "demand": 0,
+          "sell_price": 1522,
+          "supply": 0
+        },
+        {
+          "buy_price": 90326,
+          "category": "Metals",
+          "commodity": "Iridium",
+          "demand": 0,
+          "sell_price": 89431,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Minerals",
+          "commodity": "Jadeite",
+          "demand": 134056,
+          "sell_price": 41447,
+          "supply": 0
+        },
+        {
+          "buy_price": 6817,
+          "category": "Consumer Items",
+          "commodity": "Jaques Quinentian Still",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 6749,
+          "supply": 0
+        },
+        {
+          "buy_price": 10221,
+          "category": "Consumer Items",
+          "commodity": "Jaradharre Puzzle Box",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 10119,
+          "supply": 0
+        },
+        {
+          "buy_price": 313,
+          "category": "Foods",
+          "commodity": "Jaroua Rice",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 309,
+          "supply": 0
+        },
+        {
+          "buy_price": 1013,
+          "category": "Textiles",
+          "commodity": "Jotun Mookah",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1002,
+          "supply": 0
+        },
+        {
+          "buy_price": 378,
+          "category": "Medicines",
+          "commodity": "Kachirigin Filter Leeches",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 374,
+          "supply": 0
+        },
+        {
+          "buy_price": 4223,
+          "category": "Consumer Items",
+          "commodity": "Karetii Couture",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 4181,
+          "supply": 0
+        },
+        {
+          "buy_price": 741,
+          "category": "Foods",
+          "commodity": "Karsuki Locusts",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 733,
+          "supply": 0
+        },
+        {
+          "buy_price": 5883,
+          "category": "Consumer Items",
+          "commodity": "Kinago Violins",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 5824,
+          "supply": 0
+        },
+        {
+          "buy_price": 474,
+          "category": "Legal Drugs",
+          "commodity": "Kongga Ale",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 469,
+          "supply": 0
+        },
+        {
+          "buy_price": 195,
+          "category": "Chemicals",
+          "commodity": "Koro Kung Pellets",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 193,
+          "supply": 0
+        },
+        {
+          "buy_price": 180,
+          "category": "Foods",
+          "commodity": "LTT Hyper Sweet",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 178,
+          "supply": 0
+        },
+        {
+          "buy_price": 3459,
+          "category": "Technology",
+          "commodity": "Land Enrichment Systems",
+          "demand": 0,
+          "sell_price": 3424,
+          "supply": 0
+        },
+        {
+          "buy_price": 6376,
+          "category": "Metals",
+          "commodity": "Lanthanum",
+          "demand": 0,
+          "sell_price": 6312,
+          "supply": 0
+        },
+        {
+          "buy_price": 200140,
+          "category": "Salvage",
+          "commodity": "Large Survey Data Cache",
+          "demand": 0,
+          "sell_price": 198158,
+          "supply": 0
+        },
+        {
+          "buy_price": 2830,
+          "category": "Legal Drugs",
+          "commodity": "Lavian Brandy",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2801,
+          "supply": 0
+        },
+        {
+          "buy_price": 102,
+          "category": "Textiles",
+          "commodity": "Leather",
+          "demand": 0,
+          "sell_price": 100,
+          "supply": 0
+        },
+        {
+          "buy_price": 19676,
+          "category": "Consumer Items",
+          "commodity": "Leathery Eggs",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 19481,
+          "supply": 0
+        },
+        {
+          "buy_price": 370,
+          "category": "Legal Drugs",
+          "commodity": "Leestian Evil Juice",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 366,
+          "supply": 0
+        },
+        {
+          "buy_price": 422,
+          "category": "Minerals",
+          "commodity": "Lepidolite",
+          "demand": 0,
+          "sell_price": 417,
+          "supply": 0
+        },
+        {
+          "buy_price": 570,
+          "category": "Chemicals",
+          "commodity": "Liquid oxygen",
+          "demand": 0,
+          "sell_price": 564,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Legal Drugs",
+          "commodity": "Liquor",
+          "demand": 31373,
+          "sell_price": 1116,
+          "supply": 0
+        },
+        {
+          "buy_price": 1187,
+          "category": "Metals",
+          "commodity": "Lithium",
+          "demand": 0,
+          "sell_price": 1175,
+          "supply": 0
+        },
+        {
+          "buy_price": 3459,
+          "category": "Minerals",
+          "commodity": "Lithium Hydroxide",
+          "demand": 0,
+          "sell_price": 3424,
+          "supply": 0
+        },
+        {
+          "buy_price": 963,
+          "category": "Foods",
+          "commodity": "Live Hecate Sea Worms",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 953,
+          "supply": 0
+        },
+        {
+          "buy_price": 53350,
+          "category": "Minerals",
+          "commodity": "Low Temperature Diamonds",
+          "demand": 0,
+          "sell_price": 52821,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Minerals",
+          "commodity": "Magnesite",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 805,
+          "category": "Machinery",
+          "commodity": "Magnetic Emitter Coil",
+          "demand": 0,
+          "sell_price": 797,
+          "supply": 0
+        },
+        {
+          "buy_price": 3014,
+          "category": "Machinery",
+          "commodity": "Marine Equipment",
+          "demand": 0,
+          "sell_price": 2984,
+          "supply": 0
+        },
+        {
+          "buy_price": 14546,
+          "category": "Slavery",
+          "commodity": "Master Chefs",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 14401,
+          "supply": 0
+        },
+        {
+          "buy_price": 1088,
+          "category": "Foods",
+          "commodity": "Mechucos High Tea",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1077,
+          "supply": 0
+        },
+        {
+          "buy_price": 337,
+          "category": "Chemicals",
+          "commodity": "Medb Starlube",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 333,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Technology",
+          "commodity": "Medical Diagnostic Equipment",
+          "demand": 279360,
+          "sell_price": 3434,
+          "supply": 0
+        },
+        {
+          "buy_price": 151353,
+          "category": "Industrial Materials",
+          "commodity": "Meta-Alloys",
+          "demand": 0,
+          "sell_price": 149854,
+          "supply": 0
+        },
+        {
+          "buy_price": 517,
+          "category": "Minerals",
+          "commodity": "Methane Clathrate",
+          "demand": 0,
+          "sell_price": 511,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Minerals",
+          "commodity": "Methanol Monohydrate Crystals",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 3926,
+          "category": "Technology",
+          "commodity": "Micro Controllers",
+          "demand": 0,
+          "sell_price": 3887,
+          "supply": 0
+        },
+        {
+          "buy_price": 862,
+          "category": "Industrial Materials",
+          "commodity": "Micro-weave Cooling Hoses",
+          "demand": 0,
+          "sell_price": 853,
+          "supply": 0
+        },
+        {
+          "buy_price": 125,
+          "category": "Machinery",
+          "commodity": "Microbial Furnaces",
+          "demand": 0,
+          "sell_price": 123,
+          "supply": 0
+        },
+        {
+          "buy_price": 558,
+          "category": "Textiles",
+          "commodity": "Military Grade Fabrics",
+          "demand": 0,
+          "sell_price": 552,
+          "supply": 0
+        },
+        {
+          "buy_price": 422,
+          "category": "Machinery",
+          "commodity": "Mineral Extractors",
+          "demand": 0,
+          "sell_price": 417,
+          "supply": 0
+        },
+        {
+          "buy_price": 119,
+          "category": "Chemicals",
+          "commodity": "Mineral Oil",
+          "demand": 0,
+          "sell_price": 117,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Machinery",
+          "commodity": "Modular Terminals",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Minerals",
+          "commodity": "Moissanite",
+          "demand": 273474,
+          "sell_price": 24030,
+          "supply": 0
+        },
+        {
+          "buy_price": 2167,
+          "category": "Foods",
+          "commodity": "Mokojing Beast Feast",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2145,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Salvage",
+          "commodity": "Mollusc Brain Tissue",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 3685,
+          "category": "Salvage",
+          "commodity": "Mollusc Fluid",
+          "demand": 0,
+          "sell_price": 3648,
+          "supply": 0
+        },
+        {
+          "buy_price": 12686,
+          "category": "Salvage",
+          "commodity": "Mollusc Membrane",
+          "demand": 0,
+          "sell_price": 12560,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Salvage",
+          "commodity": "Mollusc Mycelium",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 11878,
+          "category": "Salvage",
+          "commodity": "Mollusc Soft Tissue",
+          "demand": 0,
+          "sell_price": 11760,
+          "supply": 0
+        },
+        {
+          "buy_price": 3685,
+          "category": "Salvage",
+          "commodity": "Mollusc Spores",
+          "demand": 0,
+          "sell_price": 3648,
+          "supply": 0
+        },
+        {
+          "buy_price": 1476,
+          "category": "Consumer Items",
+          "commodity": "Momus Bog Spaniel",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1461,
+          "supply": 0
+        },
+        {
+          "buy_price": 129126,
+          "category": "Minerals",
+          "commodity": "Monazite",
+          "demand": 0,
+          "sell_price": 127847,
+          "supply": 0
+        },
+        {
+          "buy_price": 530,
+          "category": "Foods",
+          "commodity": "Mukusubii Chitin-os",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 524,
+          "supply": 0
+        },
+        {
+          "buy_price": 70,
+          "category": "Foods",
+          "commodity": "Mulachi Giant Fungus",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 69,
+          "supply": 0
+        },
+        {
+          "buy_price": 4514,
+          "category": "Technology",
+          "commodity": "Muon Imager",
+          "demand": 0,
+          "sell_price": 4469,
+          "supply": 0
+        },
+        {
+          "buy_price": 108411,
+          "category": "Minerals",
+          "commodity": "Musgravite",
+          "demand": 0,
+          "sell_price": 107337,
+          "supply": 0
+        },
+        {
+          "buy_price": 14477,
+          "category": "Salvage",
+          "commodity": "Mysterious Idol",
+          "demand": 0,
+          "sell_price": 14333,
+          "supply": 0
+        },
+        {
+          "buy_price": 1187,
+          "category": "Technology",
+          "commodity": "Nanobreakers",
+          "demand": 0,
+          "sell_price": 1175,
+          "supply": 0
+        },
+        {
+          "buy_price": 2249,
+          "category": "Medicines",
+          "commodity": "Nanomedicines",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2226,
+          "supply": 0
+        },
+        {
+          "buy_price": 286,
+          "category": "Textiles",
+          "commodity": "Natural Fabrics",
+          "demand": 0,
+          "sell_price": 283,
+          "supply": 0
+        },
+        {
+          "buy_price": 3685,
+          "category": "Industrial Materials",
+          "commodity": "Neofabric Insulation",
+          "demand": 0,
+          "sell_price": 3648,
+          "supply": 0
+        },
+        {
+          "buy_price": 688,
+          "category": "Foods",
+          "commodity": "Neritus Berries",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 681,
+          "supply": 0
+        },
+        {
+          "buy_price": 12853,
+          "category": "Metals",
+          "commodity": "Ngadandari Fire Opals",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 12725,
+          "supply": 0
+        },
+        {
+          "buy_price": 744,
+          "category": "Consumer Items",
+          "commodity": "Nguna Modern Antiques",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 736,
+          "supply": 0
+        },
+        {
+          "buy_price": 527,
+          "category": "Consumer Items",
+          "commodity": "Njangari Saddles",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 521,
+          "supply": 0
+        },
+        {
+          "buy_price": 722,
+          "category": "Machinery",
+          "commodity": "Non Euclidian Exotanks",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 714,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Weapons",
+          "commodity": "Non-Lethal Weapons",
+          "demand": 1051,
+          "sell_price": 1766,
+          "supply": 0
+        },
+        {
+          "buy_price": 807,
+          "category": "Foods",
+          "commodity": "Ochoeng Chillies",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 799,
+          "supply": 0
+        },
+        {
+          "buy_price": 19285,
+          "category": "Minerals",
+          "commodity": "Olivine",
+          "demand": 0,
+          "sell_price": 19094,
+          "supply": 0
+        },
+        {
+          "buy_price": 620,
+          "category": "Legal Drugs",
+          "commodity": "Onionhead Beta Strain",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 613,
+          "supply": 0
+        },
+        {
+          "buy_price": 3520,
+          "category": "Consumer Items",
+          "commodity": "Ophiuch Exino Artefacts",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 3485,
+          "supply": 0
+        },
+        {
+          "buy_price": 72878,
+          "category": "Salvage",
+          "commodity": "Organ Sample",
+          "demand": 0,
+          "sell_price": 72156,
+          "supply": 0
+        },
+        {
+          "buy_price": 511,
+          "category": "Foods",
+          "commodity": "Orrerian Vicious Brew",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 505,
+          "supply": 0
+        },
+        {
+          "buy_price": 21015,
+          "category": "Metals",
+          "commodity": "Osmium",
+          "demand": 0,
+          "sell_price": 20806,
+          "supply": 0
+        },
+        {
+          "buy_price": 26174,
+          "category": "Minerals",
+          "commodity": "Painite",
+          "demand": 0,
+          "sell_price": 25914,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Palladium",
+          "demand": 171591,
+          "sell_price": 53677,
+          "supply": 0
+        },
+        {
+          "buy_price": 1468,
+          "category": "Medicines",
+          "commodity": "Pantaa Prayer Sticks",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1453,
+          "supply": 0
+        },
+        {
+          "buy_price": 4812,
+          "category": "Medicines",
+          "commodity": "Performance Enhancers",
+          "demand": 0,
+          "sell_price": 4764,
+          "supply": 0
+        },
+        {
+          "buy_price": 90326,
+          "category": "Minerals",
+          "commodity": "Periclase Dunite",
+          "demand": 0,
+          "sell_price": 89431,
+          "supply": 0
+        },
+        {
+          "buy_price": 9900,
+          "category": "Salvage",
+          "commodity": "Personal Gifts",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 9801,
+          "supply": 0
+        },
+        {
+          "buy_price": 189,
+          "category": "Chemicals",
+          "commodity": "Pesticides",
+          "demand": 0,
+          "sell_price": 187,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Platinum",
+          "demand": 134056,
+          "sell_price": 54548,
+          "supply": 0
+        },
+        {
+          "buy_price": 11960,
+          "category": "Metals",
+          "commodity": "Platinum Alloy",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 11841,
+          "supply": 0
+        },
+        {
+          "buy_price": 2797,
+          "category": "Salvage",
+          "commodity": "Pod Core Tissue",
+          "demand": 0,
+          "sell_price": 2769,
+          "supply": 0
+        },
+        {
+          "buy_price": 8932,
+          "category": "Salvage",
+          "commodity": "Pod Dead Tissue",
+          "demand": 0,
+          "sell_price": 8843,
+          "supply": 0
+        },
+        {
+          "buy_price": 19285,
+          "category": "Salvage",
+          "commodity": "Pod Mesoglea",
+          "demand": 0,
+          "sell_price": 19094,
+          "supply": 0
+        },
+        {
+          "buy_price": 4514,
+          "category": "Salvage",
+          "commodity": "Pod Outer Tissue",
+          "demand": 0,
+          "sell_price": 4469,
+          "supply": 0
+        },
+        {
+          "buy_price": 38353,
+          "category": "Salvage",
+          "commodity": "Pod Shell Tissue",
+          "demand": 0,
+          "sell_price": 37973,
+          "supply": 0
+        },
+        {
+          "buy_price": 20610,
+          "category": "Salvage",
+          "commodity": "Pod Surface Tissue",
+          "demand": 0,
+          "sell_price": 20405,
+          "supply": 0
+        },
+        {
+          "buy_price": 8366,
+          "category": "Salvage",
+          "commodity": "Pod Tissue",
+          "demand": 0,
+          "sell_price": 8283,
+          "supply": 0
+        },
+        {
+          "buy_price": 73,
+          "category": "Industrial Materials",
+          "commodity": "Polymers",
+          "demand": 0,
+          "sell_price": 72,
+          "supply": 0
+        },
+        {
+          "buy_price": 862,
+          "category": "Machinery",
+          "commodity": "Power Converter",
+          "demand": 0,
+          "sell_price": 853,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Machinery",
+          "commodity": "Power Generators",
+          "demand": 54637,
+          "sell_price": 2780,
+          "supply": 0
+        },
+        {
+          "buy_price": 1450,
+          "category": "Machinery",
+          "commodity": "Power Transfer Bus",
+          "demand": 0,
+          "sell_price": 1435,
+          "supply": 0
+        },
+        {
+          "buy_price": 5537,
+          "category": "Metals",
+          "commodity": "Praseodymium",
+          "demand": 0,
+          "sell_price": 5482,
+          "supply": 0
+        },
+        {
+          "buy_price": 123704,
+          "category": "Salvage",
+          "commodity": "Precious Gems",
+          "demand": 0,
+          "sell_price": 122479,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Medicines",
+          "commodity": "Progenitor Cells",
+          "demand": 46409,
+          "sell_price": 7407,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Salvage",
+          "commodity": "Protective Membrane Scrap",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 7542,
+          "category": "Minerals",
+          "commodity": "Pyrophyllite",
+          "demand": 0,
+          "sell_price": 7467,
+          "supply": 0
+        },
+        {
+          "buy_price": 29055,
+          "category": "Minerals",
+          "commodity": "Quartz Pyroxenite",
+          "demand": 0,
+          "sell_price": 28767,
+          "supply": 0
+        },
+        {
+          "buy_price": 1106,
+          "category": "Machinery",
+          "commodity": "Radiation Baffle",
+          "demand": 0,
+          "sell_price": 1095,
+          "supply": 0
+        },
+        {
+          "buy_price": 552,
+          "category": "Consumer Items",
+          "commodity": "Rajukru Multi-Stoves",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 546,
+          "supply": 0
+        },
+        {
+          "buy_price": 446,
+          "category": "Textiles",
+          "commodity": "Rapa Bao Snake Skins",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 441,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Salvage",
+          "commodity": "Rare Artwork",
+          "demand": 6723,
+          "sell_price": 16691,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Weapons",
+          "commodity": "Reactive Armour",
+          "demand": 5136,
+          "sell_price": 2323,
+          "supply": 0
+        },
+        {
+          "buy_price": 1653,
+          "category": "Machinery",
+          "commodity": "Reinforced Mounting Plate",
+          "demand": 0,
+          "sell_price": 1636,
+          "supply": 0
+        },
+        {
+          "buy_price": 4234,
+          "category": "Technology",
+          "commodity": "Resonating Separators",
+          "demand": 0,
+          "sell_price": 4192,
+          "supply": 0
+        },
+        {
+          "buy_price": 112746,
+          "category": "Minerals",
+          "commodity": "Rhodplumsite",
+          "demand": 0,
+          "sell_price": 111629,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Technology",
+          "commodity": "Robotics",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 4,
+          "category": "Chemicals",
+          "commodity": "Rockforth Fertiliser",
+          "demand": 0,
+          "sell_price": 3,
+          "supply": 0
+        },
+        {
+          "buy_price": 51643,
+          "category": "Minerals",
+          "commodity": "Ruby",
+          "demand": 0,
+          "sell_price": 51131,
+          "supply": 0
+        },
+        {
+          "buy_price": 1350,
+          "category": "Minerals",
+          "commodity": "Rutile",
+          "demand": 0,
+          "sell_price": 1336,
+          "supply": 0
+        },
+        {
+          "buy_price": 50647,
+          "category": "Salvage",
+          "commodity": "SAP 8 Core Container",
+          "demand": 0,
+          "sell_price": 50145,
+          "supply": 0
+        },
+        {
+          "buy_price": 17718,
+          "category": "Metals",
+          "commodity": "Samarium",
+          "demand": 0,
+          "sell_price": 17542,
+          "supply": 0
+        },
+        {
+          "buy_price": 696,
+          "category": "Foods",
+          "commodity": "Sanuma Decorative Meat",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 689,
+          "supply": 0
+        },
+        {
+          "buy_price": 55254,
+          "category": "Minerals",
+          "commodity": "Sapphire",
+          "demand": 0,
+          "sell_price": 54706,
+          "supply": 0
+        },
+        {
+          "buy_price": 1246,
+          "category": "Legal Drugs",
+          "commodity": "Saxon Wine",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1233,
+          "supply": 0
+        },
+        {
+          "buy_price": 9874,
+          "category": "Salvage",
+          "commodity": "Scientific Research",
+          "demand": 0,
+          "sell_price": 9776,
+          "supply": 0
+        },
+        {
+          "buy_price": 4039,
+          "category": "Salvage",
+          "commodity": "Scientific Samples",
+          "demand": 0,
+          "sell_price": 3999,
+          "supply": 0
+        },
+        {
+          "buy_price": 102,
+          "category": "Waste",
+          "commodity": "Scrap",
+          "demand": 0,
+          "sell_price": 100,
+          "supply": 0
+        },
+        {
+          "buy_price": 123704,
+          "category": "Salvage",
+          "commodity": "Semi-Refined Spire Mineral",
+          "demand": 0,
+          "sell_price": 122479,
+          "supply": 0
+        },
+        {
+          "buy_price": 636,
+          "category": "Industrial Materials",
+          "commodity": "Semiconductors",
+          "demand": 0,
+          "sell_price": 629,
+          "supply": 0
+        },
+        {
+          "buy_price": 91524,
+          "category": "Minerals",
+          "commodity": "Serendibite",
+          "demand": 0,
+          "sell_price": 90617,
+          "supply": 0
+        },
+        {
+          "buy_price": 1315,
+          "category": "Consumer Items",
+          "commodity": "Shan's Charis Orchid",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1301,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Metals",
+          "commodity": "Silver",
+          "demand": 1866050,
+          "sell_price": 40686,
+          "supply": 0
+        },
+        {
+          "buy_price": 668,
+          "category": "Machinery",
+          "commodity": "Skimmer Components",
+          "demand": 0,
+          "sell_price": 661,
+          "supply": 0
+        },
+        {
+          "buy_price": 17070,
+          "category": "Salvage",
+          "commodity": "Small Survey Data Cache",
+          "demand": 0,
+          "sell_price": 16900,
+          "supply": 0
+        },
+        {
+          "buy_price": 13738,
+          "category": "Consumer Items",
+          "commodity": "Soontill Relics",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 13601,
+          "supply": 0
+        },
+        {
+          "buy_price": 12853,
+          "category": "Metals",
+          "commodity": "Sothis Crystalline Gold",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 12725,
+          "supply": 0
+        },
+        {
+          "buy_price": 6376,
+          "category": "Salvage",
+          "commodity": "Space Pioneer Relics",
+          "demand": 0,
+          "sell_price": 6312,
+          "supply": 0
+        },
+        {
+          "buy_price": 3014,
+          "category": "Metals",
+          "commodity": "Steel",
+          "demand": 0,
+          "sell_price": 2984,
+          "supply": 0
+        },
+        {
+          "buy_price": 1257,
+          "category": "Technology",
+          "commodity": "Structural Regulators",
+          "demand": 0,
+          "sell_price": 1244,
+          "supply": 0
+        },
+        {
+          "buy_price": 4812,
+          "category": "Industrial Materials",
+          "commodity": "Superconductors",
+          "demand": 0,
+          "sell_price": 4764,
+          "supply": 0
+        },
+        {
+          "buy_price": 374,
+          "category": "Chemicals",
+          "commodity": "Surface Stabilisers",
+          "demand": 0,
+          "sell_price": 370,
+          "supply": 0
+        },
+        {
+          "buy_price": 374,
+          "category": "Consumer Items",
+          "commodity": "Survival Equipment",
+          "demand": 0,
+          "sell_price": 370,
+          "supply": 0
+        },
+        {
+          "buy_price": 111,
+          "category": "Textiles",
+          "commodity": "Synthetic Fabrics",
+          "demand": 0,
+          "sell_price": 109,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Synthetic Meat",
+          "demand": 112722,
+          "sell_price": 708,
+          "supply": 0
+        },
+        {
+          "buy_price": 4812,
+          "category": "Chemicals",
+          "commodity": "Synthetic Reagents",
+          "demand": 0,
+          "sell_price": 4764,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Minerals",
+          "commodity": "Taaffeite",
+          "demand": 134056,
+          "sell_price": 51088,
+          "supply": 0
+        },
+        {
+          "buy_price": 9331,
+          "category": "Salvage",
+          "commodity": "Tactical Data",
+          "demand": 0,
+          "sell_price": 9238,
+          "supply": 0
+        },
+        {
+          "buy_price": 1467,
+          "category": "Foods",
+          "commodity": "Tanmark Tranquil Tea",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1452,
+          "supply": 0
+        },
+        {
+          "buy_price": 10298,
+          "category": "Metals",
+          "commodity": "Tantalum",
+          "demand": 0,
+          "sell_price": 10196,
+          "supply": 0
+        },
+        {
+          "buy_price": 748,
+          "category": "Consumer Items",
+          "commodity": "Tauri Chimes",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 740,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Foods",
+          "commodity": "Tea",
+          "demand": 155308,
+          "sell_price": 2025,
+          "supply": 0
+        },
+        {
+          "buy_price": 1755,
+          "category": "Technology",
+          "commodity": "Telemetry Suite",
+          "demand": 0,
+          "sell_price": 1737,
+          "supply": 0
+        },
+        {
+          "buy_price": 2629,
+          "category": "Metals",
+          "commodity": "Thallium",
+          "demand": 0,
+          "sell_price": 2602,
+          "supply": 0
+        },
+        {
+          "buy_price": 54156,
+          "category": "Salvage",
+          "commodity": "Thargoid Basilisk Tissue Sample",
+          "demand": 0,
+          "sell_price": 53619,
+          "supply": 0
+        },
+        {
+          "buy_price": 38353,
+          "category": "Salvage",
+          "commodity": "Thargoid Biological Matter",
+          "demand": 0,
+          "sell_price": 37973,
+          "supply": 0
+        },
+        {
+          "buy_price": 46871,
+          "category": "Salvage",
+          "commodity": "Thargoid Cyclops Tissue Sample",
+          "demand": 0,
+          "sell_price": 46406,
+          "supply": 0
+        },
+        {
+          "buy_price": 54156,
+          "category": "Salvage",
+          "commodity": "Thargoid Glaive Tissue Sample",
+          "demand": 0,
+          "sell_price": 53619,
+          "supply": 0
+        },
+        {
+          "buy_price": 107033,
+          "category": "Salvage",
+          "commodity": "Thargoid Heart",
+          "demand": 0,
+          "sell_price": 105973,
+          "supply": 0
+        },
+        {
+          "buy_price": 81823,
+          "category": "Salvage",
+          "commodity": "Thargoid Hydra Tissue Sample",
+          "demand": 0,
+          "sell_price": 81012,
+          "supply": 0
+        },
+        {
+          "buy_price": 38353,
+          "category": "Salvage",
+          "commodity": "Thargoid Link",
+          "demand": 0,
+          "sell_price": 37973,
+          "supply": 0
+        },
+        {
+          "buy_price": 61919,
+          "category": "Salvage",
+          "commodity": "Thargoid Medusa Tissue Sample",
+          "demand": 0,
+          "sell_price": 61305,
+          "supply": 0
+        },
+        {
+          "buy_price": 75938,
+          "category": "Salvage",
+          "commodity": "Thargoid Orthrus Tissue Sample",
+          "demand": 0,
+          "sell_price": 75186,
+          "supply": 0
+        },
+        {
+          "buy_price": 351404,
+          "category": "Salvage",
+          "commodity": "Thargoid Probe",
+          "demand": 0,
+          "sell_price": 347924,
+          "supply": 0
+        },
+        {
+          "buy_price": 23539,
+          "category": "Salvage",
+          "commodity": "Thargoid Resin",
+          "demand": 0,
+          "sell_price": 23305,
+          "supply": 0
+        },
+        {
+          "buy_price": 16708,
+          "category": "Salvage",
+          "commodity": "Thargoid Scout Tissue Sample",
+          "demand": 0,
+          "sell_price": 16542,
+          "supply": 0
+        },
+        {
+          "buy_price": 54156,
+          "category": "Salvage",
+          "commodity": "Thargoid Scythe Tissue Sample",
+          "demand": 0,
+          "sell_price": 53619,
+          "supply": 0
+        },
+        {
+          "buy_price": 239690,
+          "category": "Salvage",
+          "commodity": "Thargoid Sensor",
+          "demand": 0,
+          "sell_price": 237316,
+          "supply": 0
+        },
+        {
+          "buy_price": 29055,
+          "category": "Salvage",
+          "commodity": "Thargoid Technology Samples",
+          "demand": 0,
+          "sell_price": 28767,
+          "supply": 0
+        },
+        {
+          "buy_price": 103,
+          "category": "Consumer Items",
+          "commodity": "The Hutton Mug",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 101,
+          "supply": 0
+        },
+        {
+          "buy_price": 6663,
+          "category": "Medicines",
+          "commodity": "The Waters of Shintara",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 6597,
+          "supply": 0
+        },
+        {
+          "buy_price": 2629,
+          "category": "Machinery",
+          "commodity": "Thermal Cooling Units",
+          "demand": 0,
+          "sell_price": 2602,
+          "supply": 0
+        },
+        {
+          "buy_price": 8366,
+          "category": "Metals",
+          "commodity": "Thorium",
+          "demand": 0,
+          "sell_price": 8283,
+          "supply": 0
+        },
+        {
+          "buy_price": 90326,
+          "category": "Minerals",
+          "commodity": "Thortveitite",
+          "demand": 0,
+          "sell_price": 89431,
+          "supply": 0
+        },
+        {
+          "buy_price": 749,
+          "category": "Legal Drugs",
+          "commodity": "Thrutis Cream",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 741,
+          "supply": 0
+        },
+        {
+          "buy_price": 666,
+          "category": "Textiles",
+          "commodity": "Tiegfries Synth Silk",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 659,
+          "supply": 0
+        },
+        {
+          "buy_price": 3209,
+          "category": "Salvage",
+          "commodity": "Time Capsule",
+          "demand": 0,
+          "sell_price": 3177,
+          "supply": 0
+        },
+        {
+          "buy_price": 933,
+          "category": "Consumer Items",
+          "commodity": "Tiolce Waste2Paste Units",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 923,
+          "supply": 0
+        },
+        {
+          "buy_price": 396550,
+          "category": "Salvage",
+          "commodity": "Titan Deep Tissue Sample",
+          "demand": 0,
+          "sell_price": 392623,
+          "supply": 0
+        },
+        {
+          "buy_price": 281280,
+          "category": "Salvage",
+          "commodity": "Titan Drive Component",
+          "demand": 0,
+          "sell_price": 278495,
+          "supply": 0
+        },
+        {
+          "buy_price": 481381,
+          "category": "Salvage",
+          "commodity": "Titan Maw Deep Tissue Sample",
+          "demand": 0,
+          "sell_price": 476614,
+          "supply": 0
+        },
+        {
+          "buy_price": 211623,
+          "category": "Salvage",
+          "commodity": "Titan Maw Partial Tissue Sample",
+          "demand": 0,
+          "sell_price": 209527,
+          "supply": 0
+        },
+        {
+          "buy_price": 320791,
+          "category": "Salvage",
+          "commodity": "Titan Maw Tissue Sample",
+          "demand": 0,
+          "sell_price": 317614,
+          "supply": 0
+        },
+        {
+          "buy_price": 107033,
+          "category": "Salvage",
+          "commodity": "Titan Partial Tissue Sample",
+          "demand": 0,
+          "sell_price": 105973,
+          "supply": 0
+        },
+        {
+          "buy_price": 214076,
+          "category": "Salvage",
+          "commodity": "Titan Tissue Sample",
+          "demand": 0,
+          "sell_price": 211956,
+          "supply": 0
+        },
+        {
+          "buy_price": 3209,
+          "category": "Metals",
+          "commodity": "Titanium",
+          "demand": 0,
+          "sell_price": 3177,
+          "supply": 0
+        },
+        {
+          "buy_price": 434,
+          "category": "Chemicals",
+          "commodity": "Toxandji Virocide",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 429,
+          "supply": 0
+        },
+        {
+          "buy_price": 40167,
+          "category": "Chemicals",
+          "commodity": "Tritium",
+          "demand": 0,
+          "sell_price": 39769,
+          "supply": 0
+        },
+        {
+          "buy_price": 15636,
+          "category": "Consumer Items",
+          "commodity": "Ultra-Compact Processor Prototypes",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 15481,
+          "supply": 0
+        },
+        {
+          "buy_price": 5683,
+          "category": "Salvage",
+          "commodity": "Unclassified Relic",
+          "demand": 0,
+          "sell_price": 5626,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Salvage",
+          "commodity": "Unoccupied Escape Pod",
+          "demand": 18417,
+          "sell_price": 4073,
+          "supply": 0
+        },
+        {
+          "buy_price": 2629,
+          "category": "Salvage",
+          "commodity": "Unstable Data Core",
+          "demand": 0,
+          "sell_price": 2602,
+          "supply": 0
+        },
+        {
+          "buy_price": 1865,
+          "category": "Minerals",
+          "commodity": "Uraninite",
+          "demand": 0,
+          "sell_price": 1846,
+          "supply": 0
+        },
+        {
+          "buy_price": 5192,
+          "category": "Metals",
+          "commodity": "Uranium",
+          "demand": 0,
+          "sell_price": 5140,
+          "supply": 0
+        },
+        {
+          "buy_price": 781,
+          "category": "Foods",
+          "commodity": "Uszaian Tree Grub",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 773,
+          "supply": 0
+        },
+        {
+          "buy_price": 1452,
+          "category": "Foods",
+          "commodity": "Utgaroar Millennial Eggs",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1437,
+          "supply": 0
+        },
+        {
+          "buy_price": 6817,
+          "category": "Consumer Items",
+          "commodity": "Uzumoku Low-G Wings",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 6749,
+          "supply": 0
+        },
+        {
+          "buy_price": 131,
+          "category": "Medicines",
+          "commodity": "V Herculis Body Rub",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 129,
+          "supply": 0
+        },
+        {
+          "buy_price": 498,
+          "category": "Textiles",
+          "commodity": "Vanayequi Ceratomorpha Fur",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 493,
+          "supply": 0
+        },
+        {
+          "buy_price": 1939,
+          "category": "Medicines",
+          "commodity": "Vega Slimweed",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1919,
+          "supply": 0
+        },
+        {
+          "buy_price": 5407,
+          "category": "Consumer Items",
+          "commodity": "Vidavantian Lace",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 5353,
+          "supply": 0
+        },
+        {
+          "buy_price": 1899,
+          "category": "Foods",
+          "commodity": "Void Extract Coffee",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 1880,
+          "supply": 0
+        },
+        {
+          "buy_price": 65071,
+          "category": "Minerals",
+          "commodity": "Void Opal",
+          "demand": 0,
+          "sell_price": 64426,
+          "supply": 0
+        },
+        {
+          "buy_price": 2637,
+          "category": "Machinery",
+          "commodity": "Volkhab Bee Drones",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 2610,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Chemicals",
+          "commodity": "Water",
+          "demand": 128001,
+          "sell_price": 418,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Machinery",
+          "commodity": "Water Purifiers",
+          "demand": 189360,
+          "sell_price": 731,
+          "supply": 0
+        },
+        {
+          "buy_price": 212,
+          "category": "Foods",
+          "commodity": "Wheemete Wheat Cakes",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 209,
+          "supply": 0
+        },
+        {
+          "buy_price": 0,
+          "category": "Legal Drugs",
+          "commodity": "Wine",
+          "demand": 557697,
+          "sell_price": 708,
+          "supply": 0
+        },
+        {
+          "buy_price": 3654,
+          "category": "Foods",
+          "commodity": "Witchhaul Kobe Beef",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 3617,
+          "supply": 0
+        },
+        {
+          "buy_price": 951,
+          "category": "Machinery",
+          "commodity": "Wulpa Hyperbore Systems",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 941,
+          "supply": 0
+        },
+        {
+          "buy_price": 341,
+          "category": "Legal Drugs",
+          "commodity": "Wuthielo Ku Froth",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 337,
+          "supply": 0
+        },
+        {
+          "buy_price": 3622,
+          "category": "Technology",
+          "commodity": "Xihe Biomorphic Companions",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 3586,
+          "supply": 0
+        },
+        {
+          "buy_price": 304,
+          "category": "Consumer Items",
+          "commodity": "Zeessze Ant Grub Glue",
+          "demand": 0,
+          "is_rare": true,
+          "sell_price": 300,
+          "supply": 0
+        }
+      ],
+      "market_id": 128016896,
+      "market_updated_at": "2026-12-13T08:34:18Z",
+      "medium_pads": 9,
+      "name": "Abraham Lincoln",
+      "outfitting_updated_at": "2026-12-13T02:09:03Z",
+      "primary_economy": "Service",
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-12T23:03:36Z",
+      "small_pads": 8,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-13T11:25:54Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "name": {
+        "value": [
+          "Abraham Lincoln"
+        ]
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 1,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "4B2CA242-F6C3-11F1-ACBE-D98AD1EFC396",
+  "size": 1
+}

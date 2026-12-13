@@ -19,7 +19,7 @@ func asIfNotReady(ws []Warning) []Warning {
 	return out
 }
 
-// TestSideFileUnusableIsWarned checks the four judges on a side file that is
+// TestSideFileUnusableIsWarned checks the five judges on a side file that is
 // unusable: each warns of it, naming the file, and judges everything else as
 // for a file not ready, the same parts with the same Known; the route is not
 // known, never "no route plotted".
@@ -88,6 +88,14 @@ func TestSideFileUnusableIsWarned(t *testing.T) {
 		})
 		if u.Cargo.Known != NotWrittenYet {
 			t.Errorf("cargo %+v, want not written yet", u.Cargo)
+		}
+	})
+	t.Run("market", func(t *testing.T) {
+		u, _ := marketFrom(t, SideFile[MarketFile]{State: SideUnusable}, dockedHere())
+		n, _ := marketFrom(t, SideFile[MarketFile]{State: SideNotReady}, dockedHere())
+		check(t, MarketSideFile, u.Warnings, n.Warnings, func() bool { return reflect.DeepEqual(u.Market, n.Market) })
+		if u.Market.Known != NotWrittenYet {
+			t.Errorf("market %+v, want not written yet", u.Market)
 		}
 	})
 	t.Run("one_place_decides", func(t *testing.T) {

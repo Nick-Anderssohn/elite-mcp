@@ -15,10 +15,20 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// maxInstructionsChars is the most characters the server instructions may
-// have. Claude Code cuts instructions at 4,096 characters, and each new tool
-// is named in them.
-const maxInstructionsChars = 4000
+// maxInstructionsChars is one more than the most characters the server
+// instructions may have: every check is n >= maxInstructionsChars, so the
+// text stays at most 4,089 characters. Claude Code cuts instructions at
+// 4,096 characters, and each new tool is named in them.
+const maxInstructionsChars = 4_090
+
+// checkInstructionsFit fails the test when the whole instructions text has
+// maxInstructionsChars characters or more, saying its length and the limit.
+func checkInstructionsFit(t *testing.T) {
+	t.Helper()
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
 
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
@@ -52,9 +62,7 @@ func TestInstructionsAreSent(t *testing.T) {
 // player is in. They no longer tell the model to find or ask for a system
 // first, or say the server does not know where the player is.
 func TestInstructionsRules(t *testing.T) {
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	if !strings.HasPrefix(instructions, "Elite Dangerous") {
 		t.Errorf("the instructions do not start with their key words, Elite Dangerous: %q", instructions)
 	}
@@ -94,9 +102,7 @@ func TestInstructionsRules(t *testing.T) {
 // value the question needs, in the sentence about the player's state, and
 // that they stay under the length limit.
 func TestInstructionsSayToPassOnARefresh(t *testing.T) {
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	_, state, ok := strings.Cut(instructions, "That state is read from the game's own journal files on this PC")
 	if !ok {
 		t.Fatalf("the instructions have no sentence about the player's state: %q", instructions)
@@ -142,9 +148,7 @@ func TestInstructionsNameTheFactionSearches(t *testing.T) {
 	if total > maxFactionSearchChars {
 		t.Errorf("the two runs have %d characters, want at most %d", total, maxFactionSearchChars)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // TestInstructionsNameEveryTool checks that the server instructions name
@@ -152,8 +156,9 @@ func TestInstructionsNameTheFactionSearches(t *testing.T) {
 // offers is in that list, so a new tool cannot be added without its words.
 func TestInstructionsNameEveryTool(t *testing.T) {
 	words := map[string][]string{
-		"find_stations":          {"finds stations"},
+		"find_stations":          {"finds stations", "government or prohibited commodity"},
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
+		"station_market":         {"one named station's market", "the goods it prohibits"},
 		"find_ships_and_modules": {"ships and modules"},
 		"find_bodies":            {"planets, moons and stars"},
 		"find_systems":           {"star systems", "faction state", "minor faction present, absent or in control", "allegiance", "security level", "Powerplay"},
@@ -165,6 +170,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
 		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
 		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
+		"current_market":         {"current_market", "last commodity market opened"},
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
@@ -181,6 +187,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		},
 		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
 		"fines_and_bounties":     {"fines_and_bounties", finesAndBountiesWords},
+		"trade_log":              {"trade_log", "market purchases and sales", "profit", "smuggling prices"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -261,9 +268,73 @@ func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
 	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
 		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	checkInstructionsFit(t)
+}
+
+// maxTradeLogWordsChars is the most characters the words of the
+// instructions that name trade_log may have, counted from the space before
+// the tool's name up to the semicolon that ends them.
+const maxTradeLogWordsChars = 90
+
+// TestInstructionsNameTheTradeLogBriefly checks the words of the
+// instructions that name trade_log: they are exactly the words planned, once,
+// right after the semicolon that ends the clause of fines_and_bounties and
+// before the space that starts the next clause; they are at most
+// maxTradeLogWordsChars long; and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsNameTheTradeLogBriefly(t *testing.T) {
+	const want = " trade_log, the player's market purchases and sales, their profit, and smuggling prices;"
+	if tradeLogWords != want {
+		t.Errorf("tradeLogWords is %q, want %q", tradeLogWords, want)
 	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	const after = "fines_and_bounties, " + finesAndBountiesWords + ";"
+	if !strings.Contains(instructions, after+want+" ") {
+		t.Errorf("the words do not come right after the clause of fines_and_bounties: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxTradeLogWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxTradeLogWordsChars, want)
+	}
+	checkInstructionsFit(t)
+}
+
+// maxMarketWordsChars is the most characters the words of the instructions
+// that name current_market may have, counted from the space before the
+// tool's name up to the semicolon that ends them.
+const maxMarketWordsChars = 80
+
+// TestInstructionsNameCurrentMarketBriefly checks the words of the
+// instructions that name current_market: they are exactly the words planned,
+// once, right after the semicolon that ends the clause of ship_cargo and
+// before the space that starts the next clause; they are at most
+// maxMarketWordsChars long; and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsNameCurrentMarketBriefly(t *testing.T) {
+	const want = " current_market, prices, stock and demand at the last commodity market opened;"
+	if marketWords != want {
+		t.Errorf("marketWords is %q, want %q", marketWords, want)
+	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	start := strings.Index(instructions, "ship_cargo, ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with ship_cargo: %q", instructions)
+	}
+	clause, _, ended := strings.Cut(instructions[start:], ";")
+	if !ended {
+		t.Fatalf("no semicolon ends the clause of ship_cargo: %q", instructions[start:])
+	}
+	if !strings.Contains(instructions, clause+";"+want+" ") {
+		t.Errorf("the words do not come right after the clause of ship_cargo: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxMarketWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxMarketWordsChars, want)
+	}
+	checkInstructionsFit(t)
+	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
 }
 
 // maxSynthesisWordsChars is the most characters the words of the
@@ -291,9 +362,7 @@ func TestInstructionsNameSynthesisBriefly(t *testing.T) {
 	if n := utf8.RuneCountInString(want); n > maxSynthesisWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxSynthesisWordsChars, want)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
 }
 
@@ -322,9 +391,146 @@ func TestInstructionsSayWhereTheRolePowerComesFrom(t *testing.T) {
 	if !strings.Contains(instructions, before+want) {
 		t.Errorf("the sentence does not come right after the one that says where a search starts: %q", instructions)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	checkInstructionsFit(t)
+}
+
+// maxStationMarketWordsChars is the most characters the words of the
+// instructions that name station_market may have, counted from the space
+// before them up to the semicolon that ends them.
+const maxStationMarketWordsChars = 60
+
+// TestInstructionsNameTheStationMarket checks the words of the instructions
+// that name station_market: they are exactly the words planned, once, right
+// after those of the commodity market search; they are at most
+// maxStationMarketWordsChars long; and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsNameTheStationMarket(t *testing.T) {
+	const want = " one named station's market and the goods it prohibits;"
+	if stationMarketWords != want {
+		t.Errorf("stationMarketWords is %q, want %q", stationMarketWords, want)
 	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	const after = "commodity markets to buy or sell at;"
+	if !strings.Contains(instructions, after+want+" ") {
+		t.Errorf("the words do not come right after those of the commodity market search: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxStationMarketWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxStationMarketWordsChars, want)
+	}
+	checkInstructionsFit(t)
+}
+
+// maxStationFiltersAddedChars is the most characters the clause of the
+// instructions that names find_stations' filters may have gained when the
+// government and the prohibited commodity joined it.
+const maxStationFiltersAddedChars = 40
+
+// TestInstructionsNameTheStationFilters checks the clause of the
+// instructions that names the filters of find_stations: it is exactly the
+// clause planned, once, the clause it replaced is gone, it is at most
+// maxStationFiltersAddedChars longer than that clause, and the instructions
+// stay under maxInstructionsChars.
+func TestInstructionsNameTheStationFilters(t *testing.T) {
+	const (
+		was = "such as the nearest one with a given service, material trader, technology broker or large landing pad; "
+		is  = "such as the nearest one with a given service, material trader, technology broker, large landing pad, government or prohibited commodity; "
+	)
+	if n := strings.Count(instructions, is); n != 1 {
+		t.Fatalf("the instructions hold the clause %d times, want once: %q", n, instructions)
+	}
+	if strings.Contains(instructions, was) {
+		t.Errorf("the instructions still hold the clause it replaced: %q", was)
+	}
+	if !strings.Contains(instructions, "finds stations near a star system, "+is) {
+		t.Errorf("the clause does not follow the words that name find_stations: %q", instructions)
+	}
+	if added := utf8.RuneCountInString(is) - utf8.RuneCountInString(was); added > maxStationFiltersAddedChars {
+		t.Errorf("the clause gained %d characters, want at most %d", added, maxStationFiltersAddedChars)
+	}
+	checkInstructionsFit(t)
+}
+
+// shortenedWords are the fifteen runs of the instructions that were
+// shortened to make room for new tools: each run that went, and the run
+// that came in its place. Each tool keeps its name and the kind of question
+// it answers.
+var shortenedWords = []struct{ gone, came string }{
+	{"commodity markets to buy or sell a commodity at; ", "commodity markets to buy or sell at; "},
+	{"such as neutron stars or the stars a ship can scoop fuel from, ", "such as neutron stars or stars to scoop fuel from, "},
+	{
+		"It also gives the straight-line distance between two systems, and the least number of jumps at a given jump range. ",
+		"It also gives the straight-line distance between two systems and the least number of jumps at a jump range. ",
+	},
+	{
+		"The search data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
+			"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. ",
+		"Search data comes from Spansh (spansh.co.uk) and is reported by players, " +
+			"so it can be hours or days old: every row says when it was updated, and an answer should say how old its data is. ",
+	},
+	{"commander_status tells where the player is right now, ", "commander_status, where the player is right now, "},
+	{
+		"ship_loadout, what is fitted to that ship: its modules and their engineering, its jump range, " +
+			"and the power its modules draw against what its power plant gives; ",
+		"ship_loadout, what is fitted to that ship: modules, engineering, jump range, " +
+			"and the power its modules draw against what its power plant gives; ",
+	},
+	{"and which stars on it a ship can scoop fuel from; ", "and which stars on it to scoop fuel from; "},
+	{"ship_cargo, what is in the ship's cargo hold, ", "ship_cargo, what is in the cargo hold, "},
+	{
+		"engineers, which engineers the player has met, been invited by or unlocked, at what rank and how far through it, " +
+			"where each engineer is, how to unlock them, and which kinds of module each works on, to which grade; ",
+		"engineers, which engineers the player has met, been invited by or unlocked, at what rank, " +
+			"where each is, how to unlock them, and which kinds of module each works on, to which grade; ",
+	},
+	{"engineering_plan, what an engineering plan for the ship takes: ", "engineering_plan, what an engineering plan takes: "},
+	{
+		"the merits the next rank takes and the merits earned in the current weekly cycle; ",
+		"the merits the next rank takes and those of the current weekly cycle; ",
+	},
+	{
+		"its Powerplay state, the Powers there and whether the player's Power controls it, ",
+		"its Powerplay state, its Powers and whether the player's Power controls it, ",
+	},
+	{
+		"commander_ranks, the player's pilot ranks and the progress toward each next rank, and their reputation with the superpowers; ",
+		"commander_ranks, the player's pilot ranks, the progress toward each next rank and their reputation with the superpowers; ",
+	},
+	{"the player holds, with its cap and the room left; ", "the player holds, its cap and the room left; "},
+	{
+		"The server only reads data, and changes nothing in the game or on any website.",
+		"The server only reads data and changes nothing in the game or on any website.",
+	},
+}
+
+// minShortenedChars is the fewest characters the runs of shortenedWords
+// that went may hold more than the runs that came in their place.
+const minShortenedChars = 160
+
+// TestInstructionsShortenedWords checks the fifteen shortened runs of the
+// instructions: each run that came is in them exactly once, no run that went
+// is in them, the runs that went hold at least minShortenedChars characters
+// more than those that came, and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsShortenedWords(t *testing.T) {
+	if len(shortenedWords) != 15 {
+		t.Errorf("the table has %d rows, want 15", len(shortenedWords))
+	}
+	saved := 0
+	for _, w := range shortenedWords {
+		if n := strings.Count(instructions, w.came); n != 1 {
+			t.Errorf("the instructions hold %q %d times, want once", w.came, n)
+		}
+		if strings.Contains(instructions, w.gone) {
+			t.Errorf("the instructions still hold %q", w.gone)
+		}
+		saved += utf8.RuneCountInString(w.gone) - utf8.RuneCountInString(w.came)
+	}
+	if saved < minShortenedChars {
+		t.Errorf("the runs that went hold %d characters more than those that came, want at least %d", saved, minShortenedChars)
+	}
+	checkInstructionsFit(t)
 }
 
 // TestToolListIsStatic checks that the server advertises a tools capability
@@ -374,6 +580,8 @@ var stateTools = map[string]bool{
 	"current_system_politics": true,
 	"current_system_signals":  true,
 	"fines_and_bounties":      true,
+	"trade_log":               true,
+	"current_market":          true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

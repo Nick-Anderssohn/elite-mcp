@@ -9,19 +9,19 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/journal"
 )
 
-// The side-file check: the four side files of a journal folder, Status.json,
-// ModulesInfo.json, NavRoute.json and Cargo.json, read through journal as
-// the Tracker reads them. A file that is whole and that the reader refuses
+// The side-file check: the five side files of a journal folder, Status.json,
+// ModulesInfo.json, NavRoute.json, Cargo.json and Market.json, read through
+// journal as the Tracker reads them. A file that is whole and that the reader refuses
 // is the fault of a reader that does not read what the game writes, so the
 // check fails on it. A file caught while the game writes it is read again,
-// as one reading of the four files, at most sideFilesTries readings in all;
+// as one reading of the five files, at most sideFilesTries readings in all;
 // it fails the check when it is still not ready on the last. An absent file
 // passes: the game writes each only at times.
 //
 // Nothing of a file's content is printed: each file's state is one of the
 // check's own four words.
 
-// sideFilesTries is the most readings of the four side files taken.
+// sideFilesTries is the most readings of the five side files taken.
 const sideFilesTries = 3
 
 // sideFilesCount is what the side-file check found: the state of each side
@@ -32,7 +32,8 @@ type sideFilesCount struct {
 	ModulesInfo commander.SideState
 	NavRoute    commander.SideState
 	Cargo       commander.SideState
-	Tries       int // how many readings of the four files were taken
+	Market      commander.SideState
+	Tries       int // how many readings of the five files were taken
 }
 
 // sideWord is the check's own word for the state of a side file.
@@ -53,8 +54,8 @@ func sideWord(s commander.SideState) string {
 // String is the one line the check logs. It holds the check's own words and
 // a count only.
 func (c sideFilesCount) String() string {
-	return fmt.Sprintf("live side files: status=%s modules_info=%s nav_route=%s cargo=%s tries=%d",
-		sideWord(c.Status), sideWord(c.ModulesInfo), sideWord(c.NavRoute), sideWord(c.Cargo), c.Tries)
+	return fmt.Sprintf("live side files: status=%s modules_info=%s nav_route=%s cargo=%s market=%s tries=%d",
+		sideWord(c.Status), sideWord(c.ModulesInfo), sideWord(c.NavRoute), sideWord(c.Cargo), sideWord(c.Market), c.Tries)
 }
 
 // named returns each file's state with the name the line gives it, in the
@@ -68,6 +69,7 @@ func (c sideFilesCount) named() []struct {
 		state commander.SideState
 	}{
 		{"status", c.Status}, {"modules_info", c.ModulesInfo}, {"nav_route", c.NavRoute}, {"cargo", c.Cargo},
+		{"market", c.Market},
 	}
 }
 
@@ -96,7 +98,7 @@ func (c sideFilesCount) failures() []string {
 	return out
 }
 
-// readSideFiles takes one reading of the four side files through r. Its
+// readSideFiles takes one reading of the five side files through r. Its
 // error is the reader's; word it with folderFailure.
 func readSideFiles(ctx context.Context, r *journal.Reader) (sideFilesCount, error) {
 	var c sideFilesCount
@@ -116,11 +118,15 @@ func readSideFiles(ctx context.Context, r *journal.Reader) (sideFilesCount, erro
 	if err != nil {
 		return c, err
 	}
-	c.Status, c.ModulesInfo, c.NavRoute, c.Cargo = status.State, modules.State, route.State, cargo.State
+	market, err := r.Market(ctx)
+	if err != nil {
+		return c, err
+	}
+	c.Status, c.ModulesInfo, c.NavRoute, c.Cargo, c.Market = status.State, modules.State, route.State, cargo.State, market.State
 	return c, nil
 }
 
-// liveSideFilesFolder reads the four side files of opts' journal folder
+// liveSideFilesFolder reads the five side files of opts' journal folder
 // through a reader made with opts, and reads them again while one is not
 // ready, at most sideFilesTries readings in all. A reading with a file the
 // reader cannot use is the last: no further reading can make it pass.

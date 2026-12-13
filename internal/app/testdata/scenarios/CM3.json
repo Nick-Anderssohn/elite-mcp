@@ -1,0 +1,17 @@
+{
+  "age_seconds": 45,
+  "as_of": "2026-12-02T09:00:15Z",
+  "commodities": [],
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [
+    {
+      "how_to_get_it": "The game writes Market.json each time the player opens a station's commodity market.",
+      "part": "market",
+      "why": "The game has not written its Market.json, or the file could not be used, and a warning then says why."
+    }
+  ],
+  "page": 0,
+  "warnings": []
+}

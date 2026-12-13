@@ -152,7 +152,7 @@ func TestProcess(t *testing.T) {
 		t.Run("missions_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "missions", "MI1")
 		})
-		// The scenarios of these five tools are asked against several
+		// The scenarios of these seven tools are asked against several
 		// folders: each is asked of a child process of its own, on its own
 		// folder moved in time, in a subtest named for its id.
 		t.Run("commander_ranks_answers", func(t *testing.T) {
@@ -169,6 +169,12 @@ func TestProcess(t *testing.T) {
 		})
 		t.Run("fines_and_bounties_answers", func(t *testing.T) {
 			askEachOnItsFolder(t, p, "fines_and_bounties", "LS1", "LS2")
+		})
+		t.Run("trade_log_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "trade_log", "TL1", "TL2", "TL3")
+		})
+		t.Run("current_market_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "current_market", "CM1", "CM2", "CM3")
 		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")
@@ -360,6 +366,25 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// The window of updated_after runs from the date S9 gives to the
+		// child's real clock: the answer passes verification only because
+		// the set is re-based, and the replay server puts a placeholder in
+		// place of each time of the body before comparing it.
+		t.Run("find_stations_updated_after_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "S9")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// The outfitting window is cut from the child's real clock, so, as
 		// for the market search, the answer passes verification only
 		// because the set is re-based.
@@ -429,6 +454,30 @@ func TestProcess(t *testing.T) {
 			}
 			if n := srv.Requests(); n != 2 {
 				t.Errorf("%d requests reached the replay server, want the system lookup and the one search", n)
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
+		// One station's market takes four requests: the system lookup, the
+		// station name lookup, the stations type list and one station search
+		// of one row, nearest first, for every spelling the lookup gave. The
+		// name lookup is not kept, so the service makes it once and never
+		// searches again. A station market has no freshness window; the set
+		// is served a year earlier for the same reason as B1's.
+		t.Run("station_market_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "MK1")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if n := srv.RequestsTo("/api/stations/search"); n != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", n)
+			}
+			if n := srv.Requests(); n != 4 {
+				t.Errorf("%d requests reached the replay server, want the system lookup, the station name lookup, the type list and the one search", n)
 			}
 			if err := proc.Stop(); err != nil {
 				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())

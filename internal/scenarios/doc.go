@@ -1,0 +1,130 @@
+// Package scenarios holds the owner's questions from
+// `docs/acceptance-questions.md` as executable scenarios: each one's tool
+// call, the `Check` any correct answer passes, and its recorded Spansh answers
+// in `internal/scenarios/testdata/<id>/`, or those of the scenario its `SetOf`
+// names, read through `Set` by its `SetID`, or the hand-built journal folder
+// it is asked against, in `internal/scenarios/testdata/journals/<name>/` with
+// the time it is asked at, read through `Journals`, or both. Each stored
+// journal folder is written by a builder in the package's tests, and `-update`
+// rewrites it.
+//
+// # Checks and live checks
+//
+// A state scenario, one with a journal folder and no recorded set, also has a
+// `LiveCheck`, whose findings hold the name of a check and a field and never a
+// value; a scenario with a recorded set has none, so that no live test sends
+// the real player's system to Spansh. A state scenario's `Check` may also
+// assert what the bundled tables of `gamedata` say of what its answer names,
+// such as an engineer's system or the highest grade they offer on a kind of
+// module, written out here, because the package imports no project package, or
+// what a rule of `gamedata` gives, such as the merits the next Powerplay rank
+// takes or the word of a reputation with a superpower; its `LiveCheck` asserts
+// no such fact.
+//
+// No `Check` asserts anything that depends on the day it is asked, since
+// `cmd/elite-mcp` asks each scenario on the real clock, on a folder moved in
+// time that does not keep the weekday: `PP1`'s check asserts the shape of the
+// weekly Powerplay cycle, and its dates and its sum are held on a fixed clock
+// by its golden answer and by `app`'s `TestCycleMeritsThroughTheReader`.
+//
+// The folder `signals`, of `SG1` and `SG2`, names its carriers by
+// `journaltest`'s made-up names, which `TestSignalsFolderNamesMadeUpCarriers`
+// holds, and keeps every expiry of a signal source twenty minutes or more from
+// the time it is asked at, so that a test on the real clock sees the same
+// signal sources expired; no `Check` of `SG1` passes an answer that holds a
+// carrier's name anywhere, and the `LiveCheck` of `SG1` to `SG3`, which writes
+// the two carrier types out itself, finds a carrier's row that has a name.
+//
+// The folder `market_trades`, of `TL1` to `TL3`, the scenarios of
+// `trade_log`, names well-known public systems and stations and the game's
+// own commodities; every count and price in it is made up and shows no rule of
+// the game, and each station's government is one of the game's words assigned
+// by hand, which shows no real station's government. Its two files are of a
+// build before update 4.5.0.0 and of that update, and its one government
+// symbol of a criminal station is written as Anarchy in the first and as
+// Criminal in the second. The checks of the three assert every figure, each
+// row and its order exactly, the folder's own values written out here: the
+// profit of a sale is its total less its average price paid times its count,
+// a sale of goods not bought has none and is counted apart, and the stolen
+// sale with no black market mark is among the smuggling prices. No call names
+// `since`, which would keep other trades on a folder moved in time. Their
+// `LiveCheck` asserts no figure and no number of rows: where the trades count
+// from, the three lists, each trade's kind, names and figures, that no
+// purchase is marked `not_bought` and no sale so marked has a profit, that
+// `total` covers the trades shown, that the totals' trades are their buys
+// plus their sales, and that each smuggling price has a sale or more and a
+// mark; and, for `TL2`, that every trade is a sale with a mark.
+//
+// The folder `market_file`, of `CM1` and `CM2`, the scenarios of
+// `current_market` with `CM3` on the folder `commander`, which holds no
+// `Market.json`, is one login docked at a well-known public station and the
+// game's `Market.json` of that station, of the same market id, written a
+// minute later: eight of the game's own commodities, with made-up ids and
+// figures that show no rule of the game, five of them with a stock or a
+// demand above 0 and three with neither, a rare good and one marked illegal
+// elsewhere among the three. The checks of `CM1` and `CM2` assert every field
+// of each row shown and its order exactly, the folder's own values written
+// out here, and the count left out. Their `LiveCheck` asserts no figure, no
+// number of rows and no bracket's range: `market_as_of` given unless the
+// market is listed in `not_known`; the commodities a list; each row's name,
+// code and figures, each a whole number not below 0; a stock or a demand
+// above 0 in every row; `total` covering the rows shown; `not_traded` not
+// below 0 when given; and `player_at_this_station` true or false unless it or
+// the market is listed; and, for `CM2`, at most 2 rows.
+//
+// # A ship named by its id
+//
+// A scenario whose call names a ship of its hand-built folder by its id, in
+// `ship_id`, sets `ShipFromFolder`, since that id is no ship of the real
+// player's: asked of a real journal folder, the live test first calls
+// `ShipListTool`, `stored_ships`, with no argument, of the same program, and
+// makes the scenario's call with the arguments `Scenario.LiveArgs` gives from
+// that answer, `ship_id` the `id` of the first row of `ships`, or with no row
+// that of `flying`, or with neither left out, a `flying` that holds no `id`
+// naming no ship, every other argument the scenario's own; the id is passed on
+// as the whole number the answer gave, without loss, 0 as 0, and never the
+// hand-built folder's id, and an id that is not a whole number of 0 or more is
+// `ErrNoLiveShipID`, whose text holds no value. `SL7` and `EP4`, on the folder
+// `hangar`, take their ship so; `cmd/elite-mcp`'s `TestLiveState` makes both
+// calls, judges a failed first call as a failed call, and prints nothing of
+// the first answer or of the id it passes on.
+//
+// # The search by the pledged Power
+//
+// `Y12` is a search asked against a Powerplay folder and an edited set: it
+// names neither its system nor its Power, so it is asked against the stored
+// folder `powerplay`, whose player is in Sol and pledged to a Power that does
+// not exist in the game, and against a set of its own made by hand, not
+// recorded, a copy of `Y3`'s with that Power written where Jerome Archer stood
+// and added to the list of Powers, as its manifest says; its golden request
+// holds the player's system and the pledged Power and nothing else of the
+// folder, and, since it has a recorded set, it has no `LiveCheck` and no live
+// test asks it. Its check requires the answer to have started from the
+// player's system and to name the pledged Power in `role_power`, with
+// `role_power_is_pledged_power` and `pledge_as_of`; `cmd/elite-mcp`'s
+// `TestProcess` asks it of a child process.
+//
+// A check of a search by role states the rule of `search.SystemInfo.RoleFor`
+// again itself (`roleByTheRule`, through `roleFollowsTheRule`), since the
+// package imports no project package, and `TestScenarios` keeps the two
+// together. The checks of `station_market`, `MK1` and `MK2`, state the least
+// demand at which a station wants a commodity, `search.DefaultMinDemand`,
+// again themselves (`leastDemandWanted`), for the same reason, and
+// `TestScenarios` holds them to the real server's marks.
+// `TestRecordedSystemRowsNameNoPlayersStation` holds every station a
+// recorded system answer of a set embeds to a made-up name that starts with
+// `Example`.
+//
+// # Who runs the scenarios
+//
+// The in-process tests in `app`, the child-process tests and the live tests in
+// `cmd/elite-mcp` all run these. Imports no project package. It is test
+// support: only test files import it.
+//
+// The in-process tests in app and the child-process tests in cmd/elite-mcp run
+// the same scenarios against the same recorded sets and journal folders, so
+// the two levels cannot drift apart, and the live tests run the same calls
+// against the real Spansh or the real journal folder. It imports no project
+// package; the test that uses a set hands it to spanshtest, and the test that
+// uses a journal folder hands it to journaltest.
+package scenarios

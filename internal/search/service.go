@@ -39,7 +39,23 @@ type Source interface {
 	// Page, Limit and Market. A row holds only the offers that answer the
 	// query: the market offer for its commodity, an offer for each ship asked
 	// for, and the module offers that match one of its filters.
-	// ModuleFilter.Matches is the rule.
+	// ModuleFilter.Matches is the rule. A row of a query that asks for the
+	// whole market (StationQuery.WholeMarket) also holds every entry of its
+	// market, each with its category, in the source's order; a row of a query
+	// that reads them (StationQuery.ReadsProhibitedCommodities), the
+	// whole-market query and one with a ProhibitedCommodity, also holds the
+	// goods the source lists the station as prohibiting, in its order, none
+	// empty. A row of any other query holds neither. Every row holds the
+	// station's government, allegiance, body and type as the source gives
+	// them, the first two and the type as the domain's values. Its
+	// governments are read as any of them; its types, with the two switches,
+	// through StationQuery.IncludesStation; its prohibited commodity is the
+	// source's own spelling; and a query with an UpdatedAfter carries its
+	// window (StationQuery.UpdatedWindow), which never holds no whole second.
+	// The page's Unmapped holds a note for each filter of the government, the
+	// material trader and the technology broker the source sent whose list,
+	// as the source already holds it, has values its mapping lacks, in that
+	// order, and none for any other list (see UnmappedNote).
 	Stations(ctx context.Context, q StationQuery) (StationPage, error)
 	// Bodies runs a normalised body query whose ReferenceSystem is the
 	// canonical name and whose open names are the source's own spellings. It
@@ -47,7 +63,10 @@ type Source interface {
 	// fills in Reference, Page and Limit. A row holds every material, ring
 	// and ring hotspot the source lists for the body, and every surface
 	// signal of a kind the domain knows, with signal kinds and ring types as
-	// the domain's values.
+	// the domain's values. The page's Unmapped holds a note for the filter of
+	// the system's Powerplay state when the source sent it and its list, as
+	// the source already holds it, has values its mapping lacks, and none for
+	// any other list (see UnmappedNote).
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
 	// canonical name and whose faction states and Powers, the role's among
@@ -67,6 +86,13 @@ type Source interface {
 	// StationService, and only then, a row also holds every station the
 	// source embeds in the system's record, each with the services the domain
 	// knows; SystemQuery.MatchesStation is the rule a station answers by.
+	// The page's Unmapped holds a note for each filter of the allegiance, the
+	// security and the Powerplay state the source sent whose list, as the
+	// source already holds it, has values its mapping lacks, in that order,
+	// and none for any other list: the Powerplay state's under PowerStates
+	// when the query names states, under PledgeRole when the states are those
+	// of a role of reinforcement or undermining, and none for acquisition
+	// (see UnmappedNote).
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -121,10 +147,17 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // spelling, then the station name to every spelling of it (see
 // resolveStationName), then the controlling faction to every spelling of it
 // (see resolveFactionName), sets the freshness window from the clock when q
-// has a market part, HomeRareGoods, ships or modules, runs the search through
-// the source, verifies the result, and trims each row's ship, module and rare
-// goods offers (see trimOffers). Rows reach the caller only when they pass
-// verification; on any error the page is empty.
+// has a market part, HomeRareGoods, ships or modules, and the window of
+// UpdatedAfter, from UpdatedAfter to now, when q has one, runs the search
+// through the source, verifies the result, trims each row's ship, module and
+// rare goods offers (see trimOffers), and bounds the page's notes (see
+// boundNotes). Rows reach the caller only when they pass verification; on any
+// error the page is empty.
+//
+// A window of UpdatedAfter that holds no whole second, UpdatedAfter later
+// than now among them, is never sent: the source is asked for no search, and
+// the answer is an empty page, with its reference, page, limit and market
+// part set, no row and a total of 0.
 func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -157,37 +190,88 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 		}
 		n.FactionSpellings = f.spellings
 	}
-	// The window is the service's alone: one a query brought with it, from
-	// an earlier search, is never reused.
+	// The windows are the service's alone: one a query brought with it, from
+	// an earlier search, is never reused. Both are cut from one reading of
+	// the clock.
+	now := s.now()
 	n.window = TimeWindow{}
 	if n.needsWindow() {
-		n.window = freshnessWindow(s.now(), n.MaxAgeDays)
+		n.window = freshnessWindow(now, n.MaxAgeDays)
 	}
+	n.updated = TimeWindow{}
+	if !n.UpdatedAfter.IsZero() {
+		w := TimeWindow{From: n.UpdatedAfter.UTC(), To: now.UTC()}
+		if !holdsAWholeSecond(w) {
+			// No record can lie in it, and the range sent would be
+			// inverted: no search is made.
+			return StationPage{Reference: ref, Page: n.Page, Limit: n.Limit, Market: marketOf(n)}, nil
+		}
+		n.updated = w
+	}
+	// So is the whole market: a page of rows never carries whole markets,
+	// whatever query a caller brought.
+	n.wholeMarket = false
 
 	p, err := s.src.Stations(ctx, n)
 	if err != nil {
 		return StationPage{}, err
 	}
 	p.Reference, p.Page, p.Limit = ref, n.Page, n.Limit
-	p.Market = nil
-	if n.Market != nil {
-		m := *n.Market
-		p.Market = &m
-	}
+	p.Market = marketOf(n)
 	if err := VerifyStations(n, p); err != nil {
 		return StationPage{}, err
 	}
-	// Offers are trimmed only after every one of them passed verification.
+	// Offers are trimmed, and notes bounded, only after every row passed
+	// verification.
 	p.Stations = n.trimOffers(p.Stations)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
+}
+
+// marketOf returns a copy of q's market part, nil for none: the market part
+// of q's page.
+func marketOf(q StationQuery) *MarketFilter {
+	if q.Market == nil {
+		return nil
+	}
+	m := *q.Market
+	return &m
+}
+
+// boundNotes returns a copy of notes with each note cut to stay small: at
+// most MaxUnmappedValues of its values, none with more than
+// MaxUnmappedValueChars characters, the first in the source's order, the
+// others counted in Omitted with those the source left out. The notes keep
+// their order, and a note none of whose values is kept stays, counting them
+// all. It returns nil for no notes; the source's are not changed.
+func boundNotes(notes []UnmappedNote) []UnmappedNote {
+	if len(notes) == 0 {
+		return nil
+	}
+	out := make([]UnmappedNote, len(notes))
+	for i, note := range notes {
+		var kept []string
+		for _, v := range note.Values {
+			if len(kept) < MaxUnmappedValues && utf8.RuneCountInString(v) <= MaxUnmappedValueChars {
+				kept = append(kept, v)
+			}
+		}
+		out[i] = UnmappedNote{
+			Field:   note.Field,
+			List:    note.List,
+			Values:  kept,
+			Omitted: note.Omitted + len(note.Values) - len(kept),
+		}
+	}
+	return out
 }
 
 // Bodies runs a body search: it normalises q, resolves the reference system
 // to its canonical name, resolves every open name to the source's own
-// spelling, runs the search through the source, verifies the result, and
-// trims each row's materials and rings to what q asked about (see
-// trimBodies). Rows reach the caller only when they pass verification; on
-// any error the page is empty.
+// spelling, runs the search through the source, verifies the result, trims
+// each row's materials and rings to what q asked about (see trimBodies), and
+// bounds the page's notes (see boundNotes). Rows reach the caller only when
+// they pass verification; on any error the page is empty.
 func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -211,8 +295,10 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	if err := VerifyBodies(n, p); err != nil {
 		return BodyPage{}, err
 	}
-	// Rows are trimmed only after the whole of every row passed verification.
+	// Rows are trimmed, and notes bounded, only after the whole of every row
+	// passed verification.
 	p.Bodies = n.trimBodies(p.Bodies)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
 
@@ -225,7 +311,8 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // each row with its role for the query's RolePower and gives the page that
 // Power, and trims each row's factions, Powers and conflict progress, and its
 // stations to the one nearest the arrival star that answers the query's
-// StationService (see trimSystems). Rows reach the caller only when they pass verification; on
+// StationService (see trimSystems), and bounds the page's notes (see
+// boundNotes). Rows reach the caller only when they pass verification; on
 // any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
@@ -273,6 +360,7 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 		p.Absent = &scan
 	}
 	p.Systems = sent.trimSystems(p.Systems)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
 
@@ -756,12 +844,12 @@ func (q BodyQuery) askedHotspots(hotspots []HotspotCount) []HotspotCount {
 }
 
 // resolveOpenNames replaces every open name in n, a normalised query, with
-// the source's own spelling: the commodity, each ship and each module name.
-// Normalize gave n its own copies of the market part, the ships and the
-// module filters, so writing into them changes nothing of the caller's. Two
-// names that resolve to one are then asked for once. Every unknown name of
-// the three lists is one *UnknownNamesError (see nameResolver); n is then
-// never searched with.
+// the source's own spelling: the commodity, each ship and each module name,
+// and then the prohibited commodity, in that order. Normalize gave n its own
+// copies of the market part, the ships and the module filters, so writing
+// into them changes nothing of the caller's. Two names that resolve to one
+// are then asked for once. Every unknown name of the four lists is one
+// *UnknownNamesError (see nameResolver); n is then never searched with.
 func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 	r := s.nameResolver()
 	if n.Market != nil {
@@ -792,6 +880,13 @@ func (s *Service) resolveOpenNames(ctx context.Context, n *StationQuery) error {
 				n.Modules = append(n.Modules, m)
 			}
 		}
+	}
+	if n.ProhibitedCommodity != "" {
+		names, err := r.names(ctx, VocabProhibitedCommodity, []string{n.ProhibitedCommodity})
+		if err != nil {
+			return r.stop(err)
+		}
+		n.ProhibitedCommodity = names[0]
 	}
 	return r.err()
 }

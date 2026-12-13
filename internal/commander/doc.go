@@ -1,0 +1,682 @@
+// Package commander is the player's state and the rules that build it, in the
+// project's own vocabulary.
+//
+// It owns the events it consumes, the Source interface a reader of the game's
+// files implements, the batch and side-file types that cross that interface,
+// and the typed error for a journal folder that cannot be used. It owns the
+// rules that build the player's state from the events (State), the needs that
+// decide how far back into older files a question reaches, with the one cap on
+// that walk (LookBack), and the Tracker the tools ask, which runs every
+// question through the same steps and hands out copies. It is given the time
+// as a function, never reads the clock itself, and starts no goroutine.
+//
+// It imports no file access, no MCP and no adapter, and never sees a raw
+// journal line: the journal package decodes the lines into the events declared
+// here. It asks gamedata for the normal form of a symbol, which vessel codes
+// are not a ship, the kind of a slot, what the tables say of a module code and
+// a star class, and a stock power plant's capacity.
+//
+// # The contract and its events
+//
+// In full, it is the player's state domain. Its contract: the events for
+// sessions, location, the ship's identity, the ship's loadout with its rebuy
+// cost and its modules, their engineering and ammunition (`ShipSeen`,
+// `FittedModule`), the module lines (an engineering roll, a purchase, sale,
+// swap, store, mass store or retrieval), the materials (`MaterialsListed`, the
+// game's full list, and `MaterialsChanged`, amounts with their sign, with
+// `Synthesised` beside the spend of a synthesis, the materials its line lists,
+// as `ModuleEngineered.Ingredients` says which spend is a roll, so that a
+// replay can compare it with a recipe; no rule of `State` reads it, and a
+// synthesis stays one change since the list), the Powerplay lines, each
+// requiring its time alone and giving whatever else it holds, a Power named as
+// the game writes it (`PledgeListed`, with the Power, the rank, the merits and
+// the seconds pledged; `PledgeJoined`; `PledgeLeft`; `PledgeDefected`, with
+// the Power left and the Power joined; `MeritsGained`, with the gain and the
+// total; `PowerplayRankChanged`, with the Power and the new rank), the
+// reputation line (`ReputationListed`, the number of each of the four
+// superpowers), the politics of the system that `Located`, `Jumped` and
+// `CarrierJumped` carry, read apart from the place (`Politics`: four texts of
+// the system and three parts, the Powerplay part, the factions and the
+// conflicts, each with its `Part`, `PartAbsent`, the zero value, so that a
+// place event built with no politics is that of a line with none of their
+// keys, `PartGiven` or `PartUnreadable`, which holds nothing; and the four
+// bounds `MaxFactions`, 12, `MaxFactionStates`, 8, `MaxPowers`, 16, and
+// `MaxConflicts`, 8, past which a list makes its part unreadable), the cargo
+// lines (`CargoListed`), the engineer progress lines (`EngineersListed`, a
+// login's list, and `EngineerUpdated`, a line for one engineer, each entry an
+// `EngineerReport`), the mission lines (the login's mission list, the
+// `MissionLists` of `LoginListsArrived`, the event that ends a login;
+// `MissionAccepted`; `MissionEnded`, completed, failed or abandoned;
+// `MissionRedirected`; `MissionCargoMoved`), the rank lines (`RanksListed`,
+// `RankProgressListed`, `Promoted`, each by `Ladder`), and the voucher lines
+// (`VoucherAwarded`, a bounty or a combat bond, and `VouchersRedeemed`, each
+// part a `FactionAmount`), the crime and payment lines, in `crime_events.go`,
+// each requiring its time alone and giving whatever else it holds
+// (`CrimeCommitted`, a `CommitCrime` line in either form or in both, the old
+// form's `Faction`, `Fine` and `Bounty` and the new form's `Jurisdictions`;
+// `CrimePaid`, a `PayFines` or `PayBounties` line, by its `CrimeKind`,
+// `CrimeFine` or `CrimeBounty`, which its `Line` turns back into the journal's
+// name of the line, with its `AllFines` and `Faction`; `CrimeRecorded`, a
+// `CrimeConfirm`, `CrimeBountyPayoff` or `Surrender` line, which says which by
+// its `CrimeLine`, with its `Jurisdictions`; each entry a `Jurisdiction`, with
+// its type, its name, given only for a `Faction` or a `Power`, and its fine,
+// bounty, confirmed, confirmed fine and confirmed bounty; no event holds a
+// victim), and the fleet lines (`StoredShipsListed` and `StoredModulesListed`,
+// the game's two lists of what is in storage, each entry a `ListedShip` or
+// `ListedModule`; `ShipBought`; `ShipSold`, a sale or a sale on rebuy;
+// `ShipTransferStarted`; `ShipRedeemed`; `StoredModuleSold`;
+// `StoredModuleFetched`; `ModuleBoughtIntoStorage`; whether a module or a ship
+// is hot is in no event, no stored module or ship held, and neither
+// `StoredModule` nor `StoredShip`, since the game's update 4.5.0.0 writes it
+// nowhere), the market trade lines, in `trade_events.go` (`CommodityBought`, a
+// `MarketBuy` line, and `CommoditySold`, a `MarketSell` line, each requiring
+// its time, the commodity's code as the line writes it, the count and the
+// line's figures, whole numbers 64 bits wide of any sign, and giving the
+// display name and the market only when the line gives them; a sale also
+// gives its `AvgPricePaid` and its three marks, `BlackMarket`, `Stolen` and
+// `Illegal`, each an `Opt[bool]` as the line wrote it), the station's
+// government that `Docked`, `Located` and `CarrierJumped` carry
+// (`StationGovernment`, the line's display text of it, or else its symbol,
+// read apart from the rest of the line), and the signal line, in `signals.go`
+// (`SignalDiscovered`, one
+// signal of a system, requiring its time alone, with the system's address, the
+// type as the game wrote it, the name, the kind of signal source, its threat
+// level, its seconds left, and its spawning state, faction and Powers;
+// `AllSignalTypes`, the closed list of the 18 signal types the server knows,
+// in the order an answer shows them, the two carrier types, `FleetCarrier` and
+// `SquadronCarrier`, last, a word on it only as written, case and all; and
+// `SignalNameRead`, the one rule for which types a name is read, a listed type
+// that is not a carrier's, so that a carrier's name, another player's, is
+// never read, nor the name of a type the list lacks or of a line with no type,
+// `journal` asking it and holding no list of its own), with `ShipSwitched`
+// also saying what became of the ship flown before, stored or sold, in the
+// project's own vocabulary (a field the game may leave out is an `Opt`, and
+// ids are typed 64-bit integers), the `Source` interface the journal reader
+// implements, with one method for each side file (`Status` for `Status.json`,
+// `ModulePower` for `ModulesInfo.json`, `Route` for `NavRoute.json`, `Cargo`
+// for `Cargo.json`, `Market` for `Market.json`), the `Batch`, `FileRef`,
+// `Header`, `SideFile`, `Status`, `ModulePower`, `Route`, `CargoFile` and
+// `MarketFile` types that cross it, and the typed `FolderError`, whose text
+// names the problem and never the path. `MarketFile` is the commodity market
+// the player last opened, of whatever station it is: each value the file may
+// leave out is an `Opt`, the market id a `MarketID`, the station's display
+// text beside its name, and its items, in the file's order, each with its code
+// and its category's code as written, their display texts beside them, seven
+// figures and four flags, each as written; it holds no raw line and nothing of
+// the file but what the reader reads. `SideFileKind` names each side file for
+// a warning, `MarketSideFile` naming `Market.json`.
+//
+// A `Batch` never holds a raw journal line. A `SideFile` is `SideAbsent`,
+// `SidePresent`, `SideNotReady`, content that was not whole through every try,
+// or `SideUnusable`, whole content the reader refused, and a `ModuleDraw`'s
+// `Power` is an `Opt`, not given for a module the file lists with no figure
+// and never read as 0.
+//
+// # State and its rules
+//
+// `State` is the one implementation of the rules that build the player's state
+// from events (sessions and commanders, place, the ship's identity, credits
+// and legal state, and a loadout kept for each ship), which a replay can drive
+// one event at a time. It keeps, for each commander, the history of the ship
+// flown, the one record of which ship was flown when: an entry for the first
+// ship the journals held show and one for each change to another ship, two
+// ships being the same when their id and type are, each with its time and the
+// ship's id and type; the time of the first ship and the time since which the
+// ship flown now has been flown, which the cargo rule and the walk read, are
+// its first and last entries' times, and the ship at a time is that of the
+// last entry at or before it, none when the first is after it. A ship's name
+// and ident are read from a line by one rule, on a login, a loadout line, a
+// rename and a listed ship: a name that is empty or only spaces means the ship
+// has no name, and a name not given keeps the one held; an ident that is
+// empty, only spaces or not given keeps the one held, so a login's empty ident
+// never blanks a loadout line's; the ident is the player's own or the one the
+// game gave the ship.
+//
+// The legal state is the game's word, passed on unchanged:
+// `AllLegalStateWords` is the closed list of the nine words the server knows,
+// the seven Frontier's journal manual lists and `Allied` and `Thargoid`, which
+// are in the community's documentation of the journal; a word not on it,
+// compared without regard to case, is kept with `WarnLegalStateNotListed` in
+// the status and the cargo view, and an empty word or one of only spaces is
+// not known.
+//
+// # The loadout and the ship's power
+//
+// The loadout is the game's last `Loadout` line for the ship, patched by every
+// module line since until the next one replaces it; what a module line does
+// not say (the engineering of a module bought, the effect and modified values
+// of one retrieved, whether a module that entered a slot is on) is held as not
+// known, never guessed. Among the loadout's figures is the rebuy cost the line
+// gave (`ShipFigures.Rebuy`), held with the line's time for every ship whose
+// loadout is kept, the ship flown or not, which no module line or roll changes
+// and the next loadout line replaces, also with not given. Each module's
+// ammunition in its clip and in its hopper (`Fitted.AmmoInClip`,
+// `Fitted.AmmoInHopper`) is the line's and follows the rule of its on and
+// priority: kept through a roll on the module in place, and not known for a
+// module that entered its slot since. None is held for a passenger cabin,
+// whose `AmmoInClip` the journal's documentation gives as its number of
+// places; `TakesNoAmmunition`, from `gamedata`'s `passenger_cabin` kind, is
+// the one place of that rule. Nothing works out a rebuy cost or an ammunition
+// count.
+//
+// From the loadout and the side files it works out the ship's power (the
+// capacity, from the plant's engineering or the stock table; the draw from
+// `ModulesInfo.json`, which the game writes only when the modules panel is
+// opened, so often in an earlier session; the draw is the sum of the figures
+// the file gives, and a module it lists with no figure adds nothing and takes
+// no `PowerMW`: the server reads the journals back to the file's time,
+// `Loadout` needing the commander's ship at or before it; a file the journals
+// show was written while the player's ship was another than the one flown now,
+// by the history of the ship flown, gives no draw, `PowerFileOfAnotherShip`,
+// with no figure, no warning and no stale flag, decided before the rest, the
+// player's ship staying theirs while they are in its SRV or fighter; otherwise
+// the draw is stale when a module line or a change of ship comes after the
+// file, a change after a file of the ship flown now meaning the player left it
+// and came back, or when the journals held do not show the player's ship at
+// the file's time, no comparison of modules deciding it; a file that is not
+// stale is used only when it lists the ship's own power plant in its slot, and
+// otherwise was written in another vessel, such as the SRV, and the draw is
+// not known, `PowerPlantNotListed`; a ship in storage, asked by its id, gets
+// no draw, `NotTheShipFlown`, whatever state the file is in) and the plotted
+// route from `NavRoute.json`.
+//
+// # Materials
+//
+// The materials are the game's last list, replaced whole by the next, with
+// every change since applied in file order and each count it touched clamped
+// after every event, at zero and at the cap `gamedata` works out; a material
+// whose grade is in doubt or in no table has no cap and is kept. The game
+// writes no line for the materials of a Powerplay rank reward, so nothing is
+// applied for one; for the time since the last list the materials keep whether
+// a Powerplay line was applied, a `PledgeListed`, `PledgeJoined`,
+// `MeritsGained` or `PowerplayRankChanged`, and whether it was a
+// `PowerplayRankChanged`; a `PledgeLeft` and a `PledgeDefected` do nothing to
+// them: a list clears both, a line while no list is held changes nothing, and
+// neither changes a count or `ChangesSinceList`.
+// `Materials.RankChangedSinceList` says the second, and `MaterialsView` and
+// `EngineeringInputsView` then carry `WarnRankRewardNotCounted` in their
+// `Meta` while the materials are known, a warning that holds no value.
+// `State.MaterialCounts` is what the materials replay reads, a
+// `MaterialCountsHeld` with the counts, the list's time and
+// `PowerplaySinceList`, and `MaterialWarnings` the warnings of the materials
+// an answer shows.
+//
+// # Cargo
+//
+// The ship's cargo is `Cargo.json` when it names the ship, was written while
+// the ship flown was, and is not older than the newest cargo line of the ship,
+// and otherwise the last cargo line that listed the ship's hold; a file or
+// line of the SRV never changes it, and a switch of ship drops it. The hold's
+// capacity is the last loadout line's; every sum (tons, stolen units, room,
+// what the `MaxCargoRows` limit leaves out) is worked out here. A cargo row's
+// `PowerplayGood` is `gamedata.IsPowerplayGood` of its normal code, never of
+// its display name, joined where the cargo is built, and
+// `Cargo.PowerplayTotal` is the units of such goods of every kind, those past
+// `MaxCargoRows` included, counted as `UsedT` counts a row; no warning comes
+// of it.
+//
+// # Engineer progress
+//
+// The progress with the engineers, kept by id, is the game's last list, which
+// replaces everything held, with every single line since merged into it: a
+// line sets what it gives and keeps what it leaves out, and adds an engineer
+// not held; the percentage toward the next rank is the figure of the line that
+// gave it, with its time, and is not known once a single line changes the rank
+// without one; the stage and the rank each carry the time of the line that set
+// them; a stage the closed list lacks and an engineer in no table are kept;
+// `State.Engineers` is what a replay reads one event at a time,
+// `EngineerWarnings` the warnings of what an answer shows, `AllEngineerStages`
+// the closed list of stages, `StageNotMet` among them, and `MaxNamedEngineers`
+// the most engineers one question names.
+//
+// # Missions
+//
+// The missions are the login's last list, the game's word on what is open: a
+// mission it does not name is dropped, one it names as complete is ready to
+// hand in, one it names as failed is failed, and one not held is added as a
+// stub with its id, name and expiry, the list's time plus its seconds left; a
+// mission's details come only from its acceptance, with the place the state
+// held then as its origin; an end removes it, a redirect sets its destination
+// and, back at its origin, makes it ready to hand in, and a cargo depot line
+// sets its delivery progress; a mission past its expiry is shown as expired by
+// the clock the view is taken at. The walk looks for the acceptance of every
+// mission the list names as active or complete, and a stub still without one
+// says why; a stub the list named as failed is not looked for, `NotLookedFor`
+// while older files are left. `State.Missions` is what the mission check reads
+// one event at a time, `AllMissionStatuses` the closed list of statuses
+// (`active`, `ready_to_hand_in`, `failed`, `expired`), and `MaxMissionRows`,
+// 30, the most one view lists.
+//
+// # Ranks
+//
+// The ranks are the login's last lists of ranks and progress, each ladder with
+// the time of its line; a promotion raises its ladder to the number it names
+// and sets its progress to 0 with the promotion's time, and progress is
+// otherwise the figure of the last login, since the game writes no line for
+// it; the names are `gamedata`'s, and a number the table lacks is kept with a
+// warning; `State.Ranks` is what the rank check reads, and `AllLadders` the
+// closed list of ladders in the order an answer shows them.
+//
+// # The voucher ledger
+//
+// The voucher ledger is an estimate kept by kind, bounties and combat bonds,
+// and by faction: an award adds to its faction's entry; a redemption takes
+// from each faction it names its amount before a broker's cut, never below
+// zero, never adds or makes an entry, and counts each part that names no
+// faction; a death clears it. It counts from the last death, or else from the
+// oldest journal file read, the oldest on the PC or the oldest within the
+// look-back, the reason given from the closed list `AllCountsFromReasons`; its
+// need walks back to a death or to the end of the walk, so the answer does not
+// depend on what was asked before; `MaxVoucherRows`, 50, is the most factions
+// one kind lists.
+//
+// # Fines and bounties
+//
+// The fines and bounties, in `crimes.go`, are an estimate from the crime lines
+// of the old form and the records of the new, kept for each commander. A
+// `CrimeCommitted` with a faction, one that is given and not empty or only
+// spaces, and a fine above zero adds the fine to the row of fines of that
+// faction and system, and with a bounty above zero the bounty to the row of
+// bounties, one line adding to both; the system is the one held when the line
+// is applied, none when no line has placed the player. A row holds the sum of
+// its lines, held at the largest `int64` and never wrapping, how many they
+// are, the time of the latest and the game version of the journal file that
+// holds it, which `State` takes from the header of the batch being applied,
+// not given when that header is not known.
+//
+// Each entry of a crime line's `Jurisdictions` gives one record, with the
+// line, its time, the system and the game version as a row takes them, and
+// what the entry gave, each part given or not; a line of both forms adds to
+// its row and gives its records. A record is never worked on: it adds to no
+// row and to no sum, and nothing changes or removes one, not a payment line, a
+// later crime line, a death or time. A crime line that adds to no row and
+// gives no record is counted as not read.
+//
+// A `CrimePaid` clears, of its own kind alone, every row when it says it paid
+// all, and otherwise every row of the faction it names, in every system,
+// factions compared as written, whichever build wrote it; it never adds to a
+// row or makes one, and a payment that cleared no row is counted as matching
+// nothing and gives one record, with the faction it names and its word on
+// having paid all. A death clears nothing: the view counts the deaths applied,
+// in file order, after the earliest crime line that a row still held was added
+// from or that a record came from, a payment's record not being a crime
+// line's; `Died` goes on clearing the vouchers as before. Nothing else changes
+// the rows or the records: no rule is built for a login, a jump, a ship, an
+// expiry or time.
+//
+// The view holds the sums of its rows and says whether they are given: they
+// are while no crime line gave a record and none was counted as not read, a
+// payment's record alone withholding nothing. It counts from the start of the
+// oldest journal file applied, the reason from the closed list
+// `AllCrimeCountsFromReasons` (`oldest_journal`, `look_back_limit`); it lists
+// at most `MaxCrimeRows`, 50, rows of each kind, the largest first, then by
+// faction, then by system, with the sum of every row and the number and sum of
+// the rows left out, those of both kinds added up too (`RowsLeftOut`,
+// `LeftOutTotal`), each sum held at the largest `int64`, and at most
+// `MaxCrimeRecords`, 40, records, the newest line first and a line's entries
+// in its order, with the number left out; and it gives the three counts. A
+// record's line is one of the closed list `AllCrimeLines`, the journal's own
+// six names of the crime and payment lines. `State.FinesAndBounties` is what
+// the crime check reads one event at a time.
+//
+// # The Powerplay pledge
+//
+// The Powerplay pledge, in `pledge.go`, is what the last line about it says:
+// pledged, as a `PledgeListed`, `PledgeJoined`, `MeritsGained` or
+// `PowerplayRankChanged` says to the Power it names, or a `PledgeDefected` to
+// the Power joined, a line that gives no Power, or whose Power is an empty
+// text or only spaces, speaking of the Power held (`namedPower`); not pledged
+// once a `PledgeLeft` says the player left, which keeps nothing of the pledge;
+// or not pledged because no line held says anything of a pledge, the view then
+// saying from when the journals were read, the start of the oldest journal
+// file applied, and why they go no further back. A login says nothing of the
+// pledge, since the game does not write a `Powerplay` line at every login of a
+// pledged commander: only a `PledgeLeft` ends one. A line of the Power held
+// sets what it gives and keeps the rest, and a line of another Power, or with
+// no pledge held, starts the pledge anew; a pledge whose Power no line gave
+// takes the Power of the next line that gives one. A `PledgeDefected` always
+// starts the pledge anew, whatever was held and whether or not a line named
+// its Power. The start of the pledge is a `PledgeListed`'s time less its
+// seconds pledged, none for seconds below zero or above a hundred years, or
+// the time of a `PledgeJoined` or a `PledgeDefected`.
+//
+// Every gain of a `MeritsGained` is kept with its time while its pledge is
+// held, and the merits of a cycle are the sum of those within the cycle that
+// holds the view's time, by `gamedata.PowerplayCycleStart`, counted from the
+// cycle's start when the oldest journal file applied started at or before it
+// and otherwise from that file's start, the reason from the closed list
+// `AllPledgeCountsFromReasons` (`cycle_start`, `oldest_journal`,
+// `look_back_limit`), whose last two also say why the journals of a commander
+// with no line go no further back. The merits the next rank takes are
+// `gamedata.PowerplayRankMerits` of the rank above, and the merits missing are
+// never below zero; neither is given at rank 0 or where the rule gives none,
+// and for a rank that is given `Pledge.NextRankGap` says which of the two it
+// is, `RankingNotStarted` or `RankBeyondRule`, so that no caller judges it
+// from the rank again. Whether the walk ended at the look-back cap is judged
+// in one place, `State.walkStoppedAtLookBack`, for the pledge, the vouchers,
+// the fines and bounties and the trades alike. `State.Pledge` is what the Powerplay check
+// reads one event at a time.
+//
+// # The trade log
+//
+// The trade log, in `trades.go`, is the ledger of the market purchases and
+// sales of each commander, with every figure and sum of it worked out here.
+// The state keeps two game facts, kept for no commander: by market id, the
+// government the last `Docked`, `Located` or `CarrierJumped` applied that gave
+// both a market id and a government gave, a line of that market with none, or
+// with a text that is empty or only spaces, changing nothing; and by code in
+// normal form, the display name the last trade line applied for a commander
+// that gave one gave, which a trade shows when the view is taken, or else its
+// code.
+//
+// A trade, when its line is applied, is kept for the current commander, its
+// code in the normal form of `gamedata.Normalize`, with what holds then,
+// copied and never looked up when the view is taken: its station, the station
+// held, shown through the one function every view uses, when the commander is
+// docked at a station or on foot in one, the station held has a market held,
+// and that market is the line's `MarketID`, and otherwise not known, the place
+// rules of `state.go` saying which lines set and clear the station held; the
+// government kept for that market then, when its station is known, and none
+// otherwise; the system the commander is placed in and the `Security` of the
+// politics of the last place line, each not known when not held, whether or
+// not the station is; of a sale, its three marks, each true only when the line
+// gave it and gave it true, the owner's rule that a mark a line leaves out is
+// false applied there alone; and its market id, kept for the smuggling prices
+// alone, which no answer shows. A trade before any `Login` changes nothing,
+// and the ledger has no bound beyond the lines the walk read.
+//
+// `State.Trades` gives `MarketTrades`: not known with no commander, for the
+// reason every part gives then; otherwise every trade of the current
+// commander, newest first, of two of the same time the later line first, with
+// the start of the oldest journal file applied it counts from, zero when no
+// header gave it, and why, by the words of the fines and bounties
+// (`CrimeCountsFromReason`, `oldest_journal` or `look_back_limit`). A trade's
+// `Profit` is given only for a sale of goods the player bought, one whose
+// average price paid is above 0: its total less its average price paid times
+// its count, at the game's own average price paid; `NotBought` marks a sale
+// whose average price paid is not above 0, which has none.
+//
+// `TradeFilter` holds a time, a commodity and a mark, each empty for none, and
+// `AllTradeMarks` is the closed list of marks in order, `smuggled` (any of the
+// three), `black_market`, `stolen`, `illegal`: a trade is kept when it is at
+// or after the time, when the commodity, put in lower case with every
+// character that is not a letter or a digit taken out, equals the trade's code
+// or the name shown for it so put, and when it is a sale that carries the mark
+// asked for; a purchase carries no mark, and a mark not on the list is carried
+// by no trade. The comparison is this package's own, which may not import
+// `match`. `SummariseTrades` is a pure function that changes nothing it is
+// given and gives nothing for a ledger not known; over the trades the filter
+// keeps, its `TradeSummary` holds every trade kept, newest first; the totals
+// (`TradeTotals`: the trades, purchases and sales, the tons bought and their
+// cost, the tons and the revenue of the sales of goods bought, their profit,
+// and the tons and the revenue of the sales of goods not bought, counted apart
+// and never as profit; the cost takes nothing from the profit, which is never
+// the revenue less the cost); the same figures for each commodity, by code,
+// with its name and the time of its newest trade kept, ordered by that time,
+// newest first, then by code, at most `MaxTradeCommodities`, 25, with how many
+// are left out; and the latest smuggling prices, for each pair of commodity
+// and market id among the kept sales that carry any of the three marks, a sale
+// of stolen goods at an ordinary market among them, the newest such sale with
+// its price, marks, station, system, government and security and how many such
+// sales the pair has, the newest first, then by code, at most
+// `MaxSmugglingPrices`, 25, with how many are left out, a pair whose newest
+// sale's station is not known still a row. Every sum and product is held
+// within 64 bits, stopping at the largest or the smallest value, never
+// wrapping. `DefaultTradeRows` and `MaxTradeRows`, 25, are the page of the
+// tool.
+//
+// # The current market
+//
+// The commodity market the player last opened, in `market.go`, is
+// `Market.json`, judged by `State.judgeMarket`, the fifth judge, in the order
+// of `judgeRoute`: a file absent is a market not known, `NotWrittenYet`, with
+// no warning; a file not ready or unusable is not known, `NotWrittenYet`, with
+// the warning `sideFileWarnings` gives for `MarketSideFile`; with no commander
+// it is not known for the reason the route gives then; a file of another
+// commander, by `ofAnotherCommander`, is not known, `NotWrittenYet`, with
+// `WarnSideFileOfAnotherCommander` naming `MarketSideFile`; and otherwise the
+// market is known. The file is of the last market opened, whatever station
+// that is, never read as the station the player is at. A market known gives
+// the file's own time; the station as the file names it, its
+// `StationName_Localised` when given and otherwise its `StationName`, not given
+// when it gives neither, never looked up in the display texts the state keeps
+// by name, since the journal lines of the file's station may lie beyond what
+// the question reads; the station's type and the system as the file writes
+// them; the commodities traded, those whose stock or demand is given and above
+// 0, in the file's order, each with its code and its category's code in their
+// normal form (`gamedata.Normalize`), their display texts, and the seven
+// figures and four flags each given exactly when the file gave it, a 0 and a
+// `false` among them; and `NotTraded`, how many items the file lists that are
+// not traded, which the tool needs, since it sums nothing. A price above 0 is
+// not a commodity traded, and neither `Producer` nor `Consumer` decides it.
+// The market id is no part of the view.
+//
+// Whether the player is at the file's station is judged by market id alone,
+// never by a name, since a station's name can be a display text, a carrier's
+// callsign or a colonisation ship's symbol: not given for the place's reason
+// when the place is not known; `MarketIDNotGiven` when the file gives no
+// market id; `false` when the player is at no station; `MarketIDNotGiven` when
+// they are at a station whose market id no journal line gave; and otherwise
+// whether the two ids are one. "At a station" is what `dockedAt` reads,
+// through `atStation`: docked, or on foot in the station, the station as the
+// place rules set and clear it. `MarketIDNotGiven`, a `Known`, is a judgement
+// the file's market id, or the station's, leaves open; its `String` is
+// `market id not given`. `DefaultMarketRows` and `MaxMarketRows`, 100, are the
+// page of the tool.
+//
+// # Politics of the system
+//
+// The politics of the system, in `politics.go`, are those of the last
+// `Located`, `Jumped` or `CarrierJumped` applied, whole, as of that line's
+// time, and no other line changes them; the factions are ordered by influence,
+// highest first, a faction with none after those that have one, then as the
+// line lists them, and a faction controls the system when its name is the
+// controlling faction's; `State.Politics` adds the pledged Power, read from
+// the pledge held and so with no clock, and, only when it is known and the
+// Powerplay part is given, whether it is the controlling Power and whether it
+// is one of the line's Powers, Powers compared as written; with no place line
+// held the politics are not known, for the reason the place is not.
+//
+// # Reputation with the superpowers
+//
+// The reputation with the superpowers, in `reputation.go`, is the last
+// `ReputationListed`, replaced whole, with each number the word
+// `gamedata.ReputationBand` gives it, in the order of the closed list
+// `AllSuperpowers`; `RanksView` carries it, and the needs of `Ranks` do not
+// change, since the game writes the list at every login.
+//
+// # Signals of the system
+//
+// The signals of the system, in `signals.go`, are two sets of rows kept for
+// each commander, each of one system, by its address: the list, of the system
+// the player is in, and the batch ahead, the signal lines the game wrote for a
+// system it has not placed the player in yet, since it writes a system's list
+// just before the line of the arrival, so that a signal line's own address,
+// never the place held, says whose it is. A `Login` empties both, the one part
+// of the state a login empties, which the first comment of `state.go` says,
+// and the list then counts from the login's time; a signal line of the address
+// of the last place line since the login (`Located`, `Jumped` or
+// `CarrierJumped`) goes into the list, any other into the batch ahead, which a
+// line of another address starts anew; the first place line since a login, or
+// one of another address, makes its system the list's, the list becoming the
+// batch ahead when it is of that address and empty otherwise, and counting
+// from that place line's time, but from the login's after the first place line
+// since it; a place line of the same address keeps the list and takes its
+// name; every place line empties the batch ahead; and a signal line with no
+// address or no type, and every other event, changes nothing.
+//
+// A `USS` line is a row of its own, with its expiry, the line's time plus its
+// seconds left, none for seconds not given, below zero or above those of a
+// hundred years; every other line is counted into the row of its type and
+// name, whose count is the largest number of its lines in one and the same
+// second, never a sum, so a list written again counts once. The list and the
+// batch ahead hold at most `MaxSignalsHeld`, 200, rows each, a line that would
+// add one to a full set being counted and not held, and nothing dropped;
+// `DefaultSignalRows` and `MaxSignalRows`, 50, are the page of the tool.
+// `State.Signals(now)` is not known with no commander, not written yet with no
+// place line since the last login, and otherwise gives the system, the time
+// the list counts from, the time of its newest line, the rows, ordered (those
+// not of a signal source by type in the list's order and by name, a type the
+// list lacks after them by its word; then the signal sources not expired, the
+// soonest expiry first; then the expired ones, the latest first), each expired
+// once `now` is past its expiry, and the lines not held; `SignalWarnings`
+// gives a `WarnSignalTypeNotListed` with the number of rows shown whose type
+// the list lacks, which no `Meta` carries.
+//
+// # What some questions need
+//
+// `Tracker.FinesAndBounties` needs a login and every journal file inside the
+// look-back, through `needWholeLookBack`, so its walk goes on to the look-back
+// cap or the oldest file, and reads no side file: every crime and payment
+// line, death, place line and header its answer rests on is inside what the
+// walk reads, and the answer does not depend on what was asked before. Its
+// view alone carries `WarnCrimeLinesNotRead`, `WarnPaymentsMatchingNothing`
+// and `WarnDeathsNotFollowed` in its `Meta`, each with its count, when the
+// view is known and the count is above zero. `Tracker.Trades` needs a login
+// and every journal file inside the look-back, through the same need, and
+// reads no side file: every trade line, place line, docking and header its
+// answer rests on is inside what the walk reads, and the answer does not
+// depend on what was asked before; its view, `TradesView`, carries no warning
+// of its own. `Tracker.Market` needs a login and a place, against which the
+// player's station is judged, and, when the player is at a station whose
+// market id the state does not hold, every older journal file back to the
+// line that gives it, or to the look-back cap (`needStationMarket`): a line of
+// the same station that gives none, as an on-foot login in a station, keeps
+// the one held, so without it the answer would depend on whether another
+// question had read older files. No need of it depends on the file's time. It
+// reads `Market.json` once, after the journal, and no other question reads
+// that file; its view, `MarketView`, carries `Meta` and the market, and
+// nothing of its answer depends on what was asked before but the rule every
+// side file shares, that a file of another commander is judged by the logins
+// the journals held show. `Tracker.Signals` needs a login
+// alone and reads no side file, so its answer, all of it from lines after the
+// last login, does not depend on what was asked before.
+//
+// `Tracker.Pledge` needs a login, the pledge with its Power, rank, merits and
+// start, and the journal files since the cycle began, a need built for the
+// call from a reading of the clock taken before the view's `TakenAt`, so that
+// across a turn-over the walk reaches at least as far back as the view needs;
+// `Tracker.Politics` needs a login, a place and the pledged Power. The need of
+// the pledge and that of the pledged Power are met when the last line about
+// the pledge says the player left, and never with no line of the pledge in
+// reach, so for a commander of whom no line says anything of a pledge either
+// question reads every journal file inside the look-back, and neither answer
+// depends on what was asked before. `Tracker.EngineeringInputs` answers what
+// an engineering plan starts from, the loadout, the materials and the engineer
+// progress, from one snapshot, through the one path every question takes, its
+// needs those of the three questions joined.
+//
+// # Stored ships and modules
+//
+// It keeps each commander's stored ships and stored modules: the game's last
+// list of each, which only a shipyard or outfitting writes, found by reading
+// every journal file inside the look-back, patched by every fleet and module
+// line since, a stored module taking the engineering of the slot it left as
+// held, and a transfer or fetch judged in transit on the `Tracker`'s clock;
+// and the name of every station a line names with its market id, by which
+// alone a stored thing's station is named.
+//
+// # Display texts of names
+//
+// `Docked`, `Located` and `Undocked` carry a station's display text beside its
+// name, and the state keeps the text the journal last gave a station's name,
+// by that name with capitals set aside, a fact of the game as a ship type's
+// display name is: every view shows a station's name through one function, the
+// text kept for it or else the name, but the market's station, which is named
+// as `Market.json` names it (see "The current market"), the station the player is at, a mission's
+// origin and destination, and the station of a stored ship or module and of
+// the head of each list, whose rows are ordered by the name shown; what is
+// held, compared and kept by market id is the name the plain key gives, so a
+// redirect back to a mission's origin and the keeping of a station's type and
+// market are judged as before. A listed mission carries its title
+// (`ListedMission.Title`), and a mission whose acceptance gave no title, or an
+// empty one, takes the title of its entry in the login's list, a later list
+// setting a title it gives and keeping one it leaves out; a conflict's side
+// carries its stake's display text (`StakeText`), and a modified value the
+// display text of its `ValueStr` (`ValueStrText`).
+//
+// # What the stored questions read
+//
+// Both stored questions also need every journal file inside the look-back, a
+// need never met, so their walk goes on to the look-back cap or the oldest
+// file: a station's name, the line that sent a thing in transit, a ship's
+// redemption and a stored ship's name and ident can each be older than the
+// list, and the answer does not depend on what was asked before; no other
+// question walks further for it but the two that name a ship by its id,
+// `FinesAndBounties` and `Trades`, which take the same need. Their pages are
+// `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
+// answer fit the result budget of 45,000 characters the tools then had; the
+// budget has been raised to 70,000 since, and the page was not raised with it.
+// A stored ship carries the rebuy cost of the loadout held under its id, with
+// that loadout line's time (`StoredShip.Rebuy`, `StoredShip.RebuyAsOf`),
+// neither given when no loadout is held under the id or its line gave none, a
+// 0 given as 0; a module line since changes neither.
+//
+// # Whose ship an id is
+//
+// Whose ship an id is, in `whose_ship.go`, is decided in one place,
+// `State.whoseShip`, from the state after the walk, for the current commander,
+// by the id alone, never by a ship's name, ident or type, an id of 0 being an
+// id like any other. `WhoseShip` is a closed set of four values:
+// `TheShipFlown` when the ship flown is known with its id and the id is its
+// id; `ShipInStorage` when the id is that of a ship `State.StoredShips` gives
+// for the view's clock, at a station or in transit; `NotThePlayersShip` when
+// it is neither while both a list of stored ships and the ship flown with its
+// id are held, a ship that was sold among them, since a sale takes it out of
+// the stored ships though its loadout is still held; and `ShipCannotBeTold`
+// when it is neither while no list of stored ships is held, or the ship flown
+// or its id is not known. Nothing is kept of a sale for it, and no loadout
+// held is dropped.
+//
+// # Asking for a ship by its id
+//
+// `Tracker.LoadoutOfShip` and `Tracker.EngineeringInputsOfShip` answer for a
+// ship named by its id, through `ask`, the ship and the loadout of the four
+// cases picked in one place, `State.shipNamed`, their needs those of `Loadout`
+// and `EngineeringInputs` joined with those of `StoredShips`
+// (`loadoutOfShipNeeds`, `engineeringInputsOfShipNeeds`), so each reads every
+// journal file inside the look-back, its answer does not depend on what was
+// asked before, and asking it changes no other answer; the needs of `Loadout`,
+// `EngineeringInputs` and `StoredShips` do not change. `LoadoutView` and
+// `EngineeringInputsView` say in `Whose` which case they are of, a view of
+// `Loadout` or `EngineeringInputs` being of `TheShipFlown`. For the ship flown
+// the view by its id is what the question that names no ship gives.
+//
+// For a ship in storage the ship is the stored ship as `StoredShips` gives it,
+// and the loadout the one held under its id (`State.LoadoutOf`), with every
+// module line applied while it was flown and none after, or, with none held,
+// not known for the reason the walk ended, never `NotWrittenYet`; its power is
+// the capacity of that loadout and a draw of `NotTheShipFlown`, with no
+// figure, no time, no stale flag and no module's `PowerMW`
+// (`storedShipPower`), since the game keeps one `ModulesInfo.json`, written
+// for the ship the player is aboard; and its `Meta` carries no warning of a
+// side file (`reading.metaOfNoSideFile`), though `LoadoutOfShip` reads
+// `ModulesInfo.json`, as `Loadout` does, since the id may be the ship flown's.
+// A view of `NotThePlayersShip` or `ShipCannotBeTold` holds no ship, no
+// loadout and no power, only its `Meta`. `EngineeringInputsOfShip` reads no
+// side file, and gives the materials and the engineers, with their warnings,
+// as `EngineeringInputs` does, whatever the ship.
+//
+// # The Tracker
+//
+// The `Tracker` runs every question through the same five steps under one lock
+// a waiting call can leave: reads what is new, adds the needs a question
+// builds for the call from one reading of the clock, and then reads
+// `ModulesInfo.json` once for a question that judges it, walks back into older
+// files while a need of the question is unmet (at most `LookBack`, 180 days),
+// applies the events through `State`, judges the side files, each of the five
+// judges giving `WarnSideFileUnusable` for a `SideUnusable` file, from the one
+// place that decides which warning a side file's state gives, and judging the
+// rest as for one not ready, so that an unusable `NavRoute.json` is never "no
+// route plotted", and hands out a copy as a view.
+//
+// Every view carries `Meta`: the time of the newest line read, the game's
+// state, warnings as data, and what the call read. Its warnings hold
+// `WarnGameNewerThanChecked` once when the newest journal file held has a
+// known header, not of the Legacy galaxy, whose version
+// `gamedata.NewerUpdateThanChecked` says is of a newer update than the one the
+// server was checked against; a hotfix of that version gives none, and the
+// warning holds no value, not the version read. A part not found says why,
+// never empty. The account id never leaves the package. Is given the time as a
+// function. Imports `gamedata`, and no file access, no MCP and no adapter.
+package commander

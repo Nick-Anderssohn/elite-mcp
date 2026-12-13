@@ -12,14 +12,14 @@ import (
 )
 
 // TestLiveSideFilesLogic runs the side-file check over folders built by
-// hand, with readers that never wait on the clock: four whole files pass; a
-// whole file the reader refuses fails, for each of the four; a file never
+// hand, with readers that never wait on the clock: five whole files pass; a
+// whole file the reader refuses fails, for each of the five; a file never
 // ready fails after the last reading; absent files pass; a file ready by a
 // later reading passes; and the line holds the check's own words and a count
 // only.
 func TestLiveSideFilesLogic(t *testing.T) {
 	at := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
-	// The four files, whole, and each whole with no timestamp, which the
+	// The five files, whole, and each whole with no timestamp, which the
 	// reader requires.
 	files := []struct {
 		name    string // the name in the line
@@ -31,6 +31,7 @@ func TestLiveSideFilesLogic(t *testing.T) {
 		{"modules_info", journaltest.ModulesInfoFile, journaltest.ModulesInfo{At: at}.Content(), journaltest.ModulesInfo{Omit: []string{"timestamp"}}.Content()},
 		{"nav_route", journaltest.NavRouteFile, journaltest.NavRoute{At: at}.Content(), journaltest.NavRoute{Omit: []string{"timestamp"}}.Content()},
 		{"cargo", journaltest.CargoFile, journaltest.Cargo{At: at}.Content(), journaltest.Cargo{Omit: []string{"timestamp"}}.Content()},
+		{"market", journaltest.MarketFile, journaltest.Market{At: at}.Content(), journaltest.Market{Omit: []string{"timestamp"}}.Content()},
 	}
 	whole := func(t *testing.T) *journaltest.Folder {
 		f := journaltest.New(t)
@@ -57,7 +58,8 @@ func TestLiveSideFilesLogic(t *testing.T) {
 		}
 	}
 	present := sideFilesCount{
-		Status: commander.SidePresent, ModulesInfo: commander.SidePresent, NavRoute: commander.SidePresent, Cargo: commander.SidePresent, Tries: 1,
+		Status: commander.SidePresent, ModulesInfo: commander.SidePresent, NavRoute: commander.SidePresent, Cargo: commander.SidePresent,
+		Market: commander.SidePresent, Tries: 1,
 	}
 
 	t.Run("all_whole_passes", func(t *testing.T) {
@@ -115,14 +117,21 @@ func TestLiveSideFilesLogic(t *testing.T) {
 
 	t.Run("count_line", func(t *testing.T) {
 		c := sideFilesCount{
-			Status: commander.SidePresent, ModulesInfo: commander.SideUnusable, NavRoute: commander.SideAbsent, Cargo: commander.SideNotReady, Tries: 3,
+			Status: commander.SidePresent, ModulesInfo: commander.SideUnusable, NavRoute: commander.SideAbsent, Cargo: commander.SideNotReady,
+			Market: commander.SideUnusable, Tries: 3,
 		}
-		const want = "live side files: status=present modules_info=unusable nav_route=absent cargo=not_ready tries=3"
+		const want = "live side files: status=present modules_info=unusable nav_route=absent cargo=not_ready market=unusable tries=3"
 		if c.String() != want {
 			t.Errorf("line = %q, want %q", c.String(), want)
 		}
-		if got := len(c.failures()); got != 2 {
-			t.Errorf("failures = %q, want two: one unusable file and one not ready", c.failures())
+		if got := len(c.failures()); got != 3 {
+			t.Errorf("failures = %q, want three: two unusable files and one not ready", c.failures())
+		}
+		// Each word of the line follows its own file's state.
+		for _, s := range []commander.SideState{commander.SideAbsent, commander.SidePresent, commander.SideNotReady, commander.SideUnusable} {
+			if line := (sideFilesCount{Market: s, Tries: 1}).String(); !strings.Contains(line, " market="+sideWord(s)+" tries=1") {
+				t.Errorf("a market file %v gives the line %q", s, line)
+			}
 		}
 	})
 }
@@ -130,5 +139,5 @@ func TestLiveSideFilesLogic(t *testing.T) {
 // field returns the state of the i-th file, in the line's order, for a test
 // to set.
 func (c *sideFilesCount) field(i int) *commander.SideState {
-	return [...]*commander.SideState{&c.Status, &c.ModulesInfo, &c.NavRoute, &c.Cargo}[i]
+	return [...]*commander.SideState{&c.Status, &c.ModulesInfo, &c.NavRoute, &c.Cargo, &c.Market}[i]
 }

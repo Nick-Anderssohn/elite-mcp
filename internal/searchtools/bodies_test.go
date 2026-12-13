@@ -1150,7 +1150,8 @@ var longName = strings.Repeat("W", 60)
 // find_bodies can give: the true maximum the domain's bounds allow. It has
 // the most rows; the most materials and ring hotspot minerals asked for,
 // with the ring types, volcanism, atmospheres and the system's Powerplay
-// state and controlling Power, so that every list and property is present;
+// state and controlling Power, so that every list and property is present,
+// and a note of the system's Powerplay state at its bound;
 // every signal kind; the most rings a row keeps, each with a hotspot of every
 // mineral asked for; every share and gravity shown unrounded, at a float's
 // widest; every other number at its widest; the longest Powerplay state; and
@@ -1162,6 +1163,7 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	p := search.BodyPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: []search.UnmappedNote{notesAtTheBound("SystemPowerStates", "system_power_state")},
 	}
 	// Two decimals would show 12.34, below the minimum asked for, so the
 	// share is shown unrounded; likewise the gravity, at its limit.

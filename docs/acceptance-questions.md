@@ -21,6 +21,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
 | S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
+| S8 | Which stations within 30 ly of Sol prohibit Narcotics? | A commodity a station prohibits, from Spansh's list of prohibited goods; each station's government and allegiance; no warning, since no covered list is used |
+| S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
 
 ## `find_commodity_markets`
 
@@ -31,6 +33,13 @@ System names are well-known public systems, used as examples, and the minor fact
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
 | M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
+
+## `station_market`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| MK1 | What does Daedalus in Sol buy and sell? | One station's whole market, found by its name: what it sells and what it buys, ordered by category and then by name; what is neither, left out and counted |
+| MK2 | Which goods are banned at Abraham Lincoln in Sol? | The goods Spansh lists the station as prohibiting, or the note that it lists none, which does not mean that the station prohibits nothing |
 
 ## `find_ships_and_modules`
 
@@ -225,3 +234,19 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | LS1 | What fines and bounties do I have on me, with which factions and in which systems? | Crime lines of the form of the builds before update 4.5.0.0, found only by the walk into an older file: a row by faction and system, the largest first; a payment by a faction's name that clears its rows and no other; a payment of fines that cleared no row, a record; the sums |
 | LS2 | Do I have any fines or bounties on me? | Crime lines of the form the community's documentation of the journal gives for update 4.5.0.0: a record for each entry of each list, newest line first, with the figures the line wrote; no row and no sum, and not_known says why |
+
+## `trade_log`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| TL1 | What have I bought and sold at markets, and what profit did I make on each commodity? | Purchases and sales in two files, the older found only by the walk, newest first: each with the station held when its market is the trade's, the government kept for that market then, and the system and security of the last place line; a station's government the game wrote as Anarchy before update 4.5.0.0 and as Criminal since; a login docked that gives the station; a sale at another market with its system and no station; a sale whose line named no commodity, shown by the name the code was given; a sale of goods not bought, counted apart and never as profit; the totals, the figures per commodity, and the latest smuggling price per commodity and station, a stolen sale with no black market mark among them |
+| TL2 | Where have I sold smuggled goods, and what did each sale pay? | A filter by any of the three marks: the sales with a mark alone, no purchase, every figure of those alone |
+| TL3 | What profit did I make on narcotics? | A filter by a commodity's name, which keeps a sale whose line named no commodity: its trades, its totals and its one smuggling price |
+
+## `current_market`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CM1 | What does the market here sell and buy, and at what prices? | The game's Market.json of the station the player is docked at, judged by its market id: the commodities the station trades, a stock or a demand above 0, in the file's order, with every figure and flag as the file wrote them, a 0 and a false among them; the commodities it does not trade left out and counted, a rare good and one marked illegal elsewhere among them |
+| CM2 | Show me more of that market's commodities. | The second page of two rows: the rows in the file's order, the total on every page, and the next page |
+| CM3 | What does the commodity market here trade? | A journal folder with no Market.json: the market not known, with how the game comes to write the file, and no row, total or station |

@@ -567,6 +567,14 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		}
 		return args
 	}
+	const marketTool = "station_market"
+	stationMarket := func(extra map[string]any) map[string]any {
+		args := map[string]any{"reference_system": "Sol", "station_name": "Daedalus"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		return args
+	}
 	materials := func(n int, fields map[string]any) []any {
 		out := make([]any, n)
 		for i := range out {
@@ -662,6 +670,16 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_factions_absent_not_a_list", systemsTool, systems(map[string]any{"factions_absent": "Mother Gaia"})},
 		{"systems_controlling_faction_a_list", systemsTool, systems(map[string]any{"controlling_faction": []string{"Mother Gaia"}})},
 		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
+		// The new filters of find_stations: anarchy is no government (the
+		// game's word, criminal, is), a fleet carrier is no station type, and
+		// updated_after is refused by the tool's own rules before anything is
+		// read or sent.
+		{"stations_anarchy_is_no_government", "", map[string]any{"reference_system": "Sol", "government": []string{"anarchy"}}},
+		{"stations_unknown_station_type", "", map[string]any{"reference_system": "Sol", "station_types": []string{"space_station"}}},
+		{"stations_fleet_carrier_is_no_station_type", "", map[string]any{"reference_system": "Sol", "station_types": []string{"drake_class_carrier"}}},
+		{"stations_updated_after_in_the_future", "", map[string]any{"reference_system": "Sol", "updated_after": "2999-01-01T00:00:00Z"}},
+		{"stations_updated_after_not_a_time", "", map[string]any{"reference_system": "Sol", "updated_after": "last tuesday"}},
+		{"stations_prohibited_commodity_not_a_string", "", map[string]any{"reference_system": "Sol", "prohibited_commodity": 5}},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
 		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},
@@ -671,6 +689,15 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
+		{"station_market_no_station_name", marketTool, map[string]any{"reference_system": "Sol"}},
+		{"station_market_station_name_not_a_string", marketTool, stationMarket(map[string]any{"station_name": 5})},
+		// A name of only spaces passes the schema and is refused by the
+		// domain, before the player's system or Spansh is asked.
+		{"station_market_station_name_blank", marketTool, stationMarket(map[string]any{"station_name": "   "})},
+		{"station_market_limit_zero", marketTool, stationMarket(map[string]any{"limit": 0})},
+		{"station_market_limit_above_max", marketTool, stationMarket(map[string]any{"limit": search.MaxMarketEntries + 1})},
+		{"station_market_negative_page", marketTool, stationMarket(map[string]any{"page": -1})},
+		{"station_market_unknown_property", marketTool, stationMarket(map[string]any{"max_distance_ly": 10})},
 		// The empty name means the player's system, which this server
 		// cannot read; the range below the least is refused by the schema.
 		{"system_distance_empty_from", distanceTool, map[string]any{"from_system": "", "to_system": "Colonia"}},

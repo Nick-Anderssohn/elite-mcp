@@ -94,12 +94,17 @@ type Location struct {
 	StationNameLocalised any
 	StationType          string // "" means DefaultStationType
 	MarketID             uint64 // 0 means DefaultMarketID
-	OnFoot               bool
-	InSRV                bool
-	Taxi                 bool
-	Multicrew            bool
-	Politics             Politics // the zero value writes no key of the politics
-	Omit                 []string
+	// StationGovernment and StationGovernmentLocalised are the station's
+	// government, its symbol and its display text, each written as given
+	// after the station's faction; nil writes no key, as the line of before.
+	StationGovernment          any
+	StationGovernmentLocalised any
+	OnFoot                     bool
+	InSRV                      bool
+	Taxi                       bool
+	Multicrew                  bool
+	Politics                   Politics // the zero value writes no key of the politics
+	Omit                       []string
 }
 
 // Line returns the line.
@@ -109,7 +114,9 @@ func (l Location) Line() string {
 		{"Docked", l.Docked},
 	}
 	if l.Docked {
-		fields = append(fields, withStationText(stationKeys(l.StationName, l.StationType, l.MarketID, DefaultStation, DefaultStationType), l.StationNameLocalised)...)
+		keys := stationKeys(l.StationName, l.StationType, l.MarketID, DefaultStation, DefaultStationType)
+		keys = withGovernment(keys, l.StationGovernment, l.StationGovernmentLocalised)
+		fields = append(fields, withStationText(keys, l.StationNameLocalised)...)
 	}
 	fields = append(fields,
 		KeyValue{"Taxi", l.Taxi},
@@ -183,18 +190,27 @@ type CarrierJump struct {
 	Body          string // "" means DefaultBody
 	BodyType      string // "" means DefaultBodyType
 	Docked        bool
-	StationName   string   // "" means DefaultCarrier
-	StationType   string   // "" means DefaultCarrierType
-	MarketID      uint64   // 0 means DefaultMarketID
-	Politics      Politics // the zero value writes no key of the politics
-	Omit          []string
+	StationName   string // "" means DefaultCarrier
+	StationType   string // "" means DefaultCarrierType
+	MarketID      uint64 // 0 means DefaultMarketID
+	// StationGovernment and StationGovernmentLocalised are the carrier's
+	// government, its symbol and its display text, each written as given
+	// after the carrier's faction; nil writes no key, as the line of before.
+	// Their keys are those of the journal's documentation and the
+	// community's journal schemas: no real CarrierJump line had been seen
+	// when they were added.
+	StationGovernment          any
+	StationGovernmentLocalised any
+	Politics                   Politics // the zero value writes no key of the politics
+	Omit                       []string
 }
 
 // Line returns the line.
 func (j CarrierJump) Line() string {
 	fields := []KeyValue{{"Docked", j.Docked}}
 	if j.Docked {
-		fields = append(fields, stationKeys(j.StationName, j.StationType, j.MarketID, DefaultCarrier, DefaultCarrierType)...)
+		keys := stationKeys(j.StationName, j.StationType, j.MarketID, DefaultCarrier, DefaultCarrierType)
+		fields = append(fields, withGovernment(keys, j.StationGovernment, j.StationGovernmentLocalised)...)
 	}
 	fields = append(fields,
 		KeyValue{"Taxi", false},
@@ -227,7 +243,12 @@ type Docked struct {
 	StarSystem           string // "" means DefaultSystem
 	SystemAddress        uint64 // 0 means DefaultSystemAddress
 	MarketID             uint64 // 0 means DefaultMarketID
-	Omit                 []string
+	// StationGovernment and StationGovernmentLocalised are the station's
+	// government, its symbol and its display text, each written as given
+	// after MarketID; nil writes no key, as the line of before.
+	StationGovernment          any
+	StationGovernmentLocalised any
+	Omit                       []string
 }
 
 // Line returns the line.
@@ -240,6 +261,9 @@ func (d Docked) Line() string {
 		KeyValue{"StarSystem", or(d.StarSystem, DefaultSystem)},
 		KeyValue{"SystemAddress", or(d.SystemAddress, DefaultSystemAddress)},
 		KeyValue{"MarketID", or(d.MarketID, DefaultMarketID)},
+	)
+	fields = withGovernment(fields, d.StationGovernment, d.StationGovernmentLocalised)
+	fields = append(fields,
 		KeyValue{"StationServices", []string{"dock", "refuel"}},
 		KeyValue{"DistFromStarLS", 500.25},
 	)
@@ -495,14 +519,17 @@ func Every() map[string]func(omit ...string) string {
 		"Commander":  func(omit ...string) string { return Commander{Omit: omit}.Line() },
 		"LoadGame":   func(omit ...string) string { return LoadGame{Omit: omit}.Line() },
 		"Location": func(omit ...string) string {
-			return Location{Docked: true, StationNameLocalised: EveryStationText, Politics: everyPolitics(), Omit: omit}.Line()
+			return Location{Docked: true, StationNameLocalised: EveryStationText, StationGovernment: EveryStationGovernment,
+				StationGovernmentLocalised: EveryStationGovernmentText, Politics: everyPolitics(), Omit: omit}.Line()
 		},
 		"FSDJump": func(omit ...string) string { return FSDJump{Politics: everyPolitics(), Omit: omit}.Line() },
 		"CarrierJump": func(omit ...string) string {
-			return CarrierJump{Docked: true, Politics: everyPolitics(), Omit: omit}.Line()
+			return CarrierJump{Docked: true, StationGovernment: EveryCarrierGovernment,
+				StationGovernmentLocalised: EveryCarrierGovernmentText, Politics: everyPolitics(), Omit: omit}.Line()
 		},
 		"Docked": func(omit ...string) string {
-			return Docked{StationNameLocalised: EveryStationText, Omit: omit}.Line()
+			return Docked{StationNameLocalised: EveryStationText, StationGovernment: EveryStationGovernment,
+				StationGovernmentLocalised: EveryStationGovernmentText, Omit: omit}.Line()
 		},
 		"Undocked": func(omit ...string) string {
 			return Undocked{StationNameLocalised: EveryStationText, Omit: omit}.Line()
@@ -628,6 +655,15 @@ func Every() map[string]func(omit ...string) string {
 			return PayBounties{AllFines: true, Faction: "$faction_" + DefaultCrimeFaction + ";", FactionLocalised: DefaultCrimeFaction,
 				BrokerPercentage: 25.0, Omit: omit}.Line()
 		},
+
+		// The market trade lines, each with its display name, and the sale
+		// with all three of its marks.
+		"MarketBuy": func(omit ...string) string {
+			return MarketBuy{TypeLocalised: DefaultCommodityLocalised, Omit: omit}.Line()
+		},
+		"MarketSell": func(omit ...string) string {
+			return MarketSell{TypeLocalised: DefaultCommodityLocalised, BlackMarket: true, StolenGoods: true, IllegalGoods: true, Omit: omit}.Line()
+		},
 	}
 }
 
@@ -701,6 +737,29 @@ func everyCraft(omit []string) EngineerCraft {
 // EveryStationText is the made-up display text of the station's name that
 // the Location, Docked and Undocked lines of Every write.
 const EveryStationText = "Made Up Station Text"
+
+// The government the Location and Docked lines of Every write for their
+// station, and the CarrierJump line for its carrier: the game's symbols, with
+// made-up display texts beside them, which show no real station's government.
+const (
+	EveryStationGovernment     = "$government_Corporate;"
+	EveryStationGovernmentText = "Made Up Corporate"
+	EveryCarrierGovernment     = "$government_Carrier;"
+	EveryCarrierGovernmentText = "Made Up Carrier"
+)
+
+// withGovernment returns the keys of a station with its StationGovernment and
+// StationGovernment_Localised after them, each written when given: nil
+// writes no key.
+func withGovernment(keys []KeyValue, symbol, text any) []KeyValue {
+	if symbol != nil {
+		keys = append(keys, KeyValue{"StationGovernment", symbol})
+	}
+	if text != nil {
+		keys = append(keys, KeyValue{"StationGovernment_Localised", text})
+	}
+	return keys
+}
 
 // withStationText returns the keys of a station, whose first is its
 // StationName, with StationName_Localised after it when text is given: nil

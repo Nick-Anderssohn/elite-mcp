@@ -19,7 +19,7 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Nine of the ten open
+	// it whole, in UnknownNameError.Listed. Ten of the eleven open
 	// vocabularies' lists are so short; the commodity list is not.
 	MaxNamesListed = 200
 	// MaxWordMatches is the most names a refusal of a longer list offers
@@ -52,6 +52,22 @@ const (
 	// of 1, not 0. Every recorded row of a station that exports a commodity
 	// lists it with demand 1.
 	DefaultMinDemand = 2
+
+	// DefaultMarketEntries is the page size of a station market query
+	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
+	// it may ask for. Both are 175: more than the 162 entries for sale or
+	// wanted at the largest market measured, of the 71 markets nearest Sol on
+	// 2026-12-12, so that one call gives the whole of every market measured;
+	// and few enough that the largest answer stays within the tools' result
+	// budget (searchtools' TestLargestAnswerFitsBudget).
+	DefaultMarketEntries = 175
+	MaxMarketEntries     = 175
+	// MaxProhibitedCommodities is the most prohibited goods a station market
+	// keeps in Station.ProhibitedCommodities: more than the 19 names of
+	// Spansh's list of prohibited goods on 2026-12-12, so that a station can
+	// show every one. Service keeps the first in the source's order and counts
+	// the rest in Station.ProhibitedCommoditiesOmitted.
+	MaxProhibitedCommodities = 25
 
 	// MinModuleClass and MaxModuleClass bound a module's class. Class 0 is a
 	// real class.
@@ -148,7 +164,41 @@ const (
 	// light years. Without a floor, a range close to 0 would give a jump
 	// count too large to hold.
 	MinJumpRangeLY = 1
+
+	// MaxUnmappedValues and MaxUnmappedValueChars bound a page's notes of the
+	// values a source's list holds that its mapping lacks (UnmappedNote), so
+	// that an answer stays small however many such values a list gains.
+	// Service keeps, of each note, at most MaxUnmappedValues values, none
+	// with more than MaxUnmappedValueChars characters, the first in the
+	// source's order, and counts the others in UnmappedNote.Omitted with
+	// those the source left out.
+	MaxUnmappedValues     = 5
+	MaxUnmappedValueChars = 64
 )
+
+// UnmappedNote says that a source's list for one filter a search sent holds
+// values the source's mapping lacks: a row with such a value is not found by
+// that filter, and shows no value for it. A source makes a note only for a
+// filter of a covered kind that it sent, from the list it already holds, and
+// gives none for a list with no unmapped value. Notes cross on StationPage,
+// SystemPage and BodyPage, in a fixed order the source keeps; Service carries
+// them through verification unchanged and then bounds each (see
+// MaxUnmappedValues).
+type UnmappedNote struct {
+	// Field is the query field the filter came from, by its Go name, as
+	// InvalidQueryError names a field: for example Securities, PledgeRole or
+	// Governments.
+	Field string
+	// List is the source's word for the list, such as "security".
+	List string
+	// Values are the values the mapping lacks, as the source writes them, in
+	// the list's order.
+	Values []string
+	// Omitted is how many such values were left out of Values: by the source,
+	// and by Service to keep within MaxUnmappedValues and
+	// MaxUnmappedValueChars.
+	Omitted int
+}
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
 // a market part on side s gets when it gives none. It is the one place the
@@ -215,6 +265,28 @@ type MarketOffer struct {
 // it.
 func (o MarketOffer) IsHomeRareGood() bool {
 	return o.Rare && o.HomeStation
+}
+
+// ForSale reports whether the station sells the commodity of o: its supply is
+// at least DefaultMinSupply, so above 0. Wanted reports whether the station
+// buys it: its demand is at least DefaultMinDemand, so 2 or more, since the
+// source lists a commodity a station sells with a demand of 1, which is no
+// demand. An offer can be both, or neither: an entry of a station's market
+// that is neither is not shown (see Service.StationMarket). They are the one
+// place the rule is written; the tools take both marks from them and compare
+// no figure themselves.
+func (o MarketOffer) ForSale() bool { return o.Supply >= DefaultMinSupply }
+
+// Wanted reports whether the station buys the commodity of o (see ForSale).
+func (o MarketOffer) Wanted() bool { return o.Demand >= DefaultMinDemand }
+
+// MarketEntry is one entry of a station's whole market: the offer, and the
+// source's name for the commodity's category, empty when the source gives
+// none. MarketOffer has no category of its own, so that every offer a search
+// with a market part decodes stays as it is.
+type MarketEntry struct {
+	MarketOffer
+	Category string
 }
 
 // For returns the price and quantity of o that matter to a player on side
@@ -337,6 +409,24 @@ type StationQuery struct {
 	// caller leaves it empty. Read it through SearchedFactionNames.
 	FactionSpellings FactionSpellings
 
+	// Governments asks for stations whose controlling faction has any of
+	// these governments; empty means any.
+	Governments []Government
+	// StationTypes asks for stations of any of these types; empty means any.
+	// It narrows the stations of the default class, and leaves the fleet
+	// carriers and settlements the two switches add as they are (see
+	// IncludesStation).
+	StationTypes []StationType
+	// ProhibitedCommodity asks for stations the source lists as prohibiting
+	// this commodity. A caller writes it as it likes; Service replaces it
+	// with the source's exact spelling, from its list for
+	// VocabProhibitedCommodity, before searching. Empty means any.
+	ProhibitedCommodity string
+	// UpdatedAfter asks for stations whose record the source last updated at
+	// or after this time and no later than now; the zero time means any. Only
+	// Service turns it into a window, from its clock (see UpdatedWindow).
+	UpdatedAfter time.Time
+
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
 	// modules, and either of the first two with the other, and the shipyard
@@ -344,6 +434,61 @@ type StationQuery struct {
 	// from its clock, so no caller can run such a search without one or with
 	// one of its own.
 	window TimeWindow
+	// updated is the span a row's record must have been updated in: from
+	// UpdatedAfter to now, both in UTC. Only Service sets it, from its clock,
+	// so no caller can run a search by UpdatedAfter without one or with one
+	// of its own. Read it through UpdatedWindow.
+	updated TimeWindow
+	// wholeMarket asks for every entry of each row's market, with its
+	// category, and has no freshness window: the market is shown whatever
+	// its age, with its age. Only Service.StationMarket sets it, on a query
+	// of one row, and Service.Stations clears it, so no caller can ask a page
+	// of rows for whole markets. Read it through WholeMarket.
+	wholeMarket bool
+}
+
+// WholeMarket reports whether q asks for every entry of each row's market,
+// with its category (Station.MarketEntries). Only Service.StationMarket
+// builds such a query. A source reads its rows' whole markets only when it
+// holds; VerifyStations rejects market entries on a row of any other query.
+func (q StationQuery) WholeMarket() bool {
+	return q.wholeMarket
+}
+
+// ReadsProhibitedCommodities reports whether q's rows show the goods the
+// source lists each station as prohibiting (Station.ProhibitedCommodities),
+// or are filtered by them. It is the one rule of which queries read them: a
+// source reads a row's prohibited goods only when it holds, and
+// VerifyStations rejects prohibited goods on a row of any other query. Two
+// queries read them: the whole-market query (WholeMarket), which shows them,
+// and a query with a ProhibitedCommodity, whose rows verification reads them
+// on. Only the whole-market query reads the whole market.
+func (q StationQuery) ReadsProhibitedCommodities() bool {
+	return q.wholeMarket || q.ProhibitedCommodity != ""
+}
+
+// UpdatedWindow returns the span the record of q's results must have been
+// updated in, and whether q has one: from UpdatedAfter to the clock's now,
+// both in UTC. Only Service sets it, for a query with an UpdatedAfter, and
+// never one that holds no whole second: such a query that did not come from
+// Service has none, and no source may search with it.
+func (q StationQuery) UpdatedWindow() (TimeWindow, bool) {
+	if q.UpdatedAfter.IsZero() || q.updated.From.IsZero() {
+		return TimeWindow{}, false
+	}
+	return q.updated, true
+}
+
+// holdsAWholeSecond reports whether w holds a time of a whole second: the
+// first whole second at or after its start is not after its end. A source's
+// times have no fraction of a second, and a range of whole seconds moved
+// inward from w would be inverted otherwise.
+func holdsAWholeSecond(w TimeWindow) bool {
+	start := w.From.Truncate(time.Second)
+	if start.Before(w.From) {
+		start = start.Add(time.Second)
+	}
+	return !start.After(w.To)
 }
 
 // SearchedStationNames returns the spellings of the station name q searches
@@ -410,8 +555,8 @@ func (q StationQuery) needsWindow() bool {
 // IncludesClass reports whether q's results may hold stations of class c:
 // fleet carriers only when IncludeFleetCarriers is set, settlements only
 // when IncludeSettlements is set, and every other class always. This is the
-// one place the rule is written; a source builds its request from it and
-// VerifyStations checks rows against it.
+// one place the class rule is written: IncludesStation reads it, and
+// SystemQuery.MatchesStation reads it for a query that includes neither.
 func (q StationQuery) IncludesClass(c StationClass) bool {
 	switch c {
 	case ClassFleetCarrier:
@@ -421,6 +566,23 @@ func (q StationQuery) IncludesClass(c StationClass) bool {
 	default:
 		return true
 	}
+}
+
+// IncludesStation reports whether a station of class c and type t may be in
+// q's results: a fleet carrier only when IncludeFleetCarriers is set, a
+// settlement only when IncludeSettlements is set (see IncludesClass), and any
+// other station when StationTypes is empty or holds t. A station of a type
+// the domain does not know, t empty, is so admitted only when StationTypes is
+// empty. So StationTypes narrows the stations of the default class, and the
+// two switches add carriers and settlements to the types given. This is the
+// one place the rule is written; a source builds its type list from it and
+// VerifyStations checks rows against it.
+func (q StationQuery) IncludesStation(c StationClass, t StationType) bool {
+	switch c {
+	case ClassFleetCarrier, ClassSettlement:
+		return q.IncludesClass(c)
+	}
+	return len(q.StationTypes) == 0 || (t != "" && slices.Contains(q.StationTypes, t))
 }
 
 // Station is one row of a station search.
@@ -441,7 +603,23 @@ type Station struct {
 	// station, in its own spelling: most often a minor faction, though it
 	// need not be one of the system's. Empty when the source gives none.
 	ControllingFaction string
-	UpdatedAt          time.Time
+	// Government is the government of what controls the station, as the
+	// domain's value; empty when the source gives none, or one the domain
+	// does not know.
+	Government Government
+	// Allegiance is the allegiance of what controls the station, as the
+	// domain's value; empty when the source gives none, as it does for nearly
+	// every station of an independent faction, or one the domain does not
+	// know. An empty one never means independent.
+	Allegiance Allegiance
+	// Body is the source's name for the body a station on a planet's surface
+	// is on; empty when the source gives none.
+	Body string
+	// StationType is the station's type as the domain's value; empty for a
+	// type the domain does not know, the fleet carrier's and the settlement's
+	// among them. Type keeps the source's own name.
+	StationType StationType
+	UpdatedAt   time.Time
 
 	// Market is the station's offer for the commodity the query asked
 	// about, and nothing else, with the source's marks of a rare good. It is
@@ -459,6 +637,25 @@ type Station struct {
 	RareGoodsOmitted int
 	// MarketUpdatedAt is when the station's market data was last updated.
 	MarketUpdatedAt time.Time
+	// MarketEntries is every entry of the station's market, each with its
+	// category, in the source's order, for a query that asks for the whole
+	// market (StationQuery.WholeMarket), and nil for any other. It is empty
+	// when the source holds no market for the station. Service.StationMarket
+	// moves the entries for sale or wanted into StationMarket.Commodities and
+	// leaves it nil on the station it returns.
+	MarketEntries []MarketEntry
+	// ProhibitedCommodities are the goods the source lists the station as
+	// prohibiting, as the source names them, in its order, none of them empty
+	// or only spaces, for a query that reads them
+	// (StationQuery.ReadsProhibitedCommodities), and nil for any other. None
+	// means that the source lists no prohibited goods for the station, which
+	// never means that the station prohibits nothing: the source has such a
+	// list for only some stations. Service.StationMarket keeps at most
+	// MaxProhibitedCommodities of them, the first.
+	ProhibitedCommodities []string
+	// ProhibitedCommoditiesOmitted is how many prohibited goods Service left
+	// out of ProhibitedCommodities to keep within MaxProhibitedCommodities.
+	ProhibitedCommoditiesOmitted int
 
 	// Ships are the station's offers for the ships the query asked for, and
 	// nothing else. Service keeps one per ship, in the query's order. Nil
@@ -490,6 +687,12 @@ type StationPage struct {
 	// source's exact spelling of the commodity. Service fills it in, rows or
 	// none; it is nil for a query with no market part.
 	Market *MarketFilter
+	// Unmapped are the source's notes of the values its lists for the
+	// filters the search sent hold that its mapping lacks, of the
+	// government, the material trader and the technology broker, in that
+	// order; nil when there is none. Service bounds each (see
+	// MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // MaterialFilter asks for a body whose surface holds a raw material.
@@ -640,6 +843,11 @@ type BodyPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// Unmapped are the source's notes of the values its list of a system's
+	// Powerplay state holds that its mapping lacks, when the search sent that
+	// filter; nil when there is none. Service bounds each (see
+	// MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // SystemQuery is a search for star systems near a system. A zero number or
@@ -942,6 +1150,11 @@ type SystemPage struct {
 	// holds the Scanned - Dropped rows it kept. A page that follows this one
 	// starts after the rows the source returned, not after the rows kept.
 	Absent *AbsentScan
+	// Unmapped are the source's notes of the values its lists for the
+	// filters the search sent hold that its mapping lacks, of the
+	// allegiance, the security and the Powerplay state, in that order; nil
+	// when there is none. Service bounds each (see MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // AbsentScan counts what one page of a search with absent factions looked

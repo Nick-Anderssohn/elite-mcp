@@ -70,7 +70,11 @@
 // A check of a search by role states the rule of `search.SystemInfo.RoleFor`
 // again itself (`roleByTheRule`, through `roleFollowsTheRule`), since the
 // package imports no project package, and `TestScenarios` keeps the two
-// together. `TestRecordedSystemRowsNameNoPlayersStation` holds every station a
+// together. The checks of `station_market`, `MK1` and `MK2`, state the least
+// demand at which a station wants a commodity, `search.DefaultMinDemand`,
+// again themselves (`leastDemandWanted`), for the same reason, and
+// `TestScenarios` holds them to the real server's marks.
+// `TestRecordedSystemRowsNameNoPlayersStation` holds every station a
 // recorded system answer of a set embeds to a made-up name that starts with
 // `Example`.
 //

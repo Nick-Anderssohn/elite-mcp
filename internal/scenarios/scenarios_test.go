@@ -195,7 +195,7 @@ func TestOnlyStateScenariosHaveALiveCheck(t *testing.T) {
 }
 
 // TestFromThePlayersSystem checks the scenarios a test asks from the
-// player's system: one for each of the eight tools that start from a
+// player's system: one for each of the nine tools that start from a
 // system, each the first of its tool that starts from Sol, with its starting
 // system left out and every other argument kept, asked against the folder
 // current_system and its own scenario's recorded set.
@@ -203,6 +203,7 @@ func TestFromThePlayersSystem(t *testing.T) {
 	want := map[string]string{
 		"find_stations":          "S1",
 		"find_commodity_markets": "M1",
+		"station_market":         "MK1",
 		"find_ships_and_modules": "P1",
 		"find_bodies":            "B1",
 		"find_systems":           "Y1",
@@ -367,6 +368,32 @@ func TestChecks(t *testing.T) {
 		return r
 	}
 	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
+	// The market of one station in Sol: a commodity wanted and one for
+	// sale, in order of category and then name, and the answer that holds
+	// them, with Spansh's list of the goods the station prohibits or the
+	// note that it has none.
+	wantedGood := map[string]any{"commodity": "Example Tea", "category": "Example Foods", "for_sale": false, "wanted": true,
+		"buy_price_cr": 0.0, "supply": 0.0, "sell_price_cr": 1500.0, "demand": 2.0}
+	goodForSale := map[string]any{"commodity": "Example Ore", "category": "Example Metals", "for_sale": true, "wanted": false,
+		"buy_price_cr": 1200.0, "supply": 500.0, "sell_price_cr": 1100.0, "demand": 1.0}
+	marketStation := map[string]any{"name": "Daedalus", "system": "Sol", "type": "Orbis Starport", "kind": "station",
+		"distance_ly": 0.0, "arrival_ls": 206.8, "largest_pad": "large", "planetary": false}
+	stationMarket := func(name string, rows ...map[string]any) map[string]any {
+		list := make([]any, len(rows))
+		for i, r := range rows {
+			list[i] = r
+		}
+		return map[string]any{
+			"reference_system": "Sol", "station": row(marketStation, map[string]any{"name": name}),
+			"other_stations_named": 1.0, "market_updated_at": "2026-12-13T11:16:36Z", "market_age_hours": 0.0,
+			"commodities": list, "total": float64(len(rows)), "not_traded": 260.0,
+			"prohibited_note": "Spansh lists no prohibited goods for this station.", "page": 0.0, "data_source": "Spansh",
+		}
+	}
+	mk1 := stationMarket("Daedalus", wantedGood, goodForSale)
+	mk2 := stationMarket("Abraham Lincoln", wantedGood, goodForSale)
+	mk2Listed := row(mk2, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics", "Example Slaves"}})
+
 	python := map[string]any{"name": "Python MkII", "price_cr": 67527360.0}
 	p1 := map[string]any{"name": "A", "ships": []any{python}, "shipyard_age_days": 30.0, "distance_ly": 0.0}
 	fsd := func(class float64, rating string) map[string]any {
@@ -1629,6 +1656,45 @@ func TestChecks(t *testing.T) {
 		{"M5", "too_far", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 30.5})), false},
 		{"M5", "fleet_carrier", market("Lavian Brandy", row(m5, map[string]any{"kind": "fleet_carrier"})), false},
 		{"M5", "out_of_order", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 2.0}), m5), false},
+
+		{"MK1", "right", mk1, true},
+		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
+		{"MK1", "right_with_no_row", row(stationMarket("Daedalus"), map[string]any{"market_updated_at": nil, "market_age_hours": nil, "hint": "A hint."}), true},
+		{"MK1", "right_with_a_list", row(mk1, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics"}}), true},
+		{"MK1", "neither_for_sale_nor_wanted", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"for_sale": false, "supply": 0.0})), false},
+		{"MK1", "for_sale_with_no_supply", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"supply": 0.0})), false},
+		{"MK1", "not_for_sale_with_a_supply", stationMarket("Daedalus", row(wantedGood, map[string]any{"supply": 5.0}), goodForSale), false},
+		{"MK1", "wanted_with_a_demand_of_1", stationMarket("Daedalus", row(wantedGood, map[string]any{"demand": 1.0}), goodForSale), false},
+		{"MK1", "not_wanted_with_a_demand", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"demand": 2.0})), false},
+		{"MK1", "marks_missing", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"wanted": nil})), false},
+		{"MK1", "price_below_zero", stationMarket("Daedalus", row(wantedGood, map[string]any{"sell_price_cr": -1.0}), goodForSale), false},
+		{"MK1", "no_commodity", stationMarket("Daedalus", wantedGood, row(goodForSale, map[string]any{"commodity": ""})), false},
+		{"MK1", "out_of_order", stationMarket("Daedalus", goodForSale, wantedGood), false},
+		{"MK1", "out_of_order_within_a_category", stationMarket("Daedalus", wantedGood, row(wantedGood, map[string]any{"commodity": "Example Coffee"})), false},
+		{"MK1", "in_order_ignoring_case", stationMarket("Daedalus", wantedGood, row(wantedGood, map[string]any{"commodity": "example wine"})), true},
+		{"MK1", "another_station", stationMarket("Example Station", wantedGood, goodForSale), false},
+		{"MK1", "another_system", row(mk1, map[string]any{"station": row(marketStation, map[string]any{"system": "Achenar"})}), false},
+		{"MK1", "not_at_0_ly", row(mk1, map[string]any{"station": row(marketStation, map[string]any{"distance_ly": 4.38})}), false},
+		{"MK1", "from_another_system", row(mk1, map[string]any{"reference_system": "Achenar"}), false},
+		{"MK1", "total_below_the_rows", row(mk1, map[string]any{"total": 1.0}), false},
+		{"MK1", "no_total", row(mk1, map[string]any{"total": nil}), false},
+		{"MK1", "not_traded_below_zero", row(mk1, map[string]any{"not_traded": -1.0}), false},
+		{"MK1", "no_other_stations_named", row(mk1, map[string]any{"other_stations_named": nil}), false},
+		{"MK1", "commodities_null", row(mk1, map[string]any{"commodities": nil}), false},
+		{"MK1", "rows_with_no_market_time", row(mk1, map[string]any{"market_updated_at": nil, "market_age_hours": nil}), false},
+		{"MK1", "a_blank_prohibited_name", row(mk1, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{"Example Narcotics", ""}}), false},
+
+		{"MK2", "right_with_a_list", mk2Listed, true},
+		{"MK2", "right_with_the_note", mk2, true},
+		{"MK2", "right_with_no_row", row(stationMarket("Abraham Lincoln"), map[string]any{"market_updated_at": nil, "market_age_hours": nil, "hint": "A hint."}), true},
+		{"MK2", "both", row(mk2Listed, map[string]any{"prohibited_note": "A note."}), false},
+		{"MK2", "neither", row(mk2, map[string]any{"prohibited_note": nil}), false},
+		{"MK2", "an_empty_note", row(mk2, map[string]any{"prohibited_note": ""}), false},
+		{"MK2", "an_empty_list", row(mk2, map[string]any{"prohibited_note": nil, "prohibited_commodities": []any{}}), false},
+		{"MK2", "a_blank_prohibited_name", row(mk2Listed, map[string]any{"prohibited_commodities": []any{"Example Narcotics", ""}}), false},
+		{"MK2", "a_list_of_another_shape", row(mk2Listed, map[string]any{"prohibited_commodities": "Example Narcotics"}), false},
+		{"MK2", "another_station", row(mk2Listed, map[string]any{"station": marketStation}), false},
+		{"MK2", "breaks_the_market_rules", row(mk2Listed, map[string]any{"total": 1.0}), false},
 
 		{"P1", "right", result(p1, row(p1, map[string]any{"ships": []any{map[string]any{"name": "Python MkII"}}, "distance_ly": 4.0})), true},
 		{"P1", "empty", result(), true},

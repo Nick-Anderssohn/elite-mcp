@@ -28,7 +28,7 @@ func marketFile(minutes int, id Opt[MarketID], items ...MarketItem) SideFile[Mar
 	}}
 }
 
-// dockedAtMarket returns a Docked at a station of Sol, of a market id.
+// dockedOfMarket returns a Docked at a station of Sol, of a market id.
 func dockedOfMarket(minutes int, station string, id Opt[MarketID]) Docked {
 	return Docked{Stamp: st(minutes), System: Some("Sol"), StationName: station, StationType: Some("Orbis"), MarketID: id}
 }
@@ -71,7 +71,7 @@ func dockedHere() *fakeFile {
 	return file(0, append(session(0, pilot, pilotFID, "Sol", 1000), dockedOfMarket(5, "Abraham Lincoln", Some(fileMarket)))...)
 }
 
-// codes returns the codes of rows, in order.
+// rowCodes returns the codes of rows, in order.
 func rowCodes(rows []MarketRow) []string {
 	out := make([]string, len(rows))
 	for i, r := range rows {

@@ -21,6 +21,15 @@ import (
 // 4,096 characters, and each new tool is named in them.
 const maxInstructionsChars = 4_090
 
+// checkInstructionsFit fails the test when the whole instructions text has
+// maxInstructionsChars characters or more, saying its length and the limit.
+func checkInstructionsFit(t *testing.T) {
+	t.Helper()
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
 func TestServerIdentity(t *testing.T) {
 	mcptest.EachPath(t, func(t *testing.T, p mcptest.Path) {
 		cs := mcptest.Connect(t, newServer(t), p)
@@ -53,9 +62,7 @@ func TestInstructionsAreSent(t *testing.T) {
 // player is in. They no longer tell the model to find or ask for a system
 // first, or say the server does not know where the player is.
 func TestInstructionsRules(t *testing.T) {
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	if !strings.HasPrefix(instructions, "Elite Dangerous") {
 		t.Errorf("the instructions do not start with their key words, Elite Dangerous: %q", instructions)
 	}
@@ -95,9 +102,7 @@ func TestInstructionsRules(t *testing.T) {
 // value the question needs, in the sentence about the player's state, and
 // that they stay under the length limit.
 func TestInstructionsSayToPassOnARefresh(t *testing.T) {
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	_, state, ok := strings.Cut(instructions, "That state is read from the game's own journal files on this PC")
 	if !ok {
 		t.Fatalf("the instructions have no sentence about the player's state: %q", instructions)
@@ -143,9 +148,7 @@ func TestInstructionsNameTheFactionSearches(t *testing.T) {
 	if total > maxFactionSearchChars {
 		t.Errorf("the two runs have %d characters, want at most %d", total, maxFactionSearchChars)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // TestInstructionsNameEveryTool checks that the server instructions name
@@ -265,9 +268,7 @@ func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
 	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
 		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // maxTradeLogWordsChars is the most characters the words of the
@@ -296,9 +297,7 @@ func TestInstructionsNameTheTradeLogBriefly(t *testing.T) {
 	if n := utf8.RuneCountInString(want); n > maxTradeLogWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxTradeLogWordsChars, want)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // maxMarketWordsChars is the most characters the words of the instructions
@@ -334,9 +333,7 @@ func TestInstructionsNameCurrentMarketBriefly(t *testing.T) {
 	if n := utf8.RuneCountInString(want); n > maxMarketWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxMarketWordsChars, want)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
 }
 
@@ -365,9 +362,7 @@ func TestInstructionsNameSynthesisBriefly(t *testing.T) {
 	if n := utf8.RuneCountInString(want); n > maxSynthesisWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxSynthesisWordsChars, want)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
 }
 
@@ -396,9 +391,7 @@ func TestInstructionsSayWhereTheRolePowerComesFrom(t *testing.T) {
 	if !strings.Contains(instructions, before+want) {
 		t.Errorf("the sentence does not come right after the one that says where a search starts: %q", instructions)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // maxStationMarketWordsChars is the most characters the words of the
@@ -426,9 +419,7 @@ func TestInstructionsNameTheStationMarket(t *testing.T) {
 	if n := utf8.RuneCountInString(want); n > maxStationMarketWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxStationMarketWordsChars, want)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // maxStationFiltersAddedChars is the most characters the clause of the
@@ -458,9 +449,7 @@ func TestInstructionsNameTheStationFilters(t *testing.T) {
 	if added := utf8.RuneCountInString(is) - utf8.RuneCountInString(was); added > maxStationFiltersAddedChars {
 		t.Errorf("the clause gained %d characters, want at most %d", added, maxStationFiltersAddedChars)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // shortenedWords are the fifteen runs of the instructions that were
@@ -541,9 +530,7 @@ func TestInstructionsShortenedWords(t *testing.T) {
 	if saved < minShortenedChars {
 		t.Errorf("the runs that went hold %d characters more than those that came, want at least %d", saved, minShortenedChars)
 	}
-	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
-		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
-	}
+	checkInstructionsFit(t)
 }
 
 // TestToolListIsStatic checks that the server advertises a tools capability

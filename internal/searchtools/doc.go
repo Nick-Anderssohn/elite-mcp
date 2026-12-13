@@ -47,10 +47,11 @@
 // The tool's own rules of `updated_after`, in `updatedAfter`, come before
 // `checkedStart`, so a call they refuse reads no journal file and sends
 // nothing, as `find_commodity_markets`' own rules do: a value blank once
-// trimmed is none; any other is an RFC 3339 time with its zone, or a date
-// `YYYY-MM-DD`, read as 00:00:00 UTC of that day, refused otherwise
-// (`updatedAfterNotATime`); and one later than the tool's clock is refused
-// (`updatedAfterLater`), so no window the service cuts from it is inverted.
+// trimmed is none; any other, once trimmed, is an RFC 3339 time with its
+// zone, or a date `YYYY-MM-DD`, read as 00:00:00 UTC of that day, refused
+// otherwise (`updatedAfterNotATime`); and one later than the tool's clock is
+// refused (`updatedAfterLater`), so no window the service cuts from it is
+// inverted.
 // `TestFindStationsUpdatedAfter` and two cases of
 // `TestRefusedArgumentsReadNoJournal` hold them.
 //
@@ -76,7 +77,8 @@
 // were left out, or, when none is shown, how many there are, that this server
 // does not map them, what is not found by the argument and shows no value for
 // its row property, and that the server needs an update to read such a value
-// and the model is to tell the user. Each tool gives its own subject,
+// and the model is to tell the user; a note that names no value, none shown
+// and none left out, gives none. Each tool gives its own subject,
 // stations, systems or bodies whose system has such a value, and its own map
 // of query fields names the argument; a note under `PledgeRole` names
 // `pledge_role` and the row property `power_state`. A note whose field the

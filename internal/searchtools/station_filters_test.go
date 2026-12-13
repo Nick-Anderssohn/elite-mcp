@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/mcptest"
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -82,6 +83,16 @@ func TestFindStationsUpdatedAfter(t *testing.T) {
 		mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "updated_after": "  "}))
 		if got := fake.lastQuery(t).UpdatedAfter; !got.IsZero() {
 			t.Errorf("UpdatedAfter = %v, want none", got)
+		}
+	})
+
+	t.Run("padded_date", func(t *testing.T) {
+		fake := &fakeSearcher{page: solPage()}
+		cs, _ := connect(t, fake, fixedNow)
+		mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "updated_after": " 2026-12-09 "}))
+		want := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+		if got := fake.lastQuery(t).UpdatedAfter; !got.Equal(want) {
+			t.Errorf("UpdatedAfter = %v, want %v", got, want)
 		}
 	})
 }

@@ -155,6 +155,7 @@ func (s *Service) StationMarket(ctx context.Context, q StationMarketQuery) (Stat
 		return !e.ForSale() && !e.Wanted()
 	})
 	slices.SortStableFunc(traded, compareEntries)
+	notTraded := len(row.MarketEntries) - len(traded)
 	row.MarketEntries = nil
 	row.ProhibitedCommodities, row.ProhibitedCommoditiesOmitted = keptProhibited(row.ProhibitedCommodities)
 	return StationMarket{
@@ -162,7 +163,7 @@ func (s *Service) StationMarket(ctx context.Context, q StationMarketQuery) (Stat
 		Station:     row,
 		Commodities: pageOf(traded, n.Page, n.Limit),
 		Total:       len(traded),
-		NotTraded:   len(p.Stations[0].MarketEntries) - len(traded),
+		NotTraded:   notTraded,
 		OthersNamed: max(p.Total-1, 0),
 		Page:        n.Page,
 		Limit:       n.Limit,

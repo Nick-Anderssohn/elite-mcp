@@ -266,7 +266,7 @@ func (s *State) Trades() MarketTrades {
 	}
 	// Applied in file order, the later line is first; a line written out of
 	// time order takes its place by its time.
-	slices.SortStableFunc(out.Trades, func(a, b MarketTrade) int { return b.At.Compare(a.At) })
+	slices.SortStableFunc(out.Trades, newerFirst)
 	return out
 }
 
@@ -488,9 +488,13 @@ func SummariseTrades(m MarketTrades, f TradeFilter) TradeSummary {
 // two of the same time: the order MarketTrades gives them in.
 func newestFirst(trades []MarketTrade) []MarketTrade {
 	out := slices.Clone(trades)
-	slices.SortStableFunc(out, func(a, b MarketTrade) int { return b.At.Compare(a.At) })
+	slices.SortStableFunc(out, newerFirst)
 	return out
 }
+
+// newerFirst orders two trades the later first, and two of the same time as
+// equal, for a stable sort.
+func newerFirst(a, b MarketTrade) int { return b.At.Compare(a.At) }
 
 // boundTo returns at most n of a list, with how many it leaves out.
 func boundTo[T any](list []T, n int) ([]T, int) {
@@ -501,7 +505,8 @@ func boundTo[T any](list []T, n int) ([]T, int) {
 }
 
 // addHeld adds two amounts of any sign, and stops at the largest or the
-// smallest int64 rather than wrap.
+// smallest int64 rather than wrap. The trades' sums and the crimes' sums,
+// whose amounts are all above zero, both add by it.
 func addHeld(a, b int64) int64 {
 	s := a + b
 	switch {

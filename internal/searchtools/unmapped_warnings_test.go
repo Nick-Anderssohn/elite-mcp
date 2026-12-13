@@ -137,6 +137,18 @@ func TestUnmappedWarnings(t *testing.T) {
 		}
 	})
 
+	t.Run("empty_note_gives_no_warning", func(t *testing.T) {
+		// A note that names no value, none shown and none left out, says
+		// nothing, so it gives no warning.
+		p := solPage()
+		p.Unmapped = []search.UnmappedNote{{Field: "Governments", List: "government"}}
+		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+		text, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": "Sol", "government": []string{"criminal"}}))
+		if _, ok := got["warnings"]; ok || strings.Contains(text, `"warnings"`) {
+			t.Errorf("the answer with an empty note has warnings: %s", text)
+		}
+	})
+
 	t.Run("more_than_the_bound", func(t *testing.T) {
 		p := solPage()
 		p.Unmapped = []search.UnmappedNote{{Field: "Governments", List: "government",

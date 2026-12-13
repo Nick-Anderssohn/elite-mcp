@@ -2,7 +2,6 @@ package commander
 
 import (
 	"cmp"
-	"math"
 	"slices"
 	"time"
 )
@@ -166,20 +165,11 @@ func (h *heldCrimes) add(k crimeRowKey, amount int64, at time.Time, version Opt[
 		r = &heldCrimeRow{deathsBefore: h.deaths}
 		h.rows[k] = r
 	}
-	r.sum = addCapped(r.sum, amount)
+	r.sum = addHeld(r.sum, amount)
 	r.lines++
 	if !at.Before(r.latest) {
 		r.latest, r.version = at, version
 	}
-}
-
-// addCapped adds two amounts above zero, and gives the largest int64 rather
-// than wrap past it.
-func addCapped(a, b int64) int64 {
-	if a > math.MaxInt64-b {
-		return math.MaxInt64
-	}
-	return a + b
 }
 
 // recordEntries gives one record for each entry of a crime line's list, and
@@ -373,9 +363,9 @@ func (s *State) FinesAndBounties() FinesAndBounties {
 	if s.walkStoppedAtLookBack() {
 		out.CountsFromReason = CrimesCountFromLookBackLimit
 	}
-	out.Total = addCapped(out.Fines.Sum, out.Bounties.Sum)
+	out.Total = addHeld(out.Fines.Sum, out.Bounties.Sum)
 	out.RowsLeftOut = out.Fines.LeftOut + out.Bounties.LeftOut
-	out.LeftOutTotal = addCapped(out.Fines.LeftOutSum, out.Bounties.LeftOutSum)
+	out.LeftOutTotal = addHeld(out.Fines.LeftOutSum, out.Bounties.LeftOutSum)
 	out.Records, out.RecordsLeftOut = recordsOf(h.lines)
 	return out
 }
@@ -389,7 +379,7 @@ func crimeRowsOf(rows map[crimeRowKey]*heldCrimeRow, kind CrimeKind) CrimeRows {
 		}
 		out.Rows = append(out.Rows, CrimeRow{Faction: k.faction, System: k.system, Estimated: r.sum,
 			Crimes: r.lines, LatestAt: r.latest, GameVersion: r.version})
-		out.Sum = addCapped(out.Sum, r.sum)
+		out.Sum = addHeld(out.Sum, r.sum)
 	}
 	slices.SortFunc(out.Rows, func(a, b CrimeRow) int {
 		return cmp.Or(
@@ -400,7 +390,7 @@ func crimeRowsOf(rows map[crimeRowKey]*heldCrimeRow, kind CrimeKind) CrimeRows {
 	})
 	if len(out.Rows) > MaxCrimeRows {
 		for _, r := range out.Rows[MaxCrimeRows:] {
-			out.LeftOutSum = addCapped(out.LeftOutSum, r.Estimated)
+			out.LeftOutSum = addHeld(out.LeftOutSum, r.Estimated)
 		}
 		out.LeftOut = len(out.Rows) - MaxCrimeRows
 		out.Rows = out.Rows[:MaxCrimeRows]

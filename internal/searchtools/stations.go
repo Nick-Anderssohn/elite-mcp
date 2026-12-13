@@ -210,20 +210,21 @@ const (
 )
 
 // updatedAfter reads updated_after by the tool's own rules, against now, the
-// tool's clock: a value blank once trimmed is none, the zero time; otherwise
-// it is an RFC 3339 time with its zone, or a date YYYY-MM-DD, read as
-// 00:00:00 UTC of that day, and no later than now. Any other value is
-// refused, in the words of updatedAfterNotATime or updatedAfterLater. The
-// rules are the tool's, as find_commodity_markets' check is: the domain keeps
-// UpdatedAfter as given, and its window, from UpdatedAfter to its own now,
-// is never sent inverted.
+// tool's clock: a value blank once trimmed is none, the zero time; any other,
+// once trimmed, is an RFC 3339 time with its zone, or a date YYYY-MM-DD, read
+// as 00:00:00 UTC of that day, and no later than now. Any other value is
+// refused, in the words of updatedAfterNotATime or updatedAfterLater, which
+// quote the value as given. The rules are the tool's, as
+// find_commodity_markets' check is: the domain keeps UpdatedAfter as given,
+// and its window, from UpdatedAfter to its own now, is never sent inverted.
 func (in findStationsInput) updatedAfter(now time.Time) (time.Time, error) {
-	if strings.TrimSpace(in.UpdatedAfter) == "" {
+	v := strings.TrimSpace(in.UpdatedAfter)
+	if v == "" {
 		return time.Time{}, nil
 	}
-	t, err := time.Parse(time.RFC3339, in.UpdatedAfter)
+	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
-		t, err = time.Parse(time.DateOnly, in.UpdatedAfter)
+		t, err = time.Parse(time.DateOnly, v)
 	}
 	if err != nil {
 		return time.Time{}, toolkit.UserError(fmt.Sprintf(updatedAfterNotATime, in.UpdatedAfter))

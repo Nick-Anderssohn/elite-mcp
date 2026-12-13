@@ -141,7 +141,14 @@ func empireHighQuery() search.SystemQuery {
 // JSON.
 func buildSystem(t *testing.T, q search.SystemQuery) built {
 	t.Helper()
-	req, err := seededClient(t).systemSearch(context.Background(), servicedSystem(t, q))
+	return buildSystemWith(t, seededClient(t), q)
+}
+
+// buildSystemWith is buildSystem on the client c, whose value lists a test
+// may have edited.
+func buildSystemWith(t *testing.T, c *Client, q search.SystemQuery) built {
+	t.Helper()
+	req, err := c.systemSearch(context.Background(), servicedSystem(t, q))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -689,8 +696,8 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		holds []string
 	}{
 		{fieldAllegiance, 7, mapValues(allegianceNames)},
-		// The seven levels and one made-up value.
-		{fieldSecurity, 8, mapValues(securityNames)},
+		// The ten strings of the seven levels and one made-up value.
+		{fieldSecurity, 11, mapManyValues(securityNames)},
 		{fieldPowerState, 4, mapValues(powerStateNames)},
 		{fieldControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
@@ -754,7 +761,7 @@ func TestDecodeSystemValueLists(t *testing.T) {
 func TestJunkSecurityValuesAreNeverSent(t *testing.T) {
 	// The made-up value, and any other the recorded list holds.
 	junk := []string{madeUpSecurity}
-	mappedNames := mapValues(securityNames)
+	mappedNames := mapManyValues(securityNames)
 	recorded := 0
 	for _, v := range recordedList(t, fieldSecurity) {
 		if !slices.Contains(mappedNames, v) {
@@ -782,43 +789,169 @@ func TestJunkSecurityValuesAreNeverSent(t *testing.T) {
 			t.Errorf("a row with %q has the security %q", v, s)
 		}
 	}
-	// Asking for every level sends the seven mapped values and nothing else.
+	// Asking for every level sends the ten mapped strings, in the domain's
+	// order of the levels and each level's strings in the mapping's order,
+	// and nothing else.
 	b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", Securities: search.AllSecurities()})
 	sameJSON(t, b.filter(t, "security"), `{"value":["Anarchy","Low","Medium","High",`+
-		`"$GALAXY_MAP_SECURITY_low_criminal;","$GALAXY_MAP_SECURITY_medium_criminal;","$GALAXY_MAP_SECURITY_high_criminal;"]}`)
+		`"Low Criminal","$GALAXY_MAP_SECURITY_low_criminal;",`+
+		`"Medium Criminal","$GALAXY_MAP_SECURITY_medium_criminal;",`+
+		`"High Criminal","$GALAXY_MAP_SECURITY_high_criminal;"]}`)
 }
 
 // TestCriminalSecurityLevels checks that a search for a criminal security
-// level sends Spansh's raw value for it, and that a row holding the raw
-// value shows the level.
+// level sends both of Spansh's spellings of it while its list holds both, as
+// the recorded list does, its new name first and then its raw game text key,
+// and that a row holding either spelling shows the level.
 func TestCriminalSecurityLevels(t *testing.T) {
-	raw := map[search.Security]string{
-		search.SecurityLowCriminal:    "$GALAXY_MAP_SECURITY_low_criminal;",
-		search.SecurityMediumCriminal: "$GALAXY_MAP_SECURITY_medium_criminal;",
-		search.SecurityHighCriminal:   "$GALAXY_MAP_SECURITY_high_criminal;",
+	spellings := map[search.Security][]string{
+		search.SecurityLowCriminal:    {"Low Criminal", "$GALAXY_MAP_SECURITY_low_criminal;"},
+		search.SecurityMediumCriminal: {"Medium Criminal", "$GALAXY_MAP_SECURITY_medium_criminal;"},
+		search.SecurityHighCriminal:   {"High Criminal", "$GALAXY_MAP_SECURITY_high_criminal;"},
 	}
 	t.Run("sent", func(t *testing.T) {
 		for _, level := range criminalLevels() {
 			b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", Securities: []search.Security{level}})
-			sameJSON(t, b.filter(t, "security"), `{"value":[`+strconv.Quote(raw[level])+`]}`)
+			names := spellings[level]
+			sameJSON(t, b.filter(t, "security"), `{"value":[`+strconv.Quote(names[0])+`,`+strconv.Quote(names[1])+`]}`)
 		}
 	})
 	t.Run("read", func(t *testing.T) {
 		for _, level := range criminalLevels() {
-			page, err := decodeSystemSearch([]byte(`{"results":[{"security":` + strconv.Quote(raw[level]) + `}]}`))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if s := page.Systems[0].Security; s != level {
-				t.Errorf("a row with %q has the security %q, want %q", raw[level], s, level)
+			for _, name := range spellings[level] {
+				page, err := decodeSystemSearch([]byte(`{"results":[{"security":` + strconv.Quote(name) + `}]}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if s := page.Systems[0].Security; s != level {
+					t.Errorf("a row with %q has the security %q, want %q", name, s, level)
+				}
 			}
 		}
-		// The recorded answer to the golden search holds the raw values.
+		// The recorded answer to the golden search holds both spellings:
+		// a new name on one row and raw keys on the others.
+		raw := decodeSystemSearchRaw(t, "criminal_security.json")
+		var newNames, rawKeys int
+		for _, v := range raw {
+			switch {
+			case strings.HasPrefix(v, "$GALAXY_MAP_SECURITY_"):
+				rawKeys++
+			case strings.HasSuffix(v, " Criminal"):
+				newNames++
+			}
+		}
+		if newNames == 0 || rawKeys == 0 {
+			t.Errorf("the recorded answer's securities %q hold %d new names and %d raw keys; want both", raw, newNames, rawKeys)
+		}
 		for _, row := range decodeSystemFile(t, "criminal_security.json").Systems {
 			if !slices.Contains(criminalLevels(), row.Security) {
 				t.Errorf("%s has the security %q, want a criminal level", row.Name, row.Security)
 			}
 		}
+	})
+}
+
+// decodeSystemSearchRaw returns the security string of each row of a
+// recorded system search answer, as Spansh wrote it.
+func decodeSystemSearchRaw(t *testing.T, name string) []string {
+	t.Helper()
+	var answer struct {
+		Results []struct {
+			Security string `json:"security"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(readFile(t, "responses/system_search/"+name), &answer); err != nil {
+		t.Fatal(err)
+	}
+	out := make([]string, 0, len(answer.Results))
+	for _, r := range answer.Results {
+		out = append(out, r.Security)
+	}
+	return out
+}
+
+// TestCriminalLevelMissingFromTheList checks that a criminal level's new
+// name missing from Spansh's security list refuses a search for the level,
+// though its raw key is still listed, since a new name gone from the list
+// means Spansh renamed it: with the recorded list less Low Criminal, a search
+// for low_criminal is a *search.SourceValueMissingError that names the string
+// and the level, and no search is sent.
+func TestCriminalLevelMissingFromTheList(t *testing.T) {
+	r := newReplay(t)
+	ctx := context.Background()
+	// The recorded lists at the security list's path, the security list less
+	// Low Criminal, held by the client as if Spansh had answered so.
+	lists, err := decodeValueLists(readFile(t, listFile(t, fieldSecurity)), fieldsAt(fieldSecurity.path()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(lists[fieldSecurity], "Low Criminal") {
+		t.Fatalf("the recorded security list %q lacks Low Criminal; the test proves nothing", lists[fieldSecurity])
+	}
+	lists[fieldSecurity] = slices.DeleteFunc(slices.Clone(lists[fieldSecurity]), func(v string) bool { return v == "Low Criminal" })
+	if !slices.Contains(lists[fieldSecurity], "$GALAXY_MAP_SECURITY_low_criminal;") {
+		t.Fatalf("the edited security list %q lacks the raw key of low_criminal; the test proves nothing", lists[fieldSecurity])
+	}
+	if _, err := r.client.lists.get(ctx, fieldSecurity.path(), func(context.Context) (map[listField][]string, error) {
+		return lists, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	q := criminalSecurityQuery()
+	q.Securities = []search.Security{search.SecurityLowCriminal}
+	page, err := r.svc.Systems(ctx, q)
+	var missing *search.SourceValueMissingError
+	if !errors.As(err, &missing) {
+		t.Fatalf("error = %v (%T), want a *search.SourceValueMissingError", err, err)
+	}
+	if missing.List != fieldSecurity.String() || missing.Missing != "Low Criminal" || missing.Value != string(search.SecurityLowCriminal) {
+		t.Errorf("list, missing, value = %q, %q, %q; want %q, %q, %q",
+			missing.List, missing.Missing, missing.Value, fieldSecurity.String(), "Low Criminal", search.SecurityLowCriminal)
+	}
+	if len(page.Systems) != 0 {
+		t.Errorf("%d rows returned with the error", len(page.Systems))
+	}
+	if n := r.srv.RequestsTo(systemSearchPath); n != 0 {
+		t.Errorf("%d searches sent, want none", n)
+	}
+}
+
+// TestOlderSpellingLeftOutOnceUnlisted checks that a criminal level's raw key
+// gone from Spansh's security list is left out of a search, which is still
+// sent with the level's new name, since Spansh's list has been seen to drop a
+// value once no record held it: with the recorded list less one raw key, a
+// search for every level sends every other string as before, and with it less
+// all three, a search for the criminal levels sends their new names alone.
+func TestOlderSpellingLeftOutOnceUnlisted(t *testing.T) {
+	// without is a client whose security list is the recorded one less gone.
+	without := func(t *testing.T, gone ...string) *Client {
+		t.Helper()
+		return seededClientEditing(t, func(lists map[listField][]string) {
+			list, ok := lists[fieldSecurity]
+			if !ok {
+				return
+			}
+			for _, g := range gone {
+				if !slices.Contains(list, g) {
+					t.Fatalf("the recorded security list %q lacks %q; the test proves nothing", list, g)
+				}
+			}
+			lists[fieldSecurity] = slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(gone, v) })
+		})
+	}
+	t.Run("one raw key gone", func(t *testing.T) {
+		c := without(t, "$GALAXY_MAP_SECURITY_high_criminal;")
+		b := buildSystemWith(t, c, search.SystemQuery{ReferenceSystem: "Sol", Securities: search.AllSecurities()})
+		sameJSON(t, b.filter(t, "security"), `{"value":["Anarchy","Low","Medium","High",`+
+			`"Low Criminal","$GALAXY_MAP_SECURITY_low_criminal;",`+
+			`"Medium Criminal","$GALAXY_MAP_SECURITY_medium_criminal;",`+
+			`"High Criminal"]}`)
+	})
+	t.Run("every raw key gone", func(t *testing.T) {
+		c := without(t, "$GALAXY_MAP_SECURITY_low_criminal;", "$GALAXY_MAP_SECURITY_medium_criminal;", "$GALAXY_MAP_SECURITY_high_criminal;")
+		b := buildSystemWith(t, c, search.SystemQuery{ReferenceSystem: "Sol", Securities: criminalLevels()})
+		sameJSON(t, b.filter(t, "security"), `{"value":["Low Criminal","Medium Criminal","High Criminal"]}`)
 	})
 }
 

@@ -234,7 +234,7 @@ F1, and what stands of F2, are one piece of work, in `journal`, `commander`, `st
 
 ## Fifth round: trade and smuggling (2026-12-12)
 
-**Status:** recorded and checked on 2026-12-12 (`docs/research/trade-and-smuggling.md`). Nothing is decided or planned.
+**Status:** recorded and checked on 2026-12-12 (`docs/research/trade-and-smuggling.md`). The finding about a built tool was fixed the same day (below). Requests 1 to 5 are being planned; request 6 waits until they are built.
 
 **Source:** another chat session of the owner's, after a smuggling session in the build 4.5.0.0, using the owner's copy of the server. It made six requests, in priority order, and asked that every field name it gave be checked against Frontier's journal manual and Spansh's real answers before anyone relies on it, since each came from memory or one sample. The requests are restated here in general terms. The stations, the system, the commodities and the prices of that session are not recorded.
 
@@ -251,6 +251,8 @@ F1, and what stands of F2, are one piece of work, in `journal`, `commander`, `st
 | Finding | What was found | What it would need |
 |---|---|---|
 | A search by criminal security finds about a quarter of the systems it should | **Spansh renamed the three criminal levels, and keeps the old values on old records.** The server sends and reads the raw game keys, `$GALAXY_MAP_SECURITY_low_criminal;` and the two others (`internal/spansh/vocab.go`, `securityNames`), as Spansh had them on 2026-12-09. Spansh's list now holds `Low Criminal` (988 systems), `Medium Criminal` (207) and `High Criminal` (123), beside the raw values (322, 52 and 31). So `find_systems` with a criminal `security` finds only the systems not reported since the rename, and a row with the new name shows no security. No check caught it: the raw values are still in Spansh's list, so no value is missing. | Each criminal level read from either spelling and sent as both, for as long as Spansh holds both; and a live test that fails when Spansh's list holds a security value the server does not map. |
+
+**Fixed on 2026-12-12:** a criminal level is read from either spelling, and sent as its new name and, while Spansh's list still holds it, its raw key after it. A new name gone from the list refuses the search, as any value Spansh renames does, while a raw key gone from it is left out, since Spansh's list has been seen to drop a value once no record held it. `TestLiveSystemLists` fails on a value of Spansh's security list the server does not map, and logs a raw key the list no longer holds.
 
 **Not checked:** a Galnet article of 2026-12-09, written as lore, says the Pilots' Federation reset every commander's criminal history. The update's notes do not say that the game reset anything. If it did, `fines_and_bounties` still counts the fines and bounties of lines written before the update, inside its look-back. The game's own wanted view would settle it.
 

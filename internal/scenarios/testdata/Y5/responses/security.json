@@ -5,8 +5,11 @@
     "$GALAXY_MAP_SECURITY_medium_criminal;": 91,
     "Anarchy": 58504009,
     "High": 13446,
+    "High Criminal": 123,
     "Low": 115553,
-    "Medium": 23171
+    "Low Criminal": 988,
+    "Medium": 23171,
+    "Medium Criminal": 207
   },
   "values": [
     "$GALAXY_MAP_SECURITY_high_criminal;",
@@ -14,7 +17,10 @@
     "$GALAXY_MAP_SECURITY_medium_criminal;",
     "Anarchy",
     "High",
+    "High Criminal",
     "Low",
-    "Medium"
+    "Low Criminal",
+    "Medium",
+    "Medium Criminal"
   ]
 }

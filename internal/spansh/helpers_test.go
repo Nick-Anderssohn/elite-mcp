@@ -220,11 +220,22 @@ func recordedList(t testing.TB, field listField) []string {
 // so building a request makes no call. Its HTTP client points nowhere.
 func seededClient(t testing.TB) *Client {
 	t.Helper()
+	return seededClientEditing(t, nil)
+}
+
+// seededClientEditing is seededClient with the recorded lists of each path
+// first handed to edit, when it is not nil, so that a test can hold a list as
+// if Spansh had answered otherwise.
+func seededClientEditing(t testing.TB, edit func(map[listField][]string)) *Client {
+	t.Helper()
 	c := New(upstream.New(upstream.Options{Clock: instantClock{}}), "http://127.0.0.1:1")
 	for _, f := range listFields {
 		lists, err := decodeValueLists(readFile(t, listFile(t, f)), fieldsAt(f.path()))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if edit != nil {
+			edit(lists)
 		}
 		if _, err := c.lists.get(context.Background(), f.path(), func(context.Context) (map[listField][]string, error) {
 			return lists, nil

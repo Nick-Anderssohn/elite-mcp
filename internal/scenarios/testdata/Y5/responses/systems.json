@@ -83,7 +83,7 @@
       "distance": 35.8997491939359,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_low_criminal;",
+      "security": "Low Criminal",
       "primary_economy": "Industrial",
       "secondary_economy": "High Tech",
       "population": 125470190,
@@ -188,7 +188,7 @@
       "distance": 47.8663809963475,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_medium_criminal;",
+      "security": "Medium Criminal",
       "primary_economy": "Military",
       "secondary_economy": "Extraction",
       "population": 94133,
@@ -274,7 +274,7 @@
       "distance": 52.9143249153762,
       "allegiance": "Independent",
       "government": "Anarchy",
-      "security": "$GALAXY_MAP_SECURITY_high_criminal;",
+      "security": "High Criminal",
       "primary_economy": "High Tech",
       "secondary_economy": "Refinery",
       "population": 6834591,
@@ -812,8 +812,11 @@
       },
       "security": {
         "value": [
+          "Low Criminal",
           "$GALAXY_MAP_SECURITY_low_criminal;",
+          "Medium Criminal",
           "$GALAXY_MAP_SECURITY_medium_criminal;",
+          "High Criminal",
           "$GALAXY_MAP_SECURITY_high_criminal;"
         ]
       }

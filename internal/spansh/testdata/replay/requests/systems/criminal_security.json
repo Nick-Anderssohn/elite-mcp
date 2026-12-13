@@ -6,8 +6,11 @@
     },
     "security": {
       "value": [
+        "Low Criminal",
         "$GALAXY_MAP_SECURITY_low_criminal;",
+        "Medium Criminal",
         "$GALAXY_MAP_SECURITY_medium_criminal;",
+        "High Criminal",
         "$GALAXY_MAP_SECURITY_high_criminal;"
       ]
     }

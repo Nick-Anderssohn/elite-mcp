@@ -166,19 +166,24 @@ var allegianceNames = map[search.Allegiance]string{
 	search.AllegianceGuardian:         "Guardian",
 }
 
-// securityNames is each security level's name in Spansh's systems security
-// list. The three criminal levels the game's update 4.5.0.0 added are, as
-// Spansh has them today, its raw game text keys, each written with its $ and
-// its ;. Any other value of the list is not mapped, so it is never sent, and
-// a row holding one decodes with no security.
-var securityNames = map[search.Security]string{
-	search.SecurityAnarchy:        "Anarchy",
-	search.SecurityLow:            "Low",
-	search.SecurityMedium:         "Medium",
-	search.SecurityHigh:           "High",
-	search.SecurityLowCriminal:    "$GALAXY_MAP_SECURITY_low_criminal;",
-	search.SecurityMediumCriminal: "$GALAXY_MAP_SECURITY_medium_criminal;",
-	search.SecurityHighCriminal:   "$GALAXY_MAP_SECURITY_high_criminal;",
+// securityNames is each security level's strings in Spansh's systems
+// security list. Anarchy, Low, Medium and High have one each. Each of the
+// three criminal levels the game's update 4.5.0.0 added has two: its new name,
+// first, and its raw game text key, written with its $ and its ;. On
+// 2026-12-12 Spansh's list held both, since Spansh gives a system the new name
+// when it is next reported and keeps the raw key on a record not reported
+// since. A search sends the new name, and the raw key while Spansh's list
+// still holds it (mappedSpellings), and a row holding either decodes as the
+// level. Any other value of the list is not mapped, so it is never sent, and a
+// row holding one decodes with no security.
+var securityNames = map[search.Security][]string{
+	search.SecurityAnarchy:        {"Anarchy"},
+	search.SecurityLow:            {"Low"},
+	search.SecurityMedium:         {"Medium"},
+	search.SecurityHigh:           {"High"},
+	search.SecurityLowCriminal:    {"Low Criminal", "$GALAXY_MAP_SECURITY_low_criminal;"},
+	search.SecurityMediumCriminal: {"Medium Criminal", "$GALAXY_MAP_SECURITY_medium_criminal;"},
+	search.SecurityHighCriminal:   {"High Criminal", "$GALAXY_MAP_SECURITY_high_criminal;"},
 }
 
 // powerStateNames is each Powerplay state's name in Spansh's systems
@@ -305,6 +310,6 @@ var (
 	ringTypesByName = reverse(ringTypeNames)
 
 	allegiancesByName = reverse(allegianceNames)
-	securitiesByName  = reverse(securityNames)
+	securitiesByName  = reverseMany(securityNames)
 	powerStatesByName = reverse(powerStateNames)
 )

@@ -1,20 +1,3 @@
-// Package searchtools is the edge between the search domain and the model:
-// the search tools, the tool that lists every minor faction of one system,
-// and the tool that gives the distance between two systems. Each tool turns
-// its arguments into a domain query, runs it through a Searcher, and turns
-// the page, the factions, the distance or the domain error into what the
-// model reads.
-//
-// Tools reach a data source only through the search domain, which verifies
-// every result. No tool calls an adapter directly. Every enum list, limit and
-// default in a tool's schema comes from package search; none is typed here.
-//
-// A search that names no system starts from the system the player is in,
-// which a plain function handed to Register gives (start.go); a
-// find_systems call that asks for a Powerplay role and names no Power
-// searches for the Power the player is pledged to, which another such
-// function gives (pledge.go). This package imports nothing of the state
-// side.
 package searchtools
 
 import (

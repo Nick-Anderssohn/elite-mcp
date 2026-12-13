@@ -1,21 +1,3 @@
-// Package commander is the player's state and the rules that build it, in
-// the project's own vocabulary.
-//
-// It owns the events it consumes, the Source interface a reader of the
-// game's files implements, the batch and side-file types that cross that
-// interface, and the typed error for a journal folder that cannot be used.
-// It owns the rules that build the player's state from the events (State),
-// the needs that decide how far back into older files a question reaches,
-// with the one cap on that walk (LookBack), and the Tracker the tools ask,
-// which runs every question through the same steps and hands out copies.
-// It is given the time as a function, never reads the clock itself, and
-// starts no goroutine.
-//
-// It imports no file access, no MCP and no adapter, and never sees a raw
-// journal line: the journal package decodes the lines into the events
-// declared here. It asks gamedata for the normal form of a symbol, which
-// vessel codes are not a ship, the kind of a slot, what the tables say of a
-// module code and a star class, and a stock power plant's capacity.
 package commander
 
 import (

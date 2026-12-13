@@ -1,68 +1,267 @@
-// Package livecheck holds the checks that need what the default test run
-// does not touch: the real journal folder of the PC the tests run on, and
-// the network.
+// Package livecheck holds the checks that need the real journal folder of this
+// PC or the network, each behind its test flag (`-journal`, `-network`) and
+// skipped without it.
 //
-// Everything lives in its test files, as in archtest, and nothing imports
-// it. A test that reads the real journal folder runs only with the test flag
-// -journal, and a test that uses the network only with -network; without its
-// flag a test reports as skipped:
+// Everything lives in its test files, as in archtest, and nothing imports it.
+//
+// # Running the journal checks, and what they print
+//
+// The journal checks read the real journal folder of this PC, read-only, and
+// are skipped without their flag. They print counts, ids, durations and the
+// names of checks and fields only; a symbol check may also print a game code
+// its table lacks, a legal state word its list lacks, a signal type word its
+// list lacks, or the symbol of a material the table holds whose display name
+// in the journal differs from the table's name, never the display name; and
+// the crime check may also print the name of a key of a crime or payment line
+// that its list of keys lacks, never its value.
+//
+// Each exception is an owner decision recorded in docs/decisions.md (the first
+// on 2026-12-05); a check prints no other name, line or value from a journal,
+// in a log line or in a failure.
+//
+// The first reads the whole folder, asks the `Tracker`, checks the vessel and
+// place rules against it, checks that every material, module, power plant,
+// star class, engineer, blueprint, experimental effect and pilot rank seen is
+// in its table, that every display name the game gives a material of the table
+// is the table's name, that the legal state of `Status.json` is on the list of
+// the game's words, and that the type of every signal line is on the closed
+// list of signal types, and logs, without asserting, the line `live symbols
+// display_texts:`, which counts the display texts of a station's name, a
+// listed mission's name, a stake and a modified value given as text that the
+// raw lines hold and that the reader gave, checks every login's list of
+// engineer progress against the progress the server held, checks every login's
+// list of pilot ranks against the ranks the server held, checks every login's
+// list of missions against the missions the server held, checks every list of
+// stored ships against the ships the server held, and asks the power draw of
+// two `Tracker`s, one after a deeper walk, and checks that they agree, that
+// each draw used equals the module's engineered power draw and that no reading
+// of the power file is whole and refused by the reader, and asks the stored
+// modules and stored ships and checks that they equal what a full read of the
+// look-back gives, checks every `Powerplay` line of a commander held as
+// pledged against the Power the server held and that no rank it gives is above
+// the rank the rule of merits gives, and counts the parts of the politics the
+// reader gave and could not read on every place line against the raw place
+// lines that hold the key of each part, reads the four side files and checks
+// that none is whole and refused by the reader and none is still not ready
+// after three readings, counts the rebuy costs and the ammunition the reader
+// gave on every `Loadout` line against the raw `Loadout` lines that hold each
+// key, and asks the loadout of every stored ship by its id and checks that it
+// equals what a full read of the look-back gives, with the ship's rebuy cost,
+// and that the ship flown asked by its id is what the question that names no
+// ship gives, and counts the signal lines the reader gave, those with a name,
+// those of a carrier and those with the time a signal source has left against
+// the raw `FSSSignalDiscovered` lines, and checks that no carrier's name was
+// read, and counts the crime and payment lines the reader gave, the lists of
+// jurisdictions they give and the entries of those lists against the raw
+// `CommitCrime`, `PayFines`, `PayBounties`, `CrimeConfirm`,
+// `CrimeBountyPayoff` and `Surrender` lines and their `Jurisdictions` arrays,
+// and reports, without asserting, what else it found, among them the keys of
+// those lines that its list, the keys the community's journal schemas give
+// them at commit `128c100`, lacks; the second runs the six replays: the
+// materials replay, which checks every list of materials the game wrote
+// against the counts the server held, a count above the one held after a
+// Powerplay line of the commander being counted as an unlogged gain; the
+// loadout replay, which checks every loadout the game wrote against the one
+// the server held; the recipe replay, which checks that every engineering roll
+// spent exactly what the tables' recipe says; the roll replay, which checks
+// that every roll raised the module's progress by the step the roll rule
+// gives; the stored-module replay, which checks every list of stored modules
+// the game wrote against the modules the server held; and the synthesis
+// replay, which compares what every synthesis spent with the recipes of the
+// synthesis table, counts each line as matched, not in the table, in doubt or
+// differing, and fails only on a differing line, since the table is known to
+// be incomplete; the loadout and stored-module replays set aside a module of a
+// kind the game removed that a loadout or list of the removing build or a
+// later one no longer has, and count it in `removed_kind`; the third is the
+// privacy guard; the fourth asks the state tools of the built program, started
+// with its default settings:
 //
 //	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
-//	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
+//	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
+//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp.exe
 //
-// TestLiveTracker asks the Tracker for the player's status over the real
-// folder. TestLiveSymbols checks that every material, module code, stock
-// power plant, star class, engineer id, blueprint, experimental effect and
-// pilot rank the real journals write is in gamedata's table for it, that the
-// legal state of Status.json is one of the words commander lists, and, in its
-// list material_names, that every display name the game's full lists of
-// materials give a material the table holds is the table's name for it,
-// character for character, with no "s" dropped; it prints the symbol of a
-// material whose name differs, never the display name; and, in its list
-// signal_types, that the type of every signal line the reader decoded is on
-// commander.AllSignalTypes, compared as written, case and all, printing a
-// type the list lacks as the game wrote it, a word the game defines and no
-// player types. It also logs one line,
-// live symbols display_texts:, which no test asserts: for each of the four
-// display texts the reader gives beside a plain value (a station's name, a
-// listed mission's name, a conflict's stake and a modified value given as
-// text), the twins of the raw lines that hold a text, counted with no
-// decoder of journal, and the display texts in the events the reader gave.
-// Its check is a function over a journal folder, with a Logic test of its
-// own. TestLiveEngineers checks the merge rule of
-// engineer progress: it replays every journal file through commander.State,
-// one event at a time, and compares each login's engineer list with the
-// progress the State held for that commander just before it, rank for rank
-// and engineer for engineer, setting aside each commander's first list.
-// TestLiveRanks checks the rank rules the same way: each login's list of
-// pilot ranks against the ranks the State held for that commander just before
-// it, ladder for ladder, setting aside each commander's first list.
-// TestLiveMissions checks the mission rules the same way: each login's list
-// of missions against the missions the State held for that commander just
-// before it, requiring every mission the list names as active or complete to
-// have been held, setting aside each commander's first list and each listed
-// mission whose acceptance is in no journal file, and reporting without
-// asserting the missions held and not listed.
-// TestLiveStoredShips checks the stored-ship rules the same way: each list of
-// stored ships the game wrote against the ships the State held for that
-// commander just before it, judged at the list's time, by ship id and by
-// market or in transit, setting aside each commander's first list.
+// # Privacy and the growing folder
+//
+// The journals are private. No test prints the path of the real journal
+// folder, which holds the Windows account name: a failure about the folder
+// names its problem, never its path.
+//
+// The owner may be playing while a test runs, so the folder can grow under it.
+// A test takes one reading of the folder and checks that reading against
+// itself.
+//
+// # Reading the folder
+//
+// `TestLiveRead` reads the whole folder through `journal` and passes when no
+// file is unreadable, no line is dropped, a `Login` is found and every file
+// that holds a line has a header. `TestLiveTracker` asks a `Tracker` over the
+// folder and passes when a commander, a place and a ship are known.
+// `TestLiveVessels` and `TestLivePlace` are live comparisons, each a function
+// over a journal folder: the vessel rule against every login block, and the
+// system held at the end of a session against the next login's.
+//
+// # The symbol check
+//
+// `TestLiveSymbols` reads every line of the folder and passes when every
+// material, module, power plant, star class, engineer, blueprint, experimental
+// effect and pilot rank seen is in its table, in its `legal_states` list, when
+// the word `Status.json` holds is in `commander.AllLegalStateWords`, and, in
+// its `material_names` list, when every display name (`Name_Localised`) a full
+// list of materials gives a material the table holds is the table's name,
+// character for character, with nothing matched loosely, and, in its
+// `signal_types` list, when the type of every signal line the reader decoded
+// is in `commander.AllSignalTypes`, compared as written, case and all, passing
+// with no signal line; it may print a game code its table lacks, a legal state
+// word the list lacks, a signal type word the list lacks, as the game wrote
+// it, or the symbol of a material whose display name differs, never the
+// display name, and nothing else of the folder.
+//
+// It also logs one line, `live symbols display_texts:`, which it never
+// asserts: for each of the four display texts the reader gives beside a plain
+// value, the twins at their places in the raw lines that hold a text that is
+// not empty or only spaces, counted with no decoder of `journal`, and the
+// display texts in the events the reader gave, counts only.
+//
+// TestLiveSymbols checks that every material, module code, stock power plant,
+// star class, engineer id, blueprint, experimental effect and pilot rank the
+// real journals write is in gamedata's table for it, that the legal state of
+// Status.json is one of the words commander lists, and, in its list
+// material_names, that every display name the game's full lists of materials
+// give a material the table holds is the table's name for it, character for
+// character, with no "s" dropped; it prints the symbol of a material whose
+// name differs, never the display name; and, in its list signal_types, that
+// the type of every signal line the reader decoded is on
+// commander.AllSignalTypes, compared as written, case and all, printing a type
+// the list lacks as the game wrote it, a word the game defines and no player
+// types. Its check is a function over a journal folder, with a Logic test of
+// its own.
+//
+// # The materials and loadout replays
+//
+// `TestReplayMaterials`, the materials replay, checks every list of materials
+// the game wrote, material for material, against the counts the server held
+// for that commander just before it, setting aside a commander's first list.
+// The game writes no line for the materials of a Powerplay rank reward, so for
+// a commander whose `commander.State` held a Powerplay line since the list
+// before, read from the state just before the list, a count the list holds
+// above the one held is an unlogged gain: it is counted, in the
+// `unlogged_gain_lists=` and `unlogged_gains=` that end its count line, and
+// the list still matches, by the owner's decision of 2026-12-06; a count below
+// the one held, or a material held above zero that the list does not name,
+// still fails, and no other replay allows anything of the kind.
+//
+// TestReplayMaterials is the materials replay: it replays every journal file
+// through commander.State, one event at a time, and compares each full list of
+// materials the game wrote, material for material, with the counts the State
+// held for that commander just before it, setting aside each commander's first
+// list.
+//
+// `TestReplayLoadout`, the loadout replay, checks every loadout the game wrote
+// against the one the server held just before it, a modified value given as
+// text by its plain text and no display text, and compares neither the rebuy
+// cost nor the ammunition, which no line reports between two loadout lines.
+//
+// TestReplayLoadout is the loadout replay: it replays every journal file
+// through commander.State, one event at a time, and compares each loadout line
+// the game wrote with the loadout the State held for that ship just before it,
+// slot by slot, leaving out only what the State holds as not known since a
+// change, the cosmetic slots, and each ship's first line.
+//
+// Both it and the stored-module replay follow one rule for a kind of module
+// the game removed, through one helper, `setAsideAsRemoved`: a module the
+// server held that the game's list no longer names, or a slot the loadout held
+// that fills with a module the game's loadout leaves empty, is set aside when
+// its kind is one `gamedata.RemovedIn` names and the file that holds the list
+// or the loadout has a known header whose version is at least that kind's
+// update (`gamedata.VersionAtLeast`), since the game takes such a module
+// without writing a line; it is counted in `removed_kind`, which ends each
+// replay's first count line, and in no other figure. A held module of any
+// other kind left without a pair, a removed kind's module that a list or
+// loadout of an older build or of a file whose header is not known lacks, and
+// a slot the game fills with another module still fail. `commander.State` is
+// not changed for it.
+//
+// # The recipe, roll and synthesis replays
+//
+// `TestReplayRecipes`, the recipe replay, checks that every engineering roll
+// spent exactly the table's recipe for its blueprint and grade, or for its
+// effect, setting aside only a roll with no agreed recipe. `TestReplayRolls`,
+// the roll replay, checks every roll of a blueprint through `commander.State`
+// against the progress held before it plus `engineering.RollStep` at the rank
+// held, within `engineering.ProgressTolerance`, setting aside only the four
+// kinds of roll its plan names.
+//
+// TestReplayRolls is the roll replay: it replays every journal file through
+// commander.State and checks that each roll of a blueprint raised the module's
+// progress by engineering.RollStep for the rank the State held with the roll's
+// engineer, within engineering.ProgressTolerance, setting aside only an effect
+// roll, a roll on a full grade, on a slot whose engineering was not known, or
+// with an engineer whose rank was not held.
+//
+// `TestReplaySynthesis`, the synthesis replay, compares what every
+// `commander.Synthesised` spent, by symbol in normal form with the counts of
+// one symbol added up, with the recipes of `gamedata.AllSynthesisRecipes`,
+// which holds no journal names, and counts each line in exactly one of four:
+// `matched`, when the spend equals a recipe's ingredients, once however many
+// recipes it equals; `not_in_table`, when no recipe has its materials
+// together; `in_doubt`, when recipes have its materials in other counts and
+// one of them is in doubt; and `differing`, when they do and none is. It fails
+// when a line is `differing`, and for nothing else, since the table is known
+// to be incomplete: a line the table lacks is counted, never a failure. It
+// passes with no synthesis, and its line, `replay synthesis:`, holds counts
+// only.
+//
+// # Engineers, ranks and storage
+//
+// `TestLiveEngineers`, the check of the merge rule of engineer progress,
+// replays the folder through `commander.State` one event at a time and checks
+// every login's engineer list against the progress the server held for that
+// commander just before it: every rank held against the list's, and every
+// engineer held in the list, setting aside a commander's first list; it
+// reports, without asserting, how many lists agreed on every stage, since the
+// game can send an invitation with no line. `TestLiveRanks`, the check of the
+// rank rules, replays the folder through `commander.State` one event at a time
+// and checks every login's list of pilot ranks against the ranks
+// `commander.State.Ranks` held for that commander just before it, ladder for
+// ladder, setting aside a commander's first list.
+//
+// `TestReplayStoredModules`, the stored-module replay, checks every list of
+// stored modules the game wrote, as a whole, against the modules the server
+// held for that commander just before it, judging transit at the time of the
+// list and setting aside a commander's first list, the engineering of a module
+// held as not known and the place of one in transit whose fetch was not held,
+// and comparing no `Hot`; `TestLiveStoredShips` checks every list of stored
+// ships the same way, ship id for ship id and place for place, setting aside
+// only a commander's first list.
+//
+// # The power comparison
+//
+// `TestLivePower`, the power comparison, asks one `Tracker` for the loadout
+// alone and a second for the unclaimed vouchers and then the loadout, over one
+// reading of the folder (the same newest line, and the power file's own time
+// unchanged around them, taken again at most three times), and checks that the
+// two agree on the draw and on `draw_is_stale`, and that each draw used and
+// not stale is within 0.005 MW of the module's engineered `PowerDraw`; whether
+// or not a pair was judged, it fails when any reading it takes of the power
+// file is `commander.SideUnusable`, or a view warns of one, and its line holds
+// counts only, among them `another_ship`, `unusable` and `without_figure`, the
+// modules the file lists with no figure.
+//
 // TestLivePower is the power comparison. It asks one Tracker over the folder
 // for the loadout alone, and a second one for the unclaimed vouchers, which
 // walks further back, and then for the loadout: the two views must agree on
-// whether the draw is known, why not, and whether it is stale, since an
-// answer does not depend on what was asked before; and where the draw is
-// used and not stale, each module's figure from ModulesInfo.json must be
-// within 0.005 MW of its engineered power draw. It judges only a pair of
-// views of one reading: both read the same newest journal line, and the
-// power file's own time, read before the first question and after the last,
-// did not change. A pair that is not is taken again, at most three times;
-// after that it passes, and its line says so. Whether or not a pair was
-// judged, it fails when any reading it takes of the power file is
-// commander.SideUnusable, whole and refused by the reader, or a view warns of
-// one. Its line, which starts "live power:", holds counts only, among them
+// whether the draw is known, why not, and whether it is stale, since an answer
+// does not depend on what was asked before; and where the draw is used and not
+// stale, each module's figure from ModulesInfo.json must be within 0.005 MW of
+// its engineered power draw. It judges only a pair of views of one reading:
+// both read the same newest journal line, and the power file's own time, read
+// before the first question and after the last, did not change. A pair that is
+// not is taken again, at most three times; after that it passes, and its line
+// says so.
+//
+// Its line, which starts "live power:", holds counts only, among them
 // another_ship, 1 when the draw is left out because the journals show the file
 // was written while the player's ship was another, unusable, and
 // without_figure, the modules the file of the judged pair lists with no
@@ -70,202 +269,249 @@
 // TestLivePowerLogic hands views built by hand. Its readers are made with the
 // journal.Options it is given, a reader for each Tracker, and its Logic test
 // passes Options whose Wait returns at once.
+//
+// # The side-file check
+//
+// `TestLiveSideFiles`, the side-file check, reads the four side files through
+// `journal` and fails when one is `commander.SideUnusable`, or is still not
+// ready on the last of at most three readings, an absent file passing; its
+// line, `live side files:`, gives each file's state in the check's own four
+// words, `absent`, `present`, `not_ready` and `unusable`, and the number of
+// readings, and nothing of a file's content. `TestLivePower` and
+// `TestLiveSideFiles` are given the `journal.Options` their readers are made
+// with, and their `Logic` tests pass Options whose `Wait` returns at once.
+//
 // TestLiveSideFiles is the side-file check. It reads the four side files,
 // Status.json, ModulesInfo.json, NavRoute.json and Cargo.json, through
-// journal, and fails when one is commander.SideUnusable: whole, and refused
-// by the reader. A file that is not ready is read again, at most three
-// readings of the four files in all, and fails the check when it is still not
-// ready on the last; an absent file passes. Its line, which starts "live side
-// files:", gives each file's state on the last reading in the check's own
-// four words, absent, present, not_ready and unusable, and the number of
-// readings, and nothing of a file's content. Its readers are made with the
-// journal.Options it is given, and TestLiveSideFilesLogic, on folders built by
-// hand, passes Options whose Wait returns at once.
+// journal, and fails when one is commander.SideUnusable: whole, and refused by
+// the reader. A file that is not ready is read again, at most three readings
+// of the four files in all, and fails the check when it is still not ready on
+// the last; an absent file passes. Its line, which starts "live side files:",
+// gives each file's state on the last reading in the check's own four words,
+// absent, present, not_ready and unusable, and the number of readings, and
+// nothing of a file's content.
+//
+// # The station comparison
+//
+// `TestLiveStations`, the station comparison, asks one `Tracker` for the
+// stored modules and another for the stored ships, replays every journal file
+// the walk's cap admits through one `commander.State`, and asks it for the
+// same two lists at the same clock time, over one reading of the folder (the
+// same newest line, taken again at most three times), and checks that each
+// pair is equal: the same stored things, each with the same place, station
+// name, arrival and engineering, and for a ship the same name and ident; it
+// passes with nothing stored, and its line, `live stations:`, holds counts
+// only.
+//
 // TestLiveStations is the station comparison. It asks one Tracker over the
 // folder for the stored modules and another for the stored ships, replays
 // every journal file the walk's cap admits through one commander.State, and
 // asks that State for the same two lists at the same clock time: each pair
 // must be equal, the same stored things with the same place, station name,
 // arrival and engineering, and for a ship the same name and ident, since the
-// two stored questions read every journal file inside the look-back. It
-// judges only a taking of one reading, in which the two views and the State
-// read the same newest journal line, taken again at most three times; with
-// no list held it passes, and its line, which starts "live stations:", says
-// so. Its line holds counts only, and a difference names a list, a position
-// and a field. Its judge is a pure function of the four lists, which
-// TestLiveStationsLogic hands lists built by hand.
-// TestLiveShipLoadouts is the ship loadout comparison. It asks one Tracker
-// over the folder for the stored ships, then, for each stored ship it
-// answers, a Tracker of its own, with a reader of its own, LoadoutOfShip
-// with that ship's id as its first question, one more Tracker Loadout, and,
-// when that answer knows the ship flown and its id, another LoadoutOfShip
-// with that id. It replays every journal file the walk's cap admits through
-// one commander.State, and checks, for every stored ship, that the view is of
-// a ship in storage, with the stored ship of the full read by id, type code,
-// name and ident, the loadout the State holds under the id, whole, or none
-// where the State holds none, and a draw of commander.NotTheShipFlown, and
-// that the stored row's rebuy cost and its time are the full read's; and that
-// the ship flown asked by its id has the same ship, the same loadout but for
-// each module's PowerMW, and the same capacity as the view of Loadout, its
-// draw being TestLivePower's to judge. A question by an id reads every
-// journal file inside the look-back, so its answer must not depend on how far
-// a walk went. It judges only a taking of one reading, in which every view
-// and the State read the same newest journal line, taken again at most three
-// times; it passes with no list of stored ships, with nothing stored and with
-// no sale. Its line, which starts "live ship loadouts:", holds counts only,
-// and a difference names a list, a position and a field, never an id, a type
-// or a name. Its readers are made with the journal.Options it is given, and
-// TestLiveShipLoadoutsLogic, on views built by hand and on a folder built by
-// hand, passes Options whose Wait returns at once.
-// TestLivePowerplay checks the pledge rules the same way as TestLiveRanks:
-// each Powerplay line the State applied, for a commander it held as pledged
-// to a known Power just before it, must name that Power, and no Powerplay
-// line may give a rank above gamedata.PowerplayRankOf of its merits. It
-// reports, without asserting, how many lines agreed on the rank and on the
-// merits, how many gave a rank below the rule, and how many logins of a
-// pledged commander ended with no Powerplay line, since the game can change a
-// rank or the merits with no line and does not write the pledge at every
-// login. TestLivePolitics checks the decoding of the politics of the place
-// lines: it counts the parts the reader gave, and those it could not read,
-// against the raw place lines that hold the key of each part, counted from
-// the raw bytes with no decoder, before the reader reads the folder and again
-// after it, taken again at most three times while a place line was written in
-// between. No part may be unreadable, and each part must be given on as many
-// place lines as hold its key. TestLiveRebuyAndAmmunition checks the same way
-// that the reader takes from the Loadout lines what they hold: it counts the
-// ShipSeen events, those that give a rebuy cost, and the modules of them that
-// give AmmoInClip and AmmoInHopper, against the raw Loadout lines that hold
-// the key Rebuy and their modules that hold each ammunition key, whatever the
-// value, counted from the raw bytes with no decoder, before the reader reads
-// the folder and again after it, taken again at most three times while a
-// Loadout line was written in between. Each figure given must equal its raw
-// figure, so a value the reader does not give, and a line it drops, fail it;
-// a folder with no Loadout line passes. Its line, which starts "live rebuy and
-// ammunition:", holds counts only.
-// TestLiveSignals checks the decoding of the signal lines the same way: it
-// counts the SignalDiscovered events, those that give a name, those of a
-// carrier's type and those that give seconds left, against the raw
-// FSSSignalDiscovered lines, those of a listed type that is not a carrier's
-// whose SignalName or SignalName_Localised is a text that is not empty or
-// only spaces, those of a carrier's type and those whose TimeRemaining is a
-// number, counted from the raw bytes with no decoder, before the reader reads
-// the folder and again after it, taken again at most three times while a
-// signal line was written in between. Each figure given must equal its raw
-// figure, no event of a carrier's type may give a name, since a carrier's
-// name is another player's, and none may lack its address or its type; it
-// passes with no signal line. It reports, without asserting, the events of a
-// type the closed list lacks, which the symbol check asserts, and the raw
-// lines not of type USS that hold a key of a signal source, which say that a
-// person must look. Its line, which starts "live signals:", holds counts
+// two stored questions read every journal file inside the look-back. It judges
+// only a taking of one reading, in which the two views and the State read the
+// same newest journal line, taken again at most three times; with no list held
+// it passes, and its line, which starts "live stations:", says so. Its line
+// holds counts only, and a difference names a list, a position and a field.
+// Its judge is a pure function of the four lists, which TestLiveStationsLogic
+// hands lists built by hand.
+//
+// # The ship loadout comparison
+//
+// `TestLiveShipLoadouts`, the ship loadout comparison, asks one `Tracker` for
+// the stored ships, then, for each stored ship it answers, a `Tracker` of its
+// own, with a reader of its own, `LoadoutOfShip` with that ship's id as its
+// first question, one more `Loadout`, and, when that answer knows the ship
+// flown and its id, another `LoadoutOfShip` with that id; it replays every
+// journal file the walk's cap admits through one `commander.State`, over one
+// reading of the folder (every view and the `State` reading the same newest
+// line, taken again at most three times), and checks, for every stored ship,
+// that its view is of a ship in storage, with the stored ship of the full read
+// by id, type code, name and ident, the loadout `State.LoadoutOf` holds under
+// the id, whole, or none where the full read holds none, and a draw of
+// `commander.NotTheShipFlown`, and that the stored row's rebuy cost and its
+// time are the full read's; and that the ship flown asked by its id has the
+// same ship, the same loadout but for each module's `PowerMW`, and the same
+// capacity as the view of `Loadout`, its draw being `TestLivePower`'s to
+// judge. It passes with no list of stored ships, with nothing stored and with
+// no sale; it is given the `journal.Options` its readers are made with, and
+// its `Logic` test passes Options whose `Wait` returns at once; a difference
+// names a position and a field, never an id, a type or a name, and its line,
+// `live ship loadouts:`, holds counts only.
+//
+// TestLiveShipLoadouts is the ship loadout comparison. A question by an id
+// reads every journal file inside the look-back, so its answer must not depend
+// on how far a walk went. Its line, which starts "live ship loadouts:", holds
+// counts only, and a difference names a list, a position and a field, never an
+// id, a type or a name.
+//
+// # Missions and Powerplay
+//
+// `TestLiveMissions`, the check of the mission rules, replays the folder
+// through `commander.State` one event at a time and checks every login's
+// mission list against the missions `commander.State.Missions` held for that
+// commander just before it: every mission the list names as active or complete
+// must have been held, not ended; it sets aside a commander's first list and,
+// by itself, a listed mission whose acceptance is in no journal file, and
+// reports, without asserting, how many missions were held and not listed,
+// since a mission can fail while the player is away.
+//
+// `TestLivePowerplay`, the check of the pledge rules, replays the folder
+// through `commander.State` one event at a time and checks every `Powerplay`
+// line against the pledge `commander.State.Pledge` held for that commander
+// just before it: a line for a commander held as pledged to a known Power must
+// name that Power, and no line that gives a rank and merits may give a rank
+// above `gamedata.PowerplayRankOf` of its merits; it reports, without
+// asserting, how many lines agreed on the rank and on the merits, how many
+// gave a rank below the rule, and how many logins of a pledged commander ended
+// with no `Powerplay` line, since the game can change a rank or the merits
+// with no line and does not write the pledge at every login; it passes with no
+// Powerplay line, and its line, `live powerplay:`, holds counts only.
+//
+// # Checks that count raw lines
+//
+// `TestLivePolitics`, the check of the politics decoding, counts the parts of
+// the politics the reader gave, and those it could not read, on every place
+// event, against the raw place lines of the files the reader read that hold
+// the key of each part, `PowerplayState`, `Factions` and `Conflicts`, counted
+// from the raw bytes with no decoder, before the read and again after it, the
+// read taken again at most three times while a place line was written in
+// between; it passes when no part is unreadable and each part was given on as
+// many place lines as hold its key, so that a decoder that reads nothing
+// cannot pass it, and its line, `live politics:`, holds counts only.
+//
+// The checks that count raw lines, this one, those of the rebuy cost and the
+// ammunition, of the signals and of the crimes, and the count of the display
+// texts, read a file's lines by one rule, `wholeRawLines` and `rawEvents` in
+// `folder_test.go`: as the reader does, a byte-order mark is set aside and
+// only the lines that end in a line end are read, which `TestRawLineRule`
+// holds.
+//
+// `TestLiveRebuyAndAmmunition`, the check of the rebuy cost and the
+// ammunition, counts the `ShipSeen` events, those that give a rebuy cost, and
+// the modules of them that give `AmmoInClip` and `AmmoInHopper`, against the
+// raw `Loadout` lines of the files the reader read that hold the key `Rebuy`,
+// and their modules that hold each ammunition key, whatever the value, counted
+// from the raw bytes with no decoder, before the read and again after it, the
+// read taken again at most three times while a `Loadout` line was written in
+// between; it passes when each figure given equals its raw figure, so that a
+// value the reader does not give and a line it drops fail it, and with no
+// `Loadout` line, and its line, `live rebuy and ammunition:`, holds counts
 // only.
-// TestLiveCrimes checks the decoding of the crime and payment lines the same
-// way: it counts the CrimeCommitted, CrimePaid and CrimeRecorded events the
-// reader gave, the lists of jurisdictions they give and the entries of those
-// lists, against the raw CommitCrime, PayFines and PayBounties lines, the raw
-// CrimeConfirm, CrimeBountyPayoff and Surrender lines, and the crime lines
-// whose Jurisdictions holds a JSON array and its entries, counted from the
-// raw bytes with no decoder, before the reader reads the folder and again
-// after it, taken again at most three times while such a line was written in
-// between. Each of those five figures must equal its raw figure, so a line
-// the reader drops, and a list or an entry it does not give, fail it; it
-// passes with no such line, and with lines of older builds alone. Everything
-// else it only reports: the values the events give of the keys the reader
-// reads against the raw lines that hold those keys, the lists of another
-// shape, the entries of a type other than Faction or Power, the lines of a
-// file of gamedata.CheckedGameVersion or later, and, from a replay through
-// commander.State one event at a time, the crime lines that added to a row,
-// gave a record or were not read, those whose own fine or bounty is in no
-// row, the payments that cleared a row or matched nothing, and the rows,
-// records and deaths not followed at the end; for the game can fine the
-// player with no crime line, and a line of the current build that differs
-// from the community's journal schemas is news for the owner. It also counts
-// the keys of those raw lines that its own list, the keys the community's
-// journal schemas (jixxed/ed-journal-schemas, commit 128c100) give the six
-// lines, lacks. Its line starts "live crimes:" and holds counts only; when a
-// key is unknown, a second line, "live crimes: unknown keys:", names each one
-// that is at most 40 characters of ASCII letters, digits and underscores, as
-// Event.Key or Event.Jurisdictions[].Key, and never a value.
-// TestReplayStoredModules is the stored-module replay: each list of stored
-// modules the game wrote is compared as a whole with the modules the State
-// held for that commander just before it, with transit judged at the list's
-// time, setting aside each commander's first list, the engineering of a
-// module held as not known, and the place of a module in transit whose fetch
-// was not held.
-// TestReplayMaterials is the materials replay: it replays every journal file
-// through commander.State, one event at a time, and compares each full list
-// of materials the game wrote, material for material, with the counts the
-// State held for that commander just before it, setting aside each
-// commander's first list. The game writes no journal line for the materials
-// of a Powerplay rank reward, so for a commander the State says had a
-// Powerplay line applied since the list before, a count the list holds above
-// the one held is an unlogged gain: it is counted, in the line's
-// unlogged_gain_lists and unlogged_gains, and the list still matches, by the
-// owner's decision of 2026-12-06. A count below the one held, or a material
-// held and not listed, still disagrees.
-// TestReplayLoadout is the loadout replay: it replays every journal file
-// through commander.State, one event at a time, and compares each loadout
-// line the game wrote with the loadout the State held for that ship just
-// before it, slot by slot, leaving out only what the State holds as not
-// known since a change, the cosmetic slots, and each ship's first line. It
-// compares a modified value given as text by its plain text, and no display
-// text, and compares neither the rebuy cost nor the ammunition, which no line
-// reports between two loadout lines.
-// TestReplayRecipes is the recipe replay: it compares what every engineering
-// roll spent, the whole list, with the recipe gamedata's tables give its
-// blueprint and grade or its experimental effect, setting aside only a roll
-// with no agreed recipe. TestReplayRolls is the roll replay: it replays every
-// journal file through commander.State and checks that each roll of a
-// blueprint raised the module's progress by engineering.RollStep for the rank
-// the State held with the roll's engineer, within
-// engineering.ProgressTolerance, setting aside only an effect roll, a roll on
-// a full grade, on a slot whose engineering was not known, or with an
-// engineer whose rank was not held. TestReplaySynthesis is the synthesis
-// replay: it compares what every synthesis spent, by material symbol in
-// normal form with the counts of one symbol added up, with the ingredients
-// of the recipes of gamedata's synthesis table, which holds no journal names,
-// and counts each line in exactly one of four: matched, when the spend
-// equals a recipe's ingredients, once however many recipes it equals;
-// not_in_table, when no recipe has its materials together; in_doubt, when
-// recipes have its materials in other counts and one of them is in doubt;
-// and differing, when they do and none is. It fails when a line is
-// differing, and for nothing else: the table is known to be incomplete, so a
-// line it lacks is counted, never a failure. It passes with no synthesis,
-// and its line, which starts "replay synthesis:", holds counts only.
-// TestLiveVessels and TestLivePlace are
-// live comparisons too, and so are TestLiveRanks, TestLiveMissions,
-// TestLiveStoredShips, TestLivePower, TestLiveStations, TestLiveShipLoadouts,
-// TestLivePowerplay, TestLivePolitics, TestLiveSideFiles,
-// TestLiveRebuyAndAmmunition, TestLiveSignals, TestLiveCrimes,
-// TestReplayMaterials, TestReplayStoredModules and the recipe, roll and
-// synthesis replays. Each of these is a function over a journal folder, which the flagged test hands the real
-// folder, and which a test named for it with Logic at the end hands folders built by hand, one matching and one
-// with each thing it looks at planted wrong, without a flag. A comparison that looks at nothing cannot
-// pass its Logic test.
 //
-// The journals are private. A test here prints counts and nothing else: no
-// name, no line and no value from a journal, in a log line or in a failure.
-// The one exception, approved by the owner on 2026-12-05 (docs/decisions.md),
-// is a check that finds a game code its table lacks, which may print that
-// code and nothing else of its line. One more, by the plan of cycle 33, is
-// the name of a key of a crime or payment line that TestLiveCrimes's list of
-// keys lacks, never its value. No test prints the path of the real
-// journal folder, which holds the Windows account name: a failure about the
-// folder names its problem, never its path.
+// # The signal check
 //
-// The owner may be playing while a test runs, so the folder can grow under
-// it. A test takes one reading of the folder and checks that reading against
-// itself.
+// `TestLiveSignals`, the check of the signal decoding, counts the
+// `SignalDiscovered` events, those that give a name, those of a carrier's type
+// and those that give seconds left, against the raw `FSSSignalDiscovered`
+// lines of the files the reader read, those of a type on
+// `commander.AllSignalTypes` that is not a carrier's whose `SignalName` or
+// `SignalName_Localised` is a text that is not empty or only spaces, those of
+// a carrier's type and those whose `TimeRemaining` is a number, counted from
+// the raw bytes with no decoder, before the read and again after it, the read
+// taken again at most three times while a signal line was written in between;
+// it passes when each figure given equals its raw figure, `carrier_names`, the
+// events of a carrier's type that give a name, is 0 and `incomplete`, the
+// events with no address or no type, is 0, and with no signal line; it
+// reports, without asserting, `unlisted_types`, the events of a type the list
+// lacks, which the symbol check asserts, and `source_keys_on_other_types`, the
+// raw lines not of type `USS` that hold a key of a signal source, which the
+// state does not keep and a person must then look at; its line, `live
+// signals:`, holds counts only, and it reads no carrier's name into anything
+// it keeps.
+//
+// Each figure given must equal its raw figure, no event of a carrier's type
+// may give a name, since a carrier's name is another player's, and none may
+// lack its address or its type; it passes with no signal line.
+//
+// # The crime check
+//
+// `TestLiveCrimes`, the check of the crime and payment lines, counts the
+// `CrimeCommitted`, `CrimePaid` and `CrimeRecorded` events the reader gave,
+// the lists of jurisdictions they give and the entries of those lists, and the
+// values they give of the keys the reader reads, against the raw
+// `CommitCrime`, `PayFines` and `PayBounties` lines, the raw `CrimeConfirm`,
+// `CrimeBountyPayoff` and `Surrender` lines, the crime lines whose
+// `Jurisdictions` holds a JSON array and the entries of those arrays, and the
+// keys the reader reads that those lines hold, whatever the value, counted
+// from the raw bytes with no decoder, before the read and again after it, the
+// read taken again at most three times while such a line was written in
+// between; and it replays the folder through `commander.State` one event at a
+// time.
+//
+// It asserts only that each of `crime_lines`, `payments`, `new_events`,
+// `lists` and `jurisdictions` equals its raw figure, so that a line the reader
+// drops, and a list or an entry it does not give, fail it, and it passes with
+// no such line and with lines of older builds alone.
+//
+// Everything else it reports without asserting, since the game can fine the
+// player with no crime line and a line of the current build that differs from
+// the community's journal schemas is news for the owner, not a defect to mend
+// from a real line: `values` against `raw_values`, a key read whose value was
+// not taken; the lists of another shape; the entries of a type other than
+// `Faction` or `Power`; the lines of a file of `gamedata.CheckedGameVersion`
+// or later, and those of them not read; from the replay, the crime lines that
+// added to a row, gave a record or were not read, those whose own fine or
+// bounty, above zero, is in no row, the payments that cleared a row or matched
+// nothing, and the rows, records and deaths not followed at the end; and
+// `unknown_keys`, the keys of those raw lines that its own list lacks, the
+// keys the community's journal schemas give the six lines at commit `128c100`,
+// which the reader holds no copy of.
+//
+// It also counts the keys of those raw lines that its own list, the keys the
+// community's journal schemas (jixxed/ed-journal-schemas, commit 128c100) give
+// the six lines, lacks.
+//
+// Its line, `live crimes:`, holds counts only; when a key is unknown a second
+// line, `live crimes: unknown keys:`, names each one, sorted, as `Event.Key`
+// or `Event.Jurisdictions[].Key`, when it is at most 40 characters, each an
+// ASCII letter, a digit or `_`, counting and not naming any other, and never
+// prints a value of any key.
+//
+// # The cross-check
+//
+// `TestCrossCheck`, behind `-network`, fetches FDevIDs, coriolis-data and EDSY
+// into memory, read-only, and compares the module table, the stock power plant
+// table, the materials table, the engineers table, the table of who works on
+// what, the blueprints table, the experimental effects table and the rank
+// names table with them, apart from the accepted differences `gamedata` lists;
+// the rank names are compared with FDevIDs' six rank files, which have none
+// for the mercenary and exobiologist ladders, so those two are not compared.
 //
 // TestCrossCheck compares gamedata's tables with public sources the project
 // may read but not copy, fetched into memory and never written: one subtest
-// for each table that has such a source. It reads no journal. Its
-// comparisons are functions over the fetched bytes, and TestCrossCheckLogic
-// hands them sources built by hand, without the network.
+// for each table that has such a source. It reads no journal. Its comparisons
+// are functions over the fetched bytes, and TestCrossCheckLogic hands them
+// sources built by hand, without the network.
 //
-// TestGuard is the privacy guard. It reads the personal values from the raw
-// lines of the real journals by their keys, and searches every file of the
-// checkout that git does not ignore, and the message of every commit on the
-// branch that is not on origin/main, for each of them. It reports where a
-// value was found, never the value. Its own logic is tested on made-up values
-// in a temporary git repository, with no flag.
+//	go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
+//
+// # Logic tests
+//
+// Each of these checks but `TestLiveRead` and `TestLiveTracker` has a test
+// named for it with `Logic` at the end, run without a flag on hand-built
+// folders or made-up data, that shows it can fail.
+//
+// TestLiveVessels and TestLivePlace are live comparisons too, and so are
+// TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestLivePower,
+// TestLiveStations, TestLiveShipLoadouts, TestLivePowerplay, TestLivePolitics,
+// TestLiveSideFiles, TestLiveRebuyAndAmmunition, TestLiveSignals,
+// TestLiveCrimes, TestReplayMaterials, TestReplayStoredModules and the recipe,
+// roll and synthesis replays. Each of these is a function over a journal
+// folder, which the flagged test hands the real folder, and which a test named
+// for it with Logic at the end hands folders built by hand, one matching and
+// one with each thing it looks at planted wrong, without a flag. A comparison
+// that looks at nothing cannot pass its Logic test.
+//
+// # The privacy guard
+//
+// `TestGuard`, the privacy guard, reads the personal values from the raw
+// journal lines by their keys, and searches every file of the checkout that
+// git does not ignore, and the message of every commit on the branch that is
+// not on `origin/main`, for each of them; it blanks the repository's own
+// address first, and reports where a value is, never the value. Its tests
+// print counts only, and a failure about the folder names its problem, never
+// its path. The guard's logic is tested with no flag, on made-up values in a
+// temporary git repository.
 package livecheck

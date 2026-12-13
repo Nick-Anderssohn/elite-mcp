@@ -1,0 +1,89 @@
+// Package scenarios holds the owner's questions from
+// `docs/acceptance-questions.md` as executable scenarios: each one's tool
+// call, the `Check` any correct answer passes, and its recorded Spansh answers
+// in `internal/scenarios/testdata/<id>/`, or those of the scenario its `SetOf`
+// names, read through `Set` by its `SetID`, or the hand-built journal folder
+// it is asked against, in `internal/scenarios/testdata/journals/<name>/` with
+// the time it is asked at, read through `Journals`, or both. Each stored
+// journal folder is written by a builder in the package's tests, and `-update`
+// rewrites it.
+//
+// # Checks and live checks
+//
+// A state scenario, one with a journal folder and no recorded set, also has a
+// `LiveCheck`, whose findings hold the name of a check and a field and never a
+// value; a scenario with a recorded set has none, so that no live test sends
+// the real player's system to Spansh. A state scenario's `Check` may also
+// assert what the bundled tables of `gamedata` say of what its answer names,
+// such as an engineer's system or the highest grade they offer on a kind of
+// module, written out here, because the package imports no project package, or
+// what a rule of `gamedata` gives, such as the merits the next Powerplay rank
+// takes or the word of a reputation with a superpower; its `LiveCheck` asserts
+// no such fact.
+//
+// No `Check` asserts anything that depends on the day it is asked, since
+// `cmd/elite-mcp` asks each scenario on the real clock, on a folder moved in
+// time that does not keep the weekday: `PP1`'s check asserts the shape of the
+// weekly Powerplay cycle, and its dates and its sum are held on a fixed clock
+// by its golden answer and by `app`'s `TestCycleMeritsThroughTheReader`.
+//
+// The folder `signals`, of `SG1` and `SG2`, names its carriers by
+// `journaltest`'s made-up names, which `TestSignalsFolderNamesMadeUpCarriers`
+// holds, and keeps every expiry of a signal source twenty minutes or more from
+// the time it is asked at, so that a test on the real clock sees the same
+// signal sources expired; no `Check` of `SG1` passes an answer that holds a
+// carrier's name anywhere, and the `LiveCheck` of `SG1` to `SG3`, which writes
+// the two carrier types out itself, finds a carrier's row that has a name.
+//
+// # A ship named by its id
+//
+// A scenario whose call names a ship of its hand-built folder by its id, in
+// `ship_id`, sets `ShipFromFolder`, since that id is no ship of the real
+// player's: asked of a real journal folder, the live test first calls
+// `ShipListTool`, `stored_ships`, with no argument, of the same program, and
+// makes the scenario's call with the arguments `Scenario.LiveArgs` gives from
+// that answer, `ship_id` the `id` of the first row of `ships`, or with no row
+// that of `flying`, or with neither left out, a `flying` that holds no `id`
+// naming no ship, every other argument the scenario's own; the id is passed on
+// as the whole number the answer gave, without loss, 0 as 0, and never the
+// hand-built folder's id, and an id that is not a whole number of 0 or more is
+// `ErrNoLiveShipID`, whose text holds no value. `SL7` and `EP4`, on the folder
+// `hangar`, take their ship so; `cmd/elite-mcp`'s `TestLiveState` makes both
+// calls, judges a failed first call as a failed call, and prints nothing of
+// the first answer or of the id it passes on.
+//
+// # The search by the pledged Power
+//
+// `Y12` is a search asked against a Powerplay folder and an edited set: it
+// names neither its system nor its Power, so it is asked against the stored
+// folder `powerplay`, whose player is in Sol and pledged to a Power that does
+// not exist in the game, and against a set of its own made by hand, not
+// recorded, a copy of `Y3`'s with that Power written where Jerome Archer stood
+// and added to the list of Powers, as its manifest says; its golden request
+// holds the player's system and the pledged Power and nothing else of the
+// folder, and, since it has a recorded set, it has no `LiveCheck` and no live
+// test asks it. Its check requires the answer to have started from the
+// player's system and to name the pledged Power in `role_power`, with
+// `role_power_is_pledged_power` and `pledge_as_of`; `cmd/elite-mcp`'s
+// `TestProcess` asks it of a child process.
+//
+// A check of a search by role states the rule of `search.SystemInfo.RoleFor`
+// again itself (`roleByTheRule`, through `roleFollowsTheRule`), since the
+// package imports no project package, and `TestScenarios` keeps the two
+// together. `TestRecordedSystemRowsNameNoPlayersStation` holds every station a
+// recorded system answer of a set embeds to a made-up name that starts with
+// `Example`.
+//
+// # Who runs the scenarios
+//
+// The in-process tests in `app`, the child-process tests and the live tests in
+// `cmd/elite-mcp` all run these. Imports no project package. It is test
+// support: only test files import it.
+//
+// The in-process tests in app and the child-process tests in cmd/elite-mcp run
+// the same scenarios against the same recorded sets and journal folders, so
+// the two levels cannot drift apart, and the live tests run the same calls
+// against the real Spansh or the real journal folder. It imports no project
+// package; the test that uses a set hands it to spanshtest, and the test that
+// uses a journal folder hands it to journaltest.
+package scenarios

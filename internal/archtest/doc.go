@@ -1,4 +1,5 @@
-// Package archtest enforces the package boundaries of this module.
+// Package archtest is the test that enforces the package boundaries and the
+// no-goroutine rule.
 //
 // Everything lives in its test files. rules_test.go holds the one table that
 // says what each package may import; it is the source of truth for the

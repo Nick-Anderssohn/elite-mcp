@@ -1,6 +1,3 @@
-// Package match finds a name a person typed among the names a list holds,
-// ignoring case, spaces and punctuation, and suggests the closest names when
-// none matches. It imports nothing of the project.
 package match
 
 import (

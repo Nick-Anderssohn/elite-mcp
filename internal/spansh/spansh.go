@@ -1,18 +1,3 @@
-// Package spansh is the Spansh adapter. It implements search.Source: it
-// turns the domain's queries into Spansh requests and Spansh's answers into
-// the domain's results.
-//
-// Spansh accepts almost any request and silently ignores what it does not
-// understand, so this package guards the two ways a request can go wrong
-// without an error. Every filter is built by the one typed builder for its
-// kind (filters.go), in the shape verified against the live service. And no
-// value is written into a request unless Spansh's own list for that field
-// contains it: the lists are fetched on first use and kept for the life of
-// the process. The domain then checks every row of the answer.
-//
-// It owns the mapping between the domain's closed sets and Spansh's strings
-// (vocab.go), and nothing else names a Spansh string. It makes no HTTP call
-// itself: every request goes through an upstream.Client.
 package spansh
 
 import (

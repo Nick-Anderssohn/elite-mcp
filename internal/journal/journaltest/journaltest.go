@@ -1,35 +1,3 @@
-// Package journaltest builds a journal folder by hand for a test, and writes
-// into it as the game does. It is test support: only test files import it.
-//
-// It is the one way a test gets a journal folder, at every test level, so
-// the levels cannot disagree about what the game writes. It imports nothing
-// of the project.
-//
-// # What the game does, and what this package copies
-//
-//   - Journal files are named Journal.<time>.<part>.log, with the time in
-//     local time in one of two formats: Name writes the current one, OldName
-//     the one used before 2022.
-//   - The game keeps the newest journal file open for writing while it
-//     plays, and appends to it. Folder.Start does the same, until the test
-//     calls File.Close or ends.
-//   - Every line is one JSON object and ends in CR LF. The repository's
-//     .gitattributes makes every stored text file LF, so no fixture stored
-//     in the repository can hold CR LF: this package writes the CR LF.
-//   - A side file such as Status.json is rewritten in place: truncated, then
-//     written again. A reader can catch it empty, and in principle half
-//     written.
-//
-// A folder kept in the repository, a stored folder, is written to disk with
-// WriteStored or WriteStoredMoved, which add the CR LF and can move every
-// time in the folder by the same amount (stored.go).
-//
-// # Made-up values
-//
-// Every name and value this package writes by default is made up: the
-// commander Test Pilot, account id F0000001. System and station names in a
-// fixture are well-known public ones (Sol, Abraham Lincoln) or made up. No
-// real journal line, and no value from one, may enter a fixture.
 package journaltest
 
 import (

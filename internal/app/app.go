@@ -1,6 +1,3 @@
-// Package app builds the server. It is the one place that creates every
-// dependency and connects them, so the program and the end-to-end tests run
-// the same wiring.
 package app
 
 import (

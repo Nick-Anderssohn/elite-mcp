@@ -1,10 +1,3 @@
-// Package search is the search domain: what a search is, independent of any
-// data source and of MCP. It owns the query and result types, the closed
-// vocabularies, every limit and default, validation, name matching, the check
-// that a source's results satisfy the query, the typed errors, and the Source
-// interface a data source implements.
-//
-// It imports no HTTP, no MCP and no adapter.
 package search
 
 // StationService is a service a station offers.

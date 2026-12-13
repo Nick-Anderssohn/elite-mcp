@@ -1,16 +1,3 @@
-// Package scenarios holds the owner's questions from
-// docs/acceptance-questions.md as executable scenarios: for each one, the
-// tool call a model would make, what must be true of any correct answer, and
-// the data it is asked against: the Spansh answers recorded for that call, a
-// hand-built journal folder, or both.
-//
-// It is test support: only test files import it. The in-process tests in app
-// and the child-process tests in cmd/elite-mcp run the same scenarios
-// against the same recorded sets and journal folders, so the two levels
-// cannot drift apart, and the live tests run the same calls against the real
-// Spansh or the real journal folder. It imports no project package; the test
-// that uses a set hands it to spanshtest, and the test that uses a journal
-// folder hands it to journaltest.
 package scenarios
 
 import (

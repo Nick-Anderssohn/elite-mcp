@@ -1,5 +1,3 @@
-// Command elite-mcp is a local MCP server, spoken over stdio, that answers
-// Elite Dangerous questions.
 package main
 
 import (

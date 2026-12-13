@@ -39,6 +39,7 @@ type fakeTracker struct {
 	politics    commander.PoliticsView
 	signals     commander.SignalsView
 	trades      commander.TradesView
+	market      commander.MarketView
 	err         error
 	calls       int
 	// asked names each question asked, in order.
@@ -130,6 +131,10 @@ func (f *fakeTracker) Signals(context.Context) (commander.SignalsView, error) {
 
 func (f *fakeTracker) Trades(context.Context) (commander.TradesView, error) {
 	return answer(f, "trades", f.trades)
+}
+
+func (f *fakeTracker) Market(context.Context) (commander.MarketView, error) {
+	return answer(f, "market", f.market)
 }
 
 // answer counts the question named question to f and gives v, or f's

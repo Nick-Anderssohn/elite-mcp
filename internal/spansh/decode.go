@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -59,6 +60,17 @@ type stationRow struct {
 	Market  json.RawMessage `json:"market"`
 	Ships   json.RawMessage `json:"ships"`
 	Modules json.RawMessage `json:"modules"`
+	// ProhibitedCommodities is the list of goods Spansh lists the station as
+	// prohibiting, each an object with a name: [{"name": "Narcotics"}, ...].
+	// It is missing on most stations, Spansh having such a list for only
+	// some, and has never been seen empty. Like the market it is read only
+	// for a search that asks about it (selection.prohibited).
+	ProhibitedCommodities json.RawMessage `json:"prohibited_commodities"`
+}
+
+// prohibitedRow is one entry of a station's prohibited_commodities.
+type prohibitedRow struct {
+	Name string `json:"name"`
 }
 
 type serviceRef struct {
@@ -66,7 +78,8 @@ type serviceRef struct {
 }
 
 // marketRow is one entry of a station's market. The commodity's name is
-// under "commodity", although the market filter calls it "name". A station
+// under "commodity", although the market filter calls it "name", and its
+// category, such as "Metals", under "category", on every entry seen. A station
 // that does not sell the commodity lists it with a supply of 0 and a buy
 // price of 0. One that does not buy it lists a demand of 1, not 0, and can
 // still give a sell price. A rare good's entry has "is_rare": true, and the
@@ -75,6 +88,7 @@ type serviceRef struct {
 // reads as false.
 type marketRow struct {
 	Commodity     string `json:"commodity"`
+	Category      string `json:"category"`
 	BuyPrice      int    `json:"buy_price"`
 	SellPrice     int    `json:"sell_price"`
 	Supply        int    `json:"supply"`
@@ -117,19 +131,33 @@ type moduleRow struct {
 
 // selection is what a search asked for that decides which of a row's offers
 // are kept: the market offer for commodity, the market's home rare goods when
-// homeRareGoods is set, the shipyard's offers for ships, and the
-// outfitting's offers that answer one of modules. The names are Spansh's own
-// spellings. The zero value keeps no offer.
+// homeRareGoods is set, every entry of the market, with its category, when
+// wholeMarket is set, the goods the station prohibits when prohibited is set,
+// the shipyard's offers for ships, and the outfitting's offers that answer
+// one of modules. The names are Spansh's own spellings. The zero value keeps
+// no offer.
 type selection struct {
 	commodity     string
 	homeRareGoods bool
+	wholeMarket   bool
+	prohibited    bool
 	ships         []string
 	modules       []search.ModuleFilter
 }
 
-// selectionOf returns the selection of q.
+// selectionOf returns the selection of q. Whether the whole market is read
+// is the query's switch (search.StationQuery.WholeMarket), and whether the
+// prohibited goods are read is search's one rule of which queries read them
+// (search.StationQuery.ReadsProhibitedCommodities), which VerifyStations
+// reads too.
 func selectionOf(q search.StationQuery) selection {
-	s := selection{homeRareGoods: q.HomeRareGoods, ships: q.Ships, modules: q.Modules}
+	s := selection{
+		homeRareGoods: q.HomeRareGoods,
+		wholeMarket:   q.WholeMarket(),
+		prohibited:    q.ReadsProhibitedCommodities(),
+		ships:         q.Ships,
+		modules:       q.Modules,
+	}
 	if q.Market != nil {
 		s.commodity = q.Market.Commodity
 	}
@@ -139,9 +167,12 @@ func selectionOf(q search.StationQuery) selection {
 // decodeStations decodes a station search's answer into a page holding the
 // rows, Total and TotalIsCapped. sel says which offers each row keeps: its
 // Market is its offer for sel's commodity alone, its RareGoods, when sel asks
-// for them, its home rare goods, its Ships its offers for sel's ships, and
-// its Modules its offers that answer one of sel's module filters. An answer
-// that does not decode is a *search.SourceContractError.
+// for them, its home rare goods, its MarketEntries, when sel asks for the
+// whole market, every entry of its market with its category, its
+// ProhibitedCommodities, when sel asks for them, the goods it prohibits, its
+// Ships its offers for sel's ships, and its Modules its offers that answer
+// one of sel's module filters. An answer that does not decode is a
+// *search.SourceContractError.
 func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 	var resp stationsResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
@@ -166,9 +197,13 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 // keeps. A service, trader or broker the domain does not know is dropped.
 // When a part of the row does not decode, part names it.
 func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
-	offer, rare, err := r.marketOffers(sel.commodity, sel.homeRareGoods)
+	offer, rare, entries, err := r.marketOffers(sel)
 	if err != nil {
 		return search.Station{}, "market", err
+	}
+	prohibited, err := r.prohibitedGoods(sel.prohibited)
+	if err != nil {
+		return search.Station{}, "prohibited goods", err
 	}
 	ships, err := r.shipOffers(sel.ships)
 	if err != nil {
@@ -204,6 +239,9 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		RareGoods:          rare,
 		MarketUpdatedAt:    r.MarketUpdatedAt,
 
+		MarketEntries:         entries,
+		ProhibitedCommodities: prohibited,
+
 		Ships:               ships,
 		ShipyardUpdatedAt:   r.ShipyardUpdatedAt,
 		Modules:             modules,
@@ -211,33 +249,63 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 	}, "", nil
 }
 
-// marketOffers returns the row's market entry for commodity, with its two
-// marks, or nil when commodity is "" or the market does not list it; and,
-// when homeRareGoods is set, every entry the market marks both as a rare
-// good and as coming from this station (search.MarketOffer.IsHomeRareGood),
-// in the market's order, or nil when it lists none. When the market lists
-// commodity twice, the first entry is taken. The market is read only when
-// one of the two is asked for.
-func (r stationRow) marketOffers(commodity string, homeRareGoods bool) (*search.MarketOffer, []search.MarketOffer, error) {
-	if (commodity == "" && !homeRareGoods) || len(r.Market) == 0 {
-		return nil, nil, nil
+// marketOffers returns, from the row's market, what sel asks of it: the
+// entry for sel's commodity, with its two marks, or nil when the commodity is
+// "" or the market does not list it; when sel asks for the home rare goods,
+// every entry the market marks both as a rare good and as coming from this
+// station (search.MarketOffer.IsHomeRareGood), in the market's order, or nil
+// when it lists none; and when sel asks for the whole market, every entry,
+// with its category and its two marks, in the market's order, or nil when the
+// row has no market. When the market lists the commodity twice, the first
+// entry is taken. The market is read only when one of the three is asked
+// for.
+func (r stationRow) marketOffers(sel selection) (*search.MarketOffer, []search.MarketOffer, []search.MarketEntry, error) {
+	if (sel.commodity == "" && !sel.homeRareGoods && !sel.wholeMarket) || len(r.Market) == 0 {
+		return nil, nil, nil, nil
 	}
-	var entries []marketRow
-	if err := json.Unmarshal(r.Market, &entries); err != nil {
-		return nil, nil, err
+	var rows []marketRow
+	if err := json.Unmarshal(r.Market, &rows); err != nil {
+		return nil, nil, nil, err
 	}
 	var offer *search.MarketOffer
 	var rare []search.MarketOffer
-	for _, e := range entries {
+	var entries []search.MarketEntry
+	for _, e := range rows {
 		o := e.offer()
-		if offer == nil && commodity != "" && e.Commodity == commodity {
+		if offer == nil && sel.commodity != "" && e.Commodity == sel.commodity {
 			offer = &o
 		}
-		if homeRareGoods && o.IsHomeRareGood() {
+		if sel.homeRareGoods && o.IsHomeRareGood() {
 			rare = append(rare, o)
 		}
+		if sel.wholeMarket {
+			entries = append(entries, search.MarketEntry{MarketOffer: o, Category: e.Category})
+		}
 	}
-	return offer, rare, nil
+	return offer, rare, entries, nil
+}
+
+// prohibitedGoods returns, when read is set, the names of the goods the row
+// lists as prohibited, as Spansh writes them and in its order, an entry whose
+// name is empty or only spaces left out; nil when read is not set, when the
+// row has no list, or when no entry has a name. Spansh having no list for a
+// station never means that the station prohibits nothing. The list is read
+// only when read is set, so no other search fails on it.
+func (r stationRow) prohibitedGoods(read bool) ([]string, error) {
+	if !read || isNull(r.ProhibitedCommodities) {
+		return nil, nil
+	}
+	var rows []prohibitedRow
+	if err := json.Unmarshal(r.ProhibitedCommodities, &rows); err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, p := range rows {
+		if strings.TrimSpace(p.Name) != "" {
+			names = append(names, p.Name)
+		}
+	}
+	return names, nil
 }
 
 // shipOffers returns the row's shipyard entries for the ships asked for, in

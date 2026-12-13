@@ -22,7 +22,8 @@ import (
 )
 
 // instructions is the server-level text a client shows the model. Key words
-// come first. It names each kind of search the tools make, the systems by a
+// come first. It names each kind of search the tools make, the stations by
+// government or prohibited commodity and the systems by a
 // minor faction present, absent or in control among them, one named
 // station's market and the goods it prohibits, every minor faction of one
 // system, the distance, and the kind of question each state tool answers,
@@ -36,7 +37,7 @@ import (
 // from the system the player is in; and where a search by Powerplay role
 // takes its Power from when none is named.
 const instructions = "Elite Dangerous search and player-state server: finds stations near a star system, " +
-	"such as the nearest one with a given service, material trader, technology broker or large landing pad; " +
+	"such as the nearest one with a given service, material trader, technology broker, large landing pad, government or prohibited commodity; " +
 	"commodity markets to buy or sell at;" + stationMarketWords + " " +
 	"stations whose shipyard or outfitting sells given ships and modules; " +
 	"planets, moons and stars by raw material, surface signal, ring hotspot or kind of body; " +

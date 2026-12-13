@@ -28,7 +28,11 @@
 // words that name `station_market`, `stationMarketWords`, one named station's
 // market and the goods it prohibits, to its words, once, right after those of
 // the commodity market search, and to at most 60 characters from the space
-// before them to the semicolon. `TestInstructionsShortenedWords` holds the
+// before them to the semicolon. `TestInstructionsNameTheStationFilters`
+// holds the clause that names the filters of `find_stations`, which ends
+// with a government or prohibited commodity, to its words, once, and to at
+// most 40 characters more than the clause it replaced.
+// `TestInstructionsShortenedWords` holds the
 // fifteen runs that were shortened to make room for new tools, each tool
 // keeping its name and the kind of question it answers: each run that came is
 // in the instructions once, none that went is in them, and the runs that went

@@ -191,16 +191,18 @@
 // the text as the line writes it; `localised` calls it for a system's
 // government and security and for a station's government
 // (`StationGovernment_Localised` of `Docked`, `Location` and `CarrierJump`),
-// and five twins are read through it, each as a raw value apart from the rest
-// of its line and given beside the plain value, never in its place, the plain
-// key being read as before: `StationName_Localised` of `Docked`, `Location`
-// and `Undocked`; `Name_Localised` of each mission of the three lists of
-// `Missions`, its title; `Stake_Localised` of both sides of each conflict of
-// the three place lines; `ValueStr_Localised` of each modified value of a
-// `Loadout` module and of `EngineerCraft`; and `Type_Localised` of
-// `MarketBuy` and `MarketSell`, beside the commodity's code. None drops a
-// line, makes a part of the politics unreadable or leaves the mission lists
-// not given. The names and places of these keys are those the community's
+// and eight twins are read through it, each as a raw value apart from the rest
+// of its line or file and given beside the plain value, never in its place,
+// the plain key being read as before: `StationName_Localised` of `Docked`,
+// `Location` and `Undocked`; `Name_Localised` of each mission of the three
+// lists of `Missions`, its title; `Stake_Localised` of both sides of each
+// conflict of the three place lines; `ValueStr_Localised` of each modified
+// value of a `Loadout` module and of `EngineerCraft`; `Type_Localised` of
+// `MarketBuy` and `MarketSell`, beside the commodity's code; and, in
+// `Market.json`, the `StationName_Localised` of the file and the
+// `Name_Localised` and `Category_Localised` of each item. None drops a line,
+// makes a part of the politics unreadable, leaves the mission lists not given
+// or makes `Market.json` unusable. The names and places of these keys are those the community's
 // journal schemas (`jixxed/ed-journal-schemas`) give, read at the commit the
 // function's comment names.
 //
@@ -237,8 +239,8 @@
 //
 // Each batch carries the time of the newest line read, decoded or not.
 //
-// Reads every side file (`Status.json`, `ModulesInfo.json`, `NavRoute.json`
-// and `Cargo.json`) through one generic routine, which decides for every side
+// Reads every side file (`Status.json`, `ModulesInfo.json`, `NavRoute.json`,
+// `Cargo.json` and `Market.json`) through one generic routine, which decides for every side
 // file what it is: absent is normal; content that is empty, unreadable or not
 // whole, one well-formed JSON value as `json.Valid` reports it, is read again
 // after 50 ms through `Options.Wait`, ten tries in all, then is "not ready";
@@ -248,6 +250,26 @@
 // `ModulesInfo.json` requires each module's `Slot` and `Item` alone: a `Power`
 // or a `Priority` that is absent or `null` is not given, and a `Power` that is
 // not a number makes the file unusable.
+//
+// `Market.json`, the commodity market the player last opened, which
+// `Reader.Market` reads into a `commander.MarketFile`, requires its
+// `timestamp`, its `Items`, a JSON array that may be empty, and in each item a
+// `Name` that is a text of more than spaces, kept as written. Each other key
+// it reads is not given when absent or `null`: the `MarketID`, a whole number
+// of 64 bits; the `StationName`, `StationType` and `StarSystem`, texts not
+// given when empty or only spaces; and in each item the `Category`, a text
+// not given when empty or only spaces, the `BuyPrice`, `SellPrice`,
+// `MeanPrice`, `Stock`, `Demand`, `StockBracket` and `DemandBracket`, whole
+// numbers of 64 bits kept whatever their size or sign, and the `Consumer`,
+// `Producer`, `Rare` and `IllegalElsewhere` flags. A value of another JSON
+// type than its key's, a text for a number, a fraction for a whole number or a
+// number for a text, makes the file unusable. Its three display texts are read
+// through `displayText`. The `event`, an item's `id`, `CarrierDockingAccess`
+// and every other key are not read; the items keep the file's order; nothing
+// is put in its normal form. The names, places and JSON types are those the
+// community's journal schemas give at commit `128c100`, and
+// `IllegalElsewhere`'s, which they do not name, those of the files of update
+// 4.5.0.0; nothing is required because the schemas require it.
 //
 // # What it implements and holds
 //

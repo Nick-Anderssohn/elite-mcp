@@ -38,6 +38,9 @@ const (
 	// cargoFile is the side file of the hold of the vessel the player is
 	// in, rewritten whenever the cargo changes.
 	cargoFile = "Cargo.json"
+	// marketFile is the side file of the commodity market the player last
+	// opened, rewritten each time the player opens one.
+	marketFile = "Market.json"
 )
 
 // sideDecoder turns the whole content of a side file into its own timestamp
@@ -119,6 +122,12 @@ func (r *Reader) Route(ctx context.Context) (commander.SideFile[commander.Route]
 // returns Status.json.
 func (r *Reader) Cargo(ctx context.Context) (commander.SideFile[commander.CargoFile], error) {
 	return readSideIn(ctx, r, cargoFile, decodeCargoFile)
+}
+
+// Market returns Market.json, read through the side-file routine, as Status
+// returns Status.json.
+func (r *Reader) Market(ctx context.Context) (commander.SideFile[commander.MarketFile], error) {
+	return readSideIn(ctx, r, marketFile, decodeMarketFile)
 }
 
 // readSideIn reads the side file name of r's folder through readSide. It

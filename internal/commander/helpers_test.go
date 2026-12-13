@@ -118,12 +118,14 @@ type fakeSource struct {
 	modulePower SideFile[ModulePower]
 	route       SideFile[Route]
 	cargo       SideFile[CargoFile]
+	market      SideFile[MarketFile]
 
 	cur   int // the newest file handed over; -1 before the first call
 	first int // the oldest file handed over
 
 	newerCalls, olderCalls, statusCalls      int
 	modulePowerCalls, routeCalls, cargoCalls int
+	marketCalls                              int
 	onNewer                                  func() // called at the end of each Newer, once it has handed over
 	onOlder                                  func() // called at the end of each Older that hands over a file
 }
@@ -213,6 +215,14 @@ func (s *fakeSource) Cargo(ctx context.Context) (SideFile[CargoFile], error) {
 		return SideFile[CargoFile]{}, err
 	}
 	return s.cargo, nil
+}
+
+func (s *fakeSource) Market(ctx context.Context) (SideFile[MarketFile], error) {
+	s.marketCalls++
+	if err := ctx.Err(); err != nil {
+		return SideFile[MarketFile]{}, err
+	}
+	return s.market, nil
 }
 
 // batch hands over what of a file has not been handed over yet.

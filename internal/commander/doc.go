@@ -94,9 +94,17 @@
 // ids are typed 64-bit integers), the `Source` interface the journal reader
 // implements, with one method for each side file (`Status` for `Status.json`,
 // `ModulePower` for `ModulesInfo.json`, `Route` for `NavRoute.json`, `Cargo`
-// for `Cargo.json`), the `Batch`, `FileRef`, `Header`, `SideFile`, `Status`,
-// `ModulePower`, `Route` and `CargoFile` types that cross it, and the typed
-// `FolderError`, whose text names the problem and never the path.
+// for `Cargo.json`, `Market` for `Market.json`), the `Batch`, `FileRef`,
+// `Header`, `SideFile`, `Status`, `ModulePower`, `Route`, `CargoFile` and
+// `MarketFile` types that cross it, and the typed `FolderError`, whose text
+// names the problem and never the path. `MarketFile` is the commodity market
+// the player last opened, of whatever station it is: each value the file may
+// leave out is an `Opt`, the market id a `MarketID`, the station's display
+// text beside its name, and its items, in the file's order, each with its code
+// and its category's code as written, their display texts beside them, seven
+// figures and four flags, each as written; it holds no raw line and nothing of
+// the file but what the reader reads. `SideFileKind` names each side file for
+// a warning, `MarketSideFile` naming `Market.json`.
 //
 // A `Batch` never holds a raw journal line. A `SideFile` is `SideAbsent`,
 // `SidePresent`, `SideNotReady`, content that was not whole through every try,

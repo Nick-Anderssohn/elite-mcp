@@ -345,6 +345,8 @@ const (
 	RouteSideFile
 	// CargoSideFile is Cargo.json.
 	CargoSideFile
+	// MarketSideFile is Market.json.
+	MarketSideFile
 )
 
 // Warning is one warning, as data: its kind and its figures. It never holds

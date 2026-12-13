@@ -458,6 +458,13 @@ func TestChecks(t *testing.T) {
 	y6 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	y7 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia", "factions": []any{controls}}
 	s7 := map[string]any{"name": "Abraham Lincoln", "system": "Sol", "distance_ly": 0.0, "controlling_faction": "Mother Gaia"}
+	// A station that prohibits Narcotics, on a planet's surface with its
+	// body, and the answer that holds such rows; and a surface station of a
+	// criminal government whose record was updated after the window opened.
+	s8 := map[string]any{"name": "Example Port", "kind": "station", "type": "Planetary Port", "distance_ly": 10.0,
+		"planetary": true, "body": "Example 1 a", "government": "corporate"}
+	s9 := map[string]any{"name": "Example Port", "kind": "station", "type": "Planetary Outpost", "distance_ly": 20.0,
+		"planetary": true, "body": "Example 1 a", "government": "criminal", "updated_at": "2026-12-10T08:00:00Z"}
 	// A search with Mother Gaia absent: a row, and an answer that says how
 	// many systems its page looked at and left out.
 	y8 := map[string]any{"name": "Alpha Centauri", "distance_ly": 4.38, "controlling_faction": "Example Union"}
@@ -1610,6 +1617,28 @@ func TestChecks(t *testing.T) {
 		{"S7", "other_capitals", result(row(s7, map[string]any{"controlling_faction": "mother gaia"})), false},
 		{"S7", "a_fleet_carrier", result(row(s7, map[string]any{"controlling_faction": "FleetCarrier"})), false},
 		{"S7", "no_controller", result(row(s7, map[string]any{"controlling_faction": nil})), false},
+
+		{"S8", "right", result(s8, row(s8, map[string]any{"distance_ly": 29.9, "type": "Coriolis Starport", "planetary": false, "body": nil})), true},
+		{"S8", "empty", result(), true},
+		{"S8", "too_far", result(row(s8, map[string]any{"distance_ly": 30.01})), false},
+		{"S8", "a_fleet_carrier", result(row(s8, map[string]any{"kind": "fleet_carrier"})), false},
+		{"S8", "a_settlement", result(row(s8, map[string]any{"kind": "settlement"})), false},
+		{"S8", "body_in_space", result(row(s8, map[string]any{"planetary": false})), false},
+		{"S8", "a_warning", row(result(s8), map[string]any{"warnings": []any{"Spansh's government list holds \"Made Up\", which this server does not map."}}), false},
+		{"S8", "out_of_order", result(s8, row(s8, map[string]any{"distance_ly": 9.0})), false},
+
+		{"S9", "right", result(s9, row(s9, map[string]any{"distance_ly": 59.9, "type": "Planetary Port", "updated_at": "2026-12-09T00:00:00Z"})), true},
+		{"S9", "empty", result(), true},
+		{"S9", "with_a_warning", row(result(s9), map[string]any{"warnings": []any{"Spansh's government list holds \"Made Up\", which this server does not map."}}), true},
+		{"S9", "too_far", result(row(s9, map[string]any{"distance_ly": 60.01})), false},
+		{"S9", "other_government", result(row(s9, map[string]any{"government": "corporate"})), false},
+		{"S9", "spansh_word_for_the_government", result(row(s9, map[string]any{"government": "Anarchy"})), false},
+		{"S9", "no_government", result(row(s9, map[string]any{"government": nil})), false},
+		{"S9", "other_type", result(row(s9, map[string]any{"type": "Surface Settlement"})), false},
+		{"S9", "updated_before", result(row(s9, map[string]any{"updated_at": "2026-12-08T23:59:59Z"})), false},
+		{"S9", "no_updated_at", result(row(s9, map[string]any{"updated_at": nil})), false},
+		{"S9", "body_in_space", result(row(s9, map[string]any{"planetary": false})), false},
+		{"S9", "out_of_order", result(s9, row(s9, map[string]any{"distance_ly": 19.0})), false},
 
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},

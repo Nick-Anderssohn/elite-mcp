@@ -371,6 +371,49 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "S8",
+			Question: "Which stations within 30 ly of Sol prohibit Narcotics?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":     "Sol",
+				"max_distance_ly":      30,
+				"prohibited_commodity": "Narcotics",
+			},
+			WantRows: true,
+			// The search uses no filter whose list the warning covers, so a
+			// right answer has no warnings.
+			Check: all(
+				eachRow(byDistance,
+					atMost("distance_ly", 30),
+					fieldIs("kind", "station"),
+					bodyOnlyOnASurface,
+				),
+				resultLacks("warnings"),
+			),
+		},
+		{
+			ID:       "S9",
+			Question: "Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  60,
+				"station_types":    []string{"planetary_outpost", "planetary_port"},
+				"government":       []string{"criminal"},
+				"updated_after":    "2026-12-09",
+			},
+			WantRows: true,
+			// Nothing is asserted of warnings: a right answer holds one if
+			// Spansh's government list gains a value the server does not map.
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 60),
+				fieldIsOneOf("type", "Planetary Outpost", "Planetary Port"),
+				fieldIs("government", "criminal"),
+				notBefore("updated_at", time.Date(2026, time.December, 9, 0, 0, 0, 0, time.UTC)),
+				bodyOnlyOnASurface,
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",

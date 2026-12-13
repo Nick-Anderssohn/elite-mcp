@@ -21,6 +21,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | S5 | What services does Jameson Memorial in Shinrarta Dezhra offer? | A station found by name |
 | S6 | Where is the nearest raw material trader with a large landing pad? | No reference system: the search starts from the player's system |
 | S7 | Which stations in Sol does the faction Mother Gaia control? | A named minor faction in control of a station; what controls each station |
+| S8 | Which stations within 30 ly of Sol prohibit Narcotics? | A commodity a station prohibits, from Spansh's list of prohibited goods; each station's government and allegiance; no warning, since no covered list is used |
+| S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
 
 ## `find_commodity_markets`
 

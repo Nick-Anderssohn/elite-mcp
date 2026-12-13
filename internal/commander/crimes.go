@@ -63,7 +63,8 @@ func AllCrimeLines() []CrimeLine {
 }
 
 // CrimeCountsFromReason is why the fines and bounties count from the time
-// they do, by this project's name for it.
+// they do, by this project's name for it; the trades count from theirs by the
+// same words (trades.go).
 type CrimeCountsFromReason string
 
 // The reasons the fines and bounties count from where they do.

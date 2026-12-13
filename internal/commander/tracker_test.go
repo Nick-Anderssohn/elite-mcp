@@ -607,7 +607,12 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		ShipSwitched{Stamp: st(4), TypeCode: "sidewinder", ShipID: 1, StoreShipID: Some(ShipID(3)), StoreOldShip: Some("Asp"), MarketID: Some(lincolnMarket)},
 		// A crime of each form and a payment matching nothing, so that the
 		// fines and bounties hold a row and records of both kinds.
-		fined(4, gaia, 100), newForm(4, entry(workers, 0, 50, false)), payment(4, CrimeBounty, consti))...)
+		fined(4, gaia, 100), newForm(4, entry(workers, 0, 50, false)), payment(4, CrimeBounty, consti),
+		// A trade at a station with a government, so that the trades hold
+		// every part of one.
+		dockedAtMarket(4, tradeStation, tradeMarket, democracy),
+		CommoditySold{Stamp: st(4), Code: "gold", Name: Some("Gold"), Count: 1, Price: 10, Total: 10, AvgPricePaid: 5,
+			MarketID: Some(tradeMarket), BlackMarket: Some(true)})...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -661,6 +666,11 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, f)
 	} else {
 		t.Fatalf("FinesAndBounties: %+v; want a row of fines and two records", f.FinesAndBounties)
+	}
+	if v := tradesFrom(t, tr); len(v.MarketTrades.Trades) == 1 && v.MarketTrades.Trades[0].Station.Given {
+		views = append(views, v)
+	} else {
+		t.Fatalf("Trades: %+v; want one trade at its station", v.MarketTrades)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

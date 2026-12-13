@@ -80,6 +80,12 @@ import (
 //   - The name of every station a line names with its market id is kept, by
 //     that id, and the display text a line gives a station's name, by that
 //     name; the rules are those of storage.go.
+//   - The trades are the commander's market purchases and sales, each with
+//     the station held when its line was applied, when that station's market
+//     is the line's, the government kept for that market then, and the
+//     system and the security of the last place line; the governments are
+//     kept by market id and the commodity names by code. The rules are those
+//     of trades.go.
 //   - The Powerplay pledge is what the last line about it says, with the
 //     gains of merits of the pledge held; a login says nothing of it. The
 //     rules are those of pledge.go.
@@ -111,6 +117,13 @@ type State struct {
 	// name, by that name in lower case. It is a game fact, not a commander's,
 	// and changes what a view shows of a station's name, and nothing else.
 	stationTexts map[string]string
+	// governments is the government the journal last gave each station, by
+	// its market id. It is a game fact, not a commander's.
+	governments map[MarketID]string
+	// commodityNames is the display name the journal last gave each
+	// commodity on a trade line, by its code in normal form. It is a game
+	// fact, not a commander's.
+	commodityNames map[string]string
 
 	file       fileFacts            // the file of the latest batch applied
 	skipping   bool                 // the latest batch is of a Legacy file
@@ -232,6 +245,10 @@ type commanderState struct {
 	// crimes are the fines and bounties on the commander and the records of
 	// the crime lines; the rules are those of crimes.go.
 	crimes heldCrimes
+
+	// trades are the commander's market purchases and sales, in the order
+	// applied; the rules are those of trades.go.
+	trades []heldTrade
 
 	// storedModules are the game's last list of the commander's stored
 	// modules, with every line since; the rules are those of
@@ -364,12 +381,14 @@ func blank(s string) bool { return strings.TrimSpace(s) == "" }
 // NewState returns an empty state: no commander, no file.
 func NewState() *State {
 	return &State{
-		commanders:   map[account]*commanderState{},
-		typeNames:    map[string]string{},
-		stations:     map[MarketID]string{},
-		stationTexts: map[string]string{},
-		unreadable:   map[fileKey]struct{}{},
-		missing:      NotInJournals,
+		commanders:     map[account]*commanderState{},
+		typeNames:      map[string]string{},
+		stations:       map[MarketID]string{},
+		stationTexts:   map[string]string{},
+		governments:    map[MarketID]string{},
+		commodityNames: map[string]string{},
+		unreadable:     map[fileKey]struct{}{},
+		missing:        NotInJournals,
 	}
 }
 
@@ -583,6 +602,10 @@ func (s *State) Apply(e Event) {
 		c.crimes.recorded(e, s.crimeHere(c))
 	case CrimePaid:
 		c.crimes.paid(e, s.crimeHere(c))
+	case CommodityBought:
+		s.bought(c, e)
+	case CommoditySold:
+		s.sold(c, e)
 	case StoredModulesListed, StoredModuleSold, StoredModuleFetched, ModuleBoughtIntoStorage:
 		c.storedModulesEvent(e)
 	case ShipRedeemed:

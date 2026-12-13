@@ -202,6 +202,11 @@ var (
 	// built from every crime and payment line inside it, and the answer does
 	// not depend on what was asked before.
 	finesAndBountiesNeeds = []Need{needLogin, needWholeLookBack}
+	// tradesNeeds are a login and every journal file inside the look-back:
+	// the game writes no list of the trades, so the ledger is built from every
+	// trade line inside it, and the answer does not depend on what was asked
+	// before.
+	tradesNeeds = []Need{needLogin, needWholeLookBack}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

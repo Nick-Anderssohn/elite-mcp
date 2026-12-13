@@ -29,9 +29,11 @@ import (
 // system, the distance, and the kind of question each state tool answers,
 // the engineering plan, the material trade, what the player can synthesise,
 // the missions, the pilot ranks and the reputation with the superpowers, the
-// unclaimed vouchers, the fines and bounties on the player, the ships and
-// modules in storage, the Powerplay pledge, and the politics and the signals
-// of the system the player is in among them. It says to tell the user what a
+// unclaimed vouchers, the fines and bounties on the player, the trade log of
+// the player's market purchases and sales, their profit and the prices
+// smuggled goods fetched, the ships and modules in storage, the Powerplay
+// pledge, and the politics and the signals of the system the player is in
+// among them. It says to tell the user what a
 // state answer says the player can do to refresh a value the question needs.
 // It says where a search starts: from the system the user names, or else
 // from the system the player is in; and where a search by Powerplay role
@@ -64,7 +66,7 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"missions, the player's missions, where each sends them and which expires first; " +
 	"commander_ranks, the player's pilot ranks, the progress toward each next rank and their reputation with the superpowers; " +
 	"unclaimed_vouchers, an estimate of the unclaimed bounties and combat bonds, by faction; " +
-	"fines_and_bounties, the fines and bounties on the player as the journal recorded them, by faction or Power and system; " +
+	"fines_and_bounties, the fines and bounties on the player as the journal recorded them, by faction or Power and system;" + tradeLogWords + " " +
 	"stored_ships, the player's ships in storage and where each is; " +
 	"stored_modules, the modules in storage and where, by name, class and rating; " +
 	"powerplay_status, the Power the player is pledged to, their Powerplay rank and merits, the merits the next rank takes " +
@@ -87,6 +89,11 @@ const stationMarketWords = " one named station's market and the goods it prohibi
 // synthesisWords are the words of the instructions that name synthesis,
 // with the space before the tool's name, up to the semicolon that ends them.
 const synthesisWords = " synthesis, what the player can synthesise from the materials held, and how many times;"
+
+// tradeLogWords are the words of the instructions that name trade_log, with
+// the space before the tool's name, up to the semicolon that ends them. They
+// come right after the clause of fines_and_bounties.
+const tradeLogWords = " trade_log, the player's market purchases and sales, their profit, and smuggling prices;"
 
 // rolePowerSentence is the sentence of the instructions on a search by
 // Powerplay role that names no Power: it takes the pledged Power from the

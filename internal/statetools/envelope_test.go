@@ -493,7 +493,7 @@ const envelopeStart = "In every answer, as_of is the time of the newest journal 
 var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
-	"powerplay_status", "current_system_politics", "current_system_signals",
+	"powerplay_status", "current_system_politics", "current_system_signals", "trade_log",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -610,11 +610,12 @@ var timePropertyWords = map[string]map[string]string{
 	},
 	"current_system_politics": {"politics_as_of": "at a jump, at a login and after a death"},
 	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
+	"trade_log":               {},
 }
 
 // eventTimes are the time properties that each give the time of one event,
 // not of a part the game writes again.
-var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at"}
+var eventTimes = []string{"accepted_at", "expires_at", "arrives_at", "modules_changed_at", "counts_from", "latest_crime_at", "written_at", "traded_at", "last_traded_at", "sold_at"}
 
 // TestEveryTimePropertySaysWhatWritesIt checks that the schema text of every
 // time property of a state answer that dates a part says what makes the game

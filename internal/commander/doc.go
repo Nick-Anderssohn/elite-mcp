@@ -68,7 +68,17 @@
 // `StoredModuleFetched`; `ModuleBoughtIntoStorage`; whether a module or a ship
 // is hot is in no event, no stored module or ship held, and neither
 // `StoredModule` nor `StoredShip`, since the game's update 4.5.0.0 writes it
-// nowhere), and the signal line, in `signals.go` (`SignalDiscovered`, one
+// nowhere), the market trade lines, in `trade_events.go` (`CommodityBought`, a
+// `MarketBuy` line, and `CommoditySold`, a `MarketSell` line, each requiring
+// its time, the commodity's code as the line writes it, the count and the
+// line's figures, whole numbers 64 bits wide of any sign, and giving the
+// display name and the market only when the line gives them; a sale also
+// gives its `AvgPricePaid` and its three marks, `BlackMarket`, `Stolen` and
+// `Illegal`, each an `Opt[bool]` as the line wrote it), the station's
+// government that `Docked`, `Located` and `CarrierJumped` carry
+// (`StationGovernment`, the line's display text of it, or else its symbol,
+// read apart from the rest of the line), and the signal line, in `signals.go`
+// (`SignalDiscovered`, one
 // signal of a system, requiring its time alone, with the system's address, the
 // type as the game wrote it, the name, the kind of signal source, its threat
 // level, its seconds left, and its spawning state, faction and Powers;
@@ -335,9 +345,77 @@
 // and for a rank that is given `Pledge.NextRankGap` says which of the two it
 // is, `RankingNotStarted` or `RankBeyondRule`, so that no caller judges it
 // from the rank again. Whether the walk ended at the look-back cap is judged
-// in one place, `State.walkStoppedAtLookBack`, for the pledge, the vouchers
-// and the fines and bounties alike. `State.Pledge` is what the Powerplay check
+// in one place, `State.walkStoppedAtLookBack`, for the pledge, the vouchers,
+// the fines and bounties and the trades alike. `State.Pledge` is what the Powerplay check
 // reads one event at a time.
+//
+// # The trade log
+//
+// The trade log, in `trades.go`, is the ledger of the market purchases and
+// sales of each commander, with every figure and sum of it worked out here.
+// The state keeps two game facts, kept for no commander: by market id, the
+// government the last `Docked`, `Located` or `CarrierJumped` applied that gave
+// both a market id and a government gave, a line of that market with none, or
+// with a text that is empty or only spaces, changing nothing; and by code in
+// normal form, the display name the last trade line applied for a commander
+// that gave one gave, which a trade shows when the view is taken, or else its
+// code.
+//
+// A trade, when its line is applied, is kept for the current commander, its
+// code in the normal form of `gamedata.Normalize`, with what holds then,
+// copied and never looked up when the view is taken: its station, the station
+// held, shown through the one function every view uses, when the commander is
+// docked at a station or on foot in one, the station held has a market held,
+// and that market is the line's `MarketID`, and otherwise not known, the place
+// rules of `state.go` saying which lines set and clear the station held; the
+// government kept for that market then, when its station is known, and none
+// otherwise; the system the commander is placed in and the `Security` of the
+// politics of the last place line, each not known when not held, whether or
+// not the station is; of a sale, its three marks, each true only when the line
+// gave it and gave it true, the owner's rule that a mark a line leaves out is
+// false applied there alone; and its market id, kept for the smuggling prices
+// alone, which no answer shows. A trade before any `Login` changes nothing,
+// and the ledger has no bound beyond the lines the walk read.
+//
+// `State.Trades` gives `MarketTrades`: not known with no commander, for the
+// reason every part gives then; otherwise every trade of the current
+// commander, newest first, of two of the same time the later line first, with
+// the start of the oldest journal file applied it counts from, zero when no
+// header gave it, and why, by the words of the fines and bounties
+// (`CrimeCountsFromReason`, `oldest_journal` or `look_back_limit`). A trade's
+// `Profit` is given only for a sale of goods the player bought, one whose
+// average price paid is above 0: its total less its average price paid times
+// its count, at the game's own average price paid; `NotBought` marks a sale
+// whose average price paid is not above 0, which has none.
+//
+// `TradeFilter` holds a time, a commodity and a mark, each empty for none, and
+// `AllTradeMarks` is the closed list of marks in order, `smuggled` (any of the
+// three), `black_market`, `stolen`, `illegal`: a trade is kept when it is at
+// or after the time, when the commodity, put in lower case with every
+// character that is not a letter or a digit taken out, equals the trade's code
+// or the name shown for it so put, and when it is a sale that carries the mark
+// asked for; a purchase carries no mark, and a mark not on the list is carried
+// by no trade. The comparison is this package's own, which may not import
+// `match`. `SummariseTrades` is a pure function that changes nothing it is
+// given and gives nothing for a ledger not known; over the trades the filter
+// keeps, its `TradeSummary` holds every trade kept, newest first; the totals
+// (`TradeTotals`: the trades, purchases and sales, the tons bought and their
+// cost, the tons and the revenue of the sales of goods bought, their profit,
+// and the tons and the revenue of the sales of goods not bought, counted apart
+// and never as profit; the cost takes nothing from the profit, which is never
+// the revenue less the cost); the same figures for each commodity, by code,
+// with its name and the time of its newest trade kept, ordered by that time,
+// newest first, then by code, at most `MaxTradeCommodities`, 25, with how many
+// are left out; and the latest smuggling prices, for each pair of commodity
+// and market id among the kept sales that carry any of the three marks, a sale
+// of stolen goods at an ordinary market among them, the newest such sale with
+// its price, marks, station, system, government and security and how many such
+// sales the pair has, the newest first, then by code, at most
+// `MaxSmugglingPrices`, 25, with how many are left out, a pair whose newest
+// sale's station is not known still a row. Every sum and product is held
+// within 64 bits, stopping at the largest or the smallest value, never
+// wrapping. `DefaultTradeRows` and `MaxTradeRows`, 25, are the page of the
+// tool.
 //
 // # Politics of the system
 //
@@ -407,7 +485,12 @@
 // walk reads, and the answer does not depend on what was asked before. Its
 // view alone carries `WarnCrimeLinesNotRead`, `WarnPaymentsMatchingNothing`
 // and `WarnDeathsNotFollowed` in its `Meta`, each with its count, when the
-// view is known and the count is above zero. `Tracker.Signals` needs a login
+// view is known and the count is above zero. `Tracker.Trades` needs a login
+// and every journal file inside the look-back, through the same need, and
+// reads no side file: every trade line, place line, docking and header its
+// answer rests on is inside what the walk reads, and the answer does not
+// depend on what was asked before; its view, `TradesView`, carries no warning
+// of its own. `Tracker.Signals` needs a login
 // alone and reads no side file, so its answer, all of it from lines after the
 // last login, does not depend on what was asked before.
 //
@@ -460,8 +543,8 @@
 // file: a station's name, the line that sent a thing in transit, a ship's
 // redemption and a stored ship's name and ident can each be older than the
 // list, and the answer does not depend on what was asked before; no other
-// question walks further for it but the two that name a ship by its id and
-// `FinesAndBounties`, which take the same need. Their pages are
+// question walks further for it but the two that name a ship by its id,
+// `FinesAndBounties` and `Trades`, which take the same need. Their pages are
 // `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
 // answer fit the result budget of 45,000 characters the tools then had; the
 // budget has been raised to 70,000 since, and the page was not raised with it.

@@ -162,20 +162,25 @@ func (s *State) stationShownOpt(name Opt[string]) Opt[string] {
 
 // nameStations keeps the station an event names together with its market
 // id: every event that can name both. It also keeps the display text of a
-// station's name, from the three lines that can give one.
+// station's name, from the three lines that can give one, and the
+// government of a station's market, from the three that can give one
+// (trades.go).
 func (s *State) nameStations(e Event) {
 	switch e := e.(type) {
 	case Docked:
 		s.nameStation(Some(e.StationName), e.MarketID)
 		s.textStation(Some(e.StationName), e.StationText)
+		s.keepGovernment(e.MarketID, e.StationGovernment)
 	case Undocked:
 		s.nameStation(e.StationName, e.MarketID)
 		s.textStation(e.StationName, e.StationText)
 	case Located:
 		s.nameStation(e.StationName, e.MarketID)
 		s.textStation(e.StationName, e.StationText)
+		s.keepGovernment(e.MarketID, e.StationGovernment)
 	case CarrierJumped:
 		s.nameStation(e.StationName, e.MarketID)
+		s.keepGovernment(e.MarketID, e.StationGovernment)
 	case Boarded:
 		s.nameStation(e.StationName, e.MarketID)
 	case Disembarked:

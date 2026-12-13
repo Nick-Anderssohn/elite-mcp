@@ -234,3 +234,11 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | LS1 | What fines and bounties do I have on me, with which factions and in which systems? | Crime lines of the form of the builds before update 4.5.0.0, found only by the walk into an older file: a row by faction and system, the largest first; a payment by a faction's name that clears its rows and no other; a payment of fines that cleared no row, a record; the sums |
 | LS2 | Do I have any fines or bounties on me? | Crime lines of the form the community's documentation of the journal gives for update 4.5.0.0: a record for each entry of each list, newest line first, with the figures the line wrote; no row and no sum, and not_known says why |
+
+## `trade_log`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| TL1 | What have I bought and sold at markets, and what profit did I make on each commodity? | Purchases and sales in two files, the older found only by the walk, newest first: each with the station held when its market is the trade's, the government kept for that market then, and the system and security of the last place line; a station's government the game wrote as Anarchy before update 4.5.0.0 and as Criminal since; a login docked that gives the station; a sale at another market with its system and no station; a sale whose line named no commodity, shown by the name the code was given; a sale of goods not bought, counted apart and never as profit; the totals, the figures per commodity, and the latest smuggling price per commodity and station, a stolen sale with no black market mark among them |
+| TL2 | Where have I sold smuggled goods, and what did each sale pay? | A filter by any of the three marks: the sales with a mark alone, no purchase, every figure of those alone |
+| TL3 | What profit did I make on narcotics? | A filter by a commodity's name, which keeps a sale whose line named no commodity: its trades, its totals and its one smuggling price |

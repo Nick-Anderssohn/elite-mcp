@@ -57,8 +57,14 @@
 // `CrimeBountyPayoff` and `Surrender` lines and their `Jurisdictions` arrays,
 // and reports, without asserting, what else it found, among them the keys of
 // those lines that its list, the keys the community's journal schemas give
-// them at commit `128c100`, lacks; the second runs the six replays: the
-// materials replay, which checks every list of materials the game wrote
+// them at commit `128c100`, lacks, and counts the purchases and sales the
+// reader gave, their display names, their three marks given true and the
+// sales of goods not bought, and the docking, login and carrier jump lines
+// that give a station's government, against the raw `MarketBuy`,
+// `MarketSell`, `Docked`, `Location` and `CarrierJump` lines that hold each,
+// and reports, without asserting, how many of the trades a replay held had
+// their station, and its government, known; the second runs the six replays:
+// the materials replay, which checks every list of materials the game wrote
 // against the counts the server held, a count above the one held after a
 // Powerplay line of the commander being counted as an unlogged gain; the
 // loadout replay, which checks every loadout the game wrote against the one
@@ -76,7 +82,7 @@
 // privacy guard; the fourth asks the state tools of the built program, started
 // with its default settings:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
@@ -382,11 +388,11 @@
 // cannot pass it, and its line, `live politics:`, holds counts only.
 //
 // The checks that count raw lines, this one, those of the rebuy cost and the
-// ammunition, of the signals and of the crimes, and the count of the display
-// texts, read a file's lines by one rule, `wholeRawLines` and `rawEvents` in
-// `folder_test.go`: as the reader does, a byte-order mark is set aside and
-// only the lines that end in a line end are read, which `TestRawLineRule`
-// holds.
+// ammunition, of the signals, of the crimes and of the trades, and the count
+// of the display texts, read a file's lines by one rule, `wholeRawLines` and
+// `rawEvents` in `folder_test.go`: as the reader does, a byte-order mark is
+// set aside and only the lines that end in a line end are read, which
+// `TestRawLineRule` holds.
 //
 // `TestLiveRebuyAndAmmunition`, the check of the rebuy cost and the
 // ammunition, counts the `ShipSeen` events, those that give a rebuy cost, and
@@ -469,6 +475,33 @@
 // ASCII letter, a digit or `_`, counting and not naming any other, and never
 // prints a value of any key.
 //
+// # The trade check
+//
+// `TestLiveTrades`, the check of the market trade lines and the station's
+// government, counts the `CommodityBought` and `CommoditySold` events the
+// reader gave, those that give a display name, the sales that give each of
+// the three marks true and the sales whose `AvgPricePaid` is not above 0, and
+// the `Docked`, `Located` and `CarrierJumped` events that give a station's
+// government, against the raw `MarketBuy` and `MarketSell` lines of the files
+// the reader read, those whose `Type_Localised` is a text that is not empty
+// or only spaces, the sales whose `BlackMarket`, `StolenGoods` or
+// `IllegalGoods` holds JSON `true` and those whose `AvgPricePaid` is a number
+// not above 0, and the raw `Docked`, `Location` and `CarrierJump` lines whose
+// `StationGovernment_Localised` or `StationGovernment` is a text that is not
+// empty or only spaces, counted from the raw bytes with no decoder, before
+// the read and again after it, the read taken again at most three times while
+// such a line was written in between; and it replays the folder through one
+// `commander.State` one event at a time.
+//
+// It passes when each of its eight pairs is equal, so that a line the reader
+// drops and a value it does not give fail it, and with no trade line. It
+// reports, without asserting, of the current commander's trades at the end of
+// the replay, `station_known`, `station_not_known` and `government_known`: a
+// login on foot in a station gives no market, so a trade after it has its
+// station not known, and that is the rule, not a fault. Its line, `live
+// trades:`, holds counts only, and a failure names a figure and counts, never
+// a commodity, a station, a system, a price or any other value of the folder.
+//
 // # The cross-check
 //
 // `TestCrossCheck`, behind `-network`, fetches FDevIDs, coriolis-data and EDSY
@@ -497,8 +530,8 @@
 // TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestLivePower,
 // TestLiveStations, TestLiveShipLoadouts, TestLivePowerplay, TestLivePolitics,
 // TestLiveSideFiles, TestLiveRebuyAndAmmunition, TestLiveSignals,
-// TestLiveCrimes, TestReplayMaterials, TestReplayStoredModules and the recipe,
-// roll and synthesis replays. Each of these is a function over a journal
+// TestLiveCrimes, TestLiveTrades, TestReplayMaterials, TestReplayStoredModules
+// and the recipe, roll and synthesis replays. Each of these is a function over a journal
 // folder, which the flagged test hands the real folder, and which a test named
 // for it with Logic at the end hands folders built by hand, one matching and
 // one with each thing it looks at planted wrong, without a flag. A comparison

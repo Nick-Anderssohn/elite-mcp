@@ -189,15 +189,17 @@ func text(t commander.Opt[string]) commander.Opt[string] {
 // The twin is read as a raw value, apart from the rest of its line, so that
 // no value of it drops the line or the part of it the twin sits in.
 //
-// Besides the twins of a system's government and security, which localised
-// reads, and the Name_Localised of an entry of a crime line's Jurisdictions
-// list, which jurisdictionName reads in place of its Name in the same way,
-// four twins are read through it, each given beside the plain value
-// and never in its place: StationName_Localised of Docked, Location and
-// Undocked; Name_Localised of each mission of the three lists of Missions;
-// Stake_Localised of both sides of each conflict of a place line; and
+// Besides the twins of a system's government and security and the
+// StationGovernment_Localised of Docked, Location and CarrierJump, which
+// localised reads, and the Name_Localised of an entry of a crime line's
+// Jurisdictions list, which jurisdictionName reads in place of its Name in
+// the same way, five twins are read through it, each given beside the plain
+// value and never in its place: StationName_Localised of Docked, Location
+// and Undocked; Name_Localised of each mission of the three lists of
+// Missions; Stake_Localised of both sides of each conflict of a place line;
 // ValueStr_Localised of each modified value of a Loadout module and of
-// EngineerCraft. The names and places of those four keys are those the
+// EngineerCraft; and Type_Localised of MarketBuy and MarketSell, beside the
+// commodity's code. The names and places of those keys are those the
 // community's journal schemas give (jixxed/ed-journal-schemas, commit
 // 128c100, read on 2026-12-11).
 func displayText(raw json.RawMessage) commander.Opt[string] {

@@ -79,11 +79,15 @@ type Located struct {
 	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
-	OnFoot      Opt[bool]
-	InSRV       Opt[bool]
-	Taxi        Opt[bool]
-	Multicrew   Opt[bool]
-	Politics    Politics // the system's politics, read apart from the place
+	// StationGovernment is the station's government: its
+	// StationGovernment_Localised text, or its StationGovernment symbol when
+	// the line has no such text, read apart from the rest of the line.
+	StationGovernment Opt[string]
+	OnFoot            Opt[bool]
+	InSRV             Opt[bool]
+	Taxi              Opt[bool]
+	Multicrew         Opt[bool]
+	Politics          Politics // the system's politics, read apart from the place
 }
 
 // Jumped is an FSDJump line: the player's ship arrived in a system.
@@ -110,7 +114,11 @@ type CarrierJumped struct {
 	StationName Opt[string]
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
-	Politics    Politics // the system's politics, read apart from the place
+	// StationGovernment is the station's government: its
+	// StationGovernment_Localised text, or its StationGovernment symbol when
+	// the line has no such text, read apart from the rest of the line.
+	StationGovernment Opt[string]
+	Politics          Politics // the system's politics, read apart from the place
 }
 
 // Docked is a Docked line: the player docked at a station.
@@ -122,8 +130,12 @@ type Docked struct {
 	StationText Opt[string] // StationName_Localised: the station's display text, beside its name
 	StationType Opt[string]
 	MarketID    Opt[MarketID]
-	Taxi        Opt[bool]
-	Multicrew   Opt[bool]
+	// StationGovernment is the station's government: its
+	// StationGovernment_Localised text, or its StationGovernment symbol when
+	// the line has no such text, read apart from the rest of the line.
+	StationGovernment Opt[string]
+	Taxi              Opt[bool]
+	Multicrew         Opt[bool]
 }
 
 // Undocked is an Undocked line: the player left a station.

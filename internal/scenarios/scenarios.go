@@ -73,6 +73,7 @@ var rowsKeys = map[string]string{
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
 	"current_system_signals":  signalRows,
+	"trade_log":               marketTradeRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -2311,7 +2312,124 @@ func All() []Scenario {
 			),
 			LiveCheck: finesAndBountiesLiveCheck,
 		},
+		{
+			ID:       "TL1",
+			Question: "What have I bought and sold at markets, and what profit did I make on each commodity?",
+			Tool:     "trade_log",
+			Args:     map[string]any{},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// Every trade of both files, the older found only by the walk,
+			// newest first. The sale at a market that is not the station
+			// held has its system and security and no station or
+			// government; the sale whose line named no commodity is shown by
+			// the name the next line gave its code; the sale of goods not
+			// bought has no profit and is counted apart. The station of a
+			// login docked is the station of its Location. Each smuggling
+			// price is the newest marked sale of its commodity and market,
+			// the stolen sale with no black market mark among them.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, marketTrades()...),
+				eachRowOf(marketTradeRows, anyOrder, fieldHasText("traded_at")),
+				resultHas("totals", fieldsAre(tradeTotals(9, 3, 6, 22, 134000, 24, 193000, 41000, 3, 12000))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesGoldName, tradesGold, 1, 2, 10, 90000, 12, 119000, 11000, 0, 0),
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0),
+					commodityTotal(tradesPersonalWeaponsName, tradesPersonalWeapons, 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+					commodityTotal(tradesBattleWeaponsName, tradesBattleWeapons, 1, 1, 4, 28000, 4, 36000, 8000, 0, 0),
+				),
+				eachRowOf(commodityTotalRows, anyOrder, fieldHasText("last_traded_at")),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, smugglingPrices()...),
+				eachRowOf(smugglingPriceRows, anyOrder, fieldHasText("sold_at")),
+				resultIs("total", 9.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultLacks("commodities_left_out"),
+				resultLacks("smuggling_prices_left_out"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(),
+		},
+		{
+			ID:       "TL2",
+			Question: "Where have I sold smuggled goods, and what did each sale pay?",
+			Tool:     "trade_log",
+			Args:     map[string]any{"only": "smuggled"},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// The four sales with a mark, the stolen sale with no black
+			// market mark among them, and no purchase: every figure is of
+			// those four alone, and the smuggling prices are TL1's.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, pick(marketTrades(), 1, 2, 4, 5)...),
+				resultHas("totals", fieldsAre(tradeTotals(4, 0, 4, 0, 0, 12, 74000, 30000, 3, 12000))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 0, 2, 0, 0, 8, 38000, 22000, 0, 0),
+					commodityTotal(tradesPersonalWeaponsName, tradesPersonalWeapons, 0, 1, 0, 0, 0, 0, 0, 3, 12000),
+					commodityTotal(tradesBattleWeaponsName, tradesBattleWeapons, 0, 1, 0, 0, 4, 36000, 8000, 0, 0),
+				),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, smugglingPrices()...),
+				resultIs("total", 4.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(tradesAreMarkedSales),
+		},
+		{
+			ID:       "TL3",
+			Question: "What profit did I make on narcotics?",
+			Tool:     "trade_log",
+			Args:     map[string]any{"commodity": "narcotics"},
+			Journals: marketTradesFolder,
+			WantRows: true,
+			// The commodity is matched against the name shown, so the sale
+			// whose line named none is kept with the other two; the figures
+			// are of those three alone.
+			Check: all(
+				rowsExactly(marketTradeRows, tradeRowFields, pick(marketTrades(), 1, 2, 3)...),
+				resultHas("totals", fieldsAre(tradeTotals(3, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0))),
+				rowsExactly(commodityTotalRows, commodityTotalFields,
+					commodityTotal(tradesNarcoticsName, tradesNarcotics, 1, 2, 8, 16000, 8, 38000, 22000, 0, 0),
+				),
+				rowsExactly(smugglingPriceRows, smugglingPriceFields, pick(smugglingPrices(), 0)...),
+				resultIs("total", 3.0),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(tradesPart),
+			),
+			LiveCheck: tradeLogLiveCheckWith(),
+		},
 	}
+}
+
+// tradeLogLiveCheckWith returns the LiveCheck of TL1 to TL3, what holds of
+// any answer of trade_log, with the rules of extra after it: where it counts
+// from one of its reasons, or the trades listed in not_known; its three lists
+// lists; every trade a buy or a sell, with a commodity and its code, and a
+// count, a price and a total that are numbers; no not_bought on a purchase,
+// and no profit_cr beside not_bought; total not below the number of trades
+// shown; the totals, where given, an object whose trades is its buys plus
+// its sales; and every smuggling price with a commodity, a price, one sale
+// or more and a mark. It requires no number of rows.
+func tradeLogLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("counts_from_reason", tradesPart, isOneOf(tradeCountsFromReasons...)),
+		isAListOfRows(marketTradeRows),
+		isAListOfRows(commodityTotalRows),
+		isAListOfRows(smugglingPriceRows),
+		rowsFieldIsOneOf(marketTradeRows, "kind", tradeKinds...),
+		rowsHaveText(marketTradeRows, "commodity", "commodity_code"),
+		rowsAreNumbers(marketTradeRows, "count", "price_cr", "total_cr"),
+		tradeRowsAreSound,
+		totalCoversRows(marketTradeRows, tradesPart),
+		tradeTotalsAreSound,
+		rowsHaveText(smugglingPriceRows, "commodity"),
+		smugglingPricesAreSound,
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // finesAndBountiesLiveCheck is the LiveCheck of LS1 and LS2: what holds of
@@ -2840,6 +2958,197 @@ var (
 // crimeCountsFromReasons are the reasons an answer of fines_and_bounties can
 // give for the time it counts from.
 var crimeCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
+
+// The stored journal folder of TL1 to TL3, the lists of an answer of
+// trade_log, and the values its folder holds that their checks assert. The
+// systems and stations are well-known public ones, and the commodities are
+// the game's own; every count and price is made up and shows no rule of the
+// game, and each station's government is one of the game's words assigned by
+// hand, which shows no real station's government. Its builder, in this
+// package's tests, writes the same values.
+const (
+	marketTradesFolder = "market_trades"
+	marketTradeRows    = "trades"
+	commodityTotalRows = "commodity_totals"
+	smugglingPriceRows = "latest_smuggling_prices"
+	// tradesPart is the part not_known lists when the trades are not known.
+	tradesPart = "trades"
+	// tradesOldGameVersion is the game version of the older file of
+	// market_trades, a build before update 4.5.0.0, and tradesNewGameVersion
+	// that of the newer file.
+	tradesOldGameVersion = "4.4.2.1"
+	tradesNewGameVersion = "4.5.0.0"
+	// The systems of the folder, and the station of each that the player
+	// docks at.
+	tradesSol              = "Sol"
+	tradesSolStation       = "Abraham Lincoln"
+	tradesLave             = "Lave"
+	tradesLaveStation      = "Lave Station"
+	tradesShinrarta        = "Shinrarta Dezhra"
+	tradesShinrartaStation = "Jameson Memorial"
+	tradesCentauri         = "Alpha Centauri"
+	tradesCentauriStation  = "Hutton Orbital"
+	// The display texts of the securities of the four systems, as the game
+	// writes them.
+	tradesSolSecurity       = "High Security"
+	tradesLaveSecurity      = "Low Security"
+	tradesShinrartaSecurity = "Medium Criminal"
+	tradesCentauriSecurity  = "Medium Security"
+	// The display texts of the governments of the four stations. Lave
+	// Station's and Jameson Memorial's are the one symbol,
+	// $government_Anarchy;, which the build before update 4.5.0.0 writes as
+	// Anarchy and update 4.5.0.0 as Criminal.
+	tradesSolGovernment       = "Democracy"
+	tradesLaveGovernment      = "Anarchy"
+	tradesShinrartaGovernment = "Criminal"
+	tradesCentauriGovernment  = "Corporate"
+	// The codes of the commodities traded, and their display names.
+	tradesGold                = "gold"
+	tradesGoldName            = "Gold"
+	tradesBattleWeapons       = "battleweapons"
+	tradesBattleWeaponsName   = "Battle Weapons"
+	tradesPersonalWeapons     = "personalweapons"
+	tradesPersonalWeaponsName = "Personal Weapons"
+	tradesNarcotics           = "basicnarcotics"
+	tradesNarcoticsName       = "Narcotics"
+)
+
+// tradeRowFields are the fields of a trade of trade_log that are no time;
+// commodityTotalFields those of a row of commodity_totals, and
+// smugglingPriceFields those of a row of latest_smuggling_prices.
+var (
+	tradeRowFields = []string{
+		"kind", "commodity", "commodity_code", "count", "price_cr", "total_cr", "avg_price_paid_cr", "profit_cr", "not_bought",
+		"black_market", "stolen", "illegal", "station", "system", "station_government", "system_security",
+	}
+	commodityTotalFields = append([]string{"commodity", "commodity_code"}, tradeFigureFields...)
+	smugglingPriceFields = []string{
+		"commodity", "commodity_code", "station", "system", "station_government", "system_security",
+		"price_cr", "black_market", "stolen", "illegal", "sales",
+	}
+)
+
+// tradeFigureFields are the figures of a set of trades, in totals and in a
+// row of commodity_totals, in the order tradeTotals and commodityTotal take
+// them.
+var tradeFigureFields = []string{
+	"buys", "sales", "bought_t", "cost_cr", "sold_t", "revenue_cr", "profit_cr", "sold_not_bought_t", "revenue_not_bought_cr",
+}
+
+// tradeKinds are the kinds of a trade of trade_log.
+var tradeKinds = []any{"buy", "sell"}
+
+// tradeCountsFromReasons are the reasons an answer of trade_log can give for
+// the time it counts from: those of fines_and_bounties, whose ledger counts
+// from the same journal files.
+var tradeCountsFromReasons = crimeCountsFromReasons
+
+// tradeMarks are the three marks of a sale of trade_log.
+var tradeMarks = []string{"black_market", "stolen", "illegal"}
+
+// marketTrades returns the nine trades of the folder market_trades as
+// trade_log shows them, newest first, each with the fields of tradeRowFields
+// it has: the gold sold at a market that was not the station held, in Alpha
+// Centauri; the two sales of narcotics at Hutton Orbital, the older of whose
+// lines named no commodity; the narcotics bought and the personal weapons,
+// not bought, sold at Jameson Memorial; the battle weapons and the gold sold
+// at Lave Station; and the battle weapons and the gold bought at Abraham
+// Lincoln.
+func marketTrades() []map[string]any {
+	at := func(station, system, government, security string) map[string]any {
+		place := map[string]any{"system": system, "system_security": security}
+		if station != "" {
+			place["station"], place["station_government"] = station, government
+		}
+		return place
+	}
+	hutton := at(tradesCentauriStation, tradesCentauri, tradesCentauriGovernment, tradesCentauriSecurity)
+	jameson := at(tradesShinrartaStation, tradesShinrarta, tradesShinrartaGovernment, tradesShinrartaSecurity)
+	lave := at(tradesLaveStation, tradesLave, tradesLaveGovernment, tradesLaveSecurity)
+	lincoln := at(tradesSolStation, tradesSol, tradesSolGovernment, tradesSolSecurity)
+	trade := func(kind, name, code string, count, price float64, place map[string]any, more map[string]any) map[string]any {
+		row := map[string]any{"kind": kind, "commodity": name, "commodity_code": code, "count": count, "price_cr": price, "total_cr": count * price}
+		maps.Copy(row, place)
+		maps.Copy(row, more)
+		return row
+	}
+	smuggled := map[string]any{"black_market": true, "illegal": true}
+	sold := func(paid, profit float64, marks map[string]any) map[string]any {
+		out := map[string]any{"avg_price_paid_cr": paid, "profit_cr": profit}
+		maps.Copy(out, marks)
+		return out
+	}
+	return []map[string]any{
+		trade("sell", tradesGoldName, tradesGold, 2, 9500, at("", tradesCentauri, "", tradesCentauriSecurity), sold(9000, 1000, nil)),
+		trade("sell", tradesNarcoticsName, tradesNarcotics, 4, 4500, hutton, sold(2000, 10000, smuggled)),
+		trade("sell", tradesNarcoticsName, tradesNarcotics, 4, 5000, hutton, sold(2000, 12000, smuggled)),
+		trade("buy", tradesNarcoticsName, tradesNarcotics, 8, 2000, jameson, nil),
+		trade("sell", tradesPersonalWeaponsName, tradesPersonalWeapons, 3, 4000, jameson,
+			map[string]any{"avg_price_paid_cr": 0.0, "not_bought": true, "stolen": true}),
+		trade("sell", tradesBattleWeaponsName, tradesBattleWeapons, 4, 9000, lave, sold(7000, 8000, smuggled)),
+		trade("sell", tradesGoldName, tradesGold, 10, 10000, lave, sold(9000, 10000, nil)),
+		trade("buy", tradesBattleWeaponsName, tradesBattleWeapons, 4, 7000, lincoln, nil),
+		trade("buy", tradesGoldName, tradesGold, 10, 9000, lincoln, nil),
+	}
+}
+
+// smugglingPrices returns the three rows of latest_smuggling_prices of the
+// folder market_trades, newest first: the narcotics at Hutton Orbital, the
+// newer of two sales; the stolen personal weapons at Jameson Memorial, with
+// no black market mark; and the battle weapons at Lave Station.
+func smugglingPrices() []map[string]any {
+	return []map[string]any{
+		{
+			"commodity": tradesNarcoticsName, "commodity_code": tradesNarcotics, "station": tradesCentauriStation, "system": tradesCentauri,
+			"station_government": tradesCentauriGovernment, "system_security": tradesCentauriSecurity,
+			"price_cr": 4500.0, "black_market": true, "illegal": true, "sales": 2.0,
+		},
+		{
+			"commodity": tradesPersonalWeaponsName, "commodity_code": tradesPersonalWeapons, "station": tradesShinrartaStation, "system": tradesShinrarta,
+			"station_government": tradesShinrartaGovernment, "system_security": tradesShinrartaSecurity,
+			"price_cr": 4000.0, "stolen": true, "sales": 1.0,
+		},
+		{
+			"commodity": tradesBattleWeaponsName, "commodity_code": tradesBattleWeapons, "station": tradesLaveStation, "system": tradesLave,
+			"station_government": tradesLaveGovernment, "system_security": tradesLaveSecurity,
+			"price_cr": 9000.0, "black_market": true, "illegal": true, "sales": 1.0,
+		},
+	}
+}
+
+// pick returns the rows of rows at the places given, in that order.
+func pick(rows []map[string]any, places ...int) []map[string]any {
+	out := make([]map[string]any, len(places))
+	for i, p := range places {
+		out[i] = rows[p]
+	}
+	return out
+}
+
+// tradeFigures returns the nine figures of tradeFigureFields, in its order.
+func tradeFigures(figures ...float64) map[string]any {
+	out := map[string]any{}
+	for i, f := range figures {
+		out[tradeFigureFields[i]] = f
+	}
+	return out
+}
+
+// tradeTotals returns the totals of an answer of trade_log: how many trades,
+// and the nine figures of tradeFigureFields, in its order.
+func tradeTotals(trades float64, figures ...float64) map[string]any {
+	out := tradeFigures(figures...)
+	out["trades"] = trades
+	return out
+}
+
+// commodityTotal returns a row of commodity_totals: the commodity's name and
+// code, and the nine figures of tradeFigureFields, in its order.
+func commodityTotal(name, code string, figures ...float64) map[string]any {
+	out := tradeFigures(figures...)
+	out["commodity"], out["commodity_code"] = name, code
+	return out
+}
 
 // The stored journal folder of UV1, its two lists of rows, and the factions
 // it awards vouchers of, well-known public ones.

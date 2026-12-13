@@ -622,6 +622,15 @@ type FinesAndBountiesView struct {
 	FinesAndBounties FinesAndBounties
 }
 
+// TradesView answers which market purchases and sales the player made: the
+// trades the journal files inside the look-back hold, which SummariseTrades
+// works the figures of the trade log out of. Its Meta carries no warning of
+// its own.
+type TradesView struct {
+	Meta
+	MarketTrades MarketTrades
+}
+
 // CargoView answers what the ship's hold holds, how much room is left in
 // it, how much of it is stolen, and the player's legal state.
 type CargoView struct {

@@ -1,0 +1,463 @@
+{
+  "name": "trade_log",
+  "description": "Lists the player's commodity market purchases and sales in Elite Dangerous, newest first, with their totals, the profit on each commodity, and the latest prices their smuggled goods fetched. It reads the game's journal files on this PC, every one inside its look-back of 180 days, and changes nothing; it calls no outside service. counts_from says from when the trades are counted. Every figure of a trade but profit_cr is the game's own. profit_cr is total_cr less avg_price_paid_cr times count, at the game's own average price paid; it is not the revenue less the cost, so goods bought and not sold among the trades kept are in cost_cr and take nothing from the profit. A sale whose avg_price_paid_cr is 0 or less is of goods the player did not buy, such as goods stolen or collected: it has no profit_cr, is marked not_bought, and is counted apart, in sold_not_bought_t and revenue_not_bought_cr, never as profit. The game writes a sale's black market, stolen and illegal marks only when they are true, Frontier's journal manual saying they are not always present, so a sale without one is taken as not so marked. By Frontier's notes on update 4.5.0.0, criminal factions now take stolen goods on their open commodity market: the sales of stolen goods seen in a journal of that update, on 2026-12-12, were marked stolen and not black market. station is the station the journal held the player at when the trade's line was written, when its market is the trade's; otherwise station and station_government are left out. system is the system the journal last placed the player in, and system_security the security that place line gave. station_government and system_security are the game's own words, passed on as it displayed them: since update 4.5.0.0 it displays the government whose symbol is $government_Anarchy; as Criminal, where it wrote Anarchy before, and the security it displayed as Anarchy as Un-policed, so one government or security can show either word by the build that wrote the line. since keeps the trades at or after a time; commodity keeps those of one commodity, matched against its code and its name ignoring case, spaces and punctuation; only keeps the sales with one mark: smuggled, any of the three, black_market, stolen or illegal, a filter by a mark leaving out every purchase. Every figure of the answer, totals, commodity_totals and latest_smuggling_prices included, is of the trades the filters keep: a commodity no trade has gives an empty answer, and a call without commodity shows every commodity traded. commodity_totals has one row per commodity, the commodity of the newest trade kept first, at most 25 commodities; commodities_left_out counts the commodities past them. latest_smuggling_prices has, for each commodity and market, the newest sale kept that carries any of the three marks, the newest first, at most 25 rows, with how many such sales there are; smuggling_prices_left_out counts the rows past them. A smuggling price is the price the player was paid, as the journal recorded it, not what such a market pays now. trades is one page of the trades kept, limit at a time; total counts them, and page and next_page page through them. Market ids, what a market buys or sells now, and goods never sold are not shown. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"only\": \"smuggled\"}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "commodity": {
+        "description": "Only the trades of this commodity, matched against its code and its name, ignoring case, spaces and punctuation, such as gold or Battle Weapons. Every commodity when absent.",
+        "type": "string"
+      },
+      "limit": {
+        "default": 25,
+        "description": "Most trades on one page.",
+        "maximum": 25,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "only": {
+        "description": "Only the sales with this mark: smuggled, any of the three; black_market, a sale at a black market; stolen, a sale of stolen goods; illegal, a sale of goods illegal at the market. A purchase carries no mark, so this keeps no purchase. Every trade when absent.",
+        "enum": [
+          "smuggled",
+          "black_market",
+          "stolen",
+          "illegal"
+        ],
+        "type": "string"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of trades, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "since": {
+        "description": "Only the trades at or after this time: a time in RFC 3339, such as 2026-12-01T18:00:00Z, or a date, such as 2026-12-01, read as its start in UTC. Every trade inside the look-back when absent.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "commodities_left_out": {
+        "description": "How many commodities are not listed in commodity_totals, past the most one answer lists. Present only then.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "commodity_totals": {
+        "description": "The figures of each commodity of the trades the filters keep, one row per commodity: the commodity of the newest trade kept first, then by code. Empty when none is kept, or when the trades are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "bought_t": {
+              "description": "The tons bought.",
+              "type": "integer"
+            },
+            "buys": {
+              "description": "How many purchases.",
+              "type": "integer"
+            },
+            "commodity": {
+              "description": "The commodity's name: the display name the game last wrote beside its code on a trade line, in the game's language, or the code when it wrote none.",
+              "type": "string"
+            },
+            "commodity_code": {
+              "description": "The game's code of the commodity, in lower case.",
+              "type": "string"
+            },
+            "cost_cr": {
+              "description": "What the purchases cost, in credits, whether their goods were sold since or not.",
+              "type": "integer"
+            },
+            "last_traded_at": {
+              "description": "The time of the commodity's newest trade kept, in UTC, RFC 3339.",
+              "type": "string"
+            },
+            "profit_cr": {
+              "description": "The profit of the sales of goods bought added up, each its total_cr less its avg_price_paid_cr times its count, in credits: not revenue_cr less cost_cr.",
+              "type": "integer"
+            },
+            "revenue_cr": {
+              "description": "What the sales of goods bought paid, in credits.",
+              "type": "integer"
+            },
+            "revenue_not_bought_cr": {
+              "description": "What the sales marked not_bought paid, in credits, counted apart and never as profit.",
+              "type": "integer"
+            },
+            "sales": {
+              "description": "How many sales, of goods bought and not bought.",
+              "type": "integer"
+            },
+            "sold_not_bought_t": {
+              "description": "The tons of the sales marked not_bought, counted apart.",
+              "type": "integer"
+            },
+            "sold_t": {
+              "description": "The tons of the sales of goods bought.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "commodity",
+            "commodity_code",
+            "last_traded_at",
+            "buys",
+            "sales",
+            "bought_t",
+            "cost_cr",
+            "sold_t",
+            "revenue_cr",
+            "profit_cr",
+            "sold_not_bought_t",
+            "revenue_not_bought_cr"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "counts_from": {
+        "description": "The time the trades count from, in UTC, RFC 3339: the start of the oldest journal file read. Absent when that file's first line gave no time.",
+        "type": "string"
+      },
+      "counts_from_reason": {
+        "description": "Which file that is: oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest inside the look-back, older files not being read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "latest_smuggling_prices": {
+        "description": "Made of the sales the filters keep that the game marked as at a black market, of stolen goods or of illegal goods, any of the three: for each commodity and market, the newest such sale, the newest first, then by code. Empty when there is none, or when the trades are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "black_market": {
+              "description": "True when the game marked that sale as made at a black market. Absent otherwise.",
+              "type": "boolean"
+            },
+            "commodity": {
+              "description": "The commodity's name: the display name the game last wrote beside its code on a trade line, in the game's language, or the code when it wrote none.",
+              "type": "string"
+            },
+            "commodity_code": {
+              "description": "The game's code of the commodity, in lower case.",
+              "type": "string"
+            },
+            "illegal": {
+              "description": "True when the game marked that sale as of goods illegal at the market. Absent otherwise.",
+              "type": "boolean"
+            },
+            "price_cr": {
+              "description": "What the newest such sale paid for one unit, in credits, as the journal recorded it: not what the market pays now.",
+              "type": "integer"
+            },
+            "sales": {
+              "description": "How many sales the filters keep of this commodity at this market that carry any of the three marks.",
+              "type": "integer"
+            },
+            "sold_at": {
+              "description": "The time of that sale's line, in UTC, RFC 3339.",
+              "type": "string"
+            },
+            "station": {
+              "description": "The station of that sale, as on its trade. Absent when the sale's market was not the station the journal held the player at, or no station was held.",
+              "type": "string"
+            },
+            "station_government": {
+              "description": "The government of that sale's station, the game's own word, as on its trade. Absent with station, and when no line gave one.",
+              "type": "string"
+            },
+            "stolen": {
+              "description": "True when the game marked that sale as of stolen goods. Absent otherwise.",
+              "type": "boolean"
+            },
+            "system": {
+              "description": "The system of that sale, as on its trade. Absent when no line had placed the player.",
+              "type": "string"
+            },
+            "system_security": {
+              "description": "The security of that sale's system, the game's own word, as on its trade. Absent when the place line gave none.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "commodity",
+            "commodity_code",
+            "price_cr",
+            "sold_at",
+            "sales"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more trades.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0. Absent when the trades are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "smuggling_prices_left_out": {
+        "description": "How many rows are not listed in latest_smuggling_prices, past the most one answer lists. Present only then.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "total": {
+        "description": "How many trades the filters keep, on every page. Absent when the trades are not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "totals": {
+        "additionalProperties": false,
+        "description": "The figures of every trade the filters keep, on every page, not of this page alone. Absent when the trades are not known.",
+        "properties": {
+          "bought_t": {
+            "description": "The tons bought.",
+            "type": "integer"
+          },
+          "buys": {
+            "description": "How many purchases.",
+            "type": "integer"
+          },
+          "cost_cr": {
+            "description": "What the purchases cost, in credits, whether their goods were sold since or not.",
+            "type": "integer"
+          },
+          "profit_cr": {
+            "description": "The profit of the sales of goods bought added up, each its total_cr less its avg_price_paid_cr times its count, in credits: not revenue_cr less cost_cr.",
+            "type": "integer"
+          },
+          "revenue_cr": {
+            "description": "What the sales of goods bought paid, in credits.",
+            "type": "integer"
+          },
+          "revenue_not_bought_cr": {
+            "description": "What the sales marked not_bought paid, in credits, counted apart and never as profit.",
+            "type": "integer"
+          },
+          "sales": {
+            "description": "How many sales, of goods bought and not bought.",
+            "type": "integer"
+          },
+          "sold_not_bought_t": {
+            "description": "The tons of the sales marked not_bought, counted apart.",
+            "type": "integer"
+          },
+          "sold_t": {
+            "description": "The tons of the sales of goods bought.",
+            "type": "integer"
+          },
+          "trades": {
+            "description": "How many trades the filters keep: buys plus sales.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trades",
+          "buys",
+          "sales",
+          "bought_t",
+          "cost_cr",
+          "sold_t",
+          "revenue_cr",
+          "profit_cr",
+          "sold_not_bought_t",
+          "revenue_not_bought_cr"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "trades": {
+        "description": "One page of the trades the filters keep, newest first. Empty when none is kept, or when the trades are not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "avg_price_paid_cr": {
+              "description": "Of a sale, the average price the player paid for one unit of these goods, in credits, as the game wrote it: 0 for goods the player did not buy. Absent on a purchase.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "black_market": {
+              "description": "True when the game marked the sale as made at a black market. Absent otherwise: the game writes the mark only when it is true.",
+              "type": "boolean"
+            },
+            "commodity": {
+              "description": "The commodity's name: the display name the game last wrote beside its code on a trade line, in the game's language, or the code when it wrote none.",
+              "type": "string"
+            },
+            "commodity_code": {
+              "description": "The game's code of the commodity, in lower case.",
+              "type": "string"
+            },
+            "count": {
+              "description": "How many units were traded, which are tons.",
+              "type": "integer"
+            },
+            "illegal": {
+              "description": "True when the game marked the sale as of goods illegal at the market. Absent otherwise: the game writes the mark only when it is true.",
+              "type": "boolean"
+            },
+            "kind": {
+              "description": "buy, a purchase, or sell, a sale.",
+              "type": "string"
+            },
+            "not_bought": {
+              "description": "True on a sale whose avg_price_paid_cr is 0 or less: goods the player did not buy, such as goods stolen or collected, which have no profit_cr and are counted apart, never as profit. Absent otherwise.",
+              "type": "boolean"
+            },
+            "price_cr": {
+              "description": "The price of one unit, in credits, as the game wrote it.",
+              "type": "integer"
+            },
+            "profit_cr": {
+              "description": "Of a sale of goods bought, total_cr less avg_price_paid_cr times count, in credits: the profit at the game's own average price paid. Absent on a purchase and on a sale marked not_bought.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "station": {
+              "description": "The station the journal held the player at when the trade's line was written, by the name a journal line gave it. Absent when the trade's market was not that station's, or no station was held.",
+              "type": "string"
+            },
+            "station_government": {
+              "description": "The station's government, the game's own word: the one the last line that named that station's market with a government gave before the trade, a docking, a login docked there or a carrier jump docked on it. Absent with station, and when no such line gave one.",
+              "type": "string"
+            },
+            "stolen": {
+              "description": "True when the game marked the sale as of stolen goods. Absent otherwise: the game writes the mark only when it is true.",
+              "type": "boolean"
+            },
+            "system": {
+              "description": "The system the journal last placed the player in before the trade's line, which names none. Absent when no line had placed the player.",
+              "type": "string"
+            },
+            "system_security": {
+              "description": "The system's security, the game's own word, as the line that last placed the player gave it. Absent when that line gave none.",
+              "type": "string"
+            },
+            "total_cr": {
+              "description": "What the whole trade cost or paid, in credits, as the game wrote it.",
+              "type": "integer"
+            },
+            "traded_at": {
+              "description": "The time of the trade's line, in UTC, RFC 3339.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "traded_at",
+            "kind",
+            "commodity",
+            "commodity_code",
+            "count",
+            "price_cr",
+            "total_cr"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "trades",
+      "commodity_totals",
+      "latest_smuggling_prices",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

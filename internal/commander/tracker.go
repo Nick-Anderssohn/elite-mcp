@@ -319,6 +319,22 @@ func (t *Tracker) FinesAndBounties(ctx context.Context) (FinesAndBountiesView, e
 	})
 }
 
+// Trades answers which market purchases and sales the player made: every
+// trade line of the current commander inside the look-back, each with the
+// station, its government, the system and its security as they were when the
+// line was written. It needs a login and every journal file inside the
+// look-back, so the walk goes on to the look-back cap or the oldest file, and
+// reads no side file. The answer does not depend on what was asked before.
+// Its Meta carries no warning of its own.
+func (t *Tracker) Trades(ctx context.Context) (TradesView, error) {
+	return ask(ctx, t, question[TradesView]{
+		needs: tradesNeeds,
+		take: func(r reading) TradesView {
+			return TradesView{Meta: r.meta, MarketTrades: r.state.Trades()}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

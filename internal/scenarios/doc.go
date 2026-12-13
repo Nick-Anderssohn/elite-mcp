@@ -35,6 +35,26 @@
 // carrier's name anywhere, and the `LiveCheck` of `SG1` to `SG3`, which writes
 // the two carrier types out itself, finds a carrier's row that has a name.
 //
+// The folder `market_trades`, of `TL1` to `TL3`, the scenarios of
+// `trade_log`, names well-known public systems and stations and the game's
+// own commodities; every count and price in it is made up and shows no rule of
+// the game, and each station's government is one of the game's words assigned
+// by hand, which shows no real station's government. Its two files are of a
+// build before update 4.5.0.0 and of that update, and its one government
+// symbol of a criminal station is written as Anarchy in the first and as
+// Criminal in the second. The checks of the three assert every figure, each
+// row and its order exactly, the folder's own values written out here: the
+// profit of a sale is its total less its average price paid times its count,
+// a sale of goods not bought has none and is counted apart, and the stolen
+// sale with no black market mark is among the smuggling prices. No call names
+// `since`, which would keep other trades on a folder moved in time. Their
+// `LiveCheck` asserts no figure and no number of rows: where the trades count
+// from, the three lists, each trade's kind, names and figures, that no
+// purchase is marked `not_bought` and no sale so marked has a profit, that
+// `total` covers the trades shown, that the totals' trades are their buys
+// plus their sales, and that each smuggling price has a sale or more and a
+// mark; and, for `TL2`, that every trade is a sale with a mark.
+//
 // # A ship named by its id
 //
 // A scenario whose call names a ship of its hand-built folder by its id, in

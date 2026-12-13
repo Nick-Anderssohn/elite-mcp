@@ -183,6 +183,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		},
 		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
 		"fines_and_bounties":     {"fines_and_bounties", finesAndBountiesWords},
+		"trade_log":              {"trade_log", "market purchases and sales", "profit", "smuggling prices"},
 	}
 	for tool, ws := range words {
 		for _, w := range ws {
@@ -262,6 +263,37 @@ func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
 	}
 	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
 		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
+// maxTradeLogWordsChars is the most characters the words of the
+// instructions that name trade_log may have, counted from the space before
+// the tool's name up to the semicolon that ends them.
+const maxTradeLogWordsChars = 90
+
+// TestInstructionsNameTheTradeLogBriefly checks the words of the
+// instructions that name trade_log: they are exactly the words planned, once,
+// right after the semicolon that ends the clause of fines_and_bounties and
+// before the space that starts the next clause; they are at most
+// maxTradeLogWordsChars long; and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsNameTheTradeLogBriefly(t *testing.T) {
+	const want = " trade_log, the player's market purchases and sales, their profit, and smuggling prices;"
+	if tradeLogWords != want {
+		t.Errorf("tradeLogWords is %q, want %q", tradeLogWords, want)
+	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	const after = "fines_and_bounties, " + finesAndBountiesWords + ";"
+	if !strings.Contains(instructions, after+want+" ") {
+		t.Errorf("the words do not come right after the clause of fines_and_bounties: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxTradeLogWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxTradeLogWordsChars, want)
 	}
 	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
 		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
@@ -521,6 +553,7 @@ var stateTools = map[string]bool{
 	"current_system_politics": true,
 	"current_system_signals":  true,
 	"fines_and_bounties":      true,
+	"trade_log":               true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

@@ -17,6 +17,11 @@
 // to at most 120 characters, and `TestInstructionsWordsForFinesAndBounties`
 // the clause of `fines_and_bounties`, after that of `unclaimed_vouchers`, to
 // its words and at most 120 characters, and
+// `TestInstructionsNameTheTradeLogBriefly` the words of `trade_log`,
+// `tradeLogWords`, the player's market purchases and sales, their profit, and
+// smuggling prices, to its words, once, right after the semicolon that ends
+// the clause of `fines_and_bounties`, and to at most 90 characters from the
+// space before the tool's name to the semicolon, and
 // `TestInstructionsNameSynthesisBriefly` the words of `synthesis`,
 // `synthesisWords`, right after those of `material_trade`, to its words and at
 // most 90 characters from the space before the tool's name to the semicolon,

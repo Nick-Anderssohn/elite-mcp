@@ -190,6 +190,74 @@
 // verification asks nothing of them. No list of rare goods is held: the marks
 // are the one source.
 //
+// # One station's market
+//
+// `StationMarketQuery` asks for the market of one station named by its name:
+// `ReferenceSystem`, `StationName`, `IncludeFleetCarriers`,
+// `IncludeSettlements`, `Limit` and `Page`. Its `Normalize` returns a copy
+// with both names trimmed, and refuses, in this order, a blank reference
+// system and then a blank station name (`ProblemMissing`), a negative limit
+// or one above `MaxMarketEntries`, and a negative page; a `Limit` of 0 is
+// `DefaultMarketEntries`. Both are 175, more than the 162 entries for sale or
+// wanted at the largest market measured, so that one call gives the whole of
+// every market measured.
+//
+// `Service.StationMarket` takes each step once, in this order: it normalises
+// the query, an invalid one making no lookup; resolves the reference system as
+// a search does; resolves the station name to every spelling the source's
+// lookup returned that matches it, by `resolveStationName`, an unknown name
+// being the `*UnknownNameError` for `VocabStation` with no search made; and
+// runs one station search through the source, for every spelling, of the
+// kinds the two switches include, nearest first, a page of one row, asking for
+// the whole market, and verifies it with `VerifyStations`. It never calls
+// `Service.Stations`, which would look the name up again: one lookup of the
+// name and one search. With no row it returns a `*NoStationOfTheNameError`,
+// holding the name as the lookup offered it and the two switches: the lookup
+// offered the name, but no station of the kinds searched carries it, and no
+// market was read. Otherwise its `StationMarket` holds the reference system;
+// the station, the row, whose `MarketEntries` it leaves nil; in `Commodities`
+// the entries for sale or wanted, ordered by category and then by commodity,
+// each compared ignoring case and then as written (`compareEntries`), cut to
+// the page, `Page` × `Limit` up to `Limit` entries and none past the end;
+// `Total`, how many entries are for sale or wanted, and `NotTraded`, how many
+// are neither, which are left out; `OthersNamed`, the source's count for the
+// search less the one shown, never below 0; and `Page` and `Limit`. The market
+// has no freshness window: it is shown whatever its age, with its age.
+//
+// What is for sale and what is wanted is one rule, read through
+// `MarketOffer.ForSale` and `MarketOffer.Wanted` beside `DefaultMinSupply` and
+// `DefaultMinDemand`: an offer is for sale when its supply is at least
+// `DefaultMinSupply`, above 0, and wanted when its demand is at least
+// `DefaultMinDemand`, 2, since the source lists a commodity a station sells
+// with a demand of 1. The tools take both marks from the methods and compare
+// no figure themselves.
+//
+// A `StationQuery` asks for the whole market (`StationQuery.WholeMarket`) only
+// when `Service.StationMarket` built it: the switch is unexported and set by
+// that service alone, as the freshness window is, and `Service.Stations`
+// clears it, so no caller can ask a page of rows for whole markets. A row of
+// such a query holds in `Station.MarketEntries` every entry of its market, a
+// `MarketEntry`, which is a `MarketOffer` and the source's category, empty
+// when it gives none, in the source's order; a row of any other query holds
+// none. `MarketOffer` has no category of its own.
+//
+// `Station.ProhibitedCommodities` are the goods the source lists the station
+// as prohibiting, as the source names them, in its order, none empty, for a
+// query that reads them, and nil for any other. Which queries read them is one
+// rule, `StationQuery.ReadsProhibitedCommodities`, which the adapter and the
+// verification both read; the whole-market query is the one query that reads
+// them now. None means the source lists no prohibited goods for the station,
+// which never means that the station prohibits nothing: the source has such a
+// list for only some stations. `Service.StationMarket` keeps at most
+// `MaxProhibitedCommodities`, 25, more than the 19 names of Spansh's list, the
+// first in the source's order, and counts the rest in
+// `Station.ProhibitedCommoditiesOmitted`.
+//
+// `VerifyStations` also rejects a row of a query that does not ask for the
+// whole market that carries market entries, a row of a query that does not
+// read prohibited goods that carries any, and an entry of a whole market with
+// no commodity's name. Every rule of any station query holds as before.
+//
 // # Imports
 //
 // Imports no HTTP, no MCP and no adapter.

@@ -192,10 +192,16 @@ func (s *State) nameStations(e Event) {
 	}
 }
 
+// atStation says whether the player is at a station: docked at it, or on
+// foot in it, the station held as the place rules set and clear it.
+func (c *commanderState) atStation() bool {
+	return (c.place.Docked || c.place.OnFoot) && c.station != ""
+}
+
 // dockedAt returns the system and the market of the station the player is
-// at, docked or on foot in it; neither is given elsewhere.
+// at, docked or on foot in it (atStation); neither is given elsewhere.
 func (c *commanderState) dockedAt() (system Opt[string], market Opt[MarketID]) {
-	if !(c.place.Docked || c.place.OnFoot) || c.station == "" {
+	if !c.atStation() {
 		return system, market
 	}
 	if c.hasPlace {

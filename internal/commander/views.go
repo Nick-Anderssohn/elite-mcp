@@ -62,6 +62,11 @@ const (
 	// aboard, so the draw is the ship flown's alone, and none is given for
 	// another ship.
 	NotTheShipFlown
+	// MarketIDNotGiven is a judgement of whether a market file is of the
+	// station the player is at that the file's market id, or the station's,
+	// which no journal line gave, leaves open: the judgement is by market id
+	// alone, never by a name.
+	MarketIDNotGiven
 )
 
 // String returns the value's name, for logs and test failures.
@@ -87,6 +92,8 @@ func (k Known) String() string {
 		return "power file of another ship"
 	case NotTheShipFlown:
 		return "not the ship flown"
+	case MarketIDNotGiven:
+		return "market id not given"
 	}
 	return "unknown Known"
 }
@@ -631,6 +638,13 @@ type FinesAndBountiesView struct {
 type TradesView struct {
 	Meta
 	MarketTrades MarketTrades
+}
+
+// MarketView answers the commodity market the player last opened, of
+// whatever station it is, and whether the player is at that station now.
+type MarketView struct {
+	Meta
+	Market Market
 }
 
 // CargoView answers what the ship's hold holds, how much room is left in

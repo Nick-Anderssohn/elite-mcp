@@ -793,6 +793,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{PowerPlantNotListed.String(), "power plant not listed"},
 		{PowerFileOfAnotherShip.String(), "power file of another ship"},
 		{NotTheShipFlown.String(), "not the ship flown"},
+		{MarketIDNotGiven.String(), "market id not given"},
 		{Known(0).String(), "unknown Known"},
 		{TheShipFlown.String(), "the ship flown"},
 		{ShipInStorage.String(), "a ship in storage"},

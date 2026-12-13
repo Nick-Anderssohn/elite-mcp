@@ -952,7 +952,7 @@ func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 }
 
 // sideFileWarnings returns the warnings a side file's state gives, the one
-// place that decides it for the four judges: a file not ready gives
+// place that decides it for the five judges: a file not ready gives
 // WarnSideFileNotReady and a file unusable WarnSideFileUnusable, each naming
 // the file; a file absent or present gives none. A judge judges what a file
 // not ready or unusable supplies alike, as nothing read from it.

@@ -111,6 +111,17 @@ var (
 	}}
 )
 
+// needStationMarket is met when the current commander is at no station, or
+// is at one whose market id a line gave. A line of the same station that
+// gives no market id, as an on-foot login in a station does, keeps the one
+// held, so it may be in an older file; with no such line in reach it is never
+// met, and the walk goes on to the look-back cap or the oldest file, so the
+// answer is the same whatever was asked before.
+var needStationMarket = Need{Name: "the market of the station the player is at", Found: func(s *State, _ []Batch) bool {
+	c := s.current
+	return c != nil && (!c.atStation() || c.market.Given)
+}}
+
 // needShipAtPowerFile returns the need of the ship at the time a power file
 // was written: it is met when the journals held show the current
 // commander's ship at or before that time, so that every module line and
@@ -207,6 +218,10 @@ var (
 	// trade line inside it, and the answer does not depend on what was asked
 	// before.
 	tradesNeeds = []Need{needLogin, needWholeLookBack}
+	// marketNeeds are those of the place, against which the player's station
+	// is judged, and the market id of the station the player is at, when
+	// they are at one.
+	marketNeeds = []Need{needLogin, needPlace, needStationMarket}
 	// cargoNeeds holds the loadout of the current ship: the hold's size is
 	// on the loadout line, which after a login on foot is in an older file.
 	cargoNeeds = []Need{needLogin, needShip, needLoadout}

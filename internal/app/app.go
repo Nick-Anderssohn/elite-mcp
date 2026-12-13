@@ -31,7 +31,8 @@ import (
 // the missions, the pilot ranks and the reputation with the superpowers, the
 // unclaimed vouchers, the fines and bounties on the player, the trade log of
 // the player's market purchases and sales, their profit and the prices
-// smuggled goods fetched, the ships and modules in storage, the Powerplay
+// smuggled goods fetched, the prices, stock and demand at the last commodity
+// market opened, the ships and modules in storage, the Powerplay
 // pledge, and the politics and the signals of the system the player is in
 // among them. It says to tell the user what a
 // state answer says the player can do to refresh a value the question needs.
@@ -56,7 +57,7 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 	"ship_loadout, what is fitted to that ship: modules, engineering, jump range, and the power its modules draw against what its power plant gives; " +
 	"plotted_route, how many jumps are left on the route plotted in the galaxy map and which stars on it to scoop fuel from; " +
 	"materials, how many of each raw, manufactured and encoded material the player holds, its cap and the room left; " +
-	"ship_cargo, what is in the cargo hold, how much room is left, which goods are stolen and the player's legal state; " +
+	"ship_cargo, what is in the cargo hold, how much room is left, which goods are stolen and the player's legal state;" + marketWords + " " +
 	"engineers, which engineers the player has met, been invited by or unlocked, at what rank, " +
 	"where each is, how to unlock them, and which kinds of module each works on, to which grade; " +
 	"engineering_plan, what an engineering plan takes: the rolls and materials of each blueprint grade and experimental effect, " +
@@ -85,6 +86,11 @@ const instructions = "Elite Dangerous search and player-state server: finds stat
 // station_market, with the space before them, up to the semicolon that ends
 // them. They come right after those of the commodity market search.
 const stationMarketWords = " one named station's market and the goods it prohibits;"
+
+// marketWords are the words of the instructions that name current_market,
+// with the space before the tool's name, up to the semicolon that ends them.
+// They come right after the clause of ship_cargo.
+const marketWords = " current_market, prices, stock and demand at the last commodity market opened;"
 
 // synthesisWords are the words of the instructions that name synthesis,
 // with the space before the tool's name, up to the semicolon that ends them.

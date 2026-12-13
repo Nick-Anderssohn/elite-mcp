@@ -25,6 +25,11 @@
 // `TestInstructionsNameSynthesisBriefly` the words of `synthesis`,
 // `synthesisWords`, right after those of `material_trade`, to its words and at
 // most 90 characters from the space before the tool's name to the semicolon,
+// and `TestInstructionsNameCurrentMarketBriefly` the words of
+// `current_market`, `marketWords`, the prices, stock and demand at the last
+// commodity market opened, to its words, once, right after the semicolon that
+// ends the clause of `ship_cargo`, and to at most 80 characters from the space
+// before the tool's name to the semicolon,
 // and `TestInstructionsSayWhereTheRolePowerComesFrom` holds the one sentence
 // on a search by Powerplay role, `rolePowerSentence`, which says that such a
 // search takes the pledged Power from the journal files when no Power is

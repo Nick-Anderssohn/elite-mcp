@@ -1,6 +1,7 @@
 [
   "commander_ranks",
   "commander_status",
+  "current_market",
   "current_system_politics",
   "current_system_signals",
   "engineering_plan",

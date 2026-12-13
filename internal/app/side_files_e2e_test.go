@@ -13,8 +13,9 @@ import (
 // reader, the answer of each tool that reads a side file when that file is
 // whole and its decoder refuses it: the answer carries the warning that the
 // file is complete and this version of the server cannot read it, naming the
-// file, and none that says the game was rewriting it; and plotted_route lists
-// the route as not known and does not answer that no route is plotted.
+// file, and none that says the game was rewriting it; plotted_route lists
+// the route as not known and does not answer that no route is plotted; and
+// current_market lists the market as not known.
 func TestSideFilesTheServerCannotUse(t *testing.T) {
 	start := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
 	written := start.Add(5 * time.Minute)
@@ -64,6 +65,15 @@ func TestSideFilesTheServerCannotUse(t *testing.T) {
 		{
 			tool: "ship_cargo", file: journaltest.CargoFile,
 			content: journaltest.Cargo{At: written, Inventory: []journaltest.CargoItem{{Count: 1, Omit: []string{"Name"}}}}.Content(),
+		},
+		{
+			tool: "current_market", file: journaltest.MarketFile,
+			content: journaltest.Market{At: written, Items: []journaltest.MarketItem{{ID: 1, Omit: []string{"Name"}}}}.Content(),
+			check: func(t *testing.T, got map[string]any) {
+				if !notKnownNames(got, "market") {
+					t.Errorf("not_known does not name market: %v", got["not_known"])
+				}
+			},
 		},
 	} {
 		t.Run(c.tool, func(t *testing.T) {

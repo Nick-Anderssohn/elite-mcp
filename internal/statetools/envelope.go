@@ -87,6 +87,7 @@ var sideFileNames = map[commander.SideFileKind]string{
 	commander.ModulePowerSideFile: "ModulesInfo.json",
 	commander.RouteSideFile:       "NavRoute.json",
 	commander.CargoSideFile:       "Cargo.json",
+	commander.MarketSideFile:      "Market.json",
 }
 
 // sideFileName names a side file; one this version has no name for is
@@ -333,6 +334,9 @@ func (p part) missing(k commander.Known) notKnown {
 	case commander.NotTheShipFlown:
 		n.Why = "This ship is in storage, and the game keeps one power file, ModulesInfo.json, which it writes for the ship the player is aboard, " +
 			"so the server gives no draw for a ship in storage."
+	case commander.MarketIDNotGiven:
+		n.Why = "The game's Market.json, or the journal line that placed the player at their station, gives no market id, " +
+			"so the server cannot tell whether they are the same station."
 	default:
 		n.Why = "It was not found in the journal files."
 	}

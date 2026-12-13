@@ -10,7 +10,8 @@
 // `synthesis`, `missions`, `commander_ranks`, `unclaimed_vouchers`,
 // `stored_ships`, `stored_modules`, `powerplay_status`,
 // `current_system_politics`, `current_system_signals`,
-// `fines_and_bounties` and `trade_log`. Each tool asks a `Tracker` interface
+// `fines_and_bounties`, `trade_log` and `current_market`. Each tool asks a
+// `Tracker` interface
 // (which `*commander.Tracker` satisfies) for a view and turns it into what the
 // model reads.
 //
@@ -89,12 +90,12 @@
 // kind, `findModules`, is shared with `stored_modules`, and every paged tool
 // pages through `pageOf`.
 //
-// The `page` text of each of the five, `plotted_route`, `stored_ships`,
-// `stored_modules`, `current_system_signals` and `trade_log`, ends with one
-// sentence, that `limit` must stay the same from page to page because a page
-// starts at `page` times `limit`; a struct tag cannot hold a constant, so a
-// test holds the five to the same words and every tool with both `limit` and
-// `page` to the list. No text of
+// The `page` text of each of the six, `plotted_route`, `stored_ships`,
+// `stored_modules`, `current_system_signals`, `trade_log` and
+// `current_market`, ends with one sentence, that `limit` must stay the same
+// from page to page because a page starts at `page` times `limit`; a struct
+// tag cannot hold a constant, so a test holds the six to the same words and
+// every tool with both `limit` and `page` to the list. No text of
 // `stored_modules`, `ship_loadout` or `fitted_module` gives a kind's own name
 // as an example of one module's name. Where one kind is needed, `offers` of
 // `engineers` and `module_kind` of an `engineering_plan` entry, `oneKind`
@@ -445,6 +446,60 @@
 // player was paid, not what a market pays now, and says nothing of what any
 // other source holds of black market prices; a test holds each statement and
 // the three constants word for word.
+//
+// # The current market
+//
+// `current_market`, in `currentmarket.go`, asks `Market` and maps
+// `commander`'s market, the last commodity market the player opened, read
+// from the game's `Market.json`: the station as `commander` names it, its type
+// and system as the file writes them, `market_as_of`, the file's own time,
+// and `player_at_this_station`, `commander`'s judgement by market id; the
+// rows, the commodities `commander` judged traded, in the file's order, a
+// page at a time through `pageOf`, by `commander.DefaultMarketRows` and
+// `MaxMarketRows`; `total`, the number of those rows; and `not_traded`,
+// `commander`'s count of the others, given whenever the market is known, 0
+// included. A row shows the display name, or the code when the game wrote
+// none, and the category's display text, or its code, through `displayOr`;
+// each of its seven figures and four flags is given exactly when the file
+// gave it, a 0 and a `false` among them, and a key the file does not give is
+// left out with nothing in `not_known`. Which commodities are traded, their
+// order and every figure and count are `commander`'s: the tool pages and maps
+// and decides nothing of them. No market id reaches the answer or the log.
+//
+// When the market is not known, `market` is listed in `not_known`, with what
+// makes the game write `Market.json`, `commodities` is empty and nothing else
+// of the market is given. When it is known and `player_at_this_station` is
+// not, that part is listed: for the place's reasons in the shared words, and
+// for `commander.MarketIDNotGiven` in the words `part.missing` gives it, that
+// the file's market id or that of the station the player is at was given by
+// no line, so the server cannot tell whether they are one station. The
+// warnings are the view's own, among them those of a market file that
+// `sideFileNames` names `Market.json`; the tool adds none.
+//
+// Its description says what the tool reports and reads; that the game writes
+// the file each time the player opens a commodity market, so the figures are
+// as of `market_as_of`; that the market is the last one opened, whatever
+// station it is of, and the figures can be from an earlier visit even at that
+// station; that whether opening a black market writes the file is not known;
+// what the two prices are, a price being shown even where the station has no
+// stock or no demand; that the levels and three of the flags are the game's
+// own, which no documentation explains; that the commodities the station does
+// not trade are left out and counted, a price alone not meaning a station
+// trades a commodity; and the bound `commander.MaxMarketRows`, read from the
+// constant. Two stretches of it, each one constant written once, say what is
+// and is not known of a key no source explains: `meanPriceSentence`, that
+// `MeanPrice` is documented nowhere, is by its name probably the galactic
+// average the market screen shows, a figure Frontier sets and has changed,
+// and that no source ties a black market's price to it; and
+// `illegalElsewhereSentence`, that `IllegalElsewhere` is named neither by
+// Frontier's journal manual nor by the community's journal schemas, was first
+// seen in the files of update 4.5.0.0, means what is not known, does not say
+// whether a commodity is legal at the station, and that no file of the game
+// says what a station prohibits. The schema texts of `mean_price_cr` and
+// `illegal_elsewhere` say the same, shorter. No text of the tool says what
+// `MeanPrice` or `IllegalElsewhere` means as a fact, or that a commodity is
+// legal, illegal or prohibited at the station; a test holds each statement,
+// the two constants word for word, and a list of words no text may hold.
 //
 // # The broker's share
 //

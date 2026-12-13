@@ -98,8 +98,25 @@
 //
 // It also has builders for the content of `Status.json`, `ModulesInfo.json`
 // (`ModulesInfo`, `ModuleDraw`, `DefaultModuleDraws`), `NavRoute.json`
-// (`NavRoute`, `RouteStop`, `NavRouteClear`) and `Cargo.json`
-// (`Cargo.Content`).
+// (`NavRoute`, `RouteStop`, `NavRouteClear`), `Cargo.json`
+// (`Cargo.Content`) and `Market.json` (`MarketFile`, `Market`, `MarketItem`,
+// `DefaultMarketItems`).
+//
+// `Market.Content` writes `Market.json` as the game writes it: the top keys
+// and `"Items":[ ` on the first line, one item on a line, CR LF ends, with
+// the keys the reader does not read, the `event` and each item's `id`, and the
+// Unread keys after the game's. Its defaults are the station of the package's
+// defaults (`DefaultMarketID`, `DefaultStation`, `DefaultStationType`,
+// `DefaultSystem`), so that a default docked `Location` or `Docked` line and a
+// default `Market.json` are of one station, and three commodities by their
+// real codes with made-up ids and figures: one in stock, one wanted, and one
+// the station does not trade. The market id and each figure and flag of an
+// item are an `any` written as given, a text or a fraction among them, so that
+// a test can write a file the reader refuses, nil writing the default, 0 or
+// `false`; the three display texts, `StationLocalised`, `NameLocalised` and
+// `CategoryLocalised`, are an `any` written as given after their plain key,
+// nil writing no key; and the station's name, type and system take `Empty`.
+// It is a side file's builder and not in `Every`, which lists journal lines.
 //
 // A text field whose comment names it takes `Empty`, which writes the key with
 // an empty text, as the game writes a ship with no name: the ship's name and

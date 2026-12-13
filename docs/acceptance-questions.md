@@ -242,3 +242,11 @@ System names are well-known public systems, used as examples, and the minor fact
 | TL1 | What have I bought and sold at markets, and what profit did I make on each commodity? | Purchases and sales in two files, the older found only by the walk, newest first: each with the station held when its market is the trade's, the government kept for that market then, and the system and security of the last place line; a station's government the game wrote as Anarchy before update 4.5.0.0 and as Criminal since; a login docked that gives the station; a sale at another market with its system and no station; a sale whose line named no commodity, shown by the name the code was given; a sale of goods not bought, counted apart and never as profit; the totals, the figures per commodity, and the latest smuggling price per commodity and station, a stolen sale with no black market mark among them |
 | TL2 | Where have I sold smuggled goods, and what did each sale pay? | A filter by any of the three marks: the sales with a mark alone, no purchase, every figure of those alone |
 | TL3 | What profit did I make on narcotics? | A filter by a commodity's name, which keeps a sale whose line named no commodity: its trades, its totals and its one smuggling price |
+
+## `current_market`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| CM1 | What does the market here sell and buy, and at what prices? | The game's Market.json of the station the player is docked at, judged by its market id: the commodities the station trades, a stock or a demand above 0, in the file's order, with every figure and flag as the file wrote them, a 0 and a false among them; the commodities it does not trade left out and counted, a rare good and one marked illegal elsewhere among them |
+| CM2 | Show me more of that market's commodities. | The second page of two rows: the rows in the file's order, the total on every page, and the next page |
+| CM3 | What does the commodity market here trade? | A journal folder with no Market.json: the market not known, with how the game comes to write the file, and no row, total or station |

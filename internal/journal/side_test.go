@@ -219,7 +219,7 @@ type sideCase struct {
 	read    func(r *Reader, ctx context.Context) (state commander.SideState, empty bool, err error)
 }
 
-// sideCases are the four side files, by the Reader's method that reads each.
+// sideCases are the five side files, by the Reader's method that reads each.
 func sideCases() map[string]sideCase {
 	return map[string]sideCase{
 		"Status": {journaltest.StatusFile, journaltest.Status{}.Line(), map[string]string{
@@ -259,17 +259,28 @@ func sideCases() map[string]sideCase {
 			s, err := r.Cargo(ctx)
 			return s.State, s.At.IsZero() && !s.Value.Vessel.Given && !s.Value.Count.Given && s.Value.Inventory == nil, err
 		}},
+		"Market": {journaltest.MarketFile, journaltest.Market{}.Content(), map[string]string{
+			"no timestamp":       journaltest.Market{Omit: []string{"timestamp"}}.Content(),
+			"no list":            journaltest.Market{Omit: []string{"Items"}}.Content(),
+			"an item no name":    journaltest.Market{Items: []journaltest.MarketItem{{Name: "$gold_name;", Omit: []string{"Name"}}}}.Content(),
+			"a price as text":    journaltest.Market{Items: []journaltest.MarketItem{{Name: "$gold_name;", BuyPrice: "9000"}}}.Content(),
+			"a market id a word": journaltest.Market{MarketID: "here"}.Content(),
+			"an empty object":    `{}`,
+		}, func(r *Reader, ctx context.Context) (commander.SideState, bool, error) {
+			s, err := r.Market(ctx)
+			return s.State, s.At.IsZero() && reflect.DeepEqual(s.Value, commander.MarketFile{}), err
+		}},
 	}
 }
 
 // TestSideFileUnusable checks the routine's third outcome, for each of the
-// four side files: a file that is whole, one well-formed JSON value, and that
+// five side files: a file that is whole, one well-formed JSON value, and that
 // its decoder refuses is unusable at once, with no wait and no further try,
 // and gives nothing; a file that is not whole is still read ten times and is
 // then not ready; and the next call reads the file anew. No test waits.
 func TestSideFileUnusable(t *testing.T) {
 	cases := sideCases()
-	for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+	for _, method := range []string{"Status", "ModulePower", "Route", "Cargo", "Market"} {
 		c := cases[method]
 		t.Run(method, func(t *testing.T) {
 			for name, content := range c.refused {
@@ -286,7 +297,7 @@ func TestSideFileUnusable(t *testing.T) {
 	}
 
 	t.Run("not_whole_is_read_again", func(t *testing.T) {
-		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo", "Market"} {
 			c := cases[method]
 			for name, write := range map[string]func(f *journaltest.Folder){
 				"half written": func(f *journaltest.Folder) { f.HalfSide(c.name, c.whole) },
@@ -307,7 +318,7 @@ func TestSideFileUnusable(t *testing.T) {
 	})
 
 	t.Run("read_anew_by_the_next_call", func(t *testing.T) {
-		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo"} {
+		for _, method := range []string{"Status", "ModulePower", "Route", "Cargo", "Market"} {
 			c := cases[method]
 			f := journaltest.New(t)
 			w := &waits{}
@@ -625,9 +636,9 @@ func TestRouteFile(t *testing.T) {
 }
 
 // TestEverySideFileReadsThroughTheRoutine checks that ModulesInfo.json,
-// NavRoute.json and Cargo.json are read as Status.json is: absent is normal, an empty file
-// is read again and becomes whole, and the folder's problem is the same
-// typed error.
+// NavRoute.json, Cargo.json and Market.json are read as Status.json is:
+// absent is normal, an empty file is read again and becomes whole, and the
+// folder's problem is the same typed error.
 func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
 	type read func(r *Reader, ctx context.Context) (commander.SideState, error)
 	files := map[string]struct {
@@ -645,6 +656,10 @@ func TestEverySideFileReadsThroughTheRoutine(t *testing.T) {
 		}},
 		"Cargo": {journaltest.CargoFile, journaltest.Cargo{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
 			s, err := r.Cargo(ctx)
+			return s.State, err
+		}},
+		"Market": {journaltest.MarketFile, journaltest.Market{}.Content(), func(r *Reader, ctx context.Context) (commander.SideState, error) {
+			s, err := r.Market(ctx)
 			return s.State, err
 		}},
 	}

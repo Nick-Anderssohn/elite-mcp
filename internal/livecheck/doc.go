@@ -41,8 +41,9 @@
 // pledged against the Power the server held and that no rank it gives is above
 // the rank the rule of merits gives, and counts the parts of the politics the
 // reader gave and could not read on every place line against the raw place
-// lines that hold the key of each part, reads the four side files and checks
-// that none is whole and refused by the reader and none is still not ready
+// lines that hold the key of each part, reads the five side files,
+// `Market.json` the fifth, and checks that none is whole and refused by the
+// reader and none is still not ready
 // after three readings, counts the rebuy costs and the ammunition the reader
 // gave on every `Loadout` line against the raw `Loadout` lines that hold each
 // key, and asks the loadout of every stored ship by its id and checks that it
@@ -278,24 +279,26 @@
 //
 // # The side-file check
 //
-// `TestLiveSideFiles`, the side-file check, reads the four side files through
-// `journal` and fails when one is `commander.SideUnusable`, or is still not
+// `TestLiveSideFiles`, the side-file check, reads the five side files through
+// `journal`, `Market.json` the fifth, and fails when one is `commander.SideUnusable`, or is still not
 // ready on the last of at most three readings, an absent file passing; its
 // line, `live side files:`, gives each file's state in the check's own four
-// words, `absent`, `present`, `not_ready` and `unusable`, and the number of
-// readings, and nothing of a file's content. `TestLivePower` and
+// words, `absent`, `present`, `not_ready` and `unusable`, the market file's
+// after `market=`, and the number of readings, and nothing of a file's
+// content. `TestLivePower` and
 // `TestLiveSideFiles` are given the `journal.Options` their readers are made
 // with, and their `Logic` tests pass Options whose `Wait` returns at once.
 //
-// TestLiveSideFiles is the side-file check. It reads the four side files,
-// Status.json, ModulesInfo.json, NavRoute.json and Cargo.json, through
-// journal, and fails when one is commander.SideUnusable: whole, and refused by
-// the reader. A file that is not ready is read again, at most three readings
-// of the four files in all, and fails the check when it is still not ready on
-// the last; an absent file passes. Its line, which starts "live side files:",
-// gives each file's state on the last reading in the check's own four words,
-// absent, present, not_ready and unusable, and the number of readings, and
-// nothing of a file's content.
+// TestLiveSideFiles is the side-file check. It reads the five side files,
+// Status.json, ModulesInfo.json, NavRoute.json, Cargo.json and Market.json,
+// through journal, and fails when one is commander.SideUnusable: whole, and
+// refused by the reader. A file that is not ready is read again, at most three
+// readings of the five files in all, and fails the check when it is still not
+// ready on the last; an absent file passes. Its line, which starts "live side
+// files:", gives each file's state on the last reading in the check's own four
+// words, absent, present, not_ready and unusable, in the order status=,
+// modules_info=, nav_route=, cargo= and market=, and the number of readings,
+// and nothing of a file's content.
 //
 // # The station comparison
 //

@@ -1599,3 +1599,45 @@ func carriesAMark(row map[string]any) bool {
 	}
 	return false
 }
+
+// The names of the live checks of an answer of current_market, as a finding
+// carries them.
+const (
+	checkStockOrDemand = "has_a_stock_or_a_demand_above_zero_in_every_row"
+	checkAtMostRows    = "has_at_most_the_rows_asked_for"
+)
+
+// marketRowsAreTraded requires every row of current_market's commodities to
+// have a stock or a demand that is a number above zero: the tool shows only
+// the commodities the station trades.
+func marketRowsAreTraded(result map[string]any) *Finding {
+	rows, _ := liveRows(result, commodityRows)
+	for _, row := range rows {
+		if !numberAboveZero(row["stock"]) && !numberAboveZero(row["demand"]) {
+			return &Finding{Check: checkStockOrDemand, Field: commodityRows + "[]"}
+		}
+	}
+	return nil
+}
+
+// notBelowZeroWhenGiven requires the result's field, when given, to be a
+// number not below zero: a count an answer gives only when it knows it.
+func notBelowZeroWhenGiven(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if raw, present := result[field]; present && !numberNotBelowZero(raw) {
+			return &Finding{Check: checkNotBelowZero, Field: field}
+		}
+		return nil
+	}
+}
+
+// rowsAtMost requires the list under key, when it is a list of objects, to
+// hold at most n rows: a page asked with a limit of n.
+func rowsAtMost(key string, n int) liveRule {
+	return func(result map[string]any) *Finding {
+		if rows, ok := liveRows(result, key); ok && len(rows) > n {
+			return &Finding{Check: checkAtMostRows, Field: key}
+		}
+		return nil
+	}
+}

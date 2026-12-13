@@ -167,6 +167,7 @@ func TestInstructionsNameEveryTool(t *testing.T) {
 		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
 		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
 		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
+		"current_market":         {"current_market", "last commodity market opened"},
 		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
 		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
 		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
@@ -298,6 +299,45 @@ func TestInstructionsNameTheTradeLogBriefly(t *testing.T) {
 	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
 		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
 	}
+}
+
+// maxMarketWordsChars is the most characters the words of the instructions
+// that name current_market may have, counted from the space before the
+// tool's name up to the semicolon that ends them.
+const maxMarketWordsChars = 80
+
+// TestInstructionsNameCurrentMarketBriefly checks the words of the
+// instructions that name current_market: they are exactly the words planned,
+// once, right after the semicolon that ends the clause of ship_cargo and
+// before the space that starts the next clause; they are at most
+// maxMarketWordsChars long; and the instructions stay under
+// maxInstructionsChars.
+func TestInstructionsNameCurrentMarketBriefly(t *testing.T) {
+	const want = " current_market, prices, stock and demand at the last commodity market opened;"
+	if marketWords != want {
+		t.Errorf("marketWords is %q, want %q", marketWords, want)
+	}
+	if n := strings.Count(instructions, want); n != 1 {
+		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
+	}
+	start := strings.Index(instructions, "ship_cargo, ")
+	if start < 0 {
+		t.Fatalf("no clause of the instructions starts with ship_cargo: %q", instructions)
+	}
+	clause, _, ended := strings.Cut(instructions[start:], ";")
+	if !ended {
+		t.Fatalf("no semicolon ends the clause of ship_cargo: %q", instructions[start:])
+	}
+	if !strings.Contains(instructions, clause+";"+want+" ") {
+		t.Errorf("the words do not come right after the clause of ship_cargo: %q", instructions)
+	}
+	if n := utf8.RuneCountInString(want); n > maxMarketWordsChars {
+		t.Errorf("the words have %d characters, want at most %d: %q", n, maxMarketWordsChars, want)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
 }
 
 // maxSynthesisWordsChars is the most characters the words of the
@@ -554,6 +594,7 @@ var stateTools = map[string]bool{
 	"current_system_signals":  true,
 	"fines_and_bounties":      true,
 	"trade_log":               true,
+	"current_market":          true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

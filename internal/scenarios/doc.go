@@ -55,6 +55,23 @@
 // plus their sales, and that each smuggling price has a sale or more and a
 // mark; and, for `TL2`, that every trade is a sale with a mark.
 //
+// The folder `market_file`, of `CM1` and `CM2`, the scenarios of
+// `current_market` with `CM3` on the folder `commander`, which holds no
+// `Market.json`, is one login docked at a well-known public station and the
+// game's `Market.json` of that station, of the same market id, written a
+// minute later: eight of the game's own commodities, with made-up ids and
+// figures that show no rule of the game, five of them with a stock or a
+// demand above 0 and three with neither, a rare good and one marked illegal
+// elsewhere among the three. The checks of `CM1` and `CM2` assert every field
+// of each row shown and its order exactly, the folder's own values written
+// out here, and the count left out. Their `LiveCheck` asserts no figure, no
+// number of rows and no bracket's range: `market_as_of` given unless the
+// market is listed in `not_known`; the commodities a list; each row's name,
+// code and figures, each a whole number not below 0; a stock or a demand
+// above 0 in every row; `total` covering the rows shown; `not_traded` not
+// below 0 when given; and `player_at_this_station` true or false unless it or
+// the market is listed; and, for `CM2`, at most 2 rows.
+//
 // # A ship named by its id
 //
 // A scenario whose call names a ship of its hand-built folder by its id, in

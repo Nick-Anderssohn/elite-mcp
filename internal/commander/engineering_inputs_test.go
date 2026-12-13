@@ -19,7 +19,7 @@ func engineeringInputs(t *testing.T, tr *Tracker) EngineeringInputsView {
 
 // sideFileCalls is how many side files a fake source was asked for.
 func sideFileCalls(src *fakeSource) int {
-	return src.statusCalls + src.modulePowerCalls + src.routeCalls + src.cargoCalls
+	return src.statusCalls + src.modulePowerCalls + src.routeCalls + src.cargoCalls + src.marketCalls
 }
 
 func TestEngineeringInputsComeFromOneSnapshot(t *testing.T) {

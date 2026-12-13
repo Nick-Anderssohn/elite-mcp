@@ -680,6 +680,16 @@ func markedAnswer() map[string]any {
 			"station": m("latest_smuggling_prices.station"), "price_cr": 4500, "sold_at": m("latest_smuggling_prices.sold_at"),
 			"black_market": true, "sales": 1,
 		}},
+		// current_market's: one commodity in stock, with every field, and the
+		// player at the market's station. station, station_type and system
+		// are commander_status' own, above; total, which engineers' rows
+		// share, counts the one row; not_known lists no market.
+		"market_as_of": m("market_as_of"), "not_traded": 3, "player_at_this_station": true,
+		"commodities": []any{map[string]any{
+			"name": m("commodities.name"), "code": m("commodities.code"), "category": m("commodities.category"),
+			"buy_price_cr": 9500, "sell_price_cr": 9100, "mean_price_cr": 9400, "stock": 1200, "demand": 1,
+			"stock_bracket": 2, "demand_bracket": 0, "producer": true, "consumer": false, "rare": false, "illegal_elsewhere": false,
+		}},
 	}
 }
 

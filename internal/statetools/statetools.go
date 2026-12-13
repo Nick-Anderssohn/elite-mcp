@@ -32,6 +32,7 @@ type Tracker interface {
 	Politics(ctx context.Context) (commander.PoliticsView, error)
 	Signals(ctx context.Context) (commander.SignalsView, error)
 	Trades(ctx context.Context) (commander.TradesView, error)
+	Market(ctx context.Context) (commander.MarketView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -55,6 +56,7 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addPlottedRoute,
 		addMaterials,
 		addShipCargo,
+		addCurrentMarket,
 		addEngineers,
 		addEngineeringPlan,
 		addMaterialTrade,

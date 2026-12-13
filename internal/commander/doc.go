@@ -425,6 +425,45 @@
 // wrapping. `DefaultTradeRows` and `MaxTradeRows`, 25, are the page of the
 // tool.
 //
+// # The current market
+//
+// The commodity market the player last opened, in `market.go`, is
+// `Market.json`, judged by `State.judgeMarket`, the fifth judge, in the order
+// of `judgeRoute`: a file absent is a market not known, `NotWrittenYet`, with
+// no warning; a file not ready or unusable is not known, `NotWrittenYet`, with
+// the warning `sideFileWarnings` gives for `MarketSideFile`; with no commander
+// it is not known for the reason the route gives then; a file of another
+// commander, by `ofAnotherCommander`, is not known, `NotWrittenYet`, with
+// `WarnSideFileOfAnotherCommander` naming `MarketSideFile`; and otherwise the
+// market is known. The file is of the last market opened, whatever station
+// that is, never read as the station the player is at. A market known gives
+// the file's own time; the station as the file names it, its
+// `StationName_Localised` when given and otherwise its `StationName`, not given
+// when it gives neither, never looked up in the display texts the state keeps
+// by name, since the journal lines of the file's station may lie beyond what
+// the question reads; the station's type and the system as the file writes
+// them; the commodities traded, those whose stock or demand is given and above
+// 0, in the file's order, each with its code and its category's code in their
+// normal form (`gamedata.Normalize`), their display texts, and the seven
+// figures and four flags each given exactly when the file gave it, a 0 and a
+// `false` among them; and `NotTraded`, how many items the file lists that are
+// not traded, which the tool needs, since it sums nothing. A price above 0 is
+// not a commodity traded, and neither `Producer` nor `Consumer` decides it.
+// The market id is no part of the view.
+//
+// Whether the player is at the file's station is judged by market id alone,
+// never by a name, since a station's name can be a display text, a carrier's
+// callsign or a colonisation ship's symbol: not given for the place's reason
+// when the place is not known; `MarketIDNotGiven` when the file gives no
+// market id; `false` when the player is at no station; `MarketIDNotGiven` when
+// they are at a station whose market id no journal line gave; and otherwise
+// whether the two ids are one. "At a station" is what `dockedAt` reads,
+// through `atStation`: docked, or on foot in the station, the station as the
+// place rules set and clear it. `MarketIDNotGiven`, a `Known`, is a judgement
+// the file's market id, or the station's, leaves open; its `String` is
+// `market id not given`. `DefaultMarketRows` and `MaxMarketRows`, 100, are the
+// page of the tool.
+//
 // # Politics of the system
 //
 // The politics of the system, in `politics.go`, are those of the last
@@ -498,7 +537,18 @@
 // reads no side file: every trade line, place line, docking and header its
 // answer rests on is inside what the walk reads, and the answer does not
 // depend on what was asked before; its view, `TradesView`, carries no warning
-// of its own. `Tracker.Signals` needs a login
+// of its own. `Tracker.Market` needs a login and a place, against which the
+// player's station is judged, and, when the player is at a station whose
+// market id the state does not hold, every older journal file back to the
+// line that gives it, or to the look-back cap (`needStationMarket`): a line of
+// the same station that gives none, as an on-foot login in a station, keeps
+// the one held, so without it the answer would depend on whether another
+// question had read older files. No need of it depends on the file's time. It
+// reads `Market.json` once, after the journal, and no other question reads
+// that file; its view, `MarketView`, carries `Meta` and the market, and
+// nothing of its answer depends on what was asked before but the rule every
+// side file shares, that a file of another commander is judged by the logins
+// the journals held show. `Tracker.Signals` needs a login
 // alone and reads no side file, so its answer, all of it from lines after the
 // last login, does not depend on what was asked before.
 //
@@ -532,7 +582,8 @@
 // name, and the state keeps the text the journal last gave a station's name,
 // by that name with capitals set aside, a fact of the game as a ship type's
 // display name is: every view shows a station's name through one function, the
-// text kept for it or else the name, the station the player is at, a mission's
+// text kept for it or else the name, but the market's station, which is named
+// as `Market.json` names it (see "The current market"), the station the player is at, a mission's
 // origin and destination, and the station of a stored ship or module and of
 // the head of each list, whose rows are ordered by the name shown; what is
 // held, compared and kept by market id is the name the plain key gives, so a
@@ -613,7 +664,7 @@
 // builds for the call from one reading of the clock, and then reads
 // `ModulesInfo.json` once for a question that judges it, walks back into older
 // files while a need of the question is unmet (at most `LookBack`, 180 days),
-// applies the events through `State`, judges the side files, each of the four
+// applies the events through `State`, judges the side files, each of the five
 // judges giving `WarnSideFileUnusable` for a `SideUnusable` file, from the one
 // place that decides which warning a side file's state gives, and judging the
 // rest as for one not ready, so that an unusable `NavRoute.json` is never "no

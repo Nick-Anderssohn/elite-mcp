@@ -24,6 +24,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 |---|---|---|
 | Find stations by service, material trader, technology broker | 1 | Built |
 | Find where to buy or sell a commodity | 1 | Built |
+| The whole market of one named station, with the goods it prohibits | After 2, request 4 of the fifth round | Built: every commodity a station found by its name sells or buys, with its category, prices, supply and demand, those that are neither left out and counted, and the goods Spansh lists the station as prohibiting (`station_market`). Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
 | Find where a ship or a module is sold | 1 | Built |
 | Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
 | Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
@@ -101,6 +102,18 @@ The tool names below are provisional. They may change after the owner's hands-on
 - **A rare goods search gives,** for each station, the rare goods that come from it (`home_rare_goods`), at most 4, each with the price the player pays and the supply Spansh last had for it, either of which can be 0, and how many more there are. Spansh marks which goods are rare and where each comes from; the server holds no list of rare goods.
 - **Not known:** an allocation limit. Spansh holds none: for a rare good it has the supply, demand and prices it has for any commodity, and what the supply of a rare good means is not known. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. To sell a rare good, it is named with intent `sell`; on 2026-12-11 such a search, with fleet carriers and settlements left out, found no station for any of the four rare goods tried, which is what Spansh held that day and not a rule of the game.
 - **Limits:** one commodity per call, or the rare goods search. There is no price limit as a filter; results are sorted by price instead.
+
+### `station_market` (built)
+
+**Answers:** "What does Daedalus in Sol buy and sell?" "Which goods are banned at Abraham Lincoln in Sol?"
+
+- **The station is found by its name,** matched as `find_stations` matches a station's name. Fleet carriers and Odyssey settlements are left out unless asked for. When several stations of the kinds searched carry the name, the answer is the one nearest the reference system, and it counts the others; `find_stations` with `station_name` lists them, and naming a system near another one gives that one's market.
+- **Each commodity gives:** its name and category as Spansh names them, whether it is for sale and whether it is wanted, the price the player pays and the supply, the price the player is paid and the demand, each as Spansh last had it, and Spansh's marks of a rare good and of the station it comes from. A commodity is for sale when its supply is above 0, and wanted when its demand is 2 or more: Spansh lists a commodity a station sells with a demand of 1, which is no demand.
+- **Left out and counted:** the commodities Spansh lists at the station that are neither for sale nor wanted. An entry with no supply may be a good sold out, so the answer never says the station does not trade it.
+- **The goods the station prohibits,** as Spansh lists them, at most 25, with how many more there are. Spansh has such a list for only some stations: a station without one is one Spansh lists no prohibited goods for, never one that prohibits nothing, and the answer says so in words.
+- **Pages and order:** the commodities come ordered by category and then by name, up to 175 a page, which holds the whole of every market measured; the answer gives how many there are in all and the next page to ask for.
+- **Data age:** when the market was last reported, and the whole hours since. The market is shown whatever its age.
+- **Not known:** the galactic average price and black market prices, which Spansh does not hold.
 
 ### `find_ships_and_modules` (built)
 

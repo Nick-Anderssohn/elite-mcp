@@ -25,6 +25,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Find stations by service, material trader, technology broker | 1 | Built |
 | Find where to buy or sell a commodity | 1 | Built |
 | The whole market of one named station, with the goods it prohibits | After 2, request 4 of the fifth round | Built: every commodity a station found by its name sells or buys, with its category, prices, supply and demand, those that are neither left out and counted, and the goods Spansh lists the station as prohibiting (`station_market`). Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
+| Stations by government, type, a commodity they prohibit and the time of their record; a warning when Spansh lists a value the server does not map | After 2, request 5 of the fifth round | Built: `find_stations` filters by `government`, `station_types`, `prohibited_commodity` and `updated_after`, and each row gives the station's government and allegiance and, on a planet's surface, its body; `find_stations`, `find_systems` and `find_bodies` warn when Spansh's list for a filter the search used holds a value the server does not map. Not built: a filter by allegiance, the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
 | Find where a ship or a module is sold | 1 | Built |
 | Find planets and moons by material, signals, rings, hotspots, kind | 1 | Built |
 | Find systems by faction state, allegiance, security, Powerplay | 1 | Built |
@@ -68,7 +69,7 @@ The tool names below are provisional. They may change after the owner's hands-on
 
 ### `find_stations` (built)
 
-**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Record Cleaner that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?"
+**Answers:** "Where is the nearest raw material trader with a large pad?" "Is there a Guardian technology broker within 100 ly?" "Where is the nearest Record Cleaner that is not a fleet carrier?" "What services does Jameson Memorial offer?" "Which stations in this system have a shipyard?" "Which stations near Sol prohibit Narcotics?" "Which surface ports near Sol have a criminal government, and on which body is each?"
 
 - **Filters:**
   - The station's name. Capitals do not matter. A misspelt name gets the closest names back. A fleet carrier or a settlement is found by name only when the search also asks for carriers or settlements.
@@ -80,12 +81,20 @@ The tool names below are provisional. They may change after the owner's hands-on
   - Greatest distance from the arrival star, in light seconds.
   - Fleet carriers and Odyssey settlements are left out unless asked for.
   - The minor faction that controls the station, by its name (`controlling_faction`).
-- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, what controls it as Spansh names it, and the data's age. What controls a station is most often a minor faction, and can be a name that is no faction of its system, such as the word `FleetCarrier` on a fleet carrier.
+  - The government of what controls the station, any of those named (`government`): communism, confederacy, cooperative, corporate, criminal, democracy, dictatorship, engineer, feudal, megaconstruction, none, patronage, prison, prison colony, private ownership, theocracy. Criminal is the government the game has shown as Criminal since its update 4.5.0.0, which Spansh and the game's symbol still call Anarchy; anarchy is no government here, and stays `find_systems`' security level of a system with no police. `find_systems` and `system_factions` show Spansh's own word for a government, such as Anarchy.
+  - The type of station, any of those named (`station_types`), each Spansh's type name in lower case with `_` for a space, such as `planetary_port` for Planetary Port. Fleet carriers and settlements are no types here: their own switches add them to the types given.
+  - A commodity the station prohibits (`prohibited_commodity`), by its name, matched against Spansh's list of prohibited goods ignoring case, spaces and punctuation; a name the list lacks is refused with the names to choose from.
+  - The time Spansh last updated the station's record (`updated_after`): at or after a time with its zone, or a date read as the start of that day in UTC, and no later than now, so a record dated in the future is left out. A time later than now, or one the tool cannot read, is refused before anything is read or sent.
+- **Each result gives:** station name, system, distance, distance from the arrival star, station type, whether it is a station, fleet carrier or settlement, largest pad, whether it is on a surface, its services, its material trader and technology broker kinds, the government and allegiance of what controls it, each when Spansh gives one the server knows, the government in the words of the filter (`criminal` for Spansh's Anarchy), for a station on a planet's surface the body it is on (`body`), when Spansh names one, what controls it as Spansh names it, and the data's age. What controls a station is most often a minor faction, and can be a name that is no faction of its system, such as the word `FleetCarrier` on a fleet carrier.
 - **Limits:**
   - There is no "medium pad or larger" filter, because Spansh cannot answer it reliably. Each result reports the station's largest pad instead.
   - Spansh cannot search stations by the factions present in their system: it ignores that filter. To leave out the systems a faction is in, search `find_systems` with `factions_absent`, then `find_stations` inside a system it returns. What controls a fleet carrier cannot be asked for.
   - Interstellar Factors cannot be asked for: the game's update 4.5.0.0 removed the service. Spansh still lists it on many stations whose data was reported before the update, and a result leaves it out.
   - Since the game's update 4.5.0.0, where a black market is depends on the system's security level and on the criminal factions in it, so a row last updated before the update can list a black market the station no longer has. The description says so; it says nothing of which security levels or factions, nor of a station that gained one.
+  - Spansh lists prohibited goods for only some stations, so a station a `prohibited_commodity` search leaves out may prohibit the commodity too. A row does not list the goods a station prohibits; `station_market` does.
+  - Allegiance is not a filter: Spansh leaves a station's allegiance out when its faction is independent, so a filter for independent would find almost none. A row without an allegiance does not mean the station has none.
+  - Spansh names no body for a station in space, so only a station on a planet's surface has a `body`, and the body an orbital station orbits is not shown.
+  - When Spansh's list for the government, material trader or technology broker holds a value the server does not map, a search by that filter says so in `warnings`: stations with such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_commodity_markets` (built)
 
@@ -153,6 +162,7 @@ The tool names below are provisional. They may change after the owner's hands-on
   - About half of all bodies have no volcanism recorded, and a volcanism search does not find those.
   - There is no filter for temperature, terraformable bodies or undiscovered bodies.
   - It does not say which species the biological signals are.
+  - When Spansh's list of the Powerplay states of a body's system holds a value the server does not map, a search by `system_power_state` says so in `warnings`: bodies whose system has such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_systems` (built)
 
@@ -178,6 +188,7 @@ The tool names below are provisional. They may change after the owner's hands-on
   - There is no filter by government or by economy. Results show these, but a search cannot ask for them. Nor is there one for a named faction in a given state, or for a faction's government, allegiance or influence.
   - Spansh has no filter for a faction that must be absent, so the server never asks it for one: it makes the search without `factions_absent` and leaves out of the page the systems that list such a faction. A page means what it always means, the rows from page times limit in Spansh's answer, so it can hold fewer rows than the limit, or none, while `next_page` says the search goes on. The answer then gives `systems_scanned` and `systems_dropped`, how many systems of Spansh's answer the page looked at and how many it left out, and `total` counts the systems before any was left out; the hint says whether the scan reached the end of Spansh's answer, and the answer says nothing of the systems after the page.
   - A row shows no pending or recovering states; `system_factions` shows them.
+  - When Spansh's list of allegiances, security levels or Powerplay states holds a value the server does not map, a search by that filter, a search by `pledge_role` of reinforcement or undermining among them, says so in `warnings`: systems with such a value are not found by that filter and show no value for it, until the server is updated.
 
 ### `find_stars` (built)
 

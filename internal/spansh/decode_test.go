@@ -50,16 +50,22 @@ func TestDecodeStations(t *testing.T) {
 		}
 		got := page.Stations[0]
 		want := search.Station{
-			MarketID:        3228837888,
-			Name:            "Broglie Terminal",
-			Type:            "Ocellus Starport",
-			Class:           search.ClassStation,
-			SystemName:      "61 Cygni",
-			DistanceLY:      11.3687311022383,
-			ArrivalLS:       24.02223,
-			Planetary:       false,
-			LargestPad:      search.PadLarge,
-			MaterialTrader:  search.TraderRaw,
+			MarketID:       3228837888,
+			Name:           "Broglie Terminal",
+			Type:           "Ocellus Starport",
+			Class:          search.ClassStation,
+			SystemName:     "61 Cygni",
+			DistanceLY:     11.3687311022383,
+			ArrivalLS:      24.02223,
+			Planetary:      false,
+			LargestPad:     search.PadLarge,
+			MaterialTrader: search.TraderRaw,
+			// The row was trimmed before the adapter read a government, an
+			// allegiance or a body, so it holds none; its type is decoded.
+			Government:      "",
+			Allegiance:      "",
+			Body:            "",
+			StationType:     search.StationTypeOcellusStarport,
 			UpdatedAt:       time.Date(2026, 12, 4, 17, 8, 21, 0, time.UTC),
 			MarketUpdatedAt: time.Date(2026, 12, 4, 17, 8, 21, 0, time.UTC),
 		}

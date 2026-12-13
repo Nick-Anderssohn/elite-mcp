@@ -141,6 +141,14 @@ var stationCases = []stationCase{
 	// Appended last: other tests take a case by its place in the list.
 	{"RecordCleaner", "record_cleaner", recordCleanerQuery()},
 	{"ControlledByFaction", "controlled_by_faction", controlledByFactionQuery()},
+	{"ProhibitedNarcotics", "prohibited_narcotics", prohibitedNarcoticsQuery()},
+}
+
+// prohibitedNarcoticsQuery is a search for the stations within 30 ly of Sol
+// that Spansh lists as prohibiting Narcotics, with a page of 3. It is the one
+// case of the golden set that reads the prohibited goods.
+func prohibitedNarcoticsQuery() search.StationQuery {
+	return search.StationQuery{ReferenceSystem: "Sol", MaxDistanceLY: 30, ProhibitedCommodity: "Narcotics", Limit: 3}
 }
 
 // stationMarketCase is one station market search of the golden set: the

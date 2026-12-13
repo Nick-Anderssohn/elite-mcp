@@ -102,7 +102,7 @@ func landable(v bool) *bool { return &v }
 // JSON.
 func buildBody(t *testing.T, q search.BodyQuery) built {
 	t.Helper()
-	req, err := seededClient(t).bodySearch(context.Background(), servicedBody(t, q))
+	req, _, err := seededClient(t).bodySearch(context.Background(), servicedBody(t, q))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -640,7 +640,7 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 			SystemPowerStates:       []search.PowerState{search.PowerStateFortified},
 			SystemControllingPowers: []string{"Yuri Grom"},
 		})
-		if _, err := c.bodySearch(ctx, q); err != nil {
+		if _, _, err := c.bodySearch(ctx, q); err != nil {
 			t.Fatalf("the service's own query: %v", err)
 		}
 		q.Subtypes, q.Materials = slices.Clone(q.Subtypes), slices.Clone(q.Materials)
@@ -661,7 +661,7 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnresolvedSystemControllingPower": every(func(q *search.BodyQuery) { q.SystemControllingPowers[0] = "yuri grom" }),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := c.bodySearch(ctx, q)
+			_, _, err := c.bodySearch(ctx, q)
 			if err == nil {
 				t.Fatal("no error")
 			}

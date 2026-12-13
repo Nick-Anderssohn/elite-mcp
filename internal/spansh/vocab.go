@@ -48,6 +48,54 @@ var brokerNames = map[search.TechBroker]string{
 	search.BrokerHuman:    "Human",
 }
 
+// governmentNames is each station government's name in Spansh's stations
+// government list. GovernmentCriminal is the government the game has shown as
+// Criminal since its update 4.5.0.0, which Spansh and the game's symbol
+// ($government_Anarchy;) still call Anarchy: it maps to Anarchy alone, since
+// on 2026-12-12 Spansh's list held no second spelling of it. If Spansh
+// renames it, a search by government is refused as for any renamed value, and
+// the note of the list's values the mapping lacks names the new one (see
+// coveredGovernment); the mapping waits for the owner.
+var governmentNames = map[search.Government]string{
+	search.GovernmentCommunism:        "Communism",
+	search.GovernmentConfederacy:      "Confederacy",
+	search.GovernmentCooperative:      "Cooperative",
+	search.GovernmentCorporate:        "Corporate",
+	search.GovernmentCriminal:         "Anarchy",
+	search.GovernmentDemocracy:        "Democracy",
+	search.GovernmentDictatorship:     "Dictatorship",
+	search.GovernmentEngineer:         "Engineer",
+	search.GovernmentFeudal:           "Feudal",
+	search.GovernmentMegaconstruction: "Megaconstruction",
+	search.GovernmentNone:             "None",
+	search.GovernmentPatronage:        "Patronage",
+	search.GovernmentPrison:           "Prison",
+	search.GovernmentPrisonColony:     "Prison Colony",
+	search.GovernmentPrivateOwnership: "Private Ownership",
+	search.GovernmentTheocracy:        "Theocracy",
+}
+
+// stationTypeNames is each station type's name in Spansh's stations type
+// list: the domain's value is the name in lower case with _ for a space. The
+// fleet carrier's type and the settlement's (classTypes) are not mapped: the
+// domain has no station type for them, and a query adds those classes with
+// its two switches.
+var stationTypeNames = map[search.StationType]string{
+	search.StationTypeAsteroidBase:               "Asteroid base",
+	search.StationTypeCoriolisStarport:           "Coriolis Starport",
+	search.StationTypeDockablePlanetStation:      "Dockable Planet Station",
+	search.StationTypeDodecStarport:              "Dodec Starport",
+	search.StationTypeMegaShip:                   "Mega ship",
+	search.StationTypeOcellusStarport:            "Ocellus Starport",
+	search.StationTypeOrbisStarport:              "Orbis Starport",
+	search.StationTypeOutpost:                    "Outpost",
+	search.StationTypePlanetaryConstructionDepot: "Planetary Construction Depot",
+	search.StationTypePlanetaryOutpost:           "Planetary Outpost",
+	search.StationTypePlanetaryPort:              "Planetary Port",
+	search.StationTypeSpaceConstructionDepot:     "Space Construction Depot",
+	search.StationTypeSurfaceSettlement:          "Surface Settlement",
+}
+
 // classTypes is the station type that makes each class other than
 // ClassStation. Every type not named here, including any type a game update
 // adds, is ClassStation. Spansh's list also holds "Surface Settlement", a
@@ -235,18 +283,20 @@ var starSubtypes = map[search.StarKind][]string{
 // holds the surface signal kinds. Power names come from controlling_power,
 // and faction states from the states of minor_faction_presences. Station
 // names have no list: search.VocabStation is resolved through
-// FindStationNames, so Names refuses it.
+// FindStationNames, so Names refuses it. The prohibited goods come from the
+// name key of the stations search's prohibited_commodities list.
 var vocabFields = map[search.OpenVocabulary]listField{
-	search.VocabCommodity:    fieldMarket,
-	search.VocabShip:         fieldShips,
-	search.VocabModule:       fieldModules,
-	search.VocabMaterial:     fieldMaterials,
-	search.VocabRingHotspot:  fieldRingSignals,
-	search.VocabBodySubtype:  fieldSubtype,
-	search.VocabVolcanism:    fieldVolcanism,
-	search.VocabAtmosphere:   fieldAtmosphere,
-	search.VocabPower:        fieldControllingPower,
-	search.VocabFactionState: fieldFactionStates,
+	search.VocabProhibitedCommodity: fieldProhibitedCommodities,
+	search.VocabCommodity:           fieldMarket,
+	search.VocabShip:                fieldShips,
+	search.VocabModule:              fieldModules,
+	search.VocabMaterial:            fieldMaterials,
+	search.VocabRingHotspot:         fieldRingSignals,
+	search.VocabBodySubtype:         fieldSubtype,
+	search.VocabVolcanism:           fieldVolcanism,
+	search.VocabAtmosphere:          fieldAtmosphere,
+	search.VocabPower:               fieldControllingPower,
+	search.VocabFactionState:        fieldFactionStates,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -309,7 +359,61 @@ var (
 	signalsByName   = reverse(signalNames)
 	ringTypesByName = reverse(ringTypeNames)
 
+	governmentsByName  = reverse(governmentNames)
+	stationTypesByName = reverse(stationTypeNames)
+
 	allegiancesByName = reverse(allegianceNames)
 	securitiesByName  = reverseMany(securityNames)
 	powerStatesByName = reverse(powerStateNames)
 )
+
+// coveredList is the value list of a covered filter: one whose values the
+// adapter maps from a closed set of the domain, and whose values the mapping
+// lacks it notes on the page of a search that sends the filter (see
+// noteUnmapped), so the answer can say that such a row is not found by the
+// filter and shows no value for it. unmapped gives the values of a list the
+// mapping lacks, in the list's order, from the mapping read the other way, so
+// a value any spelling of a domain value holds is mapped: for security, a
+// criminal level's raw key as well as its new name.
+type coveredList struct {
+	field    listField
+	unmapped func(list []string) []string
+}
+
+// unmappedBy returns the function that gives the values of a list that
+// byName lacks, in the list's order.
+func unmappedBy[T any](byName map[string]T) func([]string) []string {
+	return func(list []string) []string {
+		var out []string
+		for _, v := range list {
+			if _, ok := byName[v]; !ok {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+}
+
+// The covered lists, and only they: a system search's allegiance, security
+// and Powerplay state; a body search's Powerplay state of the body's system;
+// and a station search's government, material trader and technology broker.
+// The lists of station services, body signals, station types, star kinds,
+// ring types and module ratings are not covered: the first four hold values
+// the server leaves out on purpose.
+var (
+	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
+	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}
+	coveredPowerState       = coveredList{fieldPowerState, unmappedBy(powerStatesByName)}
+	coveredSystemPowerState = coveredList{fieldSystemPowerState, unmappedBy(powerStatesByName)}
+	coveredGovernment       = coveredList{fieldGovernment, unmappedBy(governmentsByName)}
+	coveredMaterialTrader   = coveredList{fieldMaterialTrader, unmappedBy(tradersByName)}
+	coveredTechnologyBroker = coveredList{fieldTechnologyBroker, unmappedBy(brokersByName)}
+)
+
+// coveredLists is every covered list, in the order of the notes of a system
+// search, a body search and a station search.
+var coveredLists = []coveredList{
+	coveredAllegiance, coveredSecurity, coveredPowerState,
+	coveredSystemPowerState,
+	coveredGovernment, coveredMaterialTrader, coveredTechnologyBroker,
+}

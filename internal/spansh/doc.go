@@ -128,8 +128,10 @@
 // `search.StationQuery.WholeMarket`), and the row's `prohibited_commodities`,
 // a list of objects with a `name`, only when it asks for the prohibited goods
 // (`selection.prohibited`, from `search`'s one rule,
-// `search.StationQuery.ReadsProhibitedCommodities`), as the market is read
-// only for a search that asks about it, so no other search fails on either. A
+// `search.StationQuery.ReadsProhibitedCommodities`, which holds for the
+// whole-market query and for a query with a prohibited commodity), as the
+// market is read only for a search that asks about it, so no other search
+// fails on either; only the whole-market query reads the whole market. A
 // prohibited name empty or only spaces is left out; a row without the key, or
 // with an empty list, has none, which never means the station prohibits
 // nothing; a list of another shape is a `*search.SourceContractError` naming
@@ -137,6 +139,60 @@
 // `station_market_abraham_lincoln`, with the station name lookups of the two
 // names, replay through the service and the adapter, and a row of another
 // name and an answer with no row are served from answers already in the set.
+//
+// # Station filters, row facts and the notes of unmapped values
+//
+// It maps a station's government (`governmentNames`) and type
+// (`stationTypeNames`) to Spansh's names: `search.GovernmentCriminal` to
+// `Anarchy` alone, Spansh's and the game's symbol's name for the government
+// the game has shown as Criminal since its update 4.5.0.0, with no second
+// spelling until Spansh lists one, and every other government and type to its
+// own words with capitals and spaces; the types of fleet carriers and
+// settlements are not station types. It reads two more station value lists:
+// `government`, a simple list, and `prohibited_commodities`, a combined list
+// read under its key `name`, which backs `search.VocabProhibitedCommodity`.
+// A station search writes four more filters, each by its typed builder and
+// only for a field the query gives: `"government": {"value": [...]}`, every
+// mapped name of `Governments`, two values meaning either; the one `type`
+// group, which with `StationTypes` holds every type of Spansh's list that
+// `search.StationQuery.IncludesStation` admits, each asked type first checked
+// against the list as a mapped value is, and without them is what it was;
+// `"prohibited_commodities": [{"name": {"value": ["<name>"]}}]`, written by
+// `eachRequired` with the name `search.Service` resolved; and `"updated_at":
+// {"comparison": "<=>", "value": [<from>, <to>]}` from the window of
+// `UpdatedAfter` (`search.StationQuery.UpdatedWindow`) by `updatedWithin`, so
+// the range never reaches outside the window rows are verified against; a
+// query with an `UpdatedAfter` and no window is the caller's bug. A mapped
+// government or asked type the list lacks is a
+// `*search.SourceValueMissingError` naming the value, and no search is sent.
+// Every station row decodes, whatever the query, its `government` through the
+// mapping, its `allegiance` through the systems' allegiance mapping, so
+// `Frontline Solutions` and a missing key decode as none and never as
+// independent, its `body_name` as written and its type through the type
+// mapping, each empty for a value the mapping lacks.
+//
+// A search notes, on its page's `Unmapped`, each value of the list of a
+// covered filter it sends that the mapping lacks, read from the list the
+// client already holds, so no request is added. The covered lists, and only
+// they, are `coveredLists`: a system search's `allegiance`, `security` and
+// `power_state`, a body search's `system_power_state`, and a station search's
+// `government`, `material_trader` and `technology_broker`; station services,
+// body signals, station types, star kinds, ring types and module ratings are
+// not covered. The note is made by `noteUnmapped` where each covered filter is
+// built, after its values were checked, never in `mapped` or `mappedEach`,
+// under the query field's Go name: `Allegiances`, `Securities`, `PowerStates`
+// when the caller named states, `PledgeRole` when they are a role of
+// reinforcement or undermining, none for acquisition, `SystemPowerStates`,
+// `Governments`, `MaterialTraders` and `TechBrokers`, in the order of the
+// filters, a list with no such value giving none. A value any spelling of the
+// mapping holds, a criminal level's raw key among them, is never noted.
+// `TestLiveCoveredLists` logs each covered list of the real Spansh, by the
+// same function, and fails only when a list cannot be fetched or decoded.
+//
+// The recorded searches `prohibited_narcotics`, a case of `stationCases`, and
+// `criminal_surface_since`, replayed on a clock of its own, the time it was
+// sent, which the manifest's note gives, as the rare goods search is, hold the
+// four filters, and their rows `government`, `allegiance` and `body_name`.
 //
 // # Tests, HTTP and recorded answers
 //

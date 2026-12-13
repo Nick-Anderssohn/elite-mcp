@@ -227,6 +227,7 @@ func TestDecodeWholeMarket(t *testing.T) {
 		for _, c := range append(append([]stationCase{}, stationCases...), marketCases...) {
 			others = append(others, c.query)
 		}
+		readers := 0
 		for _, q := range others {
 			n := serviced(t, q, builderNow)
 			sel := selectionOf(n)
@@ -240,6 +241,12 @@ func TestDecodeWholeMarket(t *testing.T) {
 			if want := q.ProhibitedCommodity != ""; sel.prohibited != want {
 				t.Errorf("query %+v: selection reads the prohibited goods %t, want %t", q, sel.prohibited, want)
 			}
+			if sel.prohibited {
+				readers++
+			}
+		}
+		if readers != 1 || !selectionOf(serviced(t, prohibitedNarcoticsQuery(), builderNow)).prohibited {
+			t.Errorf("%d queries read the prohibited goods; want the one with a prohibited commodity, ProhibitedNarcotics", readers)
 		}
 	})
 

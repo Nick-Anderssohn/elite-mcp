@@ -46,9 +46,18 @@ type stationRow struct {
 	// station: most often a minor faction, which need not be one of the
 	// system's, and the word FleetCarrier on a fleet carrier. Missing when
 	// it names none.
-	ControllingMinorFaction string    `json:"controlling_minor_faction"`
-	UpdatedAt               time.Time `json:"updated_at"`
-	MarketUpdatedAt         time.Time `json:"market_updated_at"` // missing when the station has no market data
+	ControllingMinorFaction string `json:"controlling_minor_faction"`
+	// Government is the government of what controls the station, given on
+	// every row seen, with Anarchy for the government the game now shows as
+	// Criminal. Allegiance is its allegiance, missing on nearly every row of
+	// an independent faction and on some others. BodyName is the body a
+	// station on a planet's surface is on, given on every planetary row seen
+	// but a few old records, and on no station in space.
+	Government      string    `json:"government"`
+	Allegiance      string    `json:"allegiance"`
+	BodyName        string    `json:"body_name"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	MarketUpdatedAt time.Time `json:"market_updated_at"` // missing when the station has no market data
 	// Missing when the station has no shipyard or no outfitting data.
 	ShipyardUpdatedAt   time.Time `json:"shipyard_updated_at"`
 	OutfittingUpdatedAt time.Time `json:"outfitting_updated_at"`
@@ -194,8 +203,12 @@ func decodeStations(data []byte, sel selection) (search.StationPage, error) {
 }
 
 // station converts a row into the domain's Station, with the offers sel
-// keeps. A service, trader or broker the domain does not know is dropped.
-// When a part of the row does not decode, part names it.
+// keeps. A service, trader or broker the domain does not know is dropped. The
+// government, allegiance and type are decoded for every row, whatever the
+// query, each empty when Spansh gives none or one the mapping lacks: an
+// allegiance Spansh leaves out is none, never independent, and the types of
+// fleet carriers and settlements have no station type. The body is Spansh's
+// name, as written. When a part of the row does not decode, part names it.
 func (r stationRow) station(sel selection) (s search.Station, part string, err error) {
 	offer, rare, entries, err := r.marketOffers(sel)
 	if err != nil {
@@ -233,6 +246,10 @@ func (r stationRow) station(sel selection) (s search.Station, part string, err e
 		MaterialTrader: tradersByName[r.MaterialTrader],
 		TechBroker:     brokersByName[r.TechnologyBroker],
 		UpdatedAt:      r.UpdatedAt,
+		Government:     governmentsByName[r.Government],
+		Allegiance:     allegiancesByName[r.Allegiance],
+		Body:           r.BodyName,
+		StationType:    stationTypesByName[r.Type],
 
 		ControllingFaction: r.ControllingMinorFaction,
 		Market:             offer,

@@ -203,6 +203,9 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			// from the state key of minor_faction_presences.
 			search.VocabPower:        fieldControllingPower,
 			search.VocabFactionState: fieldFactionStates,
+			// Prohibited goods come from the name key of the stations
+			// search's prohibited_commodities list.
+			search.VocabProhibitedCommodity: fieldProhibitedCommodities,
 		}
 		for v, field := range want {
 			if got := vocabFields[v]; got != field {

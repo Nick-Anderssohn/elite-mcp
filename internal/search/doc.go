@@ -11,7 +11,7 @@
 //
 // # Reading typed names
 //
-// A typed name of each of the ten open vocabularies is read as typed alone:
+// A typed name of each of the eleven open vocabularies is read as typed alone:
 // `resolveName` finds a name of the source's list only as `match.Match` does,
 // equal once case, spaces and punctuation are set aside, and a final `s`
 // dropped or an abbreviation written out finds none. A name the list lacks is
@@ -245,8 +245,10 @@
 // as prohibiting, as the source names them, in its order, none empty, for a
 // query that reads them, and nil for any other. Which queries read them is one
 // rule, `StationQuery.ReadsProhibitedCommodities`, which the adapter and the
-// verification both read; the whole-market query is the one query that reads
-// them now. None means the source lists no prohibited goods for the station,
+// verification both read: two queries read them, the whole-market query,
+// which shows them, and a query with a `ProhibitedCommodity`, whose rows
+// verification reads them on; only the whole-market query reads the whole
+// market. None means the source lists no prohibited goods for the station,
 // which never means that the station prohibits nothing: the source has such a
 // list for only some stations. `Service.StationMarket` keeps at most
 // `MaxProhibitedCommodities`, 25, more than the 19 names of Spansh's list, the
@@ -257,6 +259,73 @@
 // whole market that carries market entries, a row of a query that does not
 // read prohibited goods that carries any, and an entry of a whole market with
 // no commodity's name. Every rule of any station query holds as before.
+//
+// # The station filters
+//
+// A station's government is the closed set `Government` (`AllGovernments`:
+// `communism`, `confederacy`, `cooperative`, `corporate`, `criminal`,
+// `democracy`, `dictatorship`, `engineer`, `feudal`, `megaconstruction`,
+// `none`, `patronage`, `prison`, `prison_colony`, `private_ownership`,
+// `theocracy`), each the source's name in lower case with _ for a space but
+// `criminal`, the government the game has shown as Criminal since its update
+// 4.5.0.0, which Spansh and the game's symbol still call Anarchy; no value is
+// `anarchy`, which stays a system's security level of no police, and a
+// system's or a faction's government stays the source's own text. A type of
+// station is the closed set `StationType` (`AllStationTypes`:
+// `asteroid_base`, `coriolis_starport`, `dockable_planet_station`,
+// `dodec_starport`, `mega_ship`, `ocellus_starport`, `orbis_starport`,
+// `outpost`, `planetary_construction_depot`, `planetary_outpost`,
+// `planetary_port`, `space_construction_depot`, `surface_settlement`), each
+// the source's type name in lower case with _ for a space; the fleet
+// carrier's and the settlement's are not in it. Each set's function returns a
+// new slice each call, and the tool's enums read it.
+//
+// `StationQuery` takes `Governments`, any of them; `StationTypes`, any of
+// them; `ProhibitedCommodity`, one name; and `UpdatedAfter`, a time, the zero
+// time for none. `Normalize` drops a repeated government or type, keeping the
+// first, refuses one outside its set (`ProblemNotInSet`, for `Governments` or
+// `StationTypes`), trims `ProhibitedCommodity`, a blank one meaning none, and
+// keeps `UpdatedAfter`. One rule, `StationQuery.IncludesStation`, decides
+// whether a station of a class and a type is in a query's results: a fleet
+// carrier only with `IncludeFleetCarriers`, a settlement only with
+// `IncludeSettlements`, and any other station when `StationTypes` is empty
+// or holds its type, a type the domain does not know only when it is empty.
+// So `StationTypes` narrows the stations of the default class, and the two
+// switches add carriers and settlements to the types given; the adapter
+// builds its type list from the rule and verification reads it.
+// `IncludesClass` keeps its meaning, which `SystemQuery.MatchesStation` reads.
+//
+// The window of `UpdatedAfter` is the service's alone, as the freshness window
+// is: `Service.Stations` sets it from its clock, from `UpdatedAfter` to now,
+// both in UTC, read through `StationQuery.UpdatedWindow`, and never uses one a
+// query brought. When the window holds no whole second, `UpdatedAfter` later
+// than now among them, the service asks for no search, after resolving the
+// call's names, and answers an empty page: its reference, page, limit and
+// market part set, no row and a total of 0. So no request ever carries a
+// range whose start is after its end. A query whose `UpdatedAfter` is set and
+// that did not come from `Service` has no window, and verification refuses it
+// as the caller's bug, not a breach by the source.
+//
+// `ProhibitedCommodity` is an open name of `VocabProhibitedCommodity`,
+// "prohibited commodity", whose list is the source's list of prohibited goods.
+// `Service` resolves it by `resolveName` with the call's other open names, in
+// the one `nameResolver`, after the commodity, the ships and the modules, so a
+// name the list lacks is refused in the call's one `*UnknownNamesError`, with
+// the list given whole, and no search is made. No final `s` is dropped.
+//
+// A station row holds `Government`, the domain's value, empty when the source
+// gives none or one the domain does not know; `Allegiance`, likewise, empty
+// too for nearly every station of an independent faction, so an empty one
+// never means independent; `Body`, the source's name for the body a surface
+// station is on, empty when it gives none; and `StationType`, the domain's
+// value, empty for a type it does not know, the carrier's and the
+// settlement's among them, beside `Type`, the source's own name.
+//
+// `VerifyStations` reads every new filter on every row: its government is one
+// of `Governments`; `IncludesStation` admits its class and type; it lists
+// `ProhibitedCommodity` among its prohibited goods, exactly as resolved; and
+// its `UpdatedAt` lies inside the window of `UpdatedAfter`, ends included. A
+// row that breaks one is a `*SourceContractError` naming the row.
 //
 // # Imports
 //

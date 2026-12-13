@@ -115,6 +115,83 @@ func AllStationClasses() []StationClass {
 	return []StationClass{ClassStation, ClassFleetCarrier, ClassSettlement}
 }
 
+// Government is the government of what controls a station, most often a minor
+// faction: a station search's own closed set. Each value is the source's name
+// for the government in lower case with _ for a space, but GovernmentCriminal,
+// the government the game has shown as Criminal since its update 4.5.0.0,
+// which Spansh and the game's symbol still call Anarchy. No value is
+// "anarchy": that word is a system's security level of no police
+// (SecurityAnarchy). A system's government and a faction's stay the source's
+// own text (SystemInfo.Government, FactionPresence.Government).
+type Government string
+
+// The governments, in the order AllGovernments returns them.
+const (
+	GovernmentCommunism        Government = "communism"
+	GovernmentConfederacy      Government = "confederacy"
+	GovernmentCooperative      Government = "cooperative"
+	GovernmentCorporate        Government = "corporate"
+	GovernmentCriminal         Government = "criminal"
+	GovernmentDemocracy        Government = "democracy"
+	GovernmentDictatorship     Government = "dictatorship"
+	GovernmentEngineer         Government = "engineer"
+	GovernmentFeudal           Government = "feudal"
+	GovernmentMegaconstruction Government = "megaconstruction"
+	GovernmentNone             Government = "none"
+	GovernmentPatronage        Government = "patronage"
+	GovernmentPrison           Government = "prison"
+	GovernmentPrisonColony     Government = "prison_colony"
+	GovernmentPrivateOwnership Government = "private_ownership"
+	GovernmentTheocracy        Government = "theocracy"
+)
+
+// AllGovernments returns every Government in a fixed order. Each call returns
+// a new slice.
+func AllGovernments() []Government {
+	return []Government{
+		GovernmentCommunism, GovernmentConfederacy, GovernmentCooperative, GovernmentCorporate,
+		GovernmentCriminal, GovernmentDemocracy, GovernmentDictatorship, GovernmentEngineer,
+		GovernmentFeudal, GovernmentMegaconstruction, GovernmentNone, GovernmentPatronage,
+		GovernmentPrison, GovernmentPrisonColony, GovernmentPrivateOwnership, GovernmentTheocracy,
+	}
+}
+
+// StationType is a type of station a station search can ask for: each the
+// source's type name in lower case with _ for a space. The fleet carrier's
+// type and the on-foot settlement's are not in the set: a query adds those
+// classes with its two switches (see StationQuery.IncludesStation). A row's
+// Station.Type stays the source's own name.
+type StationType string
+
+// The station types, in the order AllStationTypes returns them.
+const (
+	StationTypeAsteroidBase               StationType = "asteroid_base"
+	StationTypeCoriolisStarport           StationType = "coriolis_starport"
+	StationTypeDockablePlanetStation      StationType = "dockable_planet_station"
+	StationTypeDodecStarport              StationType = "dodec_starport"
+	StationTypeMegaShip                   StationType = "mega_ship"
+	StationTypeOcellusStarport            StationType = "ocellus_starport"
+	StationTypeOrbisStarport              StationType = "orbis_starport"
+	StationTypeOutpost                    StationType = "outpost"
+	StationTypePlanetaryConstructionDepot StationType = "planetary_construction_depot"
+	StationTypePlanetaryOutpost           StationType = "planetary_outpost"
+	StationTypePlanetaryPort              StationType = "planetary_port"
+	StationTypeSpaceConstructionDepot     StationType = "space_construction_depot"
+	StationTypeSurfaceSettlement          StationType = "surface_settlement"
+)
+
+// AllStationTypes returns every StationType in a fixed order. Each call
+// returns a new slice.
+func AllStationTypes() []StationType {
+	return []StationType{
+		StationTypeAsteroidBase, StationTypeCoriolisStarport, StationTypeDockablePlanetStation,
+		StationTypeDodecStarport, StationTypeMegaShip, StationTypeOcellusStarport,
+		StationTypeOrbisStarport, StationTypeOutpost, StationTypePlanetaryConstructionDepot,
+		StationTypePlanetaryOutpost, StationTypePlanetaryPort, StationTypeSpaceConstructionDepot,
+		StationTypeSurfaceSettlement,
+	}
+}
+
 // PadSize is the largest landing pad a station has. It is used in results
 // only.
 type PadSize string
@@ -401,6 +478,10 @@ const (
 	VocabVolcanism OpenVocabulary = "kind of volcanism"
 	// VocabAtmosphere is a body's atmosphere, such as Thin Ammonia.
 	VocabAtmosphere OpenVocabulary = "kind of atmosphere"
+	// VocabProhibitedCommodity is a commodity a station prohibits, such as
+	// Narcotics: the source's list of the goods it lists stations as
+	// prohibiting (StationQuery.ProhibitedCommodity).
+	VocabProhibitedCommodity OpenVocabulary = "prohibited commodity"
 
 	// VocabStation is a station's name. It is the one open vocabulary with no
 	// whole list behind it: that list would hold every station, so

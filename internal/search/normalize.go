@@ -13,13 +13,18 @@ import (
 // Defaults: the reference system's surrounding spaces are removed; an empty
 // Location is LocationAny; an empty Sort is SortPrice with a market part and
 // SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
-// Services, MaterialTraders and TechBrokers are dropped, keeping the first.
-// Fleet carriers and settlements stay left out unless the query includes
-// them. The station name's surrounding spaces are removed; a blank one means
-// any station and is not an error. StationSpellings is kept, copied, as
-// given: only Service fills it in. So is the controlling faction: its
-// surrounding spaces are removed, a blank one means any, and
-// FactionSpellings is kept, copied, as given.
+// Services, MaterialTraders, TechBrokers, Governments and StationTypes are
+// dropped, keeping the first. Fleet carriers and settlements stay left out
+// unless the query includes them. The prohibited commodity's surrounding
+// spaces are removed; a blank one means any. UpdatedAfter is kept as given:
+// only Service turns it into a window. The station name's surrounding spaces
+// are removed; a blank one means any station and is not an error.
+// StationSpellings is kept, copied, as given: only Service fills it in. So is
+// the controlling faction: its surrounding spaces are removed, a blank one
+// means any, and FactionSpellings is kept, copied, as given.
+//
+// Rejected, among the rest: a government or a station type outside its
+// closed set (ProblemNotInSet, for Governments or StationTypes).
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -43,7 +48,8 @@ import (
 // A query with no market part, no HomeRareGoods, no ships and no modules
 // does not use MaxAgeDays, and keeps it as given.
 //
-// Normalize does not set the freshness window: only Service does.
+// Normalize does not set the freshness window, nor the window of
+// UpdatedAfter: only Service does.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q StationQuery) Normalize() (StationQuery, error) {
@@ -75,6 +81,13 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	if n.TechBrokers, err = uniqueInSet("TechBrokers", q.TechBrokers, AllTechBrokers()); err != nil {
 		return StationQuery{}, err
 	}
+	if n.Governments, err = uniqueInSet("Governments", q.Governments, AllGovernments()); err != nil {
+		return StationQuery{}, err
+	}
+	if n.StationTypes, err = uniqueInSet("StationTypes", q.StationTypes, AllStationTypes()); err != nil {
+		return StationQuery{}, err
+	}
+	n.ProhibitedCommodity = strings.TrimSpace(q.ProhibitedCommodity)
 
 	if n.Location == "" {
 		n.Location = LocationAny

@@ -19,7 +19,7 @@ const (
 	// because the tools and their tests read it from search.
 	MaxSuggestions = match.MaxSuggestions
 	// MaxNamesListed is the most names a list may hold for a refusal to give
-	// it whole, in UnknownNameError.Listed. Nine of the ten open
+	// it whole, in UnknownNameError.Listed. Ten of the eleven open
 	// vocabularies' lists are so short; the commodity list is not.
 	MaxNamesListed = 200
 	// MaxWordMatches is the most names a refusal of a longer list offers
@@ -375,6 +375,24 @@ type StationQuery struct {
 	// caller leaves it empty. Read it through SearchedFactionNames.
 	FactionSpellings FactionSpellings
 
+	// Governments asks for stations whose controlling faction has any of
+	// these governments; empty means any.
+	Governments []Government
+	// StationTypes asks for stations of any of these types; empty means any.
+	// It narrows the stations of the default class, and leaves the fleet
+	// carriers and settlements the two switches add as they are (see
+	// IncludesStation).
+	StationTypes []StationType
+	// ProhibitedCommodity asks for stations the source lists as prohibiting
+	// this commodity. A caller writes it as it likes; Service replaces it
+	// with the source's exact spelling, from its list for
+	// VocabProhibitedCommodity, before searching. Empty means any.
+	ProhibitedCommodity string
+	// UpdatedAfter asks for stations whose record the source last updated at
+	// or after this time and no later than now; the zero time means any. Only
+	// Service turns it into a window, from its clock (see UpdatedWindow).
+	UpdatedAfter time.Time
+
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
 	// modules, and either of the first two with the other, and the shipyard
@@ -382,6 +400,11 @@ type StationQuery struct {
 	// from its clock, so no caller can run such a search without one or with
 	// one of its own.
 	window TimeWindow
+	// updated is the span a row's record must have been updated in: from
+	// UpdatedAfter to now, both in UTC. Only Service sets it, from its clock,
+	// so no caller can run a search by UpdatedAfter without one or with one
+	// of its own. Read it through UpdatedWindow.
+	updated TimeWindow
 	// wholeMarket asks for every entry of each row's market, with its
 	// category, and has no freshness window: the market is shown whatever
 	// its age, with its age. Only Service.StationMarket sets it, on a query
@@ -402,10 +425,36 @@ func (q StationQuery) WholeMarket() bool {
 // source lists each station as prohibiting (Station.ProhibitedCommodities),
 // or are filtered by them. It is the one rule of which queries read them: a
 // source reads a row's prohibited goods only when it holds, and
-// VerifyStations rejects prohibited goods on a row of any other query. The
-// whole-market query (WholeMarket) is the one query that reads them now.
+// VerifyStations rejects prohibited goods on a row of any other query. Two
+// queries read them: the whole-market query (WholeMarket), which shows them,
+// and a query with a ProhibitedCommodity, whose rows verification reads them
+// on. Only the whole-market query reads the whole market.
 func (q StationQuery) ReadsProhibitedCommodities() bool {
-	return q.wholeMarket
+	return q.wholeMarket || q.ProhibitedCommodity != ""
+}
+
+// UpdatedWindow returns the span the record of q's results must have been
+// updated in, and whether q has one: from UpdatedAfter to the clock's now,
+// both in UTC. Only Service sets it, for a query with an UpdatedAfter, and
+// never one that holds no whole second: such a query that did not come from
+// Service has none, and no source may search with it.
+func (q StationQuery) UpdatedWindow() (TimeWindow, bool) {
+	if q.UpdatedAfter.IsZero() || q.updated.From.IsZero() {
+		return TimeWindow{}, false
+	}
+	return q.updated, true
+}
+
+// holdsAWholeSecond reports whether w holds a time of a whole second: the
+// first whole second at or after its start is not after its end. A source's
+// times have no fraction of a second, and a range of whole seconds moved
+// inward from w would be inverted otherwise.
+func holdsAWholeSecond(w TimeWindow) bool {
+	start := w.From.Truncate(time.Second)
+	if start.Before(w.From) {
+		start = start.Add(time.Second)
+	}
+	return !start.After(w.To)
 }
 
 // SearchedStationNames returns the spellings of the station name q searches
@@ -472,8 +521,8 @@ func (q StationQuery) needsWindow() bool {
 // IncludesClass reports whether q's results may hold stations of class c:
 // fleet carriers only when IncludeFleetCarriers is set, settlements only
 // when IncludeSettlements is set, and every other class always. This is the
-// one place the rule is written; a source builds its request from it and
-// VerifyStations checks rows against it.
+// one place the class rule is written: IncludesStation reads it, and
+// SystemQuery.MatchesStation reads it for a query that includes neither.
 func (q StationQuery) IncludesClass(c StationClass) bool {
 	switch c {
 	case ClassFleetCarrier:
@@ -483,6 +532,23 @@ func (q StationQuery) IncludesClass(c StationClass) bool {
 	default:
 		return true
 	}
+}
+
+// IncludesStation reports whether a station of class c and type t may be in
+// q's results: a fleet carrier only when IncludeFleetCarriers is set, a
+// settlement only when IncludeSettlements is set (see IncludesClass), and any
+// other station when StationTypes is empty or holds t. A station of a type
+// the domain does not know, t empty, is so admitted only when StationTypes is
+// empty. So StationTypes narrows the stations of the default class, and the
+// two switches add carriers and settlements to the types given. This is the
+// one place the rule is written; a source builds its type list from it and
+// VerifyStations checks rows against it.
+func (q StationQuery) IncludesStation(c StationClass, t StationType) bool {
+	switch c {
+	case ClassFleetCarrier, ClassSettlement:
+		return q.IncludesClass(c)
+	}
+	return len(q.StationTypes) == 0 || (t != "" && slices.Contains(q.StationTypes, t))
 }
 
 // Station is one row of a station search.
@@ -503,7 +569,23 @@ type Station struct {
 	// station, in its own spelling: most often a minor faction, though it
 	// need not be one of the system's. Empty when the source gives none.
 	ControllingFaction string
-	UpdatedAt          time.Time
+	// Government is the government of what controls the station, as the
+	// domain's value; empty when the source gives none, or one the domain
+	// does not know.
+	Government Government
+	// Allegiance is the allegiance of what controls the station, as the
+	// domain's value; empty when the source gives none, as it does for nearly
+	// every station of an independent faction, or one the domain does not
+	// know. An empty one never means independent.
+	Allegiance Allegiance
+	// Body is the source's name for the body a station on a planet's surface
+	// is on; empty when the source gives none.
+	Body string
+	// StationType is the station's type as the domain's value; empty for a
+	// type the domain does not know, the fleet carrier's and the settlement's
+	// among them. Type keeps the source's own name.
+	StationType StationType
+	UpdatedAt   time.Time
 
 	// Market is the station's offer for the commodity the query asked
 	// about, and nothing else, with the source's marks of a rare good. It is

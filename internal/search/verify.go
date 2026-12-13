@@ -284,16 +284,24 @@ func verifyStar(q StarQuery, s Star) string {
 // are in the requested order. q must be normalised, with its open names, its
 // station names and its controlling faction in the source's spelling, and a
 // query with a market part, HomeRareGoods, ships or modules must carry its
-// freshness window. A row carries market entries only for a query that asks
-// for the whole market, prohibited goods only for a query that reads them,
-// and no entry of a whole market without a commodity's name. A breach is a
+// freshness window, and a query with an UpdatedAfter its window of it. A
+// row's government is one of Governments, its class and type are admitted by
+// IncludesStation, it lists the ProhibitedCommodity among its prohibited
+// goods, exactly as resolved, and its record's time lies inside the window of
+// UpdatedAfter. A row carries market entries only for a query that asks for
+// the whole market, prohibited goods only for a query that reads them, and no
+// entry of a whole market without a commodity's name. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
-// the source ignored part of the request.
+// the source ignored part of the request. The page's notes are not read.
 func VerifyStations(q StationQuery, p StationPage) error {
 	if q.needsWindow() && q.window.From.IsZero() {
 		// Only Service sets the window, so this is a bug in the caller, not
 		// a breach by the source.
 		return fmt.Errorf("search: a query with a market part, rare goods, ships or modules has no freshness window; did it come from Service?")
+	}
+	if _, ok := q.UpdatedWindow(); !q.UpdatedAfter.IsZero() && !ok {
+		// So is the window of UpdatedAfter.
+		return fmt.Errorf("search: a query with an UpdatedAfter has no window of it; did it come from Service?")
 	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
@@ -335,8 +343,14 @@ func verifyStation(q StationQuery, s Station) string {
 	if len(q.TechBrokers) > 0 && !slices.Contains(q.TechBrokers, s.TechBroker) {
 		return fmt.Sprintf("technology broker %q is not one of %v", s.TechBroker, q.TechBrokers)
 	}
-	if !q.IncludesClass(s.Class) {
-		return fmt.Sprintf("is a %s, which the query left out", strings.ReplaceAll(string(s.Class), "_", " "))
+	if len(q.Governments) > 0 && !slices.Contains(q.Governments, s.Government) {
+		return fmt.Sprintf("government %q is not one of %v", s.Government, q.Governments)
+	}
+	if !q.IncludesStation(s.Class, s.StationType) {
+		if !q.IncludesClass(s.Class) {
+			return fmt.Sprintf("is a %s, which the query left out", strings.ReplaceAll(string(s.Class), "_", " "))
+		}
+		return fmt.Sprintf("is of the type %q (%q), which is not one of %v", s.StationType, s.Type, q.StationTypes)
 	}
 	if q.LargePadOnly && s.LargestPad != PadLarge {
 		return fmt.Sprintf("largest pad is %s, and a large pad was required", s.LargestPad)
@@ -354,6 +368,13 @@ func verifyStation(q StationQuery, s Station) string {
 		if spellings := q.SearchedFactionNames(q.ControllingFaction); !slices.Contains(spellings, s.ControllingFaction) {
 			return fmt.Sprintf("is controlled by %q, and the faction %s was asked for", s.ControllingFaction, spellingsText(spellings))
 		}
+	}
+	if q.ProhibitedCommodity != "" && !slices.Contains(s.ProhibitedCommodities, q.ProhibitedCommodity) {
+		return fmt.Sprintf("does not list %s among the %d goods it prohibits, and stations that prohibit it were asked for",
+			q.ProhibitedCommodity, len(s.ProhibitedCommodities))
+	}
+	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
+		return outsideWindow("record", s.UpdatedAt, w)
 	}
 	if q.Market != nil {
 		if why := verifyMarket(q, s); why != "" {

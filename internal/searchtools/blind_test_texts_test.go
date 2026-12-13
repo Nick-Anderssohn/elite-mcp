@@ -32,6 +32,7 @@ var matchedDescriptions = []string{findCommodityMarkets, findShipsAndModules, fi
 // ownMatchProps).
 var matchedNameProps = map[string][]string{
 	findCommodityMarkets: {"commodity"},
+	findStations:         {"prohibited_commodity"},
 	findShipsAndModules:  {"modules.name", "ships"},
 	findBodies:           {"atmospheres", "materials.name", "ring_hotspots.mineral", "subtypes", "system_controlling_power", "volcanism"},
 	findSystems:          {"controlling_power", "faction_states", "powers", "role_power"},

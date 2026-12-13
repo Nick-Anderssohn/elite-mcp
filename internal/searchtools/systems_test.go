@@ -982,6 +982,21 @@ func absentNames(long string) []string {
 }
 
 func testSystemsLargestAnswerFitsBudget(t *testing.T) {
+	text, _ := largestSystemsAnswer(t)
+	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
+	if len(text) > toolkit.ResultBudgetChars {
+		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
+	}
+}
+
+// largestSystemsAnswer returns the text and the decoded answer of the
+// largest answer find_systems can give: the most rows, each with every list
+// at its bound and every property present, the longest role, and the covered
+// filters of allegiance, security and the role's Powerplay states in the
+// call, with a note of each at its bound. It fails the test when the answer
+// lacks any of these.
+func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
 	long := strings.Repeat("W", 60)
 	p := search.SystemPage{
 		Reference: search.System{Name: long},
@@ -990,6 +1005,13 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		// page: every row shown, both counts and the longer of its hints.
 		Absent:    &search.AbsentScan{Scanned: search.MaxLimit, Dropped: 0},
 		RolePower: long,
+		// The role is reinforcement or undermining, so its Powerplay states
+		// are noted under PledgeRole.
+		Unmapped: []search.UnmappedNote{
+			notesAtTheBound("Allegiances", "allegiance"),
+			notesAtTheBound("Securities", "security"),
+			notesAtTheBound("PledgeRole", "power_state"),
+		},
 	}
 	var widestRole search.PledgeRole
 	for _, r := range search.AllPledgeRoles() {
@@ -1048,6 +1070,8 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 		"factions_present": []string{long}, "controlling_faction": long,
 		"factions_absent": absentNames(long), "pledge_role": string(widestRole),
 		"station_service": string(search.ServiceMarket),
+		"allegiance":      []string{string(widestAllegiance())},
+		"security":        []string{string(search.SecurityMediumCriminal)},
 	}))
 	rows, _ := got["systems"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -1089,10 +1113,7 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 	if hint, _ := got["hint"].(string); !strings.Contains(hint, "ask for next_page to go on") {
 		t.Fatalf("hint %q, want the hint of a scan that goes on", hint)
 	}
-	t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
-	if len(text) > toolkit.ResultBudgetChars {
-		t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
-	}
+	return text, got
 }
 
 // widestAllegiance returns the allegiance whose value is the longest, as an

@@ -1,0 +1,38 @@
+{
+  "min_max": {
+    "Anarchy": 47396,
+    "Communism": 24228,
+    "Confederacy": 34621,
+    "Cooperative": 81480,
+    "Corporate": 225765,
+    "Democracy": 133199,
+    "Dictatorship": 51493,
+    "Engineer": 39,
+    "Feudal": 46533,
+    "Megaconstruction": 50815,
+    "None": 11,
+    "Patronage": 82911,
+    "Prison": 48,
+    "Prison Colony": 1926,
+    "Private Ownership": 56715,
+    "Theocracy": 11657
+  },
+  "values": [
+    "Anarchy",
+    "Communism",
+    "Confederacy",
+    "Cooperative",
+    "Corporate",
+    "Democracy",
+    "Dictatorship",
+    "Engineer",
+    "Feudal",
+    "Megaconstruction",
+    "None",
+    "Patronage",
+    "Prison",
+    "Prison Colony",
+    "Private Ownership",
+    "Theocracy"
+  ]
+}

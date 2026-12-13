@@ -418,7 +418,16 @@ type stationFilters struct {
 	// ControllingMinorFaction is the faction that controls the station, by
 	// every spelling of its exact name.
 	ControllingMinorFaction *groupFilter `json:"controlling_minor_faction,omitempty"`
-	Type                    *groupFilter `json:"type"`
+	// Government is the government of what controls the station, any of its
+	// values: two values in one group mean either.
+	Government *groupFilter `json:"government,omitempty"`
+	// ProhibitedCommodities asks for a station Spansh lists as prohibiting a
+	// commodity: one entry, {"name": {"value": ["<name>"]}}, the shape of a
+	// services entry.
+	ProhibitedCommodities []namedEntry `json:"prohibited_commodities,omitempty"`
+	// UpdatedAt is the range the station's record was last updated in.
+	UpdatedAt *rangeFilter[rangeTime] `json:"updated_at,omitempty"`
+	Type      *groupFilter            `json:"type"`
 }
 
 // stationSearch is the body of a station search request.

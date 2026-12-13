@@ -108,6 +108,35 @@ func TestFindStationsBuildsQuery(t *testing.T) {
 				t.Errorf("Page = %d, want 3", q.Page)
 			}
 		}},
+		{"government", map[string]any{"government": []string{"criminal", "prison_colony"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.Government{search.GovernmentCriminal, search.GovernmentPrisonColony}
+			if !reflect.DeepEqual(q.Governments, want) {
+				t.Errorf("Governments = %v, want %v", q.Governments, want)
+			}
+		}},
+		{"station_types", map[string]any{"station_types": []string{"planetary_port", "planetary_outpost"}}, func(t *testing.T, q search.StationQuery) {
+			want := []search.StationType{search.StationTypePlanetaryPort, search.StationTypePlanetaryOutpost}
+			if !reflect.DeepEqual(q.StationTypes, want) {
+				t.Errorf("StationTypes = %v, want %v", q.StationTypes, want)
+			}
+		}},
+		{"prohibited_commodity", map[string]any{"prohibited_commodity": "narcotics"}, func(t *testing.T, q search.StationQuery) {
+			// The tool passes the caller's text on; the service resolves it.
+			if q.ProhibitedCommodity != "narcotics" {
+				t.Errorf("ProhibitedCommodity = %q, want narcotics", q.ProhibitedCommodity)
+			}
+		}},
+		{"updated_after", map[string]any{"updated_after": "2026-12-09T07:00:00+01:00"}, func(t *testing.T, q search.StationQuery) {
+			if want := time.Date(2026, time.December, 9, 6, 0, 0, 0, time.UTC); !q.UpdatedAfter.Equal(want) {
+				t.Errorf("UpdatedAfter = %v, want %v", q.UpdatedAfter, want)
+			}
+		}},
+		{"updated_after_date", map[string]any{"updated_after": "2026-12-09"}, func(t *testing.T, q search.StationQuery) {
+			// A date is the start of that day in UTC.
+			if want := time.Date(2026, time.December, 9, 0, 0, 0, 0, time.UTC); !q.UpdatedAfter.Equal(want) || q.UpdatedAfter.Location() != time.UTC {
+				t.Errorf("UpdatedAfter = %v, want %v", q.UpdatedAfter, want)
+			}
+		}},
 		{"absent_values", map[string]any{}, func(t *testing.T, q search.StationQuery) {
 			// Absent values mean "no limit" and "the default". Whether the
 			// SDK filled a schema default in or not, the query must
@@ -126,7 +155,8 @@ func TestFindStationsBuildsQuery(t *testing.T) {
 			if q.MaxDistanceLY != 0 || q.MaxArrivalLS != 0 {
 				t.Errorf("MaxDistanceLY, MaxArrivalLS = %v, %v; want 0 (no limit)", q.MaxDistanceLY, q.MaxArrivalLS)
 			}
-			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.LargePadOnly {
+			if q.Services != nil || q.MaterialTraders != nil || q.TechBrokers != nil || q.LargePadOnly ||
+				q.Governments != nil || q.StationTypes != nil || q.ProhibitedCommodity != "" || !q.UpdatedAfter.IsZero() {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
 		}},
@@ -564,6 +594,8 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			"services":          anyStrings(search.AllStationServices()),
 			"material_trader":   anyStrings(search.AllMaterialTraders()),
 			"technology_broker": anyStrings(search.AllTechBrokers()),
+			"government":        anyStrings(search.AllGovernments()),
+			"station_types":     anyStrings(search.AllStationTypes()),
 		}
 		for name, want := range enums {
 			p := props[name]
@@ -611,14 +643,15 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// part. Every StationQuery field such a query uses has a property,
 		// but Sort, which has only one value it accepts; nothing else does.
 		// Market and MaxAgeDays belong to market queries.
-		for _, name := range []string{"station_name", "controlling_faction"} {
+		for _, name := range []string{"station_name", "controlling_faction", "prohibited_commodity", "updated_after"} {
 			if n := props[name]; n.Type != "string" || n.Enum != nil || n.Default != nil {
 				t.Errorf("%s = %+v, want a free string with no default", name, n)
 			}
 		}
 		wantProps := []string{"reference_system", "max_distance_ly", "reference_system_only", "station_name", "services",
 			"material_trader", "technology_broker", "large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
-			"include_settlements", "limit", "page", "controlling_faction"}
+			"include_settlements", "limit", "page", "controlling_faction",
+			"government", "station_types", "prohibited_commodity", "updated_after"}
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -711,27 +744,7 @@ func TestDescriptionRules(t *testing.T) {
 
 func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_stations", func(t *testing.T) {
-		// The longest names in the game are under 40 characters; these are
-		// longer, so the bound holds with room to spare.
-		long := strings.Repeat("W", 60)
-		p := search.StationPage{
-			Reference: search.System{Name: long},
-			Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		}
-		for i := range search.MaxLimit {
-			p.Stations = append(p.Stations, search.Station{
-				Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
-				DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
-				Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
-				ControllingFaction: long,
-				UpdatedAt:          fixedNow.Add(-99999 * time.Hour),
-			})
-		}
-		cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-		text, got := mcptest.Answer(t, call(t, cs, map[string]any{"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true}))
-		if rows, _ := got["stations"].([]any); len(rows) != search.MaxLimit {
-			t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
-		}
+		text, _ := largestStationsAnswer(t)
 		t.Logf("largest answer: %d characters of a budget of %d", len(text), toolkit.ResultBudgetChars)
 		if len(text) > toolkit.ResultBudgetChars {
 			t.Errorf("largest answer is %d characters, over the budget of %d", len(text), toolkit.ResultBudgetChars)
@@ -746,6 +759,77 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("find_stars", testStarsLargestAnswerFitsBudget)
 	t.Run("system_distance", testDistanceLargestAnswerFitsBudget)
 	t.Run("system_factions", testSystemFactionsLargestAnswerFitsBudget)
+}
+
+// largestStationsAnswer returns the text and the decoded answer of the
+// largest answer find_stations can give: the most rows, every service, the
+// widest government and allegiance and a body on every row, the three
+// covered filters in the call with a note of each at its bound, every number
+// at its widest, and names longer than any in the game. The longest names in
+// the game are under 40 characters; these are longer, so the bound holds
+// with room to spare. It fails the test when the answer lacks any of these.
+func largestStationsAnswer(t *testing.T) (string, map[string]any) {
+	t.Helper()
+	long := strings.Repeat("W", 60)
+	p := search.StationPage{
+		Reference: search.System{Name: long},
+		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: []search.UnmappedNote{
+			notesAtTheBound("Governments", "government"),
+			notesAtTheBound("MaterialTraders", "material_trader"),
+			notesAtTheBound("TechBrokers", "technology_broker"),
+		},
+	}
+	for i := range search.MaxLimit {
+		p.Stations = append(p.Stations, search.Station{
+			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
+			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
+			Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
+			ControllingFaction: long,
+			Government:         widestGovernment(), Allegiance: widestAllegiance(), Body: long,
+			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
+		})
+	}
+	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
+	text, got := mcptest.Answer(t, call(t, cs, map[string]any{
+		"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true,
+		"government":        []string{string(widestGovernment())},
+		"material_trader":   []string{string(search.TraderManufactured)},
+		"technology_broker": []string{string(search.BrokerGuardian)},
+	}))
+	rows, _ := got["stations"].([]any)
+	if len(rows) != search.MaxLimit {
+		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
+	}
+	for _, key := range []string{"government", "allegiance", "body"} {
+		if _, ok := rows[0].(map[string]any)[key]; !ok {
+			t.Fatalf("a row has no %s: %v", key, rows[0])
+		}
+	}
+	return text, got
+}
+
+// widestGovernment returns the government whose value is the longest, as an
+// answer writes it.
+func widestGovernment() search.Government {
+	var widest search.Government
+	for _, g := range search.AllGovernments() {
+		if len(g) > len(widest) {
+			widest = g
+		}
+	}
+	return widest
+}
+
+// notesAtTheBound returns a note of the list of field at the bound Service
+// keeps it to: the most values, each of the most characters, and the widest
+// count of the values left out.
+func notesAtTheBound(field, list string) search.UnmappedNote {
+	n := search.UnmappedNote{Field: field, List: list, Omitted: 999999}
+	for i := range search.MaxUnmappedValues {
+		n.Values = append(n.Values, fmt.Sprintf("%d%s", i, strings.Repeat("W", search.MaxUnmappedValueChars-1)))
+	}
+	return n
 }
 
 // TestFindStationsByName checks station_name: it reaches the query as the

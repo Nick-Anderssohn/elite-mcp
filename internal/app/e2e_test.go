@@ -670,6 +670,16 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_factions_absent_not_a_list", systemsTool, systems(map[string]any{"factions_absent": "Mother Gaia"})},
 		{"systems_controlling_faction_a_list", systemsTool, systems(map[string]any{"controlling_faction": []string{"Mother Gaia"}})},
 		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
+		// The new filters of find_stations: anarchy is no government (the
+		// game's word, criminal, is), a fleet carrier is no station type, and
+		// updated_after is refused by the tool's own rules before anything is
+		// read or sent.
+		{"stations_anarchy_is_no_government", "", map[string]any{"reference_system": "Sol", "government": []string{"anarchy"}}},
+		{"stations_unknown_station_type", "", map[string]any{"reference_system": "Sol", "station_types": []string{"space_station"}}},
+		{"stations_fleet_carrier_is_no_station_type", "", map[string]any{"reference_system": "Sol", "station_types": []string{"drake_class_carrier"}}},
+		{"stations_updated_after_in_the_future", "", map[string]any{"reference_system": "Sol", "updated_after": "2999-01-01T00:00:00Z"}},
+		{"stations_updated_after_not_a_time", "", map[string]any{"reference_system": "Sol", "updated_after": "last tuesday"}},
+		{"stations_prohibited_commodity_not_a_string", "", map[string]any{"reference_system": "Sol", "prohibited_commodity": 5}},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
 		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},

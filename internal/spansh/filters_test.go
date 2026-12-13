@@ -30,7 +30,7 @@ func build(t *testing.T, q search.StationQuery) built {
 // buildAt is build on a clock stopped at now.
 func buildAt(t *testing.T, q search.StationQuery, now time.Time) built {
 	t.Helper()
-	req, err := seededClient(t).stationSearch(context.Background(), serviced(t, q, now))
+	req, _, err := seededClient(t).stationSearch(context.Background(), serviced(t, q, now))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestStationSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnmappedRating":         shipsAndModules(func(q *search.StationQuery) { q.Modules[0].Rating = "Z" }),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := c.stationSearch(ctx, q)
+			_, _, err := c.stationSearch(ctx, q)
 			if err == nil {
 				t.Fatal("no error")
 			}

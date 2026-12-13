@@ -441,6 +441,16 @@
       "total_is_capped": {
         "description": "True when Spansh stopped counting; total is then a lower bound.",
         "type": "boolean"
+      },
+      "warnings": {
+        "description": "Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, and that the server needs an update to read such a value.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       }
     },
     "required": [

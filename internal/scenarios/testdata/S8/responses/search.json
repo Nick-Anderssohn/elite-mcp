@@ -1,0 +1,1420 @@
+{
+  "count": 439,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "allegiance": "Federation",
+      "body_name": "Mercury",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "distance": 0.0,
+      "distance_to_arrival": 180.539981,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "3534391808",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 3534391808,
+      "market_updated_at": "2026-11-29T00:50:02Z",
+      "medium_pads": 2,
+      "name": "Furukawa Enterprise",
+      "outfitting_updated_at": "2026-11-29T00:50:02Z",
+      "primary_economy": "Industrial",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-11-29T00:50:02Z",
+      "small_pads": 4,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-12T12:21:02Z"
+    },
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Federal Congress",
+      "distance": 0.0,
+      "distance_to_arrival": 507.246181,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "128017408",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market_id": 128017408,
+      "market_updated_at": "2026-12-12T23:05:50Z",
+      "medium_pads": 11,
+      "name": "Li Qing Jao",
+      "outfitting_updated_at": "2026-12-12T23:05:50Z",
+      "primary_economy": "Service",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-12T23:05:50Z",
+      "small_pads": 6,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Orbis Starport",
+      "updated_at": "2026-12-13T06:09:18Z"
+    },
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Mother Gaia",
+      "distance": 0.0,
+      "distance_to_arrival": 2605.038103,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "128017920",
+      "is_planetary": false,
+      "large_pads": 6,
+      "market_id": 128017920,
+      "market_updated_at": "2026-12-08T19:46:14Z",
+      "medium_pads": 12,
+      "name": "Columbus",
+      "outfitting_updated_at": "2026-12-10T18:33:30Z",
+      "primary_economy": "Refinery",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-08T19:46:14Z",
+      "small_pads": 7,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Ocellus Starport",
+      "updated_at": "2026-12-12T07:32:27Z"
+    },
+    {
+      "allegiance": "Federation",
+      "body_name": "Europa",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "distance": 0.0,
+      "distance_to_arrival": 2605.114382,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "3534390272",
+      "is_planetary": true,
+      "large_pads": 4,
+      "market_id": 3534390272,
+      "market_updated_at": "2026-12-08T03:57:29Z",
+      "medium_pads": 4,
+      "name": "Haberlandt Survey",
+      "outfitting_updated_at": "2026-12-08T03:57:29Z",
+      "primary_economy": "Military",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2021-05-29T01:16:41Z",
+      "small_pads": 4,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-13T01:29:04Z"
+    },
+    {
+      "allegiance": "Federation",
+      "body_name": "Ganymede",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "distance": 0.0,
+      "distance_to_arrival": 2601.586851,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "3534390784",
+      "is_planetary": true,
+      "large_pads": 4,
+      "market_id": 3534390784,
+      "market_updated_at": "2026-11-28T22:49:26Z",
+      "medium_pads": 4,
+      "name": "Durrance Camp",
+      "outfitting_updated_at": "2026-11-28T22:49:26Z",
+      "primary_economy": "Colony",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-11-28T22:49:26Z",
+      "small_pads": 4,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-04T00:11:05Z"
+    },
+    {
+      "allegiance": "Federation",
+      "body_name": "Mercury",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "distance": 0.0,
+      "distance_to_arrival": 194.14315,
+      "government": "Democracy",
+      "has_large_pad": true,
+      "id": "3534389760",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 3534389760,
+      "market_updated_at": "2026-12-08T17:19:47Z",
+      "medium_pads": 2,
+      "name": "Walz Depot",
+      "outfitting_updated_at": "2026-12-08T17:19:47Z",
+      "primary_economy": "Industrial",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "shipyard_updated_at": "2026-12-08T17:19:47Z",
+      "small_pads": 4,
+      "system_id64": 10477373803,
+      "system_name": "Sol",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-08T17:19:47Z"
+    },
+    {
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4450.285768,
+      "government": "Cooperative",
+      "has_large_pad": false,
+      "id": "3228729088",
+      "is_planetary": false,
+      "large_pads": 0,
+      "market_id": 3228729088,
+      "market_updated_at": "2026-12-08T13:12:55Z",
+      "medium_pads": 1,
+      "name": "al-Din Prospect",
+      "primary_economy": "Extraction",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Slaves"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 2,
+      "system_id64": 1178708478315,
+      "system_name": "Alpha Centauri",
+      "type": "Outpost",
+      "updated_at": "2026-12-12T13:53:45Z"
+    },
+    {
+      "body_name": "Cooke",
+      "controlling_minor_faction": "Hutton Orbital Truckers Co-Operative",
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 37.425386,
+      "government": "Cooperative",
+      "has_large_pad": true,
+      "id": "3534967552",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 3534967552,
+      "market_updated_at": "2026-11-29T19:22:28Z",
+      "medium_pads": 2,
+      "name": "Kuttner's Pride",
+      "outfitting_updated_at": "2026-11-29T19:22:28Z",
+      "primary_economy": "Colony",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Nerve Agents"
+        },
+        {
+          "name": "Slaves"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 18263140541865,
+      "system_name": "Barnard's Star",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-10T18:11:14Z"
+    },
+    {
+      "allegiance": "Federation",
+      "body_name": "Luhman 16 A 2",
+      "controlling_minor_faction": "Collective of Independent Agents",
+      "distance": 6.56919301550807,
+      "distance_to_arrival": 13.865782,
+      "government": "Corporate",
+      "has_large_pad": true,
+      "id": "3534980352",
+      "is_planetary": true,
+      "large_pads": 2,
+      "market_id": 3534980352,
+      "market_updated_at": "2026-12-08T12:48:33Z",
+      "medium_pads": 2,
+      "name": "Edison Hub",
+      "outfitting_updated_at": "2026-12-08T12:48:33Z",
+      "primary_economy": "Military",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 22960358574928,
+      "system_name": "Luhman 16",
+      "type": "Planetary Outpost",
+      "updated_at": "2026-12-10T14:45:41Z"
+    },
+    {
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Collective of Independent Agents",
+      "distance": 6.56919301550807,
+      "distance_to_arrival": 13.860886,
+      "government": "Corporate",
+      "has_large_pad": false,
+      "id": "3228883712",
+      "is_planetary": false,
+      "large_pads": 0,
+      "market_id": 3228883712,
+      "market_updated_at": "2026-12-08T22:45:56Z",
+      "medium_pads": 1,
+      "name": "Heisenberg Colony",
+      "primary_economy": "Refinery",
+      "prohibited_commodities": [
+        {
+          "name": "Narcotics"
+        },
+        {
+          "name": "Battle Weapons"
+        },
+        {
+          "name": "Bootleg Liquor"
+        },
+        {
+          "name": "Combat Stabilisers"
+        },
+        {
+          "name": "Imperial Slaves"
+        },
+        {
+          "name": "Landmines"
+        },
+        {
+          "name": "Onionhead Gamma Strain"
+        },
+        {
+          "name": "Personal Weapons"
+        },
+        {
+          "name": "Slaves"
+        },
+        {
+          "name": "Tobacco"
+        }
+      ],
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "small_pads": 4,
+      "system_id64": 22960358574928,
+      "system_name": "Luhman 16",
+      "type": "Outpost",
+      "updated_at": "2026-12-13T08:41:08Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 30,
+        "min": 0
+      },
+      "prohibited_commodities": [
+        {
+          "name": {
+            "value": [
+              "Narcotics"
+            ]
+          }
+        }
+      ],
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "FA0EA6F2-F6C3-11F1-BBBF-DBB2D819D6AE",
+  "size": 10
+}

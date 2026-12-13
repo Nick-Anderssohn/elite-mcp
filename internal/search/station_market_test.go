@@ -550,7 +550,9 @@ func TestWholeMarketVerification(t *testing.T) {
 		st.ProhibitedCommodities = []string{"Example Slaves", "Example Narcotics"}
 		wantBreach(t, search.VerifyStations(other, stationMarketPage(1, st)),
 			"lists 2 prohibited goods, which the query did not ask for")
-		// So through a station search, which never reads them.
+		// So through a station search that names no prohibited commodity,
+		// which does not read them: only the whole-market query and one with
+		// a prohibited commodity do.
 		src := stationMarketSource(stationMarketPage(1, st), "Example Port")
 		p, err := search.NewService(src, fixedNow).Stations(ctx, search.StationQuery{ReferenceSystem: "Example System", StationName: "Example Port"})
 		wantBreach(t, err, "prohibited goods, which the query did not ask for")

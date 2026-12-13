@@ -705,6 +705,39 @@ func cycleWeek(result map[string]any) (field string, ok bool) {
 	return "", true
 }
 
+// notBefore requires the row's field to be a time in RFC 3339, in UTC, at or
+// after earliest.
+func notBefore(field string, earliest time.Time) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s", field)
+		}
+		t, ok := utcTime(raw)
+		if !ok {
+			return fmt.Errorf("%s is %v, want a time in RFC 3339 in UTC", field, raw)
+		}
+		if t.Before(earliest) {
+			return fmt.Errorf("%s is %v, before %s", field, raw, earliest.Format(time.RFC3339))
+		}
+		return nil
+	}
+}
+
+// bodyOnlyOnASurface requires a station row to have no body unless its
+// planetary is true: find_stations names the body of a station on a
+// planet's surface alone.
+func bodyOnlyOnASurface(row map[string]any) error {
+	body, ok := row["body"]
+	if !ok {
+		return nil
+	}
+	if row["planetary"] != true {
+		return fmt.Errorf("has body %v, and planetary is %v, want true", body, row["planetary"])
+	}
+	return nil
+}
+
 // utcTime returns v as a time when it is a text in RFC 3339 that names UTC.
 func utcTime(v any) (time.Time, bool) {
 	s, ok := v.(string)

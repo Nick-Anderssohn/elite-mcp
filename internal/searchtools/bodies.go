@@ -102,6 +102,7 @@ type findBodiesOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
 	Bodies []bodyRow `json:"bodies" jsonschema:"The bodies found, nearest first. Empty when nothing matched."`
+	unmappedWarnings
 	bodyPageInfo
 }
 
@@ -189,6 +190,9 @@ var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"SystemPowerStates":       "system_power_state",
 	"SystemControllingPowers": "system_controlling_power",
 })
+
+// bodyWarnings is what find_bodies' warnings say that is its own.
+var bodyWarnings = warningWords{subject: "bodies whose system has such a value", args: bodyQueryFields}
 
 // The floors of find_bodies' own numeric properties, each a bound Normalize
 // already implies: it reads a count of 0 as the default and rejects a
@@ -280,8 +284,8 @@ func bodyQuery(in findBodiesInput) search.BodyQuery {
 	return q
 }
 
-// bodiesOutput maps a page to the answer. now is the time ages are measured
-// from. A row without a material when materials were asked for, or without a
+// bodiesOutput maps a page to the answer, with a warning for each of the
+// page's notes. now is the time ages are measured from. A row without a material when materials were asked for, or without a
 // ring when rings or hotspots were, cannot come from search.Service, which
 // verifies every row; it is an error.
 func bodiesOutput(in findBodiesInput, p search.BodyPage, now time.Time) (findBodiesOutput, error) {
@@ -291,10 +295,15 @@ func bodiesOutput(in findBodiesInput, p search.BodyPage, now time.Time) (findBod
 		page: p.Page, limit: p.Limit,
 		rows: len(p.Bodies),
 	}
+	warnings, err := warningsOf(p.Unmapped, bodyWarnings)
+	if err != nil {
+		return findBodiesOutput{}, err
+	}
 	out := findBodiesOutput{
-		ReferenceSystem: p.Reference.Name,
-		Bodies:          make([]bodyRow, 0, len(p.Bodies)), // never nil: nil encodes as null
-		bodyPageInfo:    bodyPageInfo{Total: p.Total, pageNav: f.nav(bodyKind, widenBodies(in))},
+		ReferenceSystem:  p.Reference.Name,
+		Bodies:           make([]bodyRow, 0, len(p.Bodies)), // never nil: nil encodes as null
+		unmappedWarnings: unmappedWarnings{Warnings: warnings},
+		bodyPageInfo:     bodyPageInfo{Total: p.Total, pageNav: f.nav(bodyKind, widenBodies(in))},
 	}
 	materials, rings := len(in.Materials) > 0, len(in.RingHotspots) > 0 || len(in.RingTypes) > 0
 	var minimums []float64

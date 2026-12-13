@@ -360,6 +360,25 @@ func TestProcess(t *testing.T) {
 			}
 		})
 
+		// The window of updated_after runs from the date S9 gives to the
+		// child's real clock: the answer passes verification only because
+		// the set is re-based, and the replay server puts a placeholder in
+		// place of each time of the body before comparing it.
+		t.Run("find_stations_updated_after_answers", func(t *testing.T) {
+			sc := scenarioByID(t, "S9")
+			srv := replayScenario(t, sc, asIfRecordedEarlier)
+			proc := mcptest.Start(t, serverProgram(t, "--spansh-url="+srv.URL()))
+			cs := proc.Connect(p)
+			got, _ := callScenario(t, proc, cs, sc)
+			checkAnswer(t, sc, got)
+			if srv.RequestsTo("/api/stations/search") != 1 {
+				t.Errorf("%d station searches reached the replay server, want 1", srv.RequestsTo("/api/stations/search"))
+			}
+			if err := proc.Stop(); err != nil {
+				t.Errorf("%v\nstderr:\n%s", err, proc.Stderr())
+			}
+		})
+
 		// The outfitting window is cut from the child's real clock, so, as
 		// for the market search, the answer passes verification only
 		// because the set is re-based.

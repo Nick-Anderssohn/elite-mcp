@@ -48,7 +48,8 @@ func seeds(t testing.TB, set, kind string) []seed {
 
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
-// ever holds values of the domain's closed sets and, at most, the offers
+// ever holds values of the domain's closed sets, its government, allegiance
+// and station type each empty or one of its set, and, at most, the offers
 // asked for: the offer for the commodity, the rare goods that come from the
 // station, each marked both as a rare good and as coming from it, and none
 // unless they were asked for, the entries of the whole market only when it
@@ -57,9 +58,9 @@ func seeds(t testing.TB, set, kind string) []seed {
 // module filter.
 func FuzzDecodeStations(f *testing.F) {
 	answers := seeds(f, replayDir, kindStations)
-	// No recorded answer holds a prohibited list, so these written ones
-	// seed it: a list with a market, one with names without text, and one
-	// of another shape.
+	// One recorded answer, prohibited_narcotics.json, holds prohibited lists;
+	// these written ones seed what it does not: a list with a market, one
+	// with names without text, and one of another shape.
 	for i, data := range writtenStationAnswers {
 		answers = append(answers, seed{name: "written " + strconv.Itoa(i), data: []byte(data)})
 	}
@@ -94,6 +95,15 @@ func FuzzDecodeStations(f *testing.F) {
 			}
 			if s.TechBroker != "" && !slices.Contains(search.AllTechBrokers(), s.TechBroker) {
 				t.Errorf("broker %q", s.TechBroker)
+			}
+			if s.Government != "" && !slices.Contains(search.AllGovernments(), s.Government) {
+				t.Errorf("government %q", s.Government)
+			}
+			if s.Allegiance != "" && !slices.Contains(search.AllAllegiances(), s.Allegiance) {
+				t.Errorf("allegiance %q", s.Allegiance)
+			}
+			if s.StationType != "" && !slices.Contains(search.AllStationTypes(), s.StationType) {
+				t.Errorf("station type %q", s.StationType)
 			}
 			for i, svc := range s.Services {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {

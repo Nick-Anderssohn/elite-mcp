@@ -153,7 +153,7 @@ func TestInstructionsNameTheFactionSearches(t *testing.T) {
 // offers is in that list, so a new tool cannot be added without its words.
 func TestInstructionsNameEveryTool(t *testing.T) {
 	words := map[string][]string{
-		"find_stations":          {"finds stations"},
+		"find_stations":          {"finds stations", "government or prohibited commodity"},
 		"find_commodity_markets": {"commodity markets", "buy or sell"},
 		"station_market":         {"one named station's market", "the goods it prohibits"},
 		"find_ships_and_modules": {"ships and modules"},
@@ -353,6 +353,38 @@ func TestInstructionsNameTheStationMarket(t *testing.T) {
 	}
 	if n := utf8.RuneCountInString(want); n > maxStationMarketWordsChars {
 		t.Errorf("the words have %d characters, want at most %d: %q", n, maxStationMarketWordsChars, want)
+	}
+	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
+		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)
+	}
+}
+
+// maxStationFiltersAddedChars is the most characters the clause of the
+// instructions that names find_stations' filters may have gained when the
+// government and the prohibited commodity joined it.
+const maxStationFiltersAddedChars = 40
+
+// TestInstructionsNameTheStationFilters checks the clause of the
+// instructions that names the filters of find_stations: it is exactly the
+// clause planned, once, the clause it replaced is gone, it is at most
+// maxStationFiltersAddedChars longer than that clause, and the instructions
+// stay under maxInstructionsChars.
+func TestInstructionsNameTheStationFilters(t *testing.T) {
+	const (
+		was = "such as the nearest one with a given service, material trader, technology broker or large landing pad; "
+		is  = "such as the nearest one with a given service, material trader, technology broker, large landing pad, government or prohibited commodity; "
+	)
+	if n := strings.Count(instructions, is); n != 1 {
+		t.Fatalf("the instructions hold the clause %d times, want once: %q", n, instructions)
+	}
+	if strings.Contains(instructions, was) {
+		t.Errorf("the instructions still hold the clause it replaced: %q", was)
+	}
+	if !strings.Contains(instructions, "finds stations near a star system, "+is) {
+		t.Errorf("the clause does not follow the words that name find_stations: %q", instructions)
+	}
+	if added := utf8.RuneCountInString(is) - utf8.RuneCountInString(was); added > maxStationFiltersAddedChars {
+		t.Errorf("the clause gained %d characters, want at most %d", added, maxStationFiltersAddedChars)
 	}
 	if n := utf8.RuneCountInString(instructions); n >= maxInstructionsChars {
 		t.Errorf("the instructions have %d characters, want under %d", n, maxInstructionsChars)

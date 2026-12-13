@@ -105,6 +105,7 @@ type findSystemsOutput struct {
 	playerLocation
 	pledgeOut
 	Systems []systemRow `json:"systems" jsonschema:"The systems found, nearest first. Empty when nothing matched."`
+	unmappedWarnings
 	systemPageInfo
 }
 
@@ -198,6 +199,15 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"ControllingFaction": "controlling_faction",
 	"FactionsAbsent":     "factions_absent",
 })
+
+// systemWarnings is what find_systems' warnings say that is its own. A note
+// of a role's Powerplay states names pledge_role, the argument that sent
+// them, and the row property their list fills, power_state.
+var systemWarnings = warningWords{
+	subject: "systems with such a value",
+	args:    systemQueryFields,
+	shows:   map[string]string{"PledgeRole": "power_state"},
+}
 
 // maxFactionsPresent is the most names factions_present holds: with
 // controlling_faction it may name at most search.MaxFactions factions.
@@ -297,8 +307,8 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 	}
 }
 
-// systemsOutput maps a page to the answer. now is the time ages are measured
-// from. Which rules apply is the domain's to say: the query's
+// systemsOutput maps a page to the answer, with a warning for each of the
+// page's notes. now is the time ages are measured from. Which rules apply is the domain's to say: the query's
 // AsksAboutFactions and EveryRowListsAFaction, and the page's Absent. With
 // absent factions applied, the page envelope follows the rows Spansh
 // returned, not the rows shown: next_page is given when Spansh's answer goes
@@ -316,10 +326,15 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 	if p.Absent != nil {
 		f.rows = p.Absent.Scanned
 	}
+	warnings, err := warningsOf(p.Unmapped, systemWarnings)
+	if err != nil {
+		return findSystemsOutput{}, err
+	}
 	out := findSystemsOutput{
-		ReferenceSystem: p.Reference.Name,
-		Systems:         make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
-		systemPageInfo:  systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
+		ReferenceSystem:  p.Reference.Name,
+		Systems:          make([]systemRow, 0, len(p.Systems)), // never nil: nil encodes as null
+		unmappedWarnings: unmappedWarnings{Warnings: warnings},
+		systemPageInfo:   systemPageInfo{Total: p.Total, pageNav: f.nav(systemKind, widenSystems(in))},
 	}
 	if p.Absent != nil {
 		scanned, dropped := p.Absent.Scanned, p.Absent.Dropped

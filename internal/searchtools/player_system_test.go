@@ -97,6 +97,7 @@ func answering(ref string) *fakeSearcher {
 		starPage:   search.StarPage{Reference: sys},
 		distance:   search.SystemDistance{From: sys, To: search.System{Name: "Colonia", X: 3}, LY: 3},
 		factions:   search.SystemFactions{System: sys},
+		market:     search.StationMarket{Reference: sys},
 	}
 }
 
@@ -122,14 +123,18 @@ func (f *fakeSearcher) startsOf() []string {
 		out = append(out, q.From)
 	}
 	out = append(out, f.factionsAsked...)
+	for _, q := range f.marketQueries {
+		out = append(out, q.ReferenceSystem)
+	}
 	return out
 }
 
-// noSystemArgs are, for each of the eight tools, a call that names no
+// noSystemArgs are, for each of the nine tools, a call that names no
 // starting system and that the tool otherwise accepts.
 var noSystemArgs = map[string]map[string]any{
 	findStations:         {},
 	findCommodityMarkets: {"commodity": "Tritium", "intent": "buy"},
+	stationMarket:        {"station_name": "Example Station"},
 	findShipsAndModules:  {"ships": []string{"Anaconda"}},
 	findBodies:           {},
 	findSystems:          {},
@@ -208,6 +213,7 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"a_module_of_only_spaces", findShipsAndModules, map[string]any{"modules": []map[string]any{{"name": "  "}}}, empty("modules.name")},
 		{"a_subtype_of_only_spaces", findBodies, map[string]any{"subtypes": []string{"  "}}, empty("subtypes")},
 		{"a_destination_of_only_spaces", systemDistance, map[string]any{"to_system": "  "}, empty("to_system")},
+		{"a_station_name_of_only_spaces", stationMarket, map[string]any{"station_name": "  "}, empty("station_name")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

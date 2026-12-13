@@ -23,14 +23,14 @@ const (
 		playerSystemSentSentence
 )
 
-// searchTools are the six tools that search from a reference system.
-var searchTools = []string{findStations, findCommodityMarkets, findShipsAndModules, findBodies, findSystems, findStars}
+// searchTools are the seven tools that search from a reference system.
+var searchTools = []string{findStations, findCommodityMarkets, stationMarket, findShipsAndModules, findBodies, findSystems, findStars}
 
-// allTools are the eight tools that start from a system: the six searches,
+// allTools are the nine tools that start from a system: the seven searches,
 // system_distance and system_factions.
 var allTools = append(append([]string{}, searchTools...), systemDistance, systemFactions)
 
-// TestReferenceSystemSentenceIsShared checks that each of the six search
+// TestReferenceSystemSentenceIsShared checks that each of the seven search
 // descriptions holds the one sentence about the reference system, once, and
 // that system_distance holds its own sentence instead.
 func TestReferenceSystemSentenceIsShared(t *testing.T) {
@@ -68,7 +68,7 @@ func TestReferenceSystemSentenceIsShared(t *testing.T) {
 }
 
 // TestDescriptionsSayThePlayersSystemGoesToSpansh checks that each of the
-// eight descriptions says, once, that the name of the player's current
+// nine descriptions says, once, that the name of the player's current
 // system is sent to Spansh when the starting system is left out, and that
 // the starting property's own description says what leaving it out does.
 func TestDescriptionsSayThePlayersSystemGoesToSpansh(t *testing.T) {

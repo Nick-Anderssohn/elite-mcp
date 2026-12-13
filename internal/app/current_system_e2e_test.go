@@ -272,6 +272,10 @@ func (f failingSearcher) SystemFactions(context.Context, string) (search.SystemF
 	return search.SystemFactions{}, f.err
 }
 
+func (f failingSearcher) StationMarket(context.Context, search.StationMarketQuery) (search.StationMarket, error) {
+	return search.StationMarket{}, f.err
+}
+
 // connectStub builds a server with the search tools over svc and the
 // player's system from a Tracker on the journal folder dir, wired as New
 // wires them, on a clock fixed at now and a protected server logging at

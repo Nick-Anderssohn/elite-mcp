@@ -30,7 +30,7 @@ type originArgs struct {
 const referenceSystemOnlySentence = "reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. "
 
 // playerSystemSentSentence says what leaving the starting system out sends
-// to the source. Every one of the eight descriptions holds it.
+// to the source. Every one of the nine descriptions holds it.
 const playerSystemSentSentence = "The name of the player's current system is then sent to " + sourceName + ", as a named system's is. "
 
 // referenceSystemSentence is what every search tool's description says about
@@ -38,7 +38,7 @@ const playerSystemSentSentence = "The name of the player's current system is the
 // player is in, and the answer then says so and how old that position is. A
 // later page names the system the answer gave, since the player may have
 // moved between two calls and the system is read again on each one. It is
-// written once, here, so that the six descriptions cannot drift apart.
+// written once, here, so that the seven descriptions cannot drift apart.
 const referenceSystemSentence = "reference_system may be left out: the search then starts from the system the player is in, " +
 	"read from the game's journal files on this PC, and the answer says so in reference_is_player_location, " +
 	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +

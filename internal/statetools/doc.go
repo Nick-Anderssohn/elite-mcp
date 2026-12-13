@@ -9,10 +9,10 @@
 // `ship_cargo`, `engineers`, `engineering_plan`, `material_trade`,
 // `synthesis`, `missions`, `commander_ranks`, `unclaimed_vouchers`,
 // `stored_ships`, `stored_modules`, `powerplay_status`,
-// `current_system_politics`, `current_system_signals` and
-// `fines_and_bounties`. Each tool asks a `Tracker` interface (which
-// `*commander.Tracker` satisfies) for a view and turns it into what the model
-// reads.
+// `current_system_politics`, `current_system_signals`,
+// `fines_and_bounties` and `trade_log`. Each tool asks a `Tracker` interface
+// (which `*commander.Tracker` satisfies) for a view and turns it into what the
+// model reads.
 //
 // # The answer envelope and warnings
 //
@@ -89,11 +89,12 @@
 // kind, `findModules`, is shared with `stored_modules`, and every paged tool
 // pages through `pageOf`.
 //
-// The `page` text of each of the three, `plotted_route`, `stored_ships` and
-// `stored_modules`, ends with one sentence, that `limit` must stay the same
-// from page to page because a page starts at `page` times `limit`; a struct
-// tag cannot hold a constant, so a test holds the three to the same words and
-// every tool with both `limit` and `page` to the list. No text of
+// The `page` text of each of the five, `plotted_route`, `stored_ships`,
+// `stored_modules`, `current_system_signals` and `trade_log`, ends with one
+// sentence, that `limit` must stay the same from page to page because a page
+// starts at `page` times `limit`; a struct tag cannot hold a constant, so a
+// test holds the five to the same words and every tool with both `limit` and
+// `page` to the list. No text of
 // `stored_modules`, `ship_loadout` or `fitted_module` gives a kind's own name
 // as an example of one module's name. Where one kind is needed, `offers` of
 // `engineers` and `module_kind` of an `engineering_plan` entry, `oneKind`
@@ -401,6 +402,49 @@
 // that an expired signal source stays in the list, marked; that the Powers of
 // a Power conflict zone are not in a signal's line; and the bound
 // `commander.MaxSignalsHeld`, read from the constant.
+//
+// # The trade log
+//
+// `trade_log`, in `tradelog.go`, asks `Trades` and maps what
+// `commander.SummariseTrades` gives of the trades the filters keep: the
+// trades, newest first, a page at a time through `pageOf`, by
+// `commander.DefaultTradeRows` and `MaxTradeRows`; `totals`, of every trade
+// kept, on every page; `commodity_totals`, at most
+// `commander.MaxTradeCommodities`, and `latest_smuggling_prices`, at most
+// `commander.MaxSmugglingPrices`, each with the count of what it leaves out,
+// given only above zero; and where the trades count from and why, in the
+// words of `fines_and_bounties`. A trade's `profit_cr` and `not_bought` are
+// `commander`'s `MarketTrade.Profit` and `NotBought`, and every sum is
+// `commander`'s: the tool adds, subtracts and multiplies nothing. A station,
+// its government, a system and its security are shown as `commander` copied
+// them when the trade's line was applied, each left out when not known, and
+// no market id reaches the answer or the log. Its `Meta` carries no warning of
+// its own.
+//
+// `since` is a time in RFC 3339 or a date read as its start in UTC, and any
+// other text is refused with a `toolkit.UserError` before the tracker is
+// asked, in words that name no journal value; `commodity` is passed to
+// `commander.TradeFilter`, which matches it, once trimmed; and the words of
+// `only` are `commander.AllTradeMarks`. When the trades are not known,
+// `trades` is listed in `not_known` with what makes the game write it, the
+// three lists are empty and nothing else of the tool's own is given; an empty
+// `trades` with nothing in `not_known` is a log the filters keep nothing of.
+//
+// Its description says whose figures they are and the profit rule, at the
+// game's own average price paid and never the revenue less the cost; and
+// three stretches of it, each one constant written once, state a rule:
+// `notBoughtSentence`, that a sale whose average price paid is 0 or less is of
+// goods the player did not buy, counted apart and never as profit;
+// `tradeMarksSentences`, that the game writes the three marks of a sale only
+// when they are true, by Frontier's journal manual, and that by Frontier's
+// notes on update 4.5.0.0 criminal factions take stolen goods on their open
+// market, as a journal of that update showed; and `governmentWordsSentence`,
+// that the station's government and the system's security are the game's
+// own words, two of which update 4.5.0.0 renamed. It writes the look-back and
+// the bounds from their constants, says that a smuggling price is what the
+// player was paid, not what a market pays now, and says nothing of what any
+// other source holds of black market prices; a test holds each statement and
+// the three constants word for word.
 //
 // # The broker's share
 //

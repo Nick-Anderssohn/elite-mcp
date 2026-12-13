@@ -25,13 +25,13 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 134 calls.
+// and lookups it caches are fetched once. The suite makes about 138 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
-// for 4; and the search for every faction of Sol, and the search that looks
-// for a faction's name as typed when the name lookup does not offer it, ask
-// for 1. Later cycles add their live tests here and use liveClient,
+// for 4; and the search for every faction of Sol, the search that looks for
+// a faction's name as typed when the name lookup does not offer it, and the
+// two station market searches of TestLiveStationMarket ask for 1. Later cycles add their live tests here and use liveClient,
 // liveUserAgent and liveBaseURL rather than their own.
 //
 // If Spansh answers differently from the verified research, a live test
@@ -1038,4 +1038,30 @@ func TestLiveRareGoods(t *testing.T) {
 		t.Logf("to sell, with the default types and a demand of at least %d: %d stations (capped %t)",
 			search.DefaultMinDemand, page.Total, page.TotalIsCapped)
 	})
+}
+
+// TestLiveStationMarket asks the two recorded station market searches of the
+// real Spansh, through search.Service: the market of Daedalus and of Abraham
+// Lincoln, from Sol, with neither switch. Each must pass verification, which
+// the service runs, and give the station of that name in Sol. It logs, as
+// counts only, the entries listed, those for sale or wanted, the prohibited
+// goods and the other stations of the name, and asserts no count: what
+// Spansh holds changes from day to day.
+func TestLiveStationMarket(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range stationMarketCases {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			got, err := svc.StationMarket(ctx, c.query)
+			if err != nil {
+				t.Fatalf("StationMarket: %v", err)
+			}
+			s := got.Station
+			if s.Name != c.query.StationName || s.SystemName != "Sol" {
+				t.Errorf("station %q in %q, want %q in Sol", s.Name, s.SystemName, c.query.StationName)
+			}
+			t.Logf("%d entries listed, %d for sale or wanted, %d neither; %d prohibited goods (%d left out); %d other stations of the name",
+				got.Total+got.NotTraded, got.Total, got.NotTraded, len(s.ProhibitedCommodities), s.ProhibitedCommoditiesOmitted, got.OthersNamed)
+		})
+	}
 }

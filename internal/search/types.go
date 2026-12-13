@@ -53,6 +53,22 @@ const (
 	// lists it with demand 1.
 	DefaultMinDemand = 2
 
+	// DefaultMarketEntries is the page size of a station market query
+	// (StationMarketQuery) that gives none, and MaxMarketEntries the largest
+	// it may ask for. Both are 175: more than the 162 entries for sale or
+	// wanted at the largest market measured, of the 71 markets nearest Sol on
+	// 2026-12-12, so that one call gives the whole of every market measured;
+	// and few enough that the largest answer stays within the tools' result
+	// budget (searchtools' TestLargestAnswerFitsBudget).
+	DefaultMarketEntries = 175
+	MaxMarketEntries     = 175
+	// MaxProhibitedCommodities is the most prohibited goods a station market
+	// keeps in Station.ProhibitedCommodities: more than the 19 names of
+	// Spansh's list of prohibited goods on 2026-12-12, so that a station can
+	// show every one. Service keeps the first in the source's order and counts
+	// the rest in Station.ProhibitedCommoditiesOmitted.
+	MaxProhibitedCommodities = 25
+
 	// MinModuleClass and MaxModuleClass bound a module's class. Class 0 is a
 	// real class.
 	MinModuleClass = 0
@@ -217,6 +233,28 @@ func (o MarketOffer) IsHomeRareGood() bool {
 	return o.Rare && o.HomeStation
 }
 
+// ForSale reports whether the station sells the commodity of o: its supply is
+// at least DefaultMinSupply, so above 0. Wanted reports whether the station
+// buys it: its demand is at least DefaultMinDemand, so 2 or more, since the
+// source lists a commodity a station sells with a demand of 1, which is no
+// demand. An offer can be both, or neither: an entry of a station's market
+// that is neither is not shown (see Service.StationMarket). They are the one
+// place the rule is written; the tools take both marks from them and compare
+// no figure themselves.
+func (o MarketOffer) ForSale() bool { return o.Supply >= DefaultMinSupply }
+
+// Wanted reports whether the station buys the commodity of o (see ForSale).
+func (o MarketOffer) Wanted() bool { return o.Demand >= DefaultMinDemand }
+
+// MarketEntry is one entry of a station's whole market: the offer, and the
+// source's name for the commodity's category, empty when the source gives
+// none. MarketOffer has no category of its own, so that every offer a search
+// with a market part decodes stays as it is.
+type MarketEntry struct {
+	MarketOffer
+	Category string
+}
+
 // For returns the price and quantity of o that matter to a player on side
 // s: the buy price and supply when buying, the sell price and demand when
 // selling. It is the one place that pairing is written.
@@ -344,6 +382,30 @@ type StationQuery struct {
 	// from its clock, so no caller can run such a search without one or with
 	// one of its own.
 	window TimeWindow
+	// wholeMarket asks for every entry of each row's market, with its
+	// category, and has no freshness window: the market is shown whatever
+	// its age, with its age. Only Service.StationMarket sets it, on a query
+	// of one row, and Service.Stations clears it, so no caller can ask a page
+	// of rows for whole markets. Read it through WholeMarket.
+	wholeMarket bool
+}
+
+// WholeMarket reports whether q asks for every entry of each row's market,
+// with its category (Station.MarketEntries). Only Service.StationMarket
+// builds such a query. A source reads its rows' whole markets only when it
+// holds; VerifyStations rejects market entries on a row of any other query.
+func (q StationQuery) WholeMarket() bool {
+	return q.wholeMarket
+}
+
+// ReadsProhibitedCommodities reports whether q's rows show the goods the
+// source lists each station as prohibiting (Station.ProhibitedCommodities),
+// or are filtered by them. It is the one rule of which queries read them: a
+// source reads a row's prohibited goods only when it holds, and
+// VerifyStations rejects prohibited goods on a row of any other query. The
+// whole-market query (WholeMarket) is the one query that reads them now.
+func (q StationQuery) ReadsProhibitedCommodities() bool {
+	return q.wholeMarket
 }
 
 // SearchedStationNames returns the spellings of the station name q searches
@@ -459,6 +521,25 @@ type Station struct {
 	RareGoodsOmitted int
 	// MarketUpdatedAt is when the station's market data was last updated.
 	MarketUpdatedAt time.Time
+	// MarketEntries is every entry of the station's market, each with its
+	// category, in the source's order, for a query that asks for the whole
+	// market (StationQuery.WholeMarket), and nil for any other. It is empty
+	// when the source holds no market for the station. Service.StationMarket
+	// moves the entries for sale or wanted into StationMarket.Commodities and
+	// leaves it nil on the station it returns.
+	MarketEntries []MarketEntry
+	// ProhibitedCommodities are the goods the source lists the station as
+	// prohibiting, as the source names them, in its order, none of them empty
+	// or only spaces, for a query that reads them
+	// (StationQuery.ReadsProhibitedCommodities), and nil for any other. None
+	// means that the source lists no prohibited goods for the station, which
+	// never means that the station prohibits nothing: the source has such a
+	// list for only some stations. Service.StationMarket keeps at most
+	// MaxProhibitedCommodities of them, the first.
+	ProhibitedCommodities []string
+	// ProhibitedCommoditiesOmitted is how many prohibited goods Service left
+	// out of ProhibitedCommodities to keep within MaxProhibitedCommodities.
+	ProhibitedCommoditiesOmitted int
 
 	// Ships are the station's offers for the ships the query asked for, and
 	// nothing else. Service keeps one per ship, in the query's order. Nil

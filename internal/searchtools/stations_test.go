@@ -763,8 +763,9 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 
 // largestStationsAnswer returns the text and the decoded answer of the
 // largest answer find_stations can give: the most rows, every service, the
-// widest government and allegiance and a body on every row, every number at
-// its widest, and names longer than any in the game. The longest names in
+// widest government and allegiance and a body on every row, the three
+// covered filters in the call with a note of each at its bound, every number
+// at its widest, and names longer than any in the game. The longest names in
 // the game are under 40 characters; these are longer, so the bound holds
 // with room to spare. It fails the test when the answer lacks any of these.
 func largestStationsAnswer(t *testing.T) (string, map[string]any) {
@@ -773,6 +774,11 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
+		Unmapped: []search.UnmappedNote{
+			notesAtTheBound("Governments", "government"),
+			notesAtTheBound("MaterialTraders", "material_trader"),
+			notesAtTheBound("TechBrokers", "technology_broker"),
+		},
 	}
 	for i := range search.MaxLimit {
 		p.Stations = append(p.Stations, search.Station{
@@ -813,6 +819,17 @@ func widestGovernment() search.Government {
 		}
 	}
 	return widest
+}
+
+// notesAtTheBound returns a note of the list of field at the bound Service
+// keeps it to: the most values, each of the most characters, and the widest
+// count of the values left out.
+func notesAtTheBound(field, list string) search.UnmappedNote {
+	n := search.UnmappedNote{Field: field, List: list, Omitted: 999999}
+	for i := range search.MaxUnmappedValues {
+		n.Values = append(n.Values, fmt.Sprintf("%d%s", i, strings.Repeat("W", search.MaxUnmappedValueChars-1)))
+	}
+	return n
 }
 
 // TestFindStationsByName checks station_name: it reaches the query as the

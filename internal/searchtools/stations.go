@@ -112,6 +112,7 @@ type findStationsOutput struct {
 	ReferenceSystem string `json:"reference_system" jsonschema:"The canonical name of the system the search measured distance from."`
 	playerLocation
 	Stations []stationRow `json:"stations" jsonschema:"The stations found, nearest first. Empty when nothing matched."`
+	unmappedWarnings
 	pageInfo
 }
 
@@ -147,6 +148,9 @@ var stationQueryFields = with(stationArgFields, map[string]string{
 	"ProhibitedCommodity": "prohibited_commodity",
 	"UpdatedAfter":        "updated_after",
 })
+
+// stationWarnings is what find_stations' warnings say that is its own.
+var stationWarnings = warningWords{subject: "stations with such a value", args: stationQueryFields}
 
 // findStationsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.
@@ -187,7 +191,10 @@ func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time, st start
 			return findStationsOutput{}, from.toolError(err, stationQueryFields)
 		}
 		at := now()
-		out := stationsOutput(in, p, at)
+		out, err := stationsOutput(in, p, at)
+		if err != nil {
+			return findStationsOutput{}, from.toolError(err, stationQueryFields)
+		}
 		out.playerLocation = from.reference(at)
 		return out, nil
 	})
@@ -244,18 +251,23 @@ func stationQuery(in findStationsInput, updatedAfter time.Time) search.StationQu
 	return q
 }
 
-// stationsOutput maps a page to the answer. now is the time ages are
-// measured from.
-func stationsOutput(in findStationsInput, p search.StationPage, now time.Time) findStationsOutput {
+// stationsOutput maps a page to the answer, with a warning for each of the
+// page's notes. now is the time ages are measured from.
+func stationsOutput(in findStationsInput, p search.StationPage, now time.Time) (findStationsOutput, error) {
+	warnings, err := warningsOf(p.Unmapped, stationWarnings)
+	if err != nil {
+		return findStationsOutput{}, err
+	}
 	out := findStationsOutput{
-		ReferenceSystem: p.Reference.Name,
-		Stations:        make([]stationRow, 0, len(p.Stations)), // never nil: nil encodes as null
-		pageInfo:        pageInfoOf(p, widenStations(in)),
+		ReferenceSystem:  p.Reference.Name,
+		Stations:         make([]stationRow, 0, len(p.Stations)), // never nil: nil encodes as null
+		unmappedWarnings: unmappedWarnings{Warnings: warnings},
+		pageInfo:         pageInfoOf(p, widenStations(in)),
 	}
 	for _, st := range p.Stations {
 		out.Stations = append(out.Stations, stationRowOf(st, now))
 	}
-	return out
+	return out, nil
 }
 
 func stationRowOf(st search.Station, now time.Time) stationRow {

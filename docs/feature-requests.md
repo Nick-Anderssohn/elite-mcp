@@ -277,3 +277,19 @@ F1, and what stands of F2, are one piece of work, in `journal`, `commander`, `st
 - **6:** not planned. It was left until requests 1 to 5 were built, and needs a decision on scope first.
 
 **How they hang together.** Requests 1 and 2 are one piece of journal work: two decoders, one ledger and one or two tools. Request 3 is a side file, beside them. Requests 4 and 5 are Spansh work, in `search`, the adapter and the station tools. The finding above is small and stands alone. Request 6 waits for a decision on scope.
+
+
+## Sixth round: exobiology (2026-12-12)
+
+**Status:** recorded on 2026-12-12. Not yet checked against Frontier's journal manual or the journal files. The owner's decision of 2026-12-12: it is planned as a set of its own after the run of the fifth round's plans.
+
+**Source:** the same chat session of the owner's as the fifth round, relayed by the owner. As with the fifth round, the event and field names it gives are its own and are to be checked before anyone relies on them.
+
+### The request
+
+| # | Request | What is known so far | What it would need |
+|---|---|---|---|
+| 1 | **An exobiology log, `exobiology_log`:** from the `ScanOrganic` lines (scan types `Log`, `Sample` and `Analyse`) and `SellOrganicData`, per body each species, how far its scanning got (logged, one or two samples, analysed), and whether its data was sold and for how much (`Value`, `Bonus`). A body is named by resolving its system address and body id to a name from the `Scan`, `ApproachBody` and `Touchdown` lines. Arguments: a system or a body, both optional, and `unsold_only` | The reader decodes `ApproachBody`, `Touchdown` and `Liftoff` for the player's place, and no `ScanOrganic`, `SellOrganicData` or `Scan` line. `docs/features.md` lists "Unsold exploration and exobiology data" and "Bodies the player has scanned" among the data the game's files hold that no plan covers. The reference project's exobiology code fixed two bugs worth knowing (`docs/research/ed-mcp-journal-handling.md`): a second sample counted as the first when its `Log` fell outside the window it read, and an unfinished sample left standing after the player started another species or died | Decoders for the organic lines, and for `Scan` or another line that names a body by its id; a ledger in `commander` kept across the look-back, with what a death or a sale does to unsold data checked against the game's rules first; a state tool; a journal check that counts the lines raw and through the reader |
+| 2 | **A check by body:** given a list of body names, which species were already analysed on each, so that suggestions can skip repeats | The same ledger | An argument of the same tool, or a tool of its own: to be decided when planned |
+
+**Room in the server instructions.** With plans 38 to 41 in, the instructions take 4,031 of the 4,089 characters they may have (`maxInstructionsChars` 4,090), so a new tool's words need room found first.

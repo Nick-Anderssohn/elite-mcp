@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 138 calls.
+// and lookups it caches are fetched once. The suite makes about 142 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -108,7 +108,9 @@ func TestLiveSystemLookup(t *testing.T) {
 }
 
 // TestLiveValueLists checks that every mapped string, and both excluded type
-// strings, are in Spansh's lists today.
+// strings, are in Spansh's lists today: among them every government and
+// station type the mappings give, criminal's Anarchy included, and that the
+// prohibited goods list holds Narcotics, which the recorded search asks for.
 func TestLiveValueLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) {
@@ -127,6 +129,62 @@ func TestLiveValueLists(t *testing.T) {
 	check(fieldMaterialTrader, mapValues(traderNames))
 	check(fieldTechnologyBroker, mapValues(brokerNames))
 	check(fieldType, mapValues(classTypes))
+	check(fieldGovernment, mapValues(governmentNames))
+	check(fieldType, mapValues(stationTypeNames))
+	check(fieldProhibitedCommodities, []string{"Narcotics"})
+}
+
+// TestLiveStationFilters runs searches by the station filters that no case
+// of stationCases holds against the real Spansh, on the real clock, through
+// search.Service: each must pass verification, which checks every filter on
+// every row, and return rows. CriminalSurfaceSince is the recorded search of
+// criminal_surface_since: the government criminal, sent as Anarchy, the types
+// planetary_outpost and planetary_port, and a record updated since
+// 2026-12-09T00:00:00Z. It logs how many rows give a body.
+func TestLiveStationFilters(t *testing.T) {
+	skipUnlessLive(t)
+	t.Run("CriminalSurfaceSince", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, criminalSurfaceSinceQuery())
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Fatal("no rows")
+		}
+		withBody := 0
+		for _, s := range page.Stations {
+			if s.Body != "" {
+				withBody++
+			}
+		}
+		t.Logf("%d of %d (capped %t); %d rows give a body; %d notes", len(page.Stations), page.Total, page.TotalIsCapped,
+			withBody, len(page.Unmapped))
+	})
+}
+
+// TestLiveCoveredLists fetches each list the warning covers and logs one line
+// for each: how many values it holds and how many the mapping lacks, followed
+// by those values, read by the function the notes are made with
+// (coveredList.unmapped). A value the mapping lacks is not a failure: a
+// search by its filter warns of it. The test fails only when a list cannot be
+// fetched or decoded. TestLiveSystemLists keeps its failure on a security
+// value the mapping lacks.
+func TestLiveCoveredLists(t *testing.T) {
+	c, _, ctx := liveClient(t)
+	for _, l := range coveredLists {
+		list, err := c.list(ctx, l.field)
+		if err != nil {
+			t.Errorf("%s: %v", l.field, err)
+			continue
+		}
+		unmapped := l.unmapped(list)
+		line := fmt.Sprintf("covered list %s: %d values, %d not mapped", l.field, len(list), len(unmapped))
+		if len(unmapped) > 0 {
+			line += fmt.Sprintf(": %q", unmapped)
+		}
+		t.Log(line)
+	}
 }
 
 func mapValues[K comparable](m map[K]string) []string {

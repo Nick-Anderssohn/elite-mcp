@@ -22,6 +22,72 @@
 // factions in it, so a row last updated before it can list a black market the
 // station no longer has.
 //
+// # Government, type, prohibited goods and record time in find_stations
+//
+// `find_stations` takes `government`, an enum of `search.AllGovernments`, in
+// which `criminal` is the government the game has shown as Criminal since its
+// update 4.5.0.0 and Spansh and the game's symbol still call Anarchy, and no
+// value is `anarchy`, which stays `find_systems`' security level of no
+// police; `station_types`, an enum of `search.AllStationTypes`, which narrows
+// the stations of the default class while `include_fleet_carriers` and
+// `include_settlements` add carriers and settlements to the types given;
+// `prohibited_commodity`, a free string passed on as typed and resolved by
+// the service against Spansh's list of prohibited goods, whose text says how
+// the name is matched and so is among the texts
+// `TestSearchTextsSayHowANameIsRead` holds; and `updated_after`, a free
+// string. Its description says, in `criminalGovernmentSentence`, directly
+// after `blackMarketsAfterTheUpdate`, what `criminal` is, then that Spansh
+// lists prohibited goods for only some stations, what `updated_after` keeps,
+// and what a row gives; the schema text of `government` says what
+// `criminalGovernmentSentence` says, that `anarchy` is no government here, and
+// that `find_systems` and `system_factions` show Spansh's own word for a
+// government. `TestFindStationsNewTexts` holds every one of these texts word
+// for word.
+//
+// The tool's own rules of `updated_after`, in `updatedAfter`, come before
+// `checkedStart`, so a call they refuse reads no journal file and sends
+// nothing, as `find_commodity_markets`' own rules do: a value blank once
+// trimmed is none; any other is an RFC 3339 time with its zone, or a date
+// `YYYY-MM-DD`, read as 00:00:00 UTC of that day, refused otherwise
+// (`updatedAfterNotATime`); and one later than the tool's clock is refused
+// (`updatedAfterLater`), so no window the service cuts from it is inverted.
+// `TestFindStationsUpdatedAfter` and two cases of
+// `TestRefusedArgumentsReadNoJournal` hold them.
+//
+// A row of `find_stations` gives, after `technology_broker`, `government`, in
+// the words of the input's `government`; `allegiance`, in the words of
+// `find_systems`' `allegiance`, absent when Spansh gives none, as it does for
+// nearly every station of an independent faction, so an absent allegiance
+// does not mean there is none; and `body`, shown only when the row's
+// `planetary` is true and Spansh names a body (`surfaceBody`). The three are
+// `find_stations`' own row, not `stationBase`, so the rows of every other
+// station tool do not change. The hint of an empty answer suggests, after the
+// tool's other suggestions of its own, allowing more governments or types
+// when the call names some and not all, and leaving out `prohibited_commodity`
+// or giving an earlier `updated_after` when the call gave one.
+//
+// # Warnings of values Spansh lists that the server does not map
+//
+// `find_stations`, `find_systems` and `find_bodies` each embed
+// `unmappedWarnings`, so their answers share one property, `warnings`, with
+// one schema text. `warningsOf` words each of the page's notes
+// (`search.UnmappedNote`), in the page's order, as one warning by one
+// template: Spansh's list, its values each in double quotes with how many more
+// were left out, or, when none is shown, how many there are, that this server
+// does not map them, what is not found by the argument and shows no value for
+// its row property, and that the server needs an update to read such a value
+// and the model is to tell the user. Each tool gives its own subject,
+// stations, systems or bodies whose system has such a value, and its own map
+// of query fields names the argument; a note under `PledgeRole` names
+// `pledge_role` and the row property `power_state`. A note whose field the
+// tool does not map is an error, so no warning names a wrong argument.
+// `warnings` is absent when the page has no note, an empty page keeps its
+// warnings, a search from the player's system is warned as a named one, and a
+// refused call has no page and so no warning. No description of the three
+// tools speaks of the warning. `TestUnmappedWarnings` holds the words, and
+// `TestLargestAnswersHoldTheWarnings` that the largest answers the budget
+// tests measure hold every warning at its bound.
+//
 // # Where a search starts
 //
 // A search that leaves its starting system out, `reference_system`, or

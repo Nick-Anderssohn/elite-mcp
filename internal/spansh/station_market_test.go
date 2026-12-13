@@ -211,7 +211,9 @@ func TestDecodeWholeMarket(t *testing.T) {
 		wantDetail(t, asContract(t, err), "market of row 0")
 
 		// What the selection asks is taken from the query: the station
-		// market query reads both, and no other query reads either.
+		// market query reads both; a query with a prohibited commodity reads
+		// the prohibited goods and not the whole market; and no other query
+		// reads either.
 		for _, c := range stationMarketCases {
 			q := servicedWholeMarket(t, c.query)
 			if sel := selectionOf(q); !sel.wholeMarket || !sel.prohibited {
@@ -226,8 +228,17 @@ func TestDecodeWholeMarket(t *testing.T) {
 			others = append(others, c.query)
 		}
 		for _, q := range others {
-			if sel := selectionOf(serviced(t, q, builderNow)); sel.wholeMarket || sel.prohibited {
-				t.Errorf("query %+v: selection %+v reads the whole market or the prohibited goods", q, sel)
+			n := serviced(t, q, builderNow)
+			sel := selectionOf(n)
+			if sel.wholeMarket {
+				t.Errorf("query %+v: selection %+v reads the whole market", q, sel)
+			}
+			if sel.prohibited != n.ReadsProhibitedCommodities() {
+				t.Errorf("query %+v: selection %+v does not follow the query's rule of the prohibited goods", q, sel)
+			}
+			// Only a query with a prohibited commodity reads them.
+			if want := q.ProhibitedCommodity != ""; sel.prohibited != want {
+				t.Errorf("query %+v: selection reads the prohibited goods %t, want %t", q, sel.prohibited, want)
 			}
 		}
 	})

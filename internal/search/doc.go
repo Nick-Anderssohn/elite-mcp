@@ -161,6 +161,32 @@
 // `SourceContractError` it is, which its `Unwrap` returns, so `errors.As`
 // finds a contract error in it.
 //
+// # Values a source lists that it does not map
+//
+// The other way round, a value a source's list holds that its mapping lacks
+// is noted on the page: `StationPage`, `SystemPage` and `BodyPage` each hold
+// `Unmapped`, a list of `UnmappedNote`s, nil when there is none. A note holds
+// the query field its filter came from, by its Go name as
+// `InvalidQueryError` names a field, the source's word for the list, the
+// values, and how many were left out. A source notes only the covered
+// filters it sends, from the lists it already holds, so no request is added:
+// a system search's allegiance (`Allegiances`), security (`Securities`) and
+// Powerplay state (`PowerStates` when the query names states, `PledgeRole`
+// when the states are a role's of reinforcement or undermining, none for
+// acquisition); a body search's Powerplay state of the body's system
+// (`SystemPowerStates`); and a station search's government (`Governments`),
+// material trader (`MaterialTraders`) and technology broker
+// (`TechBrokers`), in that order on each page. A list with no unmapped value
+// gives no note. A row with such a value is not found by that filter and
+// shows no value for it. `Service` carries the notes through verification,
+// which does not read them, unchanged, and then bounds each: at most
+// `MaxUnmappedValues`, 5, values, none with more than
+// `MaxUnmappedValueChars`, 64, characters, kept in the source's order, the
+// others counted in `Omitted` with those the source left out; a note none of
+// whose values is kept stays, counting them all. A page returned with an
+// error has none, and `Service.SystemFactions` and `Service.StationMarket`
+// read none.
+//
 // # Rare goods
 //
 // `StationQuery.HomeRareGoods` asks for the stations that some rare good comes

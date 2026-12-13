@@ -52,6 +52,10 @@ type Source interface {
 	// through StationQuery.IncludesStation; its prohibited commodity is the
 	// source's own spelling; and a query with an UpdatedAfter carries its
 	// window (StationQuery.UpdatedWindow), which never holds no whole second.
+	// The page's Unmapped holds a note for each filter of the government, the
+	// material trader and the technology broker the source sent whose list,
+	// as the source already holds it, has values its mapping lacks, in that
+	// order, and none for any other list (see UnmappedNote).
 	Stations(ctx context.Context, q StationQuery) (StationPage, error)
 	// Bodies runs a normalised body query whose ReferenceSystem is the
 	// canonical name and whose open names are the source's own spellings. It
@@ -59,7 +63,10 @@ type Source interface {
 	// fills in Reference, Page and Limit. A row holds every material, ring
 	// and ring hotspot the source lists for the body, and every surface
 	// signal of a kind the domain knows, with signal kinds and ring types as
-	// the domain's values.
+	// the domain's values. The page's Unmapped holds a note for the filter of
+	// the system's Powerplay state when the source sent it and its list, as
+	// the source already holds it, has values its mapping lacks, and none for
+	// any other list (see UnmappedNote).
 	Bodies(ctx context.Context, q BodyQuery) (BodyPage, error)
 	// Systems runs a normalised system query whose ReferenceSystem is the
 	// canonical name and whose faction states and Powers, the role's among
@@ -79,6 +86,13 @@ type Source interface {
 	// StationService, and only then, a row also holds every station the
 	// source embeds in the system's record, each with the services the domain
 	// knows; SystemQuery.MatchesStation is the rule a station answers by.
+	// The page's Unmapped holds a note for each filter of the allegiance, the
+	// security and the Powerplay state the source sent whose list, as the
+	// source already holds it, has values its mapping lacks, in that order,
+	// and none for any other list: the Powerplay state's under PowerStates
+	// when the query names states, under PledgeRole when the states are those
+	// of a role of reinforcement or undermining, and none for acquisition
+	// (see UnmappedNote).
 	Systems(ctx context.Context, q SystemQuery) (SystemPage, error)
 	// Stars runs a normalised star query whose ReferenceSystem is the
 	// canonical name. It returns stars only, nearest first, with Total and
@@ -135,9 +149,10 @@ func NewService(src Source, now func() time.Time, opts ...Option) *Service {
 // (see resolveFactionName), sets the freshness window from the clock when q
 // has a market part, HomeRareGoods, ships or modules, and the window of
 // UpdatedAfter, from UpdatedAfter to now, when q has one, runs the search
-// through the source, verifies the result, and trims each row's ship, module
-// and rare goods offers (see trimOffers). Rows reach the caller only when
-// they pass verification; on any error the page is empty.
+// through the source, verifies the result, trims each row's ship, module and
+// rare goods offers (see trimOffers), and bounds the page's notes (see
+// boundNotes). Rows reach the caller only when they pass verification; on any
+// error the page is empty.
 //
 // A window of UpdatedAfter that holds no whole second, UpdatedAfter later
 // than now among them, is never sent: the source is asked for no search, and
@@ -206,8 +221,10 @@ func (s *Service) Stations(ctx context.Context, q StationQuery) (StationPage, er
 	if err := VerifyStations(n, p); err != nil {
 		return StationPage{}, err
 	}
-	// Offers are trimmed only after every one of them passed verification.
+	// Offers are trimmed, and notes bounded, only after every row passed
+	// verification.
 	p.Stations = n.trimOffers(p.Stations)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
 
@@ -221,12 +238,40 @@ func marketOf(q StationQuery) *MarketFilter {
 	return &m
 }
 
+// boundNotes returns a copy of notes with each note cut to stay small: at
+// most MaxUnmappedValues of its values, none with more than
+// MaxUnmappedValueChars characters, the first in the source's order, the
+// others counted in Omitted with those the source left out. The notes keep
+// their order, and a note none of whose values is kept stays, counting them
+// all. It returns nil for no notes; the source's are not changed.
+func boundNotes(notes []UnmappedNote) []UnmappedNote {
+	if len(notes) == 0 {
+		return nil
+	}
+	out := make([]UnmappedNote, len(notes))
+	for i, note := range notes {
+		var kept []string
+		for _, v := range note.Values {
+			if len(kept) < MaxUnmappedValues && utf8.RuneCountInString(v) <= MaxUnmappedValueChars {
+				kept = append(kept, v)
+			}
+		}
+		out[i] = UnmappedNote{
+			Field:   note.Field,
+			List:    note.List,
+			Values:  kept,
+			Omitted: note.Omitted + len(note.Values) - len(kept),
+		}
+	}
+	return out
+}
+
 // Bodies runs a body search: it normalises q, resolves the reference system
 // to its canonical name, resolves every open name to the source's own
-// spelling, runs the search through the source, verifies the result, and
-// trims each row's materials and rings to what q asked about (see
-// trimBodies). Rows reach the caller only when they pass verification; on
-// any error the page is empty.
+// spelling, runs the search through the source, verifies the result, trims
+// each row's materials and rings to what q asked about (see trimBodies), and
+// bounds the page's notes (see boundNotes). Rows reach the caller only when
+// they pass verification; on any error the page is empty.
 func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	n, err := q.Normalize()
 	if err != nil {
@@ -250,8 +295,10 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 	if err := VerifyBodies(n, p); err != nil {
 		return BodyPage{}, err
 	}
-	// Rows are trimmed only after the whole of every row passed verification.
+	// Rows are trimmed, and notes bounded, only after the whole of every row
+	// passed verification.
 	p.Bodies = n.trimBodies(p.Bodies)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
 
@@ -264,7 +311,8 @@ func (s *Service) Bodies(ctx context.Context, q BodyQuery) (BodyPage, error) {
 // each row with its role for the query's RolePower and gives the page that
 // Power, and trims each row's factions, Powers and conflict progress, and its
 // stations to the one nearest the arrival star that answers the query's
-// StationService (see trimSystems). Rows reach the caller only when they pass verification; on
+// StationService (see trimSystems), and bounds the page's notes (see
+// boundNotes). Rows reach the caller only when they pass verification; on
 // any error the page is empty.
 //
 // The source is never asked for an absent faction: it is handed the query
@@ -312,6 +360,7 @@ func (s *Service) Systems(ctx context.Context, q SystemQuery) (SystemPage, error
 		p.Absent = &scan
 	}
 	p.Systems = sent.trimSystems(p.Systems)
+	p.Unmapped = boundNotes(p.Unmapped)
 	return p, nil
 }
 

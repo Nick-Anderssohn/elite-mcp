@@ -164,7 +164,41 @@ const (
 	// light years. Without a floor, a range close to 0 would give a jump
 	// count too large to hold.
 	MinJumpRangeLY = 1
+
+	// MaxUnmappedValues and MaxUnmappedValueChars bound a page's notes of the
+	// values a source's list holds that its mapping lacks (UnmappedNote), so
+	// that an answer stays small however many such values a list gains.
+	// Service keeps, of each note, at most MaxUnmappedValues values, none
+	// with more than MaxUnmappedValueChars characters, the first in the
+	// source's order, and counts the others in UnmappedNote.Omitted with
+	// those the source left out.
+	MaxUnmappedValues     = 5
+	MaxUnmappedValueChars = 64
 )
+
+// UnmappedNote says that a source's list for one filter a search sent holds
+// values the source's mapping lacks: a row with such a value is not found by
+// that filter, and shows no value for it. A source makes a note only for a
+// filter of a covered kind that it sent, from the list it already holds, and
+// gives none for a list with no unmapped value. Notes cross on StationPage,
+// SystemPage and BodyPage, in a fixed order the source keeps; Service carries
+// them through verification unchanged and then bounds each (see
+// MaxUnmappedValues).
+type UnmappedNote struct {
+	// Field is the query field the filter came from, by its Go name, as
+	// InvalidQueryError names a field: for example Securities, PledgeRole or
+	// Governments.
+	Field string
+	// List is the source's word for the list, such as "security".
+	List string
+	// Values are the values the mapping lacks, as the source writes them, in
+	// the list's order.
+	Values []string
+	// Omitted is how many such values were left out of Values: by the source,
+	// and by Service to keep within MaxUnmappedValues and
+	// MaxUnmappedValueChars.
+	Omitted int
+}
 
 // DefaultMinQuantity returns the least supply (buying) or demand (selling)
 // a market part on side s gets when it gives none. It is the one place the
@@ -653,6 +687,12 @@ type StationPage struct {
 	// source's exact spelling of the commodity. Service fills it in, rows or
 	// none; it is nil for a query with no market part.
 	Market *MarketFilter
+	// Unmapped are the source's notes of the values its lists for the
+	// filters the search sent hold that its mapping lacks, of the
+	// government, the material trader and the technology broker, in that
+	// order; nil when there is none. Service bounds each (see
+	// MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // MaterialFilter asks for a body whose surface holds a raw material.
@@ -803,6 +843,11 @@ type BodyPage struct {
 	Total         int
 	TotalIsCapped bool // the source stopped counting; Total is a lower bound
 	Page, Limit   int
+	// Unmapped are the source's notes of the values its list of a system's
+	// Powerplay state holds that its mapping lacks, when the search sent that
+	// filter; nil when there is none. Service bounds each (see
+	// MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // SystemQuery is a search for star systems near a system. A zero number or
@@ -1105,6 +1150,11 @@ type SystemPage struct {
 	// holds the Scanned - Dropped rows it kept. A page that follows this one
 	// starts after the rows the source returned, not after the rows kept.
 	Absent *AbsentScan
+	// Unmapped are the source's notes of the values its lists for the
+	// filters the search sent hold that its mapping lacks, of the
+	// allegiance, the security and the Powerplay state, in that order; nil
+	// when there is none. Service bounds each (see MaxUnmappedValues).
+	Unmapped []UnmappedNote
 }
 
 // AbsentScan counts what one page of a search with absent factions looked

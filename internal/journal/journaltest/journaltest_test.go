@@ -344,6 +344,57 @@ func TestWritesLinesAsTheGameDoes(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("market_file_builder", func(t *testing.T) {
+		// The top keys and the list's opening on the first line, of the
+		// station of the package's defaults, with the event the reader does
+		// not read.
+		market := Market{At: at}.Content()
+		first := `{ "timestamp":"2026-12-01T23:36:54Z", "event":"Market", "MarketID":3000000001, "StationName":"Abraham Lincoln", "StationType":"Orbis", "StarSystem":"Sol", "Items":[ ` + CRLF
+		if !strings.HasPrefix(market, first) {
+			t.Errorf("Market.json does not start with its top keys on one line: %q", market)
+		}
+		// One item on a line, each with its id, and CR LF ends only.
+		gold := `{ "id":9001, "Name":"$gold_name;", "Name_Localised":"Gold", "Category":"$MARKET_category_metals;", "Category_Localised":"Metals", ` +
+			`"BuyPrice":9000, "SellPrice":8800, "MeanPrice":8900, "StockBracket":2, "DemandBracket":0, "Stock":500, "Demand":1, ` +
+			`"Consumer":false, "Producer":true, "Rare":false, "IllegalElsewhere":false },` + CRLF
+		if !strings.Contains(market, CRLF+gold) {
+			t.Errorf("Market.json does not write the first item on a line of its own: %q", market)
+		}
+		if got := strings.Count(market, CRLF); got != len(DefaultMarketItems)+1 {
+			t.Errorf("Market.json holds %d CR LF, want %d", got, len(DefaultMarketItems)+1)
+		}
+		if strings.Count(market, "\n") != strings.Count(market, CRLF) {
+			t.Errorf("Market.json holds a line feed with no CR before it: %q", market)
+		}
+		if !strings.Contains(market, CRLF+` ]`) {
+			t.Errorf("Market.json does not close its list on a line of its own: %q", market)
+		}
+
+		// Each figure and flag written as given, a key left out, a display
+		// text written after its key only when given, and an empty list.
+		odd := Market{
+			MarketID: "7", Station: Empty, StationLocalised: "Made Up Text", StationType: Empty, System: Empty,
+			Items: []MarketItem{{ID: 1, Name: "$tea_name;", Category: "$MARKET_category_foods;", BuyPrice: 1.5, Stock: "3", Rare: 1, Omit: []string{"MeanPrice"}}},
+		}.Content()
+		for _, want := range []string{
+			`"MarketID":"7", "StationName":"", "StationName_Localised":"Made Up Text", "StationType":"", "StarSystem":""`,
+			`{ "id":1, "Name":"$tea_name;", "Category":"$MARKET_category_foods;", "BuyPrice":1.5, "SellPrice":0, "StockBracket":0, "DemandBracket":0, "Stock":"3", "Demand":0, "Consumer":false, "Producer":false, "Rare":1, "IllegalElsewhere":false }`,
+		} {
+			if !strings.Contains(odd, want) {
+				t.Errorf("Market.json written as given = %q, want it to hold %q", odd, want)
+			}
+		}
+		empty := Market{At: at, Items: []MarketItem{}}.Content()
+		if !strings.Contains(empty, `"Items":[ `+CRLF+` ]`) {
+			t.Errorf("an empty Market.json = %q", empty)
+		}
+		for name, content := range map[string]string{"Market": market, "MarketAsGiven": odd, "MarketEmpty": empty} {
+			if !json.Valid([]byte(content)) {
+				t.Errorf("%s is not valid JSON: %q", name, content)
+			}
+		}
+	})
 }
 
 // TestSideFileStates checks each state this package can leave a side file

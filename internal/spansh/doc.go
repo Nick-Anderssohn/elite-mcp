@@ -116,6 +116,28 @@
 // replayed on a clock of their own, the time the search was sent, which the
 // manifest's note gives, and not on its `recorded_at`.
 //
+// # One station's market
+//
+// The whole-market search of `search.Service.StationMarket` is the station
+// search by name that `find_stations` sends for `station_name`, every spelling
+// in the `name` filter, nearest first, with a page of one row (`size` 1): no
+// new filter, list or request shape, and no value written that is not checked
+// as today. A row's whole `market`, each entry with its `category` and its two
+// marks, in Spansh's order, is decoded only when the selection asks for the
+// whole market (`selection.wholeMarket`, the query's
+// `search.StationQuery.WholeMarket`), and the row's `prohibited_commodities`,
+// a list of objects with a `name`, only when it asks for the prohibited goods
+// (`selection.prohibited`, from `search`'s one rule,
+// `search.StationQuery.ReadsProhibitedCommodities`), as the market is read
+// only for a search that asks about it, so no other search fails on either. A
+// prohibited name empty or only spaces is left out; a row without the key, or
+// with an empty list, has none, which never means the station prohibits
+// nothing; a list of another shape is a `*search.SourceContractError` naming
+// the part. The recorded searches `station_market_daedalus` and
+// `station_market_abraham_lincoln`, with the station name lookups of the two
+// names, replay through the service and the adapter, and a row of another
+// name and an answer with no row are served from answers already in the set.
+//
 // # Tests, HTTP and recorded answers
 //
 // A test that proves an error is or is not a contract error finds one with

@@ -27,6 +27,12 @@ DataDefinitions/Properties at the same commit, and are held in
 internal/gamedata/data/ranks.tsv. The codes of the commodities of the
 Powerplay category were read from EDDI's DataDefinitions/CommodityDefinition.cs
 at the same commit, and are held in internal/gamedata/data/powerplay_goods.tsv.
+The base value of each organic species and the genus each belongs to were
+read from EDDI's DataDefinitions/OrganicSpecies.cs at the same commit, and
+are held in internal/gamedata/data/organic_species.tsv. The English names of
+the genera were read from EDDI's DataDefinitions/OrganicGenus.cs and
+DataDefinitions/Properties/OrganicGenus.resx at the same commit, and are held
+in internal/gamedata/data/organic_genera.tsv.
 internal/gamedata/data/manifest.json records where every column of every
 table came from.
 

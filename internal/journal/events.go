@@ -231,12 +231,15 @@ func decodeSupercruiseExit(line []byte) ([]commander.Event, bool) {
 	}}, true
 }
 
-// decodeApproachBody decodes an ApproachBody line into a BodyApproached.
+// decodeApproachBody decodes an ApproachBody line into a BodyApproached. Its
+// BodyID is optional and read as every decoder reads an id: a value of the
+// wrong type drops the line.
 func decodeApproachBody(line []byte) ([]commander.Event, bool) {
 	var raw struct {
 		stamped
 		system
-		Body field[string] `json:"Body"`
+		Body   field[string]           `json:"Body"`
+		BodyID field[commander.BodyID] `json:"BodyID"`
 	}
 	if json.Unmarshal(line, &raw) != nil || !required(raw.Timestamp, raw.Body) {
 		return nil, false
@@ -246,6 +249,7 @@ func decodeApproachBody(line []byte) ([]commander.Event, bool) {
 		System:  raw.StarSystem.opt(),
 		Address: raw.SystemAddress.opt(),
 		Body:    raw.Body.Value,
+		BodyID:  raw.BodyID.opt(),
 	}}, true
 }
 

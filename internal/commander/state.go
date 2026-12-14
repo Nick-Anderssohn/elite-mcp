@@ -98,6 +98,12 @@ import (
 //     line's own address saying whose it is, with the batch the game wrote
 //     ahead of the place line; a login empties them. The rules are those of
 //     signals.go.
+//   - The exobiology ledger is the commander's runs of species on bodies, the
+//     genera of the last genus list given for each body, and the sales
+//     matched to the runs, a death clearing the unsold and unfinished runs;
+//     the names of bodies and systems are kept as game facts, by system
+//     address and body id and by system address. The rules are those of
+//     exobiology.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -124,6 +130,12 @@ type State struct {
 	// commodity on a trade line, by its code in normal form. It is a game
 	// fact, not a commander's.
 	commodityNames map[string]string
+	// bodyNames is the name the journal last gave each body, by its system's
+	// address and its body id, and systemNames the name it last gave each
+	// system, by its address. Each is a game fact, not a commander's; the
+	// rules are those of exobiology.go.
+	bodyNames   map[bodyKey]string
+	systemNames map[SystemAddress]string
 
 	file       fileFacts            // the file of the latest batch applied
 	skipping   bool                 // the latest batch is of a Legacy file
@@ -278,6 +290,10 @@ type commanderState struct {
 	// batch the game wrote ahead of a place line; the rules are those of
 	// signals.go.
 	signals heldSignals
+	// exobiology is the commander's exobiology ledger: the runs of species on
+	// bodies, the genera of each body and the sales; the rules are those of
+	// exobiology.go.
+	exobiology heldExobiology
 }
 
 // shipState is the ship flown.
@@ -387,6 +403,8 @@ func NewState() *State {
 		stationTexts:   map[string]string{},
 		governments:    map[MarketID]string{},
 		commodityNames: map[string]string{},
+		bodyNames:      map[bodyKey]string{},
+		systemNames:    map[SystemAddress]string{},
 		unreadable:     map[fileKey]struct{}{},
 		missing:        NotInJournals,
 	}
@@ -467,6 +485,7 @@ func (s *State) Apply(e Event) {
 		return
 	}
 	s.nameStations(e)
+	s.nameExobiologyPlaces(e)
 	c := s.current
 	if c == nil {
 		return
@@ -537,6 +556,7 @@ func (s *State) Apply(e Event) {
 		c.clearStation()
 		c.vouchers.die(e.At)
 		c.crimes.die()
+		c.exobiology.die()
 	case ShipSeen:
 		c.fly(e.At, gamedata.Normalize(e.TypeCode), e.TypeCode, Some(e.ShipID), e.ShipName, e.ShipIdent)
 		c.firstLoadout(e)
@@ -606,6 +626,12 @@ func (s *State) Apply(e Event) {
 		s.bought(c, e)
 	case CommoditySold:
 		s.sold(c, e)
+	case OrganicScanned:
+		c.exobiology.scanned(e)
+	case OrganicDataSold:
+		c.exobiology.sold(e)
+	case SurfaceSignalsFound:
+		c.exobiology.mapped(e)
 	case StoredModulesListed, StoredModuleSold, StoredModuleFetched, ModuleBoughtIntoStorage:
 		c.storedModulesEvent(e)
 	case ShipRedeemed:

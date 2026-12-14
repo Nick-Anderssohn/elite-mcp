@@ -640,6 +640,15 @@ type TradesView struct {
 	MarketTrades MarketTrades
 }
 
+// ExobiologyView answers what the player sampled, analysed and sold of the
+// life on bodies: the exobiology ledger, for the bodies a query keeps, with
+// every figure and sum worked out, so that a tool adds nothing up. Its Meta
+// carries no warning of its own.
+type ExobiologyView struct {
+	Meta
+	Exobiology ExobiologyLedger
+}
+
 // MarketView answers the commodity market the player last opened, of
 // whatever station it is, and whether the player is at that station now.
 type MarketView struct {

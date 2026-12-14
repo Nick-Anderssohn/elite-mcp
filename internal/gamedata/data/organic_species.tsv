@@ -1,0 +1,128 @@
+# The organic species table: the base value in credits Vista Genomics pays
+# for the data of each species, and the genus it belongs to. Copied from
+# EDDI's DataDefinitions/OrganicSpecies.cs at the commit data/manifest.json
+# pins for EDDI: one row for each species there whose value is not EDDI's
+# placeholder of 50,000, which is no value. The key is codex_ent_ followed by
+# EDDI's edname in lower case, the normal form of the journal's Species
+# symbol; the genus is EDDI's genus edname in lower case, a key of
+# organic_genera.tsv. The unsure column, written by hand, says why a row is
+# in doubt. See data/manifest.json.
+species	value	genus	unsure
+codex_ent_aleoids_01	7252500	aleoids	
+codex_ent_aleoids_02	6284600	aleoids	
+codex_ent_aleoids_03	3385200	aleoids	
+codex_ent_aleoids_04	3385200	aleoids	
+codex_ent_aleoids_05	12934900	aleoids	
+codex_ent_bacterial_01	1000000	bacterial	
+codex_ent_bacterial_02	5289900	bacterial	
+codex_ent_bacterial_03	4934500	bacterial	
+codex_ent_bacterial_04	1000000	bacterial	
+codex_ent_bacterial_05	1000000	bacterial	
+codex_ent_bacterial_06	1658500	bacterial	
+codex_ent_bacterial_07	1949000	bacterial	
+codex_ent_bacterial_08	8418000	bacterial	
+codex_ent_bacterial_09	7774700	bacterial	
+codex_ent_bacterial_10	1152500	bacterial	
+codex_ent_bacterial_11	4638900	bacterial	Most sources give 4,638,900 credits, and one gives 4,689,800.
+codex_ent_bacterial_12	1689800	bacterial	
+codex_ent_bacterial_13	3897000	bacterial	
+codex_ent_cactoid_01	3667600	cactoid	
+codex_ent_cactoid_02	2483600	cactoid	
+codex_ent_cactoid_03	16202800	cactoid	
+codex_ent_cactoid_04	3667600	cactoid	
+codex_ent_cactoid_05	2483600	cactoid	
+codex_ent_clypeus_01	8418000	clypeus	
+codex_ent_clypeus_02	11873200	clypeus	
+codex_ent_clypeus_03	16202800	clypeus	
+codex_ent_conchas_01	4572400	conchas	
+codex_ent_conchas_02	7774700	conchas	
+codex_ent_conchas_03	2352400	conchas	
+codex_ent_conchas_04	19010800	conchas	Most sources give 19,010,800 credits, and two give 16,777,215.
+codex_ent_cone	1471900	cone	
+codex_ent_electricae_01	6284600	electricae	
+codex_ent_electricae_02	6284600	electricae	
+codex_ent_fonticulus_01	19010800	fonticulus	
+codex_ent_fonticulus_02	1000000	fonticulus	
+codex_ent_fonticulus_03	5727600	fonticulus	
+codex_ent_fonticulus_04	3111000	fonticulus	
+codex_ent_fonticulus_05	20000000	fonticulus	Most sources give 20,000,000 credits, and one gives 16,777,215.
+codex_ent_fonticulus_06	1804100	fonticulus	
+codex_ent_fumerolas_01	6284600	fumerolas	
+codex_ent_fumerolas_02	16202800	fumerolas	
+codex_ent_fumerolas_03	7500900	fumerolas	
+codex_ent_fumerolas_04	6284600	fumerolas	
+codex_ent_fungoids_01	1670100	fungoids	
+codex_ent_fungoids_02	2680300	fungoids	
+codex_ent_fungoids_03	3703200	fungoids	
+codex_ent_fungoids_04	3330300	fungoids	
+codex_ent_ground_struct_ice	1628800	ground_struct_ice	
+codex_ent_ingensradices_unicus	952296	ingensradices	EDDI gives 952,296 credits, as a sale line of January 2026 among its examples records; two other sources give 119,037, and why they differ is not known.
+codex_ent_osseus_01	4027800	osseus	
+codex_ent_osseus_02	12934900	osseus	
+codex_ent_osseus_03	2404700	osseus	
+codex_ent_osseus_04	3156300	osseus	
+codex_ent_osseus_05	1483000	osseus	
+codex_ent_osseus_06	9739000	osseus	
+codex_ent_recepta_01	12934900	recepta	
+codex_ent_recepta_02	16202800	recepta	
+codex_ent_recepta_03	14313700	recepta	
+codex_ent_seed	1593700	brancae	
+codex_ent_seedabcd_01	1593700	brancae	
+codex_ent_seedabcd_02	1593700	brancae	
+codex_ent_seedabcd_03	1593700	brancae	
+codex_ent_seedefgh	1593700	brancae	
+codex_ent_seedefgh_01	1593700	brancae	
+codex_ent_seedefgh_02	1593700	brancae	
+codex_ent_seedefgh_03	1593700	brancae	
+codex_ent_shrubs_01	1808900	shrubs	
+codex_ent_shrubs_02	7774700	shrubs	
+codex_ent_shrubs_03	1632500	shrubs	
+codex_ent_shrubs_04	10326000	shrubs	
+codex_ent_shrubs_05	1632500	shrubs	
+codex_ent_shrubs_06	5988000	shrubs	
+codex_ent_shrubs_07	1639800	shrubs	
+codex_ent_sphere	1499900	sphere	
+codex_ent_sphereabcd_01	1499900	sphere	
+codex_ent_sphereabcd_02	1499900	sphere	
+codex_ent_sphereabcd_03	1499900	sphere	
+codex_ent_sphereefgh	1499900	sphere	
+codex_ent_sphereefgh_01	1499900	sphere	
+codex_ent_sphereefgh_02	1499900	sphere	
+codex_ent_sphereefgh_03	1499900	sphere	
+codex_ent_stratum_01	2448900	stratum	
+codex_ent_stratum_02	1362000	stratum	
+codex_ent_stratum_03	2788300	stratum	
+codex_ent_stratum_04	2448900	stratum	
+codex_ent_stratum_05	1362000	stratum	
+codex_ent_stratum_06	16202800	stratum	
+codex_ent_stratum_07	19010800	stratum	
+codex_ent_stratum_08	2637500	stratum	
+codex_ent_tube	1514500	tubers	
+codex_ent_tubeabcd_01	1514500	tubers	
+codex_ent_tubeabcd_02	1514500	tubers	
+codex_ent_tubeabcd_03	1514500	tubers	
+codex_ent_tubeefgh	1514500	tubers	
+codex_ent_tubeefgh_01	1514500	tubers	
+codex_ent_tubeefgh_02	1514500	tubers	
+codex_ent_tubeefgh_03	1514500	tubers	
+codex_ent_tubus_01	2415500	tubus	
+codex_ent_tubus_02	5727600	tubus	
+codex_ent_tubus_03	11873200	tubus	
+codex_ent_tubus_04	2637500	tubus	
+codex_ent_tubus_05	7774700	tubus	
+codex_ent_tussocks_01	5853800	tussocks	
+codex_ent_tussocks_02	3227700	tussocks	
+codex_ent_tussocks_03	1849000	tussocks	
+codex_ent_tussocks_04	1766600	tussocks	
+codex_ent_tussocks_05	1766600	tussocks	
+codex_ent_tussocks_06	1000000	tussocks	
+codex_ent_tussocks_07	4447100	tussocks	
+codex_ent_tussocks_08	3252500	tussocks	
+codex_ent_tussocks_09	1000000	tussocks	
+codex_ent_tussocks_10	1766600	tussocks	
+codex_ent_tussocks_11	3472400	tussocks	
+codex_ent_tussocks_12	7774700	tussocks	
+codex_ent_tussocks_13	19010800	tussocks	
+codex_ent_tussocks_14	14313700	tussocks	
+codex_ent_tussocks_15	7025800	tussocks	
+codex_ent_vents	1628800	vents	

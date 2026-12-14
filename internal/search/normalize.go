@@ -274,15 +274,16 @@ func (f ModuleFilter) same(g ModuleFilter) bool {
 // filter's MinCount of 0 is DefaultMinCount. A value given twice is asked
 // for once, at its first place: a repeated subtype, ring type, volcanism,
 // atmosphere, system Powerplay state or controlling Power is dropped, and a
-// repeated material, signal kind or mineral keeps the larger minimum.
+// repeated material, signal kind or mineral keeps the larger minimum. A
+// repeated genus is dropped, keeping the first.
 //
 // Rejected: an empty reference system, subtype, material, mineral,
 // volcanism, atmosphere or controlling Power; a negative, NaN or infinite
 // distance, gravity or arrival limit; a share that is not a number from 0 to
 // MaxMaterialPercent; a negative count; a signal kind, ring type or system
-// Powerplay state outside its closed set; more
-// than MaxMaterials material filters or MaxHotspots hotspot filters; a
-// negative page; a limit outside 0 to MaxLimit.
+// Powerplay state outside its closed set; a genus outside AllGenera; more
+// than MaxMaterials material filters, MaxHotspots hotspot filters or
+// MaxGenera genera; a negative page; a limit outside 0 to MaxLimit.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q BodyQuery) Normalize() (BodyQuery, error) {
@@ -319,6 +320,9 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 		return BodyQuery{}, err
 	}
 	if n.RingTypes, err = uniqueInSet("RingTypes", q.RingTypes, AllRingTypes()); err != nil {
+		return BodyQuery{}, err
+	}
+	if n.Genera, err = normalizeGenera(q.Genera); err != nil {
 		return BodyQuery{}, err
 	}
 	if n.Volcanism, err = uniqueNames("Volcanism", q.Volcanism); err != nil {
@@ -559,6 +563,15 @@ func normalizeMaterials(fs []MaterialFilter) ([]MaterialFilter, error) {
 		out = append(out, m)
 	}
 	return mergeMaterials(out), nil
+}
+
+// normalizeGenera returns a normalised copy of gs, nil for none: each genus
+// once, at its first place. Its errors name the field Genera.
+func normalizeGenera(gs []Genus) ([]Genus, error) {
+	if len(gs) > MaxGenera {
+		return nil, invalid("Genera", ProblemAboveMax, strconv.Itoa(len(gs)))
+	}
+	return uniqueInSet("Genera", gs, AllGenera())
 }
 
 // normalizeSignals returns a normalised copy of fs, nil for none. Its errors

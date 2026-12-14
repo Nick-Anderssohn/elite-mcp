@@ -303,6 +303,51 @@ func AllRingTypes() []RingType {
 	return []RingType{RingIcy, RingMetalRich, RingMetallic, RingRocky}
 }
 
+// Genus is a genus of organic life on a body, written as the exobiology log
+// writes the genus's English name: in lower case, with each space as an
+// underscore. The values are the names of the genus table of the game's data
+// (gamedata.Genera), so a name the log gives works in a body search as it is.
+// Radicoida, the one genus of that table whose name Spansh's list of genera
+// lacks, is not among them; the app's TestGeneraAgreeWithSearch holds the two
+// lists together.
+type Genus string
+
+// The genera, in the order AllGenera returns them.
+const (
+	GenusAleoida          Genus = "aleoida"
+	GenusAmphora          Genus = "amphora"
+	GenusAnemone          Genus = "anemone"
+	GenusBacterium        Genus = "bacterium"
+	GenusBarkMounds       Genus = "bark_mounds"
+	GenusBrainTrees       Genus = "brain_trees"
+	GenusCactoida         Genus = "cactoida"
+	GenusClypeus          Genus = "clypeus"
+	GenusConcha           Genus = "concha"
+	GenusCrystallineShard Genus = "crystalline_shards"
+	GenusElectricae       Genus = "electricae"
+	GenusFonticulua       Genus = "fonticulua"
+	GenusFrutexa          Genus = "frutexa"
+	GenusFumerola         Genus = "fumerola"
+	GenusFungoida         Genus = "fungoida"
+	GenusOsseus           Genus = "osseus"
+	GenusRecepta          Genus = "recepta"
+	GenusStratum          Genus = "stratum"
+	GenusTuber            Genus = "tuber"
+	GenusTubus            Genus = "tubus"
+	GenusTussock          Genus = "tussock"
+)
+
+// AllGenera returns every Genus in a fixed order. Each call returns a new
+// slice.
+func AllGenera() []Genus {
+	return []Genus{
+		GenusAleoida, GenusAmphora, GenusAnemone, GenusBacterium, GenusBarkMounds,
+		GenusBrainTrees, GenusCactoida, GenusClypeus, GenusConcha, GenusCrystallineShard,
+		GenusElectricae, GenusFonticulua, GenusFrutexa, GenusFumerola, GenusFungoida,
+		GenusOsseus, GenusRecepta, GenusStratum, GenusTuber, GenusTubus, GenusTussock,
+	}
+}
+
 // Allegiance is the superpower or other body a star system is aligned with.
 type Allegiance string
 

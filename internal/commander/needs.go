@@ -218,6 +218,11 @@ var (
 	// trade line inside it, and the answer does not depend on what was asked
 	// before.
 	tradesNeeds = []Need{needLogin, needWholeLookBack}
+	// exobiologyNeeds are a login and every journal file inside the
+	// look-back: the game writes no list of the runs, the genera of a body or
+	// the sales, so the ledger is built from every exobiology line inside it,
+	// and the answer does not depend on what was asked before.
+	exobiologyNeeds = []Need{needLogin, needWholeLookBack}
 	// marketNeeds are those of the place, against which the player's station
 	// is judged, and the market id of the station the player is at, when
 	// they are at one.

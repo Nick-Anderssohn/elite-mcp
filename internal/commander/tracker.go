@@ -335,6 +335,23 @@ func (t *Tracker) Trades(ctx context.Context) (TradesView, error) {
 	})
 }
 
+// Exobiology answers what the player sampled, analysed and sold of the life
+// on bodies, and what the surface scanner found there: the exobiology ledger
+// of the current commander, for the bodies a query keeps, with the totals of
+// the analysed species not sold and the sale items matched to no analysis.
+// It needs a login and every journal file inside the look-back, so the walk
+// goes on to the look-back cap or the oldest file, and reads no side file.
+// The answer does not depend on what was asked before. Its Meta carries no
+// warning of its own. The query is not changed.
+func (t *Tracker) Exobiology(ctx context.Context, q ExobiologyQuery) (ExobiologyView, error) {
+	return ask(ctx, t, question[ExobiologyView]{
+		needs: exobiologyNeeds,
+		take: func(r reading) ExobiologyView {
+			return ExobiologyView{Meta: r.meta, Exobiology: r.state.Exobiology(q)}
+		},
+	})
+}
+
 // EngineeringInputs answers what an engineering plan starts from: the loadout
 // of the ship the player flies, the materials held and the progress with the
 // engineers. The three come from one snapshot, through the one path every

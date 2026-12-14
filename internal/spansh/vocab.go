@@ -202,6 +202,40 @@ var ringTypeNames = map[search.RingType]string{
 	search.RingRocky:     "Rocky",
 }
 
+// genusNames is each genus's name in Spansh's bodies genuses list, one name a
+// genus and no second spelling. Spansh's names are mostly the middle part of
+// the game's symbol for the genus (Bacterial, Fungoids, Shrubs), not the
+// game's English names the domain's values are written from (bacterium,
+// fungoida, frutexa), so each is written out here exactly as the list spells
+// it, capitals included: Spansh matches a name only in its own case. On
+// 2026-12-14 the list held these 21 names and no name for Radicoida, which
+// the domain therefore leaves out. The list is not covered (coveredLists): a
+// name Spansh adds is caught by TestLiveBodyLists, which fails on a name of
+// the list this mapping lacks.
+var genusNames = map[search.Genus]string{
+	search.GenusAleoida:          "Aleoids",
+	search.GenusAmphora:          "Amphora Plants",
+	search.GenusAnemone:          "Anemones",
+	search.GenusBacterium:        "Bacterial",
+	search.GenusBarkMounds:       "Bark Mounds",
+	search.GenusBrainTrees:       "Brain Trees",
+	search.GenusCactoida:         "Cactoids",
+	search.GenusClypeus:          "Clypeus",
+	search.GenusConcha:           "Conchas",
+	search.GenusCrystallineShard: "Crystalline Shards",
+	search.GenusElectricae:       "Electricae",
+	search.GenusFonticulua:       "Fonticulus",
+	search.GenusFrutexa:          "Shrubs",
+	search.GenusFumerola:         "Fumerolas",
+	search.GenusFungoida:         "Fungoids",
+	search.GenusOsseus:           "Osseus",
+	search.GenusRecepta:          "Recepta",
+	search.GenusStratum:          "Stratum",
+	search.GenusTuber:            "Tubers",
+	search.GenusTubus:            "Tubus",
+	search.GenusTussock:          "Tussocks",
+}
+
 // allegianceNames is each allegiance's name in Spansh's systems allegiance
 // list.
 var allegianceNames = map[search.Allegiance]string{
@@ -358,6 +392,7 @@ var (
 	ratingsByName   = reverse(ratingNames)
 	signalsByName   = reverse(signalNames)
 	ringTypesByName = reverse(ringTypeNames)
+	generaByName    = reverse(genusNames)
 
 	governmentsByName  = reverse(governmentNames)
 	stationTypesByName = reverse(stationTypeNames)
@@ -398,8 +433,9 @@ func unmappedBy[T any](byName map[string]T) func([]string) []string {
 // and Powerplay state; a body search's Powerplay state of the body's system;
 // and a station search's government, material trader and technology broker.
 // The lists of station services, body signals, station types, star kinds,
-// ring types and module ratings are not covered: the first four hold values
-// the server leaves out on purpose.
+// ring types, module ratings and genera are not covered: the first four hold
+// values the server leaves out on purpose, and a genus Spansh adds is caught
+// by TestLiveBodyLists instead.
 var (
 	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
 	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}

@@ -407,6 +407,19 @@ type bodyRow struct {
 	// its state, and the Power that controls it.
 	SystemPowerState       string `json:"system_power_state"`
 	SystemControllingPower string `json:"system_controlling_power"`
+
+	// Genuses is the body's genera of organic life, a list of objects each
+	// with one key, name, Spansh's name of a genus: [{"name": "Bacterial"},
+	// ...]. Of 100 rows with biological signals, 99 had it and one had none;
+	// none was null or empty, and none named a genus twice. It is read only
+	// for a query that reads genera (see decodeBodies), so no other search
+	// fails on it.
+	Genuses json.RawMessage `json:"genuses"`
+}
+
+// genusRow is one entry of a body's genuses.
+type genusRow struct {
+	Name string `json:"name"`
 }
 
 // shareRow is one material of a body's surface, its share in percent.
@@ -433,8 +446,12 @@ type ringRow struct {
 // decodeBodies decodes a body search's answer into a page holding the rows,
 // Total and TotalIsCapped. Each row holds every material, ring and hotspot
 // the answer lists, and the surface signals of the kinds the domain knows.
-// An answer that does not decode is a *search.SourceContractError.
-func decodeBodies(data []byte) (search.BodyPage, error) {
+// When genera is set, it also decodes each row's genera (see bodyRow.genera);
+// when it is not, they are never read, whatever their shape. genera is set
+// for a query that reads genera alone (search.BodyQuery.ReadsGenera). An
+// answer, or a row's genera, that does not decode is a
+// *search.SourceContractError.
+func decodeBodies(data []byte, genera bool) (search.BodyPage, error) {
 	var resp bodiesResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return search.BodyPage{}, contractError("the body search answer does not decode", err)
@@ -444,10 +461,38 @@ func decodeBodies(data []byte) (search.BodyPage, error) {
 		TotalIsCapped: resp.Count >= countCap,
 		Bodies:        make([]search.Body, 0, len(resp.Results)),
 	}
-	for _, r := range resp.Results {
-		page.Bodies = append(page.Bodies, r.body())
+	for i, r := range resp.Results {
+		b := r.body()
+		if genera {
+			var err error
+			if b.Genera, err = r.genera(); err != nil {
+				return search.BodyPage{}, contractError(fmt.Sprintf("the genera of row %d do not decode", i), err)
+			}
+		}
+		page.Bodies = append(page.Bodies, b)
 	}
 	return page, nil
+}
+
+// genera decodes the genera the row lists into the domain's values, each
+// once, in Spansh's order, a name the mapping lacks left out; nil when the
+// row has no genuses, when they are null or empty, or when the mapping knows
+// none of their names. A genuses that is not a list of objects is an error.
+func (r bodyRow) genera() ([]search.Genus, error) {
+	if isNull(r.Genuses) {
+		return nil, nil
+	}
+	var rows []genusRow
+	if err := json.Unmarshal(r.Genuses, &rows); err != nil {
+		return nil, err
+	}
+	var out []search.Genus
+	for _, g := range rows {
+		if genus, ok := generaByName[g.Name]; ok && !slices.Contains(out, genus) {
+			out = append(out, genus)
+		}
+	}
+	return out, nil
 }
 
 // body converts a row into the domain's Body. A signal of a kind the domain

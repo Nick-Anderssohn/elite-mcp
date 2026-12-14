@@ -454,6 +454,8 @@ type bodyFilters struct {
 	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
 	VolcanismType     *groupFilter          `json:"volcanism_type,omitempty"`
 	Atmosphere        *groupFilter          `json:"atmosphere,omitempty"`
+	// Genuses is the genera of organic life, any of them, by Spansh's names.
+	Genuses *groupFilter `json:"genuses,omitempty"`
 	// The Powerplay of the body's system: its state, and the Power that
 	// controls it, each any of its values.
 	SystemPowerState       *groupFilter `json:"system_power_state,omitempty"`

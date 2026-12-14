@@ -275,6 +275,19 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			}
 		}
 	})
+	t.Run("Genus", func(t *testing.T) {
+		// One Spansh name each, exactly as the list spells it; Spansh's own
+		// names are never values of the domain.
+		namesMapped(t, search.AllGenera(), genusNames, recordedList(t, fieldGenuses))
+		for name, g := range generaByName {
+			if genusNames[g] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, g, genusNames[g])
+			}
+			if slices.Contains(search.AllGenera(), search.Genus(name)) {
+				t.Errorf("Spansh's name %q is a value of the domain", name)
+			}
+		}
+	})
 	t.Run("ModuleRating", func(t *testing.T) {
 		namesMapped(t, search.AllModuleRatings(), ratingNames, recordedList(t, fieldModuleRating))
 		for name, rating := range ratingsByName {

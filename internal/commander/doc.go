@@ -750,8 +750,9 @@
 // file: a station's name, the line that sent a thing in transit, a ship's
 // redemption and a stored ship's name and ident can each be older than the
 // list, and the answer does not depend on what was asked before; no other
-// question walks further for it but the two that name a ship by its id,
-// `FinesAndBounties`, `Trades` and `Exobiology`, which take the same need. Their pages are
+// question walks further for it but `FinesAndBounties` and `Trades`, which
+// name a ship by its id, and `Exobiology`, which counts every exobiology line
+// inside the look-back; they take the same need. Their pages are
 // `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
 // answer fit the result budget of 45,000 characters the tools then had; the
 // budget has been raised to 70,000 since, and the page was not raised with it.

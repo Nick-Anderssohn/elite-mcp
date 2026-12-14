@@ -182,8 +182,8 @@ func systemsPage() search.SystemPage {
 				Factions: []search.FactionPresence{
 					{Name: "Test Faction Two", State: "War", ActiveStates: []string{"Boom"}, Influence: 0.10049},
 				},
-				// A source clock ahead of ours: the row is 0 hours old.
-				UpdatedAt: fixedNow.Add(10 * time.Minute),
+				// A source clock ahead of ours, within the skew: the row is 0 hours old.
+				UpdatedAt: fixedNow.Add(4 * time.Minute),
 			},
 			{
 				// Unoccupied: Powers present, none in control, so none of
@@ -218,7 +218,7 @@ func TestFindSystemsBuildsOutput(t *testing.T) {
 			// No allegiance, security, government, economy, controlling
 			// faction or Powerplay property: the source gives none.
 			"name": "Test System", "distance_ly": 7.0, "population": 0.0,
-			"updated_at": "3311-03-14T12:10:00Z", "age_hours": 0.0,
+			"updated_at": "3311-03-14T12:04:00Z", "age_hours": 0.0,
 		},
 		{
 			// Powers and a Power state, but no Power in control, so none of

@@ -35,6 +35,7 @@ const findStationsDescription = "Finds Elite Dangerous stations near a reference
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"each row gives updated_at and age_hours, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "material_trader": ["raw"], "large_pad_only": true}` + "\n" +
@@ -132,7 +133,7 @@ type stationRow struct {
 	// the ship and module searches do not carry it.
 	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"What Spansh names as controlling the station: most often a minor faction, and it can be a name that is no faction of the station's system, such as the word FleetCarrier on a fleet carrier. Absent when Spansh gives none."`
 	UpdatedAt          string `json:"updated_at" jsonschema:"When Spansh's record of the station was last reported, in UTC (RFC 3339). It is one time for the whole record."`
-	AgeHours           int64  `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	AgeHours           *int64 `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
 }
 
 // stationQueryFields maps each StationQuery field find_stations sets, by its

@@ -34,6 +34,7 @@ var findShipsAndModulesDescription = "Finds Elite Dangerous stations near a refe
 	"Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, " +
 	"and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	"Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. " +
 	referenceSystemOnlySentence +
 	referenceSystemSentence +
@@ -88,11 +89,11 @@ type shipsModulesRow struct {
 	stationBase
 	Ships               []shipOfferOut   `json:"ships,omitempty" jsonschema:"The station's offer for each ship asked for, in the order asked. Absent when no ship was asked for."`
 	ShipyardUpdatedAt   string           `json:"shipyard_updated_at,omitempty" jsonschema:"When the station's shipyard data was last reported, in UTC (RFC 3339). Absent when no ship was asked for."`
-	ShipyardAgeDays     *int64           `json:"shipyard_age_days,omitempty" jsonschema:"Whole days since shipyard_updated_at. Absent when no ship was asked for."`
+	ShipyardAgeDays     *int64           `json:"shipyard_age_days,omitempty" jsonschema:"Whole days since shipyard_updated_at. Absent when no ship was asked for, and when shipyard_updated_at lies more than five minutes in the future: the age is then unknown."`
 	Modules             []moduleOfferOut `json:"modules,omitempty" jsonschema:"The station's offers that answer the modules asked for, best first, at least one for each. Absent when no module was asked for."`
 	ModulesOmitted      int              `json:"modules_omitted,omitempty" jsonschema:"How many more of the station's offers answer the modules asked for, left out to keep the answer short. Absent when none was left out."`
 	OutfittingUpdatedAt string           `json:"outfitting_updated_at,omitempty" jsonschema:"When the station's outfitting data was last reported, in UTC (RFC 3339). Absent when no module was asked for."`
-	OutfittingAgeDays   *int64           `json:"outfitting_age_days,omitempty" jsonschema:"Whole days since outfitting_updated_at. Absent when no module was asked for."`
+	OutfittingAgeDays   *int64           `json:"outfitting_age_days,omitempty" jsonschema:"Whole days since outfitting_updated_at. Absent when no module was asked for, and when outfitting_updated_at lies more than five minutes in the future: the age is then unknown."`
 }
 
 // shipOfferOut is a ship a station sells.
@@ -214,16 +215,14 @@ func shipsModulesRowOf(st search.Station, ships, modules bool, now time.Time) sh
 		for _, o := range st.Ships {
 			row.Ships = append(row.Ships, shipOfferOut{Name: o.Name, PriceCR: clonePrice(o.Price)})
 		}
-		age := ageDays(st.ShipyardUpdatedAt, now)
-		row.ShipyardUpdatedAt, row.ShipyardAgeDays = timestamp(st.ShipyardUpdatedAt), &age
+		row.ShipyardUpdatedAt, row.ShipyardAgeDays = timestamp(st.ShipyardUpdatedAt), ageDays(st.ShipyardUpdatedAt, now)
 	}
 	if modules {
 		for _, o := range st.Modules {
 			row.Modules = append(row.Modules, moduleOfferOut{Name: o.Name, Class: o.Class, Rating: o.Rating, PriceCR: clonePrice(o.Price), Ship: o.Ship, Mount: o.Mount})
 		}
 		row.ModulesOmitted = st.ModulesOmitted
-		age := ageDays(st.OutfittingUpdatedAt, now)
-		row.OutfittingUpdatedAt, row.OutfittingAgeDays = timestamp(st.OutfittingUpdatedAt), &age
+		row.OutfittingUpdatedAt, row.OutfittingAgeDays = timestamp(st.OutfittingUpdatedAt), ageDays(st.OutfittingUpdatedAt, now)
 	}
 	return row
 }

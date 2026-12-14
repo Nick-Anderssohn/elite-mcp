@@ -37,6 +37,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
 	"That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 30, "faction_states": ["Boom"]}` + "\n" +
@@ -153,7 +154,7 @@ type systemRow struct {
 	MatchingStations int                 `json:"matching_stations,omitempty" jsonschema:"How many of the system's stations offer the input's station_service, fleet carriers, on-foot settlements and stations whose type Spansh does not give not counted; find_stations with reference_system_only lists them. Absent when the search did not give station_service."`
 	PledgeRole       search.PledgeRole   `json:"pledge_role,omitempty" jsonschema:"The system's role for a pilot pledged to the answer's role_power, worked out by the server from Spansh's row by the rule the input's pledge_role gives: reinforcement, undermining or acquisition. Absent when the system has none of the three for that Power, and when the answer has no role_power."`
 	UpdatedAt        string              `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
-	AgeHours         int64               `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	AgeHours         *int64              `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
 }
 
 // conflictProgressOut is one Power's entry of a system row's conflict

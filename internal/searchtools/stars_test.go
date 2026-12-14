@@ -120,11 +120,11 @@ func starsPage() search.StarPage {
 			},
 			{
 				// Not the main star, far from the arrival point; a source
-				// clock ahead of ours makes it 0 days old.
+				// clock ahead of ours, within the skew, makes it 0 days old.
 				ID: 1, Name: "LAWD 13 B", SystemName: "LAWD 13",
 				Kind: search.StarWhiteDwarf, Subtype: "White Dwarf (DC) Star", SpectralClass: "DC0", LuminosityClass: "VII",
 				DistanceLY: 69.51567, ArrivalLS: 5762.091641,
-				UpdatedAt: fixedNow.Add(10 * time.Minute),
+				UpdatedAt: fixedNow.Add(4 * time.Minute),
 			},
 			{
 				// A subtype the source does not map, and no classes.
@@ -159,7 +159,7 @@ func TestFindStarsBuildsOutput(t *testing.T) {
 				// present.
 				"name": "LAWD 13 B", "system": "LAWD 13", "kind": "white_dwarf", "subtype": "White Dwarf (DC) Star",
 				"spectral_class": "DC0", "luminosity_class": "VII", "main_star": false, "scoopable": false,
-				"distance_ly": 69.52, "arrival_ls": 5762.0, "updated_at": "3311-03-14T12:10:00Z", "age_days": 0.0,
+				"distance_ly": 69.52, "arrival_ls": 5762.0, "updated_at": "3311-03-14T12:04:00Z", "age_days": 0.0,
 			},
 			map[string]any{
 				// An unknown kind: kind and scoopable are absent, and so are

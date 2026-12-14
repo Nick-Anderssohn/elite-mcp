@@ -42,6 +42,7 @@ var stationMarketDescription = "Gives the commodity market of one Elite Dangerou
 	sourceName + " holds no galactic average price, so none is shown. " +
 	"The data comes from " + sourceName + " and is reported by players, so it can be hours or days old: " +
 	"market_updated_at and market_age_hours say when the market was last reported, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	"When " + sourceName + " holds no market for the station, the answer lists no commodity and hint says so. " +
 	strings.TrimSuffix(referenceSystemSentence, " ") + "\n" +
 	`Example: {"station_name": "Daedalus", "reference_system": "Sol"}` + "\n" +
@@ -70,8 +71,9 @@ type stationMarketOutput struct {
 	OtherStationsNamed int         `json:"other_stations_named" jsonschema:"How many other stations of the kinds searched carry the name, 0 when none does. find_stations with station_name lists them."`
 	MarketUpdatedAt    string      `json:"market_updated_at,omitempty" jsonschema:"When the station's market data was last reported, in UTC (RFC 3339). Absent when Spansh gives no time for it."`
 	// MarketAgeHours is a pointer so that an age of 0 is shown, and is
-	// absent only with MarketUpdatedAt.
-	MarketAgeHours               *int64            `json:"market_age_hours,omitempty" jsonschema:"Whole hours since market_updated_at. Absent with it."`
+	// absent with MarketUpdatedAt and when that time lies more than
+	// futureSkew after now.
+	MarketAgeHours               *int64            `json:"market_age_hours,omitempty" jsonschema:"Whole hours since market_updated_at. Absent with it, and when it lies more than five minutes in the future: the age is then unknown."`
 	Commodities                  []marketCommodity `json:"commodities" jsonschema:"The commodities that are for sale or wanted at the station, ordered by category and then by name: those of this page. Empty when there are none, or the page is past the end."`
 	Total                        int               `json:"total" jsonschema:"How many commodities are for sale or wanted at the station, over every page."`
 	NotTraded                    int               `json:"not_traded" jsonschema:"How many more commodities Spansh lists at the station with no supply and a demand below 2: they are neither for sale nor wanted, and are left out."`
@@ -180,8 +182,7 @@ func stationMarketOutputOf(m search.StationMarket, now time.Time) stationMarketO
 		DataSource:                   dataSource,
 	}
 	if !m.Station.MarketUpdatedAt.IsZero() {
-		age := ageHours(m.Station.MarketUpdatedAt, now)
-		out.MarketUpdatedAt, out.MarketAgeHours = timestamp(m.Station.MarketUpdatedAt), &age
+		out.MarketUpdatedAt, out.MarketAgeHours = timestamp(m.Station.MarketUpdatedAt), ageHours(m.Station.MarketUpdatedAt, now)
 	}
 	for _, e := range m.Commodities {
 		out.Commodities = append(out.Commodities, marketCommodity{

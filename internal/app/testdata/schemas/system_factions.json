@@ -1,6 +1,6 @@
 {
   "name": "system_factions",
-  "description": "Lists every minor faction of one Elite Dangerous star system, the faction of most influence first: each faction's name, its influence, its main state, its active, pending and recovering states, its government and allegiance, and whether it controls the system. No faction is left out and no list is cut short, as find_systems cuts a row's factions to keep a page small. A system nobody lives in has no factions, and the answer then lists none. The data comes from Spansh and is reported by players, so it can be hours or days old. updated_at and age_hours are those of Spansh's whole record of the system: Spansh gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is, and an answer should say so. system may be left out: the factions are then those of the system the player is in, read from the game's journal files on this PC, and the answer says so in system_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To find the systems a faction is in, is absent from or controls, use find_systems; the player's own reputation with the factions of the system they are in is current_system_politics's.\nExample: {\"system\": \"Sol\"}\nExample: {}",
+  "description": "Lists every minor faction of one Elite Dangerous star system, the faction of most influence first: each faction's name, its influence, its main state, its active, pending and recovering states, its government and allegiance, and whether it controls the system. No faction is left out and no list is cut short, as find_systems cuts a row's factions to keep a page small. A system nobody lives in has no factions, and the answer then lists none. The data comes from Spansh and is reported by players, so it can be hours or days old. updated_at and age_hours are those of Spansh's whole record of the system: Spansh gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is, and an answer should say so. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. system may be left out: the factions are then those of the system the player is in, read from the game's journal files on this PC, and the answer says so in system_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To find the systems a faction is in, is absent from or controls, use find_systems; the player's own reputation with the factions of the system they are in is current_system_politics's.\nExample: {\"system\": \"Sol\"}\nExample: {}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -15,8 +15,11 @@
     "additionalProperties": false,
     "properties": {
       "age_hours": {
-        "description": "Whole hours since updated_at.",
-        "type": "integer"
+        "description": "Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown.",
+        "type": [
+          "null",
+          "integer"
+        ]
       },
       "controlling_faction": {
         "description": "Spansh's name for the minor faction that controls the system. Absent when Spansh gives none.",
@@ -129,7 +132,6 @@
       "system",
       "factions",
       "updated_at",
-      "age_hours",
       "data_source"
     ],
     "type": "object"

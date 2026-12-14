@@ -51,6 +51,7 @@ var findCommodityMarketsDescription = "Finds Elite Dangerous station markets nea
 	rareGoodsSentences + " " +
 	"Market data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives market_updated_at and market_age_hours, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true; " +
 	"carrier prices and stock change quickly, and carriers move. " +
 	referenceSystemOnlySentence +
@@ -103,7 +104,7 @@ type marketRow struct {
 	RareGood             bool           `json:"rare_good,omitempty" jsonschema:"True when Spansh marks the commodity as a rare good. Absent otherwise."`
 	HomeStation          bool           `json:"home_station,omitempty" jsonschema:"True when Spansh marks this station as the one the rare good comes from. Absent otherwise."`
 	MarketUpdatedAt      string         `json:"market_updated_at" jsonschema:"When the station's market data was last reported, in UTC (RFC 3339)."`
-	MarketAgeHours       int64          `json:"market_age_hours" jsonschema:"Whole hours since market_updated_at."`
+	MarketAgeHours       *int64         `json:"market_age_hours,omitempty" jsonschema:"Whole hours since market_updated_at. Absent when market_updated_at lies more than five minutes in the future: the age is then unknown."`
 	HomeRareGoods        []homeRareGood `json:"home_rare_goods,omitempty" jsonschema:"The rare goods that come from this station, as Spansh marks them, in Spansh's order: at most 4. Present only for a rare goods search."`
 	HomeRareGoodsOmitted int            `json:"home_rare_goods_omitted,omitempty" jsonschema:"How many more rare goods come from this station than home_rare_goods lists. Present only then."`
 }

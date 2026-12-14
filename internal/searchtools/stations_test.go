@@ -198,8 +198,8 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 				MarketID: 3900000001, Name: "Test Settlement", Type: "Odyssey Settlement", Class: search.ClassSettlement,
 				SystemName: "Barnard's Star", DistanceLY: 5.956, ArrivalLS: 30.0, Planetary: true, LargestPad: search.PadUnknown,
 				Services: []search.StationService{search.ServiceBartender},
-				// A source clock ahead of ours: the row is 0 hours old.
-				UpdatedAt: fixedNow.Add(10 * time.Minute),
+				// A source clock ahead of ours, within the skew: the row is 0 hours old.
+				UpdatedAt: fixedNow.Add(4 * time.Minute),
 			},
 		},
 		Total: 31, Page: 1, Limit: 3,
@@ -228,7 +228,7 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 				"name": "Test Settlement", "system": "Barnard's Star", "type": "Odyssey Settlement", "kind": "settlement",
 				"distance_ly": 5.96, "arrival_ls": 30.0, "largest_pad": "unknown", "planetary": true,
 				"services":   []any{"bartender"},
-				"updated_at": "3311-03-14T12:10:00Z", "age_hours": 0.0,
+				"updated_at": "3311-03-14T12:04:00Z", "age_hours": 0.0,
 			},
 		},
 		"total":           31.0,

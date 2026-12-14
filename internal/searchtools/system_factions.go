@@ -28,6 +28,7 @@ const systemFactionsDescription = "Lists every minor faction of one Elite Danger
 	"updated_at and age_hours are those of " + sourceName + "'s whole record of the system: " +
 	sourceName + " gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is, " +
 	"and an answer should say so. " +
+	ageUnknownSentence +
 	"system may be left out: the factions are then those of the system the player is in, read from the game's journal files on this PC, " +
 	"and the answer says so in system_is_player_location, " +
 	"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +
@@ -49,7 +50,7 @@ type systemFactionsOutput struct {
 	ControllingFaction string             `json:"controlling_faction,omitempty" jsonschema:"Spansh's name for the minor faction that controls the system. Absent when Spansh gives none."`
 	Factions           []systemFactionOut `json:"factions" jsonschema:"Every minor faction Spansh lists for the system, the one of most influence first, each with every state of its lists. Empty when Spansh lists none."`
 	UpdatedAt          string             `json:"updated_at" jsonschema:"When Spansh's record of the system was last reported, in UTC (RFC 3339). It is one time for the whole record: Spansh gives none for the factions alone."`
-	AgeHours           int64              `json:"age_hours" jsonschema:"Whole hours since updated_at."`
+	AgeHours           *int64             `json:"age_hours,omitempty" jsonschema:"Whole hours since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
 	Hint               string             `json:"hint,omitempty" jsonschema:"Advice on the answer: present only when Spansh lists no faction for the system."`
 	DataSource         string             `json:"data_source" jsonschema:"Where the data comes from."`
 }

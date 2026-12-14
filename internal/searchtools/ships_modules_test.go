@@ -228,12 +228,12 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 		SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
 		UpdatedAt:         fixedNow,
 		Ships:             []search.ShipOffer{{Name: "Python MkII", Price: intPtr(0)}, {Name: "Anaconda", Price: intPtr(146969450)}},
-		ShipyardUpdatedAt: fixedNow.Add(10 * time.Minute), // a source clock ahead of ours: 0 days old
+		ShipyardUpdatedAt: fixedNow.Add(4 * time.Minute), // a source clock ahead of ours, within the skew: 0 days old
 		Modules: []search.ModuleOffer{
 			{Name: "Fuel Scoop", Class: 6, Rating: search.RatingA, Price: intPtr(28763610)},
 			{Name: "Life Support", Class: 5, Rating: search.RatingD, Price: intPtr(57000)},
 		},
-		OutfittingUpdatedAt: fixedNow.Add(10 * time.Minute),
+		OutfittingUpdatedAt: fixedNow.Add(4 * time.Minute),
 	}
 	base := map[string]any{
 		"name": "Abraham Lincoln", "system": "Sol", "type": "Orbis Starport", "kind": "station",
@@ -249,7 +249,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 	}
 	carrierShipPart := map[string]any{
 		"ships":               []any{map[string]any{"name": "Python MkII", "price_cr": 0.0}, map[string]any{"name": "Anaconda", "price_cr": 146969450.0}},
-		"shipyard_updated_at": "3311-03-14T12:10:00Z", "shipyard_age_days": 0.0,
+		"shipyard_updated_at": "3311-03-14T12:04:00Z", "shipyard_age_days": 0.0,
 	}
 	modulePart := map[string]any{
 		"modules": []any{
@@ -265,7 +265,7 @@ func TestFindShipsAndModulesBuildsOutput(t *testing.T) {
 			map[string]any{"name": "Life Support", "class": 5.0, "rating": "D", "price_cr": 57000.0},
 		},
 		// No modules_omitted: none was left out.
-		"outfitting_updated_at": "3311-03-14T12:10:00Z", "outfitting_age_days": 0.0,
+		"outfitting_updated_at": "3311-03-14T12:04:00Z", "outfitting_age_days": 0.0,
 	}
 	merge := func(parts ...map[string]any) map[string]any {
 		out := map[string]any{}

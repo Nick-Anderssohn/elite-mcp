@@ -25,6 +25,7 @@ const (
 	DefaultSystemAddress = 10000000001
 	DefaultBody          = "Earth"
 	DefaultBodyType      = "Planet"
+	DefaultBodyID        = 3 // the id of DefaultBody in its system
 	DefaultStation       = "Abraham Lincoln"
 	DefaultStationType   = "Orbis"
 	DefaultMarketID      = 3000000001
@@ -343,12 +344,14 @@ type ApproachBody struct {
 	StarSystem    string // "" means DefaultSystem
 	SystemAddress uint64 // 0 means DefaultSystemAddress
 	Body          string // "" means DefaultBody
+	BodyID        any    // nil means DefaultBodyID; written as given, 0, the main star's id, among them
 	Omit          []string
 }
 
 // Line returns the line.
 func (a ApproachBody) Line() string {
-	return build(a.At, "ApproachBody", a.Omit, bodyKeys(a.StarSystem, a.SystemAddress, a.Body)...)
+	return build(a.At, "ApproachBody", a.Omit,
+		bodyKeys(a.StarSystem, a.SystemAddress, a.Body, orAny(a.BodyID, DefaultBodyID))...)
 }
 
 // LeaveBody is the line the game writes when the player leaves a planet's
@@ -358,12 +361,14 @@ type LeaveBody struct {
 	StarSystem    string // "" means DefaultSystem
 	SystemAddress uint64 // 0 means DefaultSystemAddress
 	Body          string // "" means DefaultBody
+	BodyID        any    // nil means DefaultBodyID; written as given, 0, the main star's id, among them
 	Omit          []string
 }
 
 // Line returns the line.
 func (l LeaveBody) Line() string {
-	return build(l.At, "LeaveBody", l.Omit, bodyKeys(l.StarSystem, l.SystemAddress, l.Body)...)
+	return build(l.At, "LeaveBody", l.Omit,
+		bodyKeys(l.StarSystem, l.SystemAddress, l.Body, orAny(l.BodyID, DefaultBodyID))...)
 }
 
 // Touchdown is the line the game writes when a ship or SRV lands.
@@ -664,6 +669,11 @@ func Every() map[string]func(omit ...string) string {
 		"MarketSell": func(omit ...string) string {
 			return MarketSell{TypeLocalised: DefaultCommodityLocalised, BlackMarket: true, StolenGoods: true, IllegalGoods: true, Omit: omit}.Line()
 		},
+
+		// The exobiology lines, each with every key its default writes.
+		"ScanOrganic":     func(omit ...string) string { return ScanOrganic{Omit: omit}.Line() },
+		"SellOrganicData": func(omit ...string) string { return SellOrganicData{Omit: omit}.Line() },
+		"SAASignalsFound": func(omit ...string) string { return SAASignalsFound{Omit: omit}.Line() },
 	}
 }
 
@@ -782,13 +792,14 @@ func stationKeys(name, kind string, market uint64, defName, defKind string) []Ke
 	}
 }
 
-// bodyKeys are the keys of an ApproachBody or LeaveBody line.
-func bodyKeys(system string, address uint64, body string) []KeyValue {
+// bodyKeys are the keys of an ApproachBody or LeaveBody line. The body id is
+// written as it is given.
+func bodyKeys(system string, address uint64, body string, bodyID any) []KeyValue {
 	return []KeyValue{
 		{"StarSystem", or(system, DefaultSystem)},
 		{"SystemAddress", or(address, DefaultSystemAddress)},
 		{"Body", or(body, DefaultBody)},
-		{"BodyID", 3},
+		{"BodyID", bodyID},
 	}
 }
 

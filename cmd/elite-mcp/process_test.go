@@ -176,6 +176,9 @@ func TestProcess(t *testing.T) {
 		t.Run("current_market_answers", func(t *testing.T) {
 			askEachOnItsFolder(t, p, "current_market", "CM1", "CM2", "CM3")
 		})
+		t.Run("exobiology_log_answers", func(t *testing.T) {
+			askEachOnItsFolder(t, p, "exobiology_log", "EX1", "EX2", "EX3", "EX4", "EX5")
+		})
 		t.Run("unclaimed_vouchers_answers", func(t *testing.T) {
 			askEveryScenarioOf(t, p, "unclaimed_vouchers", "UV1")
 		})

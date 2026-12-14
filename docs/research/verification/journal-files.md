@@ -93,7 +93,7 @@ Scratch artefacts (event-name sequences, counts, the replay script and the extra
 
 ## Settled later by the test with the game running (2026-12-05)
 
-The rows above are left as they were written. `docs/research/live-game-test.md` has since answered the parts that needed the game:
+The rows above are left as they were written. `docs/research/live-game-test.md` (in git at `2ee39ee`) has since answered the parts that needed the game:
 
 - **Row 17 (caps for grades 1 to 4):** confirmed on the game's inventory screen: 300, 250, 200, 150, 100.
 - **Row 44 (how side files are rewritten):** in place. The file is emptied and filled again; its file id never changes. Four files were caught empty, none half-filled.

@@ -11,7 +11,7 @@ import (
 
 // The ship's cargo, read from Cargo.json and the cargo lines, and the hold's
 // capacity, from the ship's last loadout line. The rules, a row of
-// docs/plan-milestone-2.md, section 5.4 ("Materials and cargo"):
+// docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4 ("Materials and cargo"):
 //
 //   - Cargo.json is used when it names the ship and its timestamp is not
 //     older than the newest cargo line of the ship applied. Otherwise the

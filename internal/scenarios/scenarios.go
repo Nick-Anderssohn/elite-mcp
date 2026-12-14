@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"maps"
 	"math"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -76,6 +78,7 @@ var rowsKeys = map[string]string{
 	"current_system_signals":  signalRows,
 	"trade_log":               marketTradeRows,
 	"current_market":          commodityRows,
+	"exobiology_log":          bodyRecordRows,
 }
 
 // rowlessTools are the tools whose answer has no rows on purpose: it is one
@@ -703,6 +706,24 @@ func All() []Scenario {
 				atMost("distance_ly", 20),
 				fieldIs("system_controlling_power", "Jerome Archer"),
 				listHasEntryThat("rings", fieldsAre(map[string]any{"type": "icy"})),
+			),
+		},
+		{
+			// Genera by the names exobiology_log gives, which the server
+			// sends to Spansh under Spansh's own names; two genera mean
+			// either. The check asserts no count and no body's name.
+			ID:       "B7",
+			Question: "Which bodies within 50 ly of Sol have Bacterium or Fungoida?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"genera":           []string{"bacterium", "fungoida"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 50),
+				listHasOneOf("genera", "bacterium", "fungoida"),
 			),
 		},
 		{
@@ -2473,7 +2494,141 @@ func All() []Scenario {
 			),
 			LiveCheck: marketLiveCheckWith(),
 		},
+		{
+			ID:       "EX1",
+			Question: "Which bodies have I sampled or mapped for exobiology, how far did I get with each species, and what have I sold?",
+			Tool:     "exobiology_log",
+			Args:     map[string]any{},
+			Journals: exobiologyFolder,
+			WantRows: true,
+			// Every body sampled, or mapped with genera, of both files, the
+			// older found only by the walk, newest first: the death cleared
+			// Europa's analysis and kept the body; the sale matched the older
+			// analysis of its species, on Mars, and the Log of another
+			// species dropped the one on Mars before its third sample.
+			// Ganymede, mapped with no genera, is in no list but one that
+			// names it. The sale item of the species the death cleared is
+			// matched to no analysis.
+			Check: all(
+				exobiologyRecordsAre(exobiologyBodies()...),
+				resultIs("total", 6.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultHas("unsold", fieldsAre(exobiologyUnsold(4, exoAurasusValue+exoFractusValue+exoBiconcavisValue, 1, 1))),
+				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				resultLacks("no_record"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(bodyRecordsPart),
+			),
+			LiveCheck: exobiologyLiveCheckWith(),
+		},
+		{
+			ID:       "EX2",
+			Question: "What exobiology data have I not sold yet, and what is it worth?",
+			Tool:     "exobiology_log",
+			Args:     map[string]any{"unsold_only": true},
+			Journals: exobiologyFolder,
+			WantRows: true,
+			// The bodies that hold an analysed species not sold, each with
+			// those species alone, and its genera as in EX1: the figures are
+			// those of EX1, which counts the same species.
+			Check: all(
+				exobiologyRecordsAre(unsoldOnly(pick(exobiologyBodies(), 1, 2, 3))...),
+				resultIs("total", 3.0),
+				resultHas("unsold", fieldsAre(exobiologyUnsold(4, exoAurasusValue+exoFractusValue+exoBiconcavisValue, 1, 1))),
+				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				resultLacks("no_record"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(bodyRecordsPart),
+			),
+			LiveCheck: exobiologyLiveCheckWith(exobiologySpeciesAnalysedNotSold),
+		},
+		{
+			ID:       "EX3",
+			Question: "What exobiology have I done in Alpha Centauri?",
+			Tool:     "exobiology_log",
+			Args:     map[string]any{"system": "alpha centauri"},
+			Journals: exobiologyFolder,
+			WantRows: true,
+			// The system is matched ignoring case: the two bodies of Alpha
+			// Centauri, and the figures of those alone, but the unmatched
+			// sale, which names no body, of the whole look-back.
+			Check: all(
+				exobiologyRecordsAre(pick(exobiologyBodies(), 0, 1)...),
+				resultIs("total", 2.0),
+				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoBiconcavisValue, 1, 1))),
+				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				resultLacks("no_record"),
+				notListed(bodyRecordsPart),
+			),
+			LiveCheck: exobiologyLiveCheckWith(),
+		},
+		{
+			ID:       "EX4",
+			Question: "Have I already analysed anything on Mars, Titan or Pluto?",
+			Tool:     "exobiology_log",
+			Args:     map[string]any{"bodies": []string{"mars", "Titan", "Pluto"}},
+			Journals: exobiologyFolder,
+			WantRows: true,
+			// Each name is matched ignoring case: Mars and Titan, newest
+			// first, with the figures of those two, and Pluto, of which the
+			// folder holds nothing, as typed in no_record.
+			Check: all(
+				exobiologyRecordsAre(pick(exobiologyBodies(), 2, 3)...),
+				noRecordIs("Pluto"),
+				resultIs("total", 2.0),
+				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoAurasusValue+exoFractusValue, 0, 0))),
+				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
+				notListed(bodyRecordsPart),
+			),
+			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+		},
+		{
+			ID:       "EX5",
+			Question: "Which of Mars, Ganymede and Callisto have I mapped, which genera are on them, and which genera have I not analysed yet?",
+			Tool:     "exobiology_log",
+			Args:     map[string]any{"bodies": []string{"Mars", "Ganymede", "Callisto"}},
+			Journals: exobiologyFolder,
+			WantRows: true,
+			// A body named is given whatever it holds: Ganymede, mapped with
+			// no genera, no genus not analysed and no species, beside Mars
+			// and Callisto as in EX1; every name found, so no_record is
+			// empty.
+			Check: all(
+				exobiologyRecordsAre(exobiologyBodies()[3], exobiologyBodies()[4], exobiologyGanymede()),
+				noRecordIs(),
+				resultIs("total", 3.0),
+				resultHas("unsold", fieldsAre(exobiologyUnsold(1, exoFractusValue, 0, 0))),
+				notListed(bodyRecordsPart),
+			),
+			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+		},
 	}
+}
+
+// exobiologyLiveCheckWith returns the LiveCheck of EX1 to EX5, what holds of
+// any answer of exobiology_log, with the rules of extra after it: where the
+// log counts from one of its two reasons, or the log listed in not_known;
+// the records a list, each sound by exobiologyRecordsAreSound; total not
+// below the records shown unless the log is listed; unsold, unless the log
+// is listed, an object of four whole numbers not below 0, the counts of
+// values not known and in doubt each not above its species; unmatched_sales,
+// when given, with one item or more and values not below 0; and no_record,
+// when given, a list of texts. It requires no number of records.
+func exobiologyLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("counts_from_reason", bodyRecordsPart, isOneOf(exobiologyCountsFromReasons...)),
+		isAListOfRows(bodyRecordRows),
+		exobiologyRecordsAreSound,
+		totalCoversRows(bodyRecordRows, bodyRecordsPart),
+		exobiologyUnsoldIsSound,
+		unmatchedSalesAreSound,
+		noRecordIsTexts,
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // marketLiveCheckWith returns the LiveCheck of CM1 to CM3, what holds of any
@@ -3214,8 +3369,8 @@ func smugglingPrices() []map[string]any {
 }
 
 // pick returns the rows of rows at the places given, in that order.
-func pick(rows []map[string]any, places ...int) []map[string]any {
-	out := make([]map[string]any, len(places))
+func pick[T any](rows []T, places ...int) []T {
+	out := make([]T, len(places))
 	for i, p := range places {
 		out[i] = rows[p]
 	}
@@ -3308,6 +3463,326 @@ func marketFileRows() []map[string]any {
 		r("Tritium", "tritium", "Chemicals", [7]float64{0, 51000, 49000, 0, 800, 0, 2}, [4]bool{false, true, false, false}),
 		r("Water", "water", "Chemicals", [7]float64{0, 300, 260, 0, 15000, 0, 3}, [4]bool{false, true, false, false}),
 	}
+}
+
+// The stored journal folder of EX1 to EX5, the list of an answer of
+// exobiology_log, the part not_known lists when the log is not known, and
+// the values the folder holds that their checks assert. The systems and
+// bodies are well-known public ones, the genera and species the game's own
+// but one made-up species and its genus, and every id, time, sale value and
+// bonus is made up. Its builder, in this package's tests, writes the same
+// values.
+const (
+	exobiologyFolder = "exobiology"
+	bodyRecordRows   = "body_records"
+	bodyRecordsPart  = "body_records"
+	// The two systems of the folder, and its bodies: Europa, Ganymede,
+	// Callisto, Mars and Titan in Sol, A 1 and B 2 in Alpha Centauri.
+	exoSol      = "Sol"
+	exoCentauri = "Alpha Centauri"
+	exoEuropa   = "Europa"
+	exoGanymede = "Ganymede"
+	exoCallisto = "Callisto"
+	exoMars     = "Mars"
+	exoTitan    = "Titan"
+	exoA1       = "Alpha Centauri A 1"
+	exoB2       = "Alpha Centauri B 2"
+	// The genera, by the English names of the genus table of gamedata, and
+	// the made-up genus, which the table lacks, by its line's own text.
+	exoBacterium  = "Bacterium"
+	exoFungoida   = "Fungoida"
+	exoOsseus     = "Osseus"
+	exoStratum    = "Stratum"
+	exoTussock    = "Tussock"
+	exoConcha     = "Concha"
+	exoFonticulua = "Fonticulua"
+	exoExampla    = "Exampla"
+	// The species, by the English names their lines give, and the made-up
+	// species, which the species table lacks.
+	exoAurasus    = "Bacterium Aurasus"
+	exoSetisis    = "Fungoida Setisis"
+	exoFractus    = "Osseus Fractus"
+	exoPennata    = "Tussock Pennata"
+	exoBiconcavis = "Concha Biconcavis"
+	exoTectonicas = "Stratum Tectonicas"
+	exoPrima      = "Exampla Prima"
+	// The base values of the species table of gamedata, which copies
+	// EDDI's, in credits. This package imports no project package, so they
+	// are written out here. Concha Biconcavis' is one the sources dispute.
+	exoAurasusValue    = 1000000
+	exoSetisisValue    = 1670100
+	exoFractusValue    = 4027800
+	exoPennataValue    = 5853800
+	exoBiconcavisValue = 19010800
+	exoTectonicasValue = 19010800
+	// The bonus the sale line records for Bacterium Aurasus, 4 times its
+	// value; the one it records for Tussock Pennata is 0.
+	exoAurasusBonus = 4000000
+)
+
+// exobiologyCountsFromReasons are the reasons an answer of exobiology_log
+// can give for the time it counts from: those of fines_and_bounties, whose
+// ledger counts from the same journal files.
+var exobiologyCountsFromReasons = crimeCountsFromReasons
+
+// exobiologyProgress are the five words of a species' progress in an answer
+// of exobiology_log.
+var exobiologyProgress = []any{"logged", "sampled_once", "sampled_twice", "analysed", "dropped"}
+
+// exobiologySpeciesFields are the fields of a species of exobiology_log that
+// the checks of EX1 to EX5 assert exactly. value_unsure is asserted as a text
+// given or none, its words being the species table's, and sold_at as a time
+// given exactly when the species is sold.
+var exobiologySpeciesFields = []string{"genus", "species", "progress", "base_value_cr", "sold", "sale_value_cr", "sale_bonus_cr"}
+
+// exobiologyUnmatched is the unmatched_sales of every answer of the folder
+// exobiology: the sale item of Tussock Pennata, whose analysis the death
+// cleared, at its value and a bonus of 0.
+var exobiologyUnmatched = map[string]any{"items": 1.0, "value_cr": float64(exoPennataValue), "bonus_cr": 0.0}
+
+// exoBody is a record of exobiology_log as a check of EX1 to EX5 asserts
+// it: the body's system and name, and no body_id; whether it was mapped; its
+// genera and the genera not analysed, in any order, the latter nil when the
+// record has none; and its species, in any order, each with the fields of
+// exobiologySpeciesFields it has, and value_unsure true when the species'
+// value is in doubt. No record has a count left out.
+type exoBody struct {
+	system, body string
+	mapped       bool
+	genera       []string
+	notAnalysed  []string
+	species      []map[string]any
+}
+
+// exobiologyBodies returns the six records of the folder exobiology as
+// exobiology_log shows them with no filter, newest first: B 2, not mapped,
+// with Stratum Tectonicas after three samples; A 1, with Concha Biconcavis,
+// whose value is in doubt, and the made-up Exampla Prima, which has no
+// value, analysed and not sold; Titan, with Bacterium Aurasus analysed and
+// not sold, the sale having matched the older analysis on Mars; Mars, with
+// that Bacterium Aurasus sold, Fungoida Setisis dropped by the Log of
+// another species, and Osseus Fractus analysed and not sold; and Callisto
+// and Europa, mapped with no species, Europa's analysis cleared by the
+// death.
+func exobiologyBodies() []exoBody {
+	species := func(genus, name, progress string, value float64, more map[string]any) map[string]any {
+		s := map[string]any{"genus": genus, "species": name, "progress": progress}
+		if value > 0 {
+			s["base_value_cr"] = value
+		}
+		maps.Copy(s, more)
+		return s
+	}
+	notSold := map[string]any{"sold": false}
+	return []exoBody{
+		{exoCentauri, exoB2, false, []string{}, nil, []map[string]any{
+			species(exoStratum, exoTectonicas, "sampled_twice", exoTectonicasValue, nil),
+		}},
+		{exoCentauri, exoA1, true, []string{exoConcha, exoStratum, exoExampla}, []string{exoStratum}, []map[string]any{
+			species(exoConcha, exoBiconcavis, "analysed", exoBiconcavisValue, map[string]any{"sold": false, "value_unsure": true}),
+			species(exoExampla, exoPrima, "analysed", 0, notSold),
+		}},
+		{exoSol, exoTitan, true, []string{exoBacterium}, []string{}, []map[string]any{
+			species(exoBacterium, exoAurasus, "analysed", exoAurasusValue, notSold),
+		}},
+		{exoSol, exoMars, true, []string{exoBacterium, exoFungoida, exoOsseus, exoStratum}, []string{exoFungoida, exoStratum}, []map[string]any{
+			species(exoBacterium, exoAurasus, "analysed", exoAurasusValue, map[string]any{
+				"sold": true, "sale_value_cr": float64(exoAurasusValue), "sale_bonus_cr": float64(exoAurasusBonus),
+			}),
+			species(exoFungoida, exoSetisis, "dropped", exoSetisisValue, nil),
+			species(exoOsseus, exoFractus, "analysed", exoFractusValue, notSold),
+		}},
+		{exoSol, exoCallisto, true, []string{exoBacterium, exoFonticulua}, []string{exoBacterium, exoFonticulua}, nil},
+		{exoSol, exoEuropa, true, []string{exoTussock}, []string{exoTussock}, nil},
+	}
+}
+
+// exobiologyGanymede is the record of Ganymede, which only a question that
+// names it shows: mapped with no genera, so none not analysed, and no
+// species.
+func exobiologyGanymede() exoBody {
+	return exoBody{exoSol, exoGanymede, true, []string{}, []string{}, nil}
+}
+
+// unsoldOnly returns the records with only their analysed species not sold:
+// what unsold_only keeps of each body it shows.
+func unsoldOnly(bodies []exoBody) []exoBody {
+	out := make([]exoBody, len(bodies))
+	for i, b := range bodies {
+		kept := b
+		kept.species = nil
+		for _, s := range b.species {
+			if s["progress"] == "analysed" && s["sold"] == false {
+				kept.species = append(kept.species, s)
+			}
+		}
+		out[i] = kept
+	}
+	return out
+}
+
+// exobiologyUnsold returns the unsold figures of an answer of
+// exobiology_log: how many analysed species are not sold, their base values
+// added up, and how many have no value and how many a value in doubt.
+func exobiologyUnsold(species, value, notKnown, unsure float64) map[string]any {
+	return map[string]any{"species": species, "base_value_cr": value, "values_not_known": notKnown, "values_unsure": unsure}
+}
+
+// exobiologyRecordsAre returns a Check that requires the result's
+// body_records to be exactly the records of want, in order, each as
+// exoBodyIs asserts it.
+func exobiologyRecordsAre(want ...exoBody) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, bodyRecordRows)
+		if err != nil {
+			return err
+		}
+		if len(rows) != len(want) {
+			return fmt.Errorf("the result's %s has %d records, want %d: %v", bodyRecordRows, len(rows), len(want), rows)
+		}
+		for i, row := range rows {
+			if err := exoBodyIs(row, want[i]); err != nil {
+				return fmt.Errorf("record %d of the result's %s (%v): %w", i, bodyRecordRows, row["body"], err)
+			}
+		}
+		return nil
+	}
+}
+
+// exoBodyIs reports what keeps a record of exobiology_log from being the
+// one want gives, or nil.
+func exoBodyIs(row map[string]any, want exoBody) error {
+	for _, f := range []struct {
+		field string
+		want  any
+	}{{"system", want.system}, {"body", want.body}, {"mapped", want.mapped}} {
+		if got := row[f.field]; got != f.want {
+			return fmt.Errorf("%s is %v, want %v", f.field, got, f.want)
+		}
+	}
+	for _, f := range []string{"body_id", "genera_left_out", "genera_not_analysed_left_out", "species_left_out"} {
+		if got, given := row[f]; given {
+			return fmt.Errorf("has %s %v, want none", f, got)
+		}
+	}
+	if err := namesAre(row, "genera", want.genera); err != nil {
+		return err
+	}
+	if want.notAnalysed == nil {
+		if got, given := row["genera_not_analysed"]; given {
+			return fmt.Errorf("has genera_not_analysed %v, want none", got)
+		}
+	} else if err := namesAre(row, "genera_not_analysed", want.notAnalysed); err != nil {
+		return err
+	}
+	species, err := rowsUnder(row, "species")
+	if err != nil {
+		return err
+	}
+	if len(species) != len(want.species) {
+		return fmt.Errorf("has %d species, want %d: %v", len(species), len(want.species), species)
+	}
+	for _, w := range want.species {
+		if err := speciesIs(species, w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// speciesIs reports what keeps the species of a record from holding exactly
+// one species named as want names it, with, of exobiologySpeciesFields,
+// exactly the fields want gives, a value_unsure text exactly when want's
+// value_unsure is true, and a sold_at text exactly when want's sold is
+// true; nil when it holds one.
+func speciesIs(species []map[string]any, want map[string]any) error {
+	var got map[string]any
+	for _, s := range species {
+		if s["species"] != want["species"] {
+			continue
+		}
+		if got != nil {
+			return fmt.Errorf("species %v is shown twice", want["species"])
+		}
+		got = s
+	}
+	if got == nil {
+		return fmt.Errorf("has no species %v", want["species"])
+	}
+	for _, f := range exobiologySpeciesFields {
+		w, wanted := want[f]
+		g, given := got[f]
+		switch {
+		case wanted && !given:
+			return fmt.Errorf("species %v has no %s, want %v", want["species"], f, w)
+		case !wanted && given:
+			return fmt.Errorf("species %v has %s %v, want none", want["species"], f, g)
+		case wanted && !reflect.DeepEqual(g, w):
+			return fmt.Errorf("species %v has %s %v, want %v", want["species"], f, g, w)
+		}
+	}
+	for _, f := range []struct {
+		field, given string
+		want         any
+	}{{"value_unsure", "value_unsure", true}, {"sold_at", "sold", true}} {
+		v, has := got[f.field]
+		switch wantText := want[f.given] == f.want; {
+		case wantText && !nonEmptyText(v):
+			return fmt.Errorf("species %v has %s %v, want a text", want["species"], f.field, v)
+		case !wantText && has:
+			return fmt.Errorf("species %v has %s %v, want none", want["species"], f.field, v)
+		}
+	}
+	return nil
+}
+
+// noRecordIs returns a Check that requires the result's no_record to be a
+// list of exactly names, in order: the names typed that matched no body.
+func noRecordIs(names ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		got, ok := result["no_record"].([]any)
+		if !ok {
+			return fmt.Errorf("the result's no_record is %v, want a list", result["no_record"])
+		}
+		want := make([]any, len(names))
+		for i, n := range names {
+			want[i] = n
+		}
+		if !reflect.DeepEqual(got, want) {
+			return fmt.Errorf("the result's no_record is %v, want %v", got, want)
+		}
+		return nil
+	}
+}
+
+// namesAre reports what keeps the record's list field from holding exactly
+// the names of want, in any order, or nil.
+func namesAre(row map[string]any, field string, want []string) error {
+	raw, ok := row[field].([]any)
+	if !ok {
+		return fmt.Errorf("%s is %T, want a list", field, row[field])
+	}
+	got := make([]string, len(raw))
+	for i, v := range raw {
+		s, ok := v.(string)
+		if !ok {
+			return fmt.Errorf("an entry of %s is %T, want a text", field, v)
+		}
+		got[i] = s
+	}
+	if !sameNames(got, want) {
+		return fmt.Errorf("%s is %v, want %v in any order", field, got, want)
+	}
+	return nil
+}
+
+// sameNames says whether two lists hold the same names, each as many times,
+// in any order.
+func sameNames(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // The stored journal folder of UV1, its two lists of rows, and the factions

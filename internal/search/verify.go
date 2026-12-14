@@ -139,11 +139,28 @@ func verifyBody(q BodyQuery, b Body) string {
 	if len(q.Atmospheres) > 0 && !slices.Contains(q.Atmospheres, b.Atmosphere) {
 		return fmt.Sprintf("atmosphere %q is not one of %q", b.Atmosphere, q.Atmospheres)
 	}
+	if why := verifyGenera(q, b); why != "" {
+		return why
+	}
 	if len(q.SystemPowerStates) > 0 && !slices.Contains(q.SystemPowerStates, b.SystemPowerState) {
 		return fmt.Sprintf("system Power state %q is not one of %v", b.SystemPowerState, q.SystemPowerStates)
 	}
 	if len(q.SystemControllingPowers) > 0 && !slices.Contains(q.SystemControllingPowers, b.SystemControllingPower) {
 		return fmt.Sprintf("system controlling Power %q is not one of %q", b.SystemControllingPower, q.SystemControllingPowers)
+	}
+	return ""
+}
+
+// verifyGenera returns why b's genera do not satisfy q, or "" when they do. A
+// row of a query with Genera holds one of them, so a star, which never holds
+// a genus, breaks it; a row of a query that does not read genera
+// (BodyQuery.ReadsGenera) holds none.
+func verifyGenera(q BodyQuery, b Body) string {
+	if !q.ReadsGenera() && len(b.Genera) > 0 {
+		return fmt.Sprintf("lists %d genera, which the query did not ask for", len(b.Genera))
+	}
+	if len(q.Genera) > 0 && !slices.ContainsFunc(b.Genera, func(g Genus) bool { return slices.Contains(q.Genera, g) }) {
+		return fmt.Sprintf("holds no genus of %v", q.Genera)
 	}
 	return ""
 }

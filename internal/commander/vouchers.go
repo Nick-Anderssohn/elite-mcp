@@ -9,7 +9,7 @@ import (
 
 // The player's unclaimed vouchers, and the rules of the ledger that estimates
 // them. The game writes no list of them, so the server adds up the awards and
-// takes off the redemptions. Each rule is a row of docs/plan-milestone-2.md,
+// takes off the redemptions. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee),
 // section 5.4 ("Engineers, missions, ranks and vouchers"), or a rule of the
 // missions, ranks and vouchers cycle's plan:
 //

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The rules of docs/plan-milestone-2.md, section 5.4, each on hand-built
+// The rules of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4, each on hand-built
 // events.
 
 // newLogin is a second login of the default commander, a day after the
@@ -238,8 +238,9 @@ func TestLegacyFileIsSkipped(t *testing.T) {
 	if v.Place.System != "Sol" || v.Ship.Name != Some("Made Up") {
 		t.Errorf("in %q, ship %+v: the Legacy file was applied", v.Place.System, v.Ship)
 	}
-	if len(v.Warnings) != 1 || v.Warnings[0].Kind != WarnLoginArriving {
-		t.Errorf("warnings %+v, want only the login arriving: a Legacy file's lines are not counted", v.Warnings)
+	// The credits are the login's, and say so.
+	if want := []Warning{{Kind: WarnLoginArriving}, {Kind: WarnCreditsFromLogin}}; !slices.Equal(v.Warnings, want) {
+		t.Errorf("warnings %+v, want only %+v: a Legacy file's lines are not counted", v.Warnings, want)
 	}
 	for version, want := range map[string]bool{
 		"3.8.0.407": true, "2.2": true, "4.0.0.0": false, "4.4.2.1": false, "10.0": false, "": false, "beta": false,
@@ -619,10 +620,31 @@ func withStatus(t *testing.T, f SideFile[Status]) StatusView {
 
 func TestCredits(t *testing.T) {
 	balance := Status{Balance: 5000, HasBalance: true}
+	fromLogin := Warning{Kind: WarnCreditsFromLogin}
 	t.Run("as_of_login", func(t *testing.T) {
 		v := withStatus(t, SideFile[Status]{})
 		if want := (Credits{Known: KnownYes, Amount: 1000, At: at(10)}); v.Credits != want {
 			t.Errorf("credits %+v, want %+v", v.Credits, want)
+		}
+		if !slices.Contains(v.Warnings, fromLogin) {
+			t.Errorf("warnings %+v, want the credits from the login", v.Warnings)
+		}
+	})
+	t.Run("status_file_without_a_balance", func(t *testing.T) {
+		// The closed game writes Status.json with no balance: the login's
+		// balance is given, with the warning.
+		v := withStatus(t, statusFile(30, Status{}))
+		if want := (Credits{Known: KnownYes, Amount: 1000, At: at(10)}); v.Credits != want {
+			t.Errorf("credits %+v, want %+v", v.Credits, want)
+		}
+		n := 0
+		for _, w := range v.Warnings {
+			if w.Kind == WarnCreditsFromLogin {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("%d warnings of the credits from the login in %+v, want 1", n, v.Warnings)
 		}
 	})
 	t.Run("status_file_not_older", func(t *testing.T) {
@@ -630,6 +652,9 @@ func TestCredits(t *testing.T) {
 			v := withStatus(t, statusFile(minute, balance))
 			if want := (Credits{Known: KnownYes, Amount: 5000, At: at(minute), FromStatusFile: true}); v.Credits != want {
 				t.Errorf("status file at minute %d: credits %+v, want %+v", minute, v.Credits, want)
+			}
+			if slices.Contains(v.Warnings, fromLogin) {
+				t.Errorf("status file at minute %d: warnings %+v, want none of the credits from the login", minute, v.Warnings)
 			}
 		}
 	})
@@ -644,14 +669,21 @@ func TestCredits(t *testing.T) {
 		}
 		src = source(file(0, login(10, pilot, pilotFID)))
 		src.status = statusFile(9, balance) // whose, no login held says
-		if v := status(t, track(src)); v.Credits.Known != NotWrittenYet {
+		v = status(t, track(src))
+		if v.Credits.Known != NotWrittenYet {
 			t.Errorf("credits %+v from a file older than every login held, want not written yet", v.Credits)
+		}
+		if slices.Contains(v.Warnings, fromLogin) {
+			t.Errorf("credits not known: warnings %+v, want none of the credits from the login", v.Warnings)
 		}
 	})
 	t.Run("status_file_older", func(t *testing.T) {
 		v := withStatus(t, statusFile(9, balance))
 		if want := (Credits{Known: KnownYes, Amount: 1000, At: at(10)}); v.Credits != want {
 			t.Errorf("credits %+v, want %+v", v.Credits, want)
+		}
+		if !slices.Contains(v.Warnings, fromLogin) {
+			t.Errorf("warnings %+v, want the credits from the login", v.Warnings)
 		}
 	})
 }
@@ -679,8 +711,10 @@ func TestLegalState(t *testing.T) {
 
 func TestLegalStateWords(t *testing.T) {
 	notListed := Warning{Kind: WarnLegalStateNotListed}
+	// Each file holds a balance too, so that the credits are the file's and
+	// give no warning of their own.
 	legal := func(word string) SideFile[Status] {
-		return statusFile(30, Status{LegalState: word, HasLegalState: true})
+		return statusFile(30, Status{LegalState: word, HasLegalState: true, Balance: 5000, HasBalance: true})
 	}
 	t.Run("the_list", func(t *testing.T) {
 		want := []string{"Clean", "IllegalCargo", "Speeding", "Wanted", "Hostile", "PassengerWanted", "Warrant", "Allied", "Thargoid"}
@@ -753,8 +787,9 @@ func TestStatusFileOfAClosedGame(t *testing.T) {
 	if v.Credits != (Credits{Known: KnownYes, Amount: 1000, At: at(10)}) || v.LegalState != (LegalState{Known: NotWrittenYet}) {
 		t.Errorf("credits %+v, legal %+v; want the login's credits and no legal state", v.Credits, v.LegalState)
 	}
-	if len(v.Warnings) != 0 {
-		t.Errorf("warnings %+v, want none", v.Warnings)
+	// The login's balance is all there is, and the answer says so.
+	if want := []Warning{{Kind: WarnCreditsFromLogin}}; !slices.Equal(v.Warnings, want) {
+		t.Errorf("warnings %+v, want only %+v", v.Warnings, want)
 	}
 }
 
@@ -831,6 +866,7 @@ func TestValuesHaveNames(t *testing.T) {
 		{WarnCrimeLinesNotRead.String(), "crime lines not read"},
 		{WarnPaymentsMatchingNothing.String(), "payments matching nothing"},
 		{WarnDeathsNotFollowed.String(), "deaths not followed"},
+		{WarnCreditsFromLogin.String(), "credits from login"},
 		{WarningKind(0).String(), "unknown warning kind"},
 		{CrimeFine.String(), "fines"},
 		{CrimeBounty.String(), "bounties"},

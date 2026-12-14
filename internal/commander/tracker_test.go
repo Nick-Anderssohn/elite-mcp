@@ -583,7 +583,7 @@ func TestStateAndTrackerAgree(t *testing.T) {
 	name, _ := s.Commander()
 	got := StatusView{
 		Meta: Meta{AsOf: s.AsOf(), TakenAt: v.TakenAt, Game: s.Game(), LoginArriving: s.LoginArriving(),
-			Warnings: s.Warnings(), Counts: v.Counts},
+			Warnings: append(s.Warnings(), creditsWarnings(s.Credits())...), Counts: v.Counts},
 		Commander: name, Place: s.Place(), Ship: s.Ship(), Credits: s.Credits(),
 		LegalState: LegalState{Known: NotWrittenYet},
 	}
@@ -612,7 +612,15 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		// every part of one.
 		dockedAtMarket(4, tradeStation, tradeMarket, democracy),
 		CommoditySold{Stamp: st(4), Code: "gold", Name: Some("Gold"), Count: 1, Price: 10, Total: 10, AvgPricePaid: 5,
-			MarketID: Some(tradeMarket), BlackMarket: Some(true)})...)
+			MarketID: Some(tradeMarket), BlackMarket: Some(true)},
+		// A named body with a genus list, an analysis sold, one not sold and
+		// a sale item matched to none, so that the exobiology ledger holds
+		// every part of one.
+		approached(4, "Testa", "Testa 3", bodyA), mapping(4, bodyA, tubusGenus, bacterialGenus),
+		organic(4, "Log", tubus, bodyA), organic(4, "Sample", tubus, bodyA), organic(4, "Sample", tubus, bodyA),
+		organic(4, "Analyse", tubus, bodyA), sale(4, item(tubus, tubusValue, 0), item(stratum, 1, 0)),
+		organic(4, "Log", bacterium, bodyA), organic(4, "Sample", bacterium, bodyA), organic(4, "Sample", bacterium, bodyA),
+		organic(4, "Analyse", bacterium, bodyA))...)
 	f.dropped = 1
 	src := source(f)
 	src.status = SideFile[Status]{State: SidePresent, At: at(5),
@@ -671,6 +679,12 @@ func TestNoViewHoldsTheAccountID(t *testing.T) {
 		views = append(views, v)
 	} else {
 		t.Fatalf("Trades: %+v; want one trade at its station", v.MarketTrades)
+	}
+	if v := exobiologyFrom(t, tr, ExobiologyQuery{}); len(v.Exobiology.Bodies) == 1 && len(v.Exobiology.Bodies[0].Runs) == 2 &&
+		v.Exobiology.Bodies[0].Name.Given && v.Exobiology.Unmatched.Items == 1 && v.Exobiology.Totals.Unsold == 1 {
+		views = append(views, v)
+	} else {
+		t.Fatalf("Exobiology: %+v; want a named body with an analysis sold and one not, and an item matched to none", v.Exobiology)
 	}
 	for _, v := range views {
 		for _, s := range stringsIn(reflect.ValueOf(v)) {

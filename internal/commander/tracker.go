@@ -74,14 +74,17 @@ func NewTracker(src Source, now func() time.Time) *Tracker {
 
 // Status answers who, where and in what the player is, and with how many
 // credits. It needs a login, a place and the ship, and reads Status.json.
+// Its Meta warns when the credits are the login's balance.
 func (t *Tracker) Status(ctx context.Context) (StatusView, error) {
 	return ask(ctx, t, question[StatusView]{
 		needs:  statusNeeds,
 		status: true,
 		take: func(r reading) StatusView {
 			name, _ := r.state.Commander()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, creditsWarnings(r.status.credits)...)
 			return StatusView{
-				Meta:       r.meta,
+				Meta:       meta,
 				Commander:  name,
 				Place:      r.state.Place(),
 				Ship:       r.state.Ship(),
@@ -331,6 +334,23 @@ func (t *Tracker) Trades(ctx context.Context) (TradesView, error) {
 		needs: tradesNeeds,
 		take: func(r reading) TradesView {
 			return TradesView{Meta: r.meta, MarketTrades: r.state.Trades()}
+		},
+	})
+}
+
+// Exobiology answers what the player sampled, analysed and sold of the life
+// on bodies, and what the surface scanner found there: the exobiology ledger
+// of the current commander, for the bodies a query keeps, with the totals of
+// the analysed species not sold and the sale items matched to no analysis.
+// It needs a login and every journal file inside the look-back, so the walk
+// goes on to the look-back cap or the oldest file, and reads no side file.
+// The answer does not depend on what was asked before. Its Meta carries no
+// warning of its own. The query is not changed.
+func (t *Tracker) Exobiology(ctx context.Context, q ExobiologyQuery) (ExobiologyView, error) {
+	return ask(ctx, t, question[ExobiologyView]{
+		needs: exobiologyNeeds,
+		take: func(r reading) ExobiologyView {
+			return ExobiologyView{Meta: r.meta, Exobiology: r.state.Exobiology(q)}
 		},
 	})
 }

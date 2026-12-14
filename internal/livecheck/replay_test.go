@@ -16,7 +16,7 @@ import (
 // folder through commander.State, the one implementation of the rules, one
 // event at a time, so the rules under test are those the Tracker runs.
 //
-// What it compares is fixed by docs/plan-milestone-2.md, section 11, and may
+// What it compares is fixed by docs/plan-milestone-2.md (in git at 2ee39ee), section 11, and may
 // not change to get a pass. For every slot that is not cosmetic, filled in
 // the game's line or in the loadout held: the module's code; its blueprint,
 // grade, progress and experimental effect; and each modified value, as

@@ -442,6 +442,40 @@ func liveMarketRow(change map[string]any) map[string]any {
 	}, change)
 }
 
+// liveExobiologyAnswer is an answer of exobiology_log as a real folder could
+// give it: one body named and mapped, with one genus not analysed and one
+// species analysed and not sold, whose value is in doubt; one body no line
+// named, not mapped, with a species dropped; the unsold figures, a sale
+// matched to no analysis, and no_record of a question by names.
+func liveExobiologyAnswer() map[string]any {
+	a := liveAnswer()
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	a["body_records"] = []any{
+		map[string]any{
+			"system": "Sol", "body": "Mars", "mapped": true, "genera": []any{"Bacterium", "Osseus"}, "genera_not_analysed": []any{"Osseus"},
+			"species": []any{liveExobiologySpecies(nil)},
+		},
+		map[string]any{
+			"system": "Sol", "body_id": 0.0, "mapped": false, "genera": []any{},
+			"species": []any{map[string]any{"species": "Osseus Fractus", "genus": "Osseus", "progress": "dropped", "base_value_cr": 4027800.0}},
+		},
+	}
+	a["total"], a["page"] = 2.0, 0.0
+	a["unsold"] = map[string]any{"species": 1.0, "base_value_cr": 1000000.0, "values_not_known": 0.0, "values_unsure": 1.0}
+	a["unmatched_sales"] = map[string]any{"items": 1.0, "value_cr": 5853800.0, "bonus_cr": 0.0}
+	a["no_record"] = []any{"Pluto"}
+	return a
+}
+
+// liveExobiologySpecies is the species analysed and not sold of
+// liveExobiologyAnswer, with a change.
+func liveExobiologySpecies(change map[string]any) map[string]any {
+	return row(map[string]any{
+		"genus": "Bacterium", "species": "Bacterium Aurasus", "variant": "Bacterium Aurasus - Grey", "progress": "analysed",
+		"base_value_cr": 1000000.0, "value_unsure": "In doubt.", "sold": false,
+	}, change)
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -556,6 +590,33 @@ func TestLiveChecks(t *testing.T) {
 		"counts_from": nil, "counts_from_reason": nil, "trades": []any{}, "total": nil, "page": nil, "totals": nil,
 		"commodity_totals": []any{}, "latest_smuggling_prices": []any{}, "not_known": notKnown("trades"),
 	}
+	// exobiologyNotKnown is an answer of exobiology_log whose log is not
+	// known: no record, figure or count, and the log listed.
+	exobiologyNotKnown := map[string]any{
+		"counts_from": nil, "counts_from_reason": nil, "body_records": []any{}, "total": nil, "page": nil,
+		"unsold": nil, "unmatched_sales": nil, "no_record": nil, "not_known": notKnown("body_records"),
+	}
+	// exobiologyRecord returns the body records of liveExobiologyAnswer with
+	// a change to the first.
+	exobiologyRecord := func(change map[string]any) map[string]any {
+		rows := append([]any(nil), liveExobiologyAnswer()["body_records"].([]any)...)
+		rows[0] = row(rows[0].(map[string]any), change)
+		return map[string]any{"body_records": rows}
+	}
+	// exobiologySpecies returns the body records of liveExobiologyAnswer with
+	// the first record's species changed.
+	exobiologySpecies := func(change map[string]any) map[string]any {
+		return exobiologyRecord(map[string]any{"species": []any{liveExobiologySpecies(change)}})
+	}
+	exobiologyUnsold := func(change map[string]any) map[string]any {
+		return map[string]any{"unsold": row(liveExobiologyAnswer()["unsold"].(map[string]any), change)}
+	}
+	unmatchedSales := func(change map[string]any) map[string]any {
+		return map[string]any{"unmatched_sales": row(liveExobiologyAnswer()["unmatched_sales"].(map[string]any), change)}
+	}
+	// oneRecord is the first record of liveExobiologyAnswer alone: every
+	// species of it analysed and not sold.
+	oneRecord := map[string]any{"body_records": liveExobiologyAnswer()["body_records"].([]any)[:1], "total": 1.0}
 	nothingTraded := map[string]any{
 		"trades": []any{}, "total": 0.0, "commodity_totals": []any{}, "latest_smuggling_prices": []any{},
 		"totals": map[string]any{"trades": 0.0, "buys": 0.0, "sales": 0.0},
@@ -1262,6 +1323,84 @@ func TestLiveChecks(t *testing.T) {
 		{"CM3", "market_not_known", marketNotKnown, ""},
 		{"CM3", "a_row_not_traded", map[string]any{"commodities": []any{liveMarketRow(map[string]any{"stock": 0.0, "demand": 0.0})}}, "commodities[]"},
 
+		{"EX1", "right", nil, ""},
+		{"EX1", "not_known", exobiologyNotKnown, ""},
+		{"EX1", "nothing_logged", map[string]any{"body_records": []any{}, "total": 0.0,
+			"unsold": map[string]any{"species": 0.0, "base_value_cr": 0.0, "values_not_known": 0.0, "values_unsure": 0.0}, "unmatched_sales": nil}, ""},
+		{"EX1", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"EX1", "no_record_left_out", map[string]any{"no_record": nil}, ""},
+		{"EX1", "a_sold_species", exobiologySpecies(map[string]any{
+			"sold": true, "sold_at": "2026-12-01T18:12:00Z", "sale_value_cr": 1000000.0, "sale_bonus_cr": 4000000.0,
+		}), ""},
+		{"EX1", "a_species_with_no_value_or_genus", exobiologySpecies(map[string]any{"base_value_cr": nil, "value_unsure": nil, "genus": nil}), ""},
+		{"EX1", "counts_left_out", exobiologyRecord(map[string]any{"genera_left_out": 1.0, "genera_not_analysed_left_out": 2.0, "species_left_out": 3.0}), ""},
+		{"EX1", "reason_not_in_the_list", map[string]any{"counts_from_reason": "last_death"}, "counts_from_reason"},
+		{"EX1", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
+		{"EX1", "records_left_out", map[string]any{"body_records": nil}, "body_records"},
+		{"EX1", "records_not_a_list", map[string]any{"body_records": "Mars"}, "body_records"},
+		{"EX1", "an_empty_system", exobiologyRecord(map[string]any{"system": ""}), "body_records[].system"},
+		{"EX1", "an_empty_body", exobiologyRecord(map[string]any{"body": ""}), "body_records[].body"},
+		{"EX1", "neither_body_nor_id", exobiologyRecord(map[string]any{"body": nil}), "body_records[].body_id"},
+		{"EX1", "an_id_below_zero", exobiologyRecord(map[string]any{"body": nil, "body_id": -1.0}), "body_records[].body_id"},
+		{"EX1", "an_id_of_a_fraction", exobiologyRecord(map[string]any{"body": nil, "body_id": 4.5}), "body_records[].body_id"},
+		{"EX1", "mapped_as_text", exobiologyRecord(map[string]any{"mapped": "true"}), "body_records[].mapped"},
+		{"EX1", "mapped_left_out", exobiologyRecord(map[string]any{"mapped": nil}), "body_records[].mapped"},
+		{"EX1", "genera_left_out", exobiologyRecord(map[string]any{"genera": nil}), "body_records[].genera"},
+		{"EX1", "a_genus_not_a_text", exobiologyRecord(map[string]any{"genera": []any{1.0}}), "body_records[].genera"},
+		{"EX1", "genera_not_analysed_not_a_list", exobiologyRecord(map[string]any{"genera_not_analysed": "Osseus"}), "body_records[].genera_not_analysed"},
+		{"EX1", "a_count_left_out_of_zero", exobiologyRecord(map[string]any{"species_left_out": 0.0}), "body_records[].species_left_out"},
+		{"EX1", "a_count_left_out_of_a_fraction", exobiologyRecord(map[string]any{"genera_left_out": 1.5}), "body_records[].genera_left_out"},
+		{"EX1", "species_left_out_of_a_record", exobiologyRecord(map[string]any{"species": nil}), "body_records[].species"},
+		{"EX1", "a_species_without_a_name", exobiologySpecies(map[string]any{"species": nil}), "body_records[].species[].species"},
+		{"EX1", "an_empty_genus", exobiologySpecies(map[string]any{"genus": ""}), "body_records[].species[].genus"},
+		{"EX1", "a_progress_not_in_the_list", exobiologySpecies(map[string]any{"progress": "lost"}), "body_records[].species[].progress"},
+		{"EX1", "progress_left_out", exobiologySpecies(map[string]any{"progress": nil}), "body_records[].species[].progress"},
+		{"EX1", "a_value_below_zero", exobiologySpecies(map[string]any{"base_value_cr": -1.0}), "body_records[].species[].base_value_cr"},
+		{"EX1", "a_sale_value_as_text", exobiologySpecies(map[string]any{"sale_value_cr": "1000000"}), "body_records[].species[].sale_value_cr"},
+		{"EX1", "a_bonus_of_a_fraction", exobiologySpecies(map[string]any{"sale_bonus_cr": 0.5}), "body_records[].species[].sale_bonus_cr"},
+		{"EX1", "an_empty_doubt", exobiologySpecies(map[string]any{"value_unsure": ""}), "body_records[].species[].value_unsure"},
+		{"EX1", "sold_as_text", exobiologySpecies(map[string]any{"sold": "false"}), "body_records[].species[].sold"},
+		{"EX1", "sold_said_of_a_dropped_species", exobiologySpecies(map[string]any{"progress": "dropped"}), "body_records[].species[].sold"},
+		{"EX1", "total_below_the_records", map[string]any{"total": 1.0}, "total"},
+		{"EX1", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"EX1", "unsold_left_out", map[string]any{"unsold": nil}, "unsold"},
+		{"EX1", "unsold_not_an_object", map[string]any{"unsold": 1.0}, "unsold"},
+		{"EX1", "unsold_species_below_zero", exobiologyUnsold(map[string]any{"species": -1.0}), "unsold.species"},
+		{"EX1", "unsold_value_as_text", exobiologyUnsold(map[string]any{"base_value_cr": "1000000"}), "unsold.base_value_cr"},
+		{"EX1", "unsold_count_left_out", exobiologyUnsold(map[string]any{"values_unsure": nil}), "unsold.values_unsure"},
+		{"EX1", "more_values_not_known_than_species", exobiologyUnsold(map[string]any{"values_not_known": 2.0}), "unsold.values_not_known"},
+		{"EX1", "more_values_unsure_than_species", exobiologyUnsold(map[string]any{"values_unsure": 2.0}), "unsold.values_unsure"},
+		{"EX1", "unmatched_sales_not_an_object", map[string]any{"unmatched_sales": 1.0}, "unmatched_sales"},
+		{"EX1", "unmatched_sales_of_no_item", unmatchedSales(map[string]any{"items": 0.0}), "unmatched_sales.items"},
+		{"EX1", "unmatched_value_below_zero", unmatchedSales(map[string]any{"value_cr": -1.0}), "unmatched_sales.value_cr"},
+		{"EX1", "unmatched_bonus_left_out", unmatchedSales(map[string]any{"bonus_cr": nil}), "unmatched_sales.bonus_cr"},
+		{"EX1", "no_record_not_a_list", map[string]any{"no_record": "Pluto"}, "no_record"},
+		{"EX1", "no_record_of_an_empty_name", map[string]any{"no_record": []any{""}}, "no_record"},
+		{"EX1", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"EX2", "right", oneRecord, ""},
+		{"EX2", "not_known", exobiologyNotKnown, ""},
+		{"EX2", "a_dropped_species", nil, "body_records[].species[]"},
+		{"EX2", "a_sold_species", map[string]any{"body_records": exobiologySpecies(map[string]any{
+			"sold": true, "sold_at": "2026-12-01T18:12:00Z", "sale_value_cr": 1000000.0, "sale_bonus_cr": 0.0,
+		})["body_records"].([]any)[:1], "total": 1.0}, "body_records[].species[]"},
+
+		{"EX3", "right", nil, ""},
+		{"EX3", "not_known", exobiologyNotKnown, ""},
+		{"EX3", "a_body_by_its_id_alone", exobiologyRecord(map[string]any{"system": nil, "body": nil, "body_id": 12.0}), ""},
+
+		{"EX4", "right", nil, ""},
+		{"EX4", "not_known", exobiologyNotKnown, ""},
+		{"EX4", "every_name_found", map[string]any{"no_record": []any{}}, ""},
+		{"EX4", "every_name_not_found", map[string]any{"no_record": []any{"Mars", "Titan", "Pluto"}}, ""},
+		{"EX4", "no_record_left_out", map[string]any{"no_record": nil}, "no_record"},
+		{"EX4", "more_names_than_asked", map[string]any{"no_record": []any{"Mars", "Titan", "Pluto", "Ceres"}}, "no_record"},
+
+		{"EX5", "right", nil, ""},
+		{"EX5", "not_known", exobiologyNotKnown, ""},
+		{"EX5", "no_record_left_out", map[string]any{"no_record": nil}, "no_record"},
+		{"EX5", "no_record_left_out_and_not_known_not_a_list", map[string]any{"no_record": nil, "not_known": "body_records"}, "not_known"},
+
 		{"CS3", "right", nil, ""},
 		{"CS3", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
 		{"CS3", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "cobramkiii"}}, "ship"},
@@ -1327,6 +1466,8 @@ func TestLiveChecks(t *testing.T) {
 				base = liveTradeLogAnswer()
 			case "CM1", "CM2", "CM3":
 				base = liveMarketAnswer()
+			case "EX1", "EX2", "EX3", "EX4", "EX5":
+				base = liveExobiologyAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

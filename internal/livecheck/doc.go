@@ -64,7 +64,14 @@
 // that give a station's government, against the raw `MarketBuy`,
 // `MarketSell`, `Docked`, `Location` and `CarrierJump` lines that hold each,
 // and reports, without asserting, how many of the trades a replay held had
-// their station, and its government, known; the second runs the six replays:
+// their station, and its government, known, and counts the scans, sales, sale
+// items, mappings and genus entries the reader gave and the approaches that
+// give a body id against the raw `ScanOrganic`, `SellOrganicData`,
+// `SAASignalsFound` and `ApproachBody` lines that hold each, checks that no
+// scan has a scan type the ledger does not know and that every sale item the
+// reader gave was paid the species table's value, and reports, without
+// asserting, what a replay's exobiology ledger made of them; the second runs
+// the six replays:
 // the materials replay, which checks every list of materials the game wrote
 // against the counts the server held, a count above the one held after a
 // Powerplay line of the commander being counted as an unlogged gain; the
@@ -83,7 +90,7 @@
 // privacy guard; the fourth asks the state tools of the built program, started
 // with its default settings:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
@@ -391,7 +398,8 @@
 // cannot pass it, and its line, `live politics:`, holds counts only.
 //
 // The checks that count raw lines, this one, those of the rebuy cost and the
-// ammunition, of the signals, of the crimes and of the trades, and the count
+// ammunition, of the signals, of the crimes, of the trades and of the
+// exobiology lines, and the count
 // of the display texts, read a file's lines by one rule, `wholeRawLines` and
 // `rawEvents` in `folder_test.go`: as the reader does, a byte-order mark is
 // set aside and only the lines that end in a line end are read, which
@@ -505,6 +513,40 @@
 // trades:`, holds counts only, and a failure names a figure and counts, never
 // a commodity, a station, a system, a price or any other value of the folder.
 //
+// # The exobiology check
+//
+// `TestLiveExobiology`, the check of the exobiology lines, counts the
+// `OrganicScanned`, `OrganicDataSold` and `SurfaceSignalsFound` events the
+// reader gave, the items of the sale events and the genus entries of the
+// mapping events, and the `BodyApproached` events that give a body id,
+// against the raw `ScanOrganic`, `SellOrganicData` and `SAASignalsFound` lines
+// of the files the reader read, the entries of the raw `BioData` arrays, the
+// entries of the raw `Genuses` arrays that are JSON objects whose `Genus` is a
+// text of more than spaces, and the raw `ApproachBody` lines whose `BodyID` is
+// a whole number not below 0, counted from the raw bytes with no decoder,
+// before the read and again after it, the read taken again at most three
+// times while such a line was written in between. It counts too the raw
+// `ScanOrganic` lines whose `ScanType` is a text that is none of `Log`,
+// `Sample` and `Analyse`, compared without regard to case; sorts each sale
+// item the reader gave, by `gamedata.SpeciesBySymbol`, as of a value the
+// species table confirms, of a species the table holds at another value, or
+// of a species it lacks; and replays the folder through one `commander.State`
+// one event at a time.
+//
+// It passes when each of its six pairs is equal, `scan_types_not_known` is 0
+// and `values_differing` is 0, so that a line the reader drops, a list entry
+// it does not give, a scan type the ledger would ignore and a table value the
+// game contradicts fail it, and with no exobiology line. It reports, without
+// asserting, `values_confirmed` and `values_not_known`, and, of the current
+// commander's ledger at the end of the replay asked with an empty query,
+// `bodies`, the bodies listed, `bodies_not_named`, those whose name is not
+// known, `unsold`, the analysed runs not sold, and `items_unmatched`, the sale
+// items matched to no analysis: a body never named and a sale of an analysis
+// before the look-back are the ledger's rules, not faults. Its line, `live
+// exobiology:`, holds counts only, under the check's own figure names, and a
+// failure names a figure and counts, never a species, a genus, a body, a
+// system, a value or any other value of the folder.
+//
 // # The cross-check
 //
 // `TestCrossCheck`, behind `-network`, fetches FDevIDs, coriolis-data and EDSY
@@ -533,9 +575,9 @@
 // TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestLivePower,
 // TestLiveStations, TestLiveShipLoadouts, TestLivePowerplay, TestLivePolitics,
 // TestLiveSideFiles, TestLiveRebuyAndAmmunition, TestLiveSignals,
-// TestLiveCrimes, TestLiveTrades, TestReplayMaterials, TestReplayStoredModules
-// and the recipe, roll and synthesis replays. Each of these is a function over a journal
-// folder, which the flagged test hands the real folder, and which a test named
+// TestLiveCrimes, TestLiveTrades, TestLiveExobiology, TestReplayMaterials,
+// TestReplayStoredModules and the recipe, roll and synthesis replays. Each of
+// these is a function over a journal folder, which the flagged test hands the real folder, and which a test named
 // for it with Logic at the end hands folders built by hand, one matching and
 // one with each thing it looks at planted wrong, without a flag. A comparison
 // that looks at nothing cannot pass its Logic test.

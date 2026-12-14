@@ -14,7 +14,8 @@
 // journal line: the journal package decodes the lines into the events declared
 // here. It asks gamedata for the normal form of a symbol, which vessel codes
 // are not a ship, the kind of a slot, what the tables say of a module code and
-// a star class, and a stock power plant's capacity.
+// a star class, a stock power plant's capacity, an organic species' base value
+// and a genus's name.
 //
 // # The contract and its events
 //
@@ -77,7 +78,19 @@
 // `Illegal`, each an `Opt[bool]` as the line wrote it), the station's
 // government that `Docked`, `Located` and `CarrierJumped` carry
 // (`StationGovernment`, the line's display text of it, or else its symbol,
-// read apart from the rest of the line), and the signal line, in `signals.go`
+// read apart from the rest of the line), the exobiology lines, in
+// `exobiology_events.go`, each symbol kept as the line writes it and each
+// display text beside its symbol (`OrganicScanned`, a `ScanOrganic` line, with
+// its scan type as written, its system's address, its body's id, a `BodyID`,
+// its species, and its genus, variant and three display texts, each an `Opt`;
+// `OrganicDataSold`, a `SellOrganicData` line, with its items in the line's
+// order, each an `OrganicItem` with its species, its `Value` and `Bonus`,
+// whole numbers 64 bits wide, and its genus, variant and three display texts;
+// and `SurfaceSignalsFound`, an `SAASignalsFound` line, with its system's
+// address, its body's id, its body name and its genus list, an `Opt` of a
+// list given whatever its length, each entry a `SurfaceGenus` with its symbol
+// and display text), the body id of `BodyApproached` (`BodyID`, an `Opt`: 0
+// is a valid id, the main star), and the signal line, in `signals.go`
 // (`SignalDiscovered`, one
 // signal of a system, requiring its time alone, with the system's address, the
 // type as the game wrote it, the name, the kind of signal source, its threat
@@ -139,6 +152,13 @@
 // compared without regard to case, is kept with `WarnLegalStateNotListed` in
 // the status and the cargo view, and an empty word or one of only spaces is
 // not known.
+//
+// The credits are the balance of `Status.json` when the file holds one that
+// is not older than the latest login's `GameLoaded`, and else that login's.
+// No journal line after the login is applied to a login's balance, so
+// `StatusView` then carries `WarnCreditsFromLogin` in its `Meta`, a warning
+// that holds no value. The game writes `Status.json` without a balance once
+// it has closed.
 //
 // # The loadout and the ship's power
 //
@@ -354,7 +374,7 @@
 // is, `RankingNotStarted` or `RankBeyondRule`, so that no caller judges it
 // from the rank again. Whether the walk ended at the look-back cap is judged
 // in one place, `State.walkStoppedAtLookBack`, for the pledge, the vouchers,
-// the fines and bounties and the trades alike. `State.Pledge` is what the Powerplay check
+// the fines and bounties, the trades and the exobiology ledger alike. `State.Pledge` is what the Powerplay check
 // reads one event at a time.
 //
 // # The trade log
@@ -424,6 +444,134 @@
 // within 64 bits, stopping at the largest or the smallest value, never
 // wrapping. `DefaultTradeRows` and `MaxTradeRows`, 25, are the page of the
 // tool.
+//
+// # The exobiology ledger
+//
+// The exobiology ledger, in `exobiology.go`, is each commander's runs of
+// species on bodies, the genera of the last genus list given for each body,
+// and the sales matched to the runs, with every figure and sum of it worked
+// out here. It is kept for the current commander, as the trades are, and an
+// exobiology line before any `Login` changes nothing of a ledger. Every symbol
+// is kept in the normal form of `gamedata.Normalize`. A body is its system's
+// address and its body id.
+//
+// The names of bodies and systems are game facts, kept for no commander and
+// before any `Login`, as the names of stations are: the name of a body, by its
+// system's address and its body id, from the last `BodyApproached` that gave a
+// body id and an address and the last `SurfaceSignalsFound` that gave a body
+// name, whichever was applied last; and the name of a system, by its address,
+// from the last `Located`, `Jumped`, `CarrierJumped` or `BodyApproached` that
+// gave both. A name that is empty or only spaces changes nothing. A view looks
+// names up when it is taken; a body never named is shown by its id and its
+// system's name, its name not known, and a system never named is not known.
+// `ScanOrganic` names a body by id alone, so without them the log could not
+// name what was sampled.
+//
+// The ledger's rules, in their words: a death (`Died`) clears every unsold
+// analysed species, any unfinished one and every dropped one, and a
+// `Resurrect` with no `Died` before it clears nothing; a sale line's item is
+// matched to the oldest unsold analysis of the same species (by symbol), and a
+// sale line names no body; a `Log` begins a run of its species on its body,
+// and drops the one unfinished run (progress `dropped`) when that run is of
+// another species or another body, or begins it again when it is of the same
+// species on the same body; the progress follows the lines `Log`, `Sample`,
+// `Sample`, `Analyse`, and `Analyse` finishes the run of the body and species
+// it names when that run has had its third `Sample`, even if a `Log` dropped
+// it since; the bodies the list shows are those with a `ScanOrganic` line or a
+// non-empty genus list. The death rule and the sale matching are the owner's.
+// The drop of a run by a `Log` of another species, and its new start by a
+// `Log` of the same species on the same body, are what the journals show; the
+// drop by a `Log` on another body, and an `Analyse` that finishes a dropped
+// run, are the server's own.
+//
+// How those words read: "its third `Sample`" is the run's third sample, the
+// `Log` line recording the first and each `Sample` line one more, so it is the
+// run's second `Sample` line, progress `sampled_twice`; a dropped run keeps
+// how many samples it had. A run cleared leaves the ledger, shown nowhere and
+// counted in no total; a sold run stays, and a dropped run is cleared too, so
+// no `Analyse` after the death can finish it; a `Resurrect` clears nothing
+// whether or not a `Died` came before it. The oldest analysis is the one whose
+// `Analyse` line was applied first; a sale line's items are matched in the
+// line's order, each to an analysis no earlier item took, by the species'
+// symbol in normal form, the variant playing no part. A body with a
+// `ScanOrganic` line stays in the list after a death has cleared every run it
+// had; a line that changes nothing of the ledger, such as an `Analyse` with no
+// run to finish, does not put a body in it.
+//
+// A run is one species on one body from its first line: its species, its
+// genus and variant as the latest line of it gave them, with their display
+// texts, its progress, how many samples it had, the time of its latest line
+// and, once analysed, that of its `Analyse` line. At most one run is
+// unfinished, `logged`, `sampled_once` or `sampled_twice`. The scan type is
+// compared without regard to case. A `Sample` adds a sample to the unfinished
+// run when it is of its species on its body, `sampled_once` at two and
+// `sampled_twice` at three and past them; otherwise its `Log` was not read,
+// and it begins a run at `sampled_once` and drops the unfinished one, as a
+// `Log` would. An `Analyse` finishes the latest run of its body and species
+// that has had its third sample and is not analysed, the unfinished one or a
+// dropped one; with none held it changes nothing, the run perhaps not
+// sampled three times, analysed already, cleared by a death or begun before
+// the look-back. Any other scan type changes nothing.
+//
+// A `SurfaceSignalsFound` whose genus list is given sets the body's genera to
+// that list, each symbol once, in the line's order, with the line's time, and
+// marks the body mapped; a later list of the same symbols, in any order,
+// changes nothing, not the time, and another list replaces it. A line whose
+// list is not given changes nothing; the game writes the line again at login,
+// so it is not "mapped now". A body is mapped with no genera when the list it
+// holds is empty, and never mapped when no line gave it a list. A sale item
+// matched to an analysis marks that run sold, with the item's `Value` and
+// `Bonus` and the line's time; one matched to none, analysed before the
+// look-back or before a death that did not in fact lose it, is counted, with
+// its `Value` and `Bonus` summed, and changes no run. `Bonus` is the line's
+// figure, and nothing works one out.
+//
+// `State.Exobiology` takes an `ExobiologyQuery`, never changed: `System`,
+// `Bodies` and `UnsoldOnly`, a text that is empty or only spaces being none. A
+// typed name is matched by this package's own fold, which sets aside case and
+// runs of white space only: two names match when, put in lower case with each
+// run of white space made one space and none at either end, they are equal,
+// so names that differ in any other character stay apart (`foldCommodity`
+// would fold them alike, and `match` may not be imported). `System` keeps the
+// bodies whose system's name is known and matches it. `Bodies` keeps the
+// bodies of the ledger whose name is known and matches one of the names, the
+// bodies mapped with no genera among them, each given whatever its runs, and
+// gives back each name, trimmed, that matches no body the other filters keep,
+// once each in the order typed; without it, the bodies are those the list
+// shows. `UnsoldOnly` keeps of each body only its analysed runs not sold, and
+// without `Bodies` only the bodies that hold one.
+//
+// Its `ExobiologyLedger` is not known with no commander, for the reason every
+// part gives then; otherwise it holds the bodies kept, every one, newest first
+// by the time of the body's latest `ScanOrganic` line or the time its genus
+// list was set, whichever is later, then by system address and body id, each
+// with its system's name, its body id, its name, whether it was mapped, its
+// genera and the genera of its mapping that no analysed run of the body has,
+// sold or not, each list at most `MaxExobiologyGenera`, 12, with how many are
+// left out, and its runs kept, newest first by the time of their latest line,
+// at most `MaxExobiologySpecies`, 10, with how many are left out. A genus is
+// shown with its symbol and, from `gamedata.GenusBySymbol`, its key, name and
+// reason in doubt, or, when the symbol reduces to no row, by the line's
+// display text, or else its symbol; a run's genus is its lines', or, when they
+// gave none, the one the species table gives its species, and two genera are
+// the same when their keys are, or, without a key, their symbols. A run is
+// shown with its species and variant, each by its display text or else its
+// symbol, its progress, the times of its latest line and its analysis, its
+// base value from `gamedata.SpeciesBySymbol`, not given when the table lacks
+// the species and never guessed, the table's reason in doubt, and for a sold
+// one the sale's `Value`, `Bonus` and time. The totals are those of the runs
+// kept, counted before any is left out of a page: the analysed runs not sold,
+// the sum of their base values, how many have no value known and how many of
+// the values summed are in doubt. The sale items matched to no analysis are
+// those of the whole ledger, whatever the query: how many, and their `Value`
+// and `Bonus` summed. It counts from the start of the oldest journal file
+// applied, and says why, by the words of the fines and bounties. Every sum is
+// held within 64 bits and never wraps. `AllExobiologyProgress` is the closed
+// list of the five words of progress, in order: `logged`, `sampled_once`,
+// `sampled_twice`, `analysed`, `dropped`. The list of bodies has no bound;
+// `DefaultExobiologyRows` and `MaxExobiologyRows`, 8, are the page of the
+// tool, and `MaxNamedBodies`, 25, the most names a query is meant to hold,
+// for the tool's schema, though the question takes any number.
 //
 // # The current market
 //
@@ -537,7 +685,14 @@
 // reads no side file: every trade line, place line, docking and header its
 // answer rests on is inside what the walk reads, and the answer does not
 // depend on what was asked before; its view, `TradesView`, carries no warning
-// of its own. `Tracker.Market` needs a login and a place, against which the
+// of its own. `Tracker.Exobiology` needs a login and every journal file
+// inside the look-back, through the same need, and reads no side file: every
+// exobiology line, death, place line, approach and header its answer rests on
+// is inside what the walk reads, and the answer does not depend on what was
+// asked before; it takes an `ExobiologyQuery`, so the reflection over the
+// questions that take a context alone passes it by, and its view,
+// `ExobiologyView`, carries `Meta`, whose warnings are those every view
+// carries and none of its own. `Tracker.Market` needs a login and a place, against which the
 // player's station is judged, and, when the player is at a station whose
 // market id the state does not hold, every older journal file back to the
 // line that gives it, or to the look-back cap (`needStationMarket`): a line of
@@ -602,8 +757,9 @@
 // file: a station's name, the line that sent a thing in transit, a ship's
 // redemption and a stored ship's name and ident can each be older than the
 // list, and the answer does not depend on what was asked before; no other
-// question walks further for it but the two that name a ship by its id,
-// `FinesAndBounties` and `Trades`, which take the same need. Their pages are
+// question walks further for it but `FinesAndBounties` and `Trades`, which
+// name a ship by its id, and `Exobiology`, which counts every exobiology line
+// inside the look-back; they take the same need. Their pages are
 // `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
 // answer fit the result budget of 45,000 characters the tools then had; the
 // budget has been raised to 70,000 since, and the page was not raised with it.

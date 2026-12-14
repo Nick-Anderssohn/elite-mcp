@@ -4,7 +4,7 @@
 **Scope:** read-only. Six items: synthesis recipes, Powerplay goods, rare goods, signal names, how an engineer's rank rises, crime. For each, whether one of the three sources the project may copy from holds the table. No design, no plan.
 **Method:** shallow clones of the public GitHub repositories and single raw files, read and compared with small scripts that stayed in the scratchpad; the clones were deleted afterwards. Nothing was compiled or run from a clone. The game's folders on this PC were not opened. Inara was not read. Nothing was copied into the repository.
 
-**Evidence labels**, as in `docs/research/reference-data-sources.md`: **VERIFIED** (read in the source itself or computed from its data), **DOCUMENTED** (a source says so, the primary text was not read), **INFERRED**, **COULD NOT CHECK**.
+**Evidence labels**: **VERIFIED** (read in the source itself or computed from its data), **DOCUMENTED** (a source says so, the primary text was not read), **INFERRED**, **COULD NOT CHECK**.
 
 ## Sources read, and at which commit
 

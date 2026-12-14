@@ -104,6 +104,8 @@ const (
 	// hotspots of the minerals asked for.
 	MaxMaterials = 3
 	MaxHotspots  = 2
+	// MaxGenera is the most genera of organic life one body query may give.
+	MaxGenera = 3
 	// MaxRings is the most rings a body row keeps. Service keeps, first, the
 	// ring that best shows each hotspot filter, then a ring of an asked type,
 	// then the rest in the source's order, and counts the rings it left out
@@ -736,6 +738,9 @@ type BodyQuery struct {
 	RingTypes       []RingType       // the body has a ring of any of these types
 	MaxGravityG     float64          // 0 means no limit
 	MaxArrivalLS    float64          // 0 means no limit
+	// Genera asks for a body with any of these genera of organic life, up
+	// to MaxGenera of them.
+	Genera []Genus
 	// Volcanism asks for a body with any of these kinds of volcanism. A
 	// caller writes each as it likes; Service replaces it with the source's
 	// exact spelling before searching.
@@ -758,6 +763,16 @@ type BodyQuery struct {
 	// itself. verifyInReference holds the rule.
 	ReferenceSystemOnly bool
 	Limit, Page         int // Limit 0 means DefaultLimit; Page is 0-based
+}
+
+// ReadsGenera reports whether q's rows show the genera the source lists for
+// each body (Body.Genera), or are filtered by them. It is the one rule of
+// which queries read genera: a source decodes a row's genera only when it
+// holds, and verification rejects genera on a row of any other query. Two
+// queries read them: a query with Genera, and a query with a signal filter
+// of the kind biological.
+func (q BodyQuery) ReadsGenera() bool {
+	return len(q.Genera) > 0 || slices.ContainsFunc(q.Signals, func(f SignalFilter) bool { return f.Kind == SignalBiological })
 }
 
 // Body is one row of a body search.
@@ -787,6 +802,12 @@ type Body struct {
 	// Signals are the body's surface signals of the kinds the domain knows;
 	// the source drops the others.
 	Signals []SignalCount
+	// Genera are the body's genera of organic life that the source lists, as
+	// values of AllGenera, each once, in the source's order; a name the
+	// source's mapping lacks is left out. Read only for a query that reads
+	// genera (BodyQuery.ReadsGenera), and nil for any other. Nil also when
+	// the source lists none.
+	Genera []Genus
 	// Rings are the body's rings that answer the query's ring types or
 	// hotspot filters, each with only the hotspots of the minerals the query
 	// asked for. Nil when the query asked about neither. A source returns

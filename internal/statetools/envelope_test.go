@@ -187,6 +187,7 @@ var warningKinds = []namedKind{
 	{"crime_lines_not_read", commander.WarnCrimeLinesNotRead},
 	{"payments_matching_nothing", commander.WarnPaymentsMatchingNothing},
 	{"deaths_not_followed", commander.WarnDeathsNotFollowed},
+	{"credits_from_login", commander.WarnCreditsFromLogin},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -381,6 +382,12 @@ func TestWarningWording(t *testing.T) {
 			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 3},
 				"3 deaths came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
 		},
+		"credits_from_login": {
+			// It ends with the credits' action, as every warning that a part
+			// may be out of date does.
+			{commander.Warning{Kind: commander.WarnCreditsFromLogin, Count: 7},
+				"The credits are the balance the game wrote at the last login, at credits_as_of, and the server does not add the purchases, sales, rewards or costs the journal shows since, so the credits may be out of date. The game writes them at each login."},
+		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},
 				"The server's materials table marks Phasing Membrane Residue (tg_abrasion02) as in doubt, so no cap is given for it. The sources disagree on its grade."},
@@ -516,7 +523,7 @@ var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
 	"powerplay_status", "current_system_politics", "current_system_signals", "trade_log",
-	"current_market",
+	"current_market", "exobiology_log",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -635,6 +642,7 @@ var timePropertyWords = map[string]map[string]string{
 	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
 	"trade_log":               {},
 	"current_market":          {"market_as_of": "opens a commodity market"},
+	"exobiology_log":          {},
 }
 
 // eventTimes are the time properties that each give the time of one event,

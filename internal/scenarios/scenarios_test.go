@@ -447,6 +447,7 @@ func TestChecks(t *testing.T) {
 		"rings": []any{map[string]any{"name": "B Ring", "type": "metal_rich"}, icyRing}}
 	b6 := map[string]any{"name": "A", "distance_ly": 0.0, "system_power_state": "stronghold", "system_controlling_power": "Jerome Archer",
 		"rings": []any{icyRing}}
+	b7 := map[string]any{"name": "A", "distance_ly": 6.57, "genera": []any{"bacterium", "fungoida", "osseus"}}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
@@ -1097,6 +1098,74 @@ func TestChecks(t *testing.T) {
 	tl3Commodities := []map[string]any{tl1Commodities[1]}
 	tl3 := tradeLog([]map[string]any{narcoticsNamed, narcoticsUnnamed, narcoticsBought}, tl3Sums, tl3Commodities, tl1Prices[:1])
 
+	// The answers from the stored journal folder exobiology, as EX1 asks it
+	// with no filter, EX2 with unsold_only, EX3 of Alpha Centauri, EX4 of
+	// mars, Titan and Pluto, and EX5 of Mars, Ganymede and Callisto.
+	organism := func(genus, species, progress string, value float64, more map[string]any) map[string]any {
+		s := map[string]any{"genus": genus, "species": species, "variant": species + " - Grey", "progress": progress}
+		if value > 0 {
+			s["base_value_cr"] = value
+		}
+		return row(s, more)
+	}
+	notSold := map[string]any{"sold": false}
+	tectonicas := organism("Stratum", "Stratum Tectonicas", "sampled_twice", 19010800, nil)
+	biconcavis := organism("Concha", "Concha Biconcavis", "analysed", 19010800,
+		map[string]any{"sold": false, "value_unsure": "Most sources give 19,010,800 credits, and two give 16,777,215."})
+	prima := organism("Exampla", "Exampla Prima", "analysed", 0, notSold)
+	titanAurasus := organism("Bacterium", "Bacterium Aurasus", "analysed", 1000000, notSold)
+	marsAurasus := organism("Bacterium", "Bacterium Aurasus", "analysed", 1000000, map[string]any{
+		"sold": true, "sold_at": "2026-12-10T18:12:00Z", "sale_value_cr": 1000000.0, "sale_bonus_cr": 4000000.0,
+	})
+	setisis := organism("Fungoida", "Fungoida Setisis", "dropped", 1670100, nil)
+	fractus := organism("Osseus", "Osseus Fractus", "analysed", 4027800, notSold)
+	names := func(n ...string) []any {
+		out := make([]any, len(n))
+		for i, s := range n {
+			out[i] = s
+		}
+		return out
+	}
+	// body returns a record of body_records; notAnalysed nil leaves
+	// genera_not_analysed out.
+	body := func(system, name string, mapped bool, genera, notAnalysed []any, species ...map[string]any) map[string]any {
+		r := map[string]any{"system": system, "body": name, "mapped": mapped, "genera": genera, "species": list(species...)}
+		if notAnalysed != nil {
+			r["genera_not_analysed"] = notAnalysed
+		}
+		return r
+	}
+	bodyB2 := body("Alpha Centauri", "Alpha Centauri B 2", false, names(), nil, tectonicas)
+	bodyA1 := body("Alpha Centauri", "Alpha Centauri A 1", true, names("Concha", "Stratum", "Exampla"), names("Stratum"), prima, biconcavis)
+	titan := body("Sol", "Titan", true, names("Bacterium"), names(), titanAurasus)
+	mars := body("Sol", "Mars", true, names("Bacterium", "Fungoida", "Osseus", "Stratum"), names("Fungoida", "Stratum"), fractus, setisis, marsAurasus)
+	callisto := body("Sol", "Callisto", true, names("Bacterium", "Fonticulua"), names("Bacterium", "Fonticulua"))
+	europa := body("Sol", "Europa", true, names("Tussock"), names("Tussock"))
+	ganymede := body("Sol", "Ganymede", true, names(), names())
+	unsold := func(species, value, notKnown, unsure float64) map[string]any {
+		return map[string]any{"species": species, "base_value_cr": value, "values_not_known": notKnown, "values_unsure": unsure}
+	}
+	unmatched := map[string]any{"items": 1.0, "value_cr": 5853800.0, "bonus_cr": 0.0}
+	exobiology := func(sums map[string]any, records ...map[string]any) map[string]any {
+		return map[string]any{
+			"counts_from": "2026-12-08T18:00:00Z", "counts_from_reason": "oldest_journal",
+			"body_records": list(records...), "total": float64(len(records)), "page": 0.0,
+			"unsold": sums, "unmatched_sales": unmatched, "not_known": []any{}, "warnings": []any{},
+		}
+	}
+	ex1Unsold := unsold(4, 24038600, 1, 1)
+	ex1 := exobiology(ex1Unsold, bodyB2, bodyA1, titan, mars, callisto, europa)
+	// ex1With returns EX1's answer with the records given in place of its
+	// own.
+	ex1With := func(records ...map[string]any) map[string]any { return exobiology(ex1Unsold, records...) }
+	ex2 := exobiology(ex1Unsold,
+		row(bodyA1, map[string]any{"species": list(prima, biconcavis)}),
+		row(titan, map[string]any{"species": list(titanAurasus)}),
+		row(mars, map[string]any{"species": list(fractus)}))
+	ex3 := exobiology(unsold(2, 19010800, 1, 1), bodyB2, bodyA1)
+	ex4 := row(exobiology(unsold(2, 5027800, 0, 0), titan, mars), map[string]any{"no_record": names("Pluto")})
+	ex5 := row(exobiology(unsold(1, 4027800, 0, 0), mars, callisto, ganymede), map[string]any{"no_record": names()})
+
 	// The answers from the stored journal folder hangar: the Asp Explorer in
 	// storage, as SL7 asks ship_loadout of it and EP4 engineering_plan; and
 	// stored_ships, as SS2 asks it.
@@ -1425,6 +1494,97 @@ func TestChecks(t *testing.T) {
 		{"TL3", "another_commodity_kept", tradeLog([]map[string]any{goldElsewhere, narcoticsNamed, narcoticsUnnamed, narcoticsBought},
 			tl3Sums, tl3Commodities, tl1Prices[:1]), false},
 		{"TL3", "every_smuggling_price", row(tl3, map[string]any{"latest_smuggling_prices": list(tl1Prices...)}), false},
+
+		{"EX1", "right", ex1, true},
+		{"EX1", "species_and_genera_in_another_order", ex1With(bodyB2, bodyA1, titan,
+			row(mars, map[string]any{"species": list(marsAurasus, fractus, setisis), "genera_not_analysed": names("Stratum", "Fungoida")}),
+			callisto, europa), true},
+		{"EX1", "a_cleared_species_shown", ex1With(bodyB2, bodyA1, titan, mars, callisto,
+			row(europa, map[string]any{"species": list(organism("Tussock", "Tussock Pennata", "analysed", 5853800, notSold))})), false},
+		{"EX1", "the_older_analysis_unsold", ex1With(bodyB2, bodyA1,
+			row(titan, map[string]any{"species": list(row(marsAurasus, nil))}),
+			row(mars, map[string]any{"species": list(fractus, setisis, titanAurasus)}), callisto, europa), false},
+		{"EX1", "a_dropped_species_analysed", ex1With(bodyB2, bodyA1, titan,
+			row(mars, map[string]any{"species": list(fractus, row(setisis, map[string]any{"progress": "analysed", "sold": false}), marsAurasus)}),
+			callisto, europa), false},
+		{"EX1", "a_genus_marked_wrongly", ex1With(bodyB2, bodyA1, titan,
+			row(mars, map[string]any{"genera_not_analysed": names("Bacterium", "Fungoida", "Stratum")}), callisto, europa), false},
+		{"EX1", "genera_not_analysed_of_a_body_not_mapped", ex1With(row(bodyB2, map[string]any{"genera_not_analysed": names()}),
+			bodyA1, titan, mars, callisto, europa), false},
+		{"EX1", "ganymede_listed", ex1With(bodyB2, bodyA1, titan, mars, callisto, europa, ganymede), false},
+		{"EX1", "europa_left_out", ex1With(bodyB2, bodyA1, titan, mars, callisto), false},
+		{"EX1", "oldest_first", ex1With(europa, callisto, mars, titan, bodyA1, bodyB2), false},
+		{"EX1", "a_body_by_its_id", ex1With(bodyB2, bodyA1, row(titan, map[string]any{"body": nil, "body_id": 9.0}), mars, callisto, europa), false},
+		{"EX1", "a_body_of_another_system", ex1With(bodyB2, bodyA1, row(titan, map[string]any{"system": "Alpha Centauri"}), mars, callisto, europa), false},
+		{"EX1", "the_genus_by_its_symbol", ex1With(bodyB2,
+			row(bodyA1, map[string]any{"species": list(row(prima, map[string]any{"genus": "$Codex_Ent_Exampla_Genus_Name;"}), biconcavis)}),
+			titan, mars, callisto, europa), false},
+		{"EX1", "the_doubt_not_given", ex1With(bodyB2,
+			row(bodyA1, map[string]any{"species": list(prima, row(biconcavis, map[string]any{"value_unsure": nil}))}),
+			titan, mars, callisto, europa), false},
+		{"EX1", "a_doubt_on_another", ex1With(bodyB2, bodyA1,
+			row(titan, map[string]any{"species": list(row(titanAurasus, map[string]any{"value_unsure": "In doubt."}))}),
+			mars, callisto, europa), false},
+		{"EX1", "a_value_for_the_made_up_species", ex1With(bodyB2,
+			row(bodyA1, map[string]any{"species": list(row(prima, map[string]any{"base_value_cr": 1000000.0}), biconcavis)}),
+			titan, mars, callisto, europa), false},
+		{"EX1", "the_sale_without_its_time", ex1With(bodyB2, bodyA1, titan,
+			row(mars, map[string]any{"species": list(fractus, setisis, row(marsAurasus, map[string]any{"sold_at": nil}))}),
+			callisto, europa), false},
+		{"EX1", "the_sale_without_its_bonus", ex1With(bodyB2, bodyA1, titan,
+			row(mars, map[string]any{"species": list(fractus, setisis, row(marsAurasus, map[string]any{"sale_bonus_cr": nil}))}),
+			callisto, europa), false},
+		{"EX1", "sold_said_of_a_species_not_analysed", ex1With(row(bodyB2, map[string]any{"species": list(row(tectonicas, notSold))}),
+			bodyA1, titan, mars, callisto, europa), false},
+		{"EX1", "the_bonus_counted", row(ex1, map[string]any{"unsold": unsold(4, 28038600, 1, 1)}), false},
+		{"EX1", "the_sold_species_counted", row(ex1, map[string]any{"unsold": unsold(5, 25038600, 1, 1)}), false},
+		{"EX1", "no_value_not_counted", row(ex1, map[string]any{"unsold": unsold(4, 24038600, 0, 1)}), false},
+		{"EX1", "unmatched_sale_left_out", row(ex1, map[string]any{"unmatched_sales": nil}), false},
+		{"EX1", "a_count_left_out", ex1With(bodyB2, bodyA1, titan, row(mars, map[string]any{"genera_left_out": 1.0}), callisto, europa), false},
+		{"EX1", "from_the_look_back", row(ex1, map[string]any{"counts_from_reason": "look_back_limit"}), false},
+		{"EX1", "no_time_it_counts_from", row(ex1, map[string]any{"counts_from": nil}), false},
+		{"EX1", "log_said_not_known", row(ex1, map[string]any{"not_known": listed("body_records")}), false},
+		{"EX1", "another_total", row(ex1, map[string]any{"total": 7.0}), false},
+		{"EX1", "a_next_page", row(ex1, map[string]any{"next_page": 1.0}), false},
+		{"EX1", "no_record_given", row(ex1, map[string]any{"no_record": names()}), false},
+
+		{"EX2", "right", ex2, true},
+		{"EX2", "a_sold_species_kept", row(ex2, map[string]any{"body_records": list(
+			row(bodyA1, map[string]any{"species": list(prima, biconcavis)}),
+			row(titan, map[string]any{"species": list(titanAurasus)}),
+			row(mars, map[string]any{"species": list(fractus, marsAurasus)}))}), false},
+		{"EX2", "a_dropped_species_kept", row(ex2, map[string]any{"body_records": list(
+			row(bodyA1, map[string]any{"species": list(prima, biconcavis)}),
+			row(titan, map[string]any{"species": list(titanAurasus)}),
+			row(mars, map[string]any{"species": list(fractus, setisis)}))}), false},
+		{"EX2", "a_body_with_nothing_unsold", row(ex2, map[string]any{"body_records": list(
+			row(bodyB2, map[string]any{"species": list()}),
+			row(bodyA1, map[string]any{"species": list(prima, biconcavis)}),
+			row(titan, map[string]any{"species": list(titanAurasus)}),
+			row(mars, map[string]any{"species": list(fractus)})), "total": 4.0}), false},
+		{"EX2", "every_species_of_each_body", row(ex1With(bodyA1, titan, mars), map[string]any{"total": 3.0}), false},
+
+		{"EX3", "right", ex3, true},
+		{"EX3", "a_body_of_sol", row(ex3, map[string]any{"body_records": list(bodyB2, bodyA1, titan), "total": 3.0}), false},
+		{"EX3", "figures_of_every_body", row(ex3, map[string]any{"unsold": ex1Unsold}), false},
+		{"EX3", "unmatched_sale_left_out", row(ex3, map[string]any{"unmatched_sales": nil}), false},
+
+		{"EX4", "right", ex4, true},
+		{"EX4", "the_name_not_folded", row(exobiology(unsold(1, 1000000, 0, 0), titan), map[string]any{"no_record": names("mars", "Pluto")}), false},
+		{"EX4", "pluto_not_listed", row(ex4, map[string]any{"no_record": names()}), false},
+		{"EX4", "pluto_as_folded", row(ex4, map[string]any{"no_record": names("pluto")}), false},
+		{"EX4", "no_record_left_out", row(ex4, map[string]any{"no_record": nil}), false},
+		{"EX4", "figures_of_every_body", row(ex4, map[string]any{"unsold": ex1Unsold}), false},
+		{"EX4", "oldest_first", row(ex4, map[string]any{"body_records": list(mars, titan)}), false},
+
+		{"EX5", "right", ex5, true},
+		{"EX5", "ganymede_left_out", row(exobiology(unsold(1, 4027800, 0, 0), mars, callisto), map[string]any{"no_record": names("Ganymede")}), false},
+		{"EX5", "ganymede_not_mapped", row(ex5, map[string]any{"body_records": list(mars, callisto,
+			row(ganymede, map[string]any{"mapped": false, "genera_not_analysed": nil}))}), false},
+		{"EX5", "ganymede_without_genera_not_analysed", row(ex5, map[string]any{"body_records": list(mars, callisto,
+			row(ganymede, map[string]any{"genera_not_analysed": nil}))}), false},
+		{"EX5", "callisto_left_out", row(exobiology(unsold(1, 4027800, 0, 0), mars, ganymede), map[string]any{"no_record": names("Callisto")}), false},
+		{"EX5", "no_record_left_out", row(ex5, map[string]any{"no_record": nil}), false},
 
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},
@@ -1975,6 +2135,16 @@ func TestChecks(t *testing.T) {
 		{"B6", "no_icy_ring", bodies(row(b6, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "metallic"}}})), false},
 		{"B6", "too_far", bodies(row(b6, map[string]any{"distance_ly": 20.01})), false},
 		{"B6", "out_of_order", bodies(row(b6, map[string]any{"distance_ly": 9.88}), b6), false},
+
+		// Either genus is right, beside any other.
+		{"B7", "right", bodies(b7, row(b7, map[string]any{"distance_ly": 50.0, "genera": []any{"stratum", "fungoida"}})), true},
+		{"B7", "empty", bodies(), true},
+		{"B7", "too_far", bodies(row(b7, map[string]any{"distance_ly": 50.01})), false},
+		{"B7", "no_genera", bodies(row(b7, map[string]any{"genera": nil})), false},
+		{"B7", "another_genus_only", bodies(row(b7, map[string]any{"genera": []any{"stratum"}})), false},
+		{"B7", "spansh_name", bodies(row(b7, map[string]any{"genera": []any{"Bacterial"}})), false},
+		{"B7", "genera_not_a_list", bodies(row(b7, map[string]any{"genera": "bacterium"})), false},
+		{"B7", "out_of_order", bodies(row(b7, map[string]any{"distance_ly": 9.88}), b7), false},
 
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},

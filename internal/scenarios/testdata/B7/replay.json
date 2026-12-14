@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-14T11:29:40Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev at 11:29 UTC on 2026-12-14, by sending the body search the program builds for scenario B7, the bodies within 50 ly of Sol with the genus Bacterium or Fungoida, which the program sends under Spansh's names Bacterial and Fungoids, then trimmed by hand: the body search keeps the first three rows of its first page of ten, of 723, and each row keeps only the fields the adapter reads, genuses and signals among them, plus a few it does not (id, body_id, system_id64, signal_count, signals_updated_at); the rest, including the stations and landmarks a row embeds and its orbital and physical figures, is removed. Body names are the game's own; no body name in these rows was chosen by a player. requests/bodies.json is the body the program sends. A body search has no freshness window, so nothing reads its times against the clock. recorded_at is when the body search was answered. responses/genuses.json is a copy of the bodies search's genuses value list recorded at 11:11 UTC on the same day with the same User-Agent in internal/spansh/testdata/replay/responses/body_field_values, whole and as sent, and responses/system_lookup.json a copy of scenario B5's system lookup for Sol.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/genuses",
+      "answers": [{"file": "responses/genuses.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/bodies/search",
+      "body": "requests/bodies.json",
+      "answers": [{"file": "responses/bodies.json"}]
+    }
+  ]
+}

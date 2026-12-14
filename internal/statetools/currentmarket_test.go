@@ -430,8 +430,9 @@ func TestCurrentMarketBuildsOutput(t *testing.T) {
 // say what is and is not known of MeanPrice and IllegalElsewhere, word for
 // word.
 var wantCurrentMarketSentences = map[string]string{
-	"meanPriceSentence": "mean_price_cr is the game's MeanPrice, which no documentation explains: " +
-		"by its name it is probably the galactic average the market screen shows, a figure Frontier sets and has changed in its updates, " +
+	"meanPriceSentence": "mean_price_cr is the game's MeanPrice, which neither Frontier's journal manual nor any other documentation explains: " +
+		"in one check in the game, on 2026-12-13, at one market, it matched the galactic average the market screen shows on each of the six rows compared. " +
+		"That average is a figure Frontier sets and has changed in its updates, " +
 		"and no source the server knows of ties a black market's price to it. ",
 	"illegalElsewhereSentence": "illegal_elsewhere is the game's IllegalElsewhere, a key that neither Frontier's journal manual " +
 		"nor the community's journal schemas name, first seen in the files of the game's update 4.5.0.0: " +
@@ -441,9 +442,13 @@ var wantCurrentMarketSentences = map[string]string{
 }
 
 // neverSaid are words no text of current_market may hold: each would say
-// what MeanPrice or IllegalElsewhere means as a fact, or what a station
+// that MeanPrice is the galactic average as a fact, or that Frontier
+// documents it, or what IllegalElsewhere means as a fact, or what a station
 // prohibits, which no source says.
-var neverSaid = []string{"is the galactic average", "illegal at this station", "illegal here", "prohibited here", "banned here"}
+var neverSaid = []string{
+	"is the galactic average", "probably the galactic average", "frontier documents", "documented by frontier",
+	"illegal at this station", "illegal here", "prohibited here", "banned here",
+}
 
 // TestCurrentMarketTexts checks each statement current_market's description
 // must make, the two constants word for word, each schema text the plan
@@ -476,9 +481,9 @@ func TestCurrentMarketTexts(t *testing.T) {
 			"a price is shown even where the station has no stock or no demand",
 		},
 		"mean_price": {
-			"mean_price_cr is the game's meanprice, which no documentation explains",
-			"by its name it is probably the galactic average the market screen shows",
-			"a figure frontier sets and has changed in its updates",
+			"mean_price_cr is the game's meanprice, which neither frontier's journal manual nor any other documentation explains",
+			"in one check in the game, on 2026-12-13, at one market, it matched the galactic average the market screen shows on each of the six rows compared",
+			"that average is a figure frontier sets and has changed in its updates",
 			"no source the server knows of ties a black market's price to it",
 		},
 		"brackets_and_flags": {
@@ -538,7 +543,7 @@ func TestCurrentMarketTexts(t *testing.T) {
 		}{
 			{[]string{"commodities", "[]", "mean_price_cr"}, []string{
 				"the game's meanprice for one unit, in credits", "no documentation explains it",
-				"by its name it is probably the galactic average the market screen shows",
+				"in one check in the game, on 2026-12-13, it matched the galactic average the market screen shows on six rows of one market",
 			}},
 			{[]string{"commodities", "[]", "illegal_elsewhere"}, []string{
 				"the game's illegalelsewhere", "a key no documentation names, whose meaning is not known",

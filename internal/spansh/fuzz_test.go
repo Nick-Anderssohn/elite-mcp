@@ -233,18 +233,36 @@ var writtenStationAnswers = []string{
 // FuzzDecodeBodies checks that no input makes the body decoder panic, that
 // a failure is always a contract error, and that a decoded row only ever
 // holds values of the domain's closed sets: every signal of a kind the
-// domain knows, every ring of a known type or of none, and a system Power
-// state the domain knows or none.
+// domain knows, every ring of a known type or of none, a system Power state
+// the domain knows or none, and genera each of the domain's set, none twice.
+// It decodes each input both ways, for a query that reads genera and for one
+// that does not: the second never holds a genus and fails on no answer the
+// first decodes, and the two give the same rows apart from their genera.
 func FuzzDecodeBodies(f *testing.F) {
 	for _, s := range seeds(f, replayDir, kindBodies) {
 		f.Add(s.data)
 	}
+	// The recorded answers with genera hold neither a repeated nor an
+	// unknown name, nor a genuses of another shape; these written ones do.
+	for _, data := range writtenBodyAnswers {
+		f.Add([]byte(data))
+	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		page, err := decodeBodies(data)
+		withGenera, generaErr := decodeBodies(data, true)
+		if generaErr != nil {
+			var ce *search.SourceContractError
+			if !errors.As(generaErr, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", generaErr, generaErr)
+			}
+		}
+		page, err := decodeBodies(data, false)
 		if err != nil {
 			var ce *search.SourceContractError
 			if !errors.As(err, &ce) {
 				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if generaErr == nil {
+				t.Errorf("the answer decodes with its genera and not without them: %v", err)
 			}
 			return
 		}
@@ -254,7 +272,10 @@ func FuzzDecodeBodies(f *testing.F) {
 		if page.Bodies == nil {
 			t.Error("rows are nil, not an empty list")
 		}
-		for _, b := range page.Bodies {
+		for i, b := range page.Bodies {
+			if b.Genera != nil {
+				t.Errorf("row %d holds genera %q, which were not read", i, b.Genera)
+			}
 			for _, s := range b.Signals {
 				if !slices.Contains(search.AllBodySignals(), s.Kind) {
 					t.Errorf("signal kind %q", s.Kind)
@@ -269,7 +290,37 @@ func FuzzDecodeBodies(f *testing.F) {
 				t.Errorf("system Power state %q", b.SystemPowerState)
 			}
 		}
+		if generaErr != nil {
+			return
+		}
+		if len(withGenera.Bodies) != len(page.Bodies) {
+			t.Fatalf("%d rows with the genera, %d without", len(withGenera.Bodies), len(page.Bodies))
+		}
+		for i, b := range withGenera.Bodies {
+			if b.Genera != nil && len(b.Genera) == 0 {
+				t.Errorf("row %d: genera are an empty list, not nil", i)
+			}
+			for j, g := range b.Genera {
+				if !slices.Contains(search.AllGenera(), g) || slices.Contains(b.Genera[:j], g) {
+					t.Errorf("row %d: genera %q", i, b.Genera)
+				}
+			}
+			b.Genera = nil
+			if !reflect.DeepEqual(b, page.Bodies[i]) {
+				t.Errorf("row %d differs, apart from its genera:\n%+v\n%+v", i, b, page.Bodies[i])
+			}
+		}
 	})
+}
+
+// writtenBodyAnswers are body search answers written by hand, with made-up
+// names, that seed what no recorded answer holds: genera with a name given
+// twice, a name the mapping lacks, an entry of another shape and null, and a
+// genuses that is not a list.
+var writtenBodyAnswers = []string{
+	`{"count":2,"results":[{"name":"Example 1","type":"Planet","genuses":[{"name":"Stratum"},{"name":"Radicoida"},{"name":"Stratum"},{},null,{"name":"Bacterial"}]},{"name":"Example 2","genuses":[]}]}`,
+	`{"count":1,"results":[{"name":"Example 1","genuses":["Bacterial"]}]}`,
+	`{"count":1,"results":[{"name":"Example 1","genuses":{"name":"Bacterial"}}]}`,
 }
 
 // FuzzDecodeSystems checks that no input makes the system search decoder
@@ -537,7 +588,8 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, f := range []string{"materials_filter_ignored.json", "stars_subtype_filter_ignored.json",
 			"planets_in_star_answer.json", "stars_unknown_subtype.json",
 			"volcanism_filter_ignored.json", "atmosphere_filter_ignored.json",
-			"system_power_state_filter_ignored.json", "system_controlling_power_filter_ignored.json"} {
+			"system_power_state_filter_ignored.json", "system_controlling_power_filter_ignored.json",
+			"genera_filter_ignored.json"} {
 			if !slices.Contains(bodies, "responses/bodies/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}

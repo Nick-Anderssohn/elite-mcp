@@ -77,6 +77,8 @@ var (
 // carries of its system's Powerplay: the states, and the Powers, which
 // have been the same twelve names as the systems search's
 // controlling_power list, the one the Power vocabulary is read from.
+// genuses is the genera of organic life Spansh lists for bodies, by its own
+// names (see genusNames).
 var (
 	fieldMaterials   = listField{dir: bodyFieldValuesPath, name: "materials"}      // the raw material names
 	fieldSignals     = listField{dir: bodyFieldValuesPath, name: "signals"}        // the surface signal kinds
@@ -89,6 +91,8 @@ var (
 
 	fieldSystemPowerState       = listField{dir: bodyFieldValuesPath, name: "system_power_state"}       // the Powerplay states of a body's system
 	fieldSystemControllingPower = listField{dir: bodyFieldValuesPath, name: "system_controlling_power"} // the Powers that control a body's system
+
+	fieldGenuses = listField{dir: bodyFieldValuesPath, name: "genuses"} // the genera of organic life
 )
 
 // The value lists a system search needs. A value of Spansh's security list
@@ -118,7 +122,7 @@ var listFields = []listField{
 	fieldType, fieldServices, fieldMaterialTrader, fieldTechnologyBroker, fieldMarket,
 	fieldShips, fieldModules, fieldModuleClass, fieldModuleRating, fieldGovernment, fieldProhibitedCommodities,
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
-	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower,
+	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
 	fieldStationTypes, fieldStationServices,
 }
@@ -278,11 +282,15 @@ func (c *Client) Stations(ctx context.Context, q search.StationQuery) (search.St
 // A controlling Power of the body's system that the Power vocabulary's list,
 // Spansh's systems controlling_power list, holds and its bodies
 // system_controlling_power list lacks is a contract error too, and no search
-// is sent. The rows hold every
+// is sent. Genera are sent under Spansh's own names (genusNames), each
+// checked against its genuses list. The rows hold every
 // material, ring and ring hotspot Spansh lists, with signal kinds and ring
 // types as the domain's values, the volcanism and atmosphere as Spansh
 // names them, and the system's Powerplay state as the domain's value and its
-// controlling Power as Spansh names it. The page's Unmapped holds a note for
+// controlling Power as Spansh names it. Only for a query that reads genera
+// (search.BodyQuery.ReadsGenera) do the rows hold the genera Spansh lists, as
+// the domain's values, each once, a name the mapping lacks left out; for any
+// other query a row's genuses are never read, whatever their shape. The page's Unmapped holds a note for
 // the filter of the system's Powerplay state when the search sent it and its
 // list, as the client already holds it, has values the mapping lacks (see
 // noteUnmapped).
@@ -295,7 +303,7 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 	if err := c.http.PostJSON(ctx, c.base+bodySearchPath, body, &raw); err != nil {
 		return search.BodyPage{}, failure("the body search", err)
 	}
-	page, err := decodeBodies(raw)
+	page, err := decodeBodies(raw, q.ReadsGenera())
 	if err != nil {
 		return search.BodyPage{}, err
 	}
@@ -697,6 +705,13 @@ func (c *Client) bodySearch(ctx context.Context, q search.BodyQuery) (bodySearch
 			return bodySearch{}, nil, err
 		}
 		f.Atmosphere = anyOf(q.Atmospheres...)
+	}
+	if len(q.Genera) > 0 {
+		names, err := mapped(ctx, c, fieldGenuses, q.Genera, genusNames)
+		if err != nil {
+			return bodySearch{}, nil, err
+		}
+		f.Genuses = anyOf(names...)
 	}
 	if len(q.SystemPowerStates) > 0 {
 		names, err := mapped(ctx, c, fieldSystemPowerState, q.SystemPowerStates, powerStateNames)

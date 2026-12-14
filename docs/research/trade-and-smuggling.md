@@ -217,6 +217,8 @@ FRONTIER, 4.5.0.0: the open-market sale in criminal systems is said of pirated, 
 
 FRONTIER: the market's galactic average column shows a commodity's average price (Beyond recap, 2018-01-19), and "Galactic average prices were updated" in a patch (Fleet Carriers Update Patch 2, 2020-06-30). So Frontier sets the figure and changes it in patches; it is not a live average. That `MeanPrice` in `Market.json` is that figure is INFERRED from its name and the screen; no source says so. No change to it in 4.5.0.0 was found.
 
+CHECKED IN THE GAME, 2026-12-13: the owner compared `current_market`'s `mean_price_cr` with the market screen's galactic average column at one station, on six commodities; all six were equal. That is one market on one day, not a source, and no documentation of `MeanPrice` was found since.
+
 ### 3.7 Outside the questions
 
 FRONTIER, Galnet of 2026-12-09 (lore): the Pilots' Federation resets every commander's criminal history in every jurisdiction. The update notes do not say that the game reset anything. If it did, `fines_and_bounties` would still count the fines and bounties of lines written before the update, inside its look-back. Not checked.

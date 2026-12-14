@@ -16,8 +16,10 @@
 // star classes, materials with their category, grade and trader group, the
 // engineers and who works on what, the engineering blueprints with their
 // recipes by grade, the experimental effects with theirs, the names of the
-// pilot ranks, the codes of the commodities of the Powerplay category, and the
-// synthesis recipes by kind and grade. Each table is a file under data/,
+// pilot ranks, the codes of the commodities of the Powerplay category, the
+// synthesis recipes by kind and grade, the organic species with their base
+// value and genus, and the genera of organic species with their English
+// names. Each table is a file under data/,
 // embedded in the binary and read once at its first use, with an entry in
 // data/manifest.json that says where its values came from. table.go describes
 // the pattern; a new table follows it: a data file, a tableDef added to
@@ -69,7 +71,7 @@
 // from 35 and allied from 90, none below -100, above 100 or for a value that
 // is not a number, and `ReputationBands`, the six words lowest first, from
 // Frontier's journal manual, which gives each threshold to two bands, the rule
-// giving it to the higher); and eleven tables: module names with their groups
+// giving it to the higher); and thirteen tables: module names with their groups
 // (`ModuleByCode`, and `FindModule` and `FindModuleGroup` for a typed name,
 // matched loosely through `match`; `ModuleGroupNamed` for the one kind whose
 // own name a word is, matched loosely or with a final `s` dropped from each
@@ -145,7 +147,44 @@
 // `docs/research/table-sources-second-round.md`, which a kind leaves when a
 // source the project may copy from gives its recipes, and `SynthesisListDate`,
 // `March 2024`, the date of EDEngineer's list, which froze then; no outside
-// source can check the table, so `TestCrossCheck` has no subtest for it.
+// source can check the table, so `TestCrossCheck` has no subtest for it; the
+// organic species, in `organic_species.tsv`, copied from EDDI's
+// `DataDefinitions/OrganicSpecies.cs` at the commit the manifest pins: one row
+// for each of its species whose value is not EDDI's placeholder of 50,000,
+// which is no value, so the space organisms and the Thargoid barnacle are left
+// out, 118 rows, keyed by the normal form of the journal's `Species` symbol
+// (`codex_ent_` and EDDI's edname in lower case), with the base value in
+// credits Vista Genomics pays, which a variant does not change, the key of its
+// genus, and, for the four rows the sources dispute, a reason written by hand:
+// three keep EDDI's value as most sources and the current wiki give it, and
+// Radicoida Unica keeps EDDI's 952,296 by the owner's decision, why other
+// sources give 119,037 not being known (`SpeciesBySymbol`, by the normal form
+// of a symbol in any form the journal writes it, none for a symbol the table
+// lacks or an empty one, so a species the table lacks has no value, never a
+// guess); and the genera of organic species, in `organic_genera.tsv`: one row
+// for each genus of a species row, 22, in the order of their names, keyed by
+// EDDI's genus edname in lower case from `DataDefinitions/OrganicGenus.cs`,
+// with other keys written by hand, today `tube` for the tubers, which rests on
+// two other projects' reading of the game's symbol, and the English name from
+// EDDI's `DataDefinitions/Properties/OrganicGenus.resx`, but `brancae`'s,
+// written by hand as `Brain Trees`, the text EDDI's own example line shows the
+// game writing, where the resx has `Brain Tree`; `sphere`, `tubers` and
+// `vents`, whose English name the game was not seen to write, have a reason in
+// doubt. A genus symbol is reduced to a key by putting it in lower case and
+// then removing, wherever each stands and in this order, `$`, `codex_ent_`,
+// `_genus_name;`, `_genus`, `_name;` and `;`, EDDI's `NormalizeGenus` made
+// blind to case, so `$Codex_Ent_Bacterial_Genus_Name;` gives `bacterial`,
+// `$Codex_Ent_Brancae_Name;` `brancae` and `$Codex_Ent_Tube_Name;` `tube`
+// (`GenusBySymbol`, the row whose key or other key a symbol reduces to, none
+// for any other or an empty one; `Genera()`, the 22 rows in the table's order,
+// each with its keys, its key first, its name and its reason in doubt, in a
+// new slice each call that a caller cannot change the table through, the
+// source of truth for the names of the genera). The manifest lists two more
+// sources used to check only, from which nothing is copied: ed-journals,
+// whose genus parser and species values were read, and ObservatoryPlugins,
+// whose list of genera was read; each reads `tube` as the tubers' genus. No
+// outside source the cross-check reads holds either table, so `TestCrossCheck`
+// has no subtest for them.
 //
 // # Typed names with a final s
 //

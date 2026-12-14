@@ -1,0 +1,365 @@
+{
+  "name": "exobiology_log",
+  "description": "Lists the player's exobiology in Elite Dangerous: each body the player sampled, or mapped and found genera on, newest first, with its genera, each species sampled there, how far its sampling got, and whether it was sold and for how much; and the count and base value of the analysed species not yet sold. With bodies it checks a list of body names: each body named, mapped or not, with its genera, its species and which genera have no species analysed there, or no record. It reads the game's journal files on this PC, every one inside its look-back of 180 days, and changes nothing; it calls no outside service. counts_from says from when the log counts. A species takes three samples: the journal writes Log for the first, Sample for the second and third, and Analyse once the analysis is done, which can be minutes after the third. progress is logged, sampled_once or sampled_twice for one, two or three samples taken, analysed, or dropped: logging another species before finishing drops the unfinished one, and no journal line marks it; by the server's own rule a Log on another body drops it too. Mapping a body with the Detailed Surface Scanner gives its genera; the full spectrum scan gives only a count of biological signals, so a body that was not mapped has no genera here. Organic data is sold at Vista Genomics. A sale line names the species sold and no body or system, and one sale need not cover all unsold data: the server matches each item to the oldest unsold analysis of that species, so where one species was analysed on several bodies, which one was sold is the server's own guess. unmatched_sales counts the sale items matched to no unsold analysis, such as data analysed before the journal files read begin, or before a death the server took to lose it. The server takes a death to lose all unsold data, analysed or not finished, as Frontier's guide says of a lost ship and players report of other deaths: that is the server's assumption, and such species leave the log. Unsold data survives logging out, boarding and changing ships. base_value_cr is a species' value with no bonus, from a table bundled with the server, copied from EDDI; value_unsure, given for a value the sources dispute, says why, and a species the table lacks has none. A sale line can record a bonus on top of the value, which when not zero has been 4 times the value; what earns the bonus is not settled, so unsold counts base values only. system keeps the bodies of one system, and unsold_only the analysed species not sold and the bodies that hold one. bodies takes up to 25 names, without system or unsold_only; system and the names of bodies are matched ignoring case and extra spaces, and no_record lists each name the journal files record no sample or mapping of. A body no journal line named shows its body_id and, when a line named it, its system, and no name finds it. No journal line gives where a sample was taken. body_records is one page of the bodies, limit at a time, at most 8, each with at most 12 genera in each of its two genus lists and 10 species, and a count of any left out of each list; total, page and next_page page through them. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"bodies\": [\"Mars\", \"Titan\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "bodies": {
+        "description": "Body names to check: each body named, mapped or not, with its genera and its species, and no_record for each name the journal files record no sample or mapping of. Matched ignoring case and extra spaces, such as Mars. Asked without system and unsold_only.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 25,
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "limit": {
+        "default": 8,
+        "description": "Most bodies on one page.",
+        "maximum": 8,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of bodies, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows.",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "system": {
+        "description": "Only the bodies of this star system, matched against the system's name ignoring case and extra spaces, such as Sol. Every system when absent.",
+        "type": "string"
+      },
+      "unsold_only": {
+        "default": false,
+        "description": "Only the analysed species not yet sold, and the bodies that hold one.",
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "body_records": {
+        "description": "One page of the bodies the filters keep, newest first by the later of the body's latest sampling line and the line that gave its genera. Empty when none is kept, or when the log is not known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "description": "The body's name, as a journal line gave it. Absent when no line read named it; body_id is then given.",
+              "type": "string"
+            },
+            "body_id": {
+              "description": "The game's id of the body within its star system. Given exactly when body is absent.",
+              "minimum": 0,
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "genera": {
+              "description": "The genera of the body's mapping, each by its English name from a table bundled with the server: the game's own, but EDDI's for three Horizons genera, Anemone, Tuber and Amphora, which the game was never seen writing; for a genus the table lacks, the line's own text, or its symbol when the journal wrote neither. Empty when the body was not mapped, or was mapped with none.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "genera_left_out": {
+              "description": "How many genera of the mapping are not listed in genera, past the most one body lists. Present only then.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "genera_not_analysed": {
+              "description": "The genera of the mapping that no species analysed on the body has, sold or not, named as in genera. Absent when the body was not mapped.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "genera_not_analysed_left_out": {
+              "description": "How many genera not analysed are not listed in genera_not_analysed, past the most one body lists. Present only then.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "mapped": {
+              "description": "True when the journal holds the line the game writes with a body's genera when it is mapped with the Detailed Surface Scanner, one that lists none among them; false otherwise.",
+              "type": "boolean"
+            },
+            "species": {
+              "description": "The species sampled on the body that the filters keep, newest first by their latest line. Empty when none is kept.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_value_cr": {
+                    "description": "The species' value in credits with no bonus, from a table bundled with the server, copied from EDDI. Absent when the table lacks the species.",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "genus": {
+                    "description": "The species' genus, named as in genera. Absent when no line of its sampling and no table gives one.",
+                    "type": "string"
+                  },
+                  "progress": {
+                    "description": "How far its sampling got: logged, the first sample taken; sampled_once, two samples; sampled_twice, three samples, not yet analysed; analysed, the Analyse line came; dropped, left unfinished when another species was begun, or, by the server's own rule, when a Log came on another body.",
+                    "type": "string"
+                  },
+                  "sale_bonus_cr": {
+                    "description": "The bonus the sale line recorded on top of the value, in credits, 0 included. Absent unless sold.",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "sale_value_cr": {
+                    "description": "The value the sale line recorded for the item, in credits. Absent unless sold.",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "sold": {
+                    "description": "Of an analysed species, whether a sale was matched to it: the server matches each sale item to the oldest unsold analysis of its species, as a sale line names no body. Absent for a species not analysed.",
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "sold_at": {
+                    "description": "The time of the sale line matched, in UTC, RFC 3339. Absent unless sold.",
+                    "type": "string"
+                  },
+                  "species": {
+                    "description": "The species' name as the journal wrote it for the player to read, in the game's language, or its symbol when the journal wrote none.",
+                    "type": "string"
+                  },
+                  "value_unsure": {
+                    "description": "Given when the sources dispute the base value: why, in the words of the server's table. Absent otherwise.",
+                    "type": "string"
+                  },
+                  "variant": {
+                    "description": "The species' variant, as the journal wrote it for the player to read, or its symbol when the journal wrote none. Absent when no line gave one.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "species",
+                  "progress"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "species_left_out": {
+              "description": "How many species are not listed in species, past the most one body lists. Present only then.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "system": {
+              "description": "The body's star system, by the name a journal line gave it. Absent when no line read named it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mapped",
+            "genera",
+            "species"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "counts_from": {
+        "description": "The time the log counts from, in UTC, RFC 3339: the start of the oldest journal file read. Absent when that file's first line gave no time, or the log is not known.",
+        "type": "string"
+      },
+      "counts_from_reason": {
+        "description": "Which file that is: oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest inside the look-back, older files not being read. Absent when the log is not known.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more bodies.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "no_record": {
+        "description": "Given with bodies alone: each name the journal files record no sample or mapping of, as typed, its outer spaces trimmed. Empty when every name was found.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0. Absent when the log is not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "total": {
+        "description": "How many bodies the filters keep, on every page. Absent when the log is not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "unmatched_sales": {
+        "additionalProperties": false,
+        "description": "The sale items matched to no unsold analysis, of the whole look-back whatever the filters, since a sale line names no body. Absent when there is none.",
+        "properties": {
+          "bonus_cr": {
+            "description": "Their bonuses added up, in credits.",
+            "type": "integer"
+          },
+          "items": {
+            "description": "How many sale items were matched to no unsold analysis.",
+            "type": "integer"
+          },
+          "value_cr": {
+            "description": "Their values added up, in credits.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "value_cr",
+          "bonus_cr"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "unsold": {
+        "additionalProperties": false,
+        "description": "The analysed species not yet sold on the bodies the filters keep, on every page, not of this page alone: how many, their base values only added up, and how many have no value or a value in doubt. A sale line can record a bonus on top of the value, which when not zero has been 4 times the value. Absent when the log is not known.",
+        "properties": {
+          "base_value_cr": {
+            "description": "Their base values added up, of those with one, in credits, with no bonus.",
+            "type": "integer"
+          },
+          "species": {
+            "description": "How many analysed species are not yet sold.",
+            "type": "integer"
+          },
+          "values_not_known": {
+            "description": "How many of them have no base value, the table lacking their species.",
+            "type": "integer"
+          },
+          "values_unsure": {
+            "description": "How many of the values added are ones the sources dispute.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "species",
+          "base_value_cr",
+          "values_not_known",
+          "values_unsure"
+        ],
+        "type": [
+          "null",
+          "object"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "body_records",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

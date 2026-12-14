@@ -9,7 +9,7 @@ import (
 )
 
 // The route plotted in the galaxy map, read from NavRoute.json. The rules,
-// a row of docs/plan-milestone-2.md, section 5.4:
+// a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4:
 //
 //   - A file whose event is RouteClearEvent, or whose list is empty, is no
 //     route. Otherwise the route is shown with the time it was plotted.

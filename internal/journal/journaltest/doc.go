@@ -67,7 +67,30 @@
 // when given; and the market trade lines, in `trades.go` (`MarketBuy` and
 // `MarketSell`), whose `MarketID` defaults to `DefaultMarketID` and whose
 // commodity, `DefaultCommodity` by default, is a well-known public one, every
-// figure made up.
+// figure made up; and the exobiology lines, in `exobiology.go`
+// (`ScanOrganic`; `SellOrganicData` with its `OrganicItem`s; and
+// `SAASignalsFound` with its `SAASignal`s and `SAAGenus`es).
+//
+// The exobiology builders write the game's keys in the game's order, with
+// those the reader does not read: a scan's `WasLogged`, a sale's `MarketID`
+// and a mapping's `Signals`. Their defaults are the symbols, texts, value and
+// bonus of the examples of Frontier's journal manual v38, the species Tubus
+// Conifer (`DefaultGenus`, `DefaultSpecies` and `DefaultVariant`, each with
+// its `…Localised` text, `DefaultOrganicValue` and `DefaultOrganicBonus`),
+// with `DefaultSystemAddress`, `DefaultBodyID` and `DefaultBody` as the
+// body's name; every id is made up. Each id, value, bonus and count is an
+// `any` written as given, nil writing the default, so that a test can write a
+// text or a fraction; each text field takes `Empty`; and `Omit` leaves keys
+// out, of a line, an item, a signal or a genus. Nil items write one default
+// item and an empty list `"BioData":[]`; nil signals or genera write one
+// default entry and an empty list `[]`. `Every` lists the three, each writing
+// every key.
+//
+// `ApproachBody` and `LeaveBody`, which share `bodyKeys`, take a `BodyID`, an
+// `any` written as given, 0, the main star's id, among them; left nil, each
+// writes `"BodyID":3`, `DefaultBodyID`, the line it wrote before, byte for
+// byte. The body ids of the other builders, `FSDJump`'s `"BodyID":0` among
+// them, are untouched.
 //
 // Each figure and the `Count` of a trade line is an `any` written as given,
 // so that a test can write a text or a fraction, nil writing the default; its

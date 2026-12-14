@@ -2,7 +2,7 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways:
 
 - as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;
@@ -59,6 +59,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
 | B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
+| B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
 
 ## `find_systems`
 
@@ -250,3 +251,13 @@ System names are well-known public systems, used as examples, and the minor fact
 | CM1 | What does the market here sell and buy, and at what prices? | The game's Market.json of the station the player is docked at, judged by its market id: the commodities the station trades, a stock or a demand above 0, in the file's order, with every figure and flag as the file wrote them, a 0 and a false among them; the commodities it does not trade left out and counted, a rare good and one marked illegal elsewhere among them |
 | CM2 | Show me more of that market's commodities. | The second page of two rows: the rows in the file's order, the total on every page, and the next page |
 | CM3 | What does the commodity market here trade? | A journal folder with no Market.json: the market not known, with how the game comes to write the file, and no row, total or station |
+
+## `exobiology_log`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| EX1 | Which bodies have I sampled or mapped for exobiology, how far did I get with each species, and what have I sold? | Every body sampled, or mapped with genera, in two files, the older found only by the walk, newest first, each with its system, its genera and the genera no analysed species has; each species with its genus, its progress among the five words, its base value, a value in doubt marked and a made-up species with none, and whether it was sold; a death that clears an analysis not sold and keeps its body; one sale of two items, one matched to the older of two analyses of its species, the other to none; a species dropped by the Log of another; a body mapped with no genera left out; the unsold count and base value, with the values not known and in doubt counted |
+| EX2 | What exobiology data have I not sold yet, and what is it worth? | A filter by what is not sold: the bodies that hold an analysed species not sold, those species alone, and the same figures |
+| EX3 | What exobiology have I done in Alpha Centauri? | A filter by a system, matched ignoring case: its bodies and their figures, and the sale matched to no analysis, of the whole look-back |
+| EX4 | Have I already analysed anything on Mars, Titan or Pluto? | A check of named bodies, matched ignoring case: the bodies found, newest first, with their figures, and the name of no record as typed |
+| EX5 | Which of Mars, Ganymede and Callisto have I mapped, which genera are on them, and which genera have I not analysed yet? | A check of named bodies that gives a body mapped with no genera, no genus not analysed and no species, and an empty no_record when every name is found |

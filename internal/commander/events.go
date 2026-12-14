@@ -35,6 +35,9 @@ func Some[T any](v T) Opt[T] { return Opt[T]{Value: v, Given: true} }
 type (
 	// SystemAddress is the game's id of a star system.
 	SystemAddress uint64
+	// BodyID is the game's id of a body within its star system: 0 is the
+	// system's main star. A body is its system's address and its body id.
+	BodyID uint64
 	// MarketID is the game's id of a station's market, which identifies the
 	// station.
 	MarketID uint64
@@ -168,6 +171,7 @@ type BodyApproached struct {
 	System  Opt[string]        // StarSystem
 	Address Opt[SystemAddress] // SystemAddress
 	Body    string
+	BodyID  Opt[BodyID] // BodyID: the body's id, which names it with Address
 }
 
 // BodyLeft is a LeaveBody line: the player left a planet's vicinity.

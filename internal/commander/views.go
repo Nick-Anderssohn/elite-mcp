@@ -269,6 +269,12 @@ const (
 	// what a death clears. Warning.Count says how many. commander puts it in
 	// the Meta of FinesAndBountiesView alone, when the view is known.
 	WarnDeathsNotFollowed
+	// WarnCreditsFromLogin is credits that are the latest login's balance,
+	// not Status.json's: no journal line after the login is applied to them,
+	// so lines that moved credits since are not in them. It holds no value.
+	// commander puts it in the Meta of StatusView alone, when the credits
+	// are known and come from the login.
+	WarnCreditsFromLogin
 )
 
 // String returns the kind's name, for logs and test failures.
@@ -334,6 +340,8 @@ func (k WarningKind) String() string {
 		return "payments matching nothing"
 	case WarnDeathsNotFollowed:
 		return "deaths not followed"
+	case WarnCreditsFromLogin:
+		return "credits from login"
 	}
 	return "unknown warning kind"
 }
@@ -638,6 +646,15 @@ type FinesAndBountiesView struct {
 type TradesView struct {
 	Meta
 	MarketTrades MarketTrades
+}
+
+// ExobiologyView answers what the player sampled, analysed and sold of the
+// life on bodies: the exobiology ledger, for the bodies a query keeps, with
+// every figure and sum worked out, so that a tool adds nothing up. Its Meta
+// carries no warning of its own.
+type ExobiologyView struct {
+	Meta
+	Exobiology ExobiologyLedger
 }
 
 // MarketView answers the commodity market the player last opened, of

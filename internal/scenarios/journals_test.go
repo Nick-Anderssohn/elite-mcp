@@ -61,6 +61,8 @@ var journalBuilders = map[string]func() storedFolder{
 	powerplayCargoFolder: buildPowerplayCargoFolder,
 
 	synthesisFolder: buildSynthesisFolder,
+
+	exobiologyFolder: buildExobiologyFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -1680,6 +1682,182 @@ func buildMarketFileFolder() storedFolder {
 			journaltest.MarketFile: stored(market.Content()),
 		},
 		askedAt: opened.Add(time.Minute),
+	}
+}
+
+// organism is a genus, a species and a variant as an exobiology line writes
+// them: each symbol, in the game's form, with its display text.
+type organism struct {
+	genus, genusText, species, speciesText, variant, variantText string
+}
+
+// The genera of the folder exobiology, each by the game's symbol with the
+// genus table's name as its display text, and the made-up genus by a symbol
+// of the game's form and its own text.
+var (
+	exoBacteriumGenus  = journaltest.SAAGenus{Genus: "$Codex_Ent_Bacterial_Genus_Name;", GenusLocalised: exoBacterium}
+	exoFungoidaGenus   = journaltest.SAAGenus{Genus: "$Codex_Ent_Fungoids_Genus_Name;", GenusLocalised: exoFungoida}
+	exoOsseusGenus     = journaltest.SAAGenus{Genus: "$Codex_Ent_Osseus_Genus_Name;", GenusLocalised: exoOsseus}
+	exoStratumGenus    = journaltest.SAAGenus{Genus: "$Codex_Ent_Stratum_Genus_Name;", GenusLocalised: exoStratum}
+	exoTussockGenus    = journaltest.SAAGenus{Genus: "$Codex_Ent_Tussocks_Genus_Name;", GenusLocalised: exoTussock}
+	exoConchaGenus     = journaltest.SAAGenus{Genus: "$Codex_Ent_Conchas_Genus_Name;", GenusLocalised: exoConcha}
+	exoFonticuluaGenus = journaltest.SAAGenus{Genus: "$Codex_Ent_Fonticulus_Genus_Name;", GenusLocalised: exoFonticulua}
+	exoExamplaGenus    = journaltest.SAAGenus{Genus: "$Codex_Ent_Exampla_Genus_Name;", GenusLocalised: exoExampla}
+)
+
+// exoOrganism returns the organism of a genus of the folder exobiology: the
+// species' symbol and English name, and a made-up variant of the game's
+// form, the species' name with " - Grey".
+func exoOrganism(genus journaltest.SAAGenus, species, name string) organism {
+	variant := strings.Replace(species, "_Name;", "_X_Name;", 1)
+	return organism{genus.Genus, genus.GenusLocalised, species, name, variant, name + " - Grey"}
+}
+
+// The species of the folder exobiology: the game's own symbols and English
+// names, and one made-up species of the made-up genus.
+var (
+	exoAurasusOrganism    = exoOrganism(exoBacteriumGenus, "$Codex_Ent_Bacterial_01_Name;", exoAurasus)
+	exoSetisisOrganism    = exoOrganism(exoFungoidaGenus, "$Codex_Ent_Fungoids_01_Name;", exoSetisis)
+	exoFractusOrganism    = exoOrganism(exoOsseusGenus, "$Codex_Ent_Osseus_01_Name;", exoFractus)
+	exoPennataOrganism    = exoOrganism(exoTussockGenus, "$Codex_Ent_Tussocks_01_Name;", exoPennata)
+	exoBiconcavisOrganism = exoOrganism(exoConchaGenus, "$Codex_Ent_Conchas_04_Name;", exoBiconcavis)
+	exoTectonicasOrganism = exoOrganism(exoStratumGenus, "$Codex_Ent_Stratum_07_Name;", exoTectonicas)
+	exoPrimaOrganism      = exoOrganism(exoExamplaGenus, "$Codex_Ent_Exampla_01_Name;", exoPrima)
+)
+
+// sampled returns the ScanOrganic lines of an organism on a body, one for
+// each scan type, the first at at and each after it at the offset given
+// from at: Log, then Sample, Sample and Analyse, as many as offsets holds
+// after the first.
+func sampled(at time.Time, address uint64, body int, o organism, offsets ...time.Duration) []string {
+	kinds := []string{"Log", "Sample", "Sample", "Analyse"}
+	var out []string
+	for i, offset := range append([]time.Duration{0}, offsets...) {
+		out = append(out, journaltest.ScanOrganic{
+			At: at.Add(offset), ScanType: kinds[i],
+			Genus: o.genus, GenusLocalised: o.genusText, Species: o.species, SpeciesLocalised: o.speciesText,
+			Variant: o.variant, VariantLocalised: o.variantText, SystemAddress: address, Body: body,
+		}.Line())
+	}
+	return out
+}
+
+// buildExobiologyFolder writes the folder of EX1 to EX5. Each body's lines
+// are written together, and Titan is mapped after the sale, so that the
+// bodies come out in one order whether a body is placed by its first line,
+// its last line, or the last line or sale that touches it.
+//
+// In the older file the commander logs in in Sol, not docked; approaches
+// Europa, maps it with Tussock and analyses Tussock Pennata there; dies and
+// is placed in Sol again; maps Ganymede, which has signals but no genera,
+// and Callisto, with Bacterium and Fonticulua; approaches Mars and maps it
+// with Bacterium, Fungoida, Osseus and Stratum; analyses Bacterium Aurasus
+// there, takes two samples of Fungoida Setisis, and analyses Osseus Fractus,
+// whose Log drops the Fungoida; and closes the game.
+//
+// In the newer file the commander logs in in Sol; analyses Bacterium
+// Aurasus on Titan; docks at Abraham Lincoln and sells, in one line,
+// Bacterium Aurasus with a bonus of 4 times its value and Tussock Pennata
+// with none; undocks; maps Titan with Bacterium; jumps to Alpha Centauri;
+// approaches A 1, maps it with Concha, Stratum and the made-up Exampla, and
+// analyses Concha Biconcavis and the made-up Exampla Prima there; and
+// approaches B 2 and takes three samples of Stratum Tectonicas.
+func buildExobiologyFolder() storedFolder {
+	older := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, 12, 10, 18, 0, 0, 0, time.UTC)
+	const (
+		sol      = journaltest.DefaultSystemAddress
+		centauri = journaltest.DefaultSystemAddress + 1
+		europa   = 11
+		ganymede = 12
+		callisto = 13
+		mars     = 4
+		titan    = 9
+		a1       = 5
+		b2       = 7
+	)
+	minutes := func(base time.Time, m int) time.Time { return base.Add(time.Duration(m) * time.Minute) }
+	// samples are the offsets after a Log of the two Samples and the
+	// Analyse of a species analysed, a minute apart and the Analyse 5
+	// seconds after the third sample.
+	samples := []time.Duration{time.Minute, 2 * time.Minute, 2*time.Minute + 5*time.Second}
+	login := func(base time.Time) []string {
+		return []string{
+			journaltest.Fileheader{At: base}.Line(),
+			journaltest.Commander{At: base.Add(5 * time.Second)}.Line(),
+			journaltest.LoadGame{At: base.Add(5 * time.Second)}.Line(),
+			journaltest.Location{At: base.Add(10 * time.Second), StarSystem: exoSol, SystemAddress: sol, Body: exoSol, BodyType: "Star"}.Line(),
+			journaltest.Missions{At: base.Add(15 * time.Second)}.Line(),
+		}
+	}
+	biological := func(count int) []journaltest.SAASignal { return []journaltest.SAASignal{{Count: count}} }
+	mapping := func(at time.Time, address uint64, body int, name string, count int, genera ...journaltest.SAAGenus) string {
+		return journaltest.SAASignalsFound{
+			At: at, SystemAddress: address, BodyID: body, BodyName: name, Signals: biological(count), Genuses: genera,
+		}.Line()
+	}
+	approach := func(at time.Time, system string, address uint64, name string, body int) string {
+		return journaltest.ApproachBody{At: at, StarSystem: system, SystemAddress: address, Body: name, BodyID: body}.Line()
+	}
+
+	olderFile := login(older)
+	olderFile = append(olderFile,
+		approach(minutes(older, 2), exoSol, sol, exoEuropa, europa),
+		mapping(minutes(older, 3), sol, europa, exoEuropa, 1, exoTussockGenus),
+	)
+	olderFile = append(olderFile, sampled(minutes(older, 5), sol, europa, exoPennataOrganism,
+		time.Minute, 2*time.Minute, 2*time.Minute+10*time.Second)...)
+	olderFile = append(olderFile,
+		journaltest.Died{At: minutes(older, 10)}.Line(),
+		journaltest.Location{At: minutes(older, 11), StarSystem: exoSol, SystemAddress: sol, Body: exoSol, BodyType: "Star"}.Line(),
+		journaltest.SAASignalsFound{
+			At: minutes(older, 15), SystemAddress: sol, BodyID: ganymede, BodyName: exoGanymede,
+			Signals: []journaltest.SAASignal{{Type: "$SAA_SignalType_Geological;", TypeLocalised: "Geological", Count: 2}},
+			Genuses: []journaltest.SAAGenus{},
+		}.Line(),
+		mapping(minutes(older, 16), sol, callisto, exoCallisto, 2, exoBacteriumGenus, exoFonticuluaGenus),
+		approach(minutes(older, 20), exoSol, sol, exoMars, mars),
+		mapping(minutes(older, 21), sol, mars, exoMars, 4, exoBacteriumGenus, exoFungoidaGenus, exoOsseusGenus, exoStratumGenus),
+	)
+	olderFile = append(olderFile, sampled(minutes(older, 22), sol, mars, exoAurasusOrganism, samples...)...)
+	olderFile = append(olderFile, sampled(minutes(older, 26), sol, mars, exoSetisisOrganism, time.Minute)...)
+	olderFile = append(olderFile, sampled(minutes(older, 29), sol, mars, exoFractusOrganism, samples...)...)
+	olderFile = append(olderFile, journaltest.Shutdown{At: minutes(older, 40)}.Line())
+
+	item := func(o organism, value, bonus int) journaltest.OrganicItem {
+		return journaltest.OrganicItem{
+			Genus: o.genus, GenusLocalised: o.genusText, Species: o.species, SpeciesLocalised: o.speciesText,
+			Variant: o.variant, VariantLocalised: o.variantText, Value: value, Bonus: bonus,
+		}
+	}
+	newerFile := login(newer)
+	newerFile = append(newerFile, approach(minutes(newer, 2), exoSol, sol, exoTitan, titan))
+	newerFile = append(newerFile, sampled(minutes(newer, 3), sol, titan, exoAurasusOrganism, samples...)...)
+	newerFile = append(newerFile,
+		journaltest.Docked{
+			At: minutes(newer, 10), StationName: journaltest.DefaultStation, StarSystem: exoSol, SystemAddress: sol, MarketID: journaltest.DefaultMarketID,
+		}.Line(),
+		journaltest.SellOrganicData{At: minutes(newer, 12), Items: []journaltest.OrganicItem{
+			item(exoAurasusOrganism, exoAurasusValue, exoAurasusBonus),
+			item(exoPennataOrganism, exoPennataValue, 0),
+		}}.Line(),
+		journaltest.Undocked{At: minutes(newer, 15), StationName: journaltest.DefaultStation, MarketID: journaltest.DefaultMarketID}.Line(),
+		mapping(minutes(newer, 17), sol, titan, exoTitan, 1, exoBacteriumGenus),
+		journaltest.FSDJump{At: minutes(newer, 20), StarSystem: exoCentauri, SystemAddress: centauri}.Line(),
+		approach(minutes(newer, 25), exoCentauri, centauri, exoA1, a1),
+		mapping(minutes(newer, 26), centauri, a1, exoA1, 3, exoConchaGenus, exoStratumGenus, exoExamplaGenus),
+	)
+	newerFile = append(newerFile, sampled(minutes(newer, 27), centauri, a1, exoBiconcavisOrganism, samples...)...)
+	newerFile = append(newerFile, sampled(minutes(newer, 31), centauri, a1, exoPrimaOrganism, samples...)...)
+	newerFile = append(newerFile, approach(minutes(newer, 40), exoCentauri, centauri, exoB2, b2))
+	newerFile = append(newerFile, sampled(minutes(newer, 41), centauri, b2, exoTectonicasOrganism, time.Minute, 2*time.Minute)...)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): lines(olderFile...),
+			journaltest.Name(newer, 1): lines(newerFile...),
+		},
+		askedAt: newer.Add(time.Hour),
 	}
 }
 

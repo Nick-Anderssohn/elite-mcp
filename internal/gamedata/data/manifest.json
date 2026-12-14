@@ -83,6 +83,23 @@
       "repository": "https://github.com/EDCD/coriolis-data",
       "use": "check",
       "url": "https://raw.githubusercontent.com/EDCD/coriolis-data/develop/modifications/blueprints.json"
+    },
+    "ed-journals": {
+      "name": "ed-journals",
+      "licence": "MIT",
+      "repository": "https://github.com/rster2002/ed-journals",
+      "commit": "900028d91f560c5afc537533188d3b9a823103e1",
+      "use": "check",
+      "note": "Read to check only; nothing is copied from it. Its genus parser, ed-journals/src/modules/exobiology/models/genus.rs, and the values of ed-journals/src/modules/exobiology/models/species.rs were read. The public journals of its test-files folder are real players' journals, of which only counts and the game's own words were read."
+    },
+    "observatory-plugins": {
+      "name": "ObservatoryPlugins",
+      "licence": "MIT",
+      "repository": "https://github.com/fredjk-gh/ObservatoryPlugins",
+      "commit": "d1715b00767606a65b1638708656a2877c125348",
+      "use": "check",
+      "url": "https://raw.githubusercontent.com/fredjk-gh/ObservatoryPlugins/d1715b00767606a65b1638708656a2877c125348/PluginCommon/Resources/genuses.csv",
+      "note": "Read to check only; nothing is copied from it. PluginCommon/Resources/genuses.csv was read."
     }
   },
   "tables": {
@@ -858,6 +875,64 @@
         }
       },
       "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "organic_species": {
+      "file": "organic_species.tsv",
+      "columns": {
+        "species": {
+          "source": "eddi",
+          "path": "DataDefinitions/OrganicSpecies.cs",
+          "note": "The key of each species there whose value is not EDDI's placeholder of 50,000: codex_ent_ followed by its edname in lower case, which is the normal form of the journal's Species symbol. Of its 151 rows, the 33 at the placeholder, the space organisms and the Thargoid barnacle, are left out, since 50,000 is no value: 118 rows."
+        },
+        "value": {
+          "source": "eddi",
+          "path": "DataDefinitions/OrganicSpecies.cs",
+          "note": "The species' base value in credits, as Vista Genomics pays it; a variant does not change it. Real sale lines confirm 81 of the 118 values, with no difference: the public journals, EDDI's example sale lines in Events/OrganicDataSoldEvent.cs and the example of Frontier's journal manual (docs/research/exobiology.md, 4.1)."
+        },
+        "genus": {
+          "source": "eddi",
+          "path": "DataDefinitions/OrganicSpecies.cs",
+          "note": "The edname of the row's OrganicGenus, in lower case: a key of organic_genera.tsv."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "ed-journals", "wiki"],
+          "note": "Why a row is in doubt, or empty. Four rows the sources dispute, each keeping EDDI's value (docs/research/exobiology.md, 4.1). codex_ent_bacterial_11: EDDI, EDMC-BioScan, Canonn's price list and the community wiki give 4,638,900, and ed-journals 4,689,800. codex_ent_conchas_04: EDDI, ed-journals, Canonn's price list and the wiki give 19,010,800, and EDMC-BioScan and a summary page of the wiki 16,777,215. codex_ent_fonticulus_05: EDDI, ed-journals, EDMC-BioScan, Canonn's price list and the wiki give 20,000,000, and a summary page of the wiki 16,777,215. These three follow the rule of docs/decisions.md (2026-12-05) for a value the sources dispute: what most of them and the current wiki say, marked in doubt. codex_ent_ingensradices_unicus: EDDI gives 952,296, and ed-journals and EDMC-BioScan 119,037; the wiki gives no value. It keeps EDDI's value by the owner's decision of 2026-12-13 (docs/decisions.md): EDDI set it on purpose, in its commit a9a05be, and a sale line of 2026-01-17 among its examples in Events/OrganicDataSoldEvent.cs records it. Why the two figures differ is not known. EDMC-BioScan (GPL-2.0) and Canonn's price list were read to check only, and nothing is copied from either. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [],
+      "unsure_rows": [],
+      "accepted_differences": []
+    },
+    "organic_genera": {
+      "file": "organic_genera.tsv",
+      "columns": {
+        "genus": {
+          "source": "eddi",
+          "path": "DataDefinitions/OrganicGenus.cs",
+          "note": "The edname of each genus a row of organic_species.tsv names, in lower case: 22 rows, in the order of their names."
+        },
+        "other_keys": {
+          "written_by_hand": true,
+          "agreeing_sources": ["ed-journals", "observatory-plugins"],
+          "note": "Other keys a genus symbol reduces to, in normal form, with a space between two. One today: tube, for the tubers, whose genus symbol no journal line read has shown. ed-journals reads the symbol tube as the sinuous tubers in ed-journals/src/modules/exobiology/models/genus.rs, and ObservatoryPlugins lists $Codex_Ent_Tube_Name; for them in PluginCommon/Resources/genuses.csv."
+        },
+        "name": {
+          "source": "eddi",
+          "path": "DataDefinitions/Properties/OrganicGenus.resx",
+          "note": "The English name, keyed by the edname (GroundStructIce for ground_struct_ice). brancae's name is written by hand, as Brain Trees, where the resx has Brain Tree: Brain Trees is the text EDDI's own example line in Events/ScanOrganicEvent.cs shows the game writing, and ObservatoryPlugins gives it too. The game's English text (Genus_Localised) was seen in journal lines for 19 genera and equals the name; for sphere, tubers and vents it was not seen (docs/research/exobiology.md, 4.2)."
+        },
+        "unsure": {
+          "written_by_hand": true,
+          "agreeing_sources": ["eddi", "ed-journals"],
+          "note": "Why a row is in doubt, or empty: sphere, tubers and vents, whose English name the game was not seen to write. The reason is held in this column alone, so unsure_rows is empty."
+        }
+      },
+      "hand_written_rows": [
+        "brancae"
+      ],
       "unsure_rows": [],
       "accepted_differences": []
     }

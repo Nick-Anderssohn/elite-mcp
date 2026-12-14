@@ -22,8 +22,9 @@ import (
 // is above a line of Claude Code's: a text result over 50,000 characters is
 // moved into a file, and the model is given only its path, unless the tool
 // sets _meta["anthropic/maxResultSizeChars"]
-// (docs/research/stack-and-prior-art.md, the table of limits). No tool of
-// this server sets it, so the budget does not promise that Claude Code
+// (docs/research/stack-and-prior-art.md, the table of limits, in git at
+// 2ee39ee). No tool of this server sets it, so the budget does not promise
+// that Claude Code
 // gives the model an answer whole: an answer between that line and the
 // budget passes every tool's test and is moved to a file there. Claude Code
 // also warns about a result above 10,000 tokens, and its default maximum is

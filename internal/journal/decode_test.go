@@ -172,6 +172,7 @@ func TestDecodeTable(t *testing.T) {
 		}},
 		{"ApproachBody", "", journaltest.ApproachBody{At: at}.Line(), commander.BodyApproached{
 			Stamp: stamp, System: str(journaltest.DefaultSystem), Address: commander.Some(sol), Body: journaltest.DefaultBody,
+			BodyID: commander.Some(commander.BodyID(journaltest.DefaultBodyID)),
 		}},
 		{"LeaveBody", "", journaltest.LeaveBody{At: at}.Line(), commander.BodyLeft{
 			Stamp: stamp, System: str(journaltest.DefaultSystem), Address: commander.Some(sol), Body: str(journaltest.DefaultBody),
@@ -719,6 +720,22 @@ func TestDecodeTable(t *testing.T) {
 		{"MarketSell", "", journaltest.MarketSell{At: at, Type: "basicmedicines", Count: 10, SellPrice: 450, TotalSale: 4500,
 			AvgPricePaid: 300, BlackMarket: true, StolenGoods: false}.Line(), commander.CommoditySold{Stamp: stamp, Code: "basicmedicines",
 			Count: 10, Price: 450, Total: 4500, MarketID: commander.Some(market), AvgPricePaid: 300, BlackMarket: yes, Stolen: no}},
+		{"ScanOrganic", "", journaltest.ScanOrganic{At: at, ScanType: "Sample"}.Line(), commander.OrganicScanned{
+			Stamp: stamp, ScanType: "Sample", Address: sol, Body: commander.BodyID(journaltest.DefaultBodyID),
+			Species: journaltest.DefaultSpecies, SpeciesText: str(journaltest.DefaultSpeciesLocalised),
+			Genus: str(journaltest.DefaultGenus), GenusText: str(journaltest.DefaultGenusLocalised),
+			Variant: str(journaltest.DefaultVariant), VariantText: str(journaltest.DefaultVariantLocalised),
+		}},
+		{"SellOrganicData", "", journaltest.SellOrganicData{At: at}.Line(), commander.OrganicDataSold{Stamp: stamp, Items: []commander.OrganicItem{{
+			Species: journaltest.DefaultSpecies, SpeciesText: str(journaltest.DefaultSpeciesLocalised),
+			Genus: str(journaltest.DefaultGenus), GenusText: str(journaltest.DefaultGenusLocalised),
+			Variant: str(journaltest.DefaultVariant), VariantText: str(journaltest.DefaultVariantLocalised),
+			Value: journaltest.DefaultOrganicValue, Bonus: journaltest.DefaultOrganicBonus,
+		}}}},
+		{"SAASignalsFound", "", journaltest.SAASignalsFound{At: at}.Line(), commander.SurfaceSignalsFound{
+			Stamp: stamp, Address: sol, Body: commander.BodyID(journaltest.DefaultBodyID), BodyName: str(journaltest.DefaultBody),
+			Genera: commander.Some([]commander.SurfaceGenus{{Genus: journaltest.DefaultGenus, Text: str(journaltest.DefaultGenusLocalised)}}),
+		}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -1015,6 +1032,12 @@ var requiredKeys = map[string][]string{
 	// a sum over trades of which one lacked a figure would be partial.
 	"MarketBuy":  {"Type", "Count", "BuyPrice", "TotalCost"},
 	"MarketSell": {"Type", "Count", "SellPrice", "TotalSale", "AvgPricePaid"},
+
+	// A scan is about one species on one body, and a mapping about one
+	// body; a sale without its list of what was sold says nothing.
+	"ScanOrganic":     {"ScanType", "Species", "SystemAddress", "Body"},
+	"SellOrganicData": {"BioData"},
+	"SAASignalsFound": {"SystemAddress", "BodyID"},
 }
 
 // isRequired reports whether a line of the kind event, a key of

@@ -7,7 +7,7 @@ import (
 
 // What the stored ships and the stored modules share: the limits of a page,
 // the names of the stations the journal has named, and where a stored thing
-// is. The rules, each a row of docs/plan-milestone-2.md, section 5.4
+// is. The rules, each a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4
 // ("Stored ships and stored modules"), or of the fleet cycle's plan:
 //
 //   - A list of stored ships or modules gives a ship or a module stored

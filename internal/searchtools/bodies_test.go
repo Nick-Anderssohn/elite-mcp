@@ -637,6 +637,8 @@ func TestBodiesErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", Signals: []search.SignalFilter{{}}},
 		{ReferenceSystem: "Sol", Signals: []search.SignalFilter{{Kind: "x"}}},
 		{ReferenceSystem: "Sol", Signals: []search.SignalFilter{{Kind: search.SignalHuman, MinCount: -1}}},
+		{ReferenceSystem: "Sol", Genera: search.AllGenera()[:search.MaxGenera+1]},
+		{ReferenceSystem: "Sol", Genera: []search.Genus{"x"}},
 		{ReferenceSystem: "Sol", Hotspots: []search.HotspotFilter{{Mineral: "a"}, {Mineral: "b"}, {Mineral: "c"}}},
 		{ReferenceSystem: "Sol", Hotspots: []search.HotspotFilter{{Mineral: ""}}},
 		{ReferenceSystem: "Sol", Hotspots: []search.HotspotFilter{{Mineral: "a", MinCount: -1}}},
@@ -742,6 +744,13 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	if rt := props["ring_types"]; rt.Items == nil || !reflect.DeepEqual(rt.Items.Enum, anyStrings(search.AllRingTypes())) {
 		t.Errorf("ring_types items = %+v, want enum %v", rt.Items, search.AllRingTypes())
 	}
+	gen := props["genera"]
+	if gen.Items == nil || !reflect.DeepEqual(gen.Items.Enum, anyStrings(search.AllGenera())) {
+		t.Errorf("genera items = %+v, want enum %v", gen.Items, search.AllGenera())
+	}
+	if gen.MaxItems == nil || *gen.MaxItems != search.MaxGenera {
+		t.Errorf("genera maxItems = %v, want %d", gen.MaxItems, search.MaxGenera)
+	}
 	for _, name := range []string{"subtypes", "volcanism", "atmospheres"} {
 		if st := props[name]; st.Items == nil || st.Items.Type != "string" || st.Items.Enum != nil {
 			t.Errorf("%s items = %+v, want free strings", name, st.Items)
@@ -771,7 +780,7 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 	if cp := props["system_controlling_power"]; cp.Items == nil || cp.Items.Type != "string" || cp.Items.Enum != nil {
 		t.Errorf("system_controlling_power items = %+v, want free strings", cp.Items)
 	}
-	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "ring_hotspots", "ring_types",
+	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "genera", "ring_hotspots", "ring_types",
 		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
@@ -1148,11 +1157,12 @@ var longName = strings.Repeat("W", 60)
 
 // largestBodiesAnswer returns the text and the rows of the largest answer
 // find_bodies can give: the true maximum the domain's bounds allow. It has
-// the most rows; the most materials and ring hotspot minerals asked for,
-// with the ring types, volcanism, atmospheres and the system's Powerplay
+// the most rows; the most materials, ring hotspot minerals and genera asked
+// for, with the ring types, volcanism, atmospheres and the system's Powerplay
 // state and controlling Power, so that every list and property is present,
 // and a note of the system's Powerplay state at its bound;
-// every signal kind; the most rings a row keeps, each with a hotspot of every
+// every signal kind; every genus, as a row holds each genus at most once;
+// the most rings a row keeps, each with a hotspot of every
 // mineral asked for; every share and gravity shown unrounded, at a float's
 // widest; every other number at its widest; the longest Powerplay state; and
 // names, a volcanism, an atmosphere and a controlling Power longer than any
@@ -1204,7 +1214,7 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Landable: true, GravityG: gravity,
 			Volcanism: long, Atmosphere: long,
 			SystemPowerState: state, SystemControllingPower: long,
-			Materials: shares, Signals: signals, Rings: rings, RingsOmitted: 999999,
+			Materials: shares, Signals: signals, Genera: search.AllGenera(), Rings: rings, RingsOmitted: 999999,
 			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
 	}
@@ -1214,6 +1224,7 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 		"ring_types": strs(search.AllRingTypes()), "max_gravity_g": gravity, "limit": search.MaxLimit,
 		"volcanism": []string{long}, "atmospheres": []string{long},
 		"system_power_state": []string{string(state)}, "system_controlling_power": []string{long},
+		"genera": strs(search.AllGenera()[:search.MaxGenera]),
 	}))
 	rows, _ := got["bodies"].([]any)
 	if len(rows) != search.MaxLimit {
@@ -1229,6 +1240,9 @@ func largestBodiesAnswer(t *testing.T) (string, []any) {
 	}
 	if s, _ := row["signals"].([]any); len(s) != len(search.AllBodySignals()) {
 		t.Fatalf("a row has %d signals, want %d", len(s), len(search.AllBodySignals()))
+	}
+	if g, _ := row["genera"].([]any); len(g) != len(search.AllGenera()) {
+		t.Fatalf("a row has %d genera, want %d", len(g), len(search.AllGenera()))
 	}
 	r, _ := row["rings"].([]any)
 	if len(r) != search.MaxRings {

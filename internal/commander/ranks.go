@@ -7,7 +7,7 @@ import (
 )
 
 // The player's pilot ranks, and the rules that keep them between the game's
-// own lists. Each rule is a row of docs/plan-milestone-2.md, section 5.4
+// own lists. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4
 // ("Engineers, missions, ranks and vouchers"), or a rule of the missions,
 // ranks and vouchers cycle's plan:
 //

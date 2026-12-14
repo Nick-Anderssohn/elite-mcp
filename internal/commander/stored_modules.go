@@ -12,10 +12,10 @@ import (
 // The modules the player has in storage, and the rules that keep them
 // between the game's own lists. The game writes the list only when the player
 // opens outfitting, never at a login, so the walk back finds it in whichever
-// file last held one. Each rule is a row of docs/plan-milestone-2.md, section
+// file last held one. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee), section
 // 5.4 ("Stored ships and stored modules"), or of the fleet cycle's plan; the
-// starting specification is the table of docs/research/ed-mcp-journal-
-// handling.md, section 11, written here in this project's own words:
+// starting specification is the table of
+// docs/research/ed-mcp-journal-handling.md (in git at 2ee39ee), section 11, written here in this project's own words:
 //
 //   - A list replaces everything held. Each module has its code, its storage
 //     slot, where it is (a system and a market id) or that it is in transit,

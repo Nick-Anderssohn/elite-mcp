@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The rules of docs/plan-milestone-2.md, section 5.4, each on hand-built
+// The rules of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4, each on hand-built
 // events.
 
 // newLogin is a second login of the default commander, a day after the

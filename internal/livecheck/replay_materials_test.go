@@ -16,7 +16,7 @@ import (
 // implementation of the rules, one event at a time, so the rules under test
 // are those the Tracker runs.
 //
-// What it compares is fixed by docs/plan-milestone-2.md, section 11, and may
+// What it compares is fixed by docs/plan-milestone-2.md (in git at 2ee39ee), section 11, and may
 // not change to get a pass: the count of every material, in the list or
 // held, exactly. A material one side does not name is at zero there. The
 // first list of a commander is set aside: nothing was held.

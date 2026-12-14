@@ -111,7 +111,7 @@ If the older copy cannot be removed because it is still running, leave it and te
 
 ## 5. Record it
 
-In `docs/status.md`, add to the newest entry of the ordered list, in the manner of the rebuilds recorded there: the merge commit and the pull request, the new version, what it passed with the counts, the version now kept as the previous copy, and that the owner restarts the app. Correct any sentence that still gives the old version as the owner's copy.
+In `docs/status.md`, under "Current state", rewrite the paragraph on the owner's own copy of the server and the positions of the branches: the merge commit and the pull request, the new version, what it passed with the counts, and the version now kept as the previous copy. Keep no history there: git keeps it.
 
 Commit it on the working branch, never on `main`, and run the privacy guard before pushing:
 

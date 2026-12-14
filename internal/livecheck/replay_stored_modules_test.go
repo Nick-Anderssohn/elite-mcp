@@ -17,7 +17,7 @@ import (
 // implementation of the rules, one event at a time, so the rules under test
 // are those the Tracker runs.
 //
-// What it compares is fixed by docs/plan-milestone-2.md, section 11, and the
+// What it compares is fixed by docs/plan-milestone-2.md (in git at 2ee39ee), section 11, and the
 // fleet cycle's plan, and may not change to get a pass. The two lists are
 // compared as wholes, whatever their order: each module's code; where it is,
 // as a market id, or that it is in transit; and its blueprint, grade and

@@ -20,7 +20,7 @@ import (
 // (that sets the facts of the file: which it is, whether it is skipped,
 // what it counted), then each event with Apply.
 //
-// The rules, each a row of docs/plan-milestone-2.md, section 5.4:
+// The rules, each a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4:
 //
 //   - Each event replaces only its own part of the state. Nothing is reset
 //     at a login, so a login still arriving serves the earlier values of the

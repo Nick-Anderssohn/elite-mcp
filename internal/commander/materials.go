@@ -10,7 +10,7 @@ import (
 )
 
 // The player's materials, and the rules that keep them between the game's
-// own lists. Each rule is a row of docs/plan-milestone-2.md, section 5.4
+// own lists. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4
 // ("Materials and cargo"):
 //
 //   - The game writes the full list at every login. A list replaces every

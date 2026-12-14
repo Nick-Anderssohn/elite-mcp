@@ -11,7 +11,7 @@ import (
 // The ships the player has in storage, and the rules that keep them between
 // the game's own lists. The game writes the list only when the player opens a
 // shipyard, never at a login, so the walk back finds it in whichever file last
-// held one. Each rule is a row of docs/plan-milestone-2.md, section 5.4
+// held one. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee), section 5.4
 // ("Stored ships and stored modules"), or of the fleet cycle's plan, written
 // here in this project's own words:
 //

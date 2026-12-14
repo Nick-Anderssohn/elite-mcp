@@ -9,7 +9,8 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/match"
 )
 
-// Spellings from Spansh's own lists (docs/research/verification/spansh-probes.md).
+// Spellings from Spansh's own lists (docs/research/verification/spansh-probes.md,
+// in git at 2ee39ee).
 var matchCandidates = []string{
 	"Python", "Python MkII", "Anaconda Mk II", "Cobra MkIII", "Krait MkII",
 	"Platinum", "Platinum Alloy", "Tritium", "Gold", "Silver",

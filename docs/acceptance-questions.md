@@ -2,7 +2,7 @@
 
 **Status:** drafted by Claude and approved by the owner as drafted, 2026-12-04. Changing a question means changing its scenario in `internal/scenarios`.
 
-These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways (`docs/plan.md`, sections 7 and 8):
+These are the questions the tools must answer: the searches, the minor factions of one system, the distance between two systems, and the player's own state. Each one is used three ways:
 
 - as a scripted scenario in its tool's tests: a search or a distance against recorded data and against the real Spansh, a question about the player's state against a hand-built journal folder and against the real journal folder;
 - in the blind test of the tool descriptions after the run;

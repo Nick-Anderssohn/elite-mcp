@@ -8,7 +8,7 @@ import (
 )
 
 // The loadout of each ship, and the rules that keep it between the game's
-// own loadout lines. Each rule is a row of docs/plan-milestone-2.md, section
+// own loadout lines. Each rule is a row of docs/plan-milestone-2.md (in git at 2ee39ee), section
 // 5.4 ("The ship and its loadout"):
 //
 //   - A loadout is kept under its ship's id, for each commander, and served

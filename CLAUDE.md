@@ -118,4 +118,4 @@ Plans and designs must spell out module boundaries, which module owns which data
 - **`pilotso11/ed-mcp` is a reference only.** Read it to learn how something is done. If any code or fixture is copied from it, credit it and keep its MIT notice.
 - **No personal data in the repo.** No commander name, account id, ship name, visited system or real journal line may appear in code, fixtures, docs or commit messages. Build test fixtures by hand or scrub them.
 - **Never merge into `main`.** The owner merges the standing PR.
-- **Never commit `plans/`.** It is git-ignored on purpose. The committed record of a finished run's plans is `docs/plans/`.
+- **Never commit `plans/`.** It is git-ignored on purpose. `docs/plans/` holds the plans of the newest finished run, the models for the next; its README keeps a row for every cycle and the commit to read an older plan at.

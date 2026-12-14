@@ -132,6 +132,14 @@ var decoders = map[string]decoder{
 	// the display name are read apart.
 	"MarketBuy":  decodeMarketBuy,
 	"MarketSell": decodeMarketSell,
+
+	// The exobiology lines, in exobiology.go. A scan requires its time, its
+	// ScanType, its Species, its SystemAddress and its Body; a sale its
+	// BioData, each item whole; a mapping its SystemAddress and BodyID, its
+	// Genuses read apart. No Scan line has a row.
+	"ScanOrganic":     decodeScanOrganic,
+	"SellOrganicData": decodeSellOrganicData,
+	"SAASignalsFound": decodeSAASignalsFound,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

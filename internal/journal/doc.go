@@ -52,8 +52,52 @@
 // the ship flown before, stored or sold, and the market; and the crime and
 // payment lines, in `crimes.go` (`CommitCrime`, `PayFines`, `PayBounties`,
 // `CrimeConfirm`, `CrimeBountyPayoff` and `Surrender`); and the market trade
-// lines, in `trades.go` (`MarketBuy` and `MarketSell`); chat, friends and wing
-// lines have none.
+// lines, in `trades.go` (`MarketBuy` and `MarketSell`); and the exobiology
+// lines, in `exobiology.go` (`ScanOrganic`, `SellOrganicData` and
+// `SAASignalsFound`); chat, friends and wing lines have none, and no `Scan`
+// line has a row.
+//
+// # Exobiology lines
+//
+// `ScanOrganic` gives one `commander.OrganicScanned`, `SellOrganicData` one
+// `commander.OrganicDataSold` and `SAASignalsFound` one
+// `commander.SurfaceSignalsFound`. Their keys, places and JSON types are those
+// of Frontier's journal manual v38 (§12.22, §12.24 and §6.15) and its
+// examples, and every symbol is given as the line writes it, `commander`
+// keeping its normal form. A line that lacks a required key, or holds a value
+// of the wrong type in a key read through a field, is dropped and counted.
+//
+// `ScanOrganic` requires its time, its `ScanType`, a text kept as written, its
+// `Species`, a text of more than spaces, its `SystemAddress` and its `Body`,
+// the body's id, a whole number, never its name. Its `Genus` and `Variant` are
+// optional texts, not given when empty or only spaces, and its
+// `Genus_Localised`, `Species_Localised` and `Variant_Localised` are read
+// through `displayText`. `WasLogged`, whose meaning is not known, is not read.
+//
+// `SellOrganicData` requires its time and its `BioData`, a JSON array that may
+// be empty, and gives its items in the line's order. Each item must be a JSON
+// object with a `Species` text of more than spaces and a `Value` and a
+// `Bonus`, whole numbers read into 64-bit integers of any size and sign; an
+// item that is not, or lacks one, drops the whole line, since a sale read in
+// part would leave an analysis unsold that was sold. An item's `Genus` and
+// `Variant` are optional texts and its three display texts are read through
+// `displayText`. The `MarketID` is not read: a sale names no body and no
+// system.
+//
+// `SAASignalsFound` requires its time, its `SystemAddress` and its `BodyID`.
+// Its `BodyName` is an optional text, not given when empty or only spaces. Its
+// `Genuses` are read apart, so that no value of them drops the line: given when
+// the key holds a JSON array, whatever its length, each entry that is a JSON
+// object with a `Genus` text of more than spaces giving one genus, with its
+// `Genus_Localised` through `displayText`, and any other entry giving none;
+// not given when the key is absent or holds anything else. `Signals` is not
+// read.
+//
+// `ApproachBody` also reads its `BodyID`, the body's id, which with the
+// system's address names the body a `ScanOrganic` line names by id alone. It
+// is optional and read as every decoder reads an id: absent or `null`, it is
+// not given, and a value of the wrong type drops the line. No other line's
+// `BodyID` is read.
 //
 // # Market trade lines
 //
@@ -191,20 +235,25 @@
 // the text as the line writes it; `localised` calls it for a system's
 // government and security and for a station's government
 // (`StationGovernment_Localised` of `Docked`, `Location` and `CarrierJump`),
-// and eight twins are read through it, each as a raw value apart from the rest
-// of its line or file and given beside the plain value, never in its place,
-// the plain key being read as before: `StationName_Localised` of `Docked`,
-// `Location` and `Undocked`; `Name_Localised` of each mission of the three
-// lists of `Missions`, its title; `Stake_Localised` of both sides of each
-// conflict of the three place lines; `ValueStr_Localised` of each modified
-// value of a `Loadout` module and of `EngineerCraft`; `Type_Localised` of
-// `MarketBuy` and `MarketSell`, beside the commodity's code; and, in
-// `Market.json`, the `StationName_Localised` of the file and the
-// `Name_Localised` and `Category_Localised` of each item. None drops a line,
-// makes a part of the politics unreadable, leaves the mission lists not given
-// or makes `Market.json` unusable. The names and places of these keys are those the community's
-// journal schemas (`jixxed/ed-journal-schemas`) give, read at the commit the
-// function's comment names.
+// and twelve twins are read through it, each as a raw value apart from the
+// rest of its line or file and given beside the plain value, never in its
+// place, the plain key being read as before: `StationName_Localised` of
+// `Docked`, `Location` and `Undocked`; `Name_Localised` of each mission of the
+// three lists of `Missions`, its title; `Stake_Localised` of both sides of
+// each conflict of the three place lines; `ValueStr_Localised` of each
+// modified value of a `Loadout` module and of `EngineerCraft`;
+// `Type_Localised` of `MarketBuy` and `MarketSell`, beside the commodity's
+// code; in `Market.json`, the `StationName_Localised` of the file and the
+// `Name_Localised` and `Category_Localised` of each item; `Genus_Localised`,
+// `Species_Localised` and `Variant_Localised` of `ScanOrganic` and of each
+// item of `SellOrganicData`'s `BioData`, beside their symbols; and
+// `Genus_Localised` of each entry of `SAASignalsFound`'s `Genuses`, beside its
+// symbol. None drops a line or a genus of a mapping, makes a part of the
+// politics unreadable, leaves the mission lists not given or makes
+// `Market.json` unusable. The names and places of these keys are those the
+// community's journal schemas (`jixxed/ed-journal-schemas`) give, read at the
+// commit the function's comment names, and of the exobiology lines' those of
+// Frontier's journal manual v38 and its examples.
 //
 // # The signal line
 //

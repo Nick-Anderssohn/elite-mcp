@@ -193,16 +193,20 @@ func text(t commander.Opt[string]) commander.Opt[string] {
 // StationGovernment_Localised of Docked, Location and CarrierJump, which
 // localised reads, and the Name_Localised of an entry of a crime line's
 // Jurisdictions list, which jurisdictionName reads in place of its Name in
-// the same way, eight twins are read through it, each given beside the plain
-// value and never in its place: StationName_Localised of Docked, Location
-// and Undocked; Name_Localised of each mission of the three lists of
+// the same way, twelve twins are read through it, each given beside the
+// plain value and never in its place: StationName_Localised of Docked,
+// Location and Undocked; Name_Localised of each mission of the three lists of
 // Missions; Stake_Localised of both sides of each conflict of a place line;
 // ValueStr_Localised of each modified value of a Loadout module and of
 // EngineerCraft; Type_Localised of MarketBuy and MarketSell, beside the
-// commodity's code; and, in Market.json, StationName_Localised of the file
-// and Name_Localised and Category_Localised of each item. The names and
+// commodity's code; in Market.json, StationName_Localised of the file and
+// Name_Localised and Category_Localised of each item; Genus_Localised,
+// Species_Localised and Variant_Localised of ScanOrganic and of each item of
+// SellOrganicData's BioData, beside their symbols; and Genus_Localised of
+// each entry of SAASignalsFound's Genuses, beside its symbol. The names and
 // places of those keys are those the community's journal schemas give
-// (jixxed/ed-journal-schemas, commit 128c100, read on 2026-12-11).
+// (jixxed/ed-journal-schemas, commit 128c100, read on 2026-12-11), and of the
+// exobiology lines' those of Frontier's journal manual v38 and its examples.
 func displayText(raw json.RawMessage) commander.Opt[string] {
 	return text(loosely[string](raw))
 }

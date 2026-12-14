@@ -204,6 +204,17 @@ func TestExobiologyRuns(t *testing.T) {
 			t.Errorf("analysed at %+v, last line at %v; want both at the Analyse", r.AnalysedAt, r.LastAt)
 		}
 	})
+	t.Run("a_run_applied_earlier_but_touched_later_comes_first", func(t *testing.T) {
+		// The dropped run's Analyse comes after the later run's Sample, so
+		// the run applied first holds the latest line and is shown first.
+		l := ledger(organic(1, "Log", tubus, bodyA), organic(2, "Sample", tubus, bodyA), organic(3, "Sample", tubus, bodyA),
+			organic(4, "Log", bacterium, bodyA), organic(5, "Sample", bacterium, bodyA), organic(6, "Analyse", tubus, bodyA))
+		wantRuns(t, l, tubusN+" analysed", bacteriumN+" sampled_once")
+		runs := bodyOf(t, l, bodyA).Runs
+		if len(runs) != 2 || !runs[0].LastAt.Equal(at(6)) || !runs[1].LastAt.Equal(at(5)) {
+			t.Errorf("runs %+v, want the tubus run of the Analyse first, then the bacterium run", runs)
+		}
+	})
 	t.Run("an_analyse_before_the_third_sample_finishes_nothing", func(t *testing.T) {
 		wantRuns(t, ledger(organic(1, "Log", tubus, bodyA), organic(2, "Sample", tubus, bodyA), organic(3, "Analyse", tubus, bodyA)),
 			tubusN+" sampled_once")

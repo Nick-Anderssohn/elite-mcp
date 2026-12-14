@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 142 calls.
+// and lookups it caches are fetched once. The suite makes about 144 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -351,10 +351,14 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 // the scenarios and the research rely on, spelt as the research found them,
 // every string the body signal, ring type and Power state mappings give,
 // and, in the list of the Powers that control a body's system, every name of
-// the Power vocabulary's list, the systems search's controlling_power.
+// the Power vocabulary's list, the systems search's controlling_power. The
+// genuses list must hold exactly the names genusNames gives: a name it holds
+// that the mapping lacks fails the test, so a genus Spansh adds, Radicoida
+// under any name among them, is seen here before the genera text's sentence
+// on Radicoida turns false.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
-	check := func(field listField, want []string) {
+	check := func(field listField, want []string) []string {
 		t.Helper()
 		list, err := c.list(ctx, field)
 		if err != nil {
@@ -366,6 +370,7 @@ func TestLiveBodyLists(t *testing.T) {
 			}
 		}
 		t.Logf("%s: %d values", field, len(list))
+		return list
 	}
 	check(fieldMaterials, []string{"Polonium", "Tungsten"})
 	check(fieldRingSignals, []string{"Painite", "Low Temperature Diamonds"})
@@ -378,6 +383,11 @@ func TestLiveBodyLists(t *testing.T) {
 		t.Fatalf("%s: %v", search.VocabPower, err)
 	}
 	check(fieldSystemControllingPower, powers)
+	for _, v := range check(fieldGenuses, mapValues(genusNames)) {
+		if _, ok := generaByName[v]; !ok {
+			t.Errorf("genuses: %q is not mapped, so no search can ask for it", v)
+		}
+	}
 }
 
 // TestLiveBodySearches runs each body search of the golden set against the
@@ -395,9 +405,9 @@ func TestLiveBodySearches(t *testing.T) {
 				t.Fatal("no rows")
 			}
 			first := page.Bodies[0]
-			t.Logf("%d of %d (capped %t); first %q (%s, %s) in %s at %g ly: materials %+v, signals %+v, rings %+v (%d more)",
+			t.Logf("%d of %d (capped %t); first %q (%s, %s) in %s at %g ly: materials %+v, signals %+v, genera %q, rings %+v (%d more)",
 				len(page.Bodies), page.Total, page.TotalIsCapped, first.Name, first.Type, first.Subtype,
-				first.SystemName, first.DistanceLY, first.Materials, first.Signals, first.Rings, first.RingsOmitted)
+				first.SystemName, first.DistanceLY, first.Materials, first.Signals, first.Genera, first.Rings, first.RingsOmitted)
 		})
 	}
 }

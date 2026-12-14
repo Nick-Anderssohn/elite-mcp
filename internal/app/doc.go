@@ -6,47 +6,35 @@
 //
 // # The server's instructions
 //
-// Its instructions name the kind of question every tool answers, the
-// reputation with the superpowers among those of `commander_ranks`, in fewer
-// characters than `maxInstructionsChars`, 4,090, since Claude Code cuts
-// instructions at 4,096; a test holds the words of each tool,
-// `TestInstructionsNameTheFactionSearches` holds the two runs of words that
-// name the searches by a minor faction and `system_factions` to at most 110
-// characters together, and `TestSignalsClauseOfTheInstructions` holds the
-// clause of `current_system_signals`, after that of `current_system_politics`,
-// to at most 120 characters, and `TestInstructionsWordsForFinesAndBounties`
-// the clause of `fines_and_bounties`, after that of `unclaimed_vouchers`, to
-// its words and at most 120 characters, and
-// `TestInstructionsNameTheTradeLogBriefly` the words of `trade_log`,
-// `tradeLogWords`, the player's market purchases and sales, their profit, and
-// smuggling prices, to its words, once, right after the semicolon that ends
-// the clause of `fines_and_bounties`, and to at most 90 characters from the
-// space before the tool's name to the semicolon, and
-// `TestInstructionsNameSynthesisBriefly` the words of `synthesis`,
-// `synthesisWords`, right after those of `material_trade`, to its words and at
-// most 90 characters from the space before the tool's name to the semicolon,
-// and `TestInstructionsNameCurrentMarketBriefly` the words of
-// `current_market`, `marketWords`, the prices, stock and demand at the last
-// commodity market opened, to its words, once, right after the semicolon that
-// ends the clause of `ship_cargo`, and to at most 80 characters from the space
-// before the tool's name to the semicolon,
-// and `TestInstructionsSayWhereTheRolePowerComesFrom` holds the one sentence
-// on a search by Powerplay role, `rolePowerSentence`, which says that such a
-// search takes the pledged Power from the journal files when no Power is
-// named, to its words, right after the sentence on where a search starts, and
-// to at most 100 characters. `TestInstructionsNameTheStationMarket` holds the
-// words that name `station_market`, `stationMarketWords`, one named station's
-// market and the goods it prohibits, to its words, once, right after those of
-// the commodity market search, and to at most 60 characters from the space
-// before them to the semicolon. `TestInstructionsNameTheStationFilters`
-// holds the clause that names the filters of `find_stations`, which ends
-// with a government or prohibited commodity, to its words, once, and to at
-// most 40 characters more than the clause it replaced.
-// `TestInstructionsShortenedWords` holds the
-// fifteen runs that were shortened to make room for new tools, each tool
-// keeping its name and the kind of question it answers: each run that came is
-// in the instructions once, none that went is in them, and the runs that went
-// hold at least 160 characters more than those that came.
+// Its instructions are an overview, by area, of the kinds of question the
+// server answers: the searches (stations, commodity markets and one named
+// station's market, shipyards and outfitting, bodies, stars, star systems
+// and their minor factions, and the distance), then the player's state (where
+// they are, the ship, the route, what they hold, engineering, missions,
+// ranks, vouchers and fines, trades, storage, Powerplay, the system they are
+// in, and exobiology). They name no tool, since a model sees every tool's
+// name and description before it loads any, and a tool a later change adds
+// is covered by an area, not by a clause of its own. They keep the rules a
+// model needs before it calls a tool: where search data comes from and how
+// old it can be; that the player's state is read from the journal files on
+// this PC, and that every answer says how old it is and what it could not
+// find; to tell the user what an answer says refreshes a value the question
+// needs; where a search starts, from the system the user names or else from
+// the system the player is in; that a search by Powerplay role that names
+// no Power takes the pledged Power from those files, `rolePowerSentence`;
+// and that the server only reads.
+//
+// They have at most `maxOverviewChars`, 3,200, characters, which leaves room
+// under `maxInstructionsChars`, 4,090, since Claude Code cuts instructions at
+// 4,096. `TestInstructionsAreAnOverviewByArea` holds that every tool the
+// server offers has an area of its table, that each area's words are in the
+// instructions, that no tool's name with an underscore is, and the length;
+// `TestInstructionsRules` holds the key words first and the rules on search
+// data, the state and where a search starts; `TestInstructionsSayToPassOnARefresh`
+// the words to pass on a refresh, in the sentence on the player's state; and
+// `TestInstructionsSayWhereTheRolePowerComesFrom` `rolePowerSentence`, to its
+// words, once, right after the sentence on where a search starts, and to at
+// most 100 characters.
 //
 // # The pledged Power and other wiring
 //

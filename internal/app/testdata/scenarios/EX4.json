@@ -1,0 +1,91 @@
+{
+  "age_seconds": 1020,
+  "as_of": "2026-12-10T18:43:00Z",
+  "body_records": [
+    {
+      "body": "Titan",
+      "genera": [
+        "Bacterium"
+      ],
+      "genera_not_analysed": [],
+      "mapped": true,
+      "species": [
+        {
+          "base_value_cr": 1000000,
+          "genus": "Bacterium",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Bacterium Aurasus",
+          "variant": "Bacterium Aurasus - Grey"
+        }
+      ],
+      "system": "Sol"
+    },
+    {
+      "body": "Mars",
+      "genera": [
+        "Bacterium",
+        "Fungoida",
+        "Osseus",
+        "Stratum"
+      ],
+      "genera_not_analysed": [
+        "Fungoida",
+        "Stratum"
+      ],
+      "mapped": true,
+      "species": [
+        {
+          "base_value_cr": 4027800,
+          "genus": "Osseus",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Osseus Fractus",
+          "variant": "Osseus Fractus - Grey"
+        },
+        {
+          "base_value_cr": 1670100,
+          "genus": "Fungoida",
+          "progress": "dropped",
+          "species": "Fungoida Setisis",
+          "variant": "Fungoida Setisis - Grey"
+        },
+        {
+          "base_value_cr": 1000000,
+          "genus": "Bacterium",
+          "progress": "analysed",
+          "sale_bonus_cr": 4000000,
+          "sale_value_cr": 1000000,
+          "sold": true,
+          "sold_at": "2026-12-10T18:12:00Z",
+          "species": "Bacterium Aurasus",
+          "variant": "Bacterium Aurasus - Grey"
+        }
+      ],
+      "system": "Sol"
+    }
+  ],
+  "counts_from": "2026-12-08T18:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "no_record": [
+    "Pluto"
+  ],
+  "not_known": [],
+  "page": 0,
+  "total": 2,
+  "unmatched_sales": {
+    "bonus_cr": 0,
+    "items": 1,
+    "value_cr": 5853800
+  },
+  "unsold": {
+    "base_value_cr": 5027800,
+    "species": 2,
+    "values_not_known": 0,
+    "values_unsure": 0
+  },
+  "warnings": []
+}

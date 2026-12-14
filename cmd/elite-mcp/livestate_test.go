@@ -690,6 +690,26 @@ func markedAnswer() map[string]any {
 			"buy_price_cr": 9500, "sell_price_cr": 9100, "mean_price_cr": 9400, "stock": 1200, "demand": 1,
 			"stock_bracket": 2, "demand_bracket": 0, "producer": true, "consumer": false, "rare": false, "illegal_elsewhere": false,
 		}},
+		// exobiology_log's: one body named and mapped, with one genus, none
+		// not analysed, and one species analysed and not sold, so that EX2,
+		// which keeps only those, passes too, with a base value and a value
+		// in doubt; the unsold figures of that species, one sale matched to
+		// no analysis, and one name in no_record, so that EX4 and EX5, which
+		// name three bodies, pass too. total, which engineers' rows share,
+		// counts the one record; counts_from and counts_from_reason are
+		// unclaimed_vouchers' own.
+		"body_records": []any{map[string]any{
+			"system": m("body_records.system"), "body": m("body_records.body"), "mapped": true,
+			"genera": []any{m("body_records.genera")}, "genera_not_analysed": []any{},
+			"species": []any{map[string]any{
+				"genus": m("body_records.species.genus"), "species": m("body_records.species.species"),
+				"variant": m("body_records.species.variant"), "progress": "analysed", "base_value_cr": 1000000,
+				"value_unsure": m("body_records.species.value_unsure"), "sold": false,
+			}},
+		}},
+		"unsold":          map[string]any{"species": 1, "base_value_cr": 1000000, "values_not_known": 0, "values_unsure": 1},
+		"unmatched_sales": map[string]any{"items": 1, "value_cr": 5853800, "bonus_cr": 0},
+		"no_record":       []any{m("no_record")},
 	}
 }
 

@@ -1641,3 +1641,236 @@ func rowsAtMost(key string, n int) liveRule {
 		return nil
 	}
 }
+
+// The names of the live checks of an answer of exobiology_log, as a finding
+// carries them.
+const (
+	checkBodyOrBodyID    = "is_a_body_name_or_else_a_body_id"
+	checkListOfTexts     = "is_a_list_of_texts"
+	checkOnlyIfAnalysed  = "is_given_only_on_an_analysed_species"
+	checkWholeAboveZero  = "is_a_whole_number_above_zero"
+	checkNotAboveSpecies = "is_not_above_species"
+	checkAnalysedNotSold = "is_an_analysed_species_not_sold"
+	checkAtMostNames     = "has_at_most_the_names_asked_for"
+)
+
+// exobiologyLeftOutFields are the counts of a record of exobiology_log of
+// what each of its three lists leaves out; exobiologyValueFields the figures
+// of a species, in credits; and exobiologyUnsoldFields the figures of
+// unsold.
+var (
+	exobiologyLeftOutFields = []string{"genera_left_out", "genera_not_analysed_left_out", "species_left_out"}
+	exobiologyValueFields   = []string{"base_value_cr", "sale_value_cr", "sale_bonus_cr"}
+	exobiologyUnsoldFields  = []string{"species", "base_value_cr", "values_not_known", "values_unsure"}
+)
+
+// exobiologyRecordsAreSound requires every record of exobiology_log to be
+// sound: a system that is a text when given; a body that is a text, or else
+// a body_id that is a whole number not below 0; mapped true or false; genera
+// a list of texts, and genera_not_analysed one when given; each count left
+// out a whole number above 0 when given; and species a list of species, each
+// sound by exobiologySpeciesIsSound.
+func exobiologyRecordsAreSound(result map[string]any) *Finding {
+	records, _ := liveRows(result, bodyRecordRows)
+	for _, r := range records {
+		if f := exobiologyRecordIsSound(r); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// exobiologyRecordIsSound is exobiologyRecordsAreSound of one record.
+func exobiologyRecordIsSound(r map[string]any) *Finding {
+	const at = bodyRecordRows + "[]."
+	if v, given := r["system"]; given && !nonEmptyText(v) {
+		return &Finding{Check: checkIsText, Field: at + "system"}
+	}
+	if v, given := r["body"]; given {
+		if !nonEmptyText(v) {
+			return &Finding{Check: checkBodyOrBodyID, Field: at + "body"}
+		}
+	} else if !wholeNumberNotBelowZero(r["body_id"]) {
+		return &Finding{Check: checkBodyOrBodyID, Field: at + "body_id"}
+	}
+	if !isBool(r["mapped"]) {
+		return &Finding{Check: checkIsABool, Field: at + "mapped"}
+	}
+	if !isListOfTexts(r["genera"]) {
+		return &Finding{Check: checkListOfTexts, Field: at + "genera"}
+	}
+	if v, given := r["genera_not_analysed"]; given && !isListOfTexts(v) {
+		return &Finding{Check: checkListOfTexts, Field: at + "genera_not_analysed"}
+	}
+	for _, f := range exobiologyLeftOutFields {
+		if v, given := r[f]; given && !(wholeNumberNotBelowZero(v) && numberAboveZero(v)) {
+			return &Finding{Check: checkWholeAboveZero, Field: at + f}
+		}
+	}
+	species, ok := liveRows(r, "species")
+	if !ok {
+		return &Finding{Check: checkIsAList, Field: at + "species"}
+	}
+	for _, s := range species {
+		if f := exobiologySpeciesIsSound(s); f != nil {
+			return f
+		}
+	}
+	return nil
+}
+
+// exobiologySpeciesIsSound requires a species of a record of exobiology_log
+// to have a species that is a text; a genus that is a text when given; a
+// progress of the five words; each of its values in credits a whole number
+// not below 0 when given; a value_unsure that is a text when given; and a
+// sold that is true or false when given, and given only on an analysed
+// species.
+func exobiologySpeciesIsSound(s map[string]any) *Finding {
+	const at = bodyRecordRows + "[].species[]."
+	if !nonEmptyText(s["species"]) {
+		return &Finding{Check: checkRowHasText, Field: at + "species"}
+	}
+	if v, given := s["genus"]; given && !nonEmptyText(v) {
+		return &Finding{Check: checkIsText, Field: at + "genus"}
+	}
+	if p, ok := s["progress"].(string); !ok || !slices.Contains(exobiologyProgress, any(p)) {
+		return &Finding{Check: checkRowIsOneOf, Field: at + "progress"}
+	}
+	for _, f := range exobiologyValueFields {
+		if v, given := s[f]; given && !wholeNumberNotBelowZero(v) {
+			return &Finding{Check: checkWholeNotBelowZero, Field: at + f}
+		}
+	}
+	if v, given := s["value_unsure"]; given && !nonEmptyText(v) {
+		return &Finding{Check: checkIsText, Field: at + "value_unsure"}
+	}
+	if v, given := s["sold"]; given {
+		if !isBool(v) {
+			return &Finding{Check: checkIsABool, Field: at + "sold"}
+		}
+		if s["progress"] != "analysed" {
+			return &Finding{Check: checkOnlyIfAnalysed, Field: at + "sold"}
+		}
+	}
+	return nil
+}
+
+// isListOfTexts reports whether v is a list of texts that are not empty, as
+// JSON decodes one: a list of genera or of names.
+func isListOfTexts(v any) bool {
+	list, ok := v.([]any)
+	if !ok {
+		return false
+	}
+	for _, e := range list {
+		if !nonEmptyText(e) {
+			return false
+		}
+	}
+	return true
+}
+
+// exobiologyUnsoldIsSound requires unsold of exobiology_log to be an object
+// whose four figures are whole numbers not below 0, values_not_known and
+// values_unsure each not above species, or else to be absent with the log
+// listed in not_known.
+func exobiologyUnsoldIsSound(result map[string]any) *Finding {
+	raw, present := result["unsold"]
+	if !present {
+		listed, isList := notKnownParts(result)
+		if !isList {
+			return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+		}
+		if !listed[bodyRecordsPart] {
+			return &Finding{Check: checkKnownOrListed, Field: "unsold"}
+		}
+		return nil
+	}
+	unsold, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: "unsold"}
+	}
+	for _, f := range exobiologyUnsoldFields {
+		if !wholeNumberNotBelowZero(unsold[f]) {
+			return &Finding{Check: checkWholeNotBelowZero, Field: "unsold." + f}
+		}
+	}
+	for _, f := range []string{"values_not_known", "values_unsure"} {
+		if unsold[f].(float64) > unsold["species"].(float64) {
+			return &Finding{Check: checkNotAboveSpecies, Field: "unsold." + f}
+		}
+	}
+	return nil
+}
+
+// unmatchedSalesAreSound requires unmatched_sales of exobiology_log, when
+// given, to be an object whose items is a whole number above 0, and whose
+// value_cr and bonus_cr are whole numbers not below 0: it is given only when
+// a sale item was matched to no analysis.
+func unmatchedSalesAreSound(result map[string]any) *Finding {
+	raw, present := result["unmatched_sales"]
+	if !present {
+		return nil
+	}
+	sales, ok := raw.(map[string]any)
+	if !ok {
+		return &Finding{Check: checkIsAnObject, Field: "unmatched_sales"}
+	}
+	if v := sales["items"]; !(wholeNumberNotBelowZero(v) && numberAboveZero(v)) {
+		return &Finding{Check: checkWholeAboveZero, Field: "unmatched_sales.items"}
+	}
+	for _, f := range []string{"value_cr", "bonus_cr"} {
+		if !wholeNumberNotBelowZero(sales[f]) {
+			return &Finding{Check: checkWholeNotBelowZero, Field: "unmatched_sales." + f}
+		}
+	}
+	return nil
+}
+
+// noRecordIsTexts requires no_record of exobiology_log, when given, to be a
+// list of texts: the names asked that matched no body.
+func noRecordIsTexts(result map[string]any) *Finding {
+	if v, given := result["no_record"]; given && !isListOfTexts(v) {
+		return &Finding{Check: checkListOfTexts, Field: "no_record"}
+	}
+	return nil
+}
+
+// noRecordGivenWithAtMost returns a rule that requires no_record of
+// exobiology_log to be given, a list of at most n names, unless the log is
+// listed in not_known: a question that names n bodies gets each name it
+// finds nothing of, and none it finds.
+func noRecordGivenWithAtMost(n int) liveRule {
+	return func(result map[string]any) *Finding {
+		raw, present := result["no_record"]
+		if !present {
+			listed, isList := notKnownParts(result)
+			if !isList {
+				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
+			}
+			if !listed[bodyRecordsPart] {
+				return &Finding{Check: checkKnownOrListed, Field: "no_record"}
+			}
+			return nil
+		}
+		if names, ok := raw.([]any); ok && len(names) > n {
+			return &Finding{Check: checkAtMostNames, Field: "no_record"}
+		}
+		return nil
+	}
+}
+
+// exobiologySpeciesAnalysedNotSold requires every species of every record
+// of exobiology_log to be analysed and not sold: what unsold_only keeps.
+func exobiologySpeciesAnalysedNotSold(result map[string]any) *Finding {
+	records, _ := liveRows(result, bodyRecordRows)
+	for _, r := range records {
+		species, _ := liveRows(r, "species")
+		for _, s := range species {
+			if s["progress"] != "analysed" || s["sold"] != false {
+				return &Finding{Check: checkAnalysedNotSold, Field: bodyRecordRows + "[].species[]"}
+			}
+		}
+	}
+	return nil
+}

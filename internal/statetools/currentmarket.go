@@ -15,12 +15,14 @@ const currentMarketName = "current_market"
 // currentMarketDescription is what the model reads to decide when and how to
 // call the tool. What the tool does comes first, then what it reads; when the
 // game writes the file and whose station it is of, judged by market id; what
-// the two prices are; what is known of the mean price, meanPriceSentence; the
-// game's levels and flags; what is known of IllegalElsewhere,
-// illegalElsewhereSentence; the commodities left out and counted; the page,
-// whose bound is commander's; and one example call. No text of the tool says
-// what MeanPrice or IllegalElsewhere means as a fact, or that a commodity is
-// legal or illegal at the station: no source says either.
+// the two prices are; what one check in the game found of the mean price,
+// meanPriceSentence; the game's levels and flags; what is known of
+// IllegalElsewhere, illegalElsewhereSentence; the commodities left out and
+// counted; the page, whose bound is commander's; and one example call. No
+// text of the tool says that MeanPrice is the galactic average as a fact, or
+// that Frontier documents it, or what IllegalElsewhere means as a fact, or
+// that a commodity is legal or illegal at the station: no source says any of
+// them.
 var currentMarketDescription = "Reports the commodity market the player last opened in Elite Dangerous: " +
 	"each commodity the station trades, with the price the player pays for one unit, the price the station pays for one, " +
 	"the mean price the game gives beside them, the stock and the demand; the station and its star system; " +
@@ -46,12 +48,17 @@ var currentMarketDescription = "Reports the commodity market the player last ope
 	envelopeSentences + "\n" +
 	`Example: {"page": 1}`
 
-// meanPriceSentence is what current_market says of the game's MeanPrice: no
-// documentation explains it, by its name it is probably the galactic average
-// the market screen shows, and no source ties a black market's price to it.
-// It is read again when the game updates.
-const meanPriceSentence = "mean_price_cr is the game's MeanPrice, which no documentation explains: " +
-	"by its name it is probably the galactic average the market screen shows, a figure Frontier sets and has changed in its updates, " +
+// meanPriceSentence is what current_market says of the game's MeanPrice:
+// neither Frontier's journal manual nor any other documentation explains it;
+// in one check in the game, on 2026-12-13, at one market, it matched the
+// galactic average the market screen shows on each of the six rows compared
+// (docs/research/trade-and-smuggling.md, section 3.6); and no source ties a
+// black market's price to that average. It says what one check found, not
+// what the key means. It is read again when the game updates, and the check is
+// made again in the game when an update changes the market screen.
+const meanPriceSentence = "mean_price_cr is the game's MeanPrice, which neither Frontier's journal manual nor any other documentation explains: " +
+	"in one check in the game, on 2026-12-13, at one market, it matched the galactic average the market screen shows on each of the six rows compared. " +
+	"That average is a figure Frontier sets and has changed in its updates, " +
 	"and no source the server knows of ties a black market's price to it. "
 
 // illegalElsewhereSentence is what current_market says of the game's
@@ -96,7 +103,7 @@ type marketCommodityOutput struct {
 	Category         string `json:"category,omitempty" jsonschema:"The commodity's category: the display text the game wrote, or the category's code, in lower case, when it wrote none. Absent when the file gives neither."`
 	BuyPriceCr       *int64 `json:"buy_price_cr,omitempty" jsonschema:"The price the player pays the station for one unit, in credits, as the game wrote it. Absent when the file gives none."`
 	SellPriceCr      *int64 `json:"sell_price_cr,omitempty" jsonschema:"The price the station pays the player for one unit, in credits, as the game wrote it. Absent when the file gives none."`
-	MeanPriceCr      *int64 `json:"mean_price_cr,omitempty" jsonschema:"The game's MeanPrice for one unit, in credits, as written. No documentation explains it; by its name it is probably the galactic average the market screen shows. Absent when the file gives none."`
+	MeanPriceCr      *int64 `json:"mean_price_cr,omitempty" jsonschema:"The game's MeanPrice for one unit, in credits, as written. No documentation explains it; in one check in the game, on 2026-12-13, it matched the galactic average the market screen shows on six rows of one market. Absent when the file gives none."`
 	Stock            *int64 `json:"stock,omitempty" jsonschema:"The station's stock, in units, as the game wrote it. Absent when the file gives none."`
 	Demand           *int64 `json:"demand,omitempty" jsonschema:"The station's demand, in units, as the game wrote it. A commodity the station has in stock has been seen with a demand of 1. Absent when the file gives none."`
 	StockBracket     *int64 `json:"stock_bracket,omitempty" jsonschema:"The game's own level of the stock, as written; no documentation says what it means. Absent when the file gives none."`

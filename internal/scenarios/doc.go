@@ -72,6 +72,31 @@
 // below 0 when given; and `player_at_this_station` true or false unless it or
 // the market is listed; and, for `CM2`, at most 2 rows.
 //
+// The folder `exobiology`, of `EX1` to `EX5`, the scenarios of
+// `exobiology_log`, names well-known public systems and bodies, Sol's moons
+// and Mars and two bodies of Alpha Centauri, and the game's own genera and
+// species, but one made-up species of one made-up genus, which the bundled
+// tables lack; every id, time, sale value and bonus is made up and shows no
+// rule of the game. Its two files are found by the walk, the older one only
+// by walking back into it. In the older file a species is analysed on Europa
+// and a death follows, which clears that analysis and keeps the body; a body
+// is mapped with no genera; and on Mars one species is dropped by the Log of
+// another. In the newer file one sale line of two items is matched, the
+// first to the older of two analyses of its species, on Mars, and the second,
+// of the species the death cleared, to none. The checks of the five assert
+// each record, its genera, its genera not analysed and its species exactly,
+// the folder's own values written out here, with the base values of the
+// species table of `gamedata` and whether a value is in doubt, its words not
+// asserted; genera and species in any order within a record, and the records
+// in order. Their `LiveCheck` asserts the shape alone and no figure, name or
+// number of records: where the log counts from; each record with a body or
+// else a body id, its genera lists of texts, each species with a progress of
+// the five words, its values whole numbers not below 0 and `sold` only on an
+// analysed species; `total` covering the records; the unsold figures whole
+// numbers, those not known and in doubt not above the species; and
+// `no_record` a list of texts; and, for `EX2`, every species analysed and not
+// sold; for `EX4` and `EX5`, `no_record` given, with at most 3 names.
+//
 // # A ship named by its id
 //
 // A scenario whose call names a ship of its hand-built folder by its id, in

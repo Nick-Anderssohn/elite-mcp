@@ -28,6 +28,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | The fines and bounties on the player (`fines_and_bounties`) | Notoriety, crime tiers and where the player is wanted are not shown |
 | A log of the player's market trades (`trade_log`) | Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
 | The market the player last opened (`current_market`) | Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |
+| The player's exobiology (`exobiology_log`) | Not built: the bonus in the unsold estimate, since what earns it is not settled; where a sample was taken and the least distance between samples of a genus, which no journal line gives; a value for Thargoid and space organisms, which no source confirms; what a fleet carrier pays; and a filter by genus, species or progress |
 
 ## Not in the game's files
 
@@ -41,8 +42,8 @@ The research found that these can be read from the journal or its companion file
 | Data | Note |
 |---|---|
 | Outfitting and shipyard of the station the player is docked at | Exact and current, unlike Spansh's copy. The commodity market is `current_market`'s. |
-| Bodies the player has scanned, with materials and signals | Includes species found with the surface scanner. |
-| Unsold exploration and exobiology data | Has to be worked out from many events; can span many files. |
+| Bodies the player has scanned, with materials and signals | Includes species found with the surface scanner. The species sampled and the genera mapped are `exobiology_log`'s. |
+| Unsold exploration data | Has to be worked out from many events; can span many files. |
 | On-foot inventory: goods, components, data, consumables | The files are in the outline; no tool is named. |
 | Suit and weapon loadouts | Only the current loadout is easy to read. |
 | Passengers aboard | Written at game start. |

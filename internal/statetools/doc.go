@@ -488,16 +488,20 @@
 // trades a commodity; and the bound `commander.MaxMarketRows`, read from the
 // constant. Two stretches of it, each one constant written once, say what is
 // and is not known of a key no source explains: `meanPriceSentence`, that
-// `MeanPrice` is documented nowhere, is by its name probably the galactic
-// average the market screen shows, a figure Frontier sets and has changed,
-// and that no source ties a black market's price to it; and
+// neither Frontier's journal manual nor any other documentation explains
+// `MeanPrice`, that in one check in the game, on 2026-12-13, at one market,
+// it matched the galactic average the market screen shows on each of the six
+// rows compared (`docs/research/trade-and-smuggling.md`, section 3.6), that
+// the average is a figure Frontier sets and has changed, and that no source
+// ties a black market's price to it; and
 // `illegalElsewhereSentence`, that `IllegalElsewhere` is named neither by
 // Frontier's journal manual nor by the community's journal schemas, was first
 // seen in the files of update 4.5.0.0, means what is not known, does not say
 // whether a commodity is legal at the station, and that no file of the game
 // says what a station prohibits. The schema texts of `mean_price_cr` and
-// `illegal_elsewhere` say the same, shorter. No text of the tool says what
-// `MeanPrice` or `IllegalElsewhere` means as a fact, or that a commodity is
+// `illegal_elsewhere` say the same, shorter. No text of the tool says that
+// `MeanPrice` is the galactic average as a fact, or that Frontier documents
+// it, or what `IllegalElsewhere` means as a fact, or that a commodity is
 // legal, illegal or prohibited at the station; a test holds each statement,
 // the two constants word for word, and a list of words no text may hold.
 //

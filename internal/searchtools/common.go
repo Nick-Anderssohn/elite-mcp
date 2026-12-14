@@ -220,16 +220,37 @@ func with[V any](ms ...map[string]V) map[string]V {
 	return out
 }
 
-// ageHours is the whole hours from updated to now. A time after now, which a
-// clock that runs behind the source's can give, is 0 hours old.
-func ageHours(updated, now time.Time) int64 {
-	return max(0, int64(now.Sub(updated)/time.Hour))
+// futureSkew is how far after now a source's time may lie and still be taken
+// as now, since a clock that runs behind the source's gives such a time. A
+// later time is a bad record, or a clock further behind, and its age is
+// unknown.
+const futureSkew = 5 * time.Minute
+
+// ageUnknownSentence is the sentence of the description of every search tool
+// whose rows give an age, placed after the sentence that names the age: it
+// says why an age can be absent and what an answer then says.
+const ageUnknownSentence = "An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. "
+
+// ageHours is the whole hours from updated to now. A time up to futureSkew
+// after now is 0 hours old; a later time gives nil, as its age is unknown.
+func ageHours(updated, now time.Time) *int64 {
+	return age(updated, now, time.Hour)
 }
 
-// ageDays is the whole days from updated to now. A time after now is 0 days
-// old.
-func ageDays(updated, now time.Time) int64 {
-	return max(0, int64(now.Sub(updated)/(24*time.Hour)))
+// ageDays is the whole days from updated to now. A time up to futureSkew
+// after now is 0 days old; a later time gives nil, as its age is unknown.
+func ageDays(updated, now time.Time) *int64 {
+	return age(updated, now, 24*time.Hour)
+}
+
+// age is the whole units from updated to now, floored at 0, or nil when
+// updated lies more than futureSkew after now.
+func age(updated, now time.Time, unit time.Duration) *int64 {
+	if updated.After(now.Add(futureSkew)) {
+		return nil
+	}
+	a := max(0, int64(now.Sub(updated)/unit))
+	return &a
 }
 
 // timestamp writes t as an answer does: in UTC, RFC 3339.

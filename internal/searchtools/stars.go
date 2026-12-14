@@ -35,6 +35,7 @@ var findStarsDescription = "Finds Elite Dangerous stars near a reference system,
 	"Only stars that players have scanned are in the data, so an empty answer can mean only that no one has scanned a matching star yet. " +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "kinds": ["neutron_star"], "main_star_only": true}` + "\n" +
@@ -85,7 +86,7 @@ type starRow struct {
 	DistanceLY      float64         `json:"distance_ly" jsonschema:"Distance from the reference system, in light years."`
 	ArrivalLS       int64           `json:"arrival_ls" jsonschema:"Distance from the arrival star, in light seconds."`
 	UpdatedAt       string          `json:"updated_at" jsonschema:"When the star's data was last reported, in UTC (RFC 3339)."`
-	AgeDays         int64           `json:"age_days" jsonschema:"Whole days since updated_at."`
+	AgeDays         *int64          `json:"age_days,omitempty" jsonschema:"Whole days since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
 }
 
 // starQueryFields maps each StarQuery field find_stars sets, by its Go name,

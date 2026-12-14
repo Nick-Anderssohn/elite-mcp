@@ -41,6 +41,7 @@ var findBodiesDescription = "Finds Elite Dangerous planets, moons and stars near
 	fmt.Sprintf("When rings or hotspots were asked about, it lists at most %d rings that answer the search, each with only the hotspots of the minerals asked for; rings_omitted counts the others. ", search.MaxRings) +
 	referenceSystemOnlySentence +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_days, and an answer should say how old its data is. " +
+	ageUnknownSentence +
 	referenceSystemSentence +
 	"Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\n" +
 	`Example: {"reference_system": "Sol", "max_distance_ly": 50, "landable": true, "materials": [{"name": "Polonium", "min_percent": 1}]}` + "\n" +
@@ -132,7 +133,7 @@ type bodyRow struct {
 	Rings        []ringOut   `json:"rings,omitempty" jsonschema:"The body's rings that answer the search, each with only the hotspots of the minerals asked for. Absent when neither ring types nor hotspots were asked for."`
 	RingsOmitted int         `json:"rings_omitted,omitempty" jsonschema:"How many more of the body's rings answer the search, left out to keep the answer short. Absent when none was left out."`
 	UpdatedAt    string      `json:"updated_at" jsonschema:"When the body's data was last reported, in UTC (RFC 3339)."`
-	AgeDays      int64       `json:"age_days" jsonschema:"Whole days since updated_at."`
+	AgeDays      *int64      `json:"age_days,omitempty" jsonschema:"Whole days since updated_at. Absent when updated_at lies more than five minutes in the future: the age is then unknown."`
 
 	// The Powerplay of the body's system, shown whether or not it was asked
 	// about.

@@ -184,8 +184,8 @@ func bodiesPage() search.BodyPage {
 					{Name: "Test Planet 2 B Ring"}, // a type the domain does not know, and no hotspot
 				},
 				RingsOmitted: 1,
-				// A source clock ahead of ours: the row is 0 days old.
-				UpdatedAt: fixedNow.Add(10 * time.Minute),
+				// A source clock ahead of ours, within the skew: the row is 0 days old.
+				UpdatedAt: fixedNow.Add(4 * time.Minute),
 			},
 		},
 		Total: 31, Page: 1, Limit: 2,
@@ -204,7 +204,7 @@ func TestFindBodiesBuildsOutput(t *testing.T) {
 			// No gravity_g and no signals: the source gives none.
 			"name": "Test Planet 2", "system": "Test System", "type": "Planet", "subtype": "Icy body",
 			"distance_ly": 7.0, "arrival_ls": 120.0, "landable": false,
-			"updated_at": "3311-03-14T12:10:00Z", "age_days": 0.0,
+			"updated_at": "3311-03-14T12:04:00Z", "age_days": 0.0,
 		},
 	}
 	materialPart := []map[string]any{

@@ -22,6 +22,30 @@
 // factions in it, so a row last updated before it can list a black market the
 // station no longer has.
 //
+// # The age of a row
+//
+// Every age a row gives from Spansh's time, `age_hours`, `age_days`,
+// `market_age_hours`, `shipyard_age_days` and `outfitting_age_days` in the
+// eight tools that give one, is the whole hours or days from that time to the
+// tool's clock, by `ageHours` and `ageDays`. A time up to `futureSkew`, five
+// minutes, after the clock is taken as now and is 0 old, since a clock that
+// runs behind Spansh's gives such a time; a later time, which a bad record
+// gives (Spansh has dated a station in the year 2198), or a clock more than
+// five minutes slow, has no age, so
+// the age is absent while the time itself is still shown. Each age is a
+// pointer with `omitempty` and is never required, its schema text ends by
+// saying it is absent when its time lies more than five minutes in the
+// future and the age is then unknown, and each of the eight descriptions
+// holds `ageUnknownSentence` directly after the sentence that names the age,
+// which says an answer should then say the age is unknown.
+// `TestAges` and `TestFutureSkewIsFiveMinutes` hold the helpers and the five
+// minutes the texts say in words; `TestFutureTimesGiveNoAge` and
+// `TestStationMarketBuildsOutput/market_time` hold the answers of
+// `find_stations`, `find_systems`, `find_ships_and_modules` (its shipyard age)
+// and `station_market`, and the others rest on the shared helpers;
+// `TestAgeTextsSayAFutureTimeHasNoAge` holds every age's text in the listed
+// schemas, that none is required, and the sentence in each description.
+//
 // # Government, type, prohibited goods and record time in find_stations
 //
 // `find_stations` takes `government`, an enum of `search.AllGovernments`, in
@@ -331,15 +355,16 @@
 // The answer gives `reference_system` and the player's location as every
 // search does; `station`, the eight properties of `stationBase`;
 // `other_stations_named`, always shown; `market_updated_at` and
-// `market_age_hours`, both absent when Spansh gives no time; `commodities`,
-// the domain's page of the entries for sale or wanted, in its order, each
-// with `commodity`, `category`, the two marks `for_sale` and `wanted` taken
-// from `search.MarketOffer.ForSale` and `Wanted` (the tool compares no figure
-// itself), the four figures, each shown when it is 0, and `rare_good` and
-// `home_station` with the texts of `find_commodity_markets`' row; `total` and
-// `not_traded`; `prohibited_commodities` with `prohibited_commodities_omitted`;
-// `page`, `next_page` by the rule of `pageFacts.hasMore`; `hint`; and
-// `data_source`.
+// `market_age_hours`, both absent when Spansh gives no time, and
+// `market_age_hours` also when that time lies more than `futureSkew` after
+// now; `commodities`, the domain's page of the entries for sale or wanted,
+// in its order, each with `commodity`, `category`, the two marks `for_sale`
+// and `wanted` taken from `search.MarketOffer.ForSale` and `Wanted` (the tool
+// compares no figure itself), the four figures, each shown when it is 0, and
+// `rare_good` and `home_station` with the texts of `find_commodity_markets`'
+// row; `total` and `not_traded`; `prohibited_commodities` with
+// `prohibited_commodities_omitted`; `page`, `next_page` by the rule of
+// `pageFacts.hasMore`; `hint`; and `data_source`.
 //
 // Its fixed texts are its own. `prohibited_note`, present exactly when
 // `prohibited_commodities` is absent, says that Spansh lists no prohibited

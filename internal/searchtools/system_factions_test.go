@@ -435,6 +435,7 @@ const (
 		"updated_at and age_hours are those of Spansh's whole record of the system: " +
 		"Spansh gives one time for the record and none for its factions, so the answer cannot say how old the faction data itself is, " +
 		"and an answer should say so. " +
+		"An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. " +
 		"system may be left out: the factions are then those of the system the player is in, read from the game's journal files on this PC, " +
 		"and the answer says so in system_is_player_location, " +
 		"with player_location_seen_at and player_location_age_seconds saying how old that position is. " +

@@ -212,6 +212,15 @@ func TestStationMarketBuildsOutput(t *testing.T) {
 		if v, ok := got["market_age_hours"]; !ok || v != 0.0 {
 			t.Errorf("market_age_hours = %v (present %t), want 0 shown", v, ok)
 		}
+		m = exampleMarket()
+		m.Station.MarketUpdatedAt = fixedNow.Add(searchtools.FutureSkew + time.Second) // a bad record
+		_, got = askMarket(t, m, nil)
+		if v, ok := got["market_age_hours"]; ok {
+			t.Errorf("market_age_hours = %v for a time beyond the skew, want it absent", v)
+		}
+		if want := m.Station.MarketUpdatedAt.Format(time.RFC3339); got["market_updated_at"] != want {
+			t.Errorf("market_updated_at = %v, want %s kept", got["market_updated_at"], want)
+		}
 	})
 	t.Run("no_market_time", func(t *testing.T) {
 		m := exampleMarket()
@@ -411,6 +420,7 @@ const (
 		"Spansh holds no galactic average price, so none is shown. " +
 		"The data comes from Spansh and is reported by players, so it can be hours or days old: " +
 		"market_updated_at and market_age_hours say when the market was last reported, and an answer should say how old its data is. " +
+		"An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. " +
 		"When Spansh holds no market for the station, the answer lists no commodity and hint says so. " +
 		referenceSystemSentence + "\n" +
 		`Example: {"station_name": "Daedalus", "reference_system": "Sol"}` + "\n" +
@@ -432,7 +442,7 @@ var stationMarketAnswerTexts = map[string]string{
 	"station":                        "The station whose market this is: of the stations that carry station_name, the one nearest reference_system.",
 	"other_stations_named":           "How many other stations of the kinds searched carry the name, 0 when none does. find_stations with station_name lists them.",
 	"market_updated_at":              "When the station's market data was last reported, in UTC (RFC 3339). Absent when Spansh gives no time for it.",
-	"market_age_hours":               "Whole hours since market_updated_at. Absent with it.",
+	"market_age_hours":               "Whole hours since market_updated_at. Absent with it, and when it lies more than five minutes in the future: the age is then unknown.",
 	"commodities":                    "The commodities that are for sale or wanted at the station, ordered by category and then by name: those of this page. Empty when there are none, or the page is past the end.",
 	"commodities.commodity":          "Spansh's name for the commodity.",
 	"commodities.category":           "Spansh's name for the commodity's category. Absent when Spansh gives none.",

@@ -177,8 +177,8 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 		{
 			MarketID: 3900000001, Name: "Test Settlement", Type: "Surface Settlement", Class: search.ClassSettlement,
 			SystemName: "Barnard's Star", DistanceLY: 5.956, ArrivalLS: 30.0, Planetary: true, LargestPad: search.PadUnknown,
-			// A source clock ahead of ours: the market is 0 hours old.
-			UpdatedAt: fixedNow, MarketUpdatedAt: fixedNow.Add(10 * time.Minute),
+			// A source clock ahead of ours, within the skew: the market is 0 hours old.
+			UpdatedAt: fixedNow, MarketUpdatedAt: fixedNow.Add(4 * time.Minute),
 			Market: &search.MarketOffer{Commodity: "Tritium", BuyPrice: 48000, SellPrice: 52000, Supply: 12, Demand: 3400},
 		},
 	}
@@ -205,11 +205,11 @@ func TestFindCommodityMarketsBuildsOutput(t *testing.T) {
 	}{
 		{"buy", search.SideBuy, "tritium", []any{
 			row("Abraham Lincoln", "Sol", "Orbis Starport", "station", 0, 497, "large", false, 47015, 2260, "3311-03-12T10:01:00Z", 49),
-			row("Test Settlement", "Barnard's Star", "Surface Settlement", "settlement", 5.96, 30, "unknown", true, 48000, 12, "3311-03-14T12:10:00Z", 0),
+			row("Test Settlement", "Barnard's Star", "Surface Settlement", "settlement", 5.96, 30, "unknown", true, 48000, 12, "3311-03-14T12:04:00Z", 0),
 		}},
 		{"sell", search.SideSell, "TRITIUM", []any{
 			row("Abraham Lincoln", "Sol", "Orbis Starport", "station", 0, 497, "large", false, 46507, 1, "3311-03-12T10:01:00Z", 49),
-			row("Test Settlement", "Barnard's Star", "Surface Settlement", "settlement", 5.96, 30, "unknown", true, 52000, 3400, "3311-03-14T12:10:00Z", 0),
+			row("Test Settlement", "Barnard's Star", "Surface Settlement", "settlement", 5.96, 30, "unknown", true, 52000, 3400, "3311-03-14T12:04:00Z", 0),
 		}},
 	}
 	for _, c := range cases {

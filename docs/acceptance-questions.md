@@ -59,6 +59,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B4 | Which landable bodies within 100 ly of Sol have water geysers and no atmosphere? | Volcanism, in its three strengths; atmosphere |
 | B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
+| B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
 
 ## `find_systems`
 

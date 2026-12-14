@@ -1,0 +1,86 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 1823,
+      "atmosphere": "Thin Argon",
+      "distance_ly": 6.57,
+      "genera": [
+        "bacterium",
+        "fungoida",
+        "osseus",
+        "fonticulua"
+      ],
+      "gravity_g": 0.26,
+      "landable": true,
+      "name": "Luhman 16 B 3",
+      "signals": [
+        {
+          "count": 4,
+          "kind": "biological"
+        }
+      ],
+      "subtype": "Rocky Ice world",
+      "system": "Luhman 16",
+      "system_controlling_power": "Aisling Duval",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-13T21:08:49Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 1707,
+      "atmosphere": "Thin Argon",
+      "distance_ly": 6.57,
+      "genera": [
+        "fonticulua",
+        "bacterium"
+      ],
+      "gravity_g": 0.22,
+      "landable": true,
+      "name": "Luhman 16 B 4",
+      "signals": [
+        {
+          "count": 2,
+          "kind": "biological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Luhman 16",
+      "system_controlling_power": "Aisling Duval",
+      "system_power_state": "stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-13T21:22:24Z"
+    },
+    {
+      "age_days": 0,
+      "arrival_ls": 93705,
+      "atmosphere": "Thin Neon",
+      "distance_ly": 10.37,
+      "genera": [
+        "bacterium"
+      ],
+      "gravity_g": 0.45,
+      "landable": true,
+      "name": "Ross 248 B 2",
+      "signals": [
+        {
+          "count": 1,
+          "kind": "biological"
+        }
+      ],
+      "subtype": "Icy body",
+      "system": "Ross 248",
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "exploited",
+      "type": "Planet",
+      "updated_at": "2026-12-13T18:31:26Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "total": 723,
+  "total_is_capped": false
+}

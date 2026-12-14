@@ -18,7 +18,7 @@ import (
 // maxInstructionsChars is one more than the most characters the server
 // instructions may have: every check is n >= maxInstructionsChars, so the
 // text stays at most 4,089 characters. Claude Code cuts instructions at
-// 4,096 characters, and each new tool is named in them.
+// 4,096 characters. maxOverviewChars holds the overview well under it.
 const maxInstructionsChars = 4_090
 
 // checkInstructionsFit fails the test when the whole instructions text has
@@ -115,257 +115,6 @@ func TestInstructionsSayToPassOnARefresh(t *testing.T) {
 	}
 }
 
-// factionSearchRuns are the two runs of words the instructions gained for
-// the minor faction searches: the systems by a faction present, absent or
-// in control, after the faction state, and every faction of one system,
-// system_factions, before the sentence's full stop.
-var factionSearchRuns = []string{
-	", by a minor faction present, absent or in control",
-	"; and every minor faction of one system",
-}
-
-// maxFactionSearchChars is the most characters the two runs of
-// factionSearchRuns may add together.
-const maxFactionSearchChars = 110
-
-// TestInstructionsNameTheFactionSearches checks that the instructions name
-// the minor faction searches in their two runs of words, each in its place
-// in the sentence of the systems search, and that the two add at most
-// maxFactionSearchChars characters together.
-func TestInstructionsNameTheFactionSearches(t *testing.T) {
-	const sentence = "and star systems by faction state, by a minor faction present, absent or in control, " +
-		"allegiance, security level or Powerplay; and every minor faction of one system. "
-	if n := strings.Count(instructions, sentence); n != 1 {
-		t.Errorf("the instructions hold the sentence of the systems search %d times, want once: %q", n, instructions)
-	}
-	total := 0
-	for _, run := range factionSearchRuns {
-		if n := strings.Count(instructions, run); n != 1 {
-			t.Errorf("the instructions hold %q %d times, want once", run, n)
-		}
-		total += utf8.RuneCountInString(run)
-	}
-	if total > maxFactionSearchChars {
-		t.Errorf("the two runs have %d characters, want at most %d", total, maxFactionSearchChars)
-	}
-	checkInstructionsFit(t)
-}
-
-// TestInstructionsNameEveryTool checks that the server instructions name
-// the kind of question each tool answers, and that every tool the server
-// offers is in that list, so a new tool cannot be added without its words.
-func TestInstructionsNameEveryTool(t *testing.T) {
-	words := map[string][]string{
-		"find_stations":          {"finds stations", "government or prohibited commodity"},
-		"find_commodity_markets": {"commodity markets", "buy or sell"},
-		"station_market":         {"one named station's market", "the goods it prohibits"},
-		"find_ships_and_modules": {"ships and modules"},
-		"find_bodies":            {"planets, moons and stars"},
-		"find_systems":           {"star systems", "faction state", "minor faction present, absent or in control", "allegiance", "security level", "Powerplay"},
-		"find_stars":             {"stars by kind", "scoop fuel", "main star"},
-		"system_distance":        {"distance between two systems", "least number of jumps"},
-		"system_factions":        {"every minor faction of one system"},
-		"commander_status":       {"commander_status", "where the player is right now", "what ship they are flying", "how many credits"},
-		"ship_loadout":           {"ship_loadout", "what is fitted to that ship", "engineering", "jump range", "power its modules draw"},
-		"plotted_route":          {"plotted_route", "how many jumps are left", "route plotted in the galaxy map", "scoop fuel"},
-		"materials":              {"materials", "raw, manufactured and encoded material the player holds", "its cap and the room left"},
-		"ship_cargo":             {"ship_cargo", "cargo hold", "how much room is left", "stolen", "legal state"},
-		"current_market":         {"current_market", "last commodity market opened"},
-		"engineers":              {"engineers", "unlocked", "at what rank", "how to unlock them", "which kinds of module each works on"},
-		"engineering_plan":       {"engineering_plan", "engineering plan", "rolls and materials", "experimental effect", "what the player holds and the shortfall"},
-		"material_trade":         {"material_trade", "cheapest material trader trade", "from what the player holds", "trader's rates", "what an engineering plan needs"},
-		"synthesis":              {"synthesis", "what the player can synthesise from the materials held", "how many times"},
-		"missions":               {"missions", "the player's missions", "where each sends them", "which expires first"},
-		"commander_ranks":        {"commander_ranks", "pilot ranks", "progress toward each next rank", "reputation with the superpowers"},
-		"unclaimed_vouchers":     {"unclaimed_vouchers", "estimate", "unclaimed bounties and combat bonds", "by faction"},
-		"stored_ships":           {"stored_ships", "ships in storage", "where each is"},
-		"stored_modules":         {"stored_modules", "modules in storage", "by name, class and rating"},
-		"powerplay_status":       {"powerplay_status", "the Power the player is pledged to", "Powerplay rank and merits", "the merits the next rank takes", "current weekly cycle"},
-		"current_system_politics": {
-			"current_system_politics", "politics of the system the player is in", "Powerplay state", "whether the player's Power controls it",
-			"factions with their influence", "reputation with each",
-		},
-		"current_system_signals": {"current_system_signals", "the signals the game has listed in the system the player is in"},
-		"fines_and_bounties":     {"fines_and_bounties", finesAndBountiesWords},
-		"trade_log":              {"trade_log", "market purchases and sales", "profit", "smuggling prices"},
-	}
-	for tool, ws := range words {
-		for _, w := range ws {
-			if !strings.Contains(instructions, w) {
-				t.Errorf("the instructions lack %q, for %s: %q", w, tool, instructions)
-			}
-		}
-	}
-	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
-	for _, name := range toolNames(listTools(t, cs)) {
-		if _, ok := words[name]; !ok {
-			t.Errorf("the server offers %s, which this test does not know the words for", name)
-		}
-	}
-}
-
-// maxToolClauseChars is the most characters the clause of the instructions
-// that names current_system_signals, or fines_and_bounties, may have,
-// counted from the first letter of the tool's name up to the "; " or ". "
-// that ends it.
-const maxToolClauseChars = 120
-
-// TestSignalsClauseOfTheInstructions checks the clause of the instructions
-// that names current_system_signals: it comes after that of
-// current_system_politics, starts with the tool's name, says what it lists,
-// and is at most maxToolClauseChars long.
-func TestSignalsClauseOfTheInstructions(t *testing.T) {
-	const name = "current_system_signals"
-	start := strings.Index(instructions, name+", ")
-	if start < 0 {
-		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
-	}
-	if politics := strings.Index(instructions, "current_system_politics, "); politics < 0 || politics > start {
-		t.Errorf("the clause of %s does not come after that of current_system_politics: %q", name, instructions)
-	}
-	clause := instructions[start:]
-	end := len(clause)
-	for _, sep := range []string{"; ", ". "} {
-		if i := strings.Index(clause, sep); i >= 0 && i < end {
-			end = i
-		}
-	}
-	clause = clause[:end]
-	if want := "the signals the game has listed in the system the player is in"; !strings.Contains(clause, want) {
-		t.Errorf("the clause lacks %q: %q", want, clause)
-	}
-	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
-		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
-	}
-}
-
-// finesAndBountiesWords are the words of the instructions that say what
-// fines_and_bounties answers.
-const finesAndBountiesWords = "the fines and bounties on the player as the journal recorded them, by faction or Power and system"
-
-// TestInstructionsWordsForFinesAndBounties checks the clause of the
-// instructions that names fines_and_bounties: it is among the state tools'
-// clauses, after that of unclaimed_vouchers, the earnings it is not; it is the
-// tool's name and its words; and it is at most maxToolClauseChars long,
-// counted from the first letter of the tool's name up to the semicolon that
-// ends it. The instructions stay under maxInstructionsChars.
-func TestInstructionsWordsForFinesAndBounties(t *testing.T) {
-	const name = "fines_and_bounties"
-	start := strings.Index(instructions, name+", ")
-	if start < 0 {
-		t.Fatalf("no clause of the instructions starts with %s: %q", name, instructions)
-	}
-	if vouchers := strings.Index(instructions, "unclaimed_vouchers, "); vouchers < 0 || vouchers > start {
-		t.Errorf("the clause of %s does not come after that of unclaimed_vouchers: %q", name, instructions)
-	}
-	clause, _, ended := strings.Cut(instructions[start:], ";")
-	if !ended {
-		t.Fatalf("no semicolon ends the clause of %s: %q", name, instructions[start:])
-	}
-	if want := name + ", " + finesAndBountiesWords; clause != want {
-		t.Errorf("the clause is %q, want %q", clause, want)
-	}
-	if n := utf8.RuneCountInString(clause); n > maxToolClauseChars {
-		t.Errorf("the clause has %d characters, want at most %d: %q", n, maxToolClauseChars, clause)
-	}
-	checkInstructionsFit(t)
-}
-
-// maxTradeLogWordsChars is the most characters the words of the
-// instructions that name trade_log may have, counted from the space before
-// the tool's name up to the semicolon that ends them.
-const maxTradeLogWordsChars = 90
-
-// TestInstructionsNameTheTradeLogBriefly checks the words of the
-// instructions that name trade_log: they are exactly the words planned, once,
-// right after the semicolon that ends the clause of fines_and_bounties and
-// before the space that starts the next clause; they are at most
-// maxTradeLogWordsChars long; and the instructions stay under
-// maxInstructionsChars.
-func TestInstructionsNameTheTradeLogBriefly(t *testing.T) {
-	const want = " trade_log, the player's market purchases and sales, their profit, and smuggling prices;"
-	if tradeLogWords != want {
-		t.Errorf("tradeLogWords is %q, want %q", tradeLogWords, want)
-	}
-	if n := strings.Count(instructions, want); n != 1 {
-		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
-	}
-	const after = "fines_and_bounties, " + finesAndBountiesWords + ";"
-	if !strings.Contains(instructions, after+want+" ") {
-		t.Errorf("the words do not come right after the clause of fines_and_bounties: %q", instructions)
-	}
-	if n := utf8.RuneCountInString(want); n > maxTradeLogWordsChars {
-		t.Errorf("the words have %d characters, want at most %d: %q", n, maxTradeLogWordsChars, want)
-	}
-	checkInstructionsFit(t)
-}
-
-// maxMarketWordsChars is the most characters the words of the instructions
-// that name current_market may have, counted from the space before the
-// tool's name up to the semicolon that ends them.
-const maxMarketWordsChars = 80
-
-// TestInstructionsNameCurrentMarketBriefly checks the words of the
-// instructions that name current_market: they are exactly the words planned,
-// once, right after the semicolon that ends the clause of ship_cargo and
-// before the space that starts the next clause; they are at most
-// maxMarketWordsChars long; and the instructions stay under
-// maxInstructionsChars.
-func TestInstructionsNameCurrentMarketBriefly(t *testing.T) {
-	const want = " current_market, prices, stock and demand at the last commodity market opened;"
-	if marketWords != want {
-		t.Errorf("marketWords is %q, want %q", marketWords, want)
-	}
-	if n := strings.Count(instructions, want); n != 1 {
-		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
-	}
-	start := strings.Index(instructions, "ship_cargo, ")
-	if start < 0 {
-		t.Fatalf("no clause of the instructions starts with ship_cargo: %q", instructions)
-	}
-	clause, _, ended := strings.Cut(instructions[start:], ";")
-	if !ended {
-		t.Fatalf("no semicolon ends the clause of ship_cargo: %q", instructions[start:])
-	}
-	if !strings.Contains(instructions, clause+";"+want+" ") {
-		t.Errorf("the words do not come right after the clause of ship_cargo: %q", instructions)
-	}
-	if n := utf8.RuneCountInString(want); n > maxMarketWordsChars {
-		t.Errorf("the words have %d characters, want at most %d: %q", n, maxMarketWordsChars, want)
-	}
-	checkInstructionsFit(t)
-	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
-}
-
-// maxSynthesisWordsChars is the most characters the words of the
-// instructions that name synthesis may have, counted from the space before
-// the tool's name up to the semicolon that ends them.
-const maxSynthesisWordsChars = 90
-
-// TestInstructionsNameSynthesisBriefly checks the words of the instructions
-// that name synthesis: they are exactly the words planned, once, right after
-// those of material_trade, whose recipes the player's materials also feed;
-// they are at most maxSynthesisWordsChars long; and the instructions stay
-// under maxInstructionsChars.
-func TestInstructionsNameSynthesisBriefly(t *testing.T) {
-	const want = " synthesis, what the player can synthesise from the materials held, and how many times;"
-	if synthesisWords != want {
-		t.Errorf("synthesisWords is %q, want %q", synthesisWords, want)
-	}
-	if n := strings.Count(instructions, want); n != 1 {
-		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
-	}
-	const after = "leaving alone what an engineering plan needs;"
-	if !strings.Contains(instructions, after+want+" ") {
-		t.Errorf("the words do not come right after those of material_trade: %q", instructions)
-	}
-	if n := utf8.RuneCountInString(want); n > maxSynthesisWordsChars {
-		t.Errorf("the words have %d characters, want at most %d: %q", n, maxSynthesisWordsChars, want)
-	}
-	checkInstructionsFit(t)
-	t.Logf("the instructions have %d characters", utf8.RuneCountInString(instructions))
-}
-
 // maxRolePowerSentenceChars is the most characters the sentence of the
 // instructions on a search by Powerplay role may have.
 const maxRolePowerSentenceChars = 100
@@ -394,143 +143,132 @@ func TestInstructionsSayWhereTheRolePowerComesFrom(t *testing.T) {
 	checkInstructionsFit(t)
 }
 
-// maxStationMarketWordsChars is the most characters the words of the
-// instructions that name station_market may have, counted from the space
-// before them up to the semicolon that ends them.
-const maxStationMarketWordsChars = 60
+// maxOverviewChars is the most characters the instructions may have. It
+// leaves room under maxInstructionsChars as the areas of the overview grow.
+const maxOverviewChars = 3_200
 
-// TestInstructionsNameTheStationMarket checks the words of the instructions
-// that name station_market: they are exactly the words planned, once, right
-// after those of the commodity market search; they are at most
-// maxStationMarketWordsChars long; and the instructions stay under
-// maxInstructionsChars.
-func TestInstructionsNameTheStationMarket(t *testing.T) {
-	const want = " one named station's market and the goods it prohibits;"
-	if stationMarketWords != want {
-		t.Errorf("stationMarketWords is %q, want %q", stationMarketWords, want)
-	}
-	if n := strings.Count(instructions, want); n != 1 {
-		t.Fatalf("the instructions hold the words %d times, want once: %q", n, instructions)
-	}
-	const after = "commodity markets to buy or sell at;"
-	if !strings.Contains(instructions, after+want+" ") {
-		t.Errorf("the words do not come right after those of the commodity market search: %q", instructions)
-	}
-	if n := utf8.RuneCountInString(want); n > maxStationMarketWordsChars {
-		t.Errorf("the words have %d characters, want at most %d: %q", n, maxStationMarketWordsChars, want)
-	}
-	checkInstructionsFit(t)
+// instructionAreas are the areas of the overview the instructions give, each
+// with the words that name it there.
+var instructionAreas = map[string][]string{
+	"stations":           {"nearest one with a given service"},
+	"markets":            {"commodity markets to buy or sell at", "one named station's market"},
+	"shipyards":          {"shipyard or outfitting sells given ships and modules"},
+	"bodies":             {"planets, moons and stars"},
+	"stars":              {"stars by kind"},
+	"systems":            {"star systems by faction state", "every minor faction of one system"},
+	"distance":           {"distance between two systems", "least number of jumps"},
+	"where":              {"where they are, their ship, credits and legal state"},
+	"loadout":            {"loadout, engineering, jump range and power"},
+	"route":              {"plotted route"},
+	"holdings":           {"materials, cargo and the last commodity market opened"},
+	"engineering":        {"what an engineering plan takes", "material trader trades and synthesis"},
+	"missions":           {"missions"},
+	"ranks":              {"pilot ranks and reputation"},
+	"vouchers and fines": {"unclaimed bounties and combat bonds", "fines and bounties on the player"},
+	"trades":             {"market purchases and sales"},
+	"storage":            {"ships and modules in storage"},
+	"Powerplay":          {"Powerplay pledge"},
+	"current system":     {"politics and signals of the system the player is in"},
+	"exobiology":         {"exobiology", "genera", "species' progress"},
 }
 
-// maxStationFiltersAddedChars is the most characters the clause of the
-// instructions that names find_stations' filters may have gained when the
-// government and the prohibited commodity joined it.
-const maxStationFiltersAddedChars = 40
-
-// TestInstructionsNameTheStationFilters checks the clause of the
-// instructions that names the filters of find_stations: it is exactly the
-// clause planned, once, the clause it replaced is gone, it is at most
-// maxStationFiltersAddedChars longer than that clause, and the instructions
-// stay under maxInstructionsChars.
-func TestInstructionsNameTheStationFilters(t *testing.T) {
-	const (
-		was = "such as the nearest one with a given service, material trader, technology broker or large landing pad; "
-		is  = "such as the nearest one with a given service, material trader, technology broker, large landing pad, government or prohibited commodity; "
-	)
-	if n := strings.Count(instructions, is); n != 1 {
-		t.Fatalf("the instructions hold the clause %d times, want once: %q", n, instructions)
-	}
-	if strings.Contains(instructions, was) {
-		t.Errorf("the instructions still hold the clause it replaced: %q", was)
-	}
-	if !strings.Contains(instructions, "finds stations near a star system, "+is) {
-		t.Errorf("the clause does not follow the words that name find_stations: %q", instructions)
-	}
-	if added := utf8.RuneCountInString(is) - utf8.RuneCountInString(was); added > maxStationFiltersAddedChars {
-		t.Errorf("the clause gained %d characters, want at most %d", added, maxStationFiltersAddedChars)
-	}
-	checkInstructionsFit(t)
+// toolAreas maps every tool the server offers to the area of
+// instructionAreas that covers it. A new tool's plan decides its area.
+var toolAreas = map[string]string{
+	"find_stations":           "stations",
+	"find_commodity_markets":  "markets",
+	"station_market":          "markets",
+	"find_ships_and_modules":  "shipyards",
+	"find_bodies":             "bodies",
+	"find_stars":              "stars",
+	"find_systems":            "systems",
+	"system_factions":         "systems",
+	"system_distance":         "distance",
+	"commander_status":        "where",
+	"ship_loadout":            "loadout",
+	"plotted_route":           "route",
+	"materials":               "holdings",
+	"ship_cargo":              "holdings",
+	"current_market":          "holdings",
+	"engineers":               "engineering",
+	"engineering_plan":        "engineering",
+	"material_trade":          "engineering",
+	"synthesis":               "engineering",
+	"missions":                "missions",
+	"commander_ranks":         "ranks",
+	"unclaimed_vouchers":      "vouchers and fines",
+	"fines_and_bounties":      "vouchers and fines",
+	"trade_log":               "trades",
+	"stored_ships":            "storage",
+	"stored_modules":          "storage",
+	"powerplay_status":        "Powerplay",
+	"current_system_politics": "current system",
+	"current_system_signals":  "current system",
+	"exobiology_log":          "exobiology",
 }
 
-// shortenedWords are the fifteen runs of the instructions that were
-// shortened to make room for new tools: each run that went, and the run
-// that came in its place. Each tool keeps its name and the kind of question
-// it answers.
-var shortenedWords = []struct{ gone, came string }{
-	{"commodity markets to buy or sell a commodity at; ", "commodity markets to buy or sell at; "},
-	{"such as neutron stars or the stars a ship can scoop fuel from, ", "such as neutron stars or stars to scoop fuel from, "},
-	{
-		"It also gives the straight-line distance between two systems, and the least number of jumps at a given jump range. ",
-		"It also gives the straight-line distance between two systems and the least number of jumps at a jump range. ",
-	},
-	{
-		"The search data comes from Spansh (spansh.co.uk), a community site, and is reported by players, " +
-			"so it can be hours or days old: every row says when it was last updated, and an answer should say how old its data is. ",
-		"Search data comes from Spansh (spansh.co.uk) and is reported by players, " +
-			"so it can be hours or days old: every row says when it was updated, and an answer should say how old its data is. ",
-	},
-	{"commander_status tells where the player is right now, ", "commander_status, where the player is right now, "},
-	{
-		"ship_loadout, what is fitted to that ship: its modules and their engineering, its jump range, " +
-			"and the power its modules draw against what its power plant gives; ",
-		"ship_loadout, what is fitted to that ship: modules, engineering, jump range, " +
-			"and the power its modules draw against what its power plant gives; ",
-	},
-	{"and which stars on it a ship can scoop fuel from; ", "and which stars on it to scoop fuel from; "},
-	{"ship_cargo, what is in the ship's cargo hold, ", "ship_cargo, what is in the cargo hold, "},
-	{
-		"engineers, which engineers the player has met, been invited by or unlocked, at what rank and how far through it, " +
-			"where each engineer is, how to unlock them, and which kinds of module each works on, to which grade; ",
-		"engineers, which engineers the player has met, been invited by or unlocked, at what rank, " +
-			"where each is, how to unlock them, and which kinds of module each works on, to which grade; ",
-	},
-	{"engineering_plan, what an engineering plan for the ship takes: ", "engineering_plan, what an engineering plan takes: "},
-	{
-		"the merits the next rank takes and the merits earned in the current weekly cycle; ",
-		"the merits the next rank takes and those of the current weekly cycle; ",
-	},
-	{
-		"its Powerplay state, the Powers there and whether the player's Power controls it, ",
-		"its Powerplay state, its Powers and whether the player's Power controls it, ",
-	},
-	{
-		"commander_ranks, the player's pilot ranks and the progress toward each next rank, and their reputation with the superpowers; ",
-		"commander_ranks, the player's pilot ranks, the progress toward each next rank and their reputation with the superpowers; ",
-	},
-	{"the player holds, with its cap and the room left; ", "the player holds, its cap and the room left; "},
-	{
-		"The server only reads data, and changes nothing in the game or on any website.",
-		"The server only reads data and changes nothing in the game or on any website.",
-	},
-}
+// TestInstructionsAreAnOverviewByArea checks that the instructions are an
+// overview, by area, of the kinds of question the server answers: every tool
+// the server offers has an area, each area's words are in the instructions,
+// no tool's name is, and the text has at most maxOverviewChars characters,
+// under maxInstructionsChars.
+func TestInstructionsAreAnOverviewByArea(t *testing.T) {
+	cs := mcptest.Connect(t, newServer(t), mcptest.Newest)
+	offered := toolNames(listTools(t, cs))
 
-// minShortenedChars is the fewest characters the runs of shortenedWords
-// that went may hold more than the runs that came in their place.
-const minShortenedChars = 160
-
-// TestInstructionsShortenedWords checks the fifteen shortened runs of the
-// instructions: each run that came is in them exactly once, no run that went
-// is in them, the runs that went hold at least minShortenedChars characters
-// more than those that came, and the instructions stay under
-// maxInstructionsChars.
-func TestInstructionsShortenedWords(t *testing.T) {
-	if len(shortenedWords) != 15 {
-		t.Errorf("the table has %d rows, want 15", len(shortenedWords))
-	}
-	saved := 0
-	for _, w := range shortenedWords {
-		if n := strings.Count(instructions, w.came); n != 1 {
-			t.Errorf("the instructions hold %q %d times, want once", w.came, n)
+	t.Run("every_tool_has_an_area", func(t *testing.T) {
+		for _, name := range offered {
+			area, ok := toolAreas[name]
+			switch {
+			case !ok:
+				t.Errorf("the server offers %s, which no area of the instructions covers: give it one in toolAreas", name)
+			case instructionAreas[area] == nil:
+				t.Errorf("%s is given the area %q, which instructionAreas lacks", name, area)
+			}
 		}
-		if strings.Contains(instructions, w.gone) {
-			t.Errorf("the instructions still hold %q", w.gone)
+		covered := map[string]bool{}
+		for name, area := range toolAreas {
+			if !slices.Contains(offered, name) {
+				t.Errorf("toolAreas names %s, which the server does not offer", name)
+			}
+			covered[area] = true
 		}
-		saved += utf8.RuneCountInString(w.gone) - utf8.RuneCountInString(w.came)
-	}
-	if saved < minShortenedChars {
-		t.Errorf("the runs that went hold %d characters more than those that came, want at least %d", saved, minShortenedChars)
-	}
-	checkInstructionsFit(t)
+		for area := range instructionAreas {
+			if !covered[area] {
+				t.Errorf("the area %q covers no tool", area)
+			}
+		}
+	})
+
+	t.Run("each_area_is_named", func(t *testing.T) {
+		for area, words := range instructionAreas {
+			for _, w := range words {
+				if !strings.Contains(instructions, w) {
+					t.Errorf("the instructions lack %q, of the area %s: %q", w, area, instructions)
+				}
+			}
+		}
+	})
+
+	t.Run("names_no_tool", func(t *testing.T) {
+		for _, name := range offered {
+			if strings.Contains(name, "_") && strings.Contains(instructions, name) {
+				t.Errorf("the instructions name the tool %s: %q", name, instructions)
+			}
+		}
+	})
+
+	t.Run("at_most_3200_characters", func(t *testing.T) {
+		if maxOverviewChars >= maxInstructionsChars {
+			t.Errorf("maxOverviewChars is %d, want under maxInstructionsChars, %d", maxOverviewChars, maxInstructionsChars)
+		}
+		n := utf8.RuneCountInString(instructions)
+		if n > maxOverviewChars {
+			t.Errorf("the instructions have %d characters, want at most %d", n, maxOverviewChars)
+		}
+		checkInstructionsFit(t)
+		t.Logf("the instructions have %d characters", n)
+	})
 }
 
 // TestToolListIsStatic checks that the server advertises a tools capability
@@ -582,6 +320,7 @@ var stateTools = map[string]bool{
 	"fines_and_bounties":      true,
 	"trade_log":               true,
 	"current_market":          true,
+	"exobiology_log":          true,
 }
 
 // TestToolAnnotations checks that every tool is marked read-only, and that

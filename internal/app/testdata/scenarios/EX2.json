@@ -1,0 +1,101 @@
+{
+  "age_seconds": 1020,
+  "as_of": "2026-12-10T18:43:00Z",
+  "body_records": [
+    {
+      "body": "Alpha Centauri A 1",
+      "genera": [
+        "Concha",
+        "Stratum",
+        "Exampla"
+      ],
+      "genera_not_analysed": [
+        "Stratum"
+      ],
+      "mapped": true,
+      "species": [
+        {
+          "genus": "Exampla",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Exampla Prima",
+          "variant": "Exampla Prima - Grey"
+        },
+        {
+          "base_value_cr": 19010800,
+          "genus": "Concha",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Concha Biconcavis",
+          "value_unsure": "Most sources give 19,010,800 credits, and two give 16,777,215.",
+          "variant": "Concha Biconcavis - Grey"
+        }
+      ],
+      "system": "Alpha Centauri"
+    },
+    {
+      "body": "Titan",
+      "genera": [
+        "Bacterium"
+      ],
+      "genera_not_analysed": [],
+      "mapped": true,
+      "species": [
+        {
+          "base_value_cr": 1000000,
+          "genus": "Bacterium",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Bacterium Aurasus",
+          "variant": "Bacterium Aurasus - Grey"
+        }
+      ],
+      "system": "Sol"
+    },
+    {
+      "body": "Mars",
+      "genera": [
+        "Bacterium",
+        "Fungoida",
+        "Osseus",
+        "Stratum"
+      ],
+      "genera_not_analysed": [
+        "Fungoida",
+        "Stratum"
+      ],
+      "mapped": true,
+      "species": [
+        {
+          "base_value_cr": 4027800,
+          "genus": "Osseus",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Osseus Fractus",
+          "variant": "Osseus Fractus - Grey"
+        }
+      ],
+      "system": "Sol"
+    }
+  ],
+  "counts_from": "2026-12-08T18:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "page": 0,
+  "total": 3,
+  "unmatched_sales": {
+    "bonus_cr": 0,
+    "items": 1,
+    "value_cr": 5853800
+  },
+  "unsold": {
+    "base_value_cr": 24038600,
+    "species": 4,
+    "values_not_known": 1,
+    "values_unsure": 1
+  },
+  "warnings": []
+}

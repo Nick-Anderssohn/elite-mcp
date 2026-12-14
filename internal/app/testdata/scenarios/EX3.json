@@ -1,0 +1,72 @@
+{
+  "age_seconds": 1020,
+  "as_of": "2026-12-10T18:43:00Z",
+  "body_records": [
+    {
+      "body": "Alpha Centauri B 2",
+      "genera": [],
+      "mapped": false,
+      "species": [
+        {
+          "base_value_cr": 19010800,
+          "genus": "Stratum",
+          "progress": "sampled_twice",
+          "species": "Stratum Tectonicas",
+          "variant": "Stratum Tectonicas - Grey"
+        }
+      ],
+      "system": "Alpha Centauri"
+    },
+    {
+      "body": "Alpha Centauri A 1",
+      "genera": [
+        "Concha",
+        "Stratum",
+        "Exampla"
+      ],
+      "genera_not_analysed": [
+        "Stratum"
+      ],
+      "mapped": true,
+      "species": [
+        {
+          "genus": "Exampla",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Exampla Prima",
+          "variant": "Exampla Prima - Grey"
+        },
+        {
+          "base_value_cr": 19010800,
+          "genus": "Concha",
+          "progress": "analysed",
+          "sold": false,
+          "species": "Concha Biconcavis",
+          "value_unsure": "Most sources give 19,010,800 credits, and two give 16,777,215.",
+          "variant": "Concha Biconcavis - Grey"
+        }
+      ],
+      "system": "Alpha Centauri"
+    }
+  ],
+  "counts_from": "2026-12-08T18:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "page": 0,
+  "total": 2,
+  "unmatched_sales": {
+    "bonus_cr": 0,
+    "items": 1,
+    "value_cr": 5853800
+  },
+  "unsold": {
+    "base_value_cr": 19010800,
+    "species": 2,
+    "values_not_known": 1,
+    "values_unsure": 1
+  },
+  "warnings": []
+}

@@ -84,7 +84,7 @@ func (d tableDef) columnNames() []string {
 
 // tableDefs is every table, in a fixed order. TestTableIntegrity has one
 // subtest for each.
-var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef, synthesisDef}
+var tableDefs = []tableDef{modulesDef, powerPlantsDef, starClassesDef, materialsDef, engineersDef, engineerOffersDef, blueprintsDef, experimentalEffectsDef, ranksDef, powerplayGoodsDef, synthesisDef, organicSpeciesDef, organicGeneraDef}
 
 // row is one row of a table file: its line number, for errors, and its
 // fields by column name.

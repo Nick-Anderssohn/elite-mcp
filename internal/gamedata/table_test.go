@@ -27,6 +27,8 @@ func TestMain(m *testing.M) {
 		"ranks":                ranks.builds,
 		"powerplay_goods":      powerplayGoods.builds,
 		"synthesis":            synthesis.builds,
+		"organic_species":      organicSpecies.builds,
+		"organic_genera":       organicGenera.builds,
 		"manifest":             theManifest.builds,
 	}
 	os.Exit(m.Run())
@@ -85,6 +87,9 @@ func TestTablesLoadOnce(t *testing.T) {
 		IsPowerplayGood("restrictedpackage")
 		AllSynthesisRecipes()
 		FindSynthesisKinds("FSD Injection")
+		SpeciesBySymbol("$Codex_Ent_Tubus_01_Name;")
+		GenusBySymbol("$Codex_Ent_Tubus_Genus_Name;")
+		Genera()
 		AcceptedDifferences("modules")
 	}
 	for name, builds := range map[string]int{
@@ -99,6 +104,8 @@ func TestTablesLoadOnce(t *testing.T) {
 		"ranks":                ranks.builds,
 		"powerplay_goods":      powerplayGoods.builds,
 		"synthesis":            synthesis.builds,
+		"organic_species":      organicSpecies.builds,
+		"organic_genera":       organicGenera.builds,
 		"manifest":             theManifest.builds,
 	} {
 		if builds != 1 {
@@ -154,6 +161,8 @@ func TestTableIntegrity(t *testing.T) {
 		"ranks":                checkRankRows,
 		"powerplay_goods":      checkPowerplayGoodRows,
 		"synthesis":            checkSynthesisRows,
+		"organic_species":      checkOrganicSpeciesRows,
+		"organic_genera":       checkOrganicGenusRows,
 	}
 	if len(checks) != len(tableDefs) {
 		t.Fatalf("%d tables have checks, but there are %d tables", len(checks), len(tableDefs))
@@ -405,6 +414,8 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 	rankHead := "ladder\tnumber\tname\n"
 	goodHead := "code\n"
 	synHead := "kind\tgrade\tname\teffect\tingredients\tunsure\n"
+	speciesHead := "species\tvalue\tgenus\tunsure\n"
+	generaHead := "genus\tother_keys\tname\tunsure\n"
 	load := map[string]func(fstest.MapFS) error{
 		"modules":              func(f fstest.MapFS) error { _, err := loadModules(f); return err },
 		"power_plants":         func(f fstest.MapFS) error { _, err := loadPowerPlants(f); return err },
@@ -417,6 +428,8 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		"ranks":                func(f fstest.MapFS) error { _, err := loadRanks(f); return err },
 		"powerplay_goods":      func(f fstest.MapFS) error { _, err := loadPowerplayGoods(f); return err },
 		"synthesis":            func(f fstest.MapFS) error { _, err := loadSynthesis(f); return err },
+		"organic_species":      func(f fstest.MapFS) error { _, err := loadOrganicSpecies(f); return err },
+		"organic_genera":       func(f fstest.MapFS) error { _, err := loadOrganicGenera(f); return err },
 		"manifest":             func(f fstest.MapFS) error { _, err := readManifest(f); return err },
 	}
 	for _, tc := range []struct {
@@ -506,6 +519,20 @@ func TestLoadersRejectBadFiles(t *testing.T) {
 		{"synthesis_kind_not_the_key_of_its_name", "synthesis", file("synthesis.tsv", synHead+"y\tbasic\tX\t\tiron:1\t\n"), "not the key of its name"},
 		{"synthesis_recipe_twice", "synthesis", file("synthesis.tsv", synHead+"x\tbasic\tX\t\tiron:1\t\nx\tbasic\tX\t\tnickel:1\t\n"), "x/basic is given twice"},
 		{"missing_synthesis_file", "synthesis", fstest.MapFS{}, "synthesis"},
+		{"organic_species_not_normal", "organic_species", file("organic_species.tsv", speciesHead+"$Codex_Ent_Tubus_01_Name;\t2415500\ttubus\t\n"), "normal form"},
+		{"organic_species_twice", "organic_species", file("organic_species.tsv", speciesHead+"codex_ent_tubus_01\t2415500\ttubus\t\ncodex_ent_tubus_01\t2415500\ttubus\t\n"), "twice"},
+		{"organic_species_value_not_a_number", "organic_species", file("organic_species.tsv", speciesHead+"codex_ent_tubus_01\tmany\ttubus\t\n"), "not a whole number above 0"},
+		{"organic_species_value_a_fraction", "organic_species", file("organic_species.tsv", speciesHead+"codex_ent_tubus_01\t2415500.5\ttubus\t\n"), "not a whole number above 0"},
+		{"organic_species_value_not_above_zero", "organic_species", file("organic_species.tsv", speciesHead+"codex_ent_tubus_01\t0\ttubus\t\n"), "not a whole number above 0"},
+		{"organic_species_value_below_zero", "organic_species", file("organic_species.tsv", speciesHead+"codex_ent_tubus_01\t-2415500\ttubus\t\n"), "not a whole number above 0"},
+		{"missing_organic_species_file", "organic_species", fstest.MapFS{}, "organic_species"},
+		{"organic_genus_not_normal", "organic_genera", file("organic_genera.tsv", generaHead+"Tubus\t\tTubus\t\n"), "normal form"},
+		{"organic_genus_not_reduced", "organic_genera", file("organic_genera.tsv", generaHead+"tubus_genus\t\tTubus\t\n"), "normal form"},
+		{"organic_genus_twice", "organic_genera", file("organic_genera.tsv", generaHead+"tubus\t\tTubus\t\ntubus\t\tTubus\t\n"), "twice"},
+		{"organic_genus_other_key_not_normal", "organic_genera", file("organic_genera.tsv", generaHead+"tubers\tTube\tTuber\t\n"), "normal form"},
+		{"organic_genus_other_key_twice", "organic_genera", file("organic_genera.tsv", generaHead+"tubers\ttube\tTuber\t\ntubus\ttube\tTubus\t\n"), "twice"},
+		{"organic_genus_other_key_is_a_key", "organic_genera", file("organic_genera.tsv", generaHead+"tubus\t\tTubus\t\ntubers\ttubus\tTuber\t\n"), "twice"},
+		{"missing_organic_genera_file", "organic_genera", fstest.MapFS{}, "organic_genera"},
 		{"missing_manifest", "manifest", fstest.MapFS{}, "manifest"},
 		{"unknown_manifest_field", "manifest", file("manifest.json", `{"extra": 1}`), "unknown field"},
 	} {

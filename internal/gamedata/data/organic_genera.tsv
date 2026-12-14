@@ -1,0 +1,32 @@
+# The organic genera table: one row for each genus of a row of
+# organic_species.tsv, in the order of their names. The key is EDDI's genus
+# edname in lower case, from DataDefinitions/OrganicGenus.cs at the commit
+# data/manifest.json pins for EDDI. other_keys, written by hand, are other
+# keys a genus symbol reduces to, in normal form, with a space between two.
+# The name is the English name from EDDI's
+# DataDefinitions/Properties/OrganicGenus.resx at that commit, but brancae's,
+# written by hand as the game writes it. The unsure column, written by hand,
+# says why a row is in doubt. See data/manifest.json.
+genus	other_keys	name	unsure
+aleoids		Aleoida	
+vents		Amphora	The game's own English name for this genus has not been seen in a journal line. The name shown is EDDI's.
+sphere		Anemone	The game's own English name for this genus has not been seen in a journal line, and one of EDDI's example sale lines gives a species name as its genus text. The name shown is EDDI's.
+bacterial		Bacterium	
+cone		Bark Mounds	
+brancae		Brain Trees	
+cactoid		Cactoida	
+clypeus		Clypeus	
+conchas		Concha	
+ground_struct_ice		Crystalline Shards	
+electricae		Electricae	
+fonticulus		Fonticulua	
+shrubs		Frutexa	
+fumerolas		Fumerola	
+fungoids		Fungoida	
+osseus		Osseus	
+ingensradices		Radicoida	
+recepta		Recepta	
+stratum		Stratum	
+tubers	tube	Tuber	The game's own English name for this genus has not been seen in a journal line, and its second symbol, tube, rests on two other projects' reading of the game's symbol. The name shown is EDDI's.
+tubus		Tubus	
+tussocks		Tussock	

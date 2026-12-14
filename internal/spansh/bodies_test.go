@@ -3,6 +3,7 @@ package spansh
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -52,6 +53,17 @@ var bodyCases = []bodyCase{
 	// place, so later cases are added at the end.
 	{"IcyRingsInUnoccupiedSystems", "icy_rings_in_unoccupied_systems", icyRingsInUnoccupiedSystemsQuery()},
 	{"IcyRingsInAPowersSystems", "icy_rings_in_a_powers_systems", icyRingsInAPowersSystemsQuery()},
+	{"GeneraBacteriumOrFungoida", "genera_bacterium_or_fungoida", generaBacteriumOrFungoidaQuery()},
+}
+
+// generaBacteriumOrFungoidaQuery is a search for bodies within 50 ly of Sol
+// with Bacterium or Fungoida among their genera, with a page of 3. It is the
+// one case of the golden set that sends genera.
+func generaBacteriumOrFungoidaQuery() search.BodyQuery {
+	return search.BodyQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
+		Genera: []search.Genus{search.GenusBacterium, search.GenusFungoida},
+	}
 }
 
 // icyRingsInUnoccupiedSystemsQuery is a search for bodies within 100 ly of
@@ -184,6 +196,22 @@ func TestBodyFilterBuilders(t *testing.T) {
 			q.RingTypes = []search.RingType{search.RingMetalRich, search.RingMetallic, search.RingIcy}
 		})).filter(t, "rings"), `[{"type":["Metal Rich","Metallic","Icy"]}]`)
 	})
+	t.Run("Genera", func(t *testing.T) {
+		// Any of them: one group, under Spansh's own names, in the query's
+		// order, and no other filter.
+		b := buildBody(t, with(func(q *search.BodyQuery) {
+			q.Genera = []search.Genus{search.GenusBacterium, search.GenusFungoida}
+		}))
+		sameJSON(t, b.filter(t, "genuses"), `{"value":["Bacterial","Fungoids"]}`)
+		b.onlyFilters(t, "genuses")
+		sameJSON(t, buildBody(t, with(func(q *search.BodyQuery) {
+			q.Genera = []search.Genus{search.GenusCrystallineShard, search.GenusFrutexa, search.GenusAmphora}
+		})).filter(t, "genuses"), `{"value":["Crystalline Shards","Shrubs","Amphora Plants"]}`)
+		// A search by biological signals reads genera but sends none.
+		buildBody(t, with(func(q *search.BodyQuery) {
+			q.Signals = []search.SignalFilter{{Kind: search.SignalBiological}}
+		})).onlyFilters(t, "signals")
+	})
 	t.Run("SystemPowerStates", func(t *testing.T) {
 		// Any of them: one group, in Spansh's spelling, and no other filter.
 		b := buildBody(t, with(func(q *search.BodyQuery) {
@@ -237,8 +265,9 @@ func TestBodyFilterBuilders(t *testing.T) {
 			MaxGravityG: 1, MaxArrivalLS: 5000,
 			SystemPowerStates:       []search.PowerState{search.PowerStateExploited},
 			SystemControllingPowers: []string{"Yuri Grom"},
+			Genera:                  []search.Genus{search.GenusStratum},
 		}).onlyFilters(t, "distance", "is_landable", "subtype", "materials", "signals", "ring_signals", "rings",
-			"gravity", "distance_to_arrival", "system_power_state", "system_controlling_power")
+			"gravity", "distance_to_arrival", "system_power_state", "system_controlling_power", "genuses")
 	})
 	t.Run("RangeAlwaysCarriesComparison", func(t *testing.T) {
 		for _, e := range []namedRange{shareAtLeast("Iron", 0), countAtLeast("Biological", 1), {}} {
@@ -311,6 +340,7 @@ func TestBodyRequestsMatchGolden(t *testing.T) {
 				// the bodies search's own list too.
 				{fieldControllingPower, len(q.SystemControllingPowers) > 0},
 				{fieldSystemControllingPower, len(q.SystemControllingPowers) > 0},
+				{fieldGenuses, len(q.Genera) > 0},
 			} {
 				want := 0
 				if list.used {
@@ -327,7 +357,7 @@ func TestBodyRequestsMatchGolden(t *testing.T) {
 // decodeBodyFile decodes a recorded body search answer.
 func decodeBodyFile(t *testing.T, name string) search.BodyPage {
 	t.Helper()
-	page, err := decodeBodies(readFile(t, "responses/bodies/"+name))
+	page, err := decodeBodies(readFile(t, "responses/bodies/"+name), false)
 	if err != nil {
 		t.Fatalf("decoding %s: %v", name, err)
 	}
@@ -441,7 +471,7 @@ func TestDecodeBodies(t *testing.T) {
 		// it does not know keeps its hotspots and has no type.
 		page, err := decodeBodies([]byte(`{"count":1,"results":[{"name":"A",
 			"signals":[{"name":"Major Anomaly","count":1},{"name":"biological","count":2},{"name":"Thargoid","count":3}],
-			"rings":[{"name":"A Ring","type":"Crystalline","signals":[{"name":"Painite","count":1}]}]}]}`))
+			"rings":[{"name":"A Ring","type":"Crystalline","signals":[{"name":"Painite","count":1}]}]}]}`), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -456,7 +486,7 @@ func TestDecodeBodies(t *testing.T) {
 	})
 	t.Run("MissingOrNullKeysAreZero", func(t *testing.T) {
 		page, err := decodeBodies([]byte(`{"results":[{"name":"A"},
-			{"name":"B","is_landable":null,"gravity":null,"materials":null,"signals":null,"rings":null}]}`))
+			{"name":"B","is_landable":null,"gravity":null,"materials":null,"signals":null,"rings":null}]}`), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -476,12 +506,12 @@ func TestDecodeBodies(t *testing.T) {
 		if len(page.Bodies) != 0 || page.Bodies == nil || page.Total != 0 || page.TotalIsCapped {
 			t.Errorf("page = %+v, want an empty list", page)
 		}
-		if page, err := decodeBodies([]byte(`{"count":0}`)); err != nil || page.Bodies == nil || len(page.Bodies) != 0 {
+		if page, err := decodeBodies([]byte(`{"count":0}`), false); err != nil || page.Bodies == nil || len(page.Bodies) != 0 {
 			t.Errorf("no results key: %+v, %v", page, err)
 		}
 	})
 	t.Run("CappedCount", func(t *testing.T) {
-		page, err := decodeBodies([]byte(`{"count":10000,"results":[]}`))
+		page, err := decodeBodies([]byte(`{"count":10000,"results":[]}`), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -491,8 +521,12 @@ func TestDecodeBodies(t *testing.T) {
 	})
 	t.Run("EveryRecordedAnswer", func(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindBodies) {
-			if _, err := decodeBodies(s.data); err != nil {
-				t.Errorf("%s: %v", s.name, err)
+			// Both ways: every recorded answer decodes, with its genera and
+			// without them.
+			for _, genera := range []bool{false, true} {
+				if _, err := decodeBodies(s.data, genera); err != nil {
+					t.Errorf("%s, genera %t: %v", s.name, genera, err)
+				}
 			}
 		}
 	})
@@ -504,7 +538,7 @@ func TestDecodeBodies(t *testing.T) {
 			`{"results":[{"signals":[{"name":"Biological","count":2.5}]}]}`,
 			`{"results":[{"rings":[{"name":"A Ring","signals":{}}]}]}`, `{"results":[{"is_landable":"yes"}]}`,
 		} {
-			_, err := decodeBodies([]byte(data))
+			_, err := decodeBodies([]byte(data), false)
 			if ce := asContract(t, err); ce.Source != sourceName {
 				t.Errorf("%s: source = %q", data, ce.Source)
 			}
@@ -512,9 +546,9 @@ func TestDecodeBodies(t *testing.T) {
 	})
 }
 
-// TestDecodeBodyValueLists checks that the five body value lists decode from
-// the recorded answers, with Spansh's own spellings, and that Names serves
-// the three open vocabularies read from them.
+// TestDecodeBodyValueLists checks that the body value lists decode from the
+// recorded answers, with Spansh's own spellings, and that Names serves the
+// three open vocabularies read from them.
 func TestDecodeBodyValueLists(t *testing.T) {
 	for _, c := range []struct {
 		field listField
@@ -528,11 +562,21 @@ func TestDecodeBodyValueLists(t *testing.T) {
 		{fieldSubtype, 61, []string{"Earth-like world", "Water world", "Rocky body", "High metal content world"}},
 		{fieldSystemPowerState, 4, []string{"Exploited", "Fortified", "Stronghold", "Unoccupied"}},
 		{fieldSystemControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Zemina Torval"}},
+		// Exactly the 21 names genusNames gives, each once, so the mapping
+		// and the list are one to one; no name for Radicoida.
+		{fieldGenuses, 21, []string{
+			"Aleoids", "Amphora Plants", "Anemones", "Bacterial", "Bark Mounds", "Brain Trees", "Cactoids",
+			"Clypeus", "Conchas", "Crystalline Shards", "Electricae", "Fonticulus", "Fumerolas", "Fungoids",
+			"Osseus", "Recepta", "Shrubs", "Stratum", "Tubers", "Tubus", "Tussocks",
+		}},
 	} {
 		t.Run(c.field.name, func(t *testing.T) {
 			list := recordedList(t, c.field)
 			if len(list) != c.count {
 				t.Errorf("%d values, want the %d recorded", len(list), c.count)
+			}
+			if c.field == fieldGenuses && !slices.Equal(slices.Sorted(slices.Values(list)), mapValues(genusNames)) {
+				t.Errorf("the list %q is not the names genusNames gives", list)
 			}
 			for _, want := range c.holds {
 				if !slices.Contains(list, want) {
@@ -593,12 +637,18 @@ func TestMissingBodyMappedValueStopsSearch(t *testing.T) {
 		field   listField
 		edited  string // the recorded list, minus the string
 		missing string
+		value   string // the domain's value the error names
 		query   search.BodyQuery
 	}{
-		{"BodySignal", fieldSignals, "signals_without_biological", `"Biological" is not in Spansh's signals list`, bodyCases[1].query},
-		{"RingType", fieldRings, "rings_without_metal_rich", `"Metal Rich" is not in Spansh's rings list`, bodyCases[3].query},
+		{"BodySignal", fieldSignals, "signals_without_biological", `"Biological" is not in Spansh's signals list`,
+			string(search.SignalBiological), bodyCases[1].query},
+		{"RingType", fieldRings, "rings_without_metal_rich", `"Metal Rich" is not in Spansh's rings list`,
+			string(search.RingMetalRich), bodyCases[3].query},
 		{"SystemPowerState", fieldSystemPowerState, "system_power_state_without_unoccupied",
-			`"Unoccupied" is not in Spansh's system_power_state list`, icyRingsInUnoccupiedSystemsQuery()},
+			`"Unoccupied" is not in Spansh's system_power_state list`, string(search.PowerStateUnoccupied),
+			icyRingsInUnoccupiedSystemsQuery()},
+		{"Genus", fieldGenuses, "genuses_without_bacterial", `"Bacterial" is not in Spansh's genuses list`,
+			string(search.GenusBacterium), generaBacteriumOrFungoidaQuery()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
@@ -610,6 +660,10 @@ func TestMissingBodyMappedValueStopsSearch(t *testing.T) {
 				t.Errorf("source = %q, want %q", ce.Source, sourceName)
 			}
 			wantDetail(t, ce, c.missing)
+			var missing *search.SourceValueMissingError
+			if !errors.As(err, &missing) || missing.Value != c.value {
+				t.Errorf("error = %v (%T), want a *search.SourceValueMissingError naming %q", err, err, c.value)
+			}
 			if len(page.Bodies) != 0 {
 				t.Errorf("%d rows returned with the error", len(page.Bodies))
 			}
@@ -639,6 +693,7 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 
 			SystemPowerStates:       []search.PowerState{search.PowerStateFortified},
 			SystemControllingPowers: []string{"Yuri Grom"},
+			Genera:                  []search.Genus{search.GenusStratum},
 		})
 		if _, _, err := c.bodySearch(ctx, q); err != nil {
 			t.Fatalf("the service's own query: %v", err)
@@ -646,6 +701,7 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 		q.Subtypes, q.Materials = slices.Clone(q.Subtypes), slices.Clone(q.Materials)
 		q.Signals, q.Hotspots, q.RingTypes = slices.Clone(q.Signals), slices.Clone(q.Hotspots), slices.Clone(q.RingTypes)
 		q.SystemPowerStates, q.SystemControllingPowers = slices.Clone(q.SystemPowerStates), slices.Clone(q.SystemControllingPowers)
+		q.Genera = slices.Clone(q.Genera)
 		change(&q)
 		return q
 	}
@@ -659,6 +715,8 @@ func TestBodySearchRejectsUnnormalisedQuery(t *testing.T) {
 		"HotspotCountNegative":             every(func(q *search.BodyQuery) { q.Hotspots[0].MinCount = -1 }),
 		"UnmappedSystemPowerState":         every(func(q *search.BodyQuery) { q.SystemPowerStates[0] = "contested" }),
 		"UnresolvedSystemControllingPower": every(func(q *search.BodyQuery) { q.SystemControllingPowers[0] = "yuri grom" }),
+		// Spansh's own name for a genus is not a domain value.
+		"UnmappedGenus": every(func(q *search.BodyQuery) { q.Genera[0] = "Stratum" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := c.bodySearch(ctx, q)

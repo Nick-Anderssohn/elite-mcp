@@ -353,6 +353,37 @@
 // its `UpdatedAt` lies inside the window of `UpdatedAfter`, ends included. A
 // row that breaks one is a `*SourceContractError` naming the row.
 //
+// # Genera
+//
+// A genus of organic life is the closed set `Genus` (`AllGenera`, 21 values:
+// `aleoida`, `amphora`, `anemone`, `bacterium`, `bark_mounds`, `brain_trees`,
+// `cactoida`, `clypeus`, `concha`, `crystalline_shards`, `electricae`,
+// `fonticulua`, `frutexa`, `fumerola`, `fungoida`, `osseus`, `recepta`,
+// `stratum`, `tuber`, `tubus`, `tussock`). Each is a name of the genus table
+// of `gamedata`, the game's English name for the genus, in lower case with _
+// for a space, so that a name the exobiology log gives works in a body search
+// as it is; `search` imports no `gamedata`, and the app's
+// `TestGeneraAgreeWithSearch` holds the two lists together. Radicoida, which
+// the source's list of genera has no name for, is not among them.
+// `MaxGenera`, 3, is the most genera one `BodyQuery` may give.
+//
+// `BodyQuery.Genera` asks for a body with any of its genera. `Normalize`
+// refuses more than `MaxGenera` values as given (`ProblemAboveMax`, for the
+// field `Genera`, before any value is read), refuses a value outside
+// `AllGenera` (`ProblemNotInSet`), and drops a repeated value, keeping the
+// first. `Service` neither resolves nor trims them: they are a closed set.
+//
+// `BodyQuery.ReadsGenera` is the one rule of which queries read genera: a
+// query with `Genera`, or with a signal filter of the kind `biological`. The
+// adapter decodes a row's genera only for such a query, and verification reads
+// the same rule. `Body.Genera` holds the genera the source lists for the
+// body, as values of `AllGenera`, each once, in the source's order, a name the
+// source's mapping lacks left out; it is nil for a query that does not read
+// genera, and nil when the source lists none. `VerifyBodies` rejects, as a
+// `*SourceContractError` naming the row, a row of a query with `Genera` that
+// holds none of them, so a star, which never holds a genus, breaks it, and a
+// row of a query that does not read genera that holds any.
+//
 // # Imports
 //
 // Imports no HTTP, no MCP and no adapter.

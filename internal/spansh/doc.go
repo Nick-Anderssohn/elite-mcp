@@ -177,8 +177,8 @@
 // they, are `coveredLists`: a system search's `allegiance`, `security` and
 // `power_state`, a body search's `system_power_state`, and a station search's
 // `government`, `material_trader` and `technology_broker`; station services,
-// body signals, station types, star kinds, ring types and module ratings are
-// not covered. The note is made by `noteUnmapped` where each covered filter is
+// body signals, station types, star kinds, ring types, module ratings and
+// genera are not covered. The note is made by `noteUnmapped` where each covered filter is
 // built, after its values were checked, never in `mapped` or `mappedEach`,
 // under the query field's Go name: `Allegiances`, `Securities`, `PowerStates`
 // when the caller named states, `PledgeRole` when they are a role of
@@ -193,6 +193,35 @@
 // `criminal_surface_since`, replayed on a clock of its own, the time it was
 // sent, which the manifest's note gives, as the rare goods search is, hold the
 // four filters, and their rows `government`, `allegiance` and `body_name`.
+//
+// # Genera
+//
+// It maps each genus of organic life (`search.Genus`, the game's English name
+// in lower case) to Spansh's own name for it (`genusNames`), one name a genus
+// and no second spelling, written exactly as Spansh's list spells it, since
+// Spansh matches a name only in its own case: `bacterium` to `Bacterial`,
+// `frutexa` to `Shrubs`, `amphora` to `Amphora Plants`. It reads the bodies
+// search's `genuses`, a simple list, which held those 21 names and no name for
+// Radicoida on 2026-12-14. A body search with `Genera` writes `"genuses":
+// {"value": [...]}` through the group builder, every mapped name in the
+// query's order, two values meaning either, each checked against the list
+// first by `mapped`, so a name the list lacks is a
+// `*search.SourceValueMissingError` naming the genus and no search is sent; a
+// query with no genera writes no such filter. A row's `genuses`, a list of
+// objects each with a `name`, is decoded only for a query that reads genera,
+// `search`'s one rule `search.BodyQuery.ReadsGenera`, which holds for a query
+// with genera and for one with a biological signal filter (`decodeBodies`'s
+// second argument), so no other search fails on it: each name through the
+// mapping read the other way, each genus once, in Spansh's order, a name the
+// mapping lacks left out; a missing, null or empty list gives none, and a list
+// of another shape is a `*search.SourceContractError` naming the row.
+// `genuses` is not a covered list, so no note is made for it; instead
+// `TestLiveBodyLists` fails on a name of Spansh's list that `genusNames` lacks,
+// as on a mapped name the list lacks. The recorded search
+// `genera_bacterium_or_fungoida`, the bodies within 50 ly of Sol with
+// Bacterium or Fungoida, replays through the service and the adapter, and its
+// copy with every row's genera edited, `genera_filter_ignored`, shows that
+// verification catches a genus filter Spansh ignored.
 //
 // # Tests, HTTP and recorded answers
 //

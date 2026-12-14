@@ -41,7 +41,7 @@ func TestDecodeBodySystemPowerplay(t *testing.T) {
 		{"name":"A","system_power_state":"Contested","system_controlling_power":"Made Up Power"},
 		{"name":"B"},
 		{"name":"C","system_power_state":null,"system_controlling_power":null},
-		{"name":"D","system_power_state":"Fortified"}]}`))
+		{"name":"D","system_power_state":"Fortified"}]}`), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestDecodeBodySystemPowerplay(t *testing.T) {
 		`{"results":[{"system_power_state":1}]}`,
 		`{"results":[{"system_controlling_power":["Jerome Archer"]}]}`,
 	} {
-		_, err := decodeBodies([]byte(data))
+		_, err := decodeBodies([]byte(data), false)
 		if ce := asContract(t, err); ce.Source != sourceName {
 			t.Errorf("%s: source = %q", data, ce.Source)
 		}

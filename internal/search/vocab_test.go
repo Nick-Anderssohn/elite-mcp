@@ -77,6 +77,13 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("RingType", func(t *testing.T) {
 		closedSet(t, search.AllRingTypes, []string{"icy", "metal_rich", "metallic", "rocky"})
 	})
+	t.Run("Genus", func(t *testing.T) {
+		closedSet(t, search.AllGenera, []string{
+			"aleoida", "amphora", "anemone", "bacterium", "bark_mounds", "brain_trees", "cactoida",
+			"clypeus", "concha", "crystalline_shards", "electricae", "fonticulua", "frutexa",
+			"fumerola", "fungoida", "osseus", "recepta", "stratum", "tuber", "tubus", "tussock",
+		})
+	})
 	t.Run("Allegiance", func(t *testing.T) {
 		closedSet(t, search.AllAllegiances, []string{
 			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid", "guardian",
@@ -136,6 +143,9 @@ func TestLimits(t *testing.T) {
 	if search.MaxMaterials != 3 || search.MaxHotspots != 2 || search.MaxRings != 2 {
 		t.Errorf("MaxMaterials, MaxHotspots, MaxRings = %d, %d, %d, want 3, 2, 2",
 			search.MaxMaterials, search.MaxHotspots, search.MaxRings)
+	}
+	if search.MaxGenera != 3 {
+		t.Errorf("MaxGenera = %d, want 3", search.MaxGenera)
 	}
 	// Every hotspot filter keeps the ring that shows it.
 	if search.MaxRings < search.MaxHotspots {

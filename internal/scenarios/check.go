@@ -337,6 +337,28 @@ func listHas(field, want string) rowRule {
 	}
 }
 
+// listHasOneOf requires the row's list field to contain at least one of
+// wants, each compared as it is written: a word written otherwise is none of
+// them.
+func listHasOneOf(field string, wants ...string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s list", field)
+		}
+		list, ok := raw.([]any)
+		if !ok {
+			return fmt.Errorf("%s is %T, want a list", field, raw)
+		}
+		for _, want := range wants {
+			if slices.Contains(list, any(want)) {
+				return nil
+			}
+		}
+		return fmt.Errorf("%s %v holds none of %v", field, list, wants)
+	}
+}
+
 // listHasEntry requires the row's list field to hold one object whose fields
 // include every field of want, with the same values: a module's name, class
 // and rating must all be on the one entry. Numbers in want are float64, as

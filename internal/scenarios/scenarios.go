@@ -709,6 +709,24 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Genera by the names exobiology_log gives, which the server
+			// sends to Spansh under Spansh's own names; two genera mean
+			// either. The check asserts no count and no body's name.
+			ID:       "B7",
+			Question: "Which bodies within 50 ly of Sol have Bacterium or Fungoida?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  50,
+				"genera":           []string{"bacterium", "fungoida"},
+			},
+			WantRows: true,
+			Check: eachBody(byDistance,
+				atMost("distance_ly", 50),
+				listHasOneOf("genera", "bacterium", "fungoida"),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",

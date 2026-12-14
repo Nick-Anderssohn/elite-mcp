@@ -650,6 +650,11 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"bodies_atmospheres_blank_name", bodiesTool, bodies(map[string]any{"atmospheres": []string{"No atmosphere", " "}})},
 		{"bodies_atmospheres_not_strings", bodiesTool, bodies(map[string]any{"atmospheres": []any{1}})},
 		{"bodies_reference_system_only_not_a_boolean", bodiesTool, bodies(map[string]any{"reference_system_only": "yes"})},
+		{"bodies_genera_too_many", bodiesTool, bodies(map[string]any{"genera": search.AllGenera()[:search.MaxGenera+1]})},
+		{"bodies_unknown_genus", bodiesTool, bodies(map[string]any{"genera": []string{"radicoida"}})},
+		// Spansh's own name of a genus is not a word of the tool.
+		{"bodies_spansh_genus_name", bodiesTool, bodies(map[string]any{"genera": []string{"Bacterial"}})},
+		{"bodies_genera_not_a_list", bodiesTool, bodies(map[string]any{"genera": "bacterium"})},
 		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},

@@ -447,6 +447,7 @@ func TestChecks(t *testing.T) {
 		"rings": []any{map[string]any{"name": "B Ring", "type": "metal_rich"}, icyRing}}
 	b6 := map[string]any{"name": "A", "distance_ly": 0.0, "system_power_state": "stronghold", "system_controlling_power": "Jerome Archer",
 		"rings": []any{icyRing}}
+	b7 := map[string]any{"name": "A", "distance_ly": 6.57, "genera": []any{"bacterium", "fungoida", "osseus"}}
 	y4 := map[string]any{"name": "Achenar", "distance_ly": 0.0, "security": "high", "controlling_power": "A. Lavigny-Duval"}
 	y5 := map[string]any{"name": "A", "distance_ly": 99.99, "security": "medium_criminal", "government": "Anarchy"}
 
@@ -2134,6 +2135,16 @@ func TestChecks(t *testing.T) {
 		{"B6", "no_icy_ring", bodies(row(b6, map[string]any{"rings": []any{map[string]any{"name": "A Ring", "type": "metallic"}}})), false},
 		{"B6", "too_far", bodies(row(b6, map[string]any{"distance_ly": 20.01})), false},
 		{"B6", "out_of_order", bodies(row(b6, map[string]any{"distance_ly": 9.88}), b6), false},
+
+		// Either genus is right, beside any other.
+		{"B7", "right", bodies(b7, row(b7, map[string]any{"distance_ly": 50.0, "genera": []any{"stratum", "fungoida"}})), true},
+		{"B7", "empty", bodies(), true},
+		{"B7", "too_far", bodies(row(b7, map[string]any{"distance_ly": 50.01})), false},
+		{"B7", "no_genera", bodies(row(b7, map[string]any{"genera": nil})), false},
+		{"B7", "another_genus_only", bodies(row(b7, map[string]any{"genera": []any{"stratum"}})), false},
+		{"B7", "spansh_name", bodies(row(b7, map[string]any{"genera": []any{"Bacterial"}})), false},
+		{"B7", "genera_not_a_list", bodies(row(b7, map[string]any{"genera": "bacterium"})), false},
+		{"B7", "out_of_order", bodies(row(b7, map[string]any{"distance_ly": 9.88}), b7), false},
 
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},

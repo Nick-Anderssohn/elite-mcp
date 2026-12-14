@@ -1,0 +1,301 @@
+{
+  "count": 723,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "atmosphere": "Thin Argon",
+      "body_id": 17,
+      "distance": 6.56919301550807,
+      "distance_to_arrival": 1822.764628,
+      "genuses": [
+        {
+          "name": "Bacterial"
+        },
+        {
+          "name": "Fungoids"
+        },
+        {
+          "name": "Osseus"
+        },
+        {
+          "name": "Fonticulus"
+        }
+      ],
+      "gravity": 0.258368614255124,
+      "id": "612512509680962384",
+      "id64": 612512509680962384,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Arsenic",
+          "share": 1.717832
+        },
+        {
+          "name": "Carbon",
+          "share": 18.584896
+        },
+        {
+          "name": "Chromium",
+          "share": 8.240626
+        },
+        {
+          "name": "Iron",
+          "share": 18.323364
+        },
+        {
+          "name": "Mercury",
+          "share": 0.800151
+        },
+        {
+          "name": "Nickel",
+          "share": 13.859026
+        },
+        {
+          "name": "Niobium",
+          "share": 1.252304
+        },
+        {
+          "name": "Phosphorus",
+          "share": 11.898367
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.101286
+        },
+        {
+          "name": "Yttrium",
+          "share": 1.094433
+        },
+        {
+          "name": "Zirconium",
+          "share": 2.12772
+        }
+      ],
+      "name": "Luhman 16 B 3",
+      "signal_count": 9,
+      "signals": [
+        {
+          "count": 5,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 4,
+          "name": "Biological"
+        }
+      ],
+      "signals_updated_at": "2026-12-13T21:02:40Z",
+      "subtype": "Rocky Ice world",
+      "system_controlling_power": "Aisling Duval",
+      "system_id64": 22960358574928,
+      "system_name": "Luhman 16",
+      "system_power_state": "Stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-13T21:08:49Z"
+    },
+    {
+      "atmosphere": "Thin Argon",
+      "body_id": 19,
+      "distance": 6.56919301550807,
+      "distance_to_arrival": 1707.224727,
+      "genuses": [
+        {
+          "name": "Fonticulus"
+        },
+        {
+          "name": "Bacterial"
+        }
+      ],
+      "gravity": 0.219789945956969,
+      "id": "684570103718890320",
+      "id64": 684570103718890320,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 20.123091
+        },
+        {
+          "name": "Germanium",
+          "share": 3.452832
+        },
+        {
+          "name": "Iron",
+          "share": 16.449301
+        },
+        {
+          "name": "Mercury",
+          "share": 0.718314
+        },
+        {
+          "name": "Nickel",
+          "share": 12.441562
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.883149
+        },
+        {
+          "name": "Sulphur",
+          "share": 23.930523
+        },
+        {
+          "name": "Technetium",
+          "share": 0.588325
+        },
+        {
+          "name": "Tungsten",
+          "share": 0.903232
+        },
+        {
+          "name": "Vanadium",
+          "share": 4.039375
+        },
+        {
+          "name": "Zinc",
+          "share": 4.470304
+        }
+      ],
+      "name": "Luhman 16 B 4",
+      "signal_count": 20,
+      "signals": [
+        {
+          "count": 18,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 2,
+          "name": "Biological"
+        }
+      ],
+      "signals_updated_at": "2026-12-13T05:17:37Z",
+      "subtype": "Icy body",
+      "system_controlling_power": "Aisling Duval",
+      "system_id64": 22960358574928,
+      "system_name": "Luhman 16",
+      "system_power_state": "Stronghold",
+      "type": "Planet",
+      "updated_at": "2026-12-13T21:22:24Z"
+    },
+    {
+      "atmosphere": "Thin Neon",
+      "body_id": 15,
+      "distance": 10.3688799720606,
+      "distance_to_arrival": 93705.202696,
+      "genuses": [
+        {
+          "name": "Bacterial"
+        }
+      ],
+      "gravity": 0.446128173753441,
+      "id": "540437321309506384",
+      "id64": 540437321309506384,
+      "is_landable": true,
+      "materials": [
+        {
+          "name": "Carbon",
+          "share": 19.169878
+        },
+        {
+          "name": "Chromium",
+          "share": 7.101165
+        },
+        {
+          "name": "Iron",
+          "share": 15.789726
+        },
+        {
+          "name": "Nickel",
+          "share": 11.942688
+        },
+        {
+          "name": "Niobium",
+          "share": 1.079144
+        },
+        {
+          "name": "Phosphorus",
+          "share": 12.272884
+        },
+        {
+          "name": "Ruthenium",
+          "share": 0.975116
+        },
+        {
+          "name": "Selenium",
+          "share": 3.567917
+        },
+        {
+          "name": "Sulphur",
+          "share": 22.796955
+        },
+        {
+          "name": "Tin",
+          "share": 1.01347
+        },
+        {
+          "name": "Zinc",
+          "share": 4.291057
+        }
+      ],
+      "name": "Ross 248 B 2",
+      "signal_count": 14,
+      "signals": [
+        {
+          "count": 13,
+          "name": "Planetary Mining Location"
+        },
+        {
+          "count": 1,
+          "name": "Biological"
+        }
+      ],
+      "signals_updated_at": "2026-12-13T11:56:56Z",
+      "subtype": "Icy body",
+      "system_controlling_power": "Jerome Archer",
+      "system_id64": 5366025046864,
+      "system_name": "Ross 248",
+      "system_power_state": "Exploited",
+      "type": "Planet",
+      "updated_at": "2026-12-13T18:31:26Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 50,
+        "min": 0
+      },
+      "genuses": {
+        "value": [
+          "Bacterial",
+          "Fungoids"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "79C322CE-F7AF-11F1-A745-FD0E12E7F0E2",
+  "size": 3
+}

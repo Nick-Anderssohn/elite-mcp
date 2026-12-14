@@ -25,6 +25,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Engineering planner (`engineering_plan`, `material_trade`) | How many rolls raise a rank is not known, so the totals leave out the rolls that raise it, and the answer says so in a note beside them whenever a grade must wait for the rank. |
 | Synthesis (`synthesis`) | The list is EDEngineer's of March 2024 and is known to lack recipes; which modules a recipe refills and the ship's ammunition, limpets and cargo room are not shown |
 | Powerplay pledge, rank and merits (`powerplay_status`) | The weekly assignments and what a rank unlocks are not in the journal, and are not shown |
+| The player's credits (`commander_status`) | Once the game has closed, `Status.json` holds no balance, so the credits are the last login's: the purchases, sales, rewards and costs the journal shows since are not added up, and the answer warns that the balance may be out of date. Adding them up would take a decoder for each of about 40 kinds of line that move credits |
 | The fines and bounties on the player (`fines_and_bounties`) | Notoriety, crime tiers and where the player is wanted are not shown |
 | A log of the player's market trades (`trade_log`) | Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
 | The market the player last opened (`current_market`) | Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |

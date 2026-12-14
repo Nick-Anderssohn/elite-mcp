@@ -111,6 +111,7 @@ var warningParts = map[commander.WarningKind]part{
 	commander.WarnCargoFileOfTheSRV:         cargoPart,
 	commander.WarnStoredEngineeringNotKnown: storedModulesPart,
 	commander.WarnRankRewardNotCounted:      materialsPart,
+	commander.WarnCreditsFromLogin:          creditsPart,
 }
 
 // warningText is what the model reads for a warning: why, and for a kind
@@ -219,12 +220,20 @@ func warningWhy(w commander.Warning) string {
 		return plural(w.Count, "payment line", "payment lines") + " cleared no row: " +
 			"the estimate did not hold what such a line paid, holds it under another name, " +
 			"or the line named no faction and did not say it paid all."
+	case commander.WarnCreditsFromLogin:
+		return creditsFromLoginSentence
 	case commander.WarnDeathsNotFollowed:
 		return plural(w.Count, "death", "deaths") + " came after the earliest crime line of the rows and records, " +
 			"and the server does not follow what a death clears: what is shown may be paid already."
 	}
 	return "The server noted something about this answer that this version has no words for."
 }
+
+// creditsFromLoginSentence is the words of WarnCreditsFromLogin, before the
+// credits' action. It names no line and no amount, and does not say the
+// balance changed: the server does not know.
+const creditsFromLoginSentence = "The credits are the balance the game wrote at the last login, at credits_as_of, " +
+	"and the server does not add the purchases, sales, rewards or costs the journal shows since, so the credits may be out of date."
 
 // newerGameSentence is the words of WarnGameNewerThanChecked. It names no
 // action, and the kind is not in warningParts: nothing the player does in

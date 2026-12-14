@@ -74,14 +74,17 @@ func NewTracker(src Source, now func() time.Time) *Tracker {
 
 // Status answers who, where and in what the player is, and with how many
 // credits. It needs a login, a place and the ship, and reads Status.json.
+// Its Meta warns when the credits are the login's balance.
 func (t *Tracker) Status(ctx context.Context) (StatusView, error) {
 	return ask(ctx, t, question[StatusView]{
 		needs:  statusNeeds,
 		status: true,
 		take: func(r reading) StatusView {
 			name, _ := r.state.Commander()
+			meta := r.meta
+			meta.Warnings = append(meta.Warnings, creditsWarnings(r.status.credits)...)
 			return StatusView{
-				Meta:       r.meta,
+				Meta:       meta,
 				Commander:  name,
 				Place:      r.state.Place(),
 				Ship:       r.state.Ship(),

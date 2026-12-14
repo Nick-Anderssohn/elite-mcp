@@ -153,6 +153,13 @@
 // the status and the cargo view, and an empty word or one of only spaces is
 // not known.
 //
+// The credits are the balance of `Status.json` when the file holds one that
+// is not older than the latest login's `GameLoaded`, and else that login's.
+// No journal line after the login is applied to a login's balance, so
+// `StatusView` then carries `WarnCreditsFromLogin` in its `Meta`, a warning
+// that holds no value. The game writes `Status.json` without a balance once
+// it has closed.
+//
 // # The loadout and the ship's power
 //
 // The loadout is the game's last `Loadout` line for the ship, patched by every

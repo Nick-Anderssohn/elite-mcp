@@ -17,19 +17,17 @@ Its tables and rule texts were last checked against the game's version 4.5.0.0 (
 
 **Built so far:** cycles 1 to 44, all merged into `feat/searches`; cycles 1 to 41 are in `main`. The latest run was `requests-42-44` (cycles 42 to 44, exobiology: the data and ledger, the `exobiology_log` tool with the instructions rewritten and the text of `mean_price_cr` corrected, and a genus filter in `find_bodies`), finished on 2026-12-14. It stopped once, before plan 43, on a protected rule that plan 42's code read differently; the owner kept the code and amended the words (`docs/plans/README.md`). Its report is `pr-cycle-orchestrator-requests-42-44-tough-calls.md` in the state folder.
 
+After the run, on 2026-12-14, `commander_status` gained a warning, made in the session without a cycle: once the game has closed, `Status.json` holds no balance, and the credits are the last login's, with no journal line since applied to them. The answer now says they may be out of date (`commander.WarnCreditsFromLogin`). Adding the lines up is not built (`docs/features.md`).
+
 **Branches:**
 
 - `main` is at `17ebfac`, the merge of PR #59.
-- `feat/searches` is at `c7ee77d` (the merge of cycle 44) plus the docs commit that records the run. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
-- The standing PR, #61, goes from `feat/searches-main` (at `c7ee77d`) to `main` and holds cycles 42 to 44. It is open; the owner merges it with a merge commit. The cycle branches of every run are still on GitHub.
+- `feat/searches` is at `c7ee77d` (the merge of cycle 44) plus the docs commit that records the run and the commit of the credits warning. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- The standing PR, #61, goes from `feat/searches-main` to `main` and holds cycles 42 to 44, the docs commit and the credits warning; `feat/searches-main` is level with `feat/searches`. It is open; the owner merges it with a merge commit. The cycle branches of every run are still on GitHub.
 
 **How a run is launched:** through `/run-pr-cycles`, on the owner's word only, with the arguments of the last launch, `plans/set-42/launch-args.json` (git-ignored): `repoSlug` `Nick-Anderssohn/elite-mcp`, `baseBranch` `feat/searches`, the same `stateDir` (the folder `.pr-runs/elite-mcp` in the user's home, written `C:/...`), `autoMerge` true, `copilot` false, `skipCi` true, `maxReviewRounds` 5, the same `worktreeSetup`, and no `additionalReviewerPaths` (the repository has no `.claude/agents/`). Each run has a new `runId` and a fresh `launchMessageNote`. The run's report is written to the state folder as `pr-cycle-orchestrator-<runId>-tough-calls.md`; worktrees it leaves there are the owner's to clean up. After a run, its plans are copied to `docs/plans/` and listed in its `README.md`.
 
 **The owner's own copy of the server** is `elite-mcp-stable.exe` at version `main-17ebfac`, built on 2026-12-13 with the `rebuild-stable` skill; the copy before it, `main-c3ffc0f`, is kept beside it as `elite-mcp-stable.previous.exe`. It is rebuilt only on the owner's word, and the owner restarts the Claude desktop app to start a new copy. It has none of cycles 42 to 44 yet.
-
-## In progress
-
-- Fixing the bug that `commander_status` gives the balance of the last login after the game closes: `Status.json` then has no `Balance`, the tool applies no credit-changing journal line after `LoadGame`, and it gives no warning. The report is in the git-ignored `plans/bugs/commander-status-credits-after-shutdown.md`.
 
 ## Next steps, in order
 

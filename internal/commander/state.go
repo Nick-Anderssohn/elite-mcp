@@ -977,6 +977,17 @@ func (s *State) judgeStatus(f SideFile[Status]) statusJudgement {
 	return j
 }
 
+// creditsWarnings returns the warnings StatusView carries in its Meta for
+// its credits: a WarnCreditsFromLogin when they are known and are the latest
+// login's balance, to which no journal line after the login is applied. It
+// holds no value.
+func creditsWarnings(c Credits) []Warning {
+	if c.Known != KnownYes || c.FromStatusFile {
+		return nil
+	}
+	return []Warning{{Kind: WarnCreditsFromLogin}}
+}
+
 // sideFileWarnings returns the warnings a side file's state gives, the one
 // place that decides it for the five judges: a file not ready gives
 // WarnSideFileNotReady and a file unusable WarnSideFileUnusable, each naming

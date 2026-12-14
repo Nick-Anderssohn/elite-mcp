@@ -30,5 +30,7 @@
   "station_type": "Orbis",
   "system": "Sol",
   "system_seen_at": "2026-12-02T09:00:10Z",
-  "warnings": []
+  "warnings": [
+    "The credits are the balance the game wrote at the last login, at credits_as_of, and the server does not add the purchases, sales, rewards or costs the journal shows since, so the credits may be out of date. The game writes them at each login."
+  ]
 }

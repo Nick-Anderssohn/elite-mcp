@@ -187,6 +187,7 @@ var warningKinds = []namedKind{
 	{"crime_lines_not_read", commander.WarnCrimeLinesNotRead},
 	{"payments_matching_nothing", commander.WarnPaymentsMatchingNothing},
 	{"deaths_not_followed", commander.WarnDeathsNotFollowed},
+	{"credits_from_login", commander.WarnCreditsFromLogin},
 }
 
 // TestWarningWording checks the sentence of each kind of warning, as the
@@ -380,6 +381,12 @@ func TestWarningWording(t *testing.T) {
 				"1 death came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
 			{commander.Warning{Kind: commander.WarnDeathsNotFollowed, Count: 3},
 				"3 deaths came after the earliest crime line of the rows and records, and the server does not follow what a death clears: what is shown may be paid already."},
+		},
+		"credits_from_login": {
+			// It ends with the credits' action, as every warning that a part
+			// may be out of date does.
+			{commander.Warning{Kind: commander.WarnCreditsFromLogin, Count: 7},
+				"The credits are the balance the game wrote at the last login, at credits_as_of, and the server does not add the purchases, sales, rewards or costs the journal shows since, so the credits may be out of date. The game writes them at each login."},
 		},
 		"material_unsure": {
 			{commander.Warning{Kind: commander.WarnMaterialUnsure, Symbol: "tg_abrasion02", Reason: "The sources disagree on its grade."},

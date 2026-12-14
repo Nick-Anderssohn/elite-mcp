@@ -583,7 +583,7 @@ func TestStateAndTrackerAgree(t *testing.T) {
 	name, _ := s.Commander()
 	got := StatusView{
 		Meta: Meta{AsOf: s.AsOf(), TakenAt: v.TakenAt, Game: s.Game(), LoginArriving: s.LoginArriving(),
-			Warnings: s.Warnings(), Counts: v.Counts},
+			Warnings: append(s.Warnings(), creditsWarnings(s.Credits())...), Counts: v.Counts},
 		Commander: name, Place: s.Place(), Ship: s.Ship(), Credits: s.Credits(),
 		LegalState: LegalState{Known: NotWrittenYet},
 	}

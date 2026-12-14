@@ -10,7 +10,8 @@
 // `synthesis`, `missions`, `commander_ranks`, `unclaimed_vouchers`,
 // `stored_ships`, `stored_modules`, `powerplay_status`,
 // `current_system_politics`, `current_system_signals`,
-// `fines_and_bounties`, `trade_log` and `current_market`. Each tool asks a
+// `fines_and_bounties`, `trade_log`, `current_market` and
+// `exobiology_log`. Each tool asks a
 // `Tracker` interface
 // (which `*commander.Tracker` satisfies) for a view and turns it into what the
 // model reads.
@@ -90,11 +91,12 @@
 // kind, `findModules`, is shared with `stored_modules`, and every paged tool
 // pages through `pageOf`.
 //
-// The `page` text of each of the six, `plotted_route`, `stored_ships`,
-// `stored_modules`, `current_system_signals`, `trade_log` and
-// `current_market`, ends with one sentence, that `limit` must stay the same
-// from page to page because a page starts at `page` times `limit`; a struct
-// tag cannot hold a constant, so a test holds the six to the same words and
+// The `page` text of each of the seven, `plotted_route`, `stored_ships`,
+// `stored_modules`, `current_system_signals`, `trade_log`,
+// `current_market` and `exobiology_log`, ends with one sentence, that `limit`
+// must stay the same from page to page because a page starts at `page` times
+// `limit`; a struct tag cannot hold a constant, so a test holds the seven to
+// the same words and
 // every tool with both `limit` and `page` to the list. No text of
 // `stored_modules`, `ship_loadout` or `fitted_module` gives a kind's own name
 // as an example of one module's name. Where one kind is needed, `offers` of
@@ -504,6 +506,70 @@
 // it, or what `IllegalElsewhere` means as a fact, or that a commodity is
 // legal, illegal or prohibited at the station; a test holds each statement,
 // the two constants word for word, and a list of words no text may hold.
+//
+// # The exobiology log
+//
+// `exobiology_log`, in `exobiologylog.go`, asks `Exobiology` once with the
+// query its arguments give, `system`, `bodies` and `unsold_only` passed as
+// typed, and maps `commander`'s exobiology ledger: the bodies the query keeps,
+// in the view's order, newest first, a page at a time through `pageOf`, by
+// `commander.DefaultExobiologyRows` and `MaxExobiologyRows`; for each body its
+// system and its name, or its `body_id` when no line named it, whether it was
+// mapped, the names the view gives its genera and the genera no analysed
+// species of it has, the latter only for a body mapped, and its species, each
+// with its genus, species and variant as the view names them, its progress in
+// the five words of `commander.AllExobiologyProgress`, its base value and why
+// it is in doubt, and, of an analysed species, whether it was sold, with the
+// sale's time, value and bonus; the view's bounds, `MaxExobiologyGenera` on
+// each of a body's two genus lists and `MaxExobiologySpecies` on its species,
+// with the view's count of what each leaves out, given only above zero;
+// `unsold`, the view's totals of the analysed species not sold on the bodies
+// kept, on every page, zeros included; `unmatched_sales`, the view's sale
+// items matched to no analysis, given only when there is one; `no_record`,
+// the names of `bodies` the view matched to no body, given, possibly empty,
+// exactly when the view answers a query by `bodies`; and where the log counts
+// from and why, in the words of `fines_and_bounties`. Every figure, sum,
+// count, bound, match, order and judgement is `commander`'s, the name fold
+// among them: the tool pages and maps, and trims, adds, compares and matches
+// nothing. Its `Meta` carries no warning of its own, and the tool adds none.
+//
+// Refused with a `toolkit.UserError` before the tracker is asked, in words
+// that hold no name typed and no journal value: a name of `bodies` that is
+// empty or only spaces; one of more than `maxBodyNameRunes`, 100, characters,
+// counted in runes, the most `no_record` may echo; and `bodies` given with a
+// `system` that is not empty or only spaces, or with `unsold_only`, since
+// `bodies` gives every species of each body named, sold or not, whatever its
+// system. More names than `commander.MaxNamedBodies` are refused by the
+// schema's `maxItems`. When the log is not known, `body_records` is listed in
+// `not_known` with what makes the game write it, `body_records` is empty and
+// nothing else of the tool's own is given; an empty `body_records` with
+// nothing in `not_known` is a log the query keeps nothing of.
+//
+// Its description writes the look-back and every bound from their constants,
+// and five stretches of it, each one constant written once, state a rule of
+// the game or the server's own, each held to section 6 of
+// `docs/research/exobiology.md`: `samplingSentences`, the three samples, the
+// journal's lines for them, the progress words, and that logging another
+// species drops the unfinished one, with the drop by a `Log` on another body
+// said to be the server's own; `mappingSentence`, that mapping with the
+// Detailed Surface Scanner gives a body's genera and the full spectrum scan
+// only a count; `saleSentences`, that organic data is sold at Vista Genomics,
+// that a sale line names no body and need not cover all unsold data, and
+// that the server's matching of an item to the oldest unsold analysis of its
+// species is its own guess; `deathSentence`, that a death losing all unsold
+// data is the server's assumption, from Frontier's guide on a lost ship and
+// players' reports, that such species leave the log, and that unsold data
+// survives logging out, boarding and changing ships; and `bonusSentence`,
+// that a base value has no bonus and comes from a table bundled with the
+// server, copied from EDDI, that `value_unsure` says why the sources dispute
+// one, and that a bonus, when not zero, has been 4 times the value, what earns
+// it not being settled, so `unsold` counts base values only. No text of the
+// tool says anything of `find_bodies` or of Spansh, nor what section 6 says a
+// text must not state; a test holds each statement, the five constants word
+// for word, and a list of words no text may hold: `waslogged`, `was_logged`,
+// `footfall`, `first to`, `first-time`, `first time`, `first discover`,
+// `75%`, `spansh`, `find_bodies`, `within seconds`, `$codex_ent_`, `no life`
+// and `fresh mapping`.
 //
 // # The broker's share
 //

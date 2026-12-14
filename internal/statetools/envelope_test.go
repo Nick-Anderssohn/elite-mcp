@@ -516,7 +516,7 @@ var stateTools = []string{
 	"commander_status", "ship_loadout", "plotted_route", "materials", "ship_cargo", "engineers", "engineering_plan",
 	"material_trade", "synthesis", "missions", "commander_ranks", "unclaimed_vouchers", "fines_and_bounties", "stored_ships", "stored_modules",
 	"powerplay_status", "current_system_politics", "current_system_signals", "trade_log",
-	"current_market",
+	"current_market", "exobiology_log",
 }
 
 // TestEveryStateDescriptionSharesTheEnvelopeSentence checks that each state
@@ -635,6 +635,7 @@ var timePropertyWords = map[string]map[string]string{
 	"current_system_signals":  {"signals_as_of": "just before the line of an arrival, of a login, of a discovery scan or of leaving supercruise"},
 	"trade_log":               {},
 	"current_market":          {"market_as_of": "opens a commodity market"},
+	"exobiology_log":          {},
 }
 
 // eventTimes are the time properties that each give the time of one event,

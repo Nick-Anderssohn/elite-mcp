@@ -257,6 +257,19 @@
 // row carries no list of a system's Powers, so `find_systems` with `powers` is
 // the search by a Power that is present without control.
 //
+// `find_bodies` takes `genera`, an enum of `search.AllGenera` with at most
+// `search.MaxGenera` items, passed to `search.BodyQuery.Genera` as given;
+// several mean any. Its text is the one text of a search tool that names
+// `exobiology_log`, whose genus names the words are, and
+// `TestBodiesGeneraTexts` holds that no description and no other schema text
+// of a search tool names it. A body row shows `genera`, the body's genera
+// that Spansh lists, present only for a query that reads genera
+// (`search.BodyQuery.ReadsGenera`: genera or biological signals asked for)
+// and when Spansh lists a genus the server knows; a row of a search by genus
+// with none cannot come from `search.Service`, and `bodiesOutput` refuses it
+// as an error. An empty answer of a search by genus suggests allowing more
+// genera or leaving them out.
+//
 // # Faction times and names
 //
 // Every time shown beside faction data is the record's `updated_at`, said to

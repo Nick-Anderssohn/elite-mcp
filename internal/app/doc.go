@@ -53,6 +53,10 @@
 // `TestPowerplayFiguresAreReadAlikeInBothTools` holds the texts of
 // `find_systems`' four Powerplay figures and `current_system_politics`' to the
 // same four phrases of the community's reading, with no import across the
-// boundary. It gives the search `gamedata.WriteOutAbbreviations` through
+// boundary. `TestGeneraAgreeWithSearch` holds `search.AllGenera` to the
+// names of `gamedata`'s genus table, each in lower case with each space as
+// `_`, Radicoida excepted by name, because Spansh's list of genera has no name
+// for it, so that a genus `exobiology_log` names works in `find_bodies`. It
+// gives the search `gamedata.WriteOutAbbreviations` through
 // `search.WithModuleAbbreviations`, because `search` imports no `gamedata`.
 package app

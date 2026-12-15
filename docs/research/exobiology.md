@@ -1,6 +1,6 @@
 # Exobiology: what the journal, the game's sources and Spansh hold
 
-**Research:** 2026-12-13, for the sixth round of requests (`docs/feature-requests.md`, "Sixth round: exobiology" and its addendum).
+**Research:** 2026-12-13, for the sixth round of requests (`docs/feature-requests.md`, "Sixth round: exobiology" and its addendum, in git at `7eb83e1`).
 **Status:** the journal parts and the Spansh part are measurements. The game-rules part (section 3) rests on sources that are labelled one by one. Spot-check: `docs/research/verification/exobiology.md`.
 
 **Four parts:**

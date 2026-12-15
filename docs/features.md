@@ -64,6 +64,7 @@ These are in no milestone.
 - **The fleet carrier.** Its details are written only when the owner opens carrier management, its cargo and market stock have no snapshot at all, and no carrier line has ever been seen on the build PC. It is added when there is a real line to build against.
 - **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.
 - **Trade route planning.** No best loop or multi-hop trade route. The commodity search answers one commodity at a time.
+- **Smuggling routes.** No tool pairs the markets that sell an illegal good with the black markets near them: a model builds that from the searches and `trade_log`, and no source gives a black market price to estimate from (`docs/decisions.md`, 2026-12-14).
 - **A full summary of one system or body.** A station can be looked up by name, a search can be kept inside one system, and the system search can return one system's own facts. There is no single "show me everything about this system" answer.
 - **Technology broker recipes.** Blueprint, experimental and synthesis recipes are built; these are not.
 - **Ship builds.** No build planner, no damage figures, no import from or export to Coriolis or EDSY. The server reports the current ship's jump range and power as the game states them; it does not work out what a different build would give.

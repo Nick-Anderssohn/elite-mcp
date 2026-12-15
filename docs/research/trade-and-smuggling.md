@@ -1,6 +1,6 @@
 # Trade, markets and smuggling: what the journal and Spansh hold
 
-**Research:** 2026-12-12, for the fifth round of requests (`docs/feature-requests.md`, "Fifth round: trade and smuggling"). The Spansh calls were made between 04:35 and 04:43 UTC on 2026-12-13, which was still 2026-12-12 on the build PC.
+**Research:** 2026-12-12, for the fifth round of requests (`docs/feature-requests.md`, "Fifth round: trade and smuggling", in git at `2ee39ee`). The Spansh calls were made between 04:35 and 04:43 UTC on 2026-12-13, which was still 2026-12-12 on the build PC.
 **Status:** the journal part and the Spansh part are measurements. The game-rules part (section 3) rests on sources that are labelled one by one. No spot-check has been made of this report.
 
 **Three parts:**

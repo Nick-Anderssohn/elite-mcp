@@ -31,9 +31,8 @@ After the run, on 2026-12-14, `commander_status` gained a warning, made in the s
 
 ## Next steps, in order
 
-1. The owner makes the in-game checks of cycles 42 to 44 and of the credits warning, listed in PR #61's description.
-2. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter.
-3. Not planned yet: request 6 of the fifth round, smuggling routes, which needs a decision on scope (`docs/decisions.md`, "Open items").
+1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter.
+2. No feature request is open: smuggling routes were dropped on 2026-12-14 (`docs/decisions.md`). What could come next is in `docs/features.md`: the data of the game's files that no tool reads yet, and the open-source release.
 
 ## Before the repo goes public
 

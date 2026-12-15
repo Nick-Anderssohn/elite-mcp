@@ -339,11 +339,14 @@ The owner asked for requests 1 to 5 of the sixth round of `docs/feature-requests
 
 **Not planned, with why:** a bonus in the estimate (what earns it is not settled); the least distance between samples of a genus (no one asked for it); Thargoid and space organisms (no source confirms a value; EDDI gives them a placeholder); bodies named from `Scan` lines (`ApproachBody` and `SAASignalsFound` named every body sampled on the build PC); the 75% a fleet carrier is said to pay (the journal writes the full value there, and no source settles it).
 
+## 2026-12-14 — Smuggling routes are not built
+
+The owner dropped request 6 of the fifth round ("never mind on this feature request"): sessions using the server already make good smuggling routes from the tools it has, `find_commodity_markets` for where an illegal good is sold, `find_stations` for black markets updated since the update, `find_systems` for a system's security and `trade_log` for the prices the player was paid. No source gives a black market price to estimate from (`docs/research/trade-and-smuggling.md`, section 3.3). The same day the owner set aside the in-game checks of cycles 42 to 44 and of the credits warning.
+
 ## Open items
 
 - Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch"). The merge prompt in `dev-cycle` and `dev-cycle-fable` gives a `git commit` command with both `-m` and `-F`, which git refuses; the same line offers a second `-m`, which works. It is on `main` too, and no run on this PC has hit it.
 - Whether to ask Frontier's community team for its position on redistributing game data ("The reference tables: seven decisions"). Not decided.
 - What the game's legal state words mean (2026-12-06). Three kinds of reading exist, from one PC: `Allied` in two systems the player's own power controls, `Hostile` in one system another power controls, and `Speeding` for a few seconds on leaving a station. Until a source settles it, no text says what `Allied` or `Hostile` means beyond what was seen, and no text gives any other word a meaning.
-- Smuggling routes, request 6 of the fifth round: needs a decision on scope against "Trade route planning" in `docs/features.md` ("The plan set from cycle 38: trade and smuggling", "Not planned").
 
 Current state and ordered next steps are in `docs/status.md`.

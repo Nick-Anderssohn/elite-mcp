@@ -337,17 +337,17 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 }
 
 // TestTheUpdatesSpanshNames pins the Spansh names of the service and the
-// security levels the game's update 4.5.0.0 added. The service is Spansh's
-// raw value, written exactly so; each criminal level is its new name and
-// then its raw game text key, both of which Spansh's list held on
-// 2026-12-12. TestLiveValueLists checks that Spansh's list still holds the
-// service's name, and TestLiveSystemLists that it still holds each level's
-// new name; it logs a raw key the list no longer holds, which a search then
-// leaves out.
+// security levels the game's update 4.5.0.0 added. The service is the name
+// Spansh gave it in place of the game's symbol, UnderworldContact; each
+// criminal level is its new name and then its raw game text key, both of
+// which Spansh's list held on 2026-12-12. TestLiveValueLists checks that
+// Spansh's list still holds the service's name, and TestLiveSystemLists that
+// it still holds each level's new name; it logs a raw key the list no longer
+// holds, which a search then leaves out.
 func TestTheUpdatesSpanshNames(t *testing.T) {
 	t.Run(string(search.ServiceRecordCleaner), func(t *testing.T) {
-		if got := serviceNames[search.ServiceRecordCleaner]; got != "UnderworldContact" {
-			t.Errorf("the Spansh name is %q, want UnderworldContact", got)
+		if got := serviceNames[search.ServiceRecordCleaner]; got != "Record Cleaner" {
+			t.Errorf("the Spansh name is %q, want Record Cleaner", got)
 		}
 	})
 	for _, c := range []struct {

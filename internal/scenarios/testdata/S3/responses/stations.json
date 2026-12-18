@@ -109,7 +109,7 @@
           "name": "System Colonisation"
         },
         {
-          "name": "UnderworldContact"
+          "name": "Record Cleaner"
         }
       ],
       "primary_economy": "Industrial",
@@ -204,7 +204,7 @@
           "name": "System Colonisation"
         },
         {
-          "name": "UnderworldContact"
+          "name": "Record Cleaner"
         }
       ],
       "primary_economy": "Refinery",
@@ -299,7 +299,7 @@
           "name": "System Colonisation"
         },
         {
-          "name": "UnderworldContact"
+          "name": "Record Cleaner"
         }
       ],
       "primary_economy": "High Tech",
@@ -313,7 +313,7 @@
         {
           "name": {
             "value": [
-              "UnderworldContact"
+              "Record Cleaner"
             ]
           }
         }

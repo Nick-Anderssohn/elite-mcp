@@ -281,7 +281,7 @@ func TestDecodeValueLists(t *testing.T) {
 		t.Errorf("type list = %q", types)
 	}
 	services := recordedList(t, fieldServices)
-	if !slices.Contains(services, "UnderworldContact") {
+	if !slices.Contains(services, "Record Cleaner") {
 		t.Errorf("services list = %q", services)
 	}
 	if _, err := decodeValueList([]byte(`{"values":{"name":[]}}`), fieldType); err == nil {

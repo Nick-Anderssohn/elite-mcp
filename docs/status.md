@@ -4,7 +4,7 @@ Read this first when picking the project back up. The owner's decisions are in `
 
 Slimmed on 2026-12-13: the history of runs, rebuilds and reviews was dropped. Git keeps it: `git show 2ee39ee:docs/status.md`.
 
-**Last updated:** 2026-12-14.
+**Last updated:** 2026-12-17.
 
 ## Current state
 
@@ -19,15 +19,17 @@ Its tables and rule texts were last checked against the game's version 4.5.0.0 (
 
 After the run, on 2026-12-14, `commander_status` gained a warning, made in the session without a cycle: once the game has closed, `Status.json` holds no balance, and the credits are the last login's, with no journal line since applied to them. The answer now says they may be out of date (`commander.WarnCreditsFromLogin`). Adding the lines up is not built (`docs/features.md`).
 
+On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, `Record Cleaner`. Spansh had listed it as `UnderworldContact`, the game's symbol, and after the rename every search for it was refused. It was the only mapped value Spansh's lists no longer held.
+
 **Branches:**
 
-- `main` is at `038e0a7`, the merge of PR #61 (cycles 42 to 44 and the credits warning).
-- `feat/searches` was fast-forwarded to `038e0a7` and holds, besides, the commit that records this rebuild. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- `main` is at `6ee00cc`, the merge of PR #64 (docs only, after the merge of PR #61 at `038e0a7`).
+- `feat/searches` was fast-forwarded to `6ee00cc` and holds, besides, the Record Cleaner fix. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
 - No standing PR is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
 
 **How a run is launched:** through `/run-pr-cycles`, on the owner's word only, with the arguments of the last launch, `plans/set-42/launch-args.json` (git-ignored): `repoSlug` `Nick-Anderssohn/elite-mcp`, `baseBranch` `feat/searches`, the same `stateDir` (the folder `.pr-runs/elite-mcp` in the user's home, written `C:/...`), `autoMerge` true, `copilot` false, `skipCi` true, `maxReviewRounds` 5, the same `worktreeSetup`, and no `additionalReviewerPaths` (the repository has no `.claude/agents/`). Each run has a new `runId` and a fresh `launchMessageNote`. The run's report is written to the state folder as `pr-cycle-orchestrator-<runId>-tough-calls.md`; worktrees it leaves there are the owner's to clean up. After a run, its plans are copied to `docs/plans/` and listed in its `README.md`.
 
-**The owner's own copy of the server** is `elite-mcp-stable.exe` at version `main-038e0a7`, built on 2026-12-14 with the `rebuild-stable` skill. Before the swap it passed the tests of the built program (222 passed, only the four live tests skipped), the live tests against Spansh (62 passed) and `TestLiveState` on the real journals (57 passed). The copy before it, `main-17ebfac`, is kept beside it as `elite-mcp-stable.previous.exe`. It is rebuilt only on the owner's word, and the owner restarts the Claude desktop app to start a new copy.
+**The owner's own copy of the server** is `elite-mcp-stable.exe` at version `main-038e0a7`, built on 2026-12-14 with the `rebuild-stable` skill. Before the swap it passed the tests of the built program (222 passed, only the four live tests skipped), the live tests against Spansh (62 passed) and `TestLiveState` on the real journals (57 passed). The copy before it, `main-17ebfac`, is kept beside it as `elite-mcp-stable.previous.exe`. It is rebuilt only on the owner's word, and the owner restarts the Claude desktop app to start a new copy. It does not have the Record Cleaner fix yet.
 
 ## Next steps, in order
 

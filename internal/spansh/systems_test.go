@@ -309,7 +309,7 @@ func TestSystemFilterBuilders(t *testing.T) {
 			q.StationService = search.ServiceRecordCleaner
 			q.PledgeRole, q.RolePower = search.RoleAcquisition, "Jerome Archer"
 		}))
-		sameJSON(t, b.filter(t, "stations"), `[{"type":{"value":`+string(value)+`},"services":{"value":["UnderworldContact"]}}]`)
+		sameJSON(t, b.filter(t, "stations"), `[{"type":{"value":`+string(value)+`},"services":{"value":["Record Cleaner"]}}]`)
 		b.onlyFilters(t, "power_state", "power", "stations")
 
 		// No service asked for: no filter.

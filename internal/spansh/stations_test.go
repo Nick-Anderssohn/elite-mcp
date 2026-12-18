@@ -48,7 +48,7 @@ func TestMissingMappedValueStopsSearch(t *testing.T) {
 		// The excluded type must be in the list even though it is not sent:
 		// renamed, its stations would pass as ordinary ones.
 		{"type", fieldType, "type_without_carrier", "Drake-Class Carrier", repairQuery()},
-		{"services", fieldServices, "services_without_underworld_contact", "UnderworldContact", recordCleanerQuery()},
+		{"services", fieldServices, "services_without_record_cleaner", "Record Cleaner", recordCleanerQuery()},
 		{"material_trader", fieldMaterialTrader, "material_trader_without_raw", "Raw", rawTraderQuery(0)},
 		{"technology_broker", fieldTechnologyBroker, "technology_broker_without_guardian", "Guardian", stationCases[1].query},
 	}

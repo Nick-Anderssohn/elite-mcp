@@ -25,7 +25,7 @@ func valueMissing(list, missing, value, detail string) error {
 // answer, since no search was made.
 func TestValueMissingText(t *testing.T) {
 	const (
-		withValue = `The value "record_cleaner" stands for "UnderworldContact", which Spansh's services list no longer holds: ` +
+		withValue = `The value "record_cleaner" stands for "Record Cleaner", which Spansh's services list no longer holds: ` +
 			`Spansh has probably renamed it. No search was made. ` +
 			`This server must be updated before it can search for "record_cleaner" again; tell the user. ` +
 			`The other values are not affected: a search that leaves "record_cleaner" out can still be made.`
@@ -44,8 +44,8 @@ func TestValueMissingText(t *testing.T) {
 		want    string
 		wantLog string
 	}{
-		{"with_value", valueMissing("services", "UnderworldContact", "record_cleaner", `"UnderworldContact" is not in Spansh's services list`),
-			withValue, `spansh broke its contract: "UnderworldContact" is not in Spansh's services list`},
+		{"with_value", valueMissing("services", "Record Cleaner", "record_cleaner", `"Record Cleaner" is not in Spansh's services list`),
+			withValue, `spansh broke its contract: "Record Cleaner" is not in Spansh's services list`},
 		{"without_value", valueMissing("type", "Drake-Class Carrier", "", `"Drake-Class Carrier" is not in Spansh's type list`),
 			withoutValue, `spansh broke its contract: "Drake-Class Carrier" is not in Spansh's type list`},
 		{"class_value", valueMissing("modules class", "5", "5", `"5" is not in Spansh's modules class list`),
@@ -72,7 +72,7 @@ func TestValueMissingText(t *testing.T) {
 	t.Run("from_the_players_system", func(t *testing.T) {
 		// The detail is the adapter's prose; one that named the system must
 		// not reach the log.
-		err := valueMissing("services", "UnderworldContact", "record_cleaner", "near "+playerHome)
+		err := valueMissing("services", "Record Cleaner", "record_cleaner", "near "+playerHome)
 		for _, name := range searchTools {
 			f := answering(playerHome)
 			f.err = err
@@ -86,7 +86,7 @@ func TestValueMissingText(t *testing.T) {
 				t.Fatalf("%s: %d tool call log lines, want 1", name, len(calls))
 			}
 			detail, _ := calls[0]["error"].(string)
-			if calls[0]["level"] != "WARN" || !strings.Contains(detail, `services list no longer holds "UnderworldContact"`) {
+			if calls[0]["level"] != "WARN" || !strings.Contains(detail, `services list no longer holds "Record Cleaner"`) {
 				t.Errorf("%s: the log line does not say which value is missing: %v", name, calls[0])
 			}
 			if strings.Contains(logs.String(), playerHome) {

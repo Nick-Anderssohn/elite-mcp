@@ -46,6 +46,19 @@ The cross-check fetches the public sources the tables of `gamedata` are checked 
 go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 ```
 
+A release is made by its tag. Pushing a tag `v<version>` on `main` runs `.github/workflows/release.yml`, which checks, builds and packs that commit and leaves a draft release with the files; a tag with a hyphen, such as `v0.1.0-rc.1`, makes a prerelease and need not be on `main`. The owner decides when a tag is pushed, and publishes the draft. To try a bundle locally, run the workflow's own build and pack commands into a folder under `dist/`, which git ignores:
+
+```sh
+CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo.Version=0.1.0-test" -o dist/build/elite-mcp.exe ./cmd/elite-mcp
+go run ./cmd/pack --program=dist/build/elite-mcp.exe --version=0.1.0-test --out=dist/release
+```
+
+When the linked modules change, `TestThirdPartyLicenses` fails, and this writes `THIRD_PARTY_LICENSES.txt` again:
+
+```sh
+go test ./cmd/pack -run '^TestThirdPartyLicenses$' -args -update
+```
+
 A `guard:` line with `hits` above 0 stops the work for the owner. Do not edit, delete or rewrite anything to clear it.
 
 ## Package layout
@@ -53,8 +66,9 @@ A `guard:` line with `hits` above 0 stops the work for the owner. Do not edit, d
 Each package's rules, contracts and tests are written in its Go package doc comment, in `doc.go`; `go doc -all ./internal/<package>` prints it. Read the doc comment of every package you change, and when a change alters what a package does, update its doc comment in the same change. This file stays a short map: it gains a line for a new package, and never a package's rules.
 
 - `cmd/elite-mcp`: the program. `main` calls `run`, which reads flags, asks `app` for a server and serves it on stdio.
+- `cmd/pack`: builds the files of a release from the built program: the bundle for the Claude desktop app with its manifest, the zip, and their checksums.
 - `internal/app`: builds the server, wires every dependency into it, and writes the server's instructions.
-- `internal/buildinfo`: the program name and version.
+- `internal/buildinfo`: the program's name and version, the repository's address and the User-Agent.
 - `internal/config`: command-line flags, their defaults and validation.
 - `internal/toolkit`: the rules every tool shares: schema, annotations, call deadline, panic and error handling, and the per-call log line.
 - `internal/search`: the search domain: query and result types, closed vocabularies, every limit and default, validation, the check that results satisfy the query, typed errors, and the `Source` interface a data source implements.
@@ -97,7 +111,7 @@ One more source shows what a new build writes in the journal before the owner's 
 - The Glob and Grep tools return paths with backslashes. Rewrite them with forward slashes before using them in a shell command.
 - To run a command in another folder, use `env -C <folder> <command>` or `git -C <folder> ...`. Do not rely on `cd` carrying over between commands.
 - A running `.exe` can block removal of its worktree. After starting the server in a test or a check, make sure the process has exited. `rm` and `go build -o` both succeed while the program is still running, so neither proves it has exited. This does: `tasklist //FI "IMAGENAME eq elite-mcp.exe"` prints `INFO: No tasks are running which match the specified criteria.`
-- The owner's own copy of the server is named `elite-mcp-stable.exe`. It is built from `main` into `%LOCALAPPDATA%\Programs\elite-mcp`, outside the repository and every worktree, and the Claude desktop app starts it. It may be running at any time, also during a run. Leave it alone: never stop it, and never build to its path unless the owner asks for a new copy. The checks for a leftover server look for `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, and it is neither.
+- `elite-mcp-stable.exe` is the owner's own copy of the server. It may be running at any time, also during a run. Leave it alone: never stop it, and never build to its path unless the owner asks for a new copy. The checks for a leftover server look for `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, and it is neither.
 - Run `go build`, `go test` and fuzzing in the foreground with the Bash tool's timeout set to 600000 ms. They can take minutes here, and the default limit is two minutes. Never run them in the background.
 
 ## Engineering standards

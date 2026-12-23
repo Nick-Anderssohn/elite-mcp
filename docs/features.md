@@ -1,6 +1,6 @@
 # elite-mcp: what is not built, and why
 
-**Purpose:** what each built tool does is in `README.md`, in the tool's own description and in the doc comment of its package (`go doc -all ./internal/<package>`). This file keeps what a planner and a coverage check need beside them: what was left out of the features that are built, and why; what the game's files do not hold; what they hold that no plan uses yet; and what is not planned. Slimmed on 2026-12-13: the full list of built features, tool by tool, as it stood then, is in git at `2ee39ee`.
+**Purpose:** what each built tool does is in `docs/tools.md`, in the tool's own description and in the doc comment of its package (`go doc -all ./internal/<package>`). This file keeps what a planner and a coverage check need beside them: what was left out of the features that are built, and why; what the game's files do not hold; what they hold that no plan uses yet; and what is not planned. Slimmed on 2026-12-13: the full list of built features, tool by tool, as it stood then, is in git at `2ee39ee`.
 
 ## What the server is
 
@@ -51,11 +51,15 @@ The research found that these can be read from the journal or its companion file
 | Squadron name and rank | Written at game start. |
 | Game statistics | Lifetime totals, written at game start. |
 
-## Open-source release (planned)
+## Open-source release: what v0.2 adds
 
-No new gameplay features. A licence, an install guide, and a package that installs the server into Claude Desktop in one step. Until then the owner registers the program by hand.
+v0.1 is the release build, the bundle for the Claude desktop app, the zip with the plain program, and the install guide in `README.md`. It has no new gameplay features, and neither has v0.2, which adds:
 
-The licence is in place: the project is under the Apache License 2.0 (`LICENSE`), and `NOTICE` credits EDDI for the module names and says that the game's data belongs to Frontier Developments.
+- **`elite-mcp setup`**: a command that adds the server to the AI apps on the PC, so that no one edits a settings file by hand.
+- **Code signing**, so that Windows knows who made the program. The v0.1 downloads are not signed, and the README says so.
+- **The MCP Registry**: an entry that lets apps which read the registry find the server.
+
+The Claude plugin is not planned; why is in `docs/decisions.md`, "The open-source release".
 
 ## Not planned
 
@@ -77,7 +81,7 @@ These are in no milestone.
 
 ## Using this for a coverage check
 
-Compare `README.md`'s list of tools and this file with the questions that come up during play. Three kinds of gap are worth reporting:
+Compare `docs/tools.md` and this file with the questions that come up during play. Three kinds of gap are worth reporting:
 
 - a question that no tool would answer;
 - a question a tool nearly answers but lacks one filter or one field for (the table "Left out of the features that are built" names the known ones);

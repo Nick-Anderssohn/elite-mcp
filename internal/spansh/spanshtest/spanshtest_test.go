@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -485,6 +486,30 @@ func TestReplayCountsRequests(t *testing.T) {
 	}
 	if len(rec.failures()) != 1 {
 		t.Errorf("the server reported %q, want one failure for the unmatched request", rec.failures())
+	}
+}
+
+func TestReplayKeepsUserAgents(t *testing.T) {
+	srv := spanshtest.New(&recordingTB{TB: t}, basic(), spanshtest.Options{})
+	if got := srv.UserAgents(); len(got) != 0 {
+		t.Errorf("UserAgents() = %q before any request, want none", got)
+	}
+	// The last request matches no route, and its header is kept all the same.
+	want := []string{"first/1", "second/2", "third/3"}
+	for i, target := range []string{typesPath, typesPath, systemPath + "?q=Nowhere"} {
+		req, err := http.NewRequest(http.MethodGet, srv.URL()+target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("User-Agent", want[i])
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	if got := srv.UserAgents(); !slices.Equal(got, want) {
+		t.Errorf("UserAgents() = %q, want %q", got, want)
 	}
 }
 

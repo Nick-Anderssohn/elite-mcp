@@ -89,7 +89,7 @@ These are low-risk, but they are real-world details about the player.
 - Whether `CarrierLocation` really appears at every login for carrier owners (only EDDI's description supports it; no carrier on this machine).
 - Everything that needs the game running (row 54).
 
-Scratch artefacts (event-name sequences, counts, the replay script and the extracted manual text) are in `C:\Users\nicho\AppData\Local\Temp\claude\81d1c54cebf8674f\d2a41d8f-d043-415c-8aa2-6586b46feaf9\scratchpad\journal\` and `…\scratchpad\manual\`. They contain no journal values beyond event names, material symbols and counts.
+Scratch artefacts (event-name sequences, counts, the replay script and the extracted manual text) were kept outside the repository. They contain no journal values beyond event names, material symbols and counts.
 
 ## Settled later by the test with the game running (2026-12-05)
 

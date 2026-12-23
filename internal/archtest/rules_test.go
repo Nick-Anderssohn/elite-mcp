@@ -23,6 +23,12 @@ var projectRules = rules{
 			Project:    []string{"internal/app", "internal/config", "internal/buildinfo"},
 			ThirdParty: []string{sdk},
 		},
+		// The release files. It knows the server only as a built program: it
+		// asks buildinfo for the name and address the manifest carries and
+		// config for the name of the flag.
+		"cmd/pack": {
+			Project: []string{"internal/config", "internal/buildinfo"},
+		},
 		// The wiring: it builds every dependency, of the searches and of the
 		// player's state, and connects them.
 		"internal/app": {

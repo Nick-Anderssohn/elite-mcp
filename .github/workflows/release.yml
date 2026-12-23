@@ -1,0 +1,88 @@
+# Builds the files of a release and leaves them in a draft release. It runs
+# only when a version tag is pushed. Publishing the draft is the owner's act.
+#
+# The tag is the one source of the version. A tag with a hyphen, such as
+# v0.1.0-rc.1, makes a prerelease; one without must be on main. cmd/pack says
+# what the files hold and refuses a version that is not semver.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write # to create the draft release
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # with main, which the next step compares the tag with
+          persist-credentials: false
+
+      - name: Check that a full release is on main
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) echo "a prerelease, which need not be on main" ;;
+            *) git merge-base --is-ancestor HEAD origin/main || {
+                 echo "::error::a tag without a hyphen must be on main"
+                 exit 1
+               } ;;
+          esac
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache: false # a release is built from nothing but its sources
+
+      - name: Check the formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -timeout 30m ./...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          go build -trimpath -ldflags "-X github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo.Version=$version" -o dist/build/elite-mcp.exe ./cmd/elite-mcp
+
+      - name: Pack
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          go run ./cmd/pack --program=dist/build/elite-mcp.exe --version="$version" --out=dist/release
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: >-
+            How to install it is in the README:
+            https://github.com/Nick-Anderssohn/elite-mcp#install
+        run: |
+          prerelease=()
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${prerelease[@]}" \
+            --title "elite-mcp $GITHUB_REF_NAME" --notes "$NOTES" \
+            dist/release/elite-mcp.mcpb dist/release/elite-mcp-windows-amd64.zip dist/release/SHA256SUMS.txt

@@ -107,7 +107,7 @@ func New(opts Options) (*mcp.Server, error) {
 	}
 
 	caller := upstream.New(upstream.Options{
-		UserAgent: buildinfo.Name + "/" + buildinfo.Version,
+		UserAgent: buildinfo.UserAgent(),
 		Clock:     opts.Clock,
 	})
 	source := spansh.New(caller, opts.Config.SpanshURL)

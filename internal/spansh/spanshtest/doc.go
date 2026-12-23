@@ -9,7 +9,10 @@
 // It is the one stand-in for Spansh at every test level, and the only source
 // of HTTP answers for the test files of spansh, app and cmd/elite-mcp: those
 // may not import net/http, so they cannot run a server of their own. Every
-// answer they need, every error status included, comes from here.
+// answer they need, every error status included, comes from here. For the
+// same reason it tells a test what those files cannot see for themselves: how
+// many requests came, to which path, and the User-Agent each one carried
+// (Server.Requests, Server.RequestsTo, Server.UserAgents).
 //
 // # Sets
 //

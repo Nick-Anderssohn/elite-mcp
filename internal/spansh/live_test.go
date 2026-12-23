@@ -40,11 +40,11 @@ import (
 var live = flag.Bool("live", false, "run the live tests against the real Spansh API")
 
 const (
-	// liveUserAgent is the program's User-Agent: buildinfo.Name + "/" +
-	// buildinfo.Version. The archtest rules forbid this package's tests to
-	// import buildinfo, so the value is written out here, once, for every
-	// live test of this package.
-	liveUserAgent = "elite-mcp/dev"
+	// liveUserAgent is the program's User-Agent as buildinfo.UserAgent gives
+	// it for a build with no version set. The archtest rules forbid this
+	// package's tests to import buildinfo, so the value is written out here,
+	// once, for every live test of this package.
+	liveUserAgent = "elite-mcp/dev (+https://github.com/Nick-Anderssohn/elite-mcp)"
 	// liveBaseURL is Spansh's API, as config.DefaultSpanshURL gives it. The
 	// archtest rules forbid this package's tests to import config.
 	liveBaseURL = "https://spansh.co.uk"

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -54,6 +55,7 @@ type Server struct {
 	routes []*route
 	total  int
 	byPath map[string]int
+	agents []string // the User-Agent header of each request, in order
 }
 
 // New starts a server for the set in fsys and closes it when the test ends.
@@ -112,6 +114,15 @@ func (s *Server) RequestsTo(path string) int {
 	return s.byPath[path]
 }
 
+// UserAgents is the User-Agent header of every request the server has
+// received, matched or not, in the order they came; empty for a request
+// that sent none.
+func (s *Server) UserAgents() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.agents)
+}
+
 // Handle adds r to the server, or replaces the route that answers the same
 // requests, starting its series of answers again. Its files are read from
 // the server's set. A route that cannot be read fails the test at once.
@@ -160,13 +171,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// match counts the request and finds its answer. When there is none, it
+// match records the request and finds its answer. When there is none, it
 // returns a description of the problem instead.
 func (s *Server) match(r *http.Request, body []byte) (int, []byte, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.total++
 	s.byPath[r.URL.Path]++
+	s.agents = append(s.agents, r.UserAgent())
 
 	query, err := canonicalQuery(r.URL.RawQuery)
 	if err != nil {

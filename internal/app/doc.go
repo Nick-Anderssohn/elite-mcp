@@ -59,4 +59,16 @@
 // for it, so that a genus `exobiology_log` names works in `find_bodies`. It
 // gives the search `gamedata.WriteOutAbbreviations` through
 // `search.WithModuleAbbreviations`, because `search` imports no `gamedata`.
+//
+// The HTTP caller sends `buildinfo.UserAgent`, which `TestSearchSendsUserAgent`
+// holds for every request of a search.
+//
+// # The documents for players
+//
+// The tests here hold two documents to the server, since only this package
+// builds it whole. `TestToolsDocumentCoversEveryTool` holds docs/tools.md to
+// one heading, "## `tool_name`", for each tool offered: a tool added, renamed
+// or removed needs its section changed. `TestReadmeExamples` holds each JSON
+// example of README.md to one that parses and starts elite-mcp.exe with
+// arguments the program has.
 package app

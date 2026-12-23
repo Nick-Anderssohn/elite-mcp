@@ -4,7 +4,7 @@ What the project owner has decided that still binds new work. **Do not reopen th
 
 Slimmed on 2026-12-13: what served only a finished cycle was dropped (what one plan set chose for itself, decisions already built whose rule now lives in the code and its package doc comments, the history of how a figure was reached, superseded decisions, and the records of runs and reviews). Git keeps the full record: `git show 2ee39ee:docs/decisions.md`. What is true of the code now is in the package doc comments (`go doc -all ./internal/<package>`), `docs/features.md` and the code; the research is in `docs/research/`.
 
-Order: standing rules by subject, then the plan sets whose decisions still stand, then the newest set's section, then open items.
+Order: standing rules by subject, then the plan sets whose decisions still stand, then the newest sections by date, then open items.
 
 ## Scope and purpose
 
@@ -35,9 +35,9 @@ Kept: the answers that still bind. (Rows 2, the first five search tools, and 10,
 | 4 | Does the server test Spansh at start-up? | **No. Check at first use.** |
 | 5 | Do build cycles call the real Spansh? | **Yes**, in the cycles that add Spansh requests. If Spansh is unreachable the cycle stops; agents may not change code to make a live test pass. |
 | 6 | How many runs? | **One run, with the owner's check at the end.** The owner's words: "One run, check at the end - but we must make sure the validation section of each pr cycle plan is VERY thorough. test should be very thorough as well. this should be quite doable for this type of work since there is no frontend that I need to judge". |
-| 7 | What does the User-Agent header say? | **`elite-mcp/<version>` only.** Revisit when the repo is public. |
+| 7 | What does the User-Agent header say? | **`elite-mcp/<version>` only.** *Replaced on 2026-12-23: it also gives the repository's address ("The open-source release", point 3).* |
 | 8 | How is the server configured? | **Command-line flags only.** |
-| 9 | When are the licence, install guide and `.mcpb` package done? | **In an open-source milestone after milestone 2.** *The licence was chosen on 2026-12-05 (Apache-2.0, "The reference tables: seven decisions", decision 3); the install guide and the `.mcpb` package still belong to that milestone.* |
+| 9 | When are the licence, install guide and `.mcpb` package done? | **In an open-source milestone after milestone 2.** *The licence was chosen on 2026-12-05 (Apache-2.0, "The reference tables: seven decisions", decision 3); the install guide and the `.mcpb` package on 2026-12-23 ("The open-source release", point 2).* |
 
 ### 2026-12-05 — More features, from a play session
 
@@ -230,11 +230,7 @@ The order of work is in `CLAUDE.md`, "When the game updates". The decisions behi
 
 - **The owner is very familiar with Go, but will not read the code. They review plans and designs instead.** The owner normally develops on macOS, not Windows; this project is built on the Windows gaming PC.
 - **Engineering standards the owner holds plans to:** separation of concerns; low coupling, high cohesion; single source of truth; DRY, but never at the expense of low coupling / high cohesion; thorough testing and validation. Because the owner reviews plans rather than code, plans and designs must be explicit about module boundaries, data ownership and the test strategy.
-- **GitHub repo:** the private repo `Nick-Anderssohn/elite-mcp`; the owner makes it public when ready to open source.
-- **Copilot reviews:** off. Launch `pr-cycle-orchestrator` with `copilot: false`; reviews come from the workflow's own reviewer agents.
-- **No fleet system.** The "fleet" parts of `agentic-dev` (fleet skills, hooks and scripts, and the `plan-workstreams` skill) are not used on this project.
-- **CI is optional via a workflow option.** The pr-cycle workflows have an option to skip CI, so `elite-mcp` does not need CI set up, and `elite-mcp` runs pass it (`skipCi: true`). The repository has no CI; each plan's Validation steps are then the only gate.
-- **Workflow variants:** the standard `pr-cycle` / `pr-cycle-orchestrator` / `run-pr-cycles`, not the `-fable` variants.
+- **GitHub repo:** the private repo `Nick-Anderssohn/elite-mcp`; the owner makes it public when ready to open source. *Decided on 2026-12-23: "The open-source release", point 1.*
 - **How runs reach `main`:** all cycles merge into one feature branch `feat/<run-slug>` (every run so far used `feat/searches`); a standing `feat/<run-slug>-main` → `main` PR is merged by the owner with a **merge commit** (never squash). Agents never merge to main.
 - Plan files and the run's state directory must live outside every worktree.
 
@@ -247,24 +243,7 @@ Kept: the answers that still bind.
 | Permissions for unattended runs | **Both a project allowlist and auto mode.** Allow rules go in the project's `.claude/settings.json`. Claude drafts them and the owner approves them before they are saved. Sessions also run in auto mode, which the owner sets. |
 | Branch protection on `main` | **None.** Rely on the workflow's rule that agents never merge to `main`; the owner merges the standing PR. |
 | Where plan files live | **A git-ignored `plans/` folder in the project folder**, so the owner can open them in the app. Edits the workflow makes to a plan during a run stay uncommitted. After each run, the as-built plans are copied into `docs/plans/` on the feature branch and the previous run's plans are deleted; `docs/plans/README.md` keeps a row for every cycle and the commit to read a deleted plan at (2026-12-13, replacing a copy of every plan kept for good). |
-| Copies or symlinks | **Copies.** Re-copy the four files into `~/.claude` and `~/.agentic-dev` after each pull or edit of `agentic-dev`. No Developer Mode. |
 | MCP SDK | **The official `github.com/modelcontextprotocol/go-sdk`, v1.9.0.** |
-
-To re-copy after an edit or pull of `agentic-dev` (on its branch `windows-and-skip-ci`), in the Bash tool:
-
-```sh
-cp C:/Users/nicho/Projects/agentic-dev/workflows/pr-cycle.workflow.js ~/.claude/workflows/
-cp C:/Users/nicho/Projects/agentic-dev/workflows/pr-cycle-orchestrator.workflow.js ~/.claude/workflows/
-cp C:/Users/nicho/Projects/agentic-dev/skills/run-pr-cycles/SKILL.md ~/.claude/skills/run-pr-cycles/
-cp C:/Users/nicho/Projects/agentic-dev/scripts/pr-wait.py ~/.agentic-dev/scripts/
-```
-
-### 2026-12-04 — The Windows edits stay on their own branch
-
-- **Nothing on `windows-and-skip-ci` is merged into `agentic-dev`'s `main`.** The workflows are edited as Windows needs and kept on that branch ("we are not going to merge any of your changes into main. We'll just edit these workflows however we need just for Windows, and we'll just leave it in a separate branch").
-- **Where `worktreeSetup` runs is not a problem to fix** ("I don't think that first thing you called out matters at all").
-- This PC installs the workflow pieces from the branch, as copies. The Mac stays on `main` and is not touched; the branch must not be checked out on the Mac, because the installs there are symlinks into the checkout.
-- The earlier rule that every edit must leave macOS behaviour unchanged (2026-12-02) no longer binds new edits on this branch, since the branch only ever runs on Windows.
 
 ### 2026-12-04 — The plan is approved; guidance on the per-cycle plans
 
@@ -276,13 +255,6 @@ cp C:/Users/nicho/Projects/agentic-dev/scripts/pr-wait.py ~/.agentic-dev/scripts
 ### 2026-12-10 — A plan review does no trial build
 
 **The owner ruled that a plan review does no trial build from now on** ("Quit it with the trials during plan reviews from now on. That should be a really rare thing to do.").
-
-### 2026-12-06 — The owner's own copy of the server
-
-- **The owner's copy has its own name and folder** ("go ahead and build it and add it to the claude desktop app"). It is `elite-mcp-stable.exe` in `%LOCALAPPDATA%\Programs\elite-mcp`, outside the repository and every worktree. The checks for a leftover server match `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, so they do not see it.
-- **It is built from `main`.** Development happens on the feature branches. After a run the owner merges the standing pull request and the copy is built again from `main`; the owner restarts the app that uses it. Its version string is `main-` and the commit, in place of `dev`. (How: the project skill `rebuild-stable`, on the owner's word only.)
-- **A run leaves it alone.** `CLAUDE.md` says so, and so do the launch notes of a run.
-- Two copies each pace their own calls to Spansh. That was accepted.
 
 ## Plan sets: what still stands
 
@@ -343,9 +315,16 @@ The owner asked for requests 1 to 5 of the sixth round of `docs/feature-requests
 
 The owner dropped request 6 of the fifth round ("never mind on this feature request"): sessions using the server already make good smuggling routes from the tools it has, `find_commodity_markets` for where an illegal good is sold, `find_stations` for black markets updated since the update, `find_systems` for a system's security and `trade_log` for the prices the player was paid. No source gives a black market price to estimate from (`docs/research/trade-and-smuggling.md`, section 3.3). The same day the owner set aside the in-game checks of cycles 42 to 44 and of the credits warning.
 
+## 2026-12-23 — The open-source release
+
+1. **The repository goes public with its full history, unchanged.** No fresh repository, no squash and no rewrite of the history.
+2. **A release is two downloads and their checksums, built by a tag.** `elite-mcp.mcpb` is for the Claude desktop app, `elite-mcp-windows-amd64.zip` holds the plain Windows program for every other app, and `SHA256SUMS.txt` holds the checksums. Pushing a tag `v<version>` runs `.github/workflows/release.yml`, which makes a draft release; the owner publishes it. The tag is the one source of the version. A tag with a hyphen is a prerelease; one without must be on `main`. Claude's directory takes no `.mcpb` files, so GitHub releases are where people get it.
+3. **The User-Agent says where the project lives:** `elite-mcp/<version> (+https://github.com/Nick-Anderssohn/elite-mcp)`, so that Spansh's operator can find whom to contact. This replaces decision 7 of "Interview, round 4: the high-level plan's decisions".
+4. **v0.2 brings `elite-mcp setup`, code signing and the MCP Registry.** They are not in v0.1 (`docs/features.md`).
+5. **The Claude plugin is left out.** The Claude desktop app already shares its local servers with its Code tab, and Anthropic's directory blocks a plugin that fetches a bundle, and holds one with a compiled program for review.
+
 ## Open items
 
-- Decide whether the dev merge command in `agentic-dev` is fixed, and where: on `main`, on the Windows branch, or not at all ("The Windows edits stay on their own branch"). The merge prompt in `dev-cycle` and `dev-cycle-fable` gives a `git commit` command with both `-m` and `-F`, which git refuses; the same line offers a second `-m`, which works. It is on `main` too, and no run on this PC has hit it.
 - Whether to ask Frontier's community team for its position on redistributing game data ("The reference tables: seven decisions"). Not decided.
 - What the game's legal state words mean (2026-12-06). Three kinds of reading exist, from one PC: `Allied` in two systems the player's own power controls, `Hostile` in one system another power controls, and `Speeding` for a few seconds on leaving a station. Until a source settles it, no text says what `Allied` or `Hostile` means beyond what was seen, and no text gives any other word a meaning.
 

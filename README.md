@@ -71,6 +71,13 @@ Get-FileHash elite-mcp.mcpb
 
 Compare the result with the line for that file in [`SHA256SUMS.txt`](https://github.com/Nick-Anderssohn/elite-mcp/releases/latest/download/SHA256SUMS.txt). Capital and small letters count as the same. GitHub builds the files from the code in this repository.
 
+### Updating
+
+elite-mcp does not update itself. New versions are on the [releases page](https://github.com/Nick-Anderssohn/elite-mcp/releases). To be told of them, choose Watch, Custom, Releases at the top of this page on GitHub.
+
+- **Claude desktop app:** download the new `elite-mcp.mcpb` and install it as you did the first time, over the old one.
+- **Every other app:** close the app, put the `elite-mcp.exe` of the new zip in place of the old one, and start the app again. The app's settings stay as they are.
+
 ## The journal folder
 
 The game writes its journal files to `Frontier Developments\Elite Dangerous` in your Saved Games folder. elite-mcp finds that folder by itself, and only reads it.
@@ -101,6 +108,7 @@ If your journals are somewhere else, name the folder that holds the `Journal.*.l
 - **A search fails.** Spansh may be down. Try again later.
 - **An answer looks out of date.** Players report Spansh's data, so it can be hours or days old. The game writes some of its files only when you open a certain screen. Each answer says how old it is.
 - **Every tool appears twice.** The server is set up twice in one app. Remove one of the two.
+- **Claude still runs an older copy after you installed the bundle.** If you once added a server named `elite-mcp` to Claude's settings by hand, Claude runs that one and not the bundle. Remove it under Local MCP servers, on the Extensions page, and restart Claude.
 
 If that does not help, [open an issue](https://github.com/Nick-Anderssohn/elite-mcp/issues). Please do not paste journal lines or attach journal files: they hold your commander's name and your account id.
 
@@ -109,7 +117,7 @@ If that does not help, [open an issue](https://github.com/Nick-Anderssohn/elite-
 You need [Go](https://go.dev/dl/) 1.27 or newer.
 
 ```sh
-go build -o bin/elite-mcp.exe ./cmd/elite-mcp
+go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
 go test ./...
 ```
 

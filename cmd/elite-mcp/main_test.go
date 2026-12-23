@@ -15,7 +15,7 @@ import (
 
 // exe names a built program to test instead of the re-run test binary. Its
 // value is a path relative to the module root, for example
-// -exe=bin/elite-mcp.exe.
+// -exe=bin/elite-mcp-dev.exe.
 var exe = flag.String("exe", "", "a built server program to test instead of the re-run test binary, relative to the module root")
 
 // serveEnv, set in the environment, makes the test binary run the server

@@ -322,6 +322,8 @@ The owner dropped request 6 of the fifth round ("never mind on this feature requ
 3. **The User-Agent says where the project lives:** `elite-mcp/<version> (+https://github.com/Nick-Anderssohn/elite-mcp)`, so that Spansh's operator can find whom to contact. This replaces decision 7 of "Interview, round 4: the high-level plan's decisions".
 4. **v0.2 brings `elite-mcp setup`, code signing and the MCP Registry.** They are not in v0.1 (`docs/features.md`).
 5. **The Claude plugin is left out.** The Claude desktop app already shares its local servers with its Code tab, and Anthropic's directory blocks a plugin that fetches a bundle, and holds one with a compiled program for review.
+6. **The owner uses the release's bundle, like every user,** in place of a copy built from `main`. So the development build is named `elite-mcp-dev.exe`, and a running `elite-mcp.exe` is the owner's. The Claude desktop app runs only one of two servers that share a name: with a hand-made entry `elite-mcp` beside the installed bundle, it ran the entry's program and not the bundle's (seen 2026-12-23).
+7. **Spansh is content with a public tool using its API,** by the owner's word on 2026-12-23. The release does not wait for an answer on the EDCD Discord.
 
 ## Open items
 

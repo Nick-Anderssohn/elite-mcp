@@ -25,9 +25,9 @@ The live tests call the real Spansh API, read-only, and are skipped without thei
 
 ```sh
 go test ./internal/spansh -run '^TestLive' -v -args -live
-go build -o bin/elite-mcp.exe ./cmd/elite-mcp
-go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
-go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp.exe
+go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
+go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp-dev.exe
+go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp-dev.exe
 ```
 
 The journal checks read the real journal folder of this PC, read-only, and are skipped without their flag. They print counts, ids, durations and the names of checks and fields, and nothing else of the journals but the few exceptions that the doc comment of `internal/livecheck` lists. The first command runs the journal checks, the second the six replays, the third the privacy guard, and the last asks the state tools of the built program, started with its default settings. What each journal check asserts is in that doc comment; what the last asks of the state tools is in that of `internal/scenarios`:
@@ -36,8 +36,8 @@ The journal checks read the real journal folder of this PC, read-only, and are s
 go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology)$' -v -args -journal
 go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
-go build -o bin/elite-mcp.exe ./cmd/elite-mcp
-go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp.exe
+go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
+go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp-dev.exe
 ```
 
 The cross-check fetches the public sources the tables of `gamedata` are checked against (FDevIDs, coriolis-data, EDSY), read-only, into memory, and is skipped without its flag. It writes nothing into the repository, and fails on any difference the manifest does not list:
@@ -46,7 +46,7 @@ The cross-check fetches the public sources the tables of `gamedata` are checked 
 go test ./internal/livecheck -run '^TestCrossCheck$' -v -args -network
 ```
 
-A release is made by its tag. Pushing a tag `v<version>` on `main` runs `.github/workflows/release.yml`, which checks, builds and packs that commit and leaves a draft release with the files; a tag with a hyphen, such as `v0.1.0-rc.1`, makes a prerelease and need not be on `main`. The owner decides when a tag is pushed, and publishes the draft. To try a bundle locally, run the workflow's own build and pack commands into a folder under `dist/`, which git ignores:
+A release is made by its tag. Pushing a tag `v<version>` on `main` runs `.github/workflows/release.yml`, which checks, builds and packs that commit and leaves a draft release with the files; a tag with a hyphen, such as `v0.1.0-rc.1`, makes a prerelease and need not be on `main`. The owner decides when a tag is pushed, and publishes the draft. The workflow cannot run the live tests and the journal checks: before a full release is tagged, the four live tests of the built program in `cmd/elite-mcp` pass on this PC, on a build of the commit to be tagged. To try a bundle locally, run the workflow's own build and pack commands into a folder under `dist/`, which git ignores:
 
 ```sh
 CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/Nick-Anderssohn/elite-mcp/internal/buildinfo.Version=0.1.0-test" -o dist/build/elite-mcp.exe ./cmd/elite-mcp
@@ -110,8 +110,8 @@ One more source shows what a new build writes in the journal before the owner's 
 - Write paths with forward slashes and a drive letter: `C:/...`. Never use backslashes.
 - The Glob and Grep tools return paths with backslashes. Rewrite them with forward slashes before using them in a shell command.
 - To run a command in another folder, use `env -C <folder> <command>` or `git -C <folder> ...`. Do not rely on `cd` carrying over between commands.
-- A running `.exe` can block removal of its worktree. After starting the server in a test or a check, make sure the process has exited. `rm` and `go build -o` both succeed while the program is still running, so neither proves it has exited. This does: `tasklist //FI "IMAGENAME eq elite-mcp.exe"` prints `INFO: No tasks are running which match the specified criteria.`
-- `elite-mcp-stable.exe` is the owner's own copy of the server. It may be running at any time, also during a run. Leave it alone: never stop it, and never build to its path unless the owner asks for a new copy. The checks for a leftover server look for `elite-mcp.exe` and `elite-mcp.test.exe` by exact name, and it is neither.
+- A running `.exe` can block removal of its worktree. After starting the server in a test or a check, make sure the process has exited. `rm` and `go build -o` both succeed while the program is still running, so neither proves it has exited. This does: `tasklist //FI "IMAGENAME eq elite-mcp-dev.exe"` prints `INFO: No tasks are running which match the specified criteria.`
+- `elite-mcp.exe` is the release's program, which the owner has installed in the Claude desktop app, and `elite-mcp-stable.exe` is the owner's copy from before the releases. Either may be running at any time, also during a run. Leave them alone: never stop them, and never build to the path of either unless the owner asks for it. So a build to run or test is named `elite-mcp-dev.exe`, and the checks for a leftover server look for `elite-mcp-dev.exe` and `elite-mcp.test.exe` by exact name.
 - Run `go build`, `go test` and fuzzing in the foreground with the Bash tool's timeout set to 600000 ms. They can take minutes here, and the default limit is two minutes. Never run them in the background.
 
 ## Engineering standards

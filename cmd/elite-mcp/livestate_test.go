@@ -19,8 +19,8 @@ import (
 // built program, with its default settings, about the real journal folder of
 // this PC, read-only:
 //
-//	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
-//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp.exe
+//	go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
+//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp-dev.exe
 var readJournal = flag.Bool("journal", false, "ask the state tools about the real journal folder of this PC, read-only; needs -exe")
 
 // folderNotFound is all TestLiveState says when the program could not use
@@ -45,7 +45,7 @@ const folderNotFound = "journal folder not found"
 // and fails with the words of folderNotFound.
 func TestLiveState(t *testing.T) {
 	if !*readJournal || *exe == "" {
-		t.Skip("reads the real journal folder through a built program; run with -args -journal -exe=bin/elite-mcp.exe")
+		t.Skip("reads the real journal folder through a built program; run with -args -journal -exe=bin/elite-mcp-dev.exe")
 	}
 	proc := startLiveState(t, defaultFolderProgram(t))
 	cs := proc.Connect(mcptest.Newest)

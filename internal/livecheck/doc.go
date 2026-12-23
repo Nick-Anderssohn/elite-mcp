@@ -93,8 +93,8 @@
 //	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
-//	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
-//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp.exe
+//	go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
+//	go test ./cmd/elite-mcp -run '^TestLiveState$' -v -args -journal -exe=bin/elite-mcp-dev.exe
 //
 // # Privacy and the growing folder
 //

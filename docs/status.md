@@ -21,17 +21,17 @@ After the run, on 2026-12-14, `commander_status` gained a warning, made in the s
 
 On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, `Record Cleaner`. Spansh had listed it as `UnderworldContact`, the game's symbol, and after the rename every search for it was refused. It was the only mapped value Spansh's lists no longer held.
 
-**The v0.1 release** is built on `feat/searches` and not yet released: `cmd/pack` makes the release files, `.github/workflows/release.yml` builds them from a pushed tag into a draft release, and `README.md` says how to install them (`docs/decisions.md`, "The open-source release"). The workflow has never run: no workflow runs while the repository is private.
+**The v0.1 release** is in `main` and not yet released: `cmd/pack` makes the release files, `.github/workflows/release.yml` builds them from a pushed tag into a draft release, and `README.md` says how to install them (`docs/decisions.md`, "The open-source release"). The repository is public. The rehearsal, the tag `v0.1.0-rc.1` on `main`, passed on 2026-12-23: the workflow's first run left a draft with the three files, and its bundle, downloaded with a browser and installed by double-click, runs in the Claude desktop app and answers in its Code tab.
 
 **Branches:**
 
-- `main` is at `9a31361`, the merge of PR #65 (the Record Cleaner fix).
-- `feat/searches` was fast-forwarded to `9a31361` and holds, besides, a commit of notes and the work on the v0.1 release. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
-- No standing PR is open. The v0.1 release goes to `main` by a pull request from `feat/searches`; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
+- `main` is at `7aa7e7e`, the merge of PR #66 (the v0.1 release).
+- `feat/searches` was fast-forwarded to `7aa7e7e` and holds, besides, what the rehearsal taught: the development build's new name, and the README's words on updating and on an older copy that Claude goes on running. Every run merges its cycles into it; after the owner merges the standing PR, it is fast-forwarded to the merge commit.
+- That goes to `main` by a pull request from `feat/searches`, before `v0.1.0` is tagged. No standing PR of a run is open; the next run's first stable point opens one from `feat/searches-main`, which the owner merges with a merge commit. The cycle branches of every run are still on GitHub.
 
 ## Next steps, in order
 
-1. Release v0.1. The owner merges it into `main` and makes the repository public. Then a tag `v0.1.0-rc.1` rehearses the workflow, and its draft's bundle is downloaded with a browser and installed by double-click, which no one has tried. Before the release is announced, ask on the EDCD Discord whether Spansh's operator, who publishes no usage policy, is content with a public tool using its API. Then the tag `v0.1.0`, whose draft the owner publishes.
+1. Release v0.1: the tag `v0.1.0` on `main`, on the owner's word, whose draft the owner publishes. Then its bundle is installed from the README's link over the rehearsal's, which tries an update for the first time, and the rehearsal's draft is deleted.
 2. v0.2: `elite-mcp setup`, code signing and the MCP Registry (`docs/features.md`, "Open-source release: what v0.2 adds").
 3. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter.
 4. No feature request is open: smuggling routes were dropped on 2026-12-14 (`docs/decisions.md`). What could come next is in `docs/features.md`: the data of the game's files that no tool reads yet.

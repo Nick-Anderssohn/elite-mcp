@@ -20,10 +20,10 @@ import (
 // TestLiveRefusedNames, which call the real Spansh API, read-only, through a
 // built program:
 //
-//	go build -o bin/elite-mcp.exe ./cmd/elite-mcp
-//	go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp.exe
-//	go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp.exe
-//	go test ./cmd/elite-mcp -run '^TestLiveRefusedNames$' -v -args -live -exe=bin/elite-mcp.exe
+//	go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
+//	go test ./cmd/elite-mcp -run '^TestLiveScenarios$' -v -args -live -exe=bin/elite-mcp-dev.exe
+//	go test ./cmd/elite-mcp -run '^TestLiveFromCurrentSystem$' -v -args -live -exe=bin/elite-mcp-dev.exe
+//	go test ./cmd/elite-mcp -run '^TestLiveRefusedNames$' -v -args -live -exe=bin/elite-mcp-dev.exe
 var live = flag.Bool("live", false, "run the live scenarios against the real Spansh API; needs -exe")
 
 // livePause is how long TestLiveScenarios waits between stopping one program
@@ -47,7 +47,7 @@ const livePause = time.Second
 // make it pass: report what was asked and what came back.
 func TestLiveScenarios(t *testing.T) {
 	if !*live || *exe == "" {
-		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp.exe")
+		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp-dev.exe")
 	}
 
 	// One process for every scenario on the newest path, so the value lists
@@ -175,7 +175,7 @@ func liveFromCurrentSystem(t *testing.T) []liveAsk {
 // pass: report what was asked and what came back.
 func TestLiveFromCurrentSystem(t *testing.T) {
 	if !*live || *exe == "" {
-		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp.exe")
+		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp-dev.exe")
 	}
 	asks := liveFromCurrentSystem(t)
 	dir := movedJournals(t, asks[0].sc)
@@ -426,7 +426,7 @@ func offeredNames(text string, typed []string) []string {
 // asked.
 func TestLiveRefusedNames(t *testing.T) {
 	if !*live || *exe == "" {
-		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp.exe")
+		t.Skip("calls the real Spansh API through a built program; run with -args -live -exe=bin/elite-mcp-dev.exe")
 	}
 
 	// Another live test's program may have just stopped, and nothing paces

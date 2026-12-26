@@ -1,0 +1,73 @@
+{
+  "count": 33,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id64": 18263140541865,
+      "id": "18263140541865",
+      "body_id": 0,
+      "name": "Barnard's Star",
+      "type": "Star",
+      "subtype": "M (Red dwarf) Star",
+      "system_name": "Barnard's Star",
+      "system_id64": 18263140541865,
+      "distance": 5.95466269510709,
+      "distance_to_arrival": 0.0,
+      "is_main_star": true,
+      "spectral_class": "M4",
+      "luminosity_class": "V",
+      "solar_masses": 0.335938,
+      "surface_temperature": 2936.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "Stronghold",
+      "updated_at": "2026-12-26T08:47:16Z"
+    },
+    {
+      "id64": 36047060159440297,
+      "id": "36047060159440297",
+      "body_id": 1,
+      "name": "UV Ceti",
+      "type": "Star",
+      "subtype": "M (Red dwarf) Star",
+      "system_name": "UV Ceti",
+      "system_id64": 18263140476329,
+      "distance": 8.58186678409774,
+      "distance_to_arrival": 3901.04387,
+      "is_main_star": null,
+      "spectral_class": "M5",
+      "luminosity_class": "V",
+      "solar_masses": 0.21875,
+      "surface_temperature": 2290.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "Exploited",
+      "updated_at": "2026-12-25T04:40:33Z"
+    },
+    {
+      "id64": 72075857178404265,
+      "id": "72075857178404265",
+      "body_id": 2,
+      "name": "UV Ceti B",
+      "type": "Star",
+      "subtype": "M (Red dwarf) Star",
+      "system_name": "UV Ceti",
+      "system_id64": 18263140476329,
+      "distance": 8.58186678409774,
+      "distance_to_arrival": 0.0,
+      "is_main_star": true,
+      "spectral_class": "M5",
+      "luminosity_class": "V",
+      "solar_masses": 0.40625,
+      "surface_temperature": 3371.0,
+      "system_controlling_power": "Jerome Archer",
+      "system_power_state": "Exploited",
+      "updated_at": "2026-12-25T16:24:58Z"
+    }
+  ]
+}

@@ -1,0 +1,288 @@
+{
+  "count": 166,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 128738570,
+      "id": "128738570",
+      "name": "Metallic Base 2",
+      "type": "Asteroid base",
+      "system_name": "Test",
+      "system_id64": 7780433924818,
+      "distance": 1.0,
+      "distance_to_arrival": 158.745159,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 7,
+      "medium_pads": 8,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Black Market"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Interstellar Factors Contact"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "government": "Anarchy",
+      "controlling_minor_faction": "Test Gang",
+      "updated_at": "2023-10-23T05:54:59Z"
+    },
+    {
+      "market_id": 3228729088,
+      "id": "3228729088",
+      "name": "al-Din Prospect",
+      "type": "Outpost",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 4477.567806,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "government": "Cooperative",
+      "controlling_minor_faction": "Example Truckers",
+      "updated_at": "2026-12-25T22:28:22Z"
+    },
+    {
+      "market_id": 3228728832,
+      "id": "3228728832",
+      "name": "Hutton Orbital",
+      "type": "Outpost",
+      "system_name": "Alpha Centauri",
+      "system_id64": 1178708478315,
+      "distance": 4.37712002205788,
+      "distance_to_arrival": 6395197.540368,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Extraction",
+      "government": "Cooperative",
+      "controlling_minor_faction": "Example Truckers",
+      "updated_at": "2026-12-26T01:56:13Z",
+      "market_updated_at": "2026-12-26T01:56:13Z",
+      "outfitting_updated_at": "2026-12-25T00:19:36Z"
+    }
+  ]
+}

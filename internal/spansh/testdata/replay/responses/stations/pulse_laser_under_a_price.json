@@ -1,0 +1,524 @@
+{
+  "count": 41,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3930469633,
+      "id": "3930469633",
+      "name": "Stronghold Carrier",
+      "type": "Planetary Outpost",
+      "body_name": "Waypoint",
+      "system_name": "Sirius",
+      "system_id64": 121569805492,
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 960.329644,
+      "is_planetary": true,
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 4,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        }
+      ],
+      "primary_economy": "High Tech",
+      "government": "Corporate",
+      "controlling_minor_faction": "Li Yong-Rui",
+      "updated_at": "2026-12-26T00:34:05Z",
+      "market_updated_at": "2026-12-23T05:38:50Z",
+      "outfitting_updated_at": "2026-12-24T14:22:03Z",
+      "shipyard_updated_at": "2026-12-24T14:28:49Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "AnacondaMkII_Armour_Grade1",
+          "name": "Mk II Ablative Lightweight Alloys",
+          "price": 16360749,
+          "rating": "C",
+          "ship": "Anaconda Mk II"
+        },
+        {
+          "category": "hardpoint",
+          "class": 4,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Huge",
+          "name": "Pulse Laser",
+          "price": 150960,
+          "rating": "A",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Large",
+          "name": "Pulse Laser",
+          "price": 59840,
+          "rating": "D",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Medium",
+          "name": "Pulse Laser",
+          "price": 14960,
+          "rating": "E",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Small",
+          "name": "Pulse Laser",
+          "price": 1870,
+          "rating": "F",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 4,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Huge",
+          "name": "Pulse Laser",
+          "price": 745960,
+          "rating": "A",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Large",
+          "name": "Pulse Laser",
+          "price": 119510,
+          "rating": "E",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Medium",
+          "name": "Pulse Laser",
+          "price": 30090,
+          "rating": "F",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Small",
+          "name": "Pulse Laser",
+          "price": 5610,
+          "rating": "G",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Large",
+          "name": "Pulse Laser",
+          "price": 340340,
+          "rating": "F",
+          "weapon_mode": "Turret"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Medium",
+          "name": "Pulse Laser",
+          "price": 112880,
+          "rating": "F",
+          "weapon_mode": "Turret"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Small",
+          "name": "Pulse Laser",
+          "price": 22100,
+          "rating": "G",
+          "weapon_mode": "Turret"
+        }
+      ]
+    },
+    {
+      "market_id": 128136952,
+      "id": "128136952",
+      "name": "Patterson Enterprise",
+      "type": "Coriolis Starport",
+      "system_name": "Sirius",
+      "system_id64": 121569805492,
+      "distance": 8.58874854460765,
+      "distance_to_arrival": 960.199093,
+      "is_planetary": false,
+      "has_large_pad": true,
+      "large_pads": 9,
+      "medium_pads": 18,
+      "small_pads": 17,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Material Trader"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "material_trader": "Manufactured",
+      "primary_economy": "Industrial",
+      "government": "Corporate",
+      "controlling_minor_faction": "Sirius Corporation",
+      "updated_at": "2026-12-26T08:31:41Z",
+      "market_updated_at": "2026-12-26T08:31:41Z",
+      "outfitting_updated_at": "2026-12-26T08:31:41Z",
+      "shipyard_updated_at": "2026-12-26T08:31:41Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Adder_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Adder"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Large",
+          "name": "Pulse Laser",
+          "price": 59840,
+          "rating": "D",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Medium",
+          "name": "Pulse Laser",
+          "price": 14960,
+          "rating": "E",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Small",
+          "name": "Pulse Laser",
+          "price": 1870,
+          "rating": "F",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Large",
+          "name": "Pulse Laser",
+          "price": 119510,
+          "rating": "E",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Medium",
+          "name": "Pulse Laser",
+          "price": 30090,
+          "rating": "F",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Gimbal_Small",
+          "name": "Pulse Laser",
+          "price": 5610,
+          "rating": "G",
+          "weapon_mode": "Gimbal"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Large",
+          "name": "Pulse Laser",
+          "price": 340340,
+          "rating": "F",
+          "weapon_mode": "Turret"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Medium",
+          "name": "Pulse Laser",
+          "price": 112880,
+          "rating": "F",
+          "weapon_mode": "Turret"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Turret_Small",
+          "name": "Pulse Laser",
+          "price": 22100,
+          "rating": "G",
+          "weapon_mode": "Turret"
+        }
+      ]
+    },
+    {
+      "market_id": 4222274307,
+      "id": "4222274307",
+      "name": "Example Armory",
+      "type": "Outpost",
+      "system_name": "WISE 0410+1502",
+      "system_id64": 22959284702024,
+      "distance": 14.0120623259034,
+      "distance_to_arrival": 18.467755,
+      "is_planetary": false,
+      "has_large_pad": false,
+      "large_pads": 0,
+      "medium_pads": 1,
+      "small_pads": 2,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "System Colonisation"
+        }
+      ],
+      "primary_economy": "Military",
+      "government": "Anarchy",
+      "controlling_minor_faction": "Example Brotherhood",
+      "updated_at": "2026-12-21T15:09:27Z",
+      "outfitting_updated_at": "2026-12-21T08:18:21Z",
+      "modules": [
+        {
+          "category": "standard",
+          "class": 1,
+          "ed_symbol": "Asp_Armour_Grade1",
+          "name": "Lightweight Alloy",
+          "rating": "I",
+          "ship": "Asp Explorer"
+        },
+        {
+          "category": "hardpoint",
+          "class": 3,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Large",
+          "name": "Pulse Laser",
+          "price": 59840,
+          "rating": "D",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 2,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Medium",
+          "name": "Pulse Laser",
+          "price": 14960,
+          "rating": "E",
+          "weapon_mode": "Fixed"
+        },
+        {
+          "category": "hardpoint",
+          "class": 1,
+          "ed_symbol": "Hpt_PulseLaser_Fixed_Small",
+          "name": "Pulse Laser",
+          "price": 1870,
+          "rating": "F",
+          "weapon_mode": "Fixed"
+        }
+      ]
+    }
+  ]
+}

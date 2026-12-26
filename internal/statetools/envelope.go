@@ -415,6 +415,16 @@ func textGiven(o commander.Opt[string]) string {
 	return o.Value
 }
 
+// listGiven returns a pointer to a copy of a list, an empty one included, and
+// nil for a nil one, so that the answer holds the list exactly when the view
+// gives it.
+func listGiven(list []string) *[]string {
+	if list == nil {
+		return nil
+	}
+	return ptr(append([]string{}, list...))
+}
+
 // aboveZero returns a pointer to a count above zero, and nil otherwise, so
 // that the answer holds the count only when there is something to count.
 func aboveZero(n int) *int {

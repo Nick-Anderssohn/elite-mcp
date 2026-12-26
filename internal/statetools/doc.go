@@ -554,7 +554,7 @@
 //
 // Refused with a `toolkit.UserError` before the tracker is asked, in words
 // that hold no name typed and no journal value: a name of `bodies` that is
-// empty or only spaces; one of more than `maxBodyNameRunes`, 100, characters,
+// empty or only spaces; one of more than `maxNameRunes`, 100, characters,
 // counted in runes, the most `no_record` may echo; and `bodies` given with a
 // `system` that is not empty or only spaces, or with `unsold_only`, since
 // `bodies` gives every species of each body named, sold or not, whatever its

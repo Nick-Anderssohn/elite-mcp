@@ -10,11 +10,10 @@
 // `synthesis`, `missions`, `commander_ranks`, `unclaimed_vouchers`,
 // `stored_ships`, `stored_modules`, `powerplay_status`,
 // `current_system_politics`, `current_system_signals`,
-// `fines_and_bounties`, `trade_log`, `current_market` and
-// `exobiology_log`. Each tool asks a
-// `Tracker` interface
-// (which `*commander.Tracker` satisfies) for a view and turns it into what the
-// model reads.
+// `fines_and_bounties`, `trade_log`, `current_market`, `exobiology_log`,
+// `career_statistics` and `faction_reputation`. Each tool asks a `Tracker`
+// interface (which `*commander.Tracker` satisfies) for a view and turns it
+// into what the model reads.
 //
 // # The answer envelope and warnings
 //
@@ -91,11 +90,12 @@
 // kind, `findModules`, is shared with `stored_modules`, and every paged tool
 // pages through `pageOf`.
 //
-// The `page` text of each of the seven, `plotted_route`, `stored_ships`,
+// The `page` text of each of the eight, `plotted_route`, `stored_ships`,
 // `stored_modules`, `current_system_signals`, `trade_log`,
-// `current_market` and `exobiology_log`, ends with one sentence, that `limit`
-// must stay the same from page to page because a page starts at `page` times
-// `limit`; a struct tag cannot hold a constant, so a test holds the seven to
+// `current_market`, `exobiology_log` and `faction_reputation`, ends with one
+// sentence, that `limit` must stay the same from page to page because a page
+// starts at `page` times `limit`; a struct tag cannot hold a constant, so a
+// test holds the eight to
 // the same words and
 // every tool with both `limit` and `page` to the list. No text of
 // `stored_modules`, `ship_loadout` or `fitted_module` gives a kind's own name
@@ -103,6 +103,17 @@
 // `engineers` and `module_kind` of an `engineering_plan` entry, `oneKind`
 // reads the word the same way and refuses one that names several kinds,
 // listing them.
+//
+// # Typed names that are echoed
+//
+// `bodies` of `exobiology_log`, `sections` of `career_statistics` and
+// `factions` of `faction_reputation` each take a list of names, of which the
+// answer gives back those that were not found. `refuseNames`, in `names.go`,
+// is the one check of such a list: it refuses, with a `toolkit.UserError` in
+// each tool's own words, which hold nothing typed, a name that is empty or
+// only spaces and one of more than `maxNameRunes`, 100, characters, counted in
+// runes, before the tracker is asked. How many names a call may hold is
+// `commander`'s, through the schema's `maxItems`.
 //
 // # Removed kinds and kinds of unknown engineering
 //
@@ -553,9 +564,8 @@
 // nothing. Its `Meta` carries no warning of its own, and the tool adds none.
 //
 // Refused with a `toolkit.UserError` before the tracker is asked, in words
-// that hold no name typed and no journal value: a name of `bodies` that is
-// empty or only spaces; one of more than `maxNameRunes`, 100, characters,
-// counted in runes, the most `no_record` may echo; and `bodies` given with a
+// that hold no name typed and no journal value: a name of `bodies` that
+// `refuseNames` refuses; and `bodies` given with a
 // `system` that is not empty or only spaces, or with `unsold_only`, since
 // `bodies` gives every species of each body named, sold or not, whatever its
 // system. More names than `commander.MaxNamedBodies` are refused by the
@@ -589,6 +599,58 @@
 // `footfall`, `first to`, `first-time`, `first time`, `first discover`,
 // `75%`, `spansh`, `find_bodies`, `within seconds`, `$codex_ent_`, `no life`
 // and `fresh mapping`.
+//
+// # Career statistics
+//
+// `career_statistics`, in `careerstatistics.go`, asks `Statistics` and maps
+// what `commander.ChooseStatistics` gives of the game's last statistics line
+// for the names of `sections`, passed on as typed: a row for each section
+// kept, with its name, its `figures`, an object of the game's own names with
+// the numbers the game wrote, `{}` and never null for a section with none, and
+// `not_shown`; `sections_left_out`; and, when a name was typed,
+// `sections_not_found`, with `section_names` when it is not empty. Beside them
+// it gives `statistics_as_of`, the time of the line, and
+// `values_outside_sections`. The three counts are given only above zero. Which
+// sections are kept, how names are compared, the order, the bounds,
+// `MaxStatisticsSections` and `MaxStatisticsFigures`, and every count are
+// `commander`'s. No figure is rounded, added up, given a unit or explained,
+// and no list of sections or figures is kept here. An empty list of `sections`
+// is none. When the statistics are not known, `statistics` is empty and listed
+// in `not_known`, and nothing else of the tool's own is given. The tool adds
+// no warning.
+//
+// Its description says that the figures are those of the last login and what
+// writes them again; that those of crime are not what the player owes now, nor
+// those of the bank what they hold now, and which tools give those; and that
+// the server keeps no list of the names. `mercCoinFigureSentence`, one
+// constant written once, is the only text of the tool that names a figure,
+// `MercCoins_Current`: it says that its meaning is by its name alone and that
+// Frontier does not document it. A test holds the sentence word for word, and
+// that no other text names a figure.
+//
+// # Reputation with minor factions
+//
+// `faction_reputation`, in `factionreputation.go`, asks `FactionReputation`
+// once with the names of `factions` as typed, and maps `commander`'s record: a
+// page of the factions the query keeps, in the view's order, through `pageOf`,
+// by `commander.DefaultFactionReputationRows` and `MaxFactionReputationRows`,
+// each with the number the game wrote, not rounded, and the system and time of
+// its line; `total`; where the record counts from and why, in the words of
+// `fines_and_bounties`; `not_seen`, given, possibly empty, exactly when the
+// view answers a query with names; and `at_zero`, given, 0 included, exactly
+// when it answers one with none. Every figure, count, match and order is
+// `commander`'s. When the record is not known, `faction_records` is empty and
+// listed in `not_known`, and nothing else of the tool's own is given; an empty
+// `faction_records` with nothing in `not_known` is a page with no faction. The
+// tool adds no warning.
+//
+// Its rows are `faction_records`, not `factions`, the argument's name and
+// `current_system_politics`' list. Its texts say that a faction of `not_seen`
+// is one whose reputation is not known, which is not a reputation of 0; that a
+// figure is as old as `seen_at`; and that community tools read the number on a
+// scale from -100 to 100. No property and no text gives a word for a figure,
+// since no source gives a faction's thresholds; a test holds each statement,
+// and that none of the words of `commander_ranks`' standings is in a text.
 //
 // # The broker's share
 //

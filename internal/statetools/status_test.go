@@ -294,6 +294,8 @@ func TestOnlyListedFieldsReachTheModel(t *testing.T) {
 	t.Run("trade_log", onlyListedTradeLog)
 	t.Run("current_market", onlyListedCurrentMarket)
 	t.Run("exobiology_log", onlyListedExobiologyLog)
+	t.Run("career_statistics", onlyListedCareerStatistics)
+	t.Run("faction_reputation", onlyListedFactionReputation)
 }
 
 // onlyListed checks an answer against the fields its tool may answer
@@ -514,6 +516,8 @@ func TestDescriptionRules(t *testing.T) {
 	t.Run("trade_log", tradeLogDescriptionRules)
 	t.Run("current_market", currentMarketDescriptionRules)
 	t.Run("exobiology_log", exobiologyLogDescriptionRules)
+	t.Run("career_statistics", careerStatisticsDescriptionRules)
+	t.Run("faction_reputation", factionReputationDescriptionRules)
 }
 
 // noLegalStateExample checks that neither the description nor the output
@@ -665,6 +669,8 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 	t.Run("trade_log", largestTradeLog)
 	t.Run("current_market", largestCurrentMarket)
 	t.Run("exobiology_log", largestExobiologyLog)
+	t.Run("career_statistics", largestCareerStatistics)
+	t.Run("faction_reputation", largestFactionReputation)
 }
 
 // TestCommanderStatusIsReadOnlyAndLocal checks the tool's annotations and

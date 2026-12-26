@@ -69,6 +69,30 @@ func listedTool(t *testing.T, cs *mcp.ClientSession, name string) *mcp.Tool {
 	return nil
 }
 
+// requireReadOnlyAndLocal checks that a tool says it changes nothing and
+// calls no outside service.
+func requireReadOnlyAndLocal(t *testing.T, tool *mcp.Tool) {
+	t.Helper()
+	if a := tool.Annotations; a == nil || !a.ReadOnlyHint || a.OpenWorldHint == nil || *a.OpenWorldHint {
+		t.Errorf("annotations = %+v, want read-only, and open-world false: the tool calls no outside service", a)
+	}
+}
+
+// listedTexts returns every text of a tool that a model reads before it calls
+// it: the description and the two schemas.
+func listedTexts(t *testing.T, tool *mcp.Tool) []string {
+	t.Helper()
+	texts := []string{tool.Description}
+	for _, schema := range []any{tool.InputSchema, tool.OutputSchema} {
+		b, err := json.Marshal(schema)
+		if err != nil {
+			t.Fatalf("marshal schema: %v", err)
+		}
+		texts = append(texts, string(b))
+	}
+	return texts
+}
+
 // schemaView is the part of an input schema the tests read.
 type schemaView struct {
 	Type       any                   `json:"type"`

@@ -326,7 +326,9 @@ var writtenBodyAnswers = []string{
 // FuzzDecodeSystems checks that no input makes the system search decoder
 // panic, that a failure is always a contract error, and that a decoded row
 // only ever holds values of the domain's closed sets or none: allegiance,
-// security and Power state, and each embedded station's services and class.
+// security, Power state, government and primary economy, the last two only
+// beside the word of Spansh's they are read from, and each embedded station's
+// services and class.
 // A list Spansh sends empty is no list. It runs the systems search's
 // decoder, not the name lookup's, both for a search with a station service,
 // which reads the stations, and for one without, which never reads them and
@@ -398,6 +400,14 @@ func FuzzDecodeSystems(f *testing.F) {
 			}
 			if s.PowerState != "" && !slices.Contains(search.AllPowerStates(), s.PowerState) {
 				t.Errorf("Power state %q", s.PowerState)
+			}
+			if s.GovernmentValue != "" && (!slices.Contains(search.AllSystemGovernments(), s.GovernmentValue) ||
+				systemGovernmentNames[s.GovernmentValue] != s.Government) {
+				t.Errorf("government %q beside the word %q", s.GovernmentValue, s.Government)
+			}
+			if s.PrimaryEconomyValue != "" && (!slices.Contains(search.AllEconomies(), s.PrimaryEconomyValue) ||
+				economyNames[s.PrimaryEconomyValue] != s.PrimaryEconomy) {
+				t.Errorf("primary economy %q beside the word %q", s.PrimaryEconomyValue, s.PrimaryEconomy)
 			}
 			if s.Powers != nil && len(s.Powers) == 0 {
 				t.Error("Powers is an empty list, not nil")

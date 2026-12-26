@@ -760,7 +760,9 @@ func (r systemRow) stations() ([]search.SystemStation, error) {
 	return out, nil
 }
 
-// system converts a row into the domain's SystemInfo.
+// system converts a row into the domain's SystemInfo. The government and the
+// primary economy keep Spansh's own words beside the domain's values, which
+// are empty for a word the mappings lack.
 func (r systemRow) system() search.SystemInfo {
 	s := search.SystemInfo{
 		ID:                   r.ID64,
@@ -768,8 +770,10 @@ func (r systemRow) system() search.SystemInfo {
 		DistanceLY:           r.Distance,
 		Allegiance:           allegiancesByName[r.Allegiance],
 		Government:           r.Government,
+		GovernmentValue:      systemGovernmentsByName[r.Government],
 		Security:             securitiesByName[r.Security],
 		PrimaryEconomy:       r.PrimaryEconomy,
+		PrimaryEconomyValue:  economiesByName[r.PrimaryEconomy],
 		Population:           r.Population,
 		ControllingFaction:   r.ControllingMinorFaction,
 		ControllingPower:     r.ControllingPower,

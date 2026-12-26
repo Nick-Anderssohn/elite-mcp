@@ -510,9 +510,11 @@ type systemFilters struct {
 	ControllingPower        *groupFilter `json:"controlling_power,omitempty"`
 	// Power is the system's whole list of Powers: a system listing any of
 	// the values matches, whoever controls it.
-	Power      *groupFilter          `json:"power,omitempty"`
-	PowerState *groupFilter          `json:"power_state,omitempty"`
-	Population *rangeFilter[float64] `json:"population,omitempty"`
+	Power          *groupFilter          `json:"power,omitempty"`
+	PowerState     *groupFilter          `json:"power_state,omitempty"`
+	Government     *groupFilter          `json:"government,omitempty"`
+	PrimaryEconomy *groupFilter          `json:"primary_economy,omitempty"`
+	Population     *rangeFilter[float64] `json:"population,omitempty"`
 	// Stations asks for a system with a station of an allowed type that
 	// offers a service: one entry, met by one station.
 	Stations []stationEntry `json:"stations,omitempty"`

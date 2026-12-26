@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 144 calls.
+// and lookups it caches are fetched once. The suite makes about 148 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -179,7 +179,8 @@ func TestLiveCoveredLists(t *testing.T) {
 			continue
 		}
 		unmapped := l.unmapped(list)
-		line := fmt.Sprintf("covered list %s: %d values, %d not mapped", l.field, len(list), len(unmapped))
+		// Two lists are named government: the path says whose each is.
+		line := fmt.Sprintf("covered list %s (%s): %d values, %d not mapped", l.field, l.field.path(), len(list), len(unmapped))
 		if len(unmapped) > 0 {
 			line += fmt.Sprintf(": %q", unmapped)
 		}
@@ -414,10 +415,11 @@ func TestLiveBodySearches(t *testing.T) {
 
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
-// every string the allegiance and Power state mappings give, and each
-// security level's current name, logging an older spelling of a level that
-// the security list no longer holds, and, in the stations list, every service the service mapping gives and the
-// types of fleet carriers and settlements. A value of the security list that
+// every string the allegiance, Power state, government and primary economy
+// mappings give, and each security level's current name, logging an older
+// spelling of a level that the security list no longer holds, and, in the
+// stations list, every service the service mapping gives and the types of
+// fleet carriers and settlements. A value of the security list that
 // the security mapping lacks fails it, since such a value is never sent and a
 // row holding it decodes with no security: it is how the next rename of a
 // level by Spansh is caught.
@@ -451,6 +453,8 @@ func TestLiveSystemLists(t *testing.T) {
 	check(fieldStationTypes, mapValues(classTypes))
 	check(fieldAllegiance, mapValues(allegianceNames))
 	check(fieldPowerState, mapValues(powerStateNames))
+	check(fieldSystemGovernment, mapValues(systemGovernmentNames))
+	check(fieldPrimaryEconomy, mapValues(economyNames))
 	// Each level's current name must be in the security list. An older
 	// spelling is sent only while the list holds it, so one the list no
 	// longer holds is logged, not failed: Spansh's list has been seen to drop
@@ -509,9 +513,9 @@ func TestLiveSystemSearches(t *testing.T) {
 				t.Fatal("no rows")
 			}
 			first := page.Systems[0]
-			t.Logf("%d of %d (capped %t); first %q at %g ly: %s, %s, population %d, controlled by %q (%s), factions %+v (%d more)",
+			t.Logf("%d of %d (capped %t); first %q at %g ly: %s, %s, %s, %s, population %d, controlled by %q (%s), factions %+v (%d more)",
 				len(page.Systems), page.Total, page.TotalIsCapped, first.Name, first.DistanceLY, first.Allegiance,
-				first.Security, first.Population, first.ControllingPower, first.PowerState, first.Factions, first.FactionsOmitted)
+				first.Security, first.Government, first.PrimaryEconomy, first.Population, first.ControllingPower, first.PowerState, first.Factions, first.FactionsOmitted)
 		})
 	}
 }
@@ -1041,10 +1045,14 @@ func TestLiveFactions(t *testing.T) {
 	})
 }
 
-// TestLiveRareGoods runs the recorded rare goods search, and a search for
-// one rare good by name, against the real Spansh through search.Service,
-// each with a page of 3. The rare goods search must pass verification and
-// return rows, each with the rare goods that come from it. The search for
+// TestLiveRareGoods runs the recorded rare goods search, a rare goods search
+// joined with a station filter, and a search for one rare good by name,
+// against the real Spansh through search.Service, each with a page of 3. The
+// rare goods search must pass verification and return rows, each with the
+// rare goods that come from it. The search for the stations within 100 ly of
+// Sol that rare goods come from and that have a black market must pass
+// verification, which checks the service on every row, and each row must list
+// a rare good; a day with no such station is logged. The search for
 // Lavian Brandy, to buy from Sol nearest first, must pass verification, and
 // each row's offer must be marked rare; a day on which no station lists a
 // supply within the age limit is a correct empty answer, and is logged. It
@@ -1072,6 +1080,27 @@ func TestLiveRareGoods(t *testing.T) {
 			}
 			t.Logf("row %d: %s in %s at %g ly, market data from %s: %s, %d left out", i, s.Name, s.SystemName,
 				s.DistanceLY, s.MarketUpdatedAt.Format(time.RFC3339), strings.Join(goods, ", "), s.RareGoodsOmitted)
+		}
+		t.Logf("%d of %d (capped %t)", len(page.Stations), page.Total, page.TotalIsCapped)
+	})
+	t.Run("RareGoodsWithABlackMarket", func(t *testing.T) {
+		_, svc, ctx := liveClient(t)
+		page, err := svc.Stations(ctx, search.StationQuery{
+			ReferenceSystem: "Sol", MaxDistanceLY: 100, HomeRareGoods: true,
+			Services: []search.StationService{search.ServiceBlackMarket}, Limit: 3,
+		})
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		if len(page.Stations) == 0 {
+			t.Log("no rows: no station within 100 ly has both a rare good of its own and a black market")
+		}
+		for i, s := range page.Stations {
+			if len(s.RareGoods) == 0 {
+				t.Errorf("row %d (%s) lists no rare good", i, s.Name)
+			}
+			t.Logf("row %d: at %g ly, %d rare goods, %d services, market data from %s", i, s.DistanceLY, len(s.RareGoods),
+				len(s.Services), s.MarketUpdatedAt.Format(time.RFC3339))
 		}
 		t.Logf("%d of %d (capped %t)", len(page.Stations), page.Total, page.TotalIsCapped)
 	})

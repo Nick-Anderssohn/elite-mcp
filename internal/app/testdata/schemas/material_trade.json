@@ -114,7 +114,7 @@
         "type": "string"
       },
       "kept_for_plan_note": {
-        "description": "Present when a grade of the plan passed is one engineering_plan marks rank_must_rise_first: what is kept for the plan then leaves out the materials of the rolls that raise the rank.",
+        "description": "Present when the plan passed is an estimate, as engineering_plan says in estimate: what is kept for the plan is then an estimate too.",
         "type": "string"
       },
       "login_in_progress": {

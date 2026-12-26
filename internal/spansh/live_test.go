@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 150 calls.
+// and lookups it caches are fetched once. The suite makes about 170 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -113,9 +113,11 @@ func TestLiveSystemLookup(t *testing.T) {
 // strings, are in Spansh's lists today: among them every government and
 // station type the mappings give, criminal's Anarchy included, and that the
 // prohibited goods list holds Narcotics, which the recorded search asks for.
+// A word of the stations' allegiance list the server does not map is logged:
+// no answer warns of one, and Frontline Solutions has long been the only one.
 func TestLiveValueLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
-	check := func(field listField, want []string) {
+	check := func(field listField, want []string) []string {
 		t.Helper()
 		list, err := c.list(ctx, field)
 		if err != nil {
@@ -126,6 +128,7 @@ func TestLiveValueLists(t *testing.T) {
 				t.Errorf("%s: %q is not in Spansh's list %q", field.name, s, list)
 			}
 		}
+		return list
 	}
 	check(fieldServices, mapValues(serviceNames))
 	check(fieldMaterialTrader, mapValues(traderNames))
@@ -134,6 +137,11 @@ func TestLiveValueLists(t *testing.T) {
 	check(fieldGovernment, mapValues(governmentNames))
 	check(fieldType, mapValues(stationTypeNames))
 	check(fieldProhibitedCommodities, []string{"Narcotics"})
+	for _, v := range check(fieldStationAllegiance, mapValues(stationAllegianceNames)) {
+		if _, ok := allegiancesByName[v]; !ok {
+			t.Logf("allegiance: %q is not mapped", v)
+		}
+	}
 }
 
 // TestLiveStationFilters runs searches by the station filters that no case
@@ -358,7 +366,9 @@ func TestLiveShipAndModuleSearches(t *testing.T) {
 // genuses list must hold exactly the names genusNames gives: a name it holds
 // that the mapping lacks fails the test, so a genus Spansh adds, Radicoida
 // under any name among them, is seen here before the genera text's sentence
-// on Radicoida turns false.
+// on Radicoida turns false. The type list must hold every body type's name,
+// and one it holds that the mapping lacks is logged; the two class lists must
+// hold the classes the recorded search asks for.
 func TestLiveBodyLists(t *testing.T) {
 	c, _, ctx := liveClient(t)
 	check := func(field listField, want []string) []string {
@@ -381,6 +391,13 @@ func TestLiveBodyLists(t *testing.T) {
 	check(fieldRings, mapValues(ringTypeNames))
 	check(fieldSignals, mapValues(signalNames))
 	check(fieldSystemPowerState, mapValues(powerStateNames))
+	for _, v := range check(fieldBodyType, mapValues(bodyTypeNames)) {
+		if _, ok := bodyTypesByName[v]; !ok {
+			t.Logf("type: %q is not mapped", v)
+		}
+	}
+	check(fieldSpectralClass, []string{"M4", "M5"})
+	check(fieldLuminosityClass, []string{"V", "Va"})
 	powers, err := c.Names(ctx, search.VocabPower)
 	if err != nil {
 		t.Fatalf("%s: %v", search.VocabPower, err)
@@ -1223,4 +1240,102 @@ func TestLiveCarrierDockingAccess(t *testing.T) {
 	case counts[search.DockingUnknown] == carriers:
 		t.Error("no fleet carrier on the page has a known docking access")
 	}
+}
+
+// TestLiveBodyNames checks the body name lookup against the real Spansh: it
+// finds Mercury with its id and Shinrarta Dezhra A 1 with its spelling, and
+// nothing for a made-up name; and a station search by Mercury's body passes
+// verification, every row on Mercury.
+func TestLiveBodyNames(t *testing.T) {
+	c, svc, ctx := liveClient(t)
+	for given, want := range map[string]string{"mercury": "Mercury", "shinrarta dezhra a 1": "Shinrarta Dezhra A 1"} {
+		found, err := c.FindBodies(ctx, given)
+		if err != nil {
+			t.Fatalf("%s: %v", given, err)
+		}
+		if !slices.ContainsFunc(found, func(b search.NamedBody) bool { return b.Name == want && b.ID > 0 }) {
+			t.Errorf("%s: %v lacks %s", given, found, want)
+		}
+		t.Logf("%s: %d bodies", given, len(found))
+	}
+	const madeUp = "zzqqxxyyqq"
+	if found, err := c.FindBodies(ctx, madeUp); err != nil || len(found) != 0 {
+		t.Errorf("%s: %v, %v; want no bodies", madeUp, found, err)
+	}
+	page, err := svc.Stations(ctx, search.StationQuery{ReferenceSystem: "Sol", BodyName: "mercury", Limit: 3})
+	if err != nil {
+		t.Fatalf("Stations: %v", err)
+	}
+	if len(page.Stations) == 0 {
+		t.Error("no station on Mercury")
+	}
+	for i, s := range page.Stations {
+		if s.Body != "Mercury" || !s.Planetary {
+			t.Errorf("row %d (%s) is on %q, planetary %t", i, s.Name, s.Body, s.Planetary)
+		}
+	}
+	t.Logf("%d of %d stations on Mercury", len(page.Stations), page.Total)
+}
+
+// TestLiveRowFilters checks the filters on what a row shows against the real
+// Spansh through search.Service, which verifies every row. Each recorded
+// search must return rows. The others hold the shapes together with a filter
+// they were not measured with: a price beside a station's name, for a
+// commodity and for a ship, a module at the stations of no allegiance, and a
+// rare good by its supply. Each of those must pass verification; none fails
+// for having no row, and it logs the count. A subtest calls liveClient, so
+// each has its own time limit.
+func TestLiveRowFilters(t *testing.T) {
+	skipUnlessLive(t)
+	for _, c := range rowFilterCases {
+		t.Run(c.name, func(t *testing.T) {
+			_, svc, ctx := liveClient(t)
+			rows, err := c.run(ctx, svc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rows == 0 {
+				t.Error("no rows")
+			}
+			t.Logf("%d rows", rows)
+		})
+	}
+	// ask runs q from Sol with a page of 3.
+	ask := func(t *testing.T, q search.StationQuery) []search.Station {
+		t.Helper()
+		_, svc, ctx := liveClient(t)
+		q.ReferenceSystem, q.Limit = "Sol", 3
+		page, err := svc.Stations(ctx, q)
+		if err != nil {
+			t.Fatalf("Stations: %v", err)
+		}
+		t.Logf("%d of %d (capped %t)", len(page.Stations), page.Total, page.TotalIsCapped)
+		return page.Stations
+	}
+	// atANamedStation asks q, and then the same of the first station found.
+	atANamedStation := func(t *testing.T, q search.StationQuery) {
+		rows := ask(t, q)
+		if len(rows) == 0 {
+			t.Log("no station to name")
+			return
+		}
+		q.StationName = rows[0].Name
+		ask(t, q)
+	}
+	t.Run("AMarketAtANamedStation", func(t *testing.T) {
+		atANamedStation(t, search.StationQuery{MaxDistanceLY: 50,
+			Market: &search.MarketFilter{Commodity: "Gold", Side: search.SideSell, MinPrice: ptr(50000)}})
+	})
+	t.Run("AShipAtANamedStation", func(t *testing.T) {
+		atANamedStation(t, search.StationQuery{MaxDistanceLY: 50, Ships: []string{"Python"}, MaxShipPrice: ptr(60000000)})
+	})
+	t.Run("AModuleAtAnIndependentStation", func(t *testing.T) {
+		ask(t, search.StationQuery{MaxDistanceLY: 50, Allegiances: []search.Allegiance{search.AllegianceIndependent},
+			Modules: []search.ModuleFilter{{Name: "Pulse Laser", Class: ptr(1), Rating: "F", MaxPrice: ptr(2100)}}})
+	})
+	t.Run("ASupplyOfARareGood", func(t *testing.T) {
+		for _, s := range ask(t, search.StationQuery{HomeRareGoods: true, RareGood: &search.RareGoodFilter{MinQuantity: 1, MaxPrice: ptr(search.MaxPriceCR)}}) {
+			t.Logf("%s: %+v", s.Name, s.RareGoods)
+		}
+	})
 }

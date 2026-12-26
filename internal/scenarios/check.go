@@ -903,32 +903,49 @@ func notKnownIsExactly(parts ...string) func(map[string]any) error {
 	}
 }
 
-// scannedIsShownPlusDropped returns a Check that requires an answer of
-// find_systems with factions_absent to say how many systems its page looked
-// at and left out: systems_scanned is the number of rows shown plus
-// systems_dropped, and at most limit, the most rows a page of Spansh's
-// answer holds.
-func scannedIsShownPlusDropped(limit int) func(map[string]any) error {
+// scannedIsShownPlusDropped returns a Check that requires an answer whose
+// rows are under key, systems with factions_absent or stations with
+// carrier_docking_access, to say how many rows of Spansh's answer its page
+// looked at and left out: <key>_scanned is the number of rows shown plus
+// <key>_dropped, and at most limit, the most rows a page of Spansh's answer
+// holds.
+func scannedIsShownPlusDropped(key string, limit int) func(map[string]any) error {
 	return func(result map[string]any) error {
-		rows, err := rowsUnder(result, systemRows)
+		rows, err := rowsUnder(result, key)
 		if err != nil {
 			return err
 		}
-		scanned, err := number(result, "systems_scanned")
+		scanned, err := number(result, key+"_scanned")
 		if err != nil {
 			return fmt.Errorf("the result %w", err)
 		}
-		dropped, err := number(result, "systems_dropped")
+		dropped, err := number(result, key+"_dropped")
 		if err != nil {
 			return fmt.Errorf("the result %w", err)
 		}
 		if scanned != float64(len(rows))+dropped {
-			return fmt.Errorf("systems_scanned is %v, and the page shows %d rows and left out %v", scanned, len(rows), dropped)
+			return fmt.Errorf("%s_scanned is %v, and the page shows %d rows and left out %v", key, scanned, len(rows), dropped)
 		}
 		if scanned > float64(limit) {
-			return fmt.Errorf("systems_scanned is %v, above the %d rows of a page", scanned, limit)
+			return fmt.Errorf("%s_scanned is %v, above the %d rows of a page", key, scanned, limit)
 		}
 		return nil
+	}
+}
+
+// carrierAccessIsOneOf requires a fleet carrier's row to give one of accesses
+// in carrier_docking_access, and in carrier_record_updated_at a time in RFC
+// 3339, in UTC; and a row of any other kind to have neither field.
+func carrierAccessIsOneOf(accesses ...any) rowRule {
+	const access, updated = "carrier_docking_access", "carrier_record_updated_at"
+	return func(row map[string]any) error {
+		if row["kind"] != "fleet_carrier" {
+			return errors.Join(fieldAbsent(access)(row), fieldAbsent(updated)(row))
+		}
+		if err := fieldIsOneOf(access, accesses...)(row); err != nil {
+			return err
+		}
+		return notBefore(updated, time.Time{})(row)
 	}
 }
 

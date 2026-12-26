@@ -420,6 +420,33 @@ func All() []Scenario {
 			),
 		},
 		{
+			// The access narrows the fleet carriers alone: an ordinary
+			// station stays, and has no access. The server leaves the other
+			// carriers out of the page itself, so an answer can show fewer
+			// rows than the ten its page looked at.
+			ID:       "S10",
+			Question: "Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it.",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":       "Colonia",
+				"max_distance_ly":        20,
+				"services":               []string{"repair"},
+				"include_fleet_carriers": true,
+				"carrier_docking_access": []string{"all"},
+			},
+			WantRows: true,
+			Check: all(
+				eachRow(byDistance,
+					atMost("distance_ly", 20),
+					listHas("services", "repair"),
+					fieldIsOneOf("kind", "station", "fleet_carrier"),
+					carrierAccessIsOneOf("all"),
+				),
+				resultPasses(atLeast("stations_scanned", 1)),
+				scannedIsShownPlusDropped(stationRows, 10),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -553,6 +580,37 @@ func All() []Scenario {
 					atMost("market_age_hours", 72),
 					fieldIs("kind", "station"),
 				),
+			),
+		},
+		{
+			// A carrier of unknown access is kept because the call asks for
+			// it, and its row says unknown, never that it is open.
+			ID:       "M7",
+			Question: "Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may.",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system":       "Colonia",
+				"commodity":              "Tritium",
+				"intent":                 "buy",
+				"min_quantity":           1000,
+				"max_distance_ly":        100,
+				"max_age_days":           30,
+				"limit":                  25,
+				"include_fleet_carriers": true,
+				"carrier_docking_access": []string{"all", "unknown"},
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Tritium"),
+				eachRow(rising("price_cr"),
+					atLeast("quantity", 1000),
+					atMost("distance_ly", 100),
+					atMost("market_age_hours", 720),
+					fieldIsOneOf("kind", "station", "fleet_carrier"),
+					carrierAccessIsOneOf("all", "unknown"),
+				),
+				resultPasses(atLeast("stations_scanned", 1)),
+				scannedIsShownPlusDropped(stationRows, 25),
 			),
 		},
 		{
@@ -898,7 +956,7 @@ func All() []Scenario {
 					atMost("distance_ly", 15),
 					fieldIsNot("name", "Sol"),
 				),
-				scannedIsShownPlusDropped(10),
+				scannedIsShownPlusDropped(systemRows, 10),
 			),
 		},
 		{

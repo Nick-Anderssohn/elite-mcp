@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -413,6 +414,19 @@ func TestChecks(t *testing.T) {
 			r["commodity"] = commodity
 		}
 		return r
+	}
+
+	// A station and a fleet carrier that repair ships, a station and a fleet
+	// carrier that sell Tritium, and an answer that says how many stations
+	// its page looked at and left out.
+	carrier := map[string]any{"name": "Example Carrier", "kind": "fleet_carrier",
+		"carrier_docking_access": "all", "carrier_record_updated_at": "2026-12-20T09:00:00Z"}
+	s10 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "services": []any{"dock", "repair"}}
+	s10Carrier := row(carrier, map[string]any{"distance_ly": 1.5, "services": []any{"repair"}})
+	m7 := map[string]any{"name": "A", "kind": "station", "distance_ly": 100.0, "market_age_hours": 720.0, "price_cr": 40000.0, "quantity": 1000.0}
+	m7Carrier := row(carrier, map[string]any{"distance_ly": 3.0, "market_age_hours": 1.0, "price_cr": 45000.0, "quantity": 5000.0})
+	scanned := func(result map[string]any, scanned, dropped float64) map[string]any {
+		return row(result, map[string]any{"stations_scanned": scanned, "stations_dropped": dropped})
 	}
 
 	share := func(name string, percent any) map[string]any { return map[string]any{"name": name, "percent": percent} }
@@ -1961,6 +1975,24 @@ func TestChecks(t *testing.T) {
 		{"S9", "body_in_space", result(row(s9, map[string]any{"planetary": false})), false},
 		{"S9", "out_of_order", result(s9, row(s9, map[string]any{"distance_ly": 19.0})), false},
 
+		{"S10", "right", scanned(result(s10, s10Carrier, row(s10, map[string]any{"distance_ly": 20.0})), 10.0, 7.0), true},
+		{"S10", "whole_page_left_out", scanned(result(), 10.0, 10.0), true},
+		{"S10", "too_far", scanned(result(row(s10, map[string]any{"distance_ly": 20.01})), 1.0, 0.0), false},
+		{"S10", "no_repair", scanned(result(row(s10, map[string]any{"services": []any{"dock"}})), 1.0, 0.0), false},
+		{"S10", "a_settlement", scanned(result(row(s10, map[string]any{"kind": "settlement"})), 1.0, 0.0), false},
+		{"S10", "a_friends_carrier", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": "friends"})), 1.0, 0.0), false},
+		{"S10", "an_unknown_carrier", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": "unknown"})), 1.0, 0.0), false},
+		{"S10", "a_carrier_with_no_access", scanned(result(row(s10Carrier, map[string]any{"carrier_docking_access": nil})), 1.0, 0.0), false},
+		{"S10", "a_carrier_with_no_date", scanned(result(row(s10Carrier, map[string]any{"carrier_record_updated_at": nil})), 1.0, 0.0), false},
+		{"S10", "a_date_that_is_no_time", scanned(result(row(s10Carrier, map[string]any{"carrier_record_updated_at": "yesterday"})), 1.0, 0.0), false},
+		{"S10", "a_station_with_an_access", scanned(result(row(s10, map[string]any{"carrier_docking_access": "all"})), 1.0, 0.0), false},
+		{"S10", "a_station_with_a_date", scanned(result(row(s10, map[string]any{"carrier_record_updated_at": "2026-12-20T09:00:00Z"})), 1.0, 0.0), false},
+		{"S10", "out_of_order", scanned(result(s10Carrier, s10), 2.0, 0.0), false},
+		{"S10", "counts_do_not_add_up", scanned(result(s10), 3.0, 1.0), false},
+		{"S10", "more_than_a_page", scanned(result(s10), 11.0, 10.0), false},
+		{"S10", "no_counts", result(s10), false},
+		{"S10", "nothing_looked_at", scanned(result(), 0.0, 0.0), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -2017,6 +2049,20 @@ func TestChecks(t *testing.T) {
 		{"M6", "no_real_demand", market("Gold", row(m6, map[string]any{"quantity": 1.0})), false},
 		{"M6", "too_old", market("Gold", row(m6, map[string]any{"market_age_hours": 73.0})), false},
 		{"M6", "fleet_carrier", market("Gold", row(m6, map[string]any{"kind": "fleet_carrier"})), false},
+
+		{"M7", "right", scanned(market("Tritium", m7, m7Carrier), 5.0, 3.0), true},
+		{"M7", "whole_page_left_out", scanned(market("Tritium"), 25.0, 25.0), true},
+		{"M7", "an_unknown_carrier", scanned(market("Tritium", m7, row(m7Carrier, map[string]any{"carrier_docking_access": "unknown"})), 2.0, 0.0), true},
+		{"M7", "a_squadron_carrier", scanned(market("Tritium", row(m7Carrier, map[string]any{"carrier_docking_access": "squadron"})), 1.0, 0.0), false},
+		{"M7", "a_carrier_with_no_access", scanned(market("Tritium", row(m7Carrier, map[string]any{"carrier_docking_access": nil})), 1.0, 0.0), false},
+		{"M7", "other_commodity", scanned(market("Gold", m7), 1.0, 0.0), false},
+		{"M7", "a_settlement", scanned(market("Tritium", row(m7, map[string]any{"kind": "settlement"})), 1.0, 0.0), false},
+		{"M7", "out_of_order", scanned(market("Tritium", m7Carrier, m7), 2.0, 0.0), false},
+		{"M7", "too_little", scanned(market("Tritium", row(m7, map[string]any{"quantity": 999.0})), 1.0, 0.0), false},
+		{"M7", "too_far", scanned(market("Tritium", row(m7, map[string]any{"distance_ly": 100.01})), 1.0, 0.0), false},
+		{"M7", "too_old", scanned(market("Tritium", row(m7, map[string]any{"market_age_hours": 721.0})), 1.0, 0.0), false},
+		{"M7", "more_than_a_page", scanned(market("Tritium", m7), 26.0, 25.0), false},
+		{"M7", "no_counts", market("Tritium", m7), false},
 
 		{"MK1", "right", mk1, true},
 		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
@@ -2478,6 +2524,92 @@ func TestChecks(t *testing.T) {
 // embedded station, so that it cannot pass by reading nothing.
 func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 	seen := 0
+	for file, data := range recordedAnswers(t, "/api/systems/search") {
+		for _, name := range embeddedStationNames(t, data) {
+			seen++
+			if !strings.HasPrefix(name, "Example ") {
+				t.Errorf("%s: the embedded station %q does not have a made-up name that starts with Example", file, name)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded system row embeds a station; the test proves nothing")
+	}
+}
+
+// TestRecordedCarriersAreMadeUp walks every station answer of every
+// scenario's set and holds every row of a fleet carrier to three rules: its
+// name starts with "Example Carrier", its market_id and id are below 1,000,
+// and it has no carrier_name. A fleet carrier is a player's own, so no name,
+// callsign or id of a real one may be in the repository. A failure names the
+// file and the row, never the name. It fails when no set holds a carrier, so
+// that it cannot pass by reading nothing.
+func TestRecordedCarriersAreMadeUp(t *testing.T) {
+	seen := 0
+	for file, data := range recordedAnswers(t, "/api/stations/search") {
+		var answer struct {
+			Results []map[string]any `json:"results"`
+		}
+		if err := json.Unmarshal(data, &answer); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		for i, r := range answer.Results {
+			if r["type"] != "Drake-Class Carrier" {
+				continue
+			}
+			seen++
+			if problem := carrierProblem(r); problem != "" {
+				t.Errorf("%s: row %d: %s", file, i, problem)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no recorded station answer holds a fleet carrier; the test proves nothing")
+	}
+
+	t.Run("the_check_can_fail", func(t *testing.T) {
+		made := map[string]any{"name": "Example Carrier A", "market_id": 999.0, "id": "999"}
+		if problem := carrierProblem(made); problem != "" {
+			t.Errorf("a made-up carrier fails: %s", problem)
+		}
+		for _, change := range []map[string]any{
+			{"name": "Another A"}, {"name": nil},
+			{"market_id": 1000.0}, {"market_id": nil},
+			{"id": "1000"}, {"id": nil},
+			{"carrier_name": "Example"},
+		} {
+			if carrierProblem(row(made, change)) == "" {
+				t.Errorf("a carrier changed by %v passes", change)
+			}
+		}
+	})
+}
+
+// carrierProblem says why r, a fleet carrier's row of a recorded station
+// answer, may be a real one, or "" when it is made up. It quotes nothing of
+// the row. Spansh writes the market_id as a number and the id as a text.
+func carrierProblem(r map[string]any) string {
+	if name, _ := r["name"].(string); !strings.HasPrefix(name, "Example Carrier") {
+		return "the name does not start with Example Carrier"
+	}
+	if id, ok := r["market_id"].(float64); !ok || id >= 1000 {
+		return "the market_id is missing or not below 1,000"
+	}
+	text, _ := r["id"].(string)
+	if id, err := strconv.ParseUint(text, 10, 64); err != nil || id >= 1000 {
+		return "the id is missing or not below 1,000"
+	}
+	if _, ok := r["carrier_name"]; ok {
+		return "it has a carrier_name"
+	}
+	return ""
+}
+
+// recordedAnswers returns every answer the scenarios' sets serve to a request
+// for path, each set read once, under <set>/<file>.
+func recordedAnswers(t *testing.T, path string) map[string][]byte {
+	t.Helper()
+	answers := map[string][]byte{}
 	sets := map[string]bool{}
 	for _, s := range scenarios.All() {
 		if !s.HasSet() || sets[s.SetID()] {
@@ -2488,27 +2620,20 @@ func TestRecordedSystemRowsNameNoPlayersStation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", s.SetID(), err)
 		}
-		for _, file := range systemSearchAnswers(t, set) {
+		for _, file := range answerFiles(t, set, path) {
 			data, err := fs.ReadFile(set, file)
 			if err != nil {
 				t.Fatalf("%s: %v", s.SetID(), err)
 			}
-			for _, name := range embeddedStationNames(t, data) {
-				seen++
-				if !strings.HasPrefix(name, "Example ") {
-					t.Errorf("%s/%s: the embedded station %q does not have a made-up name that starts with Example", s.SetID(), file, name)
-				}
-			}
+			answers[s.SetID()+"/"+file] = data
 		}
 	}
-	if seen == 0 {
-		t.Error("no recorded system row embeds a station; the test proves nothing")
-	}
+	return answers
 }
 
-// systemSearchAnswers returns every answer file set's manifest serves to a
-// systems search.
-func systemSearchAnswers(t *testing.T, set fs.FS) []string {
+// answerFiles returns every answer file set's manifest serves to a request
+// for path.
+func answerFiles(t *testing.T, set fs.FS, path string) []string {
 	t.Helper()
 	data, err := fs.ReadFile(set, "replay.json")
 	if err != nil {
@@ -2527,7 +2652,7 @@ func systemSearchAnswers(t *testing.T, set fs.FS) []string {
 	}
 	var files []string
 	for _, r := range manifest.Routes {
-		if r.Path != "/api/systems/search" {
+		if r.Path != path {
 			continue
 		}
 		for _, a := range r.Answers {

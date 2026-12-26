@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-20T12:00:00Z",
+  "note": "Made by hand, not recorded: nothing was sent to Spansh to make it, and recorded_at is a made-up time. responses/stations.json is a full page of ten rows of an answer that counts 23: two ordinary stations and eight fleet carriers, three of them of docking access All, one each of Friends, Squadron, Squadron Friends and None, and one with no carrier_docking_access key, as Spansh gives a carrier whose access it does not know. Every station in it is made up, and so is every system but Colonia, in the shape of a recorded row; the name of every fleet carrier starts with Example Carrier, its market_id and id are below 1,000, and it has no carrier_name, since a real carrier's name is a player's. requests/stations.json is the body the program builds for scenario S10: it holds nothing of the call's carrier_docking_access, which the server applies itself. responses/system_lookup.json is a copy of scenario D1's lookup of Colonia, and responses/services.json and type.json are copies of scenario S4's.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Colonia",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/services",
+      "answers": [{"file": "responses/services.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

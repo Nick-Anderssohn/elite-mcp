@@ -196,11 +196,13 @@ func TestToSystemIsStillRequired(t *testing.T) {
 // TestRefusedArgumentsReadNoJournal checks that a call the domain refuses on
 // its own arguments is refused in the domain's words before the player's
 // system is asked for, with and without a starting system, for each search
-// that has a rule its schema cannot hold: a name of only spaces, or a docking
-// access in a search that leaves every fleet carrier out.
+// that has a rule its schema cannot hold: a name of only spaces, a docking
+// access in a search that leaves every fleet carrier out, a price limit of the
+// other intent or with no ship to hold for, or independent beside another
+// allegiance. A call the searches' own rules of updated_after refuse is
+// refused as early; TestUpdatedAfterInEveryTool holds it in all six.
 // find_commodity_markets and find_systems have their own tests of their other
-// rules, and the schema of find_stars holds every rule the domain has, so no
-// call can be refused there after the schema.
+// rules.
 func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 	empty := func(arg string) string {
 		return "The argument " + arg + ` has the value "  ", which is empty, and a value is required. Give it a value and call again.`
@@ -234,6 +236,13 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"carrier_access_without_carriers_in_find_ships_and_modules", findShipsAndModules,
 			map[string]any{"ships": []string{"Anaconda"}, "include_fleet_carriers": false, "carrier_docking_access": []string{"squadron_friends"}},
 			carrierAccessRefusal("squadron_friends")},
+		{"a_price_for_the_other_side", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "sell", "max_price_cr": 50000}, wrongPriceRefusal("max_price_cr", "50000", "min_price_cr")},
+		{"a_ship_price_without_ships", findShipsAndModules,
+			map[string]any{"modules": []map[string]any{{"name": "Fuel Scoop"}}, "max_ship_price_cr": 50000000}, shipPriceRefusal("50000000")},
+		{"independent_with_another", findStations,
+			map[string]any{"allegiance": []string{"federation", "independent"}}, independentRefusal},
+		{"a_system_updated_after_in_the_future", findSystems, map[string]any{"updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

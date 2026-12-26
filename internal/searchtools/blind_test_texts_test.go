@@ -39,11 +39,11 @@ var matchedNameProps = map[string][]string{
 }
 
 // ownMatchProps are the input properties whose text says how a name is
-// matched without the words of a list: a station's name, and a minor
+// matched without the words of a list: a station's name, a body's and a minor
 // faction's, which are matched against the names a lookup offers, ignoring
-// case. TestStationNameTextSaysEverySpelling and TestFactionNameTexts hold
-// their words.
-var ownMatchProps = []string{"station_name", "factions_present", "controlling_faction", "factions_absent"}
+// case. TestStationNameTextSaysEverySpelling, TestSharedStationFilterTexts and
+// TestFactionNameTexts hold their words.
+var ownMatchProps = []string{"station_name", "body_name", "factions_present", "controlling_faction", "factions_absent"}
 
 // TestSearchTextsSayHowANameIsRead checks that every text of a search tool
 // that says how a name is matched against a list of Spansh's says, in the
@@ -126,10 +126,8 @@ func TestSearchTextsSayHowANameIsRead(t *testing.T) {
 		if !ok {
 			t.Fatal("find_stations has no station_name")
 		}
-		want := "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; " +
-			"when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back."
-		if d != want {
-			t.Errorf("the text of station_name is %q, want its words kept, %q", d, want)
+		if d != stationNameText {
+			t.Errorf("the text of station_name is %q, want its words kept, %q", d, stationNameText)
 		}
 	})
 }

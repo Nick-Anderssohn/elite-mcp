@@ -191,3 +191,26 @@ func pageInfoOf(p search.StationPage, widen []string) pageInfo {
 	nav, scanned, dropped := f.scanNav(stationKind, widen, p.CarrierScan, carriersLeftOut)
 	return pageInfo{Total: p.Total, StationsScanned: scanned, StationsDropped: dropped, pageNav: nav}
 }
+
+// The ends of every price limit, from package search. Normalize refuses a
+// value outside them, a given 0 among them, so the schema and the domain
+// cannot disagree.
+var (
+	minPriceCR = float64(search.MinPriceCR)
+	maxPriceCR = float64(search.MaxPriceCR)
+)
+
+// priceProp is the schema refinement of a price limit, in whole credits.
+func priceProp() toolkit.Prop {
+	return toolkit.Prop{Min: &minPriceCR, Max: &maxPriceCR}
+}
+
+// cloneInt returns a copy of p, nil for nil, so that a query shares nothing
+// with the call and a row nothing with the page.
+func cloneInt(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}

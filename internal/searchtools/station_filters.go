@@ -1,6 +1,7 @@
 package searchtools
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -25,12 +26,17 @@ import (
 //
 // A sentence here is read in three tools, so it must be true in each: the rows
 // of find_commodity_markets and find_ships_and_modules show no services,
-// government or controlling faction, and find_ships_and_modules has no
-// include_settlements.
+// government, controlling faction, allegiance or body, and
+// find_ships_and_modules has no include_settlements.
 
 // stationFilterArgs are the shared station filters. A tool that embeds it
 // embeds stationArgs too. A zero value means any.
 type stationFilterArgs struct {
+	// StationName's description promises "ignoring case" and no more: the
+	// lookup matches whole words, so a name written without its spaces is
+	// not found. Every spelling the lookup returns that matches the name is
+	// searched (search.Service holds the rule).
+	StationName string `json:"station_name,omitempty" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. A fleet carrier or an on-foot settlement is found by its name only in a search that includes them."`
 	// Services' text ends with servicesAfterTheUpdate and
 	// blackMarketsAfterTheUpdate, word for word: a struct tag takes no
 	// constant, so TestSharedStationFilterTexts holds it to them.
@@ -45,6 +51,13 @@ type stationFilterArgs struct {
 	// Government's text says what criminalGovernmentSentence says, and
 	// that anarchy is no value here.
 	Government []search.Government `json:"government,omitempty" jsonschema:"Governments of what controls the station, most often a minor faction; it must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: in find_systems it is the security level of a system with no police. find_systems and system_factions show Spansh's own word for a government, such as Anarchy."`
+	// Allegiance's text says what independent finds, since Spansh gives no
+	// allegiance to more than the stations of independent factions, and that
+	// it is given alone: the domain refuses it beside another
+	// (search.ProblemOnlyAlone).
+	Allegiance []search.Allegiance `json:"allegiance,omitempty" jsonschema:"Allegiances of what controls the station, any of these. independent finds the stations Spansh gives no allegiance: nearly every station of an independent faction, but construction sites, engineers' bases, prison ships and fleet carriers have none either and can be among the rows. independent is given alone; for it and another allegiance, search twice. A row it finds shows no allegiance."`
+	// BodyName is resolved by the service, which looks the name up.
+	BodyName string `json:"body_name,omitempty" jsonschema:"The body the station stands on, by its full name, for example Mercury. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back. Spansh names no body for a station in space, so this finds stations on a surface alone."`
 	// StationTypes' text names include_settlements as a switch only some of
 	// the tools have.
 	StationTypes []search.StationType `json:"station_types,omitempty" jsonschema:"Types of station; the station must be of one of them. Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. Fleet carriers and on-foot settlements are no types here: include_fleet_carriers adds carriers to the types given, and include_settlements, in the tools that have it, adds settlements."`
@@ -94,11 +107,14 @@ const carrierAccessSentence = "A fleet carrier's row says who may dock in carrie
 // its Go name, to the property that sets it, for the wording of errors and
 // warnings.
 var stationFilterFields = with(updatedAfterFields, map[string]string{
+	"StationName":            "station_name",
 	"Services":               "services",
 	"MaterialTraders":        "material_trader",
 	"TechBrokers":            "technology_broker",
 	"ControllingFaction":     "controlling_faction",
 	"Governments":            "government",
+	"Allegiances":            "allegiance",
+	"BodyName":               "body_name",
 	"StationTypes":           "station_types",
 	"ProhibitedCommodity":    "prohibited_commodity",
 	"CarrierDockingAccesses": "carrier_docking_access",
@@ -112,6 +128,7 @@ func stationFilterProps() map[string]toolkit.Prop {
 		"material_trader":        {Enum: strs(search.AllMaterialTraders())},
 		"technology_broker":      {Enum: strs(search.AllTechBrokers())},
 		"government":             {Enum: strs(search.AllGovernments())},
+		"allegiance":             {Enum: strs(search.AllStationAllegiances())},
 		"station_types":          {Enum: strs(search.AllStationTypes())},
 		"carrier_docking_access": {Enum: strs(search.AllCarrierDockingAccesses())},
 	}
@@ -120,11 +137,14 @@ func stationFilterProps() map[string]toolkit.Prop {
 // apply sets the filters in q, field by field. updatedAfter is the time
 // updated_after was read as, the zero time for none.
 func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time) {
+	q.StationName = f.StationName
 	q.Services = f.Services
 	q.MaterialTraders = f.MaterialTrader
 	q.TechBrokers = f.TechnologyBroker
 	q.ControllingFaction = f.ControllingFaction
 	q.Governments = f.Government
+	q.Allegiances = f.Allegiance
+	q.BodyName = f.BodyName
 	q.StationTypes = f.StationTypes
 	q.ProhibitedCommodity = f.ProhibitedCommodity
 	q.UpdatedAfter = updatedAfter
@@ -135,11 +155,15 @@ func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time)
 // nothing, only for a filter the call gave. A blank name or time is none, as
 // the domain and readUpdatedAfter read it, and a list of traders, brokers,
 // governments or types that names every value narrows nothing: neither is
-// suggested. Nothing is ever suggested for carrier_docking_access: widen is
-// read only for a page that looked at no station, from which it left nothing
-// out.
+// suggested. allegiance always narrows, since no list of it holds every value
+// (widenStationAllegiance). Nothing is ever suggested for
+// carrier_docking_access: widen is read only for a page that looked at no
+// station, from which it left nothing out.
 func (f stationFilterArgs) widen() []string {
 	var widen []string
+	if strings.TrimSpace(f.StationName) != "" {
+		widen = append(widen, "leave station_name out")
+	}
 	if strings.TrimSpace(f.ControllingFaction) != "" {
 		widen = append(widen, "leave controlling_faction out")
 	}
@@ -155,6 +179,10 @@ func (f stationFilterArgs) widen() []string {
 	if narrows(f.Government, search.AllGovernments()) {
 		widen = append(widen, "allow more governments or leave government out")
 	}
+	widen = append(widen, widenStationAllegiance(f.Allegiance)...)
+	if strings.TrimSpace(f.BodyName) != "" {
+		widen = append(widen, "leave body_name out")
+	}
 	if narrows(f.StationTypes, search.AllStationTypes()) {
 		widen = append(widen, "allow more station_types or leave them out")
 	}
@@ -162,6 +190,21 @@ func (f stationFilterArgs) widen() []string {
 		widen = append(widen, "leave prohibited_commodity out")
 	}
 	return append(widen, widenUpdatedAfter(f.UpdatedAfter)...)
+}
+
+// widenStationAllegiance is what a hint suggests for the allegiances asked
+// for. More values are suggested only when one can be added: independent is
+// given alone, and a call with all the others has none left. Leaving
+// allegiance out widens every search with one.
+func widenStationAllegiance(asked []search.Allegiance) []string {
+	if len(asked) == 0 {
+		return nil
+	}
+	others := slices.DeleteFunc(search.AllStationAllegiances(), func(a search.Allegiance) bool { return a == search.AllegianceIndependent })
+	if slices.Contains(asked, search.AllegianceIndependent) || !narrows(asked, others) {
+		return []string{"leave allegiance out"}
+	}
+	return []string{"allow more allegiance values or leave allegiance out"}
 }
 
 // coveredStationFilters are the query fields of the shared filters whose list

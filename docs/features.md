@@ -17,6 +17,7 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 |---|---|
 | The whole market of one named station (`station_market`) | Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
 | Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
+| Who may dock at a fleet carrier (`find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `station_market`) | Not built: a docking refusal from the player's journal, since a refusal does not say which access the carrier has; when the access itself was reported, which Spansh does not give; leaving carriers out by default for their access, since only the player knows whether a carrier lets them in; and a search for fleet carriers alone |
 | Find planets and moons (`find_bodies`) | It gives a body's genera, not its species, and a search by genus finds only bodies whose genera players have reported to Spansh, and never a body with no genera reported. A body's row holds no list of the Powers present in its system, so a body cannot be searched by a Power that is present without control. |
 | Find systems by faction state (`find_systems`) | The faction-state filter matches a faction's main state, not its other active states. |
 | Minor factions in the searches | EDSM is not used |

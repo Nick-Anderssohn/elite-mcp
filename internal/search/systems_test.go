@@ -46,6 +46,8 @@ func strictSystemRaw() search.SystemQuery {
 		MaxDistanceLY:     50,
 		Allegiances:       []search.Allegiance{search.AllegianceEmpire, search.AllegianceFederation},
 		Securities:        []search.Security{search.SecurityHigh, search.SecurityMedium},
+		Governments:       []search.Government{search.GovernmentPatronage, search.GovernmentCriminal},
+		PrimaryEconomies:  []search.Economy{search.EconomyIndustrial, search.EconomyHighTech},
 		FactionStates:     []string{"boom", " civil  war"},
 		ControllingPowers: []string{"jerome archer", "Li Yong Rui"},
 		PowerStates:       []search.PowerState{search.PowerStateFortified, search.PowerStateStronghold},
@@ -79,15 +81,17 @@ func systemServiced(t *testing.T, q search.SystemQuery) search.SystemQuery {
 // third is in no asked state.
 func strictSystem(id uint64, distance float64) search.SystemInfo {
 	return search.SystemInfo{
-		ID:                 10477373803 + id,
-		Name:               "System " + string(rune('A'+id%26)),
-		DistanceLY:         distance,
-		Allegiance:         search.AllegianceEmpire,
-		Government:         "Patronage",
-		Security:           search.SecurityHigh,
-		PrimaryEconomy:     "Industrial",
-		Population:         5000,
-		ControllingFaction: "Faction One",
+		ID:                  10477373803 + id,
+		Name:                "System " + string(rune('A'+id%26)),
+		DistanceLY:          distance,
+		Allegiance:          search.AllegianceEmpire,
+		Government:          "Patronage",
+		GovernmentValue:     search.GovernmentPatronage,
+		Security:            search.SecurityHigh,
+		PrimaryEconomy:      "Industrial",
+		PrimaryEconomyValue: search.EconomyIndustrial,
+		Population:          5000,
+		ControllingFaction:  "Faction One",
 		Factions: []search.FactionPresence{
 			{Name: "Faction One", State: "Boom", ActiveStates: []string{"Boom", "Election"}, Influence: 0.4},
 			{Name: "Faction Two", State: "None", ActiveStates: []string{"Civil War"}, Influence: 0.35},
@@ -220,6 +224,8 @@ func TestNormalizeSystemDefaults(t *testing.T) {
 		}
 		got.Allegiances[0] = search.AllegianceGuardian
 		got.Securities[0] = search.SecurityAnarchy
+		got.Governments[0] = search.GovernmentNone
+		got.PrimaryEconomies[0] = search.EconomyNone
 		got.FactionStates[0] = "changed"
 		got.ControllingPowers[0] = "changed"
 		got.PowerStates[0] = search.PowerStateUnoccupied
@@ -258,6 +264,12 @@ func TestNormalizeSystemRejects(t *testing.T) {
 		{"security outside its set", with(func(q *search.SystemQuery) {
 			q.Securities = []search.Security{"$GAME_SECURITY_HIGH;"}
 		}), "Securities", search.ProblemNotInSet, "$GAME_SECURITY_HIGH;"},
+		{"the security level anarchy as a government", with(func(q *search.SystemQuery) {
+			q.Governments = []search.Government{search.GovernmentCriminal, "anarchy"}
+		}), "Governments", search.ProblemNotInSet, "anarchy"},
+		{"primary economy outside its set", with(func(q *search.SystemQuery) {
+			q.PrimaryEconomies = []search.Economy{"High Tech"}
+		}), "PrimaryEconomies", search.ProblemNotInSet, "High Tech"},
 		{"Power state outside its set", with(func(q *search.SystemQuery) {
 			q.PowerStates = []search.PowerState{"contested"}
 		}), "PowerStates", search.ProblemNotInSet, "contested"},
@@ -569,6 +581,12 @@ func TestVerifySystemsRejects(t *testing.T) {
 		{"a junk security value, decoded as empty", func(_ *search.SystemQuery, p *search.SystemPage) {
 			p.Systems[2].Security = ""
 		}, `security "" is not one of [high medium]`},
+		{"the wrong government", func(_ *search.SystemQuery, p *search.SystemPage) {
+			p.Systems[0].Government, p.Systems[0].GovernmentValue = "Feudal", search.GovernmentFeudal
+		}, `government "feudal" ("Feudal") is not one of [patronage criminal]`},
+		{"a primary economy the domain does not know", func(_ *search.SystemQuery, p *search.SystemPage) {
+			p.Systems[2].PrimaryEconomy, p.Systems[2].PrimaryEconomyValue = "Made Up Economy", ""
+		}, `primary economy "" ("Made Up Economy") is not one of [industrial high_tech]`},
 		{"no faction in an asked state", func(_ *search.SystemQuery, p *search.SystemPage) {
 			p.Systems[1].Factions[0].ActiveStates = []string{"Election"}
 		}, `row 1 (system 10477373805, "System C"): no faction is in any of the states ["Boom" "Civil War"]`},
@@ -637,6 +655,8 @@ func TestServiceSystemsSteps(t *testing.T) {
 			MaxDistanceLY:     50,
 			Allegiances:       []search.Allegiance{search.AllegianceEmpire, search.AllegianceFederation},
 			Securities:        []search.Security{search.SecurityHigh, search.SecurityMedium},
+			Governments:       []search.Government{search.GovernmentPatronage, search.GovernmentCriminal},
+			PrimaryEconomies:  []search.Economy{search.EconomyIndustrial, search.EconomyHighTech},
 			FactionStates:     []string{"Boom", "Civil War"},
 			ControllingPowers: []string{"Jerome Archer", "Li Yong-Rui"},
 			PowerStates:       []search.PowerState{search.PowerStateFortified, search.PowerStateStronghold},

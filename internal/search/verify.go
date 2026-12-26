@@ -198,6 +198,14 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if len(q.Securities) > 0 && !slices.Contains(q.Securities, s.Security) {
 		return fmt.Sprintf("security %q is not one of %v", s.Security, q.Securities)
 	}
+	// The source's own word is named too: a word the domain does not know has
+	// no value.
+	if len(q.Governments) > 0 && !slices.Contains(q.Governments, s.GovernmentValue) {
+		return fmt.Sprintf("government %q (%q) is not one of %v", s.GovernmentValue, s.Government, q.Governments)
+	}
+	if len(q.PrimaryEconomies) > 0 && !slices.Contains(q.PrimaryEconomies, s.PrimaryEconomyValue) {
+		return fmt.Sprintf("primary economy %q (%q) is not one of %v", s.PrimaryEconomyValue, s.PrimaryEconomy, q.PrimaryEconomies)
+	}
 	if len(q.FactionStates) > 0 && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool {
 		return f.InAnyState(q.FactionStates)
 	}) {

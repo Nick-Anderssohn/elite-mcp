@@ -180,12 +180,14 @@ const (
 
 // UnmappedNote says that a source's list for one filter a search sent holds
 // values the source's mapping lacks: a row with such a value is not found by
-// that filter, and shows no value for it. A source makes a note only for a
-// filter of a covered kind that it sent, from the list it already holds, and
-// gives none for a list with no unmapped value. Notes cross on StationPage,
-// SystemPage and BodyPage, in a fixed order the source keeps; Service carries
-// them through verification unchanged and then bounds each (see
-// MaxUnmappedValues).
+// that filter. Such a row has no domain's value for it; a system's government
+// and primary economy alone are also kept in the source's own word, mapped or
+// not (SystemInfo.Government, SystemInfo.PrimaryEconomy). A source makes a
+// note only for a filter of a covered kind that it sent, from the list it
+// already holds, and gives none for a list with no unmapped value. Notes
+// cross on StationPage, SystemPage and BodyPage, in a fixed order the source
+// keeps; Service carries them through verification unchanged and then bounds
+// each (see MaxUnmappedValues).
 type UnmappedNote struct {
 	// Field is the query field the filter came from, by its Go name, as
 	// InvalidQueryError names a field: for example Securities, PledgeRole or
@@ -880,6 +882,12 @@ type SystemQuery struct {
 	MaxDistanceLY   float64      // 0 means no limit
 	Allegiances     []Allegiance // any of these
 	Securities      []Security   // any of these
+	// Governments and PrimaryEconomies ask for a system with any of these
+	// governments, of AllSystemGovernments, and any of these primary
+	// economies. A system the source gives no government, or no primary
+	// economy, is found by no value: none is a value of the source's own.
+	Governments      []Government
+	PrimaryEconomies []Economy
 	// FactionStates asks for a system with some faction in any of these
 	// states. A caller writes each as it likes; Service replaces it with the
 	// source's exact spelling before searching.
@@ -1008,7 +1016,13 @@ type SystemInfo struct {
 	Government     string     // the source's own name, for display
 	Security       Security   // empty when the source gives none, or one the domain does not know
 	PrimaryEconomy string     // the source's own name, for display
-	Population     int64
+	// GovernmentValue and PrimaryEconomyValue are the system's government and
+	// primary economy as the domain's values, which verification reads; each
+	// is empty when the source gives none, or one the domain does not know.
+	// Government and PrimaryEconomy keep the source's own names either way.
+	GovernmentValue     Government
+	PrimaryEconomyValue Economy
+	Population          int64
 	// ControllingFaction is the source's own name for the minor faction that
 	// controls the system; empty when it gives none. ControlledBy is the one
 	// rule that reads a faction of the row against it.
@@ -1173,8 +1187,9 @@ type SystemPage struct {
 	Absent *AbsentScan
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
-	// allegiance, the security and the Powerplay state, in that order; nil
-	// when there is none. Service bounds each (see MaxUnmappedValues).
+	// allegiance, the security, the Powerplay state, the government and the
+	// primary economy, in that order; nil when there is none. Service bounds
+	// each (see MaxUnmappedValues).
 	Unmapped []UnmappedNote
 }
 

@@ -82,13 +82,16 @@ type Source interface {
 	// every faction, every Power and every entry of conflict progress the
 	// source lists for the system, each faction with every state of its three
 	// lists, its government and its allegiance, with allegiances, security
-	// and Power state as the domain's values. For a query with a
+	// and Power state as the domain's values, and the system's government and
+	// primary economy both in the source's own words, known to the domain or
+	// not, and as the domain's values. For a query with a
 	// StationService, and only then, a row also holds every station the
 	// source embeds in the system's record, each with the services the domain
 	// knows; SystemQuery.MatchesStation is the rule a station answers by.
 	// The page's Unmapped holds a note for each filter of the allegiance, the
-	// security and the Powerplay state the source sent whose list, as the
-	// source already holds it, has values its mapping lacks, in that order,
+	// security, the Powerplay state, the government and the primary economy
+	// the source sent whose list, as the source already holds it, has values
+	// its mapping lacks, in that order,
 	// and none for any other list: the Powerplay state's under PowerStates
 	// when the query names states, under PledgeRole when the states are those
 	// of a role of reinforcement or undermining, and none for acquisition

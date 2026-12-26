@@ -18,7 +18,7 @@ import (
 
 // warningsText is the schema text of warnings, one text in the three tools.
 const warningsText = "Present only when Spansh's list for a filter this search used holds a value this server does not map. " +
-	"Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, " +
+	"Each warning names the list and the values, says that what has such a value is not found by that filter, " +
 	"and that the server needs an update to read such a value."
 
 // warningEnd ends every warning.

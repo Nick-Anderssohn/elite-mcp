@@ -268,52 +268,68 @@ func strs[T ~string](vs []T) []string {
 	return out
 }
 
-// unmappedWarnings is the part of an answer of find_stations, find_systems
-// and find_bodies that says a list of the source's, for a filter the search
-// used, holds values this server does not map: one warning for each of the
-// page's notes, in the page's order (warningsOf). The schema text is one
-// text in the three tools, since the three embed this one type.
+// unmappedWarnings is the part of an answer of the three tools with a
+// covered filter, find_stations, find_systems and find_bodies, that says a list of the source's, for a filter
+// the search used, holds values this server does not map: one warning for each
+// of the page's notes, in the page's order (warningsOf). The schema text is
+// one text in the three tools, since the three embed this one type; it says
+// nothing of what a row shows, which differs from tool to tool.
 type unmappedWarnings struct {
-	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter and shows no value for it, and that the server needs an update to read such a value."`
+	Warnings []string `json:"warnings,omitempty" jsonschema:"Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter, and that the server needs an update to read such a value."`
 }
 
 // warningWords is what a tool's warnings say that is the tool's own.
 type warningWords struct {
-	// subject is what is not found by the filter and shows no value for
-	// it: "stations with such a value".
+	// subject is what is not found by the filter: "stations with such a
+	// value".
 	subject string
 	// args is the tool's map of query fields, which names the argument a
 	// note's field came from.
 	args map[string]string
-	// shows names, for a query field whose row property is not the
-	// argument's own name, the row property its list fills.
-	shows map[string]string
+	// rows says, for the query field of each covered filter the tool takes,
+	// what a warning says of the tool's rows after "are not found by
+	// <argument>": rowsShowNo, rowsNeverHaveIt or rowsShowSpanshsWord. A
+	// field with no entry gives no warning but an error (warningsOf).
+	rows map[string]string
 }
+
+// rowsShowNo is what a warning says of rows whose property prop is left out
+// for a value the server does not map.
+func rowsShowNo(prop string) string {
+	return ", and show no " + prop
+}
+
+// rowsNeverHaveIt is what a warning says of rows that never have the property,
+// whatever the value: nothing.
+func rowsNeverHaveIt(string) string { return "" }
+
+// rowsShowSpanshsWord is what a warning says of rows whose property keeps the
+// source's own word, mapped or not, as the government and the primary economy
+// of a find_systems row do.
+const rowsShowSpanshsWord = ", and a row shows such a value in " + sourceName + "'s own word"
 
 // warningsOf words each of notes, a page's notes of the values its source's
 // lists hold that the mapping lacks, as one warning, in the notes' order, by
 // the one template every tool shares. It returns nil for no notes, so the
 // answer has no warnings. A note that names no value, none shown and none
 // left out, says nothing and gives no warning. A note whose field the tool
-// does not map cannot come from search.Service for this tool's query, and is
-// an error: a warning must name the argument the model gave.
+// does not map, or says nothing of the rows for, cannot come from
+// search.Service for this tool's query, and is an error: a warning must name
+// the argument the model gave and be true of the tool's rows.
 func warningsOf(notes []search.UnmappedNote, w warningWords) ([]string, error) {
 	var out []string
 	for _, n := range notes {
 		if len(n.Values) == 0 && n.Omitted == 0 {
 			continue
 		}
-		arg, ok := w.args[n.Field]
-		if !ok {
-			return nil, fmt.Errorf("searchtools: a note of the values the %s list holds that the mapping lacks names the query field %q, which the tool does not map", n.List, n.Field)
-		}
-		shows := arg
-		if p, ok := w.shows[n.Field]; ok {
-			shows = p
+		arg, mapped := w.args[n.Field]
+		rows, worded := w.rows[n.Field]
+		if !mapped || !worded {
+			return nil, fmt.Errorf("searchtools: a note of the values the %s list holds that the mapping lacks names the query field %q, which the tool does not map or has no words for", n.List, n.Field)
 		}
 		out = append(out, fmt.Sprintf("%s's %s list holds %s, which this server does not map: "+
-			"%s are not found by %s, and show no %s. This server needs an update to read such a value; tell the user.",
-			sourceName, n.List, unmappedValuesText(n), w.subject, arg, shows))
+			"%s are not found by %s%s. This server needs an update to read such a value; tell the user.",
+			sourceName, n.List, unmappedValuesText(n), w.subject, arg, rows))
 	}
 	return out, nil
 }

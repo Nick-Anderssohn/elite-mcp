@@ -207,7 +207,12 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 var systemWarnings = warningWords{
 	subject: "systems with such a value",
 	args:    systemQueryFields,
-	shows:   map[string]string{"PledgeRole": "power_state"},
+	rows: map[string]string{
+		"Allegiances": rowsShowNo("allegiance"),
+		"Securities":  rowsShowNo("security"),
+		"PowerStates": rowsShowNo("power_state"),
+		"PledgeRole":  rowsShowNo("power_state"),
+	},
 }
 
 // maxFactionsPresent is the most names factions_present holds: with

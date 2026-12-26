@@ -151,7 +151,15 @@ var stationQueryFields = with(stationArgFields, map[string]string{
 })
 
 // stationWarnings is what find_stations' warnings say that is its own.
-var stationWarnings = warningWords{subject: "stations with such a value", args: stationQueryFields}
+var stationWarnings = warningWords{
+	subject: "stations with such a value",
+	args:    stationQueryFields,
+	rows: map[string]string{
+		"Governments":     rowsShowNo("government"),
+		"MaterialTraders": rowsShowNo("material_trader"),
+		"TechBrokers":     rowsShowNo("technology_broker"),
+	},
+}
 
 // findStationsDef returns the tool's Def. Every enum list, limit and default
 // comes from package search.

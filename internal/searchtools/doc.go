@@ -99,8 +99,8 @@
 // (`search.UnmappedNote`), in the page's order, as one warning by one
 // template: Spansh's list, its values each in double quotes with how many more
 // were left out, or, when none is shown, how many there are, that this server
-// does not map them, what is not found by the argument and shows no value for
-// its row property, and that the server needs an update to read such a value
+// does not map them, what is not found by the argument, what the tool's rows
+// show of such a value (`warningWords.rows`), and that the server needs an update to read such a value
 // and the model is to tell the user; a note that names no value, none shown
 // and none left out, gives none. Each tool gives its own subject,
 // stations, systems or bodies whose system has such a value, and its own map

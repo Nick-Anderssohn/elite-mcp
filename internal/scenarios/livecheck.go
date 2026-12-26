@@ -99,8 +99,17 @@ const (
 	checkAtLeastOneRow      = "has_at_least_one_row"
 	checkNoteWithZero       = "is_given_exactly_when_rebuy_cost_cr_is_0"
 	checkNoteWithAmmunition = "is_given_exactly_when_a_row_has_ammunition"
-	checkNoteWithMark       = "is_given_exactly_when_a_grade_is_marked_rank_must_rise_first"
 	checkAbsentWithoutPlan  = "is_absent_when_no_plan_is_passed"
+)
+
+// The names of the live checks of what a plan's count rests on, as a finding
+// carries them.
+const (
+	checkPlanEstimate     = "is_true_exactly_when_an_entry_is_an_estimate"
+	checkNoteWithEstimate = "is_given_exactly_when_estimate_is_true"
+	checkMarkedIsEstimate = "is_true_of_an_entry_with_a_grade_marked_rank_must_rise_first"
+	checkDoFirstOrExtra   = "is_one_of_extra_rolls_and_do_first_given_exactly_when_a_grade_is_marked"
+	checkExtraRolls       = "is_a_list_of_one_row_or_more_each_of_grade_1_to_4_and_rolls_1_to_3"
 )
 
 // The names of the live checks of a ship named by its id and of a stored
@@ -498,25 +507,112 @@ func aRowHasAmmunition(result map[string]any) bool {
 	return false
 }
 
+// The fields of an entry of a plan that those checks look at, as a finding
+// names them.
+const (
+	entryEstimateField   = planRows + "[].estimate"
+	entryExtraRollsField = planRows + "[].extra_rolls"
+	entryDoFirstField    = planRows + "[].do_first"
+)
+
+// estimatesAreSound requires an answer of engineering_plan to say of the plan
+// and of each entry, in estimate, whether its count is an estimate, and to say
+// it of the plan exactly when it says it of an entry. Without a list of
+// entries, which another rule judges, the plan is not known and may say
+// nothing.
+func estimatesAreSound(result map[string]any) *Finding {
+	entries, known := liveRows(result, planRows)
+	anyEntry := false
+	for _, entry := range entries {
+		if !isBool(entry["estimate"]) {
+			return &Finding{Check: checkIsABool, Field: entryEstimateField}
+		}
+		if entry["estimate"] == true {
+			anyEntry = true
+		}
+	}
+	raw, given := result["estimate"]
+	if !given && !known {
+		return nil
+	}
+	if !isBool(raw) {
+		return &Finding{Check: checkIsABool, Field: "estimate"}
+	}
+	if raw != anyEntry {
+		return &Finding{Check: checkPlanEstimate, Field: "estimate"}
+	}
+	return nil
+}
+
+// planIsAnEstimate reports whether the plan's estimate is true.
+func planIsAnEstimate(result map[string]any) bool { return result["estimate"] == true }
+
+// rankRiseNoteExactlyWhenEstimated requires an answer of engineering_plan to
+// give rank_rise_note, a text that is not blank, exactly when the plan's
+// estimate is true.
+var rankRiseNoteExactlyWhenEstimated = noteExactlyWhen("rank_rise_note", checkNoteWithEstimate, planIsAnEstimate)
+
 // aGradeIsMarked reports whether a grade of an entry of a plan has
 // rank_must_rise_first true.
-func aGradeIsMarked(result map[string]any) bool {
-	entries, _ := liveRows(result, planRows)
-	for _, entry := range entries {
-		grades, _ := liveRows(entry, "grades")
-		for _, grade := range grades {
-			if grade["rank_must_rise_first"] == true {
-				return true
-			}
+func aGradeIsMarked(entry map[string]any) bool {
+	grades, _ := liveRows(entry, "grades")
+	for _, grade := range grades {
+		if grade["rank_must_rise_first"] == true {
+			return true
 		}
 	}
 	return false
 }
 
-// rankRiseNoteExactlyWhenMarked requires an answer of engineering_plan to
-// give rank_rise_note, a text that is not blank, exactly when a grade of an
-// entry is marked rank_must_rise_first.
-var rankRiseNoteExactlyWhenMarked = noteExactlyWhen("rank_rise_note", checkNoteWithMark, aGradeIsMarked)
+// markedEntriesSayWhatToDoFirst requires every entry of a plan with a marked
+// grade to be an estimate and to give exactly one of extra_rolls and
+// do_first, and every other entry to give neither.
+func markedEntriesSayWhatToDoFirst(result map[string]any) *Finding {
+	entries, _ := liveRows(result, planRows)
+	for _, entry := range entries {
+		_, extra := entry["extra_rolls"]
+		doFirst, first := entry["do_first"]
+		if !aGradeIsMarked(entry) {
+			if extra {
+				return &Finding{Check: checkDoFirstOrExtra, Field: entryExtraRollsField}
+			}
+			if first {
+				return &Finding{Check: checkDoFirstOrExtra, Field: entryDoFirstField}
+			}
+			continue
+		}
+		if entry["estimate"] != true {
+			return &Finding{Check: checkMarkedIsEstimate, Field: entryEstimateField}
+		}
+		if extra == first {
+			return &Finding{Check: checkDoFirstOrExtra, Field: entryExtraRollsField}
+		}
+		if extra && !extraRollsAreSound(entry) {
+			return &Finding{Check: checkExtraRolls, Field: entryExtraRollsField}
+		}
+		if s, ok := doFirst.(string); first && (!ok || strings.TrimSpace(s) == "") {
+			return &Finding{Check: checkNotBlank, Field: entryDoFirstField}
+		}
+	}
+	return nil
+}
+
+// extraRollsAreSound reports whether the extra_rolls of an entry is a list of
+// one row or more, each with a grade of 1 to 4, a rank that can still rise,
+// and rolls of 1 to 3, which raise it by one.
+func extraRollsAreSound(entry map[string]any) bool {
+	within := func(v any, hi float64) bool {
+		n, _ := v.(float64)
+		return wholeNumberNotBelowZero(v) && n >= 1 && n <= hi
+	}
+	rows, ok := liveRows(entry, "extra_rolls")
+	for _, row := range rows {
+		if !within(row["grade"], 4) || !within(row["rolls"], 3) {
+			return false
+		}
+	}
+	return ok && len(rows) > 0
+}
 
 // absentWithoutAPlan requires the result to have no field of that name: a
 // note about what is kept for a plan, of a call that passes none.

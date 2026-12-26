@@ -623,7 +623,7 @@ func TestChecks(t *testing.T) {
 		"items": []any{restricted, fourGold}, "stolen_total": 0.0, "powerplay_total": 6.0, "legal_state": "Clean",
 	}
 
-	// The answers from the stored journal folder engineers, as EN1 to EN3 ask
+	// The answers from the stored journal folder engineers, as EN1 to EN4 ask
 	// it.
 	engineer := func(name string, rank float64) map[string]any {
 		return map[string]any{"name": name, "status": "unlocked", "status_as_of": "2026-12-06T10:00:06Z", "rank": rank, "system": "A", "on_foot": false}
@@ -637,8 +637,13 @@ func TestChecks(t *testing.T) {
 	}
 	felicityFull := row(felicity, map[string]any{
 		"rank_progress_percent": 62.0, "system": "Deciat", "base": "Farseer Inc",
-		"offers": []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+		"offers":            []any{offer("Thrusters", 3.0), offer("Frame Shift Drive", 5.0)},
+		"how_to_raise_rank": "Engineering modules, and selling exploration data.",
 	})
+	domino := map[string]any{
+		"name": "Domino Green", "status": "not_met", "system": "Orishis", "on_foot": true,
+		"how_to_raise_rank": "Not known: the source says nothing of it.",
+	}
 	dweller := map[string]any{
 		"name": "The Dweller", "status": "known", "system": "Wyrd", "body": "Wyrd A 2", "base": "Black Hide",
 		"how_to_find": "Known from the start.", "how_to_get_invited": "Sell at black markets.", "how_to_unlock": "Pay at the workshop.",
@@ -660,17 +665,18 @@ func TestChecks(t *testing.T) {
 		return map[string]any{"entries": entries, "materials": result(materials...)["stations"]}
 	}
 	fsdEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"engineer": "Felicity Farseer", "engineer_assumed": true, "estimate": false,
 		"starts_at":           map[string]any{"grade": 3.0, "progress_percent": 33.33, "from": "loadout"},
 		"grades":              grades(2, 4, 5),
 		"experimental_effect": map[string]any{"name": "Mass Manager", "rolls": 1.0},
 	}
-	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0})
-	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
-	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "grades": grades(1, 2, 3, 4, 5)}
-	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "kinds_short": 1.0, "early_move_note": "A note."})
-	// The answer from the stored journal folder engineers, as EP3 asks it:
-	// five grades at rank 3, the two above it marked.
+	ep1 := row(plan([]any{fsdEntry}, need("arsenic", 5, 2, 3), need("chemicalprocessors", 2, 30, 0)), map[string]any{"rolls_total": 12.0, "estimate": false})
+	thrusters := map[string]any{"engineer": "Professor Palin", "engineer_assumed": true, "estimate": false, "grades": grades(1, 2, 3, 4, 5)}
+	plant := map[string]any{"engineer": "Hera Tani", "engineer_assumed": true, "estimate": false, "grades": grades(1, 2, 3, 4, 5)}
+	ep2 := row(plan([]any{thrusters, plant}, need("arsenic", 9, 2, 7)), map[string]any{"rolls_total": 31.0, "estimate": false, "kinds_short": 1.0, "early_move_note": "A note."})
+	// The answers from the stored journal folder engineers, as EP3 and EP5
+	// ask it: five grades from rank 3, which rises along the plan, so that
+	// none is marked, and for EP5 five more at the rank the first drive leaves.
 	markedGrades := func(rolls []float64, marks ...bool) []any {
 		out := grades(rolls...)
 		for i := range out {
@@ -679,11 +685,16 @@ func TestChecks(t *testing.T) {
 		return out
 	}
 	driveEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_rank": 3.0, "engineer_assumed": false,
-		"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, true),
+		"engineer": "Felicity Farseer", "engineer_rank": 3.0, "engineer_assumed": false, "estimate": true,
+		"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, false, false),
 	}
-	riseNote := "2 grades of this plan are marked rank_must_rise_first and counted at the grade's own rank: rolls_total and materials leave out the rolls."
-	ep3 := row(plan([]any{driveEntry}), map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote})
+	riseNote := "The totals of this plan are an estimate."
+	ep3 := row(plan([]any{driveEntry}), map[string]any{"rolls_total": 22.0, "estimate": true, "rank_rise_note": riseNote})
+	firstDrive := row(driveEntry, map[string]any{"label": "first drive"})
+	secondDrive := row(driveEntry, map[string]any{
+		"label": "second drive", "grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, false, false),
+	})
+	ep5 := row(plan([]any{firstDrive, secondDrive}), map[string]any{"rolls_total": 37.0, "estimate": true, "rank_rise_note": riseNote})
 
 	// A trade's answer: its target, and options that each pay with one
 	// material.
@@ -1201,7 +1212,7 @@ func TestChecks(t *testing.T) {
 		"not_known": listed("power.draw_mw"),
 	}
 	storedEntry := map[string]any{
-		"engineer": "Felicity Farseer", "engineer_assumed": true,
+		"engineer": "Felicity Farseer", "engineer_assumed": true, "estimate": false,
 		"starts_at": map[string]any{"grade": 4.0, "progress_percent": 25.0, "from": "loadout"},
 		"grades": []any{
 			map[string]any{"grade": 4.0, "rolls": 3.0},
@@ -1209,7 +1220,7 @@ func TestChecks(t *testing.T) {
 		},
 	}
 	ep4 := row(plan([]any{storedEntry}, need("arsenic", 5, 4, 1)), map[string]any{
-		"rolls_total": 8.0, "ship": storedAsp, "ship_in_storage": true, "loadout_as_of": "2026-12-08T18:00:16Z",
+		"rolls_total": 8.0, "estimate": false, "ship": storedAsp, "ship_in_storage": true, "loadout_as_of": "2026-12-08T18:00:16Z",
 	})
 	hangarAsp := row(storedAsp, map[string]any{
 		"system": "Sol", "station": "Abraham Lincoln", "in_transit": false,
@@ -1253,6 +1264,9 @@ func TestChecks(t *testing.T) {
 			"starts_at": map[string]any{"grade": 1.0, "from": "nothing"}, "grades": grades(1, 2, 3, 4, 5)})}}), false},
 		{"EP4", "grade_4_in_full", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{
 			"grades": []any{map[string]any{"grade": 4.0, "rolls": 4.0}, map[string]any{"grade": 5.0, "rolls": 5.0}}})}}), false},
+		{"EP4", "entry_an_estimate", row(ep4, map[string]any{"entries": []any{row(storedEntry, map[string]any{"estimate": true})}}), false},
+		{"EP4", "plan_an_estimate", row(ep4, map[string]any{"estimate": true}), false},
+		{"EP4", "with_a_rank_rise_note", row(ep4, map[string]any{"rank_rise_note": "A note."}), false},
 		{"EP4", "other_total", row(ep4, map[string]any{"rolls_total": 9.0}), false},
 		{"EP4", "the_ship_flown", row(ep4, map[string]any{"ship": flownPython}), false},
 		{"EP4", "no_ship", row(ep4, map[string]any{"ship": nil}), false},
@@ -1739,6 +1753,8 @@ func TestChecks(t *testing.T) {
 		{"EP1", "shortfall_not_need_less_held", row(ep1, map[string]any{"materials": []any{need("arsenic", 5, 2, 5)}}), false},
 		{"EP1", "no_held", row(ep1, map[string]any{"materials": []any{row(need("arsenic", 5, 2, 3), map[string]any{"held": nil})}}), false},
 		{"EP1", "no_plan", map[string]any{}, false},
+		{"EP1", "entry_an_estimate", row(ep1, map[string]any{"entries": []any{row(fsdEntry, map[string]any{"estimate": true})}}), false},
+		{"EP1", "plan_an_estimate", row(ep1, map[string]any{"estimate": true}), false},
 		{"EP1", "with_a_rank_rise_note", row(ep1, map[string]any{"rank_rise_note": "A note."}), false},
 
 		{"EP2", "right", ep2, true},
@@ -1749,23 +1765,37 @@ func TestChecks(t *testing.T) {
 		{"EP2", "nothing_short", row(ep2, map[string]any{"kinds_short": 0.0}), false},
 		{"EP2", "no_note", row(ep2, map[string]any{"early_move_note": nil}), false},
 		{"EP2", "shortfall_wrong", row(ep2, map[string]any{"materials": []any{need("arsenic", 9, 2, 9)}}), false},
+		{"EP2", "an_entry_an_estimate", row(ep2, map[string]any{"entries": []any{thrusters, row(plant, map[string]any{"estimate": true})}}), false},
+		{"EP2", "plan_an_estimate", row(ep2, map[string]any{"estimate": true}), false},
 		{"EP2", "with_a_rank_rise_note", row(ep2, map[string]any{"rank_rise_note": "A note."}), false},
 
 		{"EP3", "right", ep3, true},
 		{"EP3", "no_note", row(ep3, map[string]any{"rank_rise_note": nil}), false},
-		{"EP3", "note_of_one_grade", row(ep3, map[string]any{"rank_rise_note": "1 grade of this plan is marked rank_must_rise_first and counted at the grade's own rank."}), false},
+		{"EP3", "plan_not_an_estimate", row(ep3, map[string]any{"estimate": false}), false},
+		{"EP3", "entry_not_an_estimate", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"estimate": false})}}), false},
 		{"EP3", "note_not_a_text", row(ep3, map[string]any{"rank_rise_note": 2.0}), false},
-		{"EP3", "grade_4_not_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, false, true)})}}), false},
-		{"EP3", "grade_3_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, true, true, true)})}}), false},
+		{"EP3", "grades_above_the_rank_marked", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, true)})}}), false},
 		{"EP3", "other_rolls", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{
-			"grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, true, true)})}}), false},
+			"grades": markedGrades([]float64{1, 2, 3, 4, 5}, false, false, false, false, false)})}}), false},
 		{"EP3", "other_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": 5.0})}}), false},
 		{"EP3", "no_rank", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer_rank": nil})}}), false},
 		{"EP3", "other_engineer", row(ep3, map[string]any{"entries": []any{row(driveEntry, map[string]any{"engineer": "Elvira Martuuk"})}}), false},
 		{"EP3", "other_total", row(ep3, map[string]any{"rolls_total": 15.0}), false},
-		{"EP3", "no_entries", map[string]any{"rolls_total": 22.0, "rank_rise_note": riseNote}, false},
+		{"EP3", "no_entries", map[string]any{"rolls_total": 22.0, "estimate": true, "rank_rise_note": riseNote}, false},
+
+		{"EP5", "right", ep5, true},
+		{"EP5", "counted_apart", row(ep5, map[string]any{"rolls_total": 44.0, "entries": []any{firstDrive, row(firstDrive, map[string]any{"label": "second drive"})}}), false},
+		{"EP5", "not_marked_an_estimate", row(ep5, map[string]any{"estimate": false}), false},
+		{"EP5", "second_entry_said_exact", row(ep5, map[string]any{"entries": []any{firstDrive, row(secondDrive, map[string]any{"estimate": false})}}), false},
+		{"EP5", "no_note", row(ep5, map[string]any{"rank_rise_note": nil}), false},
+		{"EP5", "a_grade_marked", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{
+			"grades": markedGrades([]float64{3, 4, 5, 5, 5}, false, false, false, true, false)}), secondDrive}}), false},
+		{"EP5", "extra_rolls_listed", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{
+			"extra_rolls": []any{map[string]any{"grade": 3.0, "rolls": 3.0}}}), secondDrive}}), false},
+		{"EP5", "told_what_to_do_first", row(ep5, map[string]any{"entries": []any{row(firstDrive, map[string]any{"do_first": "second drive"}), secondDrive}}), false},
+		{"EP5", "other_total", row(ep5, map[string]any{"rolls_total": 44.0}), false},
+		{"EP5", "one_entry", row(ep5, map[string]any{"entries": []any{firstDrive}}), false},
 
 		{"EN1", "right", engineerRows(elvira, felicity, marco), true},
 		{"EN1", "list_alone", engineerRows(elvira, felicity), false},
@@ -1792,6 +1822,13 @@ func TestChecks(t *testing.T) {
 		{"EN3", "empty_invitation", engineerRows(row(dweller, map[string]any{"how_to_get_invited": ""})), false},
 		{"EN3", "no_unlock", engineerRows(row(dweller, map[string]any{"how_to_unlock": nil})), false},
 		{"EN3", "short_row", engineerRows(row(dweller, map[string]any{"base": nil, "how_to_get_invited": nil, "how_to_unlock": nil, "how_to_find": nil, "body": nil})), false},
+
+		{"EN4", "right", engineerRows(domino, felicityFull), true},
+		{"EN4", "on_foot_left_blank", engineerRows(row(domino, map[string]any{"how_to_raise_rank": nil}), felicityFull), false},
+		{"EN4", "on_foot_said_to_be_known", engineerRows(row(domino, map[string]any{"how_to_raise_rank": "Selling exploration data."}), felicityFull), false},
+		{"EN4", "other_activity", engineerRows(domino, row(felicityFull, map[string]any{"how_to_raise_rank": "Selling commodities."})), false},
+		{"EN4", "ship_engineer_left_blank", engineerRows(domino, row(felicityFull, map[string]any{"how_to_raise_rank": nil})), false},
+		{"EN4", "one_row", engineerRows(felicityFull), false},
 
 		{"MA1", "right", materials(arsenic), true},
 		{"MA1", "collection_lost", materials(row(arsenic, map[string]any{"count": 100.0, "room": 150.0})), false},

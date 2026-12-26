@@ -97,6 +97,26 @@
 // `no_record` a list of texts; and, for `EX2`, every species analysed and not
 // sold; for `EX4` and `EX5`, `no_record` given, with at most 3 names.
 //
+// The folder `engineers` is that of `EN1` to `EN4`, the scenarios of
+// `engineers`, and of `EP3` and `EP5`, plans on a kind of module with one
+// engineer, whom the player has unlocked at rank 3. `EN4` names an engineer
+// who works on ships and one who works on foot: its check asserts what the
+// engineers table says raises the rank with the first, and that it is not known
+// for the second. In `EP3` the rank rises along the one entry, and in `EP5`
+// over two that share it: their checks assert the rolls of each grade, that no
+// grade is marked `rank_must_rise_first`, and that the count is an estimate.
+// The players of `EP1`, `EP2` and `EP4` are at rank 5 with each engineer, and
+// their checks assert that the count is exact.
+//
+// The `LiveCheck` of every plan, `EP1` to `EP5`, asks how the parts of the
+// answer agree, and carries no value: `estimate` is given of the plan and of
+// each entry, unless the plan is not known, and is true of the plan exactly
+// when it is of an entry; `rank_rise_note` is given exactly when the plan's is
+// true; an entry with a marked grade is an estimate and gives exactly one of
+// `extra_rolls`, each row a grade of 1 to 4 and 1 to 3 rolls, and `do_first`;
+// and an entry with none marked gives neither. That of `EN4` asks for a text in
+// `how_to_raise_rank` of every row, and for no number of rows.
+//
 // # A ship named by its id
 //
 // A scenario whose call names a ship of its hand-built folder by its id, in

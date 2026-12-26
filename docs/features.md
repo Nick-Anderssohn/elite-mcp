@@ -16,11 +16,11 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | Feature | What is not built, and why |
 |---|---|
 | The whole market of one named station (`station_market`) | Spansh has such a list for only some stations; it holds no galactic average price and no black market price |
-| Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: a filter by allegiance, the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
+| Stations by government, type, a prohibited commodity and the time of their record (`find_stations`) | Not built: the body an orbital station orbits, and a station's prohibited goods on a row of `find_stations` (`station_market` lists them) |
 | Find planets and moons (`find_bodies`) | It gives a body's genera, not its species, and a search by genus finds only bodies whose genera players have reported to Spansh, and never a body with no genera reported. A body's row holds no list of the Powers present in its system, so a body cannot be searched by a Power that is present without control. |
 | Find systems by faction state (`find_systems`) | The faction-state filter matches a faction's main state, not its other active states. |
 | Minor factions in the searches | EDSM is not used |
-| Powerplay in the searches (`find_systems`, `find_bodies`) | Not built: the nearest Fortified or Stronghold system of the Power on each acquisition row, which would take one more search for each row; a conflict threshold, "contested" or "near the threshold", as a filter or a judgement, since Spansh cannot filter or sort on conflict progress and every threshold is the community's, two of them disputed; what a role allows in a system and its merit modifiers, which Frontier states only inside the game and has changed in many updates, and which no source the project may copy from holds; rings on `find_systems`, since Spansh's system record holds none and its systems search ignores a ring filter (`find_bodies` with the two new filters is the nearest thing); the extraction sites and Power conflict zones of other systems, which no source the server reads lists; a filter for two Powers both present, for which Spansh has no shape; several services, or a fleet carrier or settlement as the station, which the probes did not settle; and a sort or a range filter on the control figures, which nothing asked for without a threshold |
+| Powerplay in the searches (`find_systems`, `find_bodies`) | Not built: the nearest Fortified or Stronghold system of the Power on each acquisition row, which would take one more search for each row; a conflict threshold, "contested" or "near the threshold", as a filter or a judgement, since Spansh cannot filter or sort on conflict progress and every threshold is the community's, two of them disputed; what a role allows in a system and its merit modifiers, which Frontier states only inside the game and has changed in many updates, and which no source the project may copy from holds; rings on `find_systems`, since Spansh's system record holds none and its systems search ignores a ring filter (`find_bodies` with the two new filters is the nearest thing); the extraction sites and Power conflict zones of other systems, which no source the server reads lists; a filter for two Powers both present, for which Spansh has no shape; several services, or a fleet carrier or settlement as the station, which the probes did not settle; and a sort on the control figures, which nothing asked for |
 | Rare goods (`find_commodity_markets`) | **Not known:** an allocation limit. Frontier has said that each commander has a personal allocation of a rare good; nothing the server reads gives it. |
 | Engineering planner (`engineering_plan`, `material_trade`) | How many rolls raise a rank is not known, so the totals leave out the rolls that raise it, and the answer says so in a note beside them whenever a grade must wait for the rank. |
 | Synthesis (`synthesis`) | The list is EDEngineer's of March 2024 and is known to lack recipes; which modules a recipe refills and the ship's ammunition, limpets and cargo room are not shown |
@@ -30,6 +30,35 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | A log of the player's market trades (`trade_log`) | Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
 | The market the player last opened (`current_market`) | Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |
 | The player's exobiology (`exobiology_log`) | Not built: the bonus in the unsold estimate, since what earns it is not settled; where a sample was taken and the least distance between samples of a genus, which no journal line gives; a value for Thargoid and space organisms, which no source confirms; what a fleet carrier pays; and a filter by genus, species or progress |
+
+## Row fields no argument filters on
+
+Every field that a row of `find_stations`, `find_commodity_markets`, `find_ships_and_modules`, `find_bodies`, `find_stars` or `find_systems` can show has an argument that filters on it, or a reason here, and `TestRowFieldsHaveFilters` fails on a field with neither. A reason starts with one of three openings: "Spansh cannot", when a live search showed that Spansh ignores such a filter; "Not built yet", when Spansh can filter on the field and no argument does so far; and "The server's own", when the server works the field out and Spansh has nothing to filter on. A dot parts a field from the list or object it is in.
+
+| Tools | Row fields | Why |
+|---|---|---|
+| `find_ships_and_modules` | `modules.ship`, `modules.mount` | Spansh cannot: a search that names a ship or a mount beside the module gives the same answer as one that does not. |
+| `find_bodies` | `rings.name` | Spansh cannot: a search by a ring's name gives bodies with any ring. |
+| `find_systems` | `factions.active_states` | Spansh cannot: a search by an active state gives the same answer as one without. `faction_states` matches a faction's main state. |
+| `find_systems` | `conflict_progress.percent` | Spansh cannot: a search by conflict progress gives the same answer as one without. |
+| `find_commodity_markets`, `find_ships_and_modules` | `name` | Not built yet: Spansh can filter on it. `find_stations` finds a station by its name, and `station_market` gives a named station's market. |
+| `find_commodity_markets` | `price_cr`, `home_rare_goods.price_cr` | Not built yet: Spansh can filter on a price. A search for one commodity gives the best price first unless `sort_by` is `distance`. |
+| `find_commodity_markets` | `home_rare_goods.commodity`, `home_rare_goods.supply` | Not built yet: Spansh can filter on both. A rare good named in `commodity` is found where it is sold, with its home station marked; what the supply of a rare good means is not known. |
+| `find_ships_and_modules` | `ships.price_cr`, `modules.price_cr` | Not built yet: Spansh can filter on both. Each row gives the price. |
+| `find_stations` | `allegiance` | Not built yet: Spansh can filter on it. It leaves the allegiance out for nearly every station of an independent faction, and can search for the stations that have none. |
+| `find_stations` | `body` | Not built yet: Spansh can filter on the body. A search inside one system with `location` set to `planetary` gives each station's body where Spansh names it. |
+| `find_bodies`, `find_stars` | `name` | Not built yet: Spansh can filter on a name. A search inside one system gives its bodies or stars by name. |
+| `find_bodies` | `type` | Not built yet: Spansh can filter on it. `subtypes` names the kind of body more closely, and `find_stars` searches stars. |
+| `find_stars` | `spectral_class`, `luminosity_class` | Not built yet: Spansh can filter on both. `kinds` chooses stars more broadly. |
+| `find_bodies`, `find_stars` | `updated_at`, `age_days` | Not built yet: Spansh can filter on the time of a record. Each row gives it. |
+| `find_systems` | `updated_at`, `age_hours` | Not built yet: Spansh can filter on the time of a record. Each row gives it. |
+| `find_systems` | `factions.influence_percent`, `factions.government`, `factions.allegiance` | Not built yet: Spansh can filter on each. `system_factions` gives them for every faction of one system. |
+| `find_systems` | `power_control_percent`, `power_reinforcement`, `power_undermining` | Not built yet: Spansh can filter on all three. Each row gives them. |
+| `find_systems` | `matching_station.name`, `matching_station.arrival_ls`, `matching_station.largest_pad` | Not built yet: Spansh can filter on each, for the one station that also offers `station_service`. `find_stations` inside one system gives all three. |
+| `find_commodity_markets` | `home_rare_goods_omitted` | The server's own: a count of what the row leaves out. |
+| `find_ships_and_modules` | `modules_omitted` | The server's own: a count of what the row leaves out. |
+| `find_bodies` | `rings_omitted` | The server's own: a count of what the row leaves out. |
+| `find_systems` | `factions_omitted`, `powers_omitted`, `conflict_progress_omitted` | The server's own: a count of what the row leaves out. |
 
 ## Not in the game's files
 
@@ -75,5 +104,5 @@ These are in no milestone.
 Compare `docs/tools.md` and this file with the questions that come up during play. Three kinds of gap are worth reporting:
 
 - a question that no tool would answer;
-- a question a tool nearly answers but lacks one filter or one field for (the table "Left out of the features that are built" names the known ones);
+- a question a tool nearly answers but lacks one filter or one field for (the table "Left out of the features that are built" and the section "Row fields no argument filters on" name the known ones);
 - an item under "In the game's files, but in no plan yet" or "Not planned" that is needed often.

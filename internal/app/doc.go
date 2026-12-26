@@ -65,10 +65,22 @@
 //
 // # The documents for players
 //
-// The tests here hold two documents to the server, since only this package
+// The tests here hold three documents to the server, since only this package
 // builds it whole. `TestToolsDocumentCoversEveryTool` holds docs/tools.md to
 // one heading, "## `tool_name`", for each tool offered: a tool added, renamed
 // or removed needs its section changed. `TestReadmeExamples` holds each JSON
 // example of README.md to one that parses and starts elite-mcp.exe with
 // arguments the program has.
+//
+// `TestRowFieldsHaveFilters` holds the owner's standing rule for the six
+// searches `find_stations`, `find_commodity_markets`,
+// `find_ships_and_modules`, `find_bodies`, `find_stars` and `find_systems`:
+// each field at an end of a row's schema, whatever its depth, has exactly one
+// entry, either the argument that filters on it, in the test's own table, or
+// a reason why none does, in docs/features.md under "Row fields no argument
+// filters on". The reasons stand in that document and nowhere else, and each
+// starts with one of three openings: Spansh cannot, not built yet, or the
+// server's own. A change that adds a field to a row adds its entry, and one
+// that adds an argument for a field moves the field from the document to the
+// table.
 package app

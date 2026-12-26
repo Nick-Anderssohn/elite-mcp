@@ -424,7 +424,8 @@ var rowFilterSearches = []rowFilterSearch{
 			"station_name": "The name of one of the system's stations, for example Abraham Lincoln. Matched against Spansh's station names ignoring case; " +
 				"when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. " + oneStationRowText,
 			"max_station_arrival_ls": "Greatest distance of one of the system's stations from the arrival star, in light seconds. " + oneStationRowText + " No limit when absent.",
-			"station_large_pad_only": "Only systems with a station that has a large landing pad. " + oneStationRowText,
+			"station_large_pad_only": "Only systems with a station that has a large landing pad. " +
+				"The search asks by the number of large pads, which Spansh does not give for some stations, such as some megaships, so a system whose only such station is one of them can be missing. " + oneStationRowText,
 		},
 		// The other changed sentences are findSystemsFactionSentences.
 		says: []string{"systems with a given station, or one that offers a given service, and systems with at least a given population. "},

@@ -113,7 +113,11 @@
 // the `stations` list less the types of fleet carriers and settlements, both
 // of which must be in it (`allowedTypes`, whose error names the list a type is
 // missing from), and one service, since what several mean in one entry is not
-// settled.
+// settled. Some records, such as some megaships', say `has_large_pad` and give
+// no `large_pads`, so a system whose only such station is one of them can be
+// missing from a search by the large pad, which the text of
+// `station_large_pad_only` says; whether an entry honours `has_large_pad` was
+// not measured.
 //
 // A system row decodes `power_conflict_progress` always, and the stations its
 // record embeds, whose services are plain strings, only for a search that asks

@@ -479,6 +479,9 @@ func factionNamed(spellings ...string) factionEntry {
 // type always and the rest only when given. The subfields of one entry must be
 // met by one station; two entries could be met by two stations. Its services
 // are a group of one value: what two values in one entry mean was not settled.
+// Some records, such as some megaships', have has_large_pad true and no
+// large_pads, so LargePads can miss a station SystemQuery.MatchesStation would
+// take; whether Spansh honours has_large_pad inside an entry was not measured.
 type stationEntry struct {
 	Type              *groupFilter          `json:"type"`
 	Name              *groupFilter          `json:"name,omitempty"`

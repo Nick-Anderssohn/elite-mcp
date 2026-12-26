@@ -326,7 +326,7 @@
       },
       "station_large_pad_only": {
         "default": false,
-        "description": "Only systems with a station that has a large landing pad. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says.",
+        "description": "Only systems with a station that has a large landing pad. The search asks by the number of large pads, which Spansh does not give for some stations, such as some megaships, so a system whose only such station is one of them can be missing. One and the same station must meet station_service, station_name, max_station_arrival_ls and station_large_pad_only, as far as they are given. Fleet carriers and on-foot settlements do not count, nor does a station whose type Spansh does not give. Each row then gives matching_station and matching_stations, as station_service says.",
         "type": "boolean"
       },
       "station_name": {

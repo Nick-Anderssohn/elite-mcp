@@ -1156,6 +1156,48 @@ func TestChecks(t *testing.T) {
 		}
 		return out
 	}
+	// The answers of career_statistics and faction_reputation on the folder
+	// career, its values written out again.
+	section := func(name string, figures map[string]any) map[string]any {
+		return map[string]any{"section": name, "figures": figures}
+	}
+	bank := section("Bank_Account", map[string]any{"Current_Wealth": 987654321.0, "MercCoins_Current": 60.0})
+	combatSection := section("Combat", map[string]any{"Bounties_Claimed": 12.0, "Bounty_Hunting_Profit": 250000.5})
+	madeUp := section("Example_Section", map[string]any{"Example_Figure": 7.0})
+	exploration := section("Exploration", map[string]any{"Systems_Visited": 345.0, "Greatest_Distance_From_Start": 2345.678912})
+	noFigures := row(section("Unread_Nested", map[string]any{}), map[string]any{"not_shown": 2.0})
+	career := func(sections ...map[string]any) map[string]any {
+		return map[string]any{
+			"as_of": "2026-12-11T18:00:15Z", "statistics_as_of": "2026-12-11T18:00:07Z", "statistics": list(sections...),
+			"values_outside_sections": 1.0, "not_known": []any{},
+		}
+	}
+	sectionNames := names("Bank_Account", "Combat", "Example_Section", "Exploration", "Unread_Nested")
+	st1 := row(career(exploration), map[string]any{"sections_not_found": names()})
+	st2 := career(bank, combatSection, madeUp, exploration, noFigures)
+	st3 := row(career(bank), map[string]any{"sections_not_found": names("Piracy"), "section_names": sectionNames})
+
+	const solSeen, centauriSeen = "2026-12-09T19:20:00Z", "2026-12-11T18:00:10Z"
+	inSol := func(name string, reputation float64) map[string]any {
+		return map[string]any{"faction": name, "reputation": reputation, "system": "Sol", "seen_at": solSeen}
+	}
+	inCentauri := func(name string, reputation float64) map[string]any {
+		return map[string]any{"faction": name, "reputation": reputation, "system": "Alpha Centauri", "seen_at": centauriSeen}
+	}
+	gaia, league, miners := inSol("Mother Gaia", 62.5), inCentauri("Example Centauri League", 35), inSol("Example Miners Union", 35)
+	traders, corsairs := inCentauri("Example Traders Guild", 20.25), inSol("Example Corsairs", -12.5)
+	dockWorkers := inCentauri("Example Dock Workers", 0)
+	reputations := func(factions ...map[string]any) map[string]any {
+		return map[string]any{
+			"as_of": "2026-12-11T18:00:15Z", "counts_from": "2026-12-09T19:00:00Z", "counts_from_reason": "oldest_journal",
+			"faction_records": list(factions...), "total": float64(len(factions)), "page": 0.0, "not_known": []any{},
+		}
+	}
+	fr1 := row(reputations(gaia), map[string]any{"not_seen": names()})
+	fr2 := row(reputations(gaia, league, miners, traders, corsairs), map[string]any{"at_zero": 2.0})
+	fr3 := row(reputations(gaia, dockWorkers), map[string]any{"not_seen": names("Example Nomads")})
+	fr4 := row(reputations(miners, traders), map[string]any{"total": 5.0, "page": 1.0, "next_page": 2.0, "at_zero": 2.0})
+
 	// body returns a record of body_records; notAnalysed nil leaves
 	// genera_not_analysed out.
 	body := func(system, name string, mapped bool, genera, notAnalysed []any, species ...map[string]any) map[string]any {
@@ -1618,6 +1660,77 @@ func TestChecks(t *testing.T) {
 			row(ganymede, map[string]any{"genera_not_analysed": nil}))}), false},
 		{"EX5", "callisto_left_out", row(exobiology(unsold(1, 4027800, 0, 0), mars, ganymede), map[string]any{"no_record": names("Callisto")}), false},
 		{"EX5", "no_record_left_out", row(ex5, map[string]any{"no_record": nil}), false},
+
+		{"ST1", "right", st1, true},
+		{"ST1", "moved_in_time", row(st1, map[string]any{"as_of": "2026-12-26T09:30:15Z", "statistics_as_of": "2026-12-26T09:30:07Z"}), true},
+		{"ST1", "the_older_logins_line", row(st1, map[string]any{"statistics_as_of": "2026-12-09T19:00:07Z"}), false},
+		{"ST1", "no_time", row(st1, map[string]any{"statistics_as_of": nil}), false},
+		{"ST1", "no_as_of", row(st1, map[string]any{"as_of": nil}), false},
+		{"ST1", "a_figure_rounded", row(st1, map[string]any{"statistics": list(
+			section("Exploration", map[string]any{"Systems_Visited": 345.0, "Greatest_Distance_From_Start": 2345.68}))}), false},
+		{"ST1", "a_figure_left_out", row(st1, map[string]any{"statistics": list(section("Exploration", map[string]any{"Systems_Visited": 345.0}))}), false},
+		{"ST1", "every_section", row(st2, map[string]any{"sections_not_found": names()}), false},
+		{"ST1", "the_section_not_found", row(career(), map[string]any{"sections_not_found": names("exploration"), "section_names": sectionNames}), false},
+		{"ST1", "names_not_found_left_out", row(st1, map[string]any{"sections_not_found": nil}), false},
+		{"ST1", "names_to_choose_from_given", row(st1, map[string]any{"section_names": sectionNames}), false},
+		{"ST1", "said_not_known", row(st1, map[string]any{"not_known": listed("statistics")}), false},
+
+		{"ST2", "right", st2, true},
+		{"ST2", "in_the_order_of_the_line", row(st2, map[string]any{"statistics": list(exploration, madeUp, bank, combatSection, noFigures)}), false},
+		{"ST2", "the_made_up_section_left_out", row(st2, map[string]any{"statistics": list(bank, combatSection, exploration, noFigures)}), false},
+		{"ST2", "the_section_with_no_number_left_out", row(st2, map[string]any{"statistics": list(bank, combatSection, madeUp, exploration)}), false},
+		{"ST2", "values_not_shown_not_counted", row(st2, map[string]any{"statistics": list(bank, combatSection, madeUp, exploration,
+			row(noFigures, map[string]any{"not_shown": nil}))}), false},
+		{"ST2", "a_value_not_shown_that_is", row(st2, map[string]any{"statistics": list(row(bank, map[string]any{"not_shown": 1.0}),
+			combatSection, madeUp, exploration, noFigures)}), false},
+		{"ST2", "value_outside_not_counted", row(st2, map[string]any{"values_outside_sections": nil}), false},
+		{"ST2", "sections_left_out", row(st2, map[string]any{"sections_left_out": 1.0}), false},
+		{"ST2", "names_not_found_given", row(st2, map[string]any{"sections_not_found": names()}), false},
+
+		{"ST3", "right", st3, true},
+		{"ST3", "the_section_of_two_words_not_found", row(career(), map[string]any{
+			"sections_not_found": names("bank account", "Piracy"), "section_names": sectionNames}), false},
+		{"ST3", "no_merc_coin", row(st3, map[string]any{"statistics": list(section("Bank_Account", map[string]any{"Current_Wealth": 987654321.0}))}), false},
+		{"ST3", "piracy_as_folded", row(st3, map[string]any{"sections_not_found": names("piracy")}), false},
+		{"ST3", "piracy_not_listed", row(st3, map[string]any{"sections_not_found": names()}), false},
+		{"ST3", "no_names_to_choose_from", row(st3, map[string]any{"section_names": nil}), false},
+		{"ST3", "a_name_to_choose_from_left_out", row(st3, map[string]any{"section_names": names("Bank_Account", "Combat", "Exploration", "Unread_Nested")}), false},
+
+		{"FR1", "right", fr1, true},
+		{"FR1", "moved_in_time", row(fr1, map[string]any{"as_of": "2026-12-12T18:00:15Z",
+			"faction_records": list(row(gaia, map[string]any{"seen_at": "2026-12-10T19:20:00Z"}))}), true},
+		{"FR1", "the_players_system", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"system": "Alpha Centauri"}))}), false},
+		{"FR1", "the_time_of_the_login", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"seen_at": centauriSeen}))}), false},
+		{"FR1", "another_figure", row(fr1, map[string]any{"faction_records": list(row(gaia, map[string]any{"reputation": 62.0}))}), false},
+		{"FR1", "not_found", row(reputations(), map[string]any{"not_seen": names("mother gaia")}), false},
+		{"FR1", "names_not_seen_left_out", row(fr1, map[string]any{"not_seen": nil}), false},
+		{"FR1", "those_at_zero_counted", row(fr1, map[string]any{"at_zero": 0.0}), false},
+		{"FR1", "from_the_look_back", row(fr1, map[string]any{"counts_from_reason": "look_back_limit"}), false},
+		{"FR1", "no_time_it_counts_from", row(fr1, map[string]any{"counts_from": nil}), false},
+		{"FR1", "said_not_known", row(fr1, map[string]any{"not_known": listed("faction_records")}), false},
+
+		{"FR2", "right", fr2, true},
+		{"FR2", "lowest_first", row(fr2, map[string]any{"faction_records": list(corsairs, traders, miners, league, gaia)}), false},
+		{"FR2", "the_tie_not_by_name", row(fr2, map[string]any{"faction_records": list(gaia, miners, league, traders, corsairs)}), false},
+		{"FR2", "the_older_of_two_figures", row(fr2, map[string]any{"faction_records": list(gaia, inSol("Example Traders Guild", 45), league, miners, corsairs)}), false},
+		{"FR2", "the_one_below_zero_left_out", row(fr2, map[string]any{"faction_records": list(gaia, league, miners, traders), "total": 4.0}), false},
+		{"FR2", "one_at_zero_among_them", row(fr2, map[string]any{"faction_records": list(gaia, league, miners, traders, dockWorkers, corsairs), "total": 6.0}), false},
+		{"FR2", "those_at_zero_not_counted", row(fr2, map[string]any{"at_zero": nil}), false},
+		{"FR2", "names_not_seen_given", row(fr2, map[string]any{"not_seen": names()}), false},
+		{"FR2", "a_next_page", row(fr2, map[string]any{"next_page": 1.0}), false},
+
+		{"FR3", "right", fr3, true},
+		{"FR3", "the_one_at_zero_left_out", row(fr3, map[string]any{"faction_records": list(gaia), "total": 1.0}), false},
+		{"FR3", "the_one_at_zero_not_seen", row(fr3, map[string]any{"faction_records": list(gaia), "total": 1.0,
+			"not_seen": names("Example Dock Workers", "Example Nomads")}), false},
+		{"FR3", "the_one_not_seen_at_zero", row(reputations(gaia, dockWorkers, inSol("Example Nomads", 0)), map[string]any{"not_seen": names()}), false},
+		{"FR3", "the_one_not_seen_not_listed", row(fr3, map[string]any{"not_seen": names()}), false},
+
+		{"FR4", "right", fr4, true},
+		{"FR4", "the_first_page", row(fr4, map[string]any{"faction_records": list(gaia, league), "page": 0.0, "next_page": 1.0}), false},
+		{"FR4", "every_row", row(fr4, map[string]any{"faction_records": list(gaia, league, miners, traders, corsairs)}), false},
+		{"FR4", "total_of_the_page", row(fr4, map[string]any{"total": 2.0}), false},
+		{"FR4", "no_next_page", row(fr4, map[string]any{"next_page": nil}), false},
 
 		{"SS1", "right", ss1, true},
 		{"SS1", "remote_and_home_in_the_order_of_the_list", fleet(cobra, type6), false},

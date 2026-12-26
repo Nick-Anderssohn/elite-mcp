@@ -1045,11 +1045,16 @@ func asMap(t *testing.T, schema any) map[string]any {
 	return m
 }
 
+// planMercCoinSentence is what the description says of Merc Coin, word for
+// word.
+const planMercCoinSentence = "Merc Coin, the cost of 2026's blueprints, is not compared with MercCoins_Current of career_statistics, which Frontier does not document. "
+
 // TestEngineeringPlanDescriptionSaysHowItCounts checks that the description
 // says how the tool counts and what it does not do.
 func TestEngineeringPlanDescriptionSaysHowItCounts(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{inputs: planInputsView()})
-	d := strings.ToLower(listedTool(t, cs, engineeringPlan).Description)
+	tool := listedTool(t, cs, engineeringPlan)
+	d := strings.ToLower(tool.Description)
 	for name, wants := range map[string][]string{
 		"rolls_rule":         {"5 - rank + grade", "at rank 5 grade 1 takes one roll and grade 5 five", "an experimental effect is one roll"},
 		"full_path_and_note": {"full path", "every grade finished before the next is started", "move up one roll early", "early_move_note"},
@@ -1061,7 +1066,7 @@ func TestEngineeringPlanDescriptionSaysHowItCounts(t *testing.T) {
 				"do_first names the entry to do before it, or extra_rolls the rolls to make on another module, which no total counts. ",
 		},
 		"nothing_is_stored": {"passed with each call", "nothing is stored"},
-		"merc_coin":         {"merc coin", "not compared with anything the player holds", "cannot read it"},
+		"merc_coin":         {strings.ToLower(planMercCoinSentence)},
 		"ship_modules_only": {"ship modules only", "not suits or hand weapons"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1069,6 +1074,20 @@ func TestEngineeringPlanDescriptionSaysHowItCounts(t *testing.T) {
 				if !strings.Contains(d, want) {
 					t.Errorf("description does not say %q", want)
 				}
+			}
+			if name != "merc_coin" {
+				return
+			}
+			// The text of merc_coin_total says the same, and none still says
+			// that the server cannot read what the player holds.
+			text := schemaTextAt(t, tool.OutputSchema, "merc_coin_total")
+			if want := "The Merc Coin every grade planned costs, in all. Present only when above 0. " +
+				"It is not compared with what the player holds: career_statistics gives the game's figure MercCoins_Current, " +
+				"as of the last login, which Frontier does not document."; text != want {
+				t.Errorf("the text of merc_coin_total = %q, want %q", text, want)
+			}
+			if strings.Contains(d+strings.ToLower(text), "server cannot read") {
+				t.Error("a text still says that the server cannot read the player's Merc Coin")
 			}
 		})
 	}
@@ -1256,7 +1275,13 @@ func TestRankRiseTexts(t *testing.T) {
 
 	t.Run("never_the_games_rule", func(t *testing.T) {
 		all := maps.Clone(texts)
-		all["description"] = planTool.Description
+		// The sentence on Merc Coin says nothing of the rank, and is the one
+		// that may name Frontier: it is cut out whole, and the rest is held.
+		before, after, ok := strings.Cut(planTool.Description, planMercCoinSentence)
+		if !ok {
+			t.Error("the description lacks its sentence on Merc Coin")
+		}
+		all["description"] = before + after
 		all["the note"], all["the trade's note"] = rankRiseNoteOf(1), keptForPlanNoteOf(2)
 		for i, note := range []string{
 			noneAssumedNote(5), noneUnlockedNote(5), progressNotKnownNote("X"), notUnlockedNote("X"), noRankNote("X"), doFirstNote("L", "X"), extraRollsNote("X"),

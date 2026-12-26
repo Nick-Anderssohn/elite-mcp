@@ -1,0 +1,170 @@
+{
+  "name": "career_statistics",
+  "description": "Reports the player's career statistics in Elite Dangerous: the lifetime figures the game itself keeps, section by section, of combat, trading, mining, exploration and more, such as how far from the start they have been. It reads the game's own journal files on this PC, and changes nothing; it calls no outside service. The game writes them at each login, so every figure is as of statistics_as_of, the time of its last such line, and nothing the player did since is in any of them; going to the main menu and back into the game is a login, which writes them again. They are totals and records as of that login: those of crime are not what the player owes now, nor those of the bank what they hold now. fines_and_bounties reports the fines and bounties the journal recorded, and commander_status gives the credits. Each section and each figure has the game's own name, and each value is the number the game wrote, with no unit: the server keeps no list of them, so one a game update adds is shown too. MercCoins_Current is by its name the player's Merc Coin at that login; the game writes it, and Frontier does not document it. sections keeps the sections named, up to 20, matched ignoring case, extra spaces and whether a space or an underscore joins the words; sections_not_found lists each name the line has no section of, and section_names then gives the sections to choose from. An answer holds at most 40 sections and 400 figures and counts what it leaves out; name sections to see the rest. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"sections\": [\"Exploration\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "sections": {
+        "description": "Only these sections, each by the game's name for it, such as Exploration. Matched ignoring case, extra spaces and whether a space or an underscore joins the words. Every section when absent.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "section_names": {
+        "description": "The line's own section names, in order, to choose from, as many as one answer holds. Given only when sections_not_found is not empty.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "sections_left_out": {
+        "description": "How many more sections were kept than one answer holds, and are not in statistics. Present only above 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "sections_not_found": {
+        "description": "Given when sections names any and the statistics are known: each name the line has no section of, as typed, its outer spaces trimmed. Empty when every name was found.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "statistics": {
+        "description": "One row for each section kept, in order of name. Empty when the line has none of the sections asked for, or none at all, or when the statistics are not known, which not_known then says.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "figures": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "Each figure by the game's own name, with the number the game wrote and no unit. An empty object when the section has none.",
+              "type": "object"
+            },
+            "not_shown": {
+              "description": "How many values of the section are not in figures: a value that is no number, a number too large to pass on unaltered, one whose name is blank or too long, and the figures past the most one answer holds. Present only above 0.",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "section": {
+              "description": "The section, as the game names it.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "section",
+            "figures"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "statistics_as_of": {
+        "description": "The time of the game's line every figure comes from, in UTC, RFC 3339. The game writes the statistics at each login, and nothing the player did since is in them. Absent when the statistics are not known.",
+        "type": "string"
+      },
+      "values_outside_sections": {
+        "description": "How many values of the game's line are not shown as a section, whatever sections were asked for: a value that is no object, and a section whose name is blank or too long. Present only above 0.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "statistics",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

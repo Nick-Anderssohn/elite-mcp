@@ -256,15 +256,6 @@ func TestDecodeCrimeLines(t *testing.T) {
 			}
 		}
 	})
-	t.Run("statistics_has_no_decoder", func(t *testing.T) {
-		if _, ok := decoders["Statistics"]; ok {
-			t.Fatalf("Statistics has a decoder")
-		}
-		line := raw("Statistics", `"Crime":{ "Notoriety":3, "Fines":1, "Total_Fines":500, "Bounties_Received":2 }`)
-		if events, known, ok := decodeLine([]byte(line)); known || !ok || events != nil {
-			t.Errorf("a Statistics line: known=%v ok=%v and %d events, want it skipped unread", known, ok, len(events))
-		}
-	})
 }
 
 // crimeLines are the six crime and payment lines the reader decodes.

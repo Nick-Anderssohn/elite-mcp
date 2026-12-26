@@ -72,6 +72,8 @@ var rowsKeys = map[string]string{
 	"synthesis":               recipeRows,
 	"missions":                missionRows,
 	"commander_ranks":         rankRows,
+	"career_statistics":       statisticsRows,
+	"faction_reputation":      factionRecordRows,
 	"stored_ships":            shipRows,
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
@@ -2782,13 +2784,13 @@ func All() []Scenario {
 			// folder holds nothing, as typed in no_record.
 			Check: all(
 				exobiologyRecordsAre(pick(exobiologyBodies(), 2, 3)...),
-				noRecordIs("Pluto"),
+				textsAre("no_record", "Pluto"),
 				resultIs("total", 2.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoAurasusValue+exoFractusValue, 0, 0))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
 				notListed(bodyRecordsPart),
 			),
-			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
 		},
 		{
 			ID:       "EX5",
@@ -2803,14 +2805,222 @@ func All() []Scenario {
 			// empty.
 			Check: all(
 				exobiologyRecordsAre(exobiologyBodies()[3], exobiologyBodies()[4], exobiologyGanymede()),
-				noRecordIs(),
+				textsAre("no_record"),
 				resultIs("total", 3.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(1, exoFractusValue, 0, 0))),
 				notListed(bodyRecordsPart),
 			),
-			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
+		},
+		{
+			ID:       "ST1",
+			Question: "How far from the start have I been?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{"sections": []string{"exploration"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The section is matched ignoring case, and its figures are those
+			// of the newer login's line, a decimal with every digit the game
+			// wrote; statistics_as_of is that line's time.
+			Check: all(
+				careerSectionsAre(pick(careerSections(), 3)...),
+				resultIsBeforeAsOf("statistics_as_of", careerLastLineAt.Sub(careerStatisticsAt)),
+				textsAre("sections_not_found"),
+				resultLacks("section_names"),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(
+				namesGivenWithAtMost("sections_not_found", statisticsPart, 1), rowsAtMost(statisticsRows, 1),
+			),
+		},
+		{
+			ID:       "ST2",
+			Question: "What are my career statistics in the game?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{},
+			Journals: careerFolder,
+			WantRows: true,
+			// Every section of the newer login's line in order of name, which
+			// is not the line's order, with every figure: the whole number of
+			// nine digits, a section of a made-up name, and one that holds no
+			// number, whose two values are counted. The one value of the line
+			// that is no section is counted too.
+			Check: all(
+				careerSectionsAre(careerSections()...),
+				resultIsBeforeAsOf("statistics_as_of", careerLastLineAt.Sub(careerStatisticsAt)),
+				resultIs("values_outside_sections", 1.0),
+				resultLacks("sections_not_found"),
+				resultLacks("section_names"),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(),
+		},
+		{
+			ID:       "ST3",
+			Question: "What do my statistics say about my bank account and about piracy?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{"sections": []string{"bank account", "Piracy"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The name of two words finds the section the game joins with an
+			// underscore, the Merc Coin among its figures; the other, of
+			// which the line has no section, is given back as typed, with the
+			// names of every section to choose from.
+			Check: all(
+				careerSectionsAre(pick(careerSections(), 0)...),
+				textsAre("sections_not_found", "Piracy"),
+				textsAre("section_names", careerBankAccount, careerCombat, careerMadeUpSection, careerExploration, careerNoFigures),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(
+				namesGivenWithAtMost("sections_not_found", statisticsPart, 2), rowsAtMost(statisticsRows, 2),
+			),
+		},
+		{
+			ID:       "FR1",
+			Question: "What is my reputation with Mother Gaia?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"factions": []string{"mother gaia"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The faction is matched ignoring case, and its figure is found
+			// in the older file, with the system and the time of the jump
+			// that gave it: the player is in another system now.
+			Check: all(
+				careerRecordsAre(careerGaia),
+				rowsAreBeforeAsOf(factionRecordRows, "seen_at", careerLastLineAt.Sub(careerJumpedAt)),
+				textsAre("not_seen"),
+				resultLacks("at_zero"),
+				resultIs("total", 1.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				namesGivenWithAtMost("not_seen", factionRecordsPart, 1), rowsAtMost(factionRecordRows, 1),
+			),
+		},
+		{
+			ID:       "FR2",
+			Question: "Which minor factions do I have a reputation with?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{},
+			Journals: careerFolder,
+			WantRows: true,
+			// Every faction of both files whose last figure is not 0, highest
+			// first: two equal figures in order of name, the newer figure of
+			// the faction both files give one for, and the faction below 0
+			// last. The two at 0 are counted.
+			Check: all(
+				careerRecordsAre(careerFactions()...),
+				rowsAreBeforeAsOf(factionRecordRows, "seen_at",
+					careerLastLineAt.Sub(careerJumpedAt), careerLastLineAt.Sub(careerPlacedAt), careerLastLineAt.Sub(careerJumpedAt),
+					careerLastLineAt.Sub(careerPlacedAt), careerLastLineAt.Sub(careerJumpedAt)),
+				resultIs("at_zero", 2.0),
+				resultLacks("not_seen"),
+				resultIs("total", 5.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				reputationsAreRanked, knownOrListed("at_zero", factionRecordsPart, numberNotBelowZero),
+			),
+		},
+		{
+			ID:       "FR3",
+			Question: "How do I stand with Mother Gaia, Example Dock Workers and Example Nomads?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"factions": []string{"Mother Gaia", "Example Dock Workers", "Example Nomads"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// A faction named is given whatever its last figure is, 0 among
+			// them; the one no line gave a figure for is given back as typed,
+			// and has no row and no figure of 0.
+			Check: all(
+				careerRecordsAre(careerGaia, careerDockWorkers),
+				textsAre("not_seen", "Example Nomads"),
+				resultLacks("at_zero"),
+				resultIs("total", 2.0),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				namesGivenWithAtMost("not_seen", factionRecordsPart, 3), rowsAtMost(factionRecordRows, 3),
+			),
+		},
+		{
+			ID:       "FR4",
+			Question: "Show me more of those factions.",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"limit": 2, "page": 1},
+			Journals: careerFolder,
+			WantRows: true,
+			// The second page of two of FR2's rows: the total and the count
+			// of those at 0 are of every page, and there is a third.
+			Check: all(
+				careerRecordsAre(pick(careerFactions(), 2, 3)...),
+				resultIs("total", 5.0),
+				resultIs("page", 1.0),
+				resultIs("next_page", 2.0),
+				resultIs("at_zero", 2.0),
+				resultLacks("not_seen"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				reputationsAreRanked, knownOrListed("at_zero", factionRecordsPart, numberNotBelowZero), rowsAtMost(factionRecordRows, 2),
+			),
 		},
 	}
+}
+
+// careerStatisticsLiveCheckWith returns the LiveCheck of ST1 to ST3, what
+// holds of any answer of career_statistics, with the rules of extra after it:
+// statistics_as_of a text unless the statistics are listed in not_known; the
+// sections a list, each sound by statisticsAreSound; each count, when given,
+// a whole number above 0; and each list of names, when given, a list of
+// texts. It requires no number of sections and no section or figure by name.
+func careerStatisticsLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("statistics_as_of", statisticsPart, nonEmptyText),
+		isAListOfRows(statisticsRows),
+		statisticsAreSound,
+		wholeAboveZeroWhenGiven("sections_left_out"),
+		wholeAboveZeroWhenGiven("values_outside_sections"),
+		textsWhenGiven("sections_not_found"),
+		textsWhenGiven("section_names"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
+// factionReputationLiveCheckWith returns the LiveCheck of FR1 to FR4, what
+// holds of any answer of faction_reputation, with the rules of extra after
+// it: where the record counts from one of its two reasons, or the record
+// listed in not_known; the factions a list, each with its name, its system
+// and its time as texts and its reputation a number; total not below the
+// rows shown unless the record is listed; at_zero, when given, not below 0;
+// and not_seen, when given, a list of texts. It requires no number of
+// factions and no range of a reputation.
+func factionReputationLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("counts_from_reason", factionRecordsPart, isOneOf(factionCountsFromReasons...)),
+		isAListOfRows(factionRecordRows),
+		rowsHaveText(factionRecordRows, "faction", "system", "seen_at"),
+		rowsAreNumbers(factionRecordRows, "reputation"),
+		totalCoversRows(factionRecordRows, factionRecordsPart),
+		notBelowZeroWhenGiven("at_zero"),
+		textsWhenGiven("not_seen"),
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // exobiologyLiveCheckWith returns the LiveCheck of EX1 to EX5, what holds of
@@ -2832,7 +3042,7 @@ func exobiologyLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
 		totalCoversRows(bodyRecordRows, bodyRecordsPart),
 		exobiologyUnsoldIsSound,
 		unmatchedSalesAreSound,
-		noRecordIsTexts,
+		textsWhenGiven("no_record"),
 	}
 	return liveChecks(append(rules, extra...)...)
 }
@@ -3942,25 +4152,6 @@ func speciesIs(species []map[string]any, want map[string]any) error {
 	return nil
 }
 
-// noRecordIs returns a Check that requires the result's no_record to be a
-// list of exactly names, in order: the names typed that matched no body.
-func noRecordIs(names ...string) func(map[string]any) error {
-	return func(result map[string]any) error {
-		got, ok := result["no_record"].([]any)
-		if !ok {
-			return fmt.Errorf("the result's no_record is %v, want a list", result["no_record"])
-		}
-		want := make([]any, len(names))
-		for i, n := range names {
-			want[i] = n
-		}
-		if !reflect.DeepEqual(got, want) {
-			return fmt.Errorf("the result's no_record is %v, want %v", got, want)
-		}
-		return nil
-	}
-}
-
 // namesAre reports what keeps the record's list field from holding exactly
 // the names of want, in any order, or nil.
 func namesAre(row map[string]any, field string, want []string) error {
@@ -3989,6 +4180,118 @@ func sameNames(a, b []string) bool {
 	slices.Sort(a)
 	slices.Sort(b)
 	return slices.Equal(a, b)
+}
+
+// The stored journal folder of ST1 to ST3 and FR1 to FR4, the lists of the
+// answers of career_statistics and faction_reputation, the parts not_known
+// lists when either is not known, and the values the folder holds that their
+// checks assert. The systems are well-known public ones, Mother Gaia is a
+// faction of the game's own story, and every other faction, one section of
+// the statistics, and every time, figure and reputation is made up. Its
+// builder, in this package's tests, writes the same values.
+const (
+	careerFolder       = "career"
+	statisticsRows     = "statistics"
+	statisticsPart     = "statistics"
+	factionRecordRows  = "faction_records"
+	factionRecordsPart = "faction_records"
+
+	// The sections of the newer login's statistics, in order of name: four
+	// the builder writes, one of them of a made-up name, and the object with
+	// no number in it that ends every line journaltest builds.
+	careerBankAccount   = "Bank_Account"
+	careerCombat        = "Combat"
+	careerMadeUpSection = "Example_Section"
+	careerExploration   = "Exploration"
+	careerNoFigures     = "Unread_Nested"
+	// Their figures: a whole number of nine digits and decimals among them.
+	careerWealth          = 987654321
+	careerMercCoins       = 60
+	careerBountiesClaimed = 12
+	careerBountyProfit    = 250000.5
+	careerMadeUpFigure    = 7
+	careerSystemsVisited  = 345
+	careerDistance        = 2345.678912
+
+	// The two systems of the folder: the player jumps to Sol in the older
+	// file and logs in in Alpha Centauri in the newer.
+	careerSol      = "Sol"
+	careerCentauri = "Alpha Centauri"
+	// careerOlderTradersFigure is the figure the older file gives the
+	// faction both files give one for, and no answer shows.
+	careerOlderTradersFigure = 45.0
+)
+
+// The times of the folder career: the jump that gives the figures of Sol, in
+// the older file; and in the newer the login's statistics, its place line and
+// the folder's newest line, which as_of gives. A check compares the time
+// between two of them, since a test may ask the folder moved in time.
+var (
+	careerJumpedAt     = time.Date(2026, 12, 9, 19, 20, 0, 0, time.UTC)
+	careerLoggedInAt   = time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	careerStatisticsAt = careerLoggedInAt.Add(7 * time.Second)
+	careerPlacedAt     = careerLoggedInAt.Add(10 * time.Second)
+	careerLastLineAt   = careerLoggedInAt.Add(15 * time.Second)
+)
+
+// factionCountsFromReasons are the reasons an answer of faction_reputation
+// can give for the time it counts from.
+var factionCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
+
+// careerSections returns the rows of career_statistics for the newer login's
+// line of the folder career, in order of name.
+func careerSections() []map[string]any {
+	return []map[string]any{
+		{"section": careerBankAccount, "figures": map[string]any{"Current_Wealth": float64(careerWealth), "MercCoins_Current": float64(careerMercCoins)}},
+		{"section": careerCombat, "figures": map[string]any{"Bounties_Claimed": float64(careerBountiesClaimed), "Bounty_Hunting_Profit": careerBountyProfit}},
+		{"section": careerMadeUpSection, "figures": map[string]any{"Example_Figure": float64(careerMadeUpFigure)}},
+		{"section": careerExploration, "figures": map[string]any{"Systems_Visited": float64(careerSystemsVisited), "Greatest_Distance_From_Start": careerDistance}},
+		{"section": careerNoFigures, "figures": map[string]any{}, "not_shown": 2.0},
+	}
+}
+
+// careerSectionsAre returns a Check that requires the statistics to be
+// exactly the rows of want, in order, each with every figure and its count of
+// values not shown.
+func careerSectionsAre(want ...map[string]any) func(map[string]any) error {
+	return rowsExactly(statisticsRows, []string{"section", "figures", "not_shown"}, want...)
+}
+
+// careerFaction is one faction of the folder career: its name, its last
+// figure, and the system of the line that gave it.
+type careerFaction struct {
+	name       string
+	reputation float64
+	system     string
+}
+
+// The factions of the folder career, each with its last figure: the first
+// five not at 0 and the other two at 0.
+var (
+	careerGaia        = careerFaction{motherGaia, 62.5, careerSol}
+	careerLeague      = careerFaction{"Example Centauri League", 35, careerCentauri}
+	careerMiners      = careerFaction{"Example Miners Union", 35, careerSol}
+	careerTraders     = careerFaction{"Example Traders Guild", 20.25, careerCentauri}
+	careerCorsairs    = careerFaction{"Example Corsairs", -12.5, careerSol}
+	careerRangers     = careerFaction{"Example Rangers", 0, careerSol}
+	careerDockWorkers = careerFaction{"Example Dock Workers", 0, careerCentauri}
+)
+
+// careerFactions returns the factions of the folder career not at 0, highest
+// first and then by name.
+func careerFactions() []careerFaction {
+	return []careerFaction{careerGaia, careerLeague, careerMiners, careerTraders, careerCorsairs}
+}
+
+// careerRecordsAre returns a Check that requires the factions of an answer of
+// faction_reputation to be exactly want, in order, each with its figure and
+// its system.
+func careerRecordsAre(want ...careerFaction) func(map[string]any) error {
+	rows := make([]map[string]any, len(want))
+	for i, f := range want {
+		rows[i] = map[string]any{"faction": f.name, "reputation": f.reputation, "system": f.system}
+	}
+	return rowsExactly(factionRecordRows, []string{"faction", "reputation", "system"}, rows...)
 }
 
 // The stored journal folder of UV1, its two lists of rows, and the factions

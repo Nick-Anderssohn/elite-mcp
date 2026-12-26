@@ -736,6 +736,11 @@ func TestDecodeTable(t *testing.T) {
 			Stamp: stamp, Address: sol, Body: commander.BodyID(journaltest.DefaultBodyID), BodyName: str(journaltest.DefaultBody),
 			Genera: commander.Some([]commander.SurfaceGenus{{Genus: journaltest.DefaultGenus, Text: str(journaltest.DefaultGenusLocalised)}}),
 		}},
+		{"Statistics", "", journaltest.Statistics{At: at, Sections: []journaltest.StatisticsSection{
+			{Name: "Exploration", Figures: []journaltest.KeyValue{{Key: "Systems_Visited", Value: 12}}},
+		}, Omit: []string{"Unread_Text", "Unread_Nested"}}.Line(), commander.StatisticsListed{Stamp: stamp, Sections: []commander.StatisticsSection{
+			{Name: "Exploration", Figures: []commander.StatisticsFigure{{Name: "Systems_Visited", Value: 12}}},
+		}}},
 	} {
 		event := tc.event
 		if event == "" {
@@ -1000,6 +1005,10 @@ var requiredKeys = map[string][]string{
 	// A signal line requires its time alone: the owner's folder holds
 	// thousands, and none may be dropped.
 	"FSSSignalDiscovered": nil,
+
+	// A statistics line requires its time alone: every section and figure is
+	// the game's to add or drop.
+	"Statistics": nil,
 
 	"MissionAccepted":   {"MissionID"},
 	"MissionFailed":     {"MissionID"},
@@ -1707,6 +1716,16 @@ func FuzzDecodeLine(f *testing.F) {
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MarketBuy", "MarketID":"1", "Type":"gold", "Count":1, "BuyPrice":1, "TotalCost":1 }`,
 		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"MarketSell", "Type":null, "Count":null }`,
 		`{ "timestamp":"yesterday", "event":"MarketBuy", "Type":"gold", "Count":1, "BuyPrice":1, "TotalCost":1 }`,
+	} {
+		f.Add(seed)
+	}
+	for _, seed := range []string{
+		journaltest.Statistics{Sections: []journaltest.StatisticsSection{}}.Line(),
+		journaltest.Statistics{Sections: []journaltest.StatisticsSection{{Name: " "}, {Name: "Crime"}, {Name: "Crime"}}}.Line(),
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":{ "a":null, "b":-0, "c":1e400, "d":-1e-400, "":1, "e":{ "f":[ 1 ] } } }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":{ "a":9007199254740991, "b":9007199254740991.0000001, "c":9.007199254740991e15 } }`,
+		`{ "timestamp":"2026-12-01T18:00:00Z", "event":"Statistics", "Crime":null, "Trading":[ { "a":1 } ], "Mining":7, "":{} }`,
+		`{ "timestamp":null, "event":"Statistics", "Crime":{} }`,
 	} {
 		f.Add(seed)
 	}

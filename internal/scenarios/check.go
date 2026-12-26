@@ -1394,3 +1394,73 @@ func notKnownHowHolds(part string, words ...string) func(map[string]any) error {
 		return fmt.Errorf("the result's not_known has no entry of %s: %v", part, result["not_known"])
 	}
 }
+
+// textsAre returns a Check that requires the result's field to be a list of
+// exactly texts, in order, and an empty list when there are none: the names
+// typed that an answer gives back.
+func textsAre(field string, texts ...string) func(map[string]any) error {
+	return func(result map[string]any) error {
+		got, ok := result[field].([]any)
+		if !ok {
+			return fmt.Errorf("the result's %s is %v, want a list", field, result[field])
+		}
+		want := make([]any, len(texts))
+		for i, s := range texts {
+			want[i] = s
+		}
+		if !reflect.DeepEqual(got, want) {
+			return fmt.Errorf("the result's %s is %v, want %v", field, got, want)
+		}
+		return nil
+	}
+}
+
+// resultIsBeforeAsOf returns a Check that requires the result's field to be a
+// time exactly d before its as_of. The distance of two times of a folder is
+// the same when a test asks the folder moved in time; neither time is.
+func resultIsBeforeAsOf(field string, d time.Duration) func(map[string]any) error {
+	return func(result map[string]any) error {
+		if err := isBeforeAsOf(result, result[field], d); err != nil {
+			return fmt.Errorf("the result's %s %w", field, err)
+		}
+		return nil
+	}
+}
+
+// rowsAreBeforeAsOf returns a Check that requires the result's list under key
+// to have as many rows as ds, and field of each to be a time exactly its d
+// before the result's as_of.
+func rowsAreBeforeAsOf(key, field string, ds ...time.Duration) func(map[string]any) error {
+	return func(result map[string]any) error {
+		rows, err := rowsUnder(result, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) != len(ds) {
+			return fmt.Errorf("the result's %s has %d rows, want %d", key, len(rows), len(ds))
+		}
+		for i, row := range rows {
+			if err := isBeforeAsOf(result, row[field], ds[i]); err != nil {
+				return fmt.Errorf("the %s of row %d of the result's %s %w", field, i, key, err)
+			}
+		}
+		return nil
+	}
+}
+
+// isBeforeAsOf reports what keeps v from being a time exactly d before the
+// result's as_of, or nil.
+func isBeforeAsOf(result map[string]any, v any, d time.Duration) error {
+	asOf, ok := utcTime(result["as_of"])
+	if !ok {
+		return fmt.Errorf("has no as_of to compare with: %v", result["as_of"])
+	}
+	at, ok := utcTime(v)
+	if !ok {
+		return fmt.Errorf("is %v, want a time in UTC", v)
+	}
+	if got := asOf.Sub(at); got != d {
+		return fmt.Errorf("is %s before as_of, want %s", got, d)
+	}
+	return nil
+}

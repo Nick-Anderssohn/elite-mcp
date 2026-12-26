@@ -89,7 +89,15 @@
 // and `SurfaceSignalsFound`, an `SAASignalsFound` line, with its system's
 // address, its body's id, its body name and its genus list, an `Opt` of a
 // list given whatever its length, each entry a `SurfaceGenus` with its symbol
-// and display text), the body id of `BodyApproached` (`BodyID`, an `Opt`: 0
+// and display text), the statistics line, in `statistics_events.go`
+// (`StatisticsListed`, a `Statistics` line, requiring its time alone, with its
+// sections, each a `StatisticsSection` with the game's own name, its figures,
+// each a `StatisticsFigure` of a name and a number, and how many of its values
+// are not shown, and with how many of the line's own values are no section; no
+// section and no figure is named here, and the two bounds
+// `MaxStatisticsNameBytes`, 80, and `MaxStatisticsFigure`, the largest whole
+// number a `float64` holds with every one below it, are what `journal` leaves
+// a value out by), the body id of `BodyApproached` (`BodyID`, an `Opt`: 0
 // is a valid id, the main star), and the signal line, in `signals.go`
 // (`SignalDiscovered`, one
 // signal of a system, requiring its time alone, with the system's address, the
@@ -374,8 +382,9 @@
 // is, `RankingNotStarted` or `RankBeyondRule`, so that no caller judges it
 // from the rank again. Whether the walk ended at the look-back cap is judged
 // in one place, `State.walkStoppedAtLookBack`, for the pledge, the vouchers,
-// the fines and bounties, the trades and the exobiology ledger alike. `State.Pledge` is what the Powerplay check
-// reads one event at a time.
+// the fines and bounties, the trades, the exobiology ledger and the reputation
+// with factions alike. `State.Pledge` is what the Powerplay check reads one
+// event at a time.
 //
 // # The trade log
 //
@@ -633,6 +642,68 @@
 // `AllSuperpowers`; `RanksView` carries it, and the needs of `Ranks` do not
 // change, since the game writes the list at every login.
 //
+// # Reputation with minor factions
+//
+// The reputation with minor factions, in `factionreputation.go`, is, for each
+// commander and each faction by its name as written, the figure of the last
+// `Located`, `Jumped` or `CarrierJumped` applied that gave one, with that
+// line's system and time: the newest figure counts, whichever system it was
+// written in. It is fed from the same `Politics`, at the same three places, as
+// the politics of the system, so for a faction whose figure the last place
+// line gives the two give the same one. A faction listed with no figure
+// changes nothing, and neither does a line whose factions are absent or
+// unreadable, so the record can hold an older figure while the politics of the
+// system show none. An entry whose name is empty or only spaces is not kept,
+// and of two entries of one name in a line the later counts. No other event
+// changes it, a login and a death among them.
+//
+// `State.FactionReputation` takes a `FactionReputationQuery`, never changed.
+// Its `FactionReputations` is not known with no commander, and otherwise
+// known, also with no faction held. With no name, it holds every faction whose
+// figure is not 0, and counts those at 0 (`AtZero`). With names, it holds every
+// faction a name matches, one at 0 included, and gives back in `NotSeen` each
+// name, trimmed, that matches none, once each in the order typed: a faction no
+// line gave a figure for is never given as 0. Names are matched by `foldName`,
+// case and white space only, and a name that is empty or
+// only spaces is none. The factions are ordered by figure, highest first, then
+// by name, byte by byte. It counts from the start of the oldest journal file
+// applied, and says why, by the words of the fines and bounties.
+// `DefaultFactionReputationRows` and `MaxFactionReputationRows`, 50, are the
+// page of the tool, and `MaxNamedFactions`, 25, the most names a query is meant
+// to hold, though the question takes any number.
+//
+// # Career statistics
+//
+// The career statistics, in `statistics.go`, are the game's own lifetime
+// statistics of the player: the last `StatisticsListed` applied for the
+// commander, whole, with its time. Each line replaces the one before, nothing
+// is merged, and no other event changes it. `State.Statistics` gives it as it
+// was written, and no section or figure is named in this package.
+//
+// `ChooseStatistics` is a pure function over the statistics known and the
+// section names typed: it keeps every section that matches one, or every
+// section when none is given. Two names match when, in lower case, with each
+// underscore read as a space, each run of white space made one space and none
+// at either end, they are equal. A name typed twice counts once, one that is
+// empty or only spaces is none, and one that matches no section is given back,
+// trimmed, in the order typed (`NamesNotMatched`), with the line's own section
+// names to choose from (`SectionNames`). Its bounds are applied after the
+// choice: `MaxStatisticsSections`, 40, sections, those past it counted in
+// `SectionsLeftOut`, and `MaxStatisticsFigures`, 400, figures over them all,
+// filled in order, those past it counted in their section's `NotShown`; so
+// naming a section shows what a full answer left out. `MaxNamedSections`, 20,
+// is the most names the tool takes, though the function takes any number.
+//
+// # Names a query gives
+//
+// The bodies of the exobiology query, the factions of the faction reputation
+// query and the sections of `ChooseStatistics` follow one rule, `typedNames` in
+// `names.go`: a name that is empty or only spaces is none; names are compared
+// by a fold, `foldName`, or `foldSection` for the sections; and each name that
+// matched nothing is given back once by the fold, as typed with its outer
+// spaces trimmed, in the order typed. That list is nil when no name is given
+// and empty, not nil, when every name matched, which `statetools` reads apart.
+//
 // # Signals of the system
 //
 // The signals of the system, in `signals.go`, are two sets of rows kept for
@@ -692,7 +763,19 @@
 // asked before; it takes an `ExobiologyQuery`, so the reflection over the
 // questions that take a context alone passes it by, and its view,
 // `ExobiologyView`, carries `Meta`, whose warnings are those every view
-// carries and none of its own. `Tracker.Market` needs a login and a place, against which the
+// carries and none of its own. `Tracker.FactionReputation` needs a login and
+// every journal file inside the look-back, through the same need, and reads no
+// side file: a faction's last figure is in the last place line of a system it
+// is in, which can be of any age, and the answer does not depend on what was
+// asked before; it too takes a query, a `FactionReputationQuery`, so the
+// reflection passes it by, and its view, `FactionReputationView`, carries no
+// warning of its own. `Tracker.Statistics` needs a login and a statistics line
+// of the current commander (`needStatistics`), and reads no side file: the game
+// writes the line up to about a minute into a login, so when the newest login
+// has not written its own, the walk goes on to an earlier one's, whose figures
+// the view then gives with that line's time, and the answer does not depend on
+// what was asked before; its view, `StatisticsView`, carries no warning of its
+// own. `Tracker.Market` needs a login and a place, against which the
 // player's station is judged, and, when the player is at a station whose
 // market id the state does not hold, every older journal file back to the
 // line that gives it, or to the look-back cap (`needStationMarket`): a line of
@@ -758,8 +841,9 @@
 // redemption and a stored ship's name and ident can each be older than the
 // list, and the answer does not depend on what was asked before; no other
 // question walks further for it but `FinesAndBounties` and `Trades`, which
-// name a ship by its id, and `Exobiology`, which counts every exobiology line
-// inside the look-back; they take the same need. Their pages are
+// name a ship by its id, `Exobiology`, which counts every exobiology line
+// inside the look-back, and `FactionReputation`, which takes the last figure of
+// every place line inside it; they take the same need. Their pages are
 // `DefaultStoredRows` and `MaxStoredRows`, 50, set as the most whose largest
 // answer fit the result budget of 45,000 characters the tools then had; the
 // budget has been raised to 70,000 since, and the page was not raised with it.

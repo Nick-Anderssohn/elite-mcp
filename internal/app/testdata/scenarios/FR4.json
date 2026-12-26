@@ -1,0 +1,29 @@
+{
+  "age_seconds": 3585,
+  "as_of": "2026-12-11T18:00:15Z",
+  "at_zero": 2,
+  "counts_from": "2026-12-09T19:00:00Z",
+  "counts_from_reason": "oldest_journal",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "faction_records": [
+    {
+      "faction": "Example Miners Union",
+      "reputation": 35,
+      "seen_at": "2026-12-09T19:20:00Z",
+      "system": "Sol"
+    },
+    {
+      "faction": "Example Traders Guild",
+      "reputation": 20.25,
+      "seen_at": "2026-12-11T18:00:10Z",
+      "system": "Alpha Centauri"
+    }
+  ],
+  "game_state": "open",
+  "login_in_progress": false,
+  "next_page": 2,
+  "not_known": [],
+  "page": 1,
+  "total": 5,
+  "warnings": []
+}

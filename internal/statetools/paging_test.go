@@ -16,9 +16,9 @@ const keepLimitSentence = "Keep limit the same from page to page: a page starts 
 
 // TestEveryPagingToolSaysToKeepTheLimit checks that the text of page of
 // plotted_route, stored_ships, stored_modules, current_system_signals,
-// trade_log, current_market and exobiology_log says to keep limit the same
-// from page to page, once, after its own first words, and that no other tool
-// has both limit and page.
+// trade_log, current_market, exobiology_log and faction_reputation says to
+// keep limit the same from page to page, once, after its own first words, and
+// that no other tool has both limit and page.
 func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{})
 	paging := map[string]string{
@@ -29,6 +29,7 @@ func TestEveryPagingToolSaysToKeepTheLimit(t *testing.T) {
 		tradeLog:             "Which page of trades, from 0. ",
 		currentMarket:        "Which page of commodities, from 0. ",
 		exobiologyLog:        "Which page of bodies, from 0. ",
+		factionReputation:    "Which page of factions, from 0. ",
 	}
 	for name, first := range paging {
 		t.Run(name, func(t *testing.T) {

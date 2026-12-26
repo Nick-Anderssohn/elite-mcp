@@ -494,6 +494,35 @@ func liveExobiologySpecies(change map[string]any) map[string]any {
 	}, change)
 }
 
+// liveCareerStatisticsAnswer is an answer of career_statistics as a real
+// folder could give it: one section with a whole number, a decimal and a count
+// of what is not shown, both counts of the answer's own, and a name not found
+// with the sections to choose from.
+func liveCareerStatisticsAnswer() map[string]any {
+	a := liveAnswer()
+	a["statistics_as_of"] = "2026-12-02T09:00:07Z"
+	a["statistics"] = []any{
+		map[string]any{"section": "Exploration", "figures": map[string]any{"Systems_Visited": 12.0, "Greatest_Distance_From_Start": 1234.5}, "not_shown": 1.0},
+	}
+	a["sections_left_out"], a["values_outside_sections"] = 1.0, 1.0
+	a["sections_not_found"], a["section_names"] = []any{"Piracy"}, []any{"Bank_Account", "Exploration"}
+	return a
+}
+
+// liveFactionReputationAnswer is an answer of faction_reputation as a real
+// folder could give it, with one faction. It has both the count of those at 0
+// and the names not seen, which no one answer gives, so that the rules on
+// each are asked of every scenario.
+func liveFactionReputationAnswer() map[string]any {
+	a := liveAnswer()
+	a["counts_from"], a["counts_from_reason"] = "2026-11-02T09:00:00Z", "look_back_limit"
+	a["faction_records"] = []any{
+		map[string]any{"faction": "Mother Gaia", "reputation": 12.5, "system": "Sol", "seen_at": "2026-12-01T09:00:10Z"},
+	}
+	a["total"], a["page"], a["at_zero"], a["not_seen"] = 1.0, 0.0, 3.0, []any{"Example Nomads"}
+	return a
+}
+
 // notKnown returns a not_known list that names each of parts.
 func notKnown(parts ...string) []any {
 	out := make([]any, len(parts))
@@ -636,6 +665,37 @@ func TestLiveChecks(t *testing.T) {
 	}
 	unmatchedSales := func(change map[string]any) map[string]any {
 		return map[string]any{"unmatched_sales": row(liveExobiologyAnswer()["unmatched_sales"].(map[string]any), change)}
+	}
+	// careerNotKnown is an answer of career_statistics whose statistics are
+	// not known, and factionsNotKnown one of faction_reputation whose record
+	// is not: an empty list, listed, and nothing else of the tool's own.
+	careerNotKnown := map[string]any{
+		"statistics_as_of": nil, "statistics": []any{}, "sections_left_out": nil, "values_outside_sections": nil,
+		"sections_not_found": nil, "section_names": nil, "not_known": notKnown("statistics"),
+	}
+	factionsNotKnown := map[string]any{
+		"counts_from": nil, "counts_from_reason": nil, "faction_records": []any{}, "total": nil, "page": nil,
+		"at_zero": nil, "not_seen": nil, "not_known": notKnown("faction_records"),
+	}
+	// statisticsSection returns the statistics of liveCareerStatisticsAnswer
+	// with a change to their section.
+	statisticsSection := func(change map[string]any) map[string]any {
+		return map[string]any{"statistics": []any{row(liveCareerStatisticsAnswer()["statistics"].([]any)[0].(map[string]any), change)}}
+	}
+	// factionRow is the faction of liveFactionReputationAnswer with a change,
+	// and factionRows the list of such rows, each with a figure of its own.
+	factionRow := func(change map[string]any) map[string]any {
+		return row(liveFactionReputationAnswer()["faction_records"].([]any)[0].(map[string]any), change)
+	}
+	factionChange := func(change map[string]any) map[string]any {
+		return map[string]any{"faction_records": []any{factionRow(change)}}
+	}
+	factionRows := func(figures ...float64) map[string]any {
+		rows := make([]any, len(figures))
+		for i, f := range figures {
+			rows[i] = factionRow(map[string]any{"reputation": f})
+		}
+		return map[string]any{"faction_records": rows, "total": float64(len(rows))}
 	}
 	// oneRecord is the first record of liveExobiologyAnswer alone: every
 	// species of it analysed and not sold.
@@ -1463,6 +1523,86 @@ func TestLiveChecks(t *testing.T) {
 		{"EX5", "no_record_left_out", map[string]any{"no_record": nil}, "no_record"},
 		{"EX5", "no_record_left_out_and_not_known_not_a_list", map[string]any{"no_record": nil, "not_known": "body_records"}, "not_known"},
 
+		{"ST1", "right", nil, ""},
+		{"ST1", "not_known", careerNotKnown, ""},
+		{"ST1", "the_name_found", map[string]any{"sections_not_found": []any{}, "section_names": nil}, ""},
+		{"ST1", "names_not_found_left_out", map[string]any{"sections_not_found": nil}, "sections_not_found"},
+		{"ST1", "names_not_found_left_out_and_not_known_not_a_list", map[string]any{"sections_not_found": nil, "not_known": "statistics"}, "not_known"},
+		{"ST1", "more_names_than_asked", map[string]any{"sections_not_found": []any{"Piracy", "Other"}}, "sections_not_found"},
+		{"ST1", "more_sections_than_asked", map[string]any{"statistics": []any{
+			map[string]any{"section": "Crime", "figures": map[string]any{}}, map[string]any{"section": "Combat", "figures": map[string]any{}}}}, "statistics"},
+
+		{"ST2", "right", nil, ""},
+		{"ST2", "not_known", careerNotKnown, ""},
+		{"ST2", "no_count_and_no_names", map[string]any{"sections_left_out": nil, "values_outside_sections": nil, "sections_not_found": nil, "section_names": nil}, ""},
+		{"ST2", "a_section_with_no_figure", statisticsSection(map[string]any{"figures": map[string]any{}, "not_shown": nil}), ""},
+		{"ST2", "a_figure_below_zero", statisticsSection(map[string]any{"figures": map[string]any{"Made_Up": -1.0}}), ""},
+		{"ST2", "time_left_out", map[string]any{"statistics_as_of": nil}, "statistics_as_of"},
+		{"ST2", "an_empty_time", map[string]any{"statistics_as_of": ""}, "statistics_as_of"},
+		{"ST2", "statistics_left_out", map[string]any{"statistics": nil}, "statistics"},
+		{"ST2", "statistics_not_a_list", map[string]any{"statistics": map[string]any{}}, "statistics"},
+		{"ST2", "a_section_without_a_name", statisticsSection(map[string]any{"section": nil}), "statistics[].section"},
+		{"ST2", "figures_left_out", statisticsSection(map[string]any{"figures": nil}), "statistics[].figures"},
+		{"ST2", "figures_a_list", statisticsSection(map[string]any{"figures": []any{1.0}}), "statistics[].figures"},
+		{"ST2", "a_figure_as_text", statisticsSection(map[string]any{"figures": map[string]any{"Systems_Visited": "12"}}), "statistics[].figures"},
+		{"ST2", "nothing_not_shown_counted", statisticsSection(map[string]any{"not_shown": 0.0}), "statistics[].not_shown"},
+		{"ST2", "a_count_of_a_fraction", statisticsSection(map[string]any{"not_shown": 1.5}), "statistics[].not_shown"},
+		{"ST2", "no_section_left_out_counted", map[string]any{"sections_left_out": 0.0}, "sections_left_out"},
+		{"ST2", "values_outside_as_text", map[string]any{"values_outside_sections": "1"}, "values_outside_sections"},
+		{"ST2", "names_not_found_not_a_list", map[string]any{"sections_not_found": "Piracy"}, "sections_not_found"},
+		{"ST2", "an_empty_name_to_choose_from", map[string]any{"section_names": []any{""}}, "section_names"},
+		{"ST2", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"ST3", "right", nil, ""},
+		{"ST3", "not_known", careerNotKnown, ""},
+		{"ST3", "neither_found", map[string]any{"statistics": []any{}, "sections_not_found": []any{"bank account", "Piracy"}}, ""},
+		{"ST3", "names_not_found_left_out", map[string]any{"sections_not_found": nil}, "sections_not_found"},
+		{"ST3", "more_names_than_asked", map[string]any{"sections_not_found": []any{"bank account", "Piracy", "Other"}}, "sections_not_found"},
+
+		{"FR1", "right", nil, ""},
+		{"FR1", "not_known", factionsNotKnown, ""},
+		{"FR1", "at_zero_itself", factionRows(0), ""},
+		{"FR1", "not_found", map[string]any{"faction_records": []any{}, "total": 0.0, "at_zero": nil, "not_seen": []any{"mother gaia"}}, ""},
+		{"FR1", "names_not_seen_left_out", map[string]any{"not_seen": nil}, "not_seen"},
+		{"FR1", "names_not_seen_left_out_and_not_known_not_a_list", map[string]any{"not_seen": nil, "not_known": "faction_records"}, "not_known"},
+		{"FR1", "more_names_than_asked", map[string]any{"not_seen": []any{"One", "Two"}}, "not_seen"},
+		{"FR1", "more_factions_than_asked", factionRows(5, 4), "faction_records"},
+
+		{"FR2", "right", nil, ""},
+		{"FR2", "not_known", factionsNotKnown, ""},
+		{"FR2", "no_faction", map[string]any{"faction_records": []any{}, "total": 0.0, "not_seen": nil}, ""},
+		{"FR2", "from_the_oldest_journal", map[string]any{"counts_from_reason": "oldest_journal"}, ""},
+		{"FR2", "highest_first_with_a_tie", factionRows(90, 35, 35, -2.5), ""},
+		{"FR2", "lowest_first", factionRows(-2.5, 35), "faction_records[].reputation"},
+		{"FR2", "one_at_zero", factionRows(35, 0, -2.5), "faction_records[].reputation"},
+		{"FR2", "a_figure_as_text", factionChange(map[string]any{"reputation": "12.5"}), "faction_records[].reputation"},
+		{"FR2", "a_figure_left_out", factionChange(map[string]any{"reputation": nil}), "faction_records[].reputation"},
+		{"FR2", "no_faction_name", factionChange(map[string]any{"faction": nil}), "faction_records[].faction"},
+		{"FR2", "an_empty_system", factionChange(map[string]any{"system": ""}), "faction_records[].system"},
+		{"FR2", "no_time", factionChange(map[string]any{"seen_at": nil}), "faction_records[].seen_at"},
+		{"FR2", "reason_left_out", map[string]any{"counts_from_reason": nil}, "counts_from_reason"},
+		{"FR2", "reason_not_in_the_list", map[string]any{"counts_from_reason": "last_death"}, "counts_from_reason"},
+		{"FR2", "factions_left_out", map[string]any{"faction_records": nil}, "faction_records"},
+		{"FR2", "total_below_the_rows", map[string]any{"total": 0.0}, "total"},
+		{"FR2", "total_left_out", map[string]any{"total": nil}, "total"},
+		{"FR2", "those_at_zero_left_out", map[string]any{"at_zero": nil}, "at_zero"},
+		{"FR2", "those_at_zero_below_zero", map[string]any{"at_zero": -1.0}, "at_zero"},
+		{"FR2", "names_not_seen_not_a_list", map[string]any{"not_seen": "One"}, "not_seen"},
+		{"FR2", "game_state_left_out", map[string]any{"game_state": nil}, "game_state"},
+
+		{"FR3", "right", nil, ""},
+		{"FR3", "not_known", factionsNotKnown, ""},
+		{"FR3", "one_at_zero", factionRows(12.5, 0), ""},
+		{"FR3", "names_not_seen_left_out", map[string]any{"not_seen": nil}, "not_seen"},
+		{"FR3", "more_factions_than_asked", factionRows(4, 3, 2, 1), "faction_records"},
+
+		{"FR4", "right", nil, ""},
+		{"FR4", "not_known", factionsNotKnown, ""},
+		{"FR4", "a_page_past_the_last", map[string]any{"faction_records": []any{}, "total": 1.0, "page": 1.0}, ""},
+		{"FR4", "more_rows_than_asked", factionRows(4, 3, 2), "faction_records"},
+		{"FR4", "one_at_zero", factionRows(0), "faction_records[].reputation"},
+		{"FR4", "those_at_zero_left_out", map[string]any{"at_zero": nil}, "at_zero"},
+
 		{"CS3", "right", nil, ""},
 		{"CS3", "ship_not_known", map[string]any{"ship": nil, "not_known": notKnown("ship")}, ""},
 		{"CS3", "ship_without_type", map[string]any{"ship": map[string]any{"type_code": "cobramkiii"}}, "ship"},
@@ -1530,6 +1670,10 @@ func TestLiveChecks(t *testing.T) {
 				base = liveMarketAnswer()
 			case "EX1", "EX2", "EX3", "EX4", "EX5":
 				base = liveExobiologyAnswer()
+			case "ST1", "ST2", "ST3":
+				base = liveCareerStatisticsAnswer()
+			case "FR1", "FR2", "FR3", "FR4":
+				base = liveFactionReputationAnswer()
 			}
 			got := byID(t, c.id).LiveCheck(row(base, c.change))
 			if c.field == "" {

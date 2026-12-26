@@ -713,6 +713,23 @@ func markedAnswer() map[string]any {
 		"unsold":          map[string]any{"species": 1, "base_value_cr": 1000000, "values_not_known": 0, "values_unsure": 1},
 		"unmatched_sales": map[string]any{"items": 1, "value_cr": 5853800, "bonus_cr": 0},
 		"no_record":       []any{m("no_record")},
+		// career_statistics': one section, its figure under a marker for a
+		// name, and one name not found, so that ST1 passes too.
+		"statistics_as_of": m("statistics_as_of"),
+		"statistics": []any{map[string]any{
+			"section": m("statistics.section"), "figures": map[string]any{m("statistics.figures"): 1234.5}, "not_shown": 1,
+		}},
+		"sections_left_out": 1, "values_outside_sections": 1,
+		"sections_not_found": []any{m("sections_not_found")}, "section_names": []any{m("section_names")},
+		// faction_reputation's: one faction not at 0, so that FR2 and FR4
+		// pass too, and one name not seen, so that FR1 passes too; total,
+		// which engineers' rows share, counts it, and where the record
+		// counts from is unclaimed_vouchers'.
+		"faction_records": []any{map[string]any{
+			"faction": m("faction_records.faction"), "reputation": 12.5, "system": m("faction_records.system"),
+			"seen_at": m("faction_records.seen_at"),
+		}},
+		"at_zero": 2, "not_seen": []any{m("not_seen")},
 	}
 }
 

@@ -11,8 +11,10 @@
 // station's market, shipyards and outfitting, bodies, stars, star systems
 // and their minor factions, and the distance), then the player's state (where
 // they are, the ship, the route, what they hold, engineering, missions,
-// ranks, vouchers and fines, trades, storage, Powerplay, the system they are
-// in, and exobiology). They name no tool, since a model sees every tool's
+// ranks with the reputation with the superpowers and with any minor faction
+// met, the game's lifetime career statistics, vouchers and fines, trades,
+// storage, Powerplay, the system they are in, and exobiology). They name no
+// tool, since a model sees every tool's
 // name and description before it loads any, and a tool a later change adds
 // is covered by an area, not by a clause of its own. They keep the rules a
 // model needs before it calls a tool: where search data comes from and how

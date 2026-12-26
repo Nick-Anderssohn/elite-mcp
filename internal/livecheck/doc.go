@@ -70,7 +70,13 @@
 // `SAASignalsFound` and `ApproachBody` lines that hold each, checks that no
 // scan has a scan type the ledger does not know and that every sale item the
 // reader gave was paid the species table's value, and reports, without
-// asserting, what a replay's exobiology ledger made of them; the second runs
+// asserting, what a replay's exobiology ledger made of them, and counts the
+// sections and figures the reader gave of every `Statistics` line, and the
+// values it counted and did not give, against the raw lines, and checks that
+// each figure is the number the game wrote, and counts the factions with a
+// figure of reputation on every place line, and those of the current
+// commander's record, against a walk of the raw lines, and checks that the
+// record agrees with the politics of the current system; the second runs
 // the six replays:
 // the materials replay, which checks every list of materials the game wrote
 // against the counts the server held, a count above the one held after a
@@ -91,7 +97,7 @@
 // privacy guard; the fourth asks the state tools of the built program, started
 // with its default settings:
 //
-//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology)$' -v -args -journal
+//	go test ./internal/livecheck -run '^TestLive(Read|Tracker|Vessels|Place|Symbols|Engineers|Ranks|Missions|StoredShips|Power|Stations|Powerplay|Politics|SideFiles|RebuyAndAmmunition|ShipLoadouts|Signals|Crimes|Trades|Exobiology|Statistics|FactionReputation)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestReplay(Recipes|Rolls|Materials|Loadout|StoredModules|Synthesis)$' -v -args -journal
 //	go test ./internal/livecheck -run '^TestGuard$' -v -args -journal
 //	go build -o bin/elite-mcp-dev.exe ./cmd/elite-mcp
@@ -421,9 +427,9 @@
 // cannot pass it, and its line, `live politics:`, holds counts only.
 //
 // The checks that count raw lines, this one, those of the rebuy cost and the
-// ammunition, of the signals, of the crimes, of the trades and of the
-// exobiology lines, and the count
-// of the display texts, read a file's lines by one rule, `wholeRawLines` and
+// ammunition, of the signals, of the crimes, of the trades, of the exobiology
+// lines, of the statistics and of the reputation with minor factions, and the
+// count of the display texts, read a file's lines by one rule, `wholeRawLines` and
 // `rawEvents` in `folder_test.go`: as the reader does, a byte-order mark is
 // set aside and only the lines that end in a line end are read, which
 // `TestRawLineRule` holds.
@@ -570,6 +576,58 @@
 // failure names a figure and counts, never a species, a genus, a body, a
 // system, a value or any other value of the folder.
 //
+// # The statistics check
+//
+// `TestLiveStatistics`, the check of the `Statistics` line, counts the
+// `StatisticsListed` events the reader gave, their sections, their figures,
+// the values their sections count and do not give, and the values counted
+// outside any section, against the raw `Statistics` lines of the files the
+// reader read, counted from the raw bytes with no decoder, before the read
+// and again after it, the read taken again at most three times while such a
+// line was written in between. Of a raw line, a key other than `timestamp`
+// and `event` that holds an object is a section, a JSON number in one from
+// -9,007,199,254,740,991 to 9,007,199,254,740,991 is a figure, and every
+// other value of a section, and of the line, is counted; a name that is blank
+// or has more than 80 bytes makes neither a section nor a figure. The check
+// writes the two bounds out itself, apart from `commander`'s, and names no
+// section and no figure, so one an update adds is counted like any other.
+//
+// It finds the raw line of each event by its time, and compares every figure
+// with the raw digits under the same section and name, as exact decimals:
+// `values_changed` counts the figures whose shortest decimal form, which is
+// how an answer writes them, is another number, and those the raw line does
+// not hold there. It passes when each of its five pairs is equal and
+// `values_changed` is 0, so that a line the reader drops, a value it neither
+// gives nor counts and a number a `float64` cannot hold fail it, and with no
+// `Statistics` line. Its line, `live statistics:`, holds counts only, and a
+// failure names a figure of the check and counts, never a section, a figure
+// or a value of the folder.
+//
+// # The faction reputation check
+//
+// `TestLiveFactionReputation`, the check of the reputation with minor
+// factions, counts the factions with a figure on every place event the reader
+// gave, `entries`, against the entries of the raw `Factions` arrays whose
+// `MyReputation` is a JSON number; and it applies the folder to one
+// `commander.State` and counts, of the current commander's record at the end,
+// `factions`, and `not_zero`, those whose figure is not 0, against a walk of
+// the raw lines with no decoder and no `State`. The walk takes the files in
+// the order the reader handed them over and keeps each faction's last figure
+// for the commander of the last `Commander` line, setting aside what the
+// record's rules set aside: an entry whose name is blank, a place line before
+// any `Commander` line and a file of the Legacy galaxy. `current` counts the
+// factions of the politics of the system the player is in that have a figure,
+// and `current_agreeing` those of them the record gives the same figure for.
+//
+// The raw place lines and `Commander` lines are counted before the read and
+// again after it, and the read is taken again at most three times while one
+// was written in between. It passes when each of its four pairs is equal, and
+// with no place line. Its line, `live faction reputation:`, holds counts only,
+// and a failure names a figure of the check and counts, never a faction, a
+// system, a reputation or any other value of the folder. The look-back of 180
+// days is the `Tracker`'s, so the check, which reads every file, says nothing
+// of it.
+//
 // # The cross-check
 //
 // `TestCrossCheck`, behind `-network`, fetches FDevIDs, coriolis-data and EDSY
@@ -598,7 +656,8 @@
 // TestLiveRanks, TestLiveMissions, TestLiveStoredShips, TestLivePower,
 // TestLiveStations, TestLiveShipLoadouts, TestLivePowerplay, TestLivePolitics,
 // TestLiveSideFiles, TestLiveRebuyAndAmmunition, TestLiveSignals,
-// TestLiveCrimes, TestLiveTrades, TestLiveExobiology, TestReplayMaterials,
+// TestLiveCrimes, TestLiveTrades, TestLiveExobiology, TestLiveStatistics,
+// TestLiveFactionReputation, TestReplayMaterials,
 // TestReplayStoredModules and the recipe, roll and synthesis replays. Each of
 // these is a function over a journal folder, which the flagged test hands the real folder, and which a test named
 // for it with Logic at the end hands folders built by hand, one matching and

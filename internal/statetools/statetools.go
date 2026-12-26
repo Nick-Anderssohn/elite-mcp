@@ -34,6 +34,8 @@ type Tracker interface {
 	Trades(ctx context.Context) (commander.TradesView, error)
 	Market(ctx context.Context) (commander.MarketView, error)
 	Exobiology(ctx context.Context, q commander.ExobiologyQuery) (commander.ExobiologyView, error)
+	Statistics(ctx context.Context) (commander.StatisticsView, error)
+	FactionReputation(ctx context.Context, q commander.FactionReputationQuery) (commander.FactionReputationView, error)
 }
 
 // Register adds the state tools to s. journalDirFlag is the name of the
@@ -73,6 +75,8 @@ func Register(s *mcp.Server, t Tracker, journalDirFlag string) error {
 		addCurrentSystemSignals,
 		addTradeLog,
 		addExobiologyLog,
+		addCareerStatistics,
+		addFactionReputation,
 	} {
 		if err := add(s, t, e); err != nil {
 			return err

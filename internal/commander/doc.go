@@ -89,7 +89,15 @@
 // and `SurfaceSignalsFound`, an `SAASignalsFound` line, with its system's
 // address, its body's id, its body name and its genus list, an `Opt` of a
 // list given whatever its length, each entry a `SurfaceGenus` with its symbol
-// and display text), the body id of `BodyApproached` (`BodyID`, an `Opt`: 0
+// and display text), the statistics line, in `statistics_events.go`
+// (`StatisticsListed`, a `Statistics` line, requiring its time alone, with its
+// sections, each a `StatisticsSection` with the game's own name, its figures,
+// each a `StatisticsFigure` of a name and a number, and how many of its values
+// are not shown, and with how many of the line's own values are no section; no
+// section and no figure is named here, and the two bounds
+// `MaxStatisticsNameBytes`, 80, and `MaxStatisticsFigure`, the largest whole
+// number a `float64` holds with every one below it, are what `journal` leaves
+// a value out by), the body id of `BodyApproached` (`BodyID`, an `Opt`: 0
 // is a valid id, the main star), and the signal line, in `signals.go`
 // (`SignalDiscovered`, one
 // signal of a system, requiring its time alone, with the system's address, the

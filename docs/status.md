@@ -4,7 +4,7 @@ Read this first when picking the project back up. The owner's decisions are in `
 
 Slimmed on 2026-12-13: the history of runs, rebuilds and reviews was dropped. Git keeps it: `git show 2ee39ee:docs/status.md`.
 
-**Last updated:** 2026-12-23.
+**Last updated:** 2026-12-25.
 
 ## Current state
 
@@ -31,6 +31,5 @@ On 2026-12-17 `record_cleaner` was mapped to Spansh's new name for the service, 
 
 ## Next steps, in order
 
-1. v0.2: `elite-mcp setup`, code signing and the MCP Registry (`docs/features.md`, "Open-source release: what v0.2 adds").
-2. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter.
-3. No feature request is open: smuggling routes were dropped on 2026-12-14 (`docs/decisions.md`). What could come next is in `docs/features.md`: the data of the game's files that no tool reads yet.
+1. Minor points the run's reviews left open: the largest `exobiology_log` answer is 68,901 characters of the 70,000 budget, and the 100-character cap on a body name does not bound it once JSON-encoded; the server instructions do not mention `find_bodies`' genus filter.
+2. No release is planned after v0.1.0: v0.2 was dropped on 2026-12-25 (`docs/decisions.md`, "The open-source release", point 4). No feature request is open: smuggling routes were dropped on 2026-12-14 (`docs/decisions.md`). What could come next is in `docs/features.md`: the data of the game's files that no tool reads yet.

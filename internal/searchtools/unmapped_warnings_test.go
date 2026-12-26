@@ -337,6 +337,8 @@ func TestWarningWordsAreTrue(t *testing.T) {
 		{findShipsAndModules, "technology_broker", "TechBrokers", "technology_broker", "technology_broker", "human", station, neverHad},
 		{findSystems, "allegiance", "Allegiances", "allegiance", "allegiance", "empire", system, notShown("allegiance")},
 		{findSystems, "security", "Securities", "security", "security", "high", system, notShown("security")},
+		{findSystems, "government", "Governments", "government", "government", "criminal", system, ownWord},
+		{findSystems, "primary_economy", "PrimaryEconomies", "primary_economy", "primary_economy", "high_tech", system, ownWord},
 		{findSystems, "power_state", "PowerStates", "power_state", "power_state", "fortified", system, notShown("power_state")},
 		{findSystems, "pledge_role", "PledgeRole", "power_state", "power_state", "undermining", system, notShown("power_state")},
 		{findBodies, "system_power_state", "SystemPowerStates", "system_power_state", "system_power_state", "fortified", body, notShown("system_power_state")},
@@ -441,7 +443,7 @@ func TestLargestAnswersHoldTheWarnings(t *testing.T) {
 	})
 	t.Run("find_systems", func(t *testing.T) {
 		_, got := largestSystemsAnswer(t)
-		check(t, got, 3)
+		check(t, got, 5)
 	})
 	t.Run("find_bodies", func(t *testing.T) {
 		text, _ := largestBodiesAnswer(t)

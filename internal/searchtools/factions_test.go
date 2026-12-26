@@ -506,7 +506,7 @@ func TestUnknownFactionWording(t *testing.T) {
 // find_systems and find_stations, word for word.
 var (
 	findSystemsFactionSentences = []string{
-		"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance",
+		"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, ",
 		"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. ",
 		fmt.Sprintf("A row lists at most %d factions: those named in factions_present, the one controlling_faction names, then those in an asked state, "+
 			"each with at most %d of its active states, the asked ones kept; factions_omitted counts the factions in an asked state left out. ",

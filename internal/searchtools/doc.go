@@ -148,10 +148,12 @@
 // What a warning says of the rows is the one part that varies, and it must be
 // true of the tool's rows. A tool gives it for each covered query field, in
 // `warningWords.rows`: `rowsShowNo` where the row has the property and leaves
-// it out for such a value, as in `find_stations`, `find_bodies` and
-// `find_systems`; `rowsNeverHaveIt`, which is nothing, where no row has the
-// property, as in the market and the ship search; and `rowsShowSpanshsWord` for
-// a property that keeps Spansh's own word, mapped or not. The words of the
+// it out for such a value, as in `find_stations`, `find_bodies` and, for
+// `allegiance`, `security`, `power_state` and `pledge_role`, `find_systems`;
+// `rowsNeverHaveIt`, which is nothing, where no row has the property, as in the
+// market and the ship search; and `rowsShowSpanshsWord` for a property that
+// keeps Spansh's own word, mapped or not, as `government` and
+// `primary_economy` of `find_systems` do. The words of the
 // three station searches come from the shared definition
 // (`stationFilterWarnings`). `TestWarningWordsAreTrue` holds the words of every
 // covered filter of each tool to what a row shows of a made-up value.
@@ -232,6 +234,24 @@
 // rows, not the rows shown; the three station searches take
 // `controlling_faction`, and every row of `find_stations` gives
 // `controlling_faction`.
+//
+// # Government and primary economy in find_systems
+//
+// `find_systems` takes `government`, an enum of `search.AllSystemGovernments`,
+// and `primary_economy`, an enum of `search.AllEconomies`; several values mean
+// any of them. `government` has the words of `find_stations`' argument of the
+// same name less the three that only stations have, so `criminal` asks for what
+// Spansh calls Anarchy, while `anarchy` stays a value of `security`. A row shows
+// both in Spansh's own words, mapped or not, and not in the words of the
+// arguments, unlike its `allegiance` and `security`. The texts of the arguments
+// and of the row's `government` say so, and that `none` is Spansh's own None:
+// a system for which Spansh gives no government or no primary economy is found
+// by no value of that argument. `TestFindSystemsGovernmentAndEconomy` holds the
+// two.
+//
+// The description has little room under its 4,000 bytes, so what the faction
+// state None finds is said in the text of `faction_states` alone
+// (`TestFindSystemsAcceptsNone`).
 //
 // # Powerplay in find_systems
 //

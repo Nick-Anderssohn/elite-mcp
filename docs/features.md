@@ -70,7 +70,7 @@ The research found that these can be read from the journal or its companion file
 
 ## Not planned
 
-These are in no milestone.
+No plan covers these today. That can change with what users need, but for Inara and anything that writes, which are out of scope.
 
 - **The fleet carrier.** Its details are written only when the owner opens carrier management, its cargo and market stock have no snapshot at all, and no carrier line has ever been seen on the build PC. It is added when there is a real line to build against.
 - **Route planning.** No neutron-highway plotter, no exploration routes such as Road to Riches, no fleet carrier route. The distance answer, `system_distance`, gives the least number of jumps at a range, not a route.

@@ -26,6 +26,7 @@ var stationMarketDescription = "Gives the commodity market of one Elite Dangerou
 	"and the goods " + sourceName + " lists the station as prohibiting. " +
 	"station_name is matched as find_stations matches it. " +
 	"Fleet carriers and Odyssey on-foot settlements are left out unless include_fleet_carriers or include_settlements is true. " +
+	"For a fleet carrier, station says who may dock in carrier_docking_access; unknown there does not mean open. " +
 	"When more than one station of the kinds searched carries the name, the answer is the one nearest reference_system, " +
 	"and other_stations_named counts the others: find_stations with station_name lists them, " +
 	"and to read the market of another, name a system near it in reference_system. " +
@@ -51,8 +52,9 @@ var stationMarketDescription = "Gives the commodity market of one Elite Dangerou
 // stationMarketInput is the tool's arguments. It takes none of stationArgs'
 // filters, which a station found by its name has no use for: it shares the
 // settlements switch and the paging arguments, and states the others itself.
-// StationName's text is find_stations', word for word, and
-// IncludeFleetCarriers' that of stationArgs; a test holds each to it, since a
+// StationName's text is find_stations', word for word but for the last
+// sentence there, which this tool's description says of both kinds of station,
+// and IncludeFleetCarriers' that of stationArgs; a test holds each to it, since a
 // struct tag cannot take a constant.
 type stationMarketInput struct {
 	StationName          string `json:"station_name" jsonschema:"The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back."`

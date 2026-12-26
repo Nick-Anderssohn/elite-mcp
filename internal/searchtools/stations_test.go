@@ -191,8 +191,9 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 			{
 				MarketID: 3700000000, Name: "Test Carrier XKX-00Q", Type: "Drake-Class Carrier", Class: search.ClassFleetCarrier,
 				SystemName: "Alpha Centauri", DistanceLY: 4.37761, ArrivalLS: 12.49, LargestPad: search.PadLarge,
-				Services:  nil, // a station offering none of the known services
-				UpdatedAt: fixedNow.Add(-30 * time.Minute),
+				Services:             nil, // a station offering none of the known services
+				CarrierDockingAccess: search.DockingSquadronFriends,
+				UpdatedAt:            fixedNow.Add(-30 * time.Minute),
 			},
 			{
 				MarketID: 3900000001, Name: "Test Settlement", Type: "Odyssey Settlement", Class: search.ClassSettlement,
@@ -221,6 +222,7 @@ func TestFindStationsBuildsOutput(t *testing.T) {
 			map[string]any{
 				"name": "Test Carrier XKX-00Q", "system": "Alpha Centauri", "type": "Drake-Class Carrier", "kind": "fleet_carrier",
 				"distance_ly": 4.38, "arrival_ls": 12.0, "largest_pad": "large", "planetary": false,
+				"carrier_docking_access": "squadron_friends", "carrier_record_updated_at": "3311-03-14T11:30:00Z",
 				"services":   []any{},
 				"updated_at": "3311-03-14T11:30:00Z", "age_hours": 0.0,
 			},
@@ -591,11 +593,13 @@ func TestSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("required = %v, want none", schema.Required)
 		}
 		enums := map[string][]any{
-			"services":          anyStrings(search.AllStationServices()),
-			"material_trader":   anyStrings(search.AllMaterialTraders()),
-			"technology_broker": anyStrings(search.AllTechBrokers()),
-			"government":        anyStrings(search.AllGovernments()),
-			"station_types":     anyStrings(search.AllStationTypes()),
+			"services":               anyStrings(search.AllStationServices()),
+			"material_trader":        anyStrings(search.AllMaterialTraders()),
+			"technology_broker":      anyStrings(search.AllTechBrokers()),
+			"government":             anyStrings(search.AllGovernments()),
+			"allegiance":             anyStrings(search.AllStationAllegiances()),
+			"station_types":          anyStrings(search.AllStationTypes()),
+			"carrier_docking_access": anyStrings(search.AllCarrierDockingAccesses()),
 		}
 		for name, want := range enums {
 			p := props[name]
@@ -643,15 +647,14 @@ func TestSchemaComesFromDomain(t *testing.T) {
 		// part. Every StationQuery field such a query uses has a property,
 		// but Sort, which has only one value it accepts; nothing else does.
 		// Market and MaxAgeDays belong to market queries.
-		for _, name := range []string{"station_name", "controlling_faction", "prohibited_commodity", "updated_after"} {
+		for _, name := range []string{"station_name", "controlling_faction", "body_name", "prohibited_commodity", "updated_after"} {
 			if n := props[name]; n.Type != "string" || n.Enum != nil || n.Default != nil {
 				t.Errorf("%s = %+v, want a free string with no default", name, n)
 			}
 		}
-		wantProps := []string{"reference_system", "max_distance_ly", "reference_system_only", "station_name", "services",
-			"material_trader", "technology_broker", "large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
-			"include_settlements", "limit", "page", "controlling_faction",
-			"government", "station_types", "prohibited_commodity", "updated_after"}
+		wantProps := append([]string{"reference_system", "max_distance_ly", "reference_system_only",
+			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
+			"include_settlements", "limit", "page"}, stationFilterNames()...)
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -763,9 +766,11 @@ func TestLargestAnswerFitsBudget(t *testing.T) {
 
 // largestStationsAnswer returns the text and the decoded answer of the
 // largest answer find_stations can give: the most rows, every service, the
-// widest government and allegiance and a body on every row, the three
-// covered filters in the call with a note of each at its bound, every number
-// at its widest, and names longer than any in the game. The longest names in
+// widest government and allegiance and a body on every row, a fleet carrier of
+// the widest docking access on every row, the three covered filters in the
+// call with a note of each at its bound, carrier_docking_access in the call
+// with the page's counts, every number at its widest, and names longer than
+// any in the game. The longest names in
 // the game are under 40 characters; these are longer, so the bound holds
 // with room to spare. It fails the test when the answer lacks any of these.
 func largestStationsAnswer(t *testing.T) (string, map[string]any) {
@@ -774,29 +779,24 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: []search.UnmappedNote{
-			notesAtTheBound("Governments", "government"),
-			notesAtTheBound("MaterialTraders", "material_trader"),
-			notesAtTheBound("TechBrokers", "technology_broker"),
-		},
+		Unmapped: stationNotesAtTheBound(), CarrierScan: fullScan(),
 	}
 	for i := range search.MaxLimit {
 		p.Stations = append(p.Stations, search.Station{
 			Name: long, Type: long, Class: search.ClassFleetCarrier, SystemName: long,
 			DistanceLY: 12345.67 + float64(i), ArrivalLS: 9999999, Planetary: true, LargestPad: search.PadUnknown,
 			Services: search.AllStationServices(), MaterialTrader: search.TraderManufactured, TechBroker: search.BrokerGuardian,
-			ControllingFaction: long,
-			Government:         widestGovernment(), Allegiance: widestAllegiance(), Body: long,
+			CarrierDockingAccess: widestDockingAccess(),
+			ControllingFaction:   long,
+			Government:           widestGovernment(), Allegiance: widestAllegiance(), Body: long,
 			UpdatedAt: fixedNow.Add(-99999 * time.Hour),
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, call(t, cs, map[string]any{
+	text, got := mcptest.Answer(t, call(t, cs, withCoveredFilters(map[string]any{
 		"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true,
-		"government":        []string{string(widestGovernment())},
-		"material_trader":   []string{string(search.TraderManufactured)},
-		"technology_broker": []string{string(search.BrokerGuardian)},
-	}))
+		"carrier_docking_access": []string{string(widestDockingAccess())},
+	})))
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
@@ -819,6 +819,25 @@ func widestGovernment() search.Government {
 		}
 	}
 	return widest
+}
+
+// stationNotesAtTheBound returns a note at its bound for each covered filter
+// of a station search, in the order the source keeps.
+func stationNotesAtTheBound() []search.UnmappedNote {
+	return []search.UnmappedNote{
+		notesAtTheBound("Governments", "government"),
+		notesAtTheBound("MaterialTraders", "material_trader"),
+		notesAtTheBound("TechBrokers", "technology_broker"),
+	}
+}
+
+// withCoveredFilters returns args with a value for each covered filter of a
+// station search, the call stationNotesAtTheBound's notes are of.
+func withCoveredFilters(args map[string]any) map[string]any {
+	args["government"] = []string{string(widestGovernment())}
+	args["material_trader"] = []string{string(search.TraderManufactured)}
+	args["technology_broker"] = []string{string(search.BrokerGuardian)}
+	return args
 }
 
 // notesAtTheBound returns a note of the list of field at the bound Service
@@ -846,7 +865,7 @@ func TestStationNameTextSaysEverySpelling(t *testing.T) {
 	if !ok {
 		t.Fatal("find_stations has no station_name")
 	}
-	for _, want := range []string{"ignoring case", "more than one spelling", "every spelling is searched", "closest names"} {
+	for _, want := range []string{"ignoring case", "more than one spelling", "every spelling is searched", "closest names", stationNameKinds} {
 		if !strings.Contains(d, want) {
 			t.Errorf("the description of station_name lacks %q: %q", want, d)
 		}

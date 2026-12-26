@@ -1,0 +1,21 @@
+{
+  "age_seconds": 3585,
+  "as_of": "2026-12-11T18:00:15Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "sections_not_found": [],
+  "statistics": [
+    {
+      "figures": {
+        "Greatest_Distance_From_Start": 2345.678912,
+        "Systems_Visited": 345
+      },
+      "section": "Exploration"
+    }
+  ],
+  "statistics_as_of": "2026-12-11T18:00:07Z",
+  "values_outside_sections": 1,
+  "warnings": []
+}

@@ -59,6 +59,20 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("StationClass", func(t *testing.T) {
 		closedSet(t, search.AllStationClasses, []string{"station", "fleet_carrier", "settlement"})
 	})
+	t.Run("CarrierDockingAccess", func(t *testing.T) {
+		closedSet(t, search.AllCarrierDockingAccesses, []string{
+			"all", "friends", "squadron", "squadron_friends", "none", "unknown",
+		})
+	})
+	t.Run("StationAllegiance", func(t *testing.T) {
+		// No station is guardian, so it is not in the list.
+		closedSet(t, search.AllStationAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation", "thargoid",
+		})
+	})
+	t.Run("BodyType", func(t *testing.T) {
+		closedSet(t, search.AllBodyTypes, []string{"planet", "star"})
+	})
 	t.Run("PadSize", func(t *testing.T) {
 		closedSet(t, search.AllPadSizes, []string{"small", "medium", "large", "unknown"})
 	})
@@ -92,6 +106,44 @@ func TestClosedSetsAreStable(t *testing.T) {
 	t.Run("Security", func(t *testing.T) {
 		closedSet(t, search.AllSecurities, []string{
 			"anarchy", "low", "medium", "high", "low_criminal", "medium_criminal", "high_criminal",
+		})
+	})
+	t.Run("SystemGovernment", func(t *testing.T) {
+		closedSet(t, search.AllSystemGovernments, []string{
+			"communism", "confederacy", "cooperative", "corporate", "criminal", "democracy",
+			"dictatorship", "feudal", "none", "patronage", "prison", "prison_colony", "theocracy",
+		})
+		// A station's government set holds them all, and three of its own.
+		stationOnly := []search.Government{
+			search.GovernmentEngineer, search.GovernmentMegaconstruction, search.GovernmentPrivateOwnership,
+		}
+		want := slices.DeleteFunc(search.AllGovernments(), func(g search.Government) bool { return slices.Contains(stationOnly, g) })
+		if got := search.AllSystemGovernments(); !slices.Equal(got, want) {
+			t.Errorf("governments of a system = %q, want those of a station less %q: %q", got, stationOnly, want)
+		}
+	})
+	t.Run("FactionGovernment", func(t *testing.T) {
+		closedSet(t, search.AllFactionGovernments, []string{
+			"communism", "confederacy", "cooperative", "corporate", "criminal", "democracy",
+			"dictatorship", "feudal", "patronage", "prison_colony", "theocracy",
+		})
+		// A system's government set holds them all, and two of its own.
+		notAFactions := []search.Government{search.GovernmentNone, search.GovernmentPrison}
+		want := slices.DeleteFunc(search.AllSystemGovernments(), func(g search.Government) bool { return slices.Contains(notAFactions, g) })
+		if got := search.AllFactionGovernments(); !slices.Equal(got, want) {
+			t.Errorf("governments of a faction = %q, want those of a system less %q: %q", got, notAFactions, want)
+		}
+	})
+	t.Run("FactionAllegiance", func(t *testing.T) {
+		// No faction is thargoid or guardian, so neither is in the list.
+		closedSet(t, search.AllFactionAllegiances, []string{
+			"alliance", "empire", "federation", "independent", "pilots_federation",
+		})
+	})
+	t.Run("Economy", func(t *testing.T) {
+		closedSet(t, search.AllEconomies, []string{
+			"agriculture", "colony", "extraction", "high_tech", "industrial", "military", "none",
+			"refinery", "service", "terraforming", "tourism",
 		})
 	})
 	t.Run("PowerState", func(t *testing.T) {
@@ -152,6 +204,9 @@ func TestLimits(t *testing.T) {
 		t.Errorf("MaxRings %d is below MaxHotspots %d", search.MaxRings, search.MaxHotspots)
 	}
 	// The bounds keep a full page of systems inside the tools' result budget.
+	if search.MaxInfluencePercent != 100 || search.MaxControlFigure != 999999999 {
+		t.Errorf("MaxInfluencePercent, MaxControlFigure = %d, %d, want 100, 999999999", search.MaxInfluencePercent, search.MaxControlFigure)
+	}
 	if search.MaxFactions != 2 || search.MaxActiveStates != 2 {
 		t.Errorf("MaxFactions, MaxActiveStates = %d, %d, want 2, 2", search.MaxFactions, search.MaxActiveStates)
 	}

@@ -1,0 +1,19 @@
+{
+  "filters": {
+    "name": {
+      "value": [
+        "Shinrarta Dezhra A 1"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Shinrarta Dezhra"
+}

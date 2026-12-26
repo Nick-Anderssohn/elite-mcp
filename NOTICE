@@ -44,7 +44,9 @@ the conversion of that file to JSON in pilotso11/ed-mcp
 (src/catalog/data/engineers.json, at commit
 0081e8b44f133c9986c4dc7bb4a95bf5e9e08ef1), corrected by Frontier's notes for
 update 18.08 of August 2024, and is written in this project's own words in
-internal/gamedata/data/engineers.tsv.
+internal/gamedata/data/engineers.tsv. Also read from the same conversion is
+what raises the player's rank with each ship engineer, written in the same
+file in this project's own words.
 
 This product includes data derived from EDEngineer
 (https://github.com/msarilar/EDEngineer), licensed under the MIT License.

@@ -156,9 +156,7 @@ func orStandIn(named string) string {
 // runs Normalize, which the search runs again on the query it is given.
 //
 // Every search with a query starts through here, so none can read a journal
-// file before its arguments are checked. For find_stations and find_stars
-// the schema already holds every rule Normalize has, so no call the schema
-// lets through is refused here today.
+// file before its arguments are checked.
 func checkedStart[Q interface{ Normalize() (Q, error) }](ctx context.Context, st starts, unread Q, props map[string]string, named string, arg startArg) (string, start, error) {
 	if _, err := unread.Normalize(); err != nil {
 		return "", start{}, toolError(err, props)

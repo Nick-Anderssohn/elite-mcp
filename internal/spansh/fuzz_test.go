@@ -48,8 +48,9 @@ func seeds(t testing.TB, set, kind string) []seed {
 
 // FuzzDecodeStations checks that no input makes the station decoder panic,
 // that a failure is always a contract error, and that a decoded row only
-// ever holds values of the domain's closed sets, its government, allegiance
-// and station type each empty or one of its set, and, at most, the offers
+// ever holds values of the domain's closed sets, its government, allegiance,
+// station type and docking access each empty or one of its set, the access
+// never unknown, which only the domain decides, and, at most, the offers
 // asked for: the offer for the commodity, the rare goods that come from the
 // station, each marked both as a rare good and as coming from it, and none
 // unless they were asked for, the entries of the whole market only when it
@@ -104,6 +105,9 @@ func FuzzDecodeStations(f *testing.F) {
 			}
 			if s.StationType != "" && !slices.Contains(search.AllStationTypes(), s.StationType) {
 				t.Errorf("station type %q", s.StationType)
+			}
+			if a := s.CarrierDockingAccess; a != "" && (a == search.DockingUnknown || !slices.Contains(search.AllCarrierDockingAccesses(), a)) {
+				t.Errorf("docking access %q", a)
 			}
 			for i, svc := range s.Services {
 				if !slices.Contains(search.AllStationServices(), svc) || slices.Contains(s.Services[:i], svc) {
@@ -326,7 +330,9 @@ var writtenBodyAnswers = []string{
 // FuzzDecodeSystems checks that no input makes the system search decoder
 // panic, that a failure is always a contract error, and that a decoded row
 // only ever holds values of the domain's closed sets or none: allegiance,
-// security and Power state, and each embedded station's services and class.
+// security, Power state, government and primary economy, the last two only
+// beside the word of Spansh's they are read from, and each embedded station's
+// services and class.
 // A list Spansh sends empty is no list. It runs the systems search's
 // decoder, not the name lookup's, both for a search with a station service,
 // which reads the stations, and for one without, which never reads them and
@@ -398,6 +404,14 @@ func FuzzDecodeSystems(f *testing.F) {
 			}
 			if s.PowerState != "" && !slices.Contains(search.AllPowerStates(), s.PowerState) {
 				t.Errorf("Power state %q", s.PowerState)
+			}
+			if s.GovernmentValue != "" && (!slices.Contains(search.AllSystemGovernments(), s.GovernmentValue) ||
+				systemGovernmentNames[s.GovernmentValue] != s.Government) {
+				t.Errorf("government %q beside the word %q", s.GovernmentValue, s.Government)
+			}
+			if s.PrimaryEconomyValue != "" && (!slices.Contains(search.AllEconomies(), s.PrimaryEconomyValue) ||
+				economyNames[s.PrimaryEconomyValue] != s.PrimaryEconomy) {
+				t.Errorf("primary economy %q beside the word %q", s.PrimaryEconomyValue, s.PrimaryEconomy)
 			}
 			if s.Powers != nil && len(s.Powers) == 0 {
 				t.Error("Powers is an empty list, not nil")
@@ -533,6 +547,33 @@ func FuzzDecodeFactionNames(f *testing.F) {
 	})
 }
 
+// FuzzDecodeBodyNames checks that no input makes the body name lookup's
+// decoder panic, that a failure is always a contract error with no bodies,
+// and that every body it returns has a name and an id. Its seeds are the
+// recorded lookups, which have a folder of their own.
+func FuzzDecodeBodyNames(f *testing.F) {
+	for _, s := range seeds(f, replayDir, kindBodyNames) {
+		f.Add(s.data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		bodies, err := decodeBodyNames(data)
+		if err != nil {
+			var ce *search.SourceContractError
+			if !errors.As(err, &ce) {
+				t.Fatalf("error %v (%T) is not a contract error", err, err)
+			}
+			if bodies != nil {
+				t.Errorf("%d bodies returned with the error", len(bodies))
+			}
+		}
+		for _, b := range bodies {
+			if b.ID == 0 || b.Name == "" {
+				t.Errorf("a body with no id or no name: %+v", b)
+			}
+		}
+	})
+}
+
 // TestFuzzSeedsComeFromFixtures checks that the fuzz targets' seeds are the
 // recorded answers: every answer the manifest serves is in the folder of its
 // kind, so it is a seed, and a file added to a folder becomes a seed with no
@@ -547,13 +588,13 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		}
 		byKind := map[string][]string{}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
+			kindBodyNames, kindSystemLookup, kindSystemSearch, kindSystemFieldValues, kindFactionNames, kindErrors} {
 			for _, s := range seeds(t, replayDir, kind) {
 				byKind[kind] = append(byKind[kind], s.name)
 			}
 		}
 		for _, kind := range []string{kindStations, kindFieldValues, kindStationNames, kindBodies, kindBodyFieldValues,
-			kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
+			kindBodyNames, kindSystemSearch, kindSystemFieldValues, kindFactionNames} {
 			if len(byKind[kind]) == 0 {
 				t.Errorf("no %s seeds", kind)
 			}
@@ -575,7 +616,7 @@ func TestFuzzSeedsComeFromFixtures(t *testing.T) {
 		for _, s := range seeds(t, replayDir, kindStations) {
 			names = append(names, s.name)
 		}
-		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json"} {
+		for _, f := range []string{"large_market_id.json", "no_results_key.json", "services_filter_ignored.json", "unknown_sort_unordered.json", "no_pad_counts.json", "market_window_ignored.json", "modules_class_and_rating_ignored.json", "rare_goods_filter_ignored.json", "carrier_docking_access.json"} {
 			if !slices.Contains(names, "responses/stations/"+f) {
 				t.Errorf("%s is not a seed", f)
 			}
@@ -646,6 +687,9 @@ func answerKind(r spanshtest.Route, a spanshtest.Answer) string {
 		return kindFieldValues
 	case r.Path == bodySearchPath:
 		return kindBodies
+	case r.Path == bodyNameLookupPath:
+		// It sits among the body value lists but answers in its own way.
+		return kindBodyNames
 	case strings.HasPrefix(r.Path, bodyFieldValuesPath):
 		return kindBodyFieldValues
 	case r.Path == systemLookupPath:

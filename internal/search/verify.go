@@ -1,6 +1,7 @@
 package search
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -56,12 +57,35 @@ func verifyDistanceOrder[T any](rows []T, distance func(T) float64) error {
 	return nil
 }
 
+// requireRecordWindow returns an error when a query has an UpdatedAfter,
+// after, and updated, its window of it, is not set. Only Service sets the
+// window, so this is a bug in the caller, not a breach by the source.
+func requireRecordWindow(after time.Time, updated TimeWindow) error {
+	if _, ok := recordWindow(after, updated); !after.IsZero() && !ok {
+		return fmt.Errorf("search: a query with an UpdatedAfter has no window of it; did it come from Service?")
+	}
+	return nil
+}
+
+// verifyName returns why a row's own name breaks a query for the body named
+// one of spellings, or "" when it does not. nil asks for any body.
+func verifyName(spellings []string, name string) string {
+	if spellings != nil && !slices.Contains(spellings, name) {
+		return fmt.Sprintf("is named %q, and %s was asked for", name, spellingsText(spellings))
+	}
+	return ""
+}
+
 // VerifyBodies reports whether every row satisfies the query and the rows
 // are in order of distance. q must be normalised, with its open names in the
-// source's spelling. It checks each row as the source returned it, before
+// source's spelling, its body name resolved and, with an UpdatedAfter, its
+// window of it. It checks each row as the source returned it, before
 // Service trims it. A breach is a *SourceContractError naming the first row
 // that broke the query; it proves the source ignored part of the request.
 func VerifyBodies(q BodyQuery, p BodyPage) error {
+	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
+		return err
+	}
 	if len(p.Bodies) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Bodies), q.Limit)
 	}
@@ -75,8 +99,17 @@ func VerifyBodies(q BodyQuery, p BodyPage) error {
 
 // verifyBody returns why b does not satisfy q, or "" when it does.
 func verifyBody(q BodyQuery, b Body) string {
+	if why := verifyName(q.SearchedBodyNames(), b.Name); why != "" {
+		return why
+	}
 	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, b.SystemName); why != "" {
 		return why
+	}
+	if q.BodyType != "" && b.TypeValue != q.BodyType {
+		return fmt.Sprintf("is of the type %q (%q), and a %s was asked for", b.TypeValue, b.Type, q.BodyType)
+	}
+	if w, ok := q.UpdatedWindow(); ok && !w.Contains(b.UpdatedAt) {
+		return outsideWindow("record", b.UpdatedAt, w)
 	}
 	if q.MaxDistanceLY > 0 && !atMost(b.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", b.DistanceLY, q.MaxDistanceLY)
@@ -165,14 +198,20 @@ func verifyGenera(q BodyQuery, b Body) string {
 	return ""
 }
 
-// VerifySystems reports whether every row satisfies the query and the rows
-// are in order of distance. q must be normalised, with its faction states and
-// Powers in the source's spelling; each faction it names is read through
-// SearchedFactionNames. It checks each row as the source returned it, before
-// Service trims it. A breach is a *SourceContractError naming the
-// first row that broke the query; it proves the source ignored part of the
-// request.
+// VerifySystems reports whether every row satisfies the query and the rows are
+// in order of distance. q must be normalised, with its faction states and
+// Powers in the source's spelling and, with an UpdatedAfter, its window of it;
+// each faction it names is read through SearchedFactionNames, and its
+// station's name through SearchedStationNames. Its conditions on one faction
+// must be met by one faction of the row (MatchesFaction), and what it asks of
+// a station by one station (MatchesStation). It checks each row as the source
+// returned it, before Service trims it. A breach is a *SourceContractError
+// naming the first row that broke the query; it proves the source ignored part
+// of the request.
 func VerifySystems(q SystemQuery, p SystemPage) error {
+	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
+		return err
+	}
 	if len(p.Systems) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Systems), q.Limit)
 	}
@@ -192,16 +231,25 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
 	}
+	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
+		return outsideWindow("record", s.UpdatedAt, w)
+	}
 	if len(q.Allegiances) > 0 && !slices.Contains(q.Allegiances, s.Allegiance) {
 		return fmt.Sprintf("allegiance %q is not one of %v", s.Allegiance, q.Allegiances)
 	}
 	if len(q.Securities) > 0 && !slices.Contains(q.Securities, s.Security) {
 		return fmt.Sprintf("security %q is not one of %v", s.Security, q.Securities)
 	}
-	if len(q.FactionStates) > 0 && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool {
-		return f.InAnyState(q.FactionStates)
-	}) {
-		return fmt.Sprintf("no faction is in any of the states %q", q.FactionStates)
+	// The source's own word is named too: a word the domain does not know has
+	// no value.
+	if len(q.Governments) > 0 && !slices.Contains(q.Governments, s.GovernmentValue) {
+		return fmt.Sprintf("government %q (%q) is not one of %v", s.GovernmentValue, s.Government, q.Governments)
+	}
+	if len(q.PrimaryEconomies) > 0 && !slices.Contains(q.PrimaryEconomies, s.PrimaryEconomyValue) {
+		return fmt.Sprintf("primary economy %q (%q) is not one of %v", s.PrimaryEconomyValue, s.PrimaryEconomy, q.PrimaryEconomies)
+	}
+	if q.AsksOfOneFaction() && !slices.ContainsFunc(s.Factions, func(f FactionPresence) bool { return q.MatchesFaction(s, f) }) {
+		return noFactionMeets(q)
 	}
 	if len(q.ControllingPowers) > 0 && !slices.Contains(q.ControllingPowers, s.ControllingPower) {
 		return fmt.Sprintf("controlling Power %q is not one of %q", s.ControllingPower, q.ControllingPowers)
@@ -220,9 +268,12 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 	if q.MinPopulation > 0 && s.Population < q.MinPopulation {
 		return fmt.Sprintf("population %d is below the minimum of %d", s.Population, q.MinPopulation)
 	}
-	if q.StationService != "" && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
-		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement offers the service %s",
-			len(s.Stations), q.StationService)
+	if why := verifyControlFigures(q, s); why != "" {
+		return why
+	}
+	if q.AsksAboutStation() && !slices.ContainsFunc(s.Stations, q.MatchesStation) {
+		return fmt.Sprintf("lists %d stations, and none that has a type and is neither a fleet carrier nor a settlement %s",
+			len(s.Stations), describeStation(q))
 	}
 	for _, name := range q.FactionsPresent {
 		spellings := q.SearchedFactionNames(name)
@@ -236,6 +287,92 @@ func verifySystem(q SystemQuery, s SystemInfo) string {
 		}
 	}
 	return ""
+}
+
+// noFactionMeets says that no faction of a row meets q's conditions on one
+// faction, naming each condition and the factions that may meet them.
+func noFactionMeets(q SystemQuery) string {
+	var conditions []string
+	if len(q.FactionStates) > 0 {
+		conditions = append(conditions, fmt.Sprintf("is in any of the states %q", q.FactionStates))
+	}
+	if len(q.FactionGovernments) > 0 {
+		conditions = append(conditions, fmt.Sprintf("has a government of %v", q.FactionGovernments))
+	}
+	if len(q.FactionAllegiances) > 0 {
+		conditions = append(conditions, fmt.Sprintf("has an allegiance of %v", q.FactionAllegiances))
+	}
+	if least, most := q.MinFactionInfluencePercent, q.MaxFactionInfluencePercent; least != nil || most != nil {
+		conditions = append(conditions, "has an influence of "+limitsText(least, most)+" percent")
+	}
+	who := "no faction"
+	if names := q.SearchedConditionFactions(); names != nil {
+		who = "no faction named " + spellingsText(names)
+		if len(q.FactionsPresent) == 0 {
+			who += " that controls it"
+		}
+	}
+	return who + " " + strings.Join(conditions, " and ")
+}
+
+// verifyControlFigures returns why s breaks a limit of q on one of the three
+// figures of a Power's hold on a system, or "" when it breaks none. The control
+// progress is compared in percent, with the tolerance; the two counts of points
+// are whole numbers and are compared exactly.
+func verifyControlFigures(q SystemQuery, s SystemInfo) string {
+	exactly := func(v int64, least, most *int64) bool {
+		return (least == nil || v >= *least) && (most == nil || v <= *most)
+	}
+	return cmp.Or(
+		brokenLimit(s, "Power control progress in percent", s.PowerControlProgress*100, q.MinPowerControlPercent, q.MaxPowerControlPercent, withinLimits),
+		brokenLimit(s, "Power reinforcement", s.PowerReinforcement, q.MinPowerReinforcement, q.MaxPowerReinforcement, exactly),
+		brokenLimit(s, "Power undermining", s.PowerUndermining, q.MinPowerUndermining, q.MaxPowerUndermining, exactly),
+	)
+}
+
+// brokenLimit returns why figure, the control figure of s that what names, is
+// not between least and most, by within, or "" when it is, or when neither is
+// given. A system without the figures breaks every limit.
+func brokenLimit[T int64 | float64](s SystemInfo, what string, figure T, least, most *T, within func(v T, least, most *T) bool) string {
+	switch {
+	case least == nil && most == nil:
+		return ""
+	case !s.HasControlFigures():
+		return fmt.Sprintf("has no %s, since no Power controls it, and %s was asked for", what, limitsText(least, most))
+	case !within(figure, least, most):
+		return fmt.Sprintf("%s %v, and %s was asked for", what, figure, limitsText(least, most))
+	}
+	return ""
+}
+
+// limitsText writes a pair of limits, one of which is not nil, for an error.
+func limitsText[T int64 | float64](least, most *T) string {
+	switch {
+	case most == nil:
+		return fmt.Sprintf("at least %v", *least)
+	case least == nil:
+		return fmt.Sprintf("at most %v", *most)
+	default:
+		return fmt.Sprintf("%v to %v", *least, *most)
+	}
+}
+
+// describeStation writes what q asks of one station, for an error.
+func describeStation(q SystemQuery) string {
+	var asked []string
+	if q.StationService != "" {
+		asked = append(asked, "offers the service "+string(q.StationService))
+	}
+	if names := q.SearchedStationNames(); names != nil {
+		asked = append(asked, "is named "+spellingsText(names))
+	}
+	if q.MaxStationArrivalLS > 0 {
+		asked = append(asked, fmt.Sprintf("is at most %g ls from the arrival star", q.MaxStationArrivalLS))
+	}
+	if q.StationLargePadOnly {
+		asked = append(asked, "has a large pad")
+	}
+	return strings.Join(asked, " and ")
 }
 
 // roleBreach says why a row whose role is role does not answer q's role
@@ -261,11 +398,15 @@ func spellingsText(spellings []string) string {
 }
 
 // VerifyStars reports whether every row satisfies the query and the rows are
-// in order of distance. q must be normalised. A breach is a
-// *SourceContractError naming the first row that broke the query; it proves
-// the source ignored part of the request. That every row is a star at all is
-// the source's to check: a Star has no type to check here.
+// in order of distance. q must be normalised, with its classes in the source's
+// spelling, its star name resolved and, with an UpdatedAfter, its window of
+// it. A breach is a *SourceContractError naming the first row that broke the
+// query; it proves the source ignored part of the request. That every row is a
+// star at all is the source's to check: a Star has no type to check here.
 func VerifyStars(q StarQuery, p StarPage) error {
+	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
+		return err
+	}
 	if len(p.Stars) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stars), q.Limit)
 	}
@@ -279,8 +420,20 @@ func VerifyStars(q StarQuery, p StarPage) error {
 
 // verifyStar returns why s does not satisfy q, or "" when it does.
 func verifyStar(q StarQuery, s Star) string {
+	if why := verifyName(q.SearchedBodyNames(), s.Name); why != "" {
+		return why
+	}
 	if why := verifyInReference(q.ReferenceSystemOnly, q.ReferenceSystem, s.SystemName); why != "" {
 		return why
+	}
+	if w, ok := q.UpdatedWindow(); ok && !w.Contains(s.UpdatedAt) {
+		return outsideWindow("record", s.UpdatedAt, w)
+	}
+	if len(q.SpectralClasses) > 0 && !slices.Contains(q.SpectralClasses, s.SpectralClass) {
+		return fmt.Sprintf("spectral class %q is not one of %q", s.SpectralClass, q.SpectralClasses)
+	}
+	if len(q.LuminosityClasses) > 0 && !slices.Contains(q.LuminosityClasses, s.LuminosityClass) {
+		return fmt.Sprintf("luminosity class %q is not one of %q", s.LuminosityClass, q.LuminosityClasses)
 	}
 	if q.MaxDistanceLY > 0 && !atMost(s.DistanceLY, q.MaxDistanceLY) {
 		return fmt.Sprintf("distance %g ly is beyond the limit of %g ly", s.DistanceLY, q.MaxDistanceLY)
@@ -302,10 +455,13 @@ func verifyStar(q StarQuery, s Star) string {
 // station names and its controlling faction in the source's spelling, and a
 // query with a market part, HomeRareGoods, ships or modules must carry its
 // freshness window, and a query with an UpdatedAfter its window of it. A
-// row's government is one of Governments, its class and type are admitted by
+// row's government is one of Governments, its allegiance one of Allegiances,
+// or none at all for AllegianceIndependent, the body it is on one of the
+// names BodyName was resolved to, its class and type are admitted by
 // IncludesStation, it lists the ProhibitedCommodity among its prohibited
 // goods, exactly as resolved, and its record's time lies inside the window of
-// UpdatedAfter. A row carries market entries only for a query that asks for
+// UpdatedAfter. A price limit and the quantity beside it are read from the
+// same offer. A row carries market entries only for a query that asks for
 // the whole market, prohibited goods only for a query that reads them, and no
 // entry of a whole market without a commodity's name. A breach is a
 // *SourceContractError naming the first row that broke the query; it proves
@@ -316,9 +472,8 @@ func VerifyStations(q StationQuery, p StationPage) error {
 		// a breach by the source.
 		return fmt.Errorf("search: a query with a market part, rare goods, ships or modules has no freshness window; did it come from Service?")
 	}
-	if _, ok := q.UpdatedWindow(); !q.UpdatedAfter.IsZero() && !ok {
-		// So is the window of UpdatedAfter.
-		return fmt.Errorf("search: a query with an UpdatedAfter has no window of it; did it come from Service?")
+	if err := requireRecordWindow(q.UpdatedAfter, q.updated); err != nil {
+		return err
 	}
 	if len(p.Stations) > q.Limit {
 		return breach("%d rows on a page of at most %d", len(p.Stations), q.Limit)
@@ -362,6 +517,12 @@ func verifyStation(q StationQuery, s Station) string {
 	}
 	if len(q.Governments) > 0 && !slices.Contains(q.Governments, s.Government) {
 		return fmt.Sprintf("government %q is not one of %v", s.Government, q.Governments)
+	}
+	if !q.admitsAllegiance(s) {
+		return fmt.Sprintf("allegiance %q (%q) does not answer %v", s.Allegiance, s.UnknownAllegiance, q.Allegiances)
+	}
+	if names := q.SearchedBodyNames(); names != nil && !slices.Contains(names, s.Body) {
+		return fmt.Sprintf("is on the body %q, and a station on %s was asked for", s.Body, spellingsText(names))
 	}
 	if !q.IncludesStation(s.Class, s.StationType) {
 		if !q.IncludesClass(s.Class) {
@@ -413,8 +574,9 @@ func verifyStation(q StationQuery, s Station) string {
 // verifyRareGoods returns why s's rare goods do not satisfy q, or "" when
 // they do. For a query with HomeRareGoods, s lists at least one rare good,
 // which proves the source applied the filter, every one it lists is marked
-// both as a rare good and as coming from s (MarketOffer.IsHomeRareGood), and
-// its market data lies inside the window. A row of any other query lists
+// both as a rare good and as coming from s (MarketOffer.IsHomeRareGood), one
+// of them meets all that q's RareGood gives (StationQuery.MatchesRareGood),
+// and its market data lies inside the window. A row of any other query lists
 // none.
 func verifyRareGoods(q StationQuery, s Station) string {
 	if !q.HomeRareGoods {
@@ -431,6 +593,9 @@ func verifyRareGoods(q StationQuery, s Station) string {
 			return fmt.Sprintf("lists %s among the rare goods that come from it, and it is not marked both as a rare good and as coming from it (rare %t, home station %t)",
 				o.Commodity, o.Rare, o.HomeStation)
 		}
+	}
+	if !slices.ContainsFunc(s.RareGoods, q.MatchesRareGood) {
+		return fmt.Sprintf("none of the %d rare goods that come from it is %s", len(s.RareGoods), describeRareGood(*q.RareGood))
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
 		return outsideWindow("market", s.MarketUpdatedAt, w)
@@ -459,13 +624,32 @@ func verifyWholeMarket(q StationQuery, s Station) string {
 	return ""
 }
 
+// describeRareGood writes f for an error, for example "Indi Bourbon, supply
+// from 0, at most 200 credits".
+func describeRareGood(f RareGoodFilter) string {
+	name := f.Commodity
+	if name == "" {
+		name = "any rare good"
+	}
+	return fmt.Sprintf("%s, supply from %d%s", name, f.MinQuantity, atMostText(f.MaxPrice))
+}
+
+// atMostText writes a most to pay for an error, for example ", at most 200
+// credits"; "" for none.
+func atMostText(most *int) string {
+	if most == nil {
+		return ""
+	}
+	return fmt.Sprintf(", at most %d credits", *most)
+}
+
 // verifyShips returns why s's ship offers do not satisfy q's ships, or ""
-// when they do: s sells every ship asked for, offers no other, and its
-// shipyard data lies inside the window.
+// when they do: s sells every ship asked for within MaxShipPrice, offers no
+// other, and its shipyard data lies inside the window.
 func verifyShips(q StationQuery, s Station) string {
 	for _, want := range q.Ships {
-		if !slices.ContainsFunc(s.Ships, func(o ShipOffer) bool { return o.Name == want }) {
-			return fmt.Sprintf("does not sell the ship %s", want)
+		if !slices.ContainsFunc(s.Ships, func(o ShipOffer) bool { return q.matchesShip(want, o) }) {
+			return fmt.Sprintf("does not sell the ship %s%s", want, atMostText(q.MaxShipPrice))
 		}
 	}
 	for _, o := range s.Ships {
@@ -481,7 +665,7 @@ func verifyShips(q StationQuery, s Station) string {
 
 // verifyModules returns why s's module offers do not satisfy q's module
 // filters, or "" when they do: for every filter one offer matches its name,
-// class and rating together, every offer matches some filter, and the
+// class, rating and price together, every offer matches some filter, and the
 // outfitting data lies inside the window.
 func verifyModules(q StationQuery, s Station) string {
 	for _, f := range q.Modules {
@@ -501,7 +685,7 @@ func verifyModules(q StationQuery, s Station) string {
 }
 
 // describeFilter writes f for an error, for example "Fuel Scoop, class 6,
-// rating A" or "Fuel Scoop, any class, any rating".
+// rating A" or "Fuel Scoop, any class, any rating, at most 200 credits".
 func describeFilter(f ModuleFilter) string {
 	class, rating := "any class", "any rating"
 	if f.Class != nil {
@@ -510,7 +694,7 @@ func describeFilter(f ModuleFilter) string {
 	if f.Rating != "" {
 		rating = fmt.Sprintf("rating %s", f.Rating)
 	}
-	return fmt.Sprintf("%s, %s, %s", f.Name, class, rating)
+	return fmt.Sprintf("%s, %s, %s%s", f.Name, class, rating, atMostText(f.MaxPrice))
 }
 
 // describeOffer writes o for an error, for example "Fuel Scoop, class 6,
@@ -525,7 +709,8 @@ func outsideWindow(what string, t time.Time, w TimeWindow) string {
 }
 
 // verifyMarket returns why s's market does not satisfy q's market part, or
-// "" when it does. q has a market part and its window.
+// "" when it does: its one offer for the commodity meets both the quantity
+// and the price limit. q has a market part and its window.
 func verifyMarket(q StationQuery, s Station) string {
 	m := q.Market
 	if s.Market == nil || s.Market.Commodity != m.Commodity {
@@ -537,6 +722,13 @@ func verifyMarket(q StationQuery, s Station) string {
 			what = "demand"
 		}
 		return fmt.Sprintf("%s %d is below the minimum of %d", what, quantity, m.MinQuantity)
+	}
+	if !m.meetsPrice(*s.Market) {
+		price, _ := s.Market.For(m.Side)
+		if m.Side == SideSell {
+			return fmt.Sprintf("the sell price %d is below the least of %d", price, *m.MinPrice)
+		}
+		return fmt.Sprintf("the buy price %d is not from %d to %d", price, MinPriceCR, *m.MaxPrice)
 	}
 	if w, _ := q.MarketWindow(); !w.Contains(s.MarketUpdatedAt) {
 		return outsideWindow("market", s.MarketUpdatedAt, w)

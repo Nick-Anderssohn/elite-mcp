@@ -11,7 +11,8 @@ import (
 )
 
 // problemText says, for each problem the domain reports, what is wrong with
-// the value and what to try.
+// the value and what to try. {other} stands for the argument the error's Other
+// names.
 var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemMissing:   {"is empty, and a value is required", "Give it a value and call again."},
 	search.ProblemNegative:  {"is negative", "Use a value above 0, or leave it out."},
@@ -37,6 +38,35 @@ var problemText = map[search.Problem]struct{ what, try string }{
 	search.ProblemNotWithRole: {
 		"cannot be given together with the pledge_role asked for",
 		"Leave one of the two out and call again.",
+	},
+	// Only the three station searches report it, for carrier_docking_access,
+	// whose first value is then the value.
+	search.ProblemNeedsFleetCarriers: {
+		"narrows the fleet carriers alone, and this search leaves every fleet carrier out",
+		"Set include_fleet_carriers to true, or leave carrier_docking_access out, and call again.",
+	},
+	// Only find_commodity_markets reports it, for a price limit of the
+	// intent not asked for.
+	search.ProblemWrongSide: {
+		"is a limit of the other intent: buying takes max_price_cr, the most to pay, and selling min_price_cr, the least to be paid",
+		"Give {other} instead, or correct intent, and call again.",
+	},
+	// Only find_systems reports it, for the least of a pair of limits.
+	search.ProblemLeastAboveMost: {
+		"is above {other}, so nothing can meet both",
+		"Lower it, raise {other}, or leave one of the two out, and call again.",
+	},
+	// Only find_ships_and_modules reports it, for max_ship_price_cr without
+	// ships.
+	search.ProblemNeedsOther: {
+		"narrows {other}, and the call gives no {other}",
+		"Give {other} too, or leave this argument out, and call again.",
+	},
+	// Only the three station searches report it, for allegiance, whose value
+	// is then independent.
+	search.ProblemOnlyAlone: {
+		"is given together with another allegiance, and " + sourceName + " cannot look for both at once",
+		"Search twice, once with independent alone and once with the others.",
 	},
 }
 
@@ -80,6 +110,8 @@ func domainError(err error, props map[string]string) (out error, ok bool) {
 		switch unnamed.Vocabulary {
 		case search.VocabStation:
 			return toolkit.UserError(unknownStationText(unnamed)), true
+		case search.VocabBody:
+			return toolkit.UserError(unknownBodyText(unnamed)), true
 		case search.VocabFaction:
 			return toolkit.UserError(unknownFactionText(unnamed)), true
 		}
@@ -140,16 +172,23 @@ func valueMissingText(e *search.SourceValueMissingError) string {
 	return b.String()
 }
 
+// invalidQueryText is the text of a query the domain refuses: the argument,
+// its value, what is wrong and what to try, with any second argument the
+// error names. A field props does not hold is named as the domain names it.
 func invalidQueryText(e *search.InvalidQueryError, props map[string]string) string {
-	name, ok := props[e.Field]
-	if !ok {
-		name = e.Field
+	argument := func(field string) string {
+		if name, ok := props[field]; ok {
+			return name
+		}
+		return field
 	}
 	p, ok := problemText[e.Problem]
 	if !ok {
 		p.what, p.try = fmt.Sprintf("is not valid (%s)", e.Problem), "Correct it and call again."
 	}
-	return fmt.Sprintf("The argument %s has the value %q, which %s. %s", name, e.Value, p.what, p.try)
+	withOther := strings.NewReplacer("{other}", argument(e.Other))
+	return fmt.Sprintf("The argument %s has the value %q, which %s. %s",
+		argument(e.Field), e.Value, withOther.Replace(p.what), withOther.Replace(p.try))
 }
 
 // unknownSystemText names the argument the unknown name came from: props
@@ -171,13 +210,26 @@ func unknownSystemText(e *search.UnknownSystemError, props map[string]string) st
 
 // unknownStationText is the text of a station name the source's lookup did
 // not offer. A station has no list, so it gives the lookup's own names.
-func unknownStationText(e *search.UnknownNameError) string {
+func unknownStationText(e *search.UnknownNameError) string { return notOfferedText(e, "") }
+
+// unknownBodyText is that of a body's name, which is looked up as a station's
+// is. It says too that the source holds only the bodies players have scanned,
+// so a name the game shows can be one it lacks.
+func unknownBodyText(e *search.UnknownNameError) string {
+	return notOfferedText(e, sourceName+" holds only bodies that players have scanned. ")
+}
+
+// notOfferedText is the text of a name that the source looks up, and has no
+// list of, when no name the lookup offers is the one given: the lookup's own
+// names, what is known of what the source holds, which note says, with a space
+// at its end, and what to do.
+func notOfferedText(e *search.UnknownNameError, note string) string {
 	if len(e.Suggestions) == 0 {
-		return fmt.Sprintf("No %s is named %q, and "+sourceName+" lists no similar names. "+
+		return fmt.Sprintf("No %s is named %q, and "+sourceName+" lists no similar names. "+note+
 			"Check the name with the user and call again.", e.Vocabulary, e.Name)
 	}
 	names := e.Suggestions[:min(len(e.Suggestions), search.MaxSuggestions)]
-	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+
+	return fmt.Sprintf("No %s is named %q. The closest names "+sourceName+" lists are: %s. "+note+
 		"If one of them is what the user meant, call again with that name; otherwise check the name with the user.",
 		e.Vocabulary, e.Name, quoteAll(names))
 }

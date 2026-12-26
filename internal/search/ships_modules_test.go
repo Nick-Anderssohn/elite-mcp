@@ -37,7 +37,7 @@ func shipModuleSource(page search.StationPage) *fakeSource {
 	}
 }
 
-func ptr(n int) *int { return &n }
+func ptr[T any](v T) *T { return &v }
 
 func module(name string, class int, rating search.ModuleRating) search.ModuleFilter {
 	return search.ModuleFilter{Name: name, Class: ptr(class), Rating: rating}

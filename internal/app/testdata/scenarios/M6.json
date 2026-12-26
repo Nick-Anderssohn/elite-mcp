@@ -1,0 +1,54 @@
+{
+  "commodity": "Gold",
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "intent": "sell",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 28,
+      "distance_ly": 28.93,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 7,
+      "market_updated_at": "2026-12-25T23:38:55Z",
+      "name": "Acaba Dock",
+      "planetary": false,
+      "price_cr": 56474,
+      "quantity": 7642,
+      "system": "LHS 2429",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 648,
+      "distance_ly": 52.33,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 60,
+      "market_updated_at": "2026-12-23T18:23:59Z",
+      "name": "Frick Refinery",
+      "planetary": false,
+      "price_cr": 55772,
+      "quantity": 829,
+      "system": "Shapash",
+      "type": "Coriolis Starport"
+    },
+    {
+      "arrival_ls": 475,
+      "distance_ly": 42.9,
+      "kind": "station",
+      "largest_pad": "large",
+      "market_age_hours": 12,
+      "market_updated_at": "2026-12-25T17:50:05Z",
+      "name": "Pausch City",
+      "planetary": false,
+      "price_cr": 51341,
+      "quantity": 47887,
+      "system": "Eme",
+      "type": "Coriolis Starport"
+    }
+  ],
+  "total": 16,
+  "total_is_capped": false
+}

@@ -1,6 +1,10 @@
 package spansh
 
-import "github.com/Nick-Anderssohn/elite-mcp/internal/search"
+import (
+	"slices"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+)
 
 // The value mappings between the search domain's closed sets and Spansh's
 // strings. They live here and nowhere else. No string is written into a
@@ -57,7 +61,9 @@ var brokerNames = map[search.TechBroker]string{
 // on 2026-12-12 Spansh's list held no second spelling of it. If Spansh
 // renames it, a search by government is refused as for any renamed value, and
 // the note of the list's values the mapping lacks names the new one (see
-// coveredGovernment); the mapping waits for the owner.
+// coveredGovernment); the mapping waits for the owner. The same names, less
+// those of the governments of stations alone, are the systems search's (see
+// systemGovernmentNames).
 var governmentNames = map[search.Government]string{
 	search.GovernmentCommunism:        "Communism",
 	search.GovernmentConfederacy:      "Confederacy",
@@ -75,6 +81,53 @@ var governmentNames = map[search.Government]string{
 	search.GovernmentPrisonColony:     "Prison Colony",
 	search.GovernmentPrivateOwnership: "Private Ownership",
 	search.GovernmentTheocracy:        "Theocracy",
+}
+
+// systemGovernmentNames is each system government's name in Spansh's systems
+// government list: the names of governmentNames, for the governments a system
+// can have (search.AllSystemGovernments) alone, so a value means the same in
+// both searches. The three governments of stations alone are not in it: the
+// systems list does not hold them, and if it came to, a search by government
+// would note them (see coveredSystemGovernment).
+var systemGovernmentNames = namesFor(search.AllSystemGovernments(), governmentNames)
+
+// factionGovernmentNames and factionAllegianceNames are each government's and
+// each allegiance's name of a minor faction in Spansh's
+// minor_faction_presences list: the names of governmentNames and
+// allegianceNames for those a faction can have (search.AllFactionGovernments,
+// search.AllFactionAllegiances) alone. Independent is a word like any other
+// here. Neither list is covered (see coveredLists).
+var (
+	factionGovernmentNames = namesFor(search.AllFactionGovernments(), governmentNames)
+	factionAllegianceNames = namesFor(search.AllFactionAllegiances(), allegianceNames)
+)
+
+// namesFor returns the part of names that belongs to values. A value names
+// lacks is left out, as TestEveryDomainValueIsMapped would show.
+func namesFor[T comparable](values []T, names map[T]string) map[T]string {
+	out := make(map[T]string, len(values))
+	for _, v := range values {
+		if name, ok := names[v]; ok {
+			out[v] = name
+		}
+	}
+	return out
+}
+
+// economyNames is each economy's name in Spansh's systems primary_economy
+// list: the domain's value is the name in lower case with _ for a space.
+var economyNames = map[search.Economy]string{
+	search.EconomyAgriculture:  "Agriculture",
+	search.EconomyColony:       "Colony",
+	search.EconomyExtraction:   "Extraction",
+	search.EconomyHighTech:     "High Tech",
+	search.EconomyIndustrial:   "Industrial",
+	search.EconomyMilitary:     "Military",
+	search.EconomyNone:         "None",
+	search.EconomyRefinery:     "Refinery",
+	search.EconomyService:      "Service",
+	search.EconomyTerraforming: "Terraforming",
+	search.EconomyTourism:      "Tourism",
 }
 
 // stationTypeNames is each station type's name in Spansh's stations type
@@ -96,6 +149,20 @@ var stationTypeNames = map[search.StationType]string{
 	search.StationTypePlanetaryPort:              "Planetary Port",
 	search.StationTypeSpaceConstructionDepot:     "Space Construction Depot",
 	search.StationTypeSurfaceSettlement:          "Surface Settlement",
+}
+
+// dockingAccessNames is each fleet carrier docking access's name in the
+// carrier_docking_access of a station row, exactly as Spansh writes it, one
+// name a value. search.DockingUnknown has no name: it stands for no value
+// from Spansh, or for one this mapping lacks, and the domain alone decides it
+// (search.Station.DockingAccess). The mapping is read only the other way, for
+// decoding rows: the server never asks Spansh for a docking access.
+var dockingAccessNames = map[search.CarrierDockingAccess]string{
+	search.DockingAll:             "All",
+	search.DockingFriends:         "Friends",
+	search.DockingSquadron:        "Squadron",
+	search.DockingSquadronFriends: "Squadron Friends",
+	search.DockingNone:            "None",
 }
 
 // classTypes is the station type that makes each class other than
@@ -162,12 +229,13 @@ var sortRules = map[sortChoice]sortRule{
 	{search.SortPrice, search.SideSell}:    {field: "market_sell_price", direction: "desc", perCommodity: true},
 }
 
-// quantityFields maps each trade side to the part of a market entry its
-// minimum quantity limits: the station's supply when the player buys, its
-// demand when the player sells.
-var quantityFields = map[search.TradeSide]quantityField{
-	search.SideBuy:  quantitySupply,
-	search.SideSell: quantityDemand,
+// marketFields maps each trade side to the parts of a market entry its
+// minimum quantity and its price limit are about: the station's supply and
+// buy price when the player buys, its demand and sell price when the player
+// sells.
+var marketFields = map[search.TradeSide]tradeFields{
+	search.SideBuy:  {quantity: quantitySupply, price: priceBuy},
+	search.SideSell: {quantity: quantityDemand, price: priceSell},
 }
 
 // ratingNames is each module rating's letter in Spansh's modules rating
@@ -279,6 +347,22 @@ var powerStateNames = map[search.PowerState]string{
 	search.PowerStateUnoccupied: "Unoccupied",
 }
 
+// stationAllegianceNames is each allegiance's name in Spansh's stations
+// allegiance list, for a search: the names of the systems' list, but for
+// independent, which has none here on purpose. It asks for a station Spansh
+// gives no allegiance (see noAllegiance), and Spansh's word Independent, which
+// two stations have, is not that.
+var stationAllegianceNames = namesFor(slices.DeleteFunc(search.AllStationAllegiances(), func(a search.Allegiance) bool {
+	return a == search.AllegianceIndependent
+}), allegianceNames)
+
+// bodyTypeNames is each body type's name in Spansh's bodies type list. A moon
+// is a Planet there.
+var bodyTypeNames = map[search.BodyType]string{
+	search.BodyTypePlanet: "Planet",
+	search.BodyTypeStar:   starType,
+}
+
 // starType is the value of Spansh's bodies type list that marks a star. Every
 // star search asks for it, and every row of a star search's answer has it.
 const starType = "Star"
@@ -319,8 +403,9 @@ var starSubtypes = map[search.StarKind][]string{
 // holds the surface signal kinds. Power names come from controlling_power,
 // and faction states from the states of minor_faction_presences. Station
 // names have no list: search.VocabStation is resolved through
-// FindStationNames, so Names refuses it. The prohibited goods come from the
-// name key of the stations search's prohibited_commodities list.
+// FindStationNames, so Names refuses it, and search.VocabBody likewise through
+// FindBodies. The prohibited goods come from the name key of the stations
+// search's prohibited_commodities list.
 var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabProhibitedCommodity: fieldProhibitedCommodities,
 	search.VocabCommodity:           fieldMarket,
@@ -333,6 +418,8 @@ var vocabFields = map[search.OpenVocabulary]listField{
 	search.VocabAtmosphere:          fieldAtmosphere,
 	search.VocabPower:               fieldControllingPower,
 	search.VocabFactionState:        fieldFactionStates,
+	search.VocabSpectralClass:       fieldSpectralClass,
+	search.VocabLuminosityClass:     fieldLuminosityClass,
 }
 
 // classOf returns the class of a station of Spansh's type t.
@@ -399,19 +486,30 @@ var (
 	governmentsByName  = reverse(governmentNames)
 	stationTypesByName = reverse(stationTypeNames)
 
+	dockingAccessesByName = reverse(dockingAccessNames)
+
 	allegiancesByName = reverse(allegianceNames)
 	securitiesByName  = reverseMany(securityNames)
 	powerStatesByName = reverse(powerStateNames)
+
+	systemGovernmentsByName = reverse(systemGovernmentNames)
+	economiesByName         = reverse(economyNames)
+
+	factionGovernmentsByName = reverse(factionGovernmentNames)
+
+	bodyTypesByName = reverse(bodyTypeNames)
 )
 
 // coveredList is the value list of a covered filter: one whose values the
 // adapter maps from a closed set of the domain, and whose values the mapping
 // lacks it notes on the page of a search that sends the filter (see
 // noteUnmapped), so the answer can say that such a row is not found by the
-// filter and shows no value for it. unmapped gives the values of a list the
-// mapping lacks, in the list's order, from the mapping read the other way, so
-// a value any spelling of a domain value holds is mapped: for security, a
-// criminal level's raw key as well as its new name.
+// filter. A row holds no value of the domain's for it; only a system's
+// government and primary economy are kept in Spansh's own word as well.
+// unmapped gives the values of a list the mapping lacks, in the list's order,
+// from the mapping read the other way, so a value any spelling of a domain
+// value holds is mapped: for security, a criminal level's raw key as well as
+// its new name.
 type coveredList struct {
 	field    listField
 	unmapped func(list []string) []string
@@ -431,17 +529,23 @@ func unmappedBy[T any](byName map[string]T) func([]string) []string {
 	}
 }
 
-// The covered lists, and only they: a system search's allegiance, security
-// and Powerplay state; a body search's Powerplay state of the body's system;
-// and a station search's government, material trader and technology broker.
-// The lists of station services, body signals, station types, star kinds,
-// ring types, module ratings and genera are not covered: the first four hold
-// values the server leaves out on purpose, and a genus Spansh adds is caught
-// by TestLiveBodyLists instead.
+// The covered lists, and only they: a system search's allegiance, security,
+// Powerplay state, government and primary economy; a body search's Powerplay
+// state of the body's system; and a station search's government, material
+// trader and technology broker. The lists of station services, body signals,
+// station types, star kinds, ring types, module ratings and genera are not
+// covered: the first four hold values the server leaves out on purpose, and a
+// genus Spansh adds is caught by TestLiveBodyLists instead. Nor are a station's
+// allegiance and a minor faction's government and allegiance: the first holds
+// Frontline Solutions, the word of two stations, which would warn on every
+// search by allegiance; TestLiveValueLists and TestLiveSystemLists log the
+// words of the three the mappings lack.
 var (
 	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
 	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}
 	coveredPowerState       = coveredList{fieldPowerState, unmappedBy(powerStatesByName)}
+	coveredSystemGovernment = coveredList{fieldSystemGovernment, unmappedBy(systemGovernmentsByName)}
+	coveredPrimaryEconomy   = coveredList{fieldPrimaryEconomy, unmappedBy(economiesByName)}
 	coveredSystemPowerState = coveredList{fieldSystemPowerState, unmappedBy(powerStatesByName)}
 	coveredGovernment       = coveredList{fieldGovernment, unmappedBy(governmentsByName)}
 	coveredMaterialTrader   = coveredList{fieldMaterialTrader, unmappedBy(tradersByName)}
@@ -451,7 +555,7 @@ var (
 // coveredLists is every covered list, in the order of the notes of a system
 // search, a body search and a station search.
 var coveredLists = []coveredList{
-	coveredAllegiance, coveredSecurity, coveredPowerState,
+	coveredAllegiance, coveredSecurity, coveredPowerState, coveredSystemGovernment, coveredPrimaryEconomy,
 	coveredSystemPowerState,
 	coveredGovernment, coveredMaterialTrader, coveredTechnologyBroker,
 }

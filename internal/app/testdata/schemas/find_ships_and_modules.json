@@ -1,9 +1,81 @@
 {
   "name": "find_ships_and_modules",
-  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are both optional; when given, one offer must match the name, the class and the rating together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
+  "description": "Finds Elite Dangerous stations near a reference system whose shipyard sells given ships or whose outfitting sells given modules, nearest first. Give at least one ship in ships or one module in modules, and at most 3 ships and 3 modules; with several, each row is one station that sells every one of them. Names are matched against Spansh's lists, ignoring case, spaces and punctuation, so \"Python Mk II\" finds Spansh's \"Python MkII\"; a name its list lacks is refused, and the refusal gives the names to choose from, so when unsure of a name, give the likeliest one. Python and Python MkII are different ships. Spansh lists each model of frame shift drive under a name of its own: \"Frame Shift Drive\" is the plain one, \"Frame Shift Drive (SCO)\" is the one with supercruise overcharge, and \"Mk II Supercharge Optimised Frame Shift Drive (SCO)\" is a third model. A search for one model never finds another, so search once for each model the user may mean. Name a module by Spansh's name in full: an abbreviation such as FSD is refused with the names to choose from. A module's class, from 0 to 8, and its rating, from A to I, are optional, as is a price limit; when given, one offer must match the name, the class, the rating and the price together. A row lists the station's offer for each ship asked for, and at most 4 module offers that answer the search, best first, with at least one for each module asked for; modules_omitted counts the offers left out. Prices are in credits; a price Spansh does not give is left out, and an offer without one meets no price limit. Armour is sold once per ship and a weapon once per mount, so such an offer gives its ship or mount; the search does not narrow armour by ship, so check an armour offer's ship before quoting its price. Shipyard and outfitting data older than max_age_days is never shown, so an empty answer can mean only that no recent data was reported. The data comes from Spansh and is reported by players: each row gives shipyard_updated_at and shipyard_age_days when ships were asked for, and outfitting_updated_at and outfitting_age_days when modules were, and an answer should say how old its data is. An age is absent when its time lies over five minutes in the future: it is then unknown, and an answer should say so. The station filters, such as services, government and material_trader, must hold together with the rest; no row here shows those three, and find_stations with station_name does. Fleet carriers are left out unless include_fleet_carriers is true, and carriers move; Odyssey on-foot settlements are not searched. A fleet carrier's row says who may dock in carrier_docking_access; unknown there does not mean open. The argument of that name narrows the fleet carriers alone. reference_system_only, when true, keeps the search inside the reference system itself, so every row has distance_ly 0. reference_system may be left out: the search then starts from the system the player is in, read from the game's journal files on this PC, and the answer says so in reference_is_player_location, with player_location_seen_at and player_location_age_seconds saying how old that position is. The name of the player's current system is then sent to Spansh, as a named system's is. To ask for another page of such a search, name in reference_system the system the answer gives, so that every page starts from the same system even when the player has moved. Results come in pages of at most limit rows; next_page, when present, is the page to ask for next.\nExample: {\"reference_system\": \"Deciat\", \"modules\": [{\"name\": \"Frame Shift Drive\", \"class\": 5, \"rating\": \"A\"}]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "allegiance": {
+        "description": "Allegiances of what controls the station, any of these. independent finds the stations Spansh gives no allegiance: nearly every station of an independent faction, but construction sites, engineers' bases, prison ships and fleet carriers have none either and can be among the rows. independent is given alone; for it and another allegiance, search twice. A row it finds shows no allegiance.",
+        "items": {
+          "enum": [
+            "alliance",
+            "empire",
+            "federation",
+            "independent",
+            "pilots_federation",
+            "thargoid"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "body_name": {
+        "description": "The body the station stands on, by its full name, for example Mercury. Matched against Spansh's body names ignoring case; an unknown name gets the closest names back. Spansh names no body for a station in space, so this finds stations on a surface alone.",
+        "type": "string"
+      },
+      "carrier_docking_access": {
+        "description": "Docking accesses, in the words of a row's carrier_docking_access; a fleet carrier must have one of them. It narrows the fleet carriers alone, every other station stays, and it needs include_fleet_carriers true. A carrier of unknown access is kept only when unknown is given. The server leaves the other carriers out itself, after Spansh has answered, so a page can hold fewer rows than limit, or none, and still have a next_page; stations_scanned and stations_dropped say how many stations the page looked at and left out.",
+        "items": {
+          "enum": [
+            "all",
+            "friends",
+            "squadron",
+            "squadron_friends",
+            "none",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "controlling_faction": {
+        "description": "The minor faction that must control the station, by its name, for example Mother Gaia. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh.",
+        "type": "string"
+      },
+      "government": {
+        "description": "Governments of what controls the station, most often a minor faction; it must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: in find_systems it is the security level of a system with no police. find_systems and system_factions show Spansh's own word for a government, such as Anarchy.",
+        "items": {
+          "enum": [
+            "communism",
+            "confederacy",
+            "cooperative",
+            "corporate",
+            "criminal",
+            "democracy",
+            "dictatorship",
+            "engineer",
+            "feudal",
+            "megaconstruction",
+            "none",
+            "patronage",
+            "prison",
+            "prison_colony",
+            "private_ownership",
+            "theocracy"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "include_fleet_carriers": {
         "default": false,
         "description": "Include fleet carriers, which are owned by players and move.",
@@ -30,6 +102,21 @@
         ],
         "type": "string"
       },
+      "material_trader": {
+        "description": "Kinds of material trader; the station must have one of these.",
+        "items": {
+          "enum": [
+            "raw",
+            "manufactured",
+            "encoded"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
       "max_age_days": {
         "default": 30,
         "description": "How old the shipyard or outfitting data may be, in days. Older data is never shown.",
@@ -47,6 +134,15 @@
         "exclusiveMinimum": 0,
         "type": "number"
       },
+      "max_ship_price_cr": {
+        "description": "The most to pay for a ship, in credits: one limit, which the station's offer for each ship in ships must meet. An offer for which Spansh gives no price does not meet it. Refused without ships. No limit when absent.",
+        "maximum": 999999999,
+        "minimum": 1,
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
       "modules": {
         "description": "Modules the station's outfitting must sell; it must sell every one.",
         "items": {
@@ -56,6 +152,15 @@
               "description": "The module's class. Any class when absent.",
               "maximum": 8,
               "minimum": 0,
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
+            "max_price_cr": {
+              "description": "The most to pay for the module, in credits. The offer that meets it must have the name, the class and the rating asked for too. An offer for which Spansh gives no price does not meet it. No limit when absent.",
+              "maximum": 999999999,
+              "minimum": 1,
               "type": [
                 "null",
                 "integer"
@@ -98,6 +203,10 @@
         "minimum": 0,
         "type": "integer"
       },
+      "prohibited_commodity": {
+        "description": "A commodity the station must prohibit, by its name, for example Narcotics. It is matched against Spansh's list of prohibited goods, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from. Spansh lists prohibited goods for only some stations, so a station it leaves out may prohibit the commodity too. A row does not list the goods a station prohibits.",
+        "type": "string"
+      },
       "reference_system": {
         "description": "The star system to measure distance from, by its exact name, for example Sol. Left out, the search starts from the system the player is in, where the game's journal last placed them, and that system's name is sent to Spansh.",
         "type": "string"
@@ -106,6 +215,36 @@
         "default": false,
         "description": "Only results inside the reference system itself. Every row then has distance_ly 0.",
         "type": "boolean"
+      },
+      "services": {
+        "description": "Services the station must offer; it must offer every one. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one.",
+        "items": {
+          "enum": [
+            "apex_interstellar",
+            "bartender",
+            "black_market",
+            "frontline_solutions",
+            "market",
+            "material_trader",
+            "outfitting",
+            "pioneer_supplies",
+            "record_cleaner",
+            "redemption_office",
+            "refuel",
+            "repair",
+            "restock",
+            "search_and_rescue",
+            "shipyard",
+            "technology_broker",
+            "universal_cartographics",
+            "vista_genomics"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       },
       "ships": {
         "description": "Ships the station's shipyard must sell; it must sell every one. Each name is matched against Spansh's ship names, ignoring case, spaces and punctuation, for example Python Mk II.",
@@ -117,6 +256,53 @@
           "null",
           "array"
         ]
+      },
+      "station_name": {
+        "description": "The station's name, for example Jameson Memorial. Matched against Spansh's station names ignoring case; when stations carry the name in more than one spelling, every spelling is searched. An unknown name gets the closest names back. A fleet carrier or an on-foot settlement is found by its name only in a search that includes them.",
+        "type": "string"
+      },
+      "station_types": {
+        "description": "Types of station; the station must be of one of them. Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. Fleet carriers and on-foot settlements are no types here: include_fleet_carriers adds carriers to the types given, and include_settlements, in the tools that have it, adds settlements.",
+        "items": {
+          "enum": [
+            "asteroid_base",
+            "coriolis_starport",
+            "dockable_planet_station",
+            "dodec_starport",
+            "mega_ship",
+            "ocellus_starport",
+            "orbis_starport",
+            "outpost",
+            "planetary_construction_depot",
+            "planetary_outpost",
+            "planetary_port",
+            "space_construction_depot",
+            "surface_settlement"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "technology_broker": {
+        "description": "Kinds of technology broker; the station must have one of these.",
+        "items": {
+          "enum": [
+            "guardian",
+            "human"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "updated_after": {
+        "description": "Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. It is the time of the station's whole record, which a row of find_stations gives as updated_at; the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
+        "type": "string"
       }
     },
     "type": "object"
@@ -163,13 +349,21 @@
         "type": "string"
       },
       "stations": {
-        "description": "The stations found, nearest first. Empty when nothing matched.",
+        "description": "The stations found, nearest first. Empty when nothing matched, or when carrier_docking_access left out every station of the page.",
         "items": {
           "additionalProperties": false,
           "properties": {
             "arrival_ls": {
               "description": "Distance from the arrival star, in light seconds.",
               "type": "integer"
+            },
+            "carrier_docking_access": {
+              "description": "Given only for a fleet carrier: who may dock, as Spansh's record of the carrier gives it. all, friends, squadron, squadron_friends and none are Spansh's own values All, Friends, Squadron, Squadron Friends and None. unknown means that Spansh gives no value, or one this server does not know: it does not mean open. Only the player knows whether a carrier open to friends or to a squadron lets them in, and its owner can change the access.",
+              "type": "string"
+            },
+            "carrier_record_updated_at": {
+              "description": "Given only for a fleet carrier: when Spansh last updated its record of the carrier, which carrier_docking_access is read from, in UTC (RFC 3339). It is not the date of a market, shipyard or outfitting, and Spansh does not say when the access itself was reported.",
+              "type": "string"
             },
             "distance_ly": {
               "description": "Distance from the reference system, in light years.",
@@ -313,13 +507,37 @@
           "array"
         ]
       },
+      "stations_dropped": {
+        "description": "Present only with carrier_docking_access: how many of the stations this page looked at are fleet carriers whose docking access was not asked for, and were left out.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "stations_scanned": {
+        "description": "Present only with carrier_docking_access: how many stations of Spansh's answer this page looked at.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
       "total": {
-        "description": "How many stations matched.",
+        "description": "How many stations matched the filters Spansh applied. With carrier_docking_access it is counted before the server left any carrier out.",
         "type": "integer"
       },
       "total_is_capped": {
         "description": "True when Spansh stopped counting; total is then a lower bound.",
         "type": "boolean"
+      },
+      "warnings": {
+        "description": "Present only when Spansh's list for a filter this search used holds a value this server does not map. Each warning names the list and the values, says that what has such a value is not found by that filter, and that the server needs an update to read such a value.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
       }
     },
     "required": [

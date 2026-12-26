@@ -104,6 +104,31 @@ func TestUnmappedValuesAreNoted(t *testing.T) {
 			run:    func(r replay) ([]search.UnmappedNote, error) { return systems(r, acquisitionWithAMarketQuery()) },
 		},
 		{
+			// Engineer is mapped for a station, and not for a system.
+			name:   "system_government_edited",
+			held:   edits{fieldSystemGovernment: func(list []string) []string { return append(list, "Engineer", "Made Up Government") }},
+			served: []listField{fieldPrimaryEconomy},
+			run: func(r replay) ([]search.UnmappedNote, error) {
+				return systems(r, criminalExtractionOrRefineryQuery())
+			},
+			want: []search.UnmappedNote{{Field: "Governments", List: "government", Values: []string{"Engineer", "Made Up Government"}}},
+		},
+		{
+			// The government, then the primary economy: the order of the filters.
+			name: "primary_economy_edited",
+			held: edits{
+				fieldSystemGovernment: adding("Made Up Government"),
+				fieldPrimaryEconomy:   adding("Made Up Economy"),
+			},
+			run: func(r replay) ([]search.UnmappedNote, error) {
+				return systems(r, criminalExtractionOrRefineryQuery())
+			},
+			want: []search.UnmappedNote{
+				{Field: "Governments", List: "government", Values: []string{"Made Up Government"}},
+				{Field: "PrimaryEconomies", List: "primary_economy", Values: []string{"Made Up Economy"}},
+			},
+		},
+		{
 			name:   "body_system_power_state_edited",
 			held:   edits{fieldSystemPowerState: adding("Made Up State")},
 			served: []listField{fieldRings},
@@ -144,6 +169,8 @@ func TestUnmappedValuesAreNoted(t *testing.T) {
 				fieldTechnologyBroker: adding("Made Up Broker"),
 				fieldAllegiance:       adding("Made Up Allegiance"),
 				fieldPowerState:       adding("Made Up State"),
+				fieldSystemGovernment: adding("Made Up Government"),
+				fieldPrimaryEconomy:   adding("Made Up Economy"),
 			},
 			served: []listField{fieldType, fieldServices, fieldFactionStates},
 			run: func(r replay) ([]search.UnmappedNote, error) {
@@ -197,7 +224,45 @@ func TestUnmappedValuesAreNoted(t *testing.T) {
 	}
 }
 
-// TestCoveredLists checks the table of covered lists: the seven lists the
+// TestSystemNotesInTheOrderOfTheFilters builds a system search with all five
+// covered filters, each list holding a value its mapping lacks, and checks the
+// order of the notes: the allegiance, the security, the Powerplay state, the
+// government and the primary economy.
+func TestSystemNotesInTheOrderOfTheFilters(t *testing.T) {
+	c := seededClientEditing(t, func(lists map[listField][]string) {
+		for f, v := range map[listField]string{
+			fieldAllegiance: "Made Up Allegiance", fieldPowerState: "Made Up State",
+			fieldSystemGovernment: "Made Up Government", fieldPrimaryEconomy: "Made Up Economy",
+		} {
+			if list, ok := lists[f]; ok {
+				lists[f] = append(slices.Clone(list), v)
+			}
+		}
+	})
+	_, notes, err := c.systemSearch(context.Background(), servicedSystem(t, search.SystemQuery{
+		ReferenceSystem:  "Sol",
+		PrimaryEconomies: []search.Economy{search.EconomyService},
+		Governments:      []search.Government{search.GovernmentDemocracy},
+		PowerStates:      []search.PowerState{search.PowerStateFortified},
+		Securities:       []search.Security{search.SecurityHigh},
+		Allegiances:      []search.Allegiance{search.AllegianceFederation},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []search.UnmappedNote{
+		{Field: "Allegiances", List: "allegiance", Values: []string{"Made Up Allegiance"}},
+		{Field: "Securities", List: "security", Values: []string{madeUpSecurity}},
+		{Field: "PowerStates", List: "power_state", Values: []string{"Made Up State"}},
+		{Field: "Governments", List: "government", Values: []string{"Made Up Government"}},
+		{Field: "PrimaryEconomies", List: "primary_economy", Values: []string{"Made Up Economy"}},
+	}
+	if !reflect.DeepEqual(notes, want) {
+		t.Errorf("notes =\n %+v\nwant\n %+v", notes, want)
+	}
+}
+
+// TestCoveredLists checks the table of covered lists: the nine lists the
 // warning covers, each by its field, and that the recorded lists hold no
 // value the mappings lack but the made-up security value.
 func TestCoveredLists(t *testing.T) {
@@ -205,7 +270,8 @@ func TestCoveredLists(t *testing.T) {
 	for _, l := range coveredLists {
 		fields = append(fields, l.field)
 	}
-	want := []listField{fieldAllegiance, fieldSecurity, fieldPowerState, fieldSystemPowerState,
+	want := []listField{fieldAllegiance, fieldSecurity, fieldPowerState, fieldSystemGovernment, fieldPrimaryEconomy,
+		fieldSystemPowerState,
 		fieldGovernment, fieldMaterialTrader, fieldTechnologyBroker}
 	if !slices.Equal(fields, want) {
 		t.Errorf("covered lists %v, want %v", fields, want)

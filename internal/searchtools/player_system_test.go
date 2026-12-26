@@ -196,10 +196,14 @@ func TestToSystemIsStillRequired(t *testing.T) {
 // TestRefusedArgumentsReadNoJournal checks that a call the domain refuses on
 // its own arguments is refused in the domain's words before the player's
 // system is asked for, with and without a starting system, for each search
-// that has a rule its schema cannot hold: a name of only spaces.
-// find_commodity_markets and find_systems have their own tests of it, and
-// the schemas of find_stations and find_stars hold every rule the domain
-// has, so no call can be refused there after the schema.
+// that has a rule its schema cannot hold: a name of only spaces, a docking
+// access in a search that leaves every fleet carrier out, a price limit of the
+// other intent or with no ship to hold for, independent beside another
+// allegiance, a class of a star of only spaces, or a least above the most of
+// its pair. A call the searches' own rules of updated_after refuse is refused
+// as early; TestUpdatedAfterInEveryTool holds it in all six.
+// find_commodity_markets and find_systems have their own tests of their other
+// rules.
 func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 	empty := func(arg string) string {
 		return "The argument " + arg + ` has the value "  ", which is empty, and a value is required. Give it a value and call again.`
@@ -214,13 +218,36 @@ func TestRefusedArgumentsReadNoJournal(t *testing.T) {
 		{"a_subtype_of_only_spaces", findBodies, map[string]any{"subtypes": []string{"  "}}, empty("subtypes")},
 		{"a_destination_of_only_spaces", systemDistance, map[string]any{"to_system": "  "}, empty("to_system")},
 		{"a_station_name_of_only_spaces", stationMarket, map[string]any{"station_name": "  "}, empty("station_name")},
-		// find_stations' own rules of updated_after come before the domain's.
-		{"an_updated_after_in_the_future", findStations, map[string]any{"updated_after": "3311-03-15"},
-			`The argument updated_after has the value "3311-03-15", which is later than now, so no record can have been updated since. ` +
-				"Give an earlier time, or leave updated_after out, and call again."},
-		{"an_updated_after_that_is_no_time", findStations, map[string]any{"updated_after": "soon"},
-			`The argument updated_after has the value "soon", which is not a time this tool reads. ` +
-				"Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, and call again."},
+		// The station searches' own rules of updated_after come before the
+		// domain's.
+		{"an_updated_after_in_the_future", findStations, map[string]any{"updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
+		{"an_updated_after_that_is_no_time", findStations, map[string]any{"updated_after": "soon"}, updatedAfterNotATime("soon")},
+		{"a_market_updated_after_in_the_future", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "buy", "updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
+		{"a_market_updated_after_that_is_no_time", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "buy", "updated_after": "soon"}, updatedAfterNotATime("soon")},
+		{"a_ship_updated_after_in_the_future", findShipsAndModules,
+			map[string]any{"ships": []string{"Anaconda"}, "updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
+		{"a_ship_updated_after_that_is_no_time", findShipsAndModules,
+			map[string]any{"ships": []string{"Anaconda"}, "updated_after": "soon"}, updatedAfterNotATime("soon")},
+		{"carrier_access_without_carriers_in_find_stations", findStations,
+			map[string]any{"carrier_docking_access": []string{"all"}}, carrierAccessRefusal("all")},
+		{"carrier_access_without_carriers_in_find_commodity_markets", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "buy", "carrier_docking_access": []string{"unknown", "all"}}, carrierAccessRefusal("unknown")},
+		{"carrier_access_without_carriers_in_find_ships_and_modules", findShipsAndModules,
+			map[string]any{"ships": []string{"Anaconda"}, "include_fleet_carriers": false, "carrier_docking_access": []string{"squadron_friends"}},
+			carrierAccessRefusal("squadron_friends")},
+		{"a_price_for_the_other_side", findCommodityMarkets,
+			map[string]any{"commodity": "Tritium", "intent": "sell", "max_price_cr": 50000}, wrongPriceRefusal("max_price_cr", "50000", "min_price_cr")},
+		{"a_ship_price_without_ships", findShipsAndModules,
+			map[string]any{"modules": []map[string]any{{"name": "Fuel Scoop"}}, "max_ship_price_cr": 50000000}, shipPriceRefusal("50000000")},
+		{"independent_with_another", findStations,
+			map[string]any{"allegiance": []string{"federation", "independent"}}, independentRefusal},
+		{"a_system_updated_after_in_the_future", findSystems, map[string]any{"updated_after": "3311-03-15"}, updatedAfterLater("3311-03-15")},
+		{"a_spectral_class_of_only_spaces", findStars, map[string]any{"spectral_class": []string{"  "}}, empty("spectral_class")},
+		{"a_least_above_a_most", findSystems,
+			map[string]any{"min_faction_influence_percent": 70, "max_faction_influence_percent": 10},
+			leastAboveMostRefusal("min_faction_influence_percent", "70", "max_faction_influence_percent")},
 	} {
 		for label, named := range map[string]string{"naming_no_system": "", "naming_a_system": "Sol"} {
 			t.Run(c.name+"/"+label, func(t *testing.T) {

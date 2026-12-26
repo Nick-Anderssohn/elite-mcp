@@ -1,0 +1,191 @@
+{
+  "name": "faction_reputation",
+  "description": "Reports the player's reputation with minor factions in Elite Dangerous, also with those of systems the player is not in: the last figure the game wrote for each faction, with the star system and the time it was written. With factions it answers for the factions named, one at 0 included; without, it lists every faction whose last figure is not 0, highest first, a page at a time. It reads the game's journal files on this PC, every one inside its look-back of 180 days, and changes nothing; it calls no outside service. The game writes the figure for each faction of a system in the line that places the player there, at a jump, at a login and after a death: a figure is as old as seen_at says, and what changed it since is not in it. Jumping to a system the faction is in, or logging in there, writes it again. The newest figure counts, whichever system it was written in. not_seen lists each faction named that no journal file read gives a figure for, a misspelt name among them: the reputation with it is not known, which is not a reputation of 0. counts_from says from when the files read count. reputation is the number the game wrote, which community tools read on a scale from -100 to 100; the server gives no word for it. factions takes up to 25 names, matched ignoring case and extra spaces. faction_records is one page of the factions, limit at a time, at most 50; total, page and next_page page through them, and at_zero counts the factions left out because their last figure is 0. The reputation with the superpowers is in commander_ranks, and the factions of the system the player is in, with their influence and states, are in current_system_politics. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"factions\": [\"Mother Gaia\"]}",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "factions": {
+        "description": "Only these minor factions, each by its name, such as Mother Gaia, one whose last figure is 0 included. Matched ignoring case and extra spaces. Every faction whose last figure is not 0 when absent.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 25,
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "limit": {
+        "default": 50,
+        "description": "Most factions on one page.",
+        "maximum": 50,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "description": "Which page of factions, from 0. Keep limit the same from page to page: a page starts at page times limit, so a later page asked with another limit skips or repeats rows.",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "age_seconds": {
+        "description": "How long ago the line of as_of was written, in whole seconds; never below zero. It is the age of that line, not of the answer. Absent with as_of.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "as_of": {
+        "description": "The time of the newest journal line the server has read, in UTC, RFC 3339. It stays the same from call to call while the game writes nothing. Absent when no line was read.",
+        "type": "string"
+      },
+      "at_zero": {
+        "description": "How many factions have a last figure of 0 and are left out of the list, 0 included. Given only when no faction was named.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "counts_from": {
+        "description": "The time the record counts from, in UTC, RFC 3339: the start of the oldest journal file read. Absent when that file's first line gave no time, or the record is not known.",
+        "type": "string"
+      },
+      "counts_from_reason": {
+        "description": "Which file that is: oldest_journal, the oldest journal file on this PC, or look_back_limit, the oldest inside the look-back, older files not being read. Absent when the record is not known.",
+        "type": "string"
+      },
+      "data_source": {
+        "description": "Where the data comes from.",
+        "type": "string"
+      },
+      "faction_records": {
+        "description": "One page of the factions, by reputation, highest first, then by name; those below 0 come last. Empty when there is none on the page, or when the record is not known, which not_known then says.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "faction": {
+              "description": "The minor faction, as the game names it.",
+              "type": "string"
+            },
+            "reputation": {
+              "description": "The player's reputation with the faction, as the game last wrote it: a number community tools read on a scale from -100 to 100, with no word.",
+              "type": "number"
+            },
+            "seen_at": {
+              "description": "The time of that line, in UTC, RFC 3339. The game writes such a line at a jump, at a login and after a death, for the factions of the system the player is then in.",
+              "type": "string"
+            },
+            "system": {
+              "description": "The star system of the line that gave the figure. The reputation is with the faction, in every system it is in.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "faction",
+            "reputation",
+            "system",
+            "seen_at"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "game_state": {
+        "description": "The game's state, from its journal: closed, starting or open. open is also a game that crashed, because a crash writes no closing line.",
+        "type": "string"
+      },
+      "login_in_progress": {
+        "description": "True while a login is still arriving; parts of the answer are then from before it.",
+        "type": "boolean"
+      },
+      "next_page": {
+        "description": "The page to ask for next. Absent when there are no more factions.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "not_known": {
+        "description": "Each part of the answer that is not known and is left out of it, with why. Empty when every part is known.",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "how_to_get_it": {
+              "description": "What makes the game write it, when something does.",
+              "type": "string"
+            },
+            "part": {
+              "description": "The property of the answer that is left out, such as place or ship.name.",
+              "type": "string"
+            },
+            "why": {
+              "description": "Why it is not known.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "why"
+          ],
+          "type": "object"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "not_seen": {
+        "description": "Given when factions names any: each name, as typed, its outer spaces trimmed, that no journal file read gives a figure for, a misspelt name among them. The reputation with it is not known, which is not a reputation of 0. Empty when every name was found.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      },
+      "page": {
+        "description": "This page, from 0. Absent when the record is not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "total": {
+        "description": "How many factions there are on every page: with factions, those the names match; without, those whose last figure is not 0. Absent when the record is not known.",
+        "type": [
+          "null",
+          "integer"
+        ]
+      },
+      "warnings": {
+        "description": "Things to know about this answer. One that says a part may not match the game ends with what the player can do in the game to refresh it. Empty when there are none.",
+        "items": {
+          "type": "string"
+        },
+        "type": [
+          "null",
+          "array"
+        ]
+      }
+    },
+    "required": [
+      "faction_records",
+      "game_state",
+      "login_in_progress",
+      "not_known",
+      "warnings",
+      "data_source"
+    ],
+    "type": "object"
+  }
+}

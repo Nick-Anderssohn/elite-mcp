@@ -1,0 +1,350 @@
+{
+  "count": 210,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "id": "9467047519657",
+      "id64": 9467047519657,
+      "name": "Lalande 21185",
+      "x": 0.3125,
+      "y": 7.5625,
+      "z": -3.375,
+      "distance": 8.28732088795891,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "High Tech",
+      "population": 48305922,
+      "body_count": 3,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.316733,
+          "name": "Example Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.120518,
+          "name": "Gendalla Free",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.138446,
+          "name": "Green Party of WISE 1506+7027",
+          "state": "Boom"
+        },
+        {
+          "active_states": [
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.231076,
+          "name": "Example Truckers",
+          "state": "Expansion"
+        },
+        {
+          "active_states": [
+            "Civil Liberty"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.193227,
+          "name": "Example Logistics",
+          "state": "Civil Liberty"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.314878,
+      "power_state_reinforcement": 249,
+      "power_state_undermining": 2041,
+      "updated_at": "2026-12-26T01:34:40Z"
+    },
+    {
+      "id": "18263140476329",
+      "id64": 18263140476329,
+      "name": "UV Ceti",
+      "x": -0.1875,
+      "y": -8.3125,
+      "z": -2.125,
+      "distance": 8.58186678409774,
+      "allegiance": "Federation",
+      "government": "Corporate",
+      "security": "Low",
+      "primary_economy": "Military",
+      "secondary_economy": "High Tech",
+      "population": 1599471,
+      "body_count": 2,
+      "controlling_minor_faction": "Example Defense Fleet",
+      "controlling_minor_faction_state": "Boom",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.147177,
+          "name": "EZ Aquarii Advanced Industries",
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Boom"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.464718,
+          "name": "Example Defense Fleet",
+          "recovering_states": [
+            "Expansion"
+          ],
+          "state": "Boom"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Feudal",
+          "influence": 0.106855,
+          "name": "Example Naval Fleet",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Civil War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.147177,
+          "name": "Future of EZ Aquarii",
+          "pending_states": [
+            "Expansion"
+          ],
+          "state": "Civil War"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Cooperative",
+          "influence": 0.134073,
+          "name": "Example Truckers",
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Exploited",
+      "power_state_control_progress": 0.299255,
+      "power_state_reinforcement": 242,
+      "power_state_undermining": 1702,
+      "updated_at": "2026-12-25T16:24:52Z"
+    },
+    {
+      "id": "7268024264105",
+      "id64": 7268024264105,
+      "name": "Ross 154",
+      "x": -1.9375,
+      "y": -1.84375,
+      "z": 9.3125,
+      "distance": 9.68896158329158,
+      "allegiance": "Independent",
+      "government": "Democracy",
+      "security": "Medium",
+      "primary_economy": "Refinery",
+      "secondary_economy": "Colony",
+      "population": 2006272,
+      "body_count": 9,
+      "controlling_minor_faction": "The Dark Wheel",
+      "controlling_minor_faction_state": "Expansion",
+      "minor_faction_presences": [
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.148262,
+          "name": "Barnard's Star Advanced Corp.",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "War"
+          ],
+          "allegiance": "Federation",
+          "government": "Democracy",
+          "influence": 0.148262,
+          "name": "Independents of Ross 154",
+          "state": "War"
+        },
+        {
+          "active_states": [
+            "Bust"
+          ],
+          "allegiance": "Independent",
+          "government": "Anarchy",
+          "influence": 0.010225,
+          "name": "Ross 154 Boys",
+          "state": "Bust"
+        },
+        {
+          "allegiance": "Independent",
+          "government": "Dictatorship",
+          "influence": 0.03272,
+          "name": "Ross 154 Dominion",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Infrastructure Failure"
+          ],
+          "allegiance": "Independent",
+          "government": "Corporate",
+          "influence": 0.082822,
+          "name": "Ross 154 Group",
+          "state": "Infrastructure Failure"
+        },
+        {
+          "allegiance": "Federation",
+          "government": "Corporate",
+          "influence": 0.110429,
+          "name": "Ross 154 Vision Partners",
+          "state": "None"
+        },
+        {
+          "active_states": [
+            "Boom",
+            "Expansion"
+          ],
+          "allegiance": "Independent",
+          "government": "Democracy",
+          "influence": 0.46728,
+          "name": "The Dark Wheel",
+          "recovering_states": [
+            "Infrastructure Failure"
+          ],
+          "state": "Expansion"
+        }
+      ],
+      "controlling_power": "Jerome Archer",
+      "power": [
+        "Aisling Duval",
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "power_state": "Fortified",
+      "power_state_control_progress": 0.382875,
+      "power_state_reinforcement": 1898,
+      "power_state_undermining": 17829,
+      "updated_at": "2026-12-26T08:38:57Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "distance": {
+        "max": 60,
+        "min": 0
+      },
+      "power_state": {
+        "value": [
+          "Exploited",
+          "Fortified"
+        ]
+      },
+      "power_state_control_progress": {
+        "comparison": "<=>",
+        "value": [
+          0.1,
+          0.9
+        ]
+      },
+      "power_state_reinforcement": {
+        "comparison": "<=>",
+        "value": [
+          100,
+          50000
+        ]
+      },
+      "power_state_undermining": {
+        "comparison": "<=>",
+        "value": [
+          1,
+          50000
+        ]
+      },
+      "updated_at": {
+        "comparison": "<=>",
+        "value": [
+          "2026-12-01T00:00:00Z",
+          "2026-12-26T10:59:31Z"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 3,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "6CB4EFFC-011B-11F2-9BAA-DE14B5112338",
+  "size": 3
+}

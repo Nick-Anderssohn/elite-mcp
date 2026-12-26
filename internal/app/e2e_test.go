@@ -497,14 +497,16 @@ func TestOutageEndToEnd(t *testing.T) {
 // before any request reaches Spansh: most are outside the tool's schema and
 // are rejected by the SDK, in its own words. find_commodity_markets requires
 // neither a commodity nor an intent in its schema, since a rare goods search
-// takes neither: a call with neither a commodity nor rare_goods, and a rare
-// goods call with an argument of one commodity, are refused by the tool's
-// own rules, and a commodity with no intent by the domain's, each still
-// before any request. The cases that name no starting system, or an empty
-// one, are not bad arguments: such a search starts from the player's
-// system. On this server, whose journal folder is the test's own missing
-// folder, each gets the error that names the journal folder flag, and
-// still sends no request.
+// may leave out both: a call with neither a commodity nor rare_goods, and a
+// rare goods call with an argument that means nothing there, are refused by
+// the tool's own rules. The domain's rules refuse a commodity with no intent,
+// a price limit of the wrong side or without what it limits, a least above
+// its most, independent beside another allegiance, and carrier_docking_access
+// with no fleet carriers included, each still before any request. The cases
+// that name no starting system, or an empty one, are not bad arguments: such a
+// search starts from the player's system. On this server, whose journal
+// folder is the test's own missing folder, each gets the error that names the
+// journal folder flag, and still sends no request.
 func TestBadArgumentsSendNoRequest(t *testing.T) {
 	market := func(extra map[string]any) map[string]any {
 		args := map[string]any{"reference_system": "Sol", "commodity": "Tritium", "intent": "buy"}
@@ -610,11 +612,20 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"market_max_age_zero", "find_commodity_markets", market(map[string]any{"max_age_days": 0})},
 		{"market_max_age_above_limit", "find_commodity_markets", market(map[string]any{"max_age_days": search.MaxAgeDaysLimit + 1})},
 		{"market_unknown_sort", "find_commodity_markets", market(map[string]any{"sort_by": "rating"})},
-		{"market_services", "find_commodity_markets", market(map[string]any{"services": []string{"refuel"}})},
-		{"market_rare_goods_with_commodity", "find_commodity_markets", rareGoods(map[string]any{"commodity": "Tritium"})},
+		// The market and the ship search take find_stations' filters, with the
+		// same closed lists and refusals, and neither takes what the other
+		// searches for.
+		{"market_ships", "find_commodity_markets", market(map[string]any{"ships": []string{"Anaconda"}})},
+		{"market_government_anarchy", "find_commodity_markets", market(map[string]any{"government": []string{"anarchy"}})},
+		{"market_updated_after_in_the_future", "find_commodity_markets", market(map[string]any{"updated_after": "2999-01-01T00:00:00Z"})},
 		{"market_rare_goods_to_sell", "find_commodity_markets", rareGoods(map[string]any{"intent": "sell"})},
-		{"market_rare_goods_min_quantity", "find_commodity_markets", rareGoods(map[string]any{"min_quantity": 5})},
 		{"market_rare_goods_by_price", "find_commodity_markets", rareGoods(map[string]any{"sort_by": "price"})},
+		// A limit on the price is of the side the player is on, and a rare
+		// goods search is one to buy.
+		{"market_max_price_to_sell", "find_commodity_markets", market(map[string]any{"intent": "sell", "max_price_cr": 51000})},
+		{"market_min_price_to_buy", "find_commodity_markets", market(map[string]any{"min_price_cr": 50000})},
+		{"market_price_zero", "find_commodity_markets", market(map[string]any{"max_price_cr": 0})},
+		{"market_rare_goods_min_price", "find_commodity_markets", rareGoods(map[string]any{"min_price_cr": 1000})},
 		{"market_rare_goods_not_a_boolean", "find_commodity_markets", rareGoods(map[string]any{"rare_goods": "yes"})},
 		{"ships_too_many", shipsTool, ships(map[string]any{"ships": []string{"Anaconda", "Python", "Cutter", "Corvette"}})},
 		{"ships_not_strings", shipsTool, ships(map[string]any{"ships": []any{5}})},
@@ -627,7 +638,11 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"module_unknown_property", shipsTool, ships(map[string]any{"modules": module(map[string]any{"mount": "fixed"})})},
 		{"ships_max_age_zero", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "max_age_days": 0})},
 		{"ships_include_settlements", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "include_settlements": true})},
-		{"ships_services", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "services": []string{"refuel"}})},
+		{"ships_commodity", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "commodity": "Tritium"})},
+		{"ships_government_anarchy", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "government": []string{"anarchy"}})},
+		{"ships_updated_after_that_is_no_time", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "updated_after": "last tuesday"})},
+		{"ships_price_without_ships", shipsTool, ships(map[string]any{"modules": module(nil), "max_ship_price_cr": 50000000})},
+		{"module_price_zero", shipsTool, ships(map[string]any{"modules": module(map[string]any{"max_price_cr": 0})})},
 		{"bodies_no_reference_system", bodiesTool, map[string]any{"landable": true}},
 		{"bodies_landable_not_a_boolean", bodiesTool, bodies(map[string]any{"landable": "yes"})},
 		{"bodies_materials_too_many", bodiesTool, bodies(map[string]any{"materials": materials(search.MaxMaterials+1, nil)})},
@@ -655,10 +670,18 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		// Spansh's own name of a genus is not a word of the tool.
 		{"bodies_spansh_genus_name", bodiesTool, bodies(map[string]any{"genera": []string{"Bacterial"}})},
 		{"bodies_genera_not_a_list", bodiesTool, bodies(map[string]any{"genera": "bacterium"})},
+		// A moon is a planet to Spansh, and so to the tool.
+		{"bodies_unknown_body_type", bodiesTool, bodies(map[string]any{"body_type": "moon"})},
 		{"station_name_not_a_string", "", map[string]any{"reference_system": "Sol", "station_name": 5}},
 		{"systems_no_reference_system", systemsTool, map[string]any{"faction_states": []string{"Boom"}}},
 		{"systems_unknown_allegiance", systemsTool, systems(map[string]any{"allegiance": []string{"Empire"}})},
 		{"systems_unknown_security", systemsTool, systems(map[string]any{"security": []string{"lawless"}})},
+		// Spansh's Anarchy is criminal here, engineer is a government of
+		// stations alone, and Spansh's own name of an economy is no word of
+		// the tool.
+		{"systems_government_anarchy", systemsTool, systems(map[string]any{"government": []string{"anarchy"}})},
+		{"systems_government_engineer", systemsTool, systems(map[string]any{"government": []string{"engineer"}})},
+		{"systems_unknown_primary_economy", systemsTool, systems(map[string]any{"primary_economy": []string{"High Tech"}})},
 		{"systems_unknown_power_state", systemsTool, systems(map[string]any{"power_state": []string{"controlled"}})},
 		{"systems_faction_states_not_strings", systemsTool, systems(map[string]any{"faction_states": []any{1}})},
 		{"systems_controlling_power_not_a_list", systemsTool, systems(map[string]any{"controlling_power": "Jerome Archer"})},
@@ -674,6 +697,10 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"systems_factions_absent_not_strings", systemsTool, systems(map[string]any{"factions_absent": []any{1}})},
 		{"systems_factions_absent_not_a_list", systemsTool, systems(map[string]any{"factions_absent": "Mother Gaia"})},
 		{"systems_controlling_faction_a_list", systemsTool, systems(map[string]any{"controlling_faction": []string{"Mother Gaia"}})},
+		{"systems_influence_above_100", systemsTool, systems(map[string]any{"min_faction_influence_percent": 100.1})},
+		{"systems_influence_least_above_most", systemsTool, systems(map[string]any{"min_faction_influence_percent": 60, "max_faction_influence_percent": 40})},
+		{"systems_faction_government_anarchy", systemsTool, systems(map[string]any{"faction_government": []string{"anarchy"}})},
+		{"systems_station_arrival_zero", systemsTool, systems(map[string]any{"max_station_arrival_ls": 0})},
 		{"station_controlling_faction_not_a_string", "", map[string]any{"reference_system": "Sol", "controlling_faction": 5}},
 		// The new filters of find_stations: anarchy is no government (the
 		// game's word, criminal, is), a fleet carrier is no station type, and
@@ -685,6 +712,19 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stations_updated_after_in_the_future", "", map[string]any{"reference_system": "Sol", "updated_after": "2999-01-01T00:00:00Z"}},
 		{"stations_updated_after_not_a_time", "", map[string]any{"reference_system": "Sol", "updated_after": "last tuesday"}},
 		{"stations_prohibited_commodity_not_a_string", "", map[string]any{"reference_system": "Sol", "prohibited_commodity": 5}},
+		// Spansh cannot look for a missing allegiance and a given one at once.
+		{"stations_allegiance_independent_with_another", "", map[string]any{"reference_system": "Sol", "allegiance": []string{"independent", "federation"}}},
+		// carrier_docking_access passes the schema and is refused by the
+		// domain when the search leaves every fleet carrier out, since it
+		// narrows them alone. Its closed list holds the row's words, not
+		// Spansh's, and station_market does not have it.
+		{"stations_carrier_access_without_carriers", "", map[string]any{"reference_system": "Sol", "carrier_docking_access": []string{"all"}}},
+		{"market_carrier_access_without_carriers", "find_commodity_markets", market(map[string]any{"carrier_docking_access": []string{"all"}})},
+		{"rare_goods_carrier_access_without_carriers", "find_commodity_markets", rareGoods(map[string]any{"carrier_docking_access": []string{"all"}})},
+		{"ships_carrier_access_without_carriers", shipsTool, ships(map[string]any{"ships": []string{"Anaconda"}, "carrier_docking_access": []string{"all"}})},
+		{"stations_carrier_access_unknown_word", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": []string{"Squadron Friends"}}},
+		{"stations_carrier_access_not_a_list", "", map[string]any{"reference_system": "Sol", "include_fleet_carriers": true, "carrier_docking_access": "all"}},
+		{"station_market_carrier_access", marketTool, stationMarket(map[string]any{"include_fleet_carriers": true, "carrier_docking_access": []string{"all"}})},
 		{"system_factions_system_not_a_string", "system_factions", map[string]any{"system": 5}},
 		{"system_factions_unknown_property", "system_factions", map[string]any{"system": "Sol", "limit": 5}},
 		{"stars_no_reference_system", starsTool, map[string]any{"kinds": []string{"neutron_star"}}},
@@ -694,6 +734,7 @@ func TestBadArgumentsSendNoRequest(t *testing.T) {
 		{"stars_zero_arrival", starsTool, stars(map[string]any{"max_arrival_ls": 0})},
 		{"stars_zero_distance", starsTool, stars(map[string]any{"max_distance_ly": 0})},
 		{"stars_scoopable_only", starsTool, stars(map[string]any{"scoopable_only": true})},
+		{"stars_too_many_spectral_classes", starsTool, stars(map[string]any{"spectral_class": []string{"M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "M9", "K0"}})},
 		{"station_market_no_station_name", marketTool, map[string]any{"reference_system": "Sol"}},
 		{"station_market_station_name_not_a_string", marketTool, stationMarket(map[string]any{"station_name": 5})},
 		// A name of only spaces passes the schema and is refused by the

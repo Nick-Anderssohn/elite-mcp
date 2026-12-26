@@ -72,6 +72,8 @@ var rowsKeys = map[string]string{
 	"synthesis":               recipeRows,
 	"missions":                missionRows,
 	"commander_ranks":         rankRows,
+	"career_statistics":       statisticsRows,
+	"faction_reputation":      factionRecordRows,
 	"stored_ships":            shipRows,
 	"stored_modules":          moduleRows,
 	"current_system_politics": factionRows,
@@ -104,8 +106,10 @@ type Scenario struct {
 	WantRows bool           // true when a correct answer today has at least one row
 	// Check reports what is wrong with a successful result, decoded from its
 	// JSON text, or nil when it could be a correct answer. It asserts only
-	// what is true of any correct answer. A search's check never asserts a
-	// count, a name or a price: those change daily. A distance's check
+	// what is true of any correct answer. A search's check asserts no
+	// count, name or price that the question does not give: those change
+	// daily. A question about one thing, the station a rare good comes from
+	// or a body by its name, has one row. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
 	// distance between two systems, do not change. A state scenario's check
 	// asserts exact values, because its journal folder is ours, and nothing
@@ -420,6 +424,52 @@ func All() []Scenario {
 			),
 		},
 		{
+			// The access narrows the fleet carriers alone: an ordinary
+			// station stays, and has no access. The server leaves the other
+			// carriers out of the page itself, so an answer can show fewer
+			// rows than the ten its page looked at.
+			ID:       "S10",
+			Question: "Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it.",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system":       "Colonia",
+				"max_distance_ly":        20,
+				"services":               []string{"repair"},
+				"include_fleet_carriers": true,
+				"carrier_docking_access": []string{"all"},
+			},
+			WantRows: true,
+			Check: all(
+				eachRow(byDistance,
+					atMost("distance_ly", 20),
+					listHas("services", "repair"),
+					fieldIsOneOf("kind", "station", "fleet_carrier"),
+					carrierAccessIsOneOf("all"),
+				),
+				resultPasses(atLeast("stations_scanned", 1)),
+				scannedIsShownPlusDropped(stationRows, 10),
+			),
+		},
+		{
+			// The body's name is looked up and the stations asked by its id, so
+			// it may be typed in any capitals. A body is named for a station on
+			// a surface alone.
+			ID:       "S11",
+			Question: "Which stations are on the surface of Mercury?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"body_name":        "mercury",
+				"max_distance_ly":  20,
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 20),
+				fieldIs("body", "Mercury"),
+				fieldIs("planetary", true),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -530,6 +580,114 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Station filters joined with a commodity, in one search. A row
+			// shows neither the services nor the trader, so the golden
+			// request and the adapter's own check of each row hold those.
+			ID:       "M6",
+			Question: "Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Gold",
+				"intent":           "sell",
+				"max_distance_ly":  60,
+				"services":         []string{"universal_cartographics"},
+				"material_trader":  []string{"raw"},
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Gold"),
+				eachRow(falling("price_cr"),
+					atMost("distance_ly", 60),
+					atLeast("quantity", 2),
+					atMost("market_age_hours", 72),
+					fieldIs("kind", "station"),
+				),
+			),
+		},
+		{
+			// A carrier of unknown access is kept because the call asks for
+			// it, and its row says unknown, never that it is open.
+			ID:       "M7",
+			Question: "Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may.",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system":       "Colonia",
+				"commodity":              "Tritium",
+				"intent":                 "buy",
+				"min_quantity":           1000,
+				"max_distance_ly":        100,
+				"max_age_days":           30,
+				"limit":                  25,
+				"include_fleet_carriers": true,
+				"carrier_docking_access": []string{"all", "unknown"},
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Tritium"),
+				eachRow(rising("price_cr"),
+					atLeast("quantity", 1000),
+					atMost("distance_ly", 100),
+					atMost("market_age_hours", 720),
+					fieldIsOneOf("kind", "station", "fleet_carrier"),
+					carrierAccessIsOneOf("all", "unknown"),
+				),
+				resultPasses(atLeast("stations_scanned", 1)),
+				scannedIsShownPlusDropped(stationRows, 25),
+			),
+		},
+		{
+			// The price and the stock are those of the same offer, and with a
+			// limit on the price the nearest station that meets it comes first.
+			ID:       "M8",
+			Question: "Where is the nearest station to Sol that sells at least 10,000 tons of Tritium for at most 51,000 credits a ton?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Tritium",
+				"intent":           "buy",
+				"min_quantity":     10000,
+				"max_price_cr":     51000,
+				"max_distance_ly":  50,
+				"sort_by":          "distance",
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Tritium"),
+				eachRow(byDistance,
+					atMost("distance_ly", 50),
+					atLeast("price_cr", 1),
+					atMost("price_cr", 51000),
+					atLeast("quantity", 10000),
+					atMost("market_age_hours", 72),
+				),
+			),
+		},
+		{
+			// A rare good named in a rare goods search: the one station it
+			// comes from, whether it has any in stock or not, with no other
+			// rare good of that station beside it.
+			ID:       "M9",
+			Question: "Which station does Lavian Brandy come from?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"rare_goods":       true,
+				"commodity":        "Lavian Brandy",
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("rare_goods", true),
+				resultIs("commodity", "Lavian Brandy"),
+				rowCount(stationRows, 1),
+				eachRow(anyOrder,
+					listFieldsAre("home_rare_goods", "commodity", "Lavian Brandy"),
+					fieldIs("rare_good", true),
+					fieldIs("home_station", true),
+				),
+			),
+		},
+		{
 			ID:       "MK1",
 			Question: "What does Daedalus in Sol buy and sell?",
 			Tool:     "station_market",
@@ -599,6 +757,49 @@ func All() []Scenario {
 				listHasEntry("modules", map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}),
 				listHasEntry("modules", map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}),
 				fieldIs("largest_pad", "large"),
+			),
+		},
+		{
+			// A station filter joined with a module, in one search. A row
+			// does not show the broker, so the golden request and the
+			// adapter's own check of each row hold it.
+			ID:       "P4",
+			Question: "Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"modules":           []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
+				"max_distance_ly":   60,
+				"technology_broker": []string{"human"},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 60),
+				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
+				atMost("outfitting_age_days", 30),
+			),
+		},
+		{
+			// An offer for which Spansh gives no price meets no limit, so each
+			// row gives the ship's price.
+			ID:       "P5",
+			Question: "Where within 50 ly of Sol can I buy a Python for less than 50 million credits?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"ships":             []string{"Python"},
+				"max_ship_price_cr": 50000000,
+				"max_distance_ly":   50,
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 50),
+				listHasEntryThat("ships",
+					fieldsAre(map[string]any{"name": "Python"}),
+					numberAtLeast("price_cr", 1),
+					numberAtMost("price_cr", 50000000),
+				),
+				atMost("shipyard_age_days", 30),
 			),
 		},
 		{
@@ -727,6 +928,26 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Every word of the name is in the names of the system's other
+			// bodies too, so more than one row means that the name was not
+			// matched as a whole.
+			ID:       "B8",
+			Question: "What is known of the body Shinrarta Dezhra A 1?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Shinrarta Dezhra",
+				"body_name":        "shinrarta dezhra a 1",
+			},
+			WantRows: true,
+			Check: all(
+				rowCount(bodyRows, 1),
+				eachBody(anyOrder,
+					fieldIs("name", "Shinrarta Dezhra A 1"),
+					fieldIs("system", "Shinrarta Dezhra"),
+				),
+			),
+		},
+		{
 			ID:       "Y1",
 			Question: "Which systems within 30 ly of Sol have a faction in Boom?",
 			Tool:     "find_systems",
@@ -852,7 +1073,7 @@ func All() []Scenario {
 					atMost("distance_ly", 15),
 					fieldIsNot("name", "Sol"),
 				),
-				scannedIsShownPlusDropped(10),
+				scannedIsShownPlusDropped(systemRows, 10),
 			),
 		},
 		{
@@ -970,6 +1191,65 @@ func All() []Scenario {
 					roleFollowsTheRule("Jerome Archer"),
 				),
 				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// A row shows Spansh's own words: Anarchy for the government the
+			// input, and the game, call criminal.
+			ID:       "Y14",
+			Question: "Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  60,
+				"government":       []string{"criminal"},
+				"primary_economy":  []string{"extraction", "refinery"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 60),
+				fieldIs("government", "Anarchy"),
+				fieldIsOneOf("primary_economy", "Extraction", "Refinery"),
+			),
+		},
+		{
+			// The faction that has the influence is among those the row lists.
+			ID:       "Y15",
+			Question: "In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":              "Sol",
+				"max_distance_ly":               60,
+				"min_faction_influence_percent": 70,
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 60),
+				listHasEntryThat("factions", numberAtLeast("influence_percent", 70)),
+			),
+		},
+		{
+			// One and the same station has the shipyard, the pad and the
+			// distance. A row does not show the service, so the golden request
+			// and the adapter's own check of each row hold it.
+			ID:       "Y16",
+			Question: "Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":       "Sol",
+				"max_distance_ly":        50,
+				"station_service":        "shipyard",
+				"station_large_pad_only": true,
+				"max_station_arrival_ls": 100,
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 50),
+				matchingStationGiven,
+				objectPasses("matching_station",
+					numberAtMost("arrival_ls", 100),
+					fieldsAre(map[string]any{"largest_pad": "large"}),
+				),
 			),
 		},
 		{
@@ -1565,6 +1845,29 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "EN4",
+			Question: "What raises my rank with Felicity Farseer, and with Domino Green?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"Felicity Farseer", "Domino Green"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The table has a text for Felicity Farseer, who works on ships,
+			// and none for Domino Green, who works on suits and hand weapons
+			// on foot: his row says that it is not known.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Domino Green", "Felicity Farseer"),
+				rowFieldsAre(engineerRows, "on_foot", true, false),
+				rowOf(engineerRows, 0, fieldStartsWith("how_to_raise_rank", "Not known")),
+				rowOf(engineerRows, 1, fieldHolds("how_to_raise_rank", "exploration data")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(engineerRows),
+				rowsHaveText(engineerRows, "how_to_raise_rank"),
+			),
+		},
+		{
 			ID:       "EP1",
 			Question: "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?",
 			Tool:     "engineering_plan",
@@ -1581,6 +1884,7 @@ func All() []Scenario {
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_assumed", true),
+					fieldIs("estimate", false),
 					objectFieldsAre("starts_at", map[string]any{"grade": 3.0, "from": "loadout"}),
 					listFieldsAre("grades", "rolls", 2.0, 4.0, 5.0),
 					objectFieldsAre("experimental_effect", map[string]any{"rolls": 1.0}),
@@ -1588,8 +1892,9 @@ func All() []Scenario {
 				resultIs("rolls_total", 12.0),
 				someRowOf(materialRows, above("shortfall", 0)),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
-				// Every engineer of the folder is at rank 5, so no grade is
-				// above the rank.
+				// Every engineer of the folder is at rank 5, which rises no
+				// more, so the count is exact.
+				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
@@ -1598,7 +1903,9 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1619,12 +1926,15 @@ func All() []Scenario {
 				rowFieldsAre(planRows, "engineer", "Professor Palin", "Hera Tani"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_assumed", true),
+					fieldIs("estimate", false),
 					listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0),
 				),
 				resultIs("rolls_total", 31.0),
 				resultPasses(above("kinds_short", 0)),
 				resultGives("early_move_note"),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				// Both engineers are at rank 5, so the count is exact.
+				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
@@ -1633,7 +1943,9 @@ func All() []Scenario {
 				rowCountUnlessListed(planRows, "loadout", 2),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1645,20 +1957,23 @@ func All() []Scenario {
 			}}},
 			Journals: engineersFolder,
 			WantRows: true,
-			// The player is at rank 3 with her, so grades 1 to 3 take 3, 4
-			// and 5 rolls, and grades 4 and 5, above the rank, are counted at
-			// their own rank, 5 rolls each, and marked: 22 in all, and the
-			// note says that the totals leave out the rolls that raise the
-			// rank. A kind of module needs no loadout.
+			// The player is at rank 3 with her, so grades 1 and 2 take 3 and 4
+			// rolls. The third roll of grade 3 raises the rank to 4, and the
+			// third of grade 4 to 5, so grades 3, 4 and 5 take 5 rolls each:
+			// 22 in all. The plan's own rolls raise the rank to every grade,
+			// so none is marked, and the count, which rests on the rises, is
+			// an estimate. A kind of module needs no loadout.
 			Check: all(
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_rank", 3.0),
+					fieldIs("estimate", true),
 					listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0),
-					listFieldsAre("grades", "rank_must_rise_first", false, false, false, true, true),
+					noGradeMarked,
 				),
 				resultIs("rolls_total", 22.0),
-				resultPasses(fieldStartsWith("rank_rise_note", "2 grades of this plan are marked rank_must_rise_first")),
+				resultIs("estimate", true),
+				resultPasses(fieldHasText("rank_rise_note")),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1666,7 +1981,9 @@ func All() []Scenario {
 				hasAtLeastOneRow(planRows),
 				givenNumberNotBelowZero("rolls_total"),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1686,10 +2003,13 @@ func All() []Scenario {
 			Check: all(
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
+					fieldIs("estimate", false),
 					objectFieldsAre("starts_at", map[string]any{"grade": 4.0, "from": "loadout"}),
 					listFieldsAre("grades", "rolls", 3.0, 5.0),
 				),
 				resultIs("rolls_total", 8.0),
+				resultIs("estimate", false),
+				resultLacks("rank_rise_note"),
 				resultHas("ship", fieldsAre(map[string]any{
 					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
 				})),
@@ -1702,12 +2022,55 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 				givenObjectWithType("ship"),
 				shipNamesNotBlank("ship"),
 				storageFlagIsTrue,
 			),
 			ShipFromFolder: true,
+		},
+		{
+			ID:       "EP5",
+			Question: "I want two frame shift drives at grade 5 Increased Range from Felicity Farseer. How many rolls will both take?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{
+				map[string]any{"label": "first drive", "blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer"},
+				map[string]any{"label": "second drive", "blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer"},
+			}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The first drive takes the rank with her from 3 to 5, as in EP3,
+			// so the second takes 1 to 5 rolls: 22 and 15, 37 in all. Counted
+			// apart, each at rank 3, they would come out at 44. Every grade is
+			// reached by the plan's own rolls, so there is nothing to do
+			// first.
+			Check: all(
+				rowFieldsAre(planRows, "label", "first drive", "second drive"),
+				rowOf(planRows, 0, listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0)),
+				rowOf(planRows, 1, listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0)),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer", "Felicity Farseer"),
+					fieldIs("estimate", true),
+					noGradeMarked,
+					fieldAbsent("extra_rolls"),
+					fieldAbsent("do_first"),
+				),
+				resultIs("rolls_total", 37.0),
+				resultIs("estimate", true),
+				resultPasses(fieldHasText("rank_rise_note")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				hasAtLeastOneRow(planRows),
+				givenNumberNotBelowZero("rolls_total"),
+				planMaterialsAreSound,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
+			),
 		},
 		{
 			ID:       "TR1",
@@ -2576,13 +2939,13 @@ func All() []Scenario {
 			// folder holds nothing, as typed in no_record.
 			Check: all(
 				exobiologyRecordsAre(pick(exobiologyBodies(), 2, 3)...),
-				noRecordIs("Pluto"),
+				textsAre("no_record", "Pluto"),
 				resultIs("total", 2.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(2, exoAurasusValue+exoFractusValue, 0, 0))),
 				resultHas("unmatched_sales", fieldsAre(exobiologyUnmatched)),
 				notListed(bodyRecordsPart),
 			),
-			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
 		},
 		{
 			ID:       "EX5",
@@ -2597,14 +2960,222 @@ func All() []Scenario {
 			// empty.
 			Check: all(
 				exobiologyRecordsAre(exobiologyBodies()[3], exobiologyBodies()[4], exobiologyGanymede()),
-				noRecordIs(),
+				textsAre("no_record"),
 				resultIs("total", 3.0),
 				resultHas("unsold", fieldsAre(exobiologyUnsold(1, exoFractusValue, 0, 0))),
 				notListed(bodyRecordsPart),
 			),
-			LiveCheck: exobiologyLiveCheckWith(noRecordGivenWithAtMost(3)),
+			LiveCheck: exobiologyLiveCheckWith(namesGivenWithAtMost("no_record", bodyRecordsPart, 3)),
+		},
+		{
+			ID:       "ST1",
+			Question: "How far from the start have I been?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{"sections": []string{"exploration"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The section is matched ignoring case, and its figures are those
+			// of the newer login's line, a decimal with every digit the game
+			// wrote; statistics_as_of is that line's time.
+			Check: all(
+				careerSectionsAre(pick(careerSections(), 3)...),
+				resultIsBeforeAsOf("statistics_as_of", careerLastLineAt.Sub(careerStatisticsAt)),
+				textsAre("sections_not_found"),
+				resultLacks("section_names"),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(
+				namesGivenWithAtMost("sections_not_found", statisticsPart, 1), rowsAtMost(statisticsRows, 1),
+			),
+		},
+		{
+			ID:       "ST2",
+			Question: "What are my career statistics in the game?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{},
+			Journals: careerFolder,
+			WantRows: true,
+			// Every section of the newer login's line in order of name, which
+			// is not the line's order, with every figure: the whole number of
+			// nine digits, a section of a made-up name, and one that holds no
+			// number, whose two values are counted. The one value of the line
+			// that is no section is counted too.
+			Check: all(
+				careerSectionsAre(careerSections()...),
+				resultIsBeforeAsOf("statistics_as_of", careerLastLineAt.Sub(careerStatisticsAt)),
+				resultIs("values_outside_sections", 1.0),
+				resultLacks("sections_not_found"),
+				resultLacks("section_names"),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(),
+		},
+		{
+			ID:       "ST3",
+			Question: "What do my statistics say about my bank account and about piracy?",
+			Tool:     "career_statistics",
+			Args:     map[string]any{"sections": []string{"bank account", "Piracy"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The name of two words finds the section the game joins with an
+			// underscore, the Merc Coin among its figures; the other, of
+			// which the line has no section, is given back as typed, with the
+			// names of every section to choose from.
+			Check: all(
+				careerSectionsAre(pick(careerSections(), 0)...),
+				textsAre("sections_not_found", "Piracy"),
+				textsAre("section_names", careerBankAccount, careerCombat, careerMadeUpSection, careerExploration, careerNoFigures),
+				resultLacks("sections_left_out"),
+				notListed(statisticsPart),
+			),
+			LiveCheck: careerStatisticsLiveCheckWith(
+				namesGivenWithAtMost("sections_not_found", statisticsPart, 2), rowsAtMost(statisticsRows, 2),
+			),
+		},
+		{
+			ID:       "FR1",
+			Question: "What is my reputation with Mother Gaia?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"factions": []string{"mother gaia"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// The faction is matched ignoring case, and its figure is found
+			// in the older file, with the system and the time of the jump
+			// that gave it: the player is in another system now.
+			Check: all(
+				careerRecordsAre(careerGaia),
+				rowsAreBeforeAsOf(factionRecordRows, "seen_at", careerLastLineAt.Sub(careerJumpedAt)),
+				textsAre("not_seen"),
+				resultLacks("at_zero"),
+				resultIs("total", 1.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				resultGives("counts_from"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				namesGivenWithAtMost("not_seen", factionRecordsPart, 1), rowsAtMost(factionRecordRows, 1),
+			),
+		},
+		{
+			ID:       "FR2",
+			Question: "Which minor factions do I have a reputation with?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{},
+			Journals: careerFolder,
+			WantRows: true,
+			// Every faction of both files whose last figure is not 0, highest
+			// first: two equal figures in order of name, the newer figure of
+			// the faction both files give one for, and the faction below 0
+			// last. The two at 0 are counted.
+			Check: all(
+				careerRecordsAre(careerFactions()...),
+				rowsAreBeforeAsOf(factionRecordRows, "seen_at",
+					careerLastLineAt.Sub(careerJumpedAt), careerLastLineAt.Sub(careerPlacedAt), careerLastLineAt.Sub(careerJumpedAt),
+					careerLastLineAt.Sub(careerPlacedAt), careerLastLineAt.Sub(careerJumpedAt)),
+				resultIs("at_zero", 2.0),
+				resultLacks("not_seen"),
+				resultIs("total", 5.0),
+				resultIs("page", 0.0),
+				resultLacks("next_page"),
+				resultIs("counts_from_reason", "oldest_journal"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				reputationsAreRanked, knownOrListed("at_zero", factionRecordsPart, numberNotBelowZero),
+			),
+		},
+		{
+			ID:       "FR3",
+			Question: "How do I stand with Mother Gaia, Example Dock Workers and Example Nomads?",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"factions": []string{"Mother Gaia", "Example Dock Workers", "Example Nomads"}},
+			Journals: careerFolder,
+			WantRows: true,
+			// A faction named is given whatever its last figure is, 0 among
+			// them; the one no line gave a figure for is given back as typed,
+			// and has no row and no figure of 0.
+			Check: all(
+				careerRecordsAre(careerGaia, careerDockWorkers),
+				textsAre("not_seen", "Example Nomads"),
+				resultLacks("at_zero"),
+				resultIs("total", 2.0),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				namesGivenWithAtMost("not_seen", factionRecordsPart, 3), rowsAtMost(factionRecordRows, 3),
+			),
+		},
+		{
+			ID:       "FR4",
+			Question: "Show me more of those factions.",
+			Tool:     "faction_reputation",
+			Args:     map[string]any{"limit": 2, "page": 1},
+			Journals: careerFolder,
+			WantRows: true,
+			// The second page of two of FR2's rows: the total and the count
+			// of those at 0 are of every page, and there is a third.
+			Check: all(
+				careerRecordsAre(pick(careerFactions(), 2, 3)...),
+				resultIs("total", 5.0),
+				resultIs("page", 1.0),
+				resultIs("next_page", 2.0),
+				resultIs("at_zero", 2.0),
+				resultLacks("not_seen"),
+				notListed(factionRecordsPart),
+			),
+			LiveCheck: factionReputationLiveCheckWith(
+				reputationsAreRanked, knownOrListed("at_zero", factionRecordsPart, numberNotBelowZero), rowsAtMost(factionRecordRows, 2),
+			),
 		},
 	}
+}
+
+// careerStatisticsLiveCheckWith returns the LiveCheck of ST1 to ST3, what
+// holds of any answer of career_statistics, with the rules of extra after it:
+// statistics_as_of a text unless the statistics are listed in not_known; the
+// sections a list, each sound by statisticsAreSound; each count, when given,
+// a whole number above 0; and each list of names, when given, a list of
+// texts. It requires no number of sections and no section or figure by name.
+func careerStatisticsLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("statistics_as_of", statisticsPart, nonEmptyText),
+		isAListOfRows(statisticsRows),
+		statisticsAreSound,
+		wholeAboveZeroWhenGiven("sections_left_out"),
+		wholeAboveZeroWhenGiven("values_outside_sections"),
+		textsWhenGiven("sections_not_found"),
+		textsWhenGiven("section_names"),
+	}
+	return liveChecks(append(rules, extra...)...)
+}
+
+// factionReputationLiveCheckWith returns the LiveCheck of FR1 to FR4, what
+// holds of any answer of faction_reputation, with the rules of extra after
+// it: where the record counts from one of its two reasons, or the record
+// listed in not_known; the factions a list, each with its name, its system
+// and its time as texts and its reputation a number; total not below the
+// rows shown unless the record is listed; at_zero, when given, not below 0;
+// and not_seen, when given, a list of texts. It requires no number of
+// factions and no range of a reputation.
+func factionReputationLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
+	rules := []liveRule{
+		gameStateIsAState,
+		ageIsNotBelowZero,
+		knownOrListed("counts_from_reason", factionRecordsPart, isOneOf(factionCountsFromReasons...)),
+		isAListOfRows(factionRecordRows),
+		rowsHaveText(factionRecordRows, "faction", "system", "seen_at"),
+		rowsAreNumbers(factionRecordRows, "reputation"),
+		totalCoversRows(factionRecordRows, factionRecordsPart),
+		notBelowZeroWhenGiven("at_zero"),
+		textsWhenGiven("not_seen"),
+	}
+	return liveChecks(append(rules, extra...)...)
 }
 
 // exobiologyLiveCheckWith returns the LiveCheck of EX1 to EX5, what holds of
@@ -2626,7 +3197,7 @@ func exobiologyLiveCheckWith(extra ...liveRule) func(map[string]any) []Finding {
 		totalCoversRows(bodyRecordRows, bodyRecordsPart),
 		exobiologyUnsoldIsSound,
 		unmatchedSalesAreSound,
-		noRecordIsTexts,
+		textsWhenGiven("no_record"),
 	}
 	return liveChecks(append(rules, extra...)...)
 }
@@ -2986,7 +3557,7 @@ const (
 	powerplayCargoUnits  = 6
 )
 
-// The stored journal folder of EN1 to EN3, and of EP3.
+// The stored journal folder of EN1 to EN4, and of EP3 and EP5.
 const engineersFolder = "engineers"
 
 // The stored journal folder of EP1 and EP2.
@@ -3736,25 +4307,6 @@ func speciesIs(species []map[string]any, want map[string]any) error {
 	return nil
 }
 
-// noRecordIs returns a Check that requires the result's no_record to be a
-// list of exactly names, in order: the names typed that matched no body.
-func noRecordIs(names ...string) func(map[string]any) error {
-	return func(result map[string]any) error {
-		got, ok := result["no_record"].([]any)
-		if !ok {
-			return fmt.Errorf("the result's no_record is %v, want a list", result["no_record"])
-		}
-		want := make([]any, len(names))
-		for i, n := range names {
-			want[i] = n
-		}
-		if !reflect.DeepEqual(got, want) {
-			return fmt.Errorf("the result's no_record is %v, want %v", got, want)
-		}
-		return nil
-	}
-}
-
 // namesAre reports what keeps the record's list field from holding exactly
 // the names of want, in any order, or nil.
 func namesAre(row map[string]any, field string, want []string) error {
@@ -3783,6 +4335,118 @@ func sameNames(a, b []string) bool {
 	slices.Sort(a)
 	slices.Sort(b)
 	return slices.Equal(a, b)
+}
+
+// The stored journal folder of ST1 to ST3 and FR1 to FR4, the lists of the
+// answers of career_statistics and faction_reputation, the parts not_known
+// lists when either is not known, and the values the folder holds that their
+// checks assert. The systems are well-known public ones, Mother Gaia is a
+// faction of the game's own story, and every other faction, one section of
+// the statistics, and every time, figure and reputation is made up. Its
+// builder, in this package's tests, writes the same values.
+const (
+	careerFolder       = "career"
+	statisticsRows     = "statistics"
+	statisticsPart     = "statistics"
+	factionRecordRows  = "faction_records"
+	factionRecordsPart = "faction_records"
+
+	// The sections of the newer login's statistics, in order of name: four
+	// the builder writes, one of them of a made-up name, and the object with
+	// no number in it that ends every line journaltest builds.
+	careerBankAccount   = "Bank_Account"
+	careerCombat        = "Combat"
+	careerMadeUpSection = "Example_Section"
+	careerExploration   = "Exploration"
+	careerNoFigures     = "Unread_Nested"
+	// Their figures: a whole number of nine digits and decimals among them.
+	careerWealth          = 987654321
+	careerMercCoins       = 60
+	careerBountiesClaimed = 12
+	careerBountyProfit    = 250000.5
+	careerMadeUpFigure    = 7
+	careerSystemsVisited  = 345
+	careerDistance        = 2345.678912
+
+	// The two systems of the folder: the player jumps to Sol in the older
+	// file and logs in in Alpha Centauri in the newer.
+	careerSol      = "Sol"
+	careerCentauri = "Alpha Centauri"
+	// careerOlderTradersFigure is the figure the older file gives the
+	// faction both files give one for, and no answer shows.
+	careerOlderTradersFigure = 45.0
+)
+
+// The times of the folder career: the jump that gives the figures of Sol, in
+// the older file; and in the newer the login's statistics, its place line and
+// the folder's newest line, which as_of gives. A check compares the time
+// between two of them, since a test may ask the folder moved in time.
+var (
+	careerJumpedAt     = time.Date(2026, 12, 9, 19, 20, 0, 0, time.UTC)
+	careerLoggedInAt   = time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	careerStatisticsAt = careerLoggedInAt.Add(7 * time.Second)
+	careerPlacedAt     = careerLoggedInAt.Add(10 * time.Second)
+	careerLastLineAt   = careerLoggedInAt.Add(15 * time.Second)
+)
+
+// factionCountsFromReasons are the reasons an answer of faction_reputation
+// can give for the time it counts from.
+var factionCountsFromReasons = []any{"oldest_journal", "look_back_limit"}
+
+// careerSections returns the rows of career_statistics for the newer login's
+// line of the folder career, in order of name.
+func careerSections() []map[string]any {
+	return []map[string]any{
+		{"section": careerBankAccount, "figures": map[string]any{"Current_Wealth": float64(careerWealth), "MercCoins_Current": float64(careerMercCoins)}},
+		{"section": careerCombat, "figures": map[string]any{"Bounties_Claimed": float64(careerBountiesClaimed), "Bounty_Hunting_Profit": careerBountyProfit}},
+		{"section": careerMadeUpSection, "figures": map[string]any{"Example_Figure": float64(careerMadeUpFigure)}},
+		{"section": careerExploration, "figures": map[string]any{"Systems_Visited": float64(careerSystemsVisited), "Greatest_Distance_From_Start": careerDistance}},
+		{"section": careerNoFigures, "figures": map[string]any{}, "not_shown": 2.0},
+	}
+}
+
+// careerSectionsAre returns a Check that requires the statistics to be
+// exactly the rows of want, in order, each with every figure and its count of
+// values not shown.
+func careerSectionsAre(want ...map[string]any) func(map[string]any) error {
+	return rowsExactly(statisticsRows, []string{"section", "figures", "not_shown"}, want...)
+}
+
+// careerFaction is one faction of the folder career: its name, its last
+// figure, and the system of the line that gave it.
+type careerFaction struct {
+	name       string
+	reputation float64
+	system     string
+}
+
+// The factions of the folder career, each with its last figure: the first
+// five not at 0 and the other two at 0.
+var (
+	careerGaia        = careerFaction{motherGaia, 62.5, careerSol}
+	careerLeague      = careerFaction{"Example Centauri League", 35, careerCentauri}
+	careerMiners      = careerFaction{"Example Miners Union", 35, careerSol}
+	careerTraders     = careerFaction{"Example Traders Guild", 20.25, careerCentauri}
+	careerCorsairs    = careerFaction{"Example Corsairs", -12.5, careerSol}
+	careerRangers     = careerFaction{"Example Rangers", 0, careerSol}
+	careerDockWorkers = careerFaction{"Example Dock Workers", 0, careerCentauri}
+)
+
+// careerFactions returns the factions of the folder career not at 0, highest
+// first and then by name.
+func careerFactions() []careerFaction {
+	return []careerFaction{careerGaia, careerLeague, careerMiners, careerTraders, careerCorsairs}
+}
+
+// careerRecordsAre returns a Check that requires the factions of an answer of
+// faction_reputation to be exactly want, in order, each with its figure and
+// its system.
+func careerRecordsAre(want ...careerFaction) func(map[string]any) error {
+	rows := make([]map[string]any, len(want))
+	for i, f := range want {
+		rows[i] = map[string]any{"faction": f.name, "reputation": f.reputation, "system": f.system}
+	}
+	return rowsExactly(factionRecordRows, []string{"faction", "reputation", "system"}, rows...)
 }
 
 // The stored journal folder of UV1, its two lists of rows, and the factions

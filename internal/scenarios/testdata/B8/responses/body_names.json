@@ -1,0 +1,186 @@
+{
+  "min_max": [
+    {
+      "id64": 396320699486081754,
+      "name": "Shinrarta Dezhra A 1",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 36032729296442074,
+      "name": "Shinrarta Dezhra",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 648522278618829530,
+      "name": "Shinrarta Dezhra AB 1",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 540435887561937626,
+      "name": "Shinrarta Dezhra B 1",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 432349496505045722,
+      "name": "Shinrarta Dezhra A 2",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 468378293524009690,
+      "name": "Shinrarta Dezhra A 3",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 720579872656757466,
+      "name": "Shinrarta Dezhra AB 1 a",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 2017616565339460314,
+      "name": "Shinrarta Dezhra AB 3",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 1080867842846397146,
+      "name": "Shinrarta Dezhra AB 2",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 756608669675721434,
+      "name": "Shinrarta Dezhra AB 1 b",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 864695060732613338,
+      "name": "Shinrarta Dezhra AB 1 c",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 900723857751577306,
+      "name": "Shinrarta Dezhra AB 1 d",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 936752654770541274,
+      "name": "Shinrarta Dezhra AB 1 e",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 1008810248808469210,
+      "name": "Shinrarta Dezhra AB 1 f",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 576464684580901594,
+      "name": "Shinrarta Dezhra B 2",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 612493481599865562,
+      "name": "Shinrarta Dezhra B 3",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 1152925436884325082,
+      "name": "Shinrarta Dezhra AB 2 a",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 2089674159377388250,
+      "name": "Shinrarta Dezhra AB 3 a",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 792637466694685402,
+      "name": "Shinrarta Dezhra AB 1 b a",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    },
+    {
+      "id64": 1477184610055000794,
+      "name": "Shinrarta Dezhra AB 2 i",
+      "system_id64": 3932277478106,
+      "system_x": 55.71875,
+      "system_y": 17.59375,
+      "system_z": 27.15625
+    }
+  ],
+  "values": [
+    "Shinrarta Dezhra A 1",
+    "Shinrarta Dezhra",
+    "Shinrarta Dezhra AB 1",
+    "Shinrarta Dezhra B 1",
+    "Shinrarta Dezhra A 2",
+    "Shinrarta Dezhra A 3",
+    "Shinrarta Dezhra AB 1 a",
+    "Shinrarta Dezhra AB 3",
+    "Shinrarta Dezhra AB 2",
+    "Shinrarta Dezhra AB 1 b",
+    "Shinrarta Dezhra AB 1 c",
+    "Shinrarta Dezhra AB 1 d",
+    "Shinrarta Dezhra AB 1 e",
+    "Shinrarta Dezhra AB 1 f",
+    "Shinrarta Dezhra B 2",
+    "Shinrarta Dezhra B 3",
+    "Shinrarta Dezhra AB 2 a",
+    "Shinrarta Dezhra AB 3 a",
+    "Shinrarta Dezhra AB 1 b a",
+    "Shinrarta Dezhra AB 2 i"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "stations": [
+    {
+      "arrival_ls": 503,
+      "distance_ly": 16,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "Example Hub",
+      "outfitting_age_days": 1,
+      "outfitting_updated_at": "2026-12-25T04:20:10Z",
+      "planetary": false,
+      "system": "AD Leonis",
+      "type": "Dodec Starport"
+    },
+    {
+      "arrival_ls": 667,
+      "distance_ly": 16.74,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "Solo Orbiter",
+      "outfitting_age_days": 0,
+      "outfitting_updated_at": "2026-12-25T23:44:03Z",
+      "planetary": false,
+      "system": "Altair",
+      "type": "Orbis Starport"
+    },
+    {
+      "arrival_ls": 751,
+      "distance_ly": 28.37,
+      "kind": "station",
+      "largest_pad": "large",
+      "modules": [
+        {
+          "class": 5,
+          "name": "Frame Shift Drive",
+          "price_cr": 5103953,
+          "rating": "A"
+        }
+      ],
+      "name": "Hurley City",
+      "outfitting_age_days": 7,
+      "outfitting_updated_at": "2026-12-19T02:38:22Z",
+      "planetary": false,
+      "system": "FK Aquarii",
+      "type": "Coriolis Starport"
+    }
+  ],
+  "total": 25,
+  "total_is_capped": false
+}

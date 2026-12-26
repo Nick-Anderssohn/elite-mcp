@@ -71,6 +71,7 @@ func TestEveryEventCarriesItsTime(t *testing.T) {
 		commander.OrganicScanned{Stamp: s},
 		commander.OrganicDataSold{Stamp: s},
 		commander.SurfaceSignalsFound{Stamp: s},
+		commander.StatisticsListed{Stamp: s},
 	}
 	for _, e := range events {
 		if !e.When().Equal(at) {

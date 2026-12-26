@@ -54,8 +54,32 @@
 // `CrimeConfirm`, `CrimeBountyPayoff` and `Surrender`); and the market trade
 // lines, in `trades.go` (`MarketBuy` and `MarketSell`); and the exobiology
 // lines, in `exobiology.go` (`ScanOrganic`, `SellOrganicData` and
-// `SAASignalsFound`); chat, friends and wing lines have none, and no `Scan`
-// line has a row.
+// `SAASignalsFound`); and the `Statistics` line, in `statistics.go`; chat,
+// friends and wing lines have none, and no `Scan` line has a row.
+//
+// # The statistics line
+//
+// `Statistics`, the game's own lifetime statistics of the player, gives one
+// `commander.StatisticsListed` whatever it holds, and requires its time alone.
+// The package keeps no list of sections or figures: it gives every one the
+// line holds, under the game's own name, so one a game update adds is given
+// too. A key of the line but `timestamp` and `event` whose value is an object
+// is a section, an empty object among them, and a key of a section whose value
+// is a JSON number from `-commander.MaxStatisticsFigure` to
+// `commander.MaxStatisticsFigure` is a figure, a `float64` that is never
+// rounded, added to or given a unit. A number past that, which a `float64` may
+// not hold as the game wrote it, is left out and counted, never passed on
+// altered.
+//
+// What is left out is only counted, never opened or kept: in its section, any
+// value that is no such number, a text, a flag, `null`, a list, an object or a
+// number out of range, and one whose name is blank or has more than
+// `commander.MaxStatisticsNameBytes`, 80, bytes; and for the line, a value of
+// its own that is no object, and a section whose name is blank or too long.
+// The sections, and the figures of each, are in order of name, byte by byte. A
+// name written twice in one object is the later one's. A notoriety, which only
+// the lines of builds before update 4.5.0.0 hold, is a figure like any other
+// and feeds no rule.
 //
 // # Exobiology lines
 //
@@ -155,7 +179,8 @@
 // `CrimeType`; not a payment's `Amount`, `BrokerPercentage`, `ShipID` or
 // `Faction_Localised`; not a payoff's `WasGlobalPayoff` or `MaxTierPaidOff`;
 // and not an entry's `FactionID`, `PowerID`, `Hostile` or `CrimeTier`.
-// `CrimeVictim` and `Statistics` have no row, so no notoriety is read.
+// `CrimeVictim` has no row, and a notoriety, which only the `Statistics` lines
+// of builds before 4.5.0.0 hold, is a figure like any other and feeds no rule.
 //
 // # The loadout, and what is never read
 //

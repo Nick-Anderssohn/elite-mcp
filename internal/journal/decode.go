@@ -119,7 +119,7 @@ var decoders = map[string]decoder{
 
 	// The crime and payment lines, in crimes.go. Each requires its time
 	// alone, and none reads a crime's Victim, which can name a pilot.
-	// CrimeVictim, a crime against the player, and Statistics have no row.
+	// CrimeVictim, a crime against the player, has no row.
 	"CommitCrime":       decodeCommitCrime,
 	"PayFines":          payment(commander.CrimeFine),
 	"PayBounties":       payment(commander.CrimeBounty),
@@ -140,6 +140,11 @@ var decoders = map[string]decoder{
 	"ScanOrganic":     decodeScanOrganic,
 	"SellOrganicData": decodeSellOrganicData,
 	"SAASignalsFound": decodeSAASignalsFound,
+
+	// The game's lifetime statistics of the player, in statistics.go. The
+	// line requires its time alone, and keeps every section and figure it
+	// holds, under the game's own names.
+	"Statistics": decodeStatistics,
 }
 
 // decodeLine decodes one line through the table. known is false for a line

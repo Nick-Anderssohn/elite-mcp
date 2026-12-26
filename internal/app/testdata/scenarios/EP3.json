@@ -10,6 +10,7 @@
       "engineer_assumed": false,
       "engineer_rank": 3,
       "engineer_unlocked": true,
+      "estimate": true,
       "grades": [
         {
           "grade": 1,
@@ -72,7 +73,7 @@
               "name": "Eccentric Hyperspace Trajectories"
             }
           ],
-          "rank_must_rise_first": true,
+          "rank_must_rise_first": false,
           "rolls": 5
         },
         {
@@ -91,15 +92,12 @@
               "name": "Datamined Wake Exceptions"
             }
           ],
-          "rank_must_rise_first": true,
+          "rank_must_rise_first": false,
           "rolls": 5
         }
       ],
       "label": "Entry 1: Frame Shift Drive",
       "module": "Frame Shift Drive",
-      "notes": [
-        "The player's rank with Felicity Farseer must rise before each grade marked rank_must_rise_first, by rolls not counted here; such a grade is counted at its own rank."
-      ],
       "rolls": 22,
       "starts_at": {
         "from": "nothing",
@@ -109,6 +107,7 @@
       "target_grade": 5
     }
   ],
+  "estimate": true,
   "game_state": "open",
   "login_in_progress": false,
   "materials": [
@@ -240,7 +239,7 @@
       "why": "It is in no journal file on this PC."
     }
   ],
-  "rank_rise_note": "2 grades of this plan are marked rank_must_rise_first and counted at the grade's own rank: rolls_total and materials leave out the rolls that raise the player's rank with the engineer to it. The server has no rule for how a rank rises, so it gives no estimate of them: the plan can take more rolls, and more materials, than the totals say.",
+  "rank_rise_note": "The totals of this plan are an estimate, and so are the counts of each entry whose estimate is true. The player's rank with an engineer is counted as rising by one on the third roll of the grade equal to it, the rolls with one engineer counted together over the entries in the order given, and from rank 1 where the server knows no rank. A roll of a lower grade and an experimental effect are counted as raising nothing. That rule is the server's own: in the journals it was measured on, no rank took more than three such rolls to rise. The player's rank can be higher than counted, or rise sooner, by rolls already made or by other work for the engineer, and the plan can then take fewer rolls and materials. By the players' reading, a roll at a remote workshop, from a pinned blueprint, raises no rank.",
   "rolls_total": 22,
   "warnings": []
 }

@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-12-26T11:35:31Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 11:34 and 11:36 UTC on 2026-12-26, one request at a time and at least 4 seconds apart, public names only, by sending the search the program builds for scenario P5, the stations within 50 ly of Sol whose shipyard sells a Python at 1 to 50,000,000 credits, the nearest first, then trimmed by hand. The station search found 70 stations and keeps the first three rows of its page of ten, each with only the fields the adapter reads plus a few it does not (id, system_id64, large_pads, primary_economy); its market, modules and prohibited goods, and every other key, are removed, and its ships are cut to the first two entries and any Python or Python MkII. The first two are in a system Spansh marks as not colonised, so their names are the game's own; the Stronghold Carrier is a station the game places for a Power, a Planetary Outpost to Spansh, and no player's carrier. The third is in a system Spansh marks as colonised, so its name was replaced with the made-up 'Example Base', and the minor faction that controls it, named after a players' group, was renamed 'Example Truckers'. requests/stations.json is the body the program sent: its shipyard_updated_at window was cut from the real clock, and the replay server compares every timestamp as a placeholder. recorded_at is when the station search was answered. Every row's shipyard data lies at least an hour inside the 30-day window cut from it: the oldest, 2026-12-24T20:06:43Z, is more than 28 days inside. responses/ships.json is the stations ships list, recorded at 11:35 UTC, whole, only reformatted. responses/type.json is the stations type list, recorded at 11:34 UTC, whole, only reformatted. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/ships",
+      "answers": [{"file": "responses/ships.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

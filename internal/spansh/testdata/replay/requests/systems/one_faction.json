@@ -1,0 +1,40 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 60
+    },
+    "minor_faction_presences": [
+      {
+        "state": {
+          "value": [
+            "None"
+          ]
+        },
+        "government": {
+          "value": [
+            "Corporate",
+            "Democracy"
+          ]
+        },
+        "influence": {
+          "comparison": "<=>",
+          "value": [
+            0.4,
+            1
+          ]
+        }
+      }
+    ]
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 3,
+  "page": 0,
+  "reference_system": "Sol"
+}

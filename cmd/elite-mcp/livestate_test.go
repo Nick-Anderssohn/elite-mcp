@@ -525,17 +525,20 @@ func markedAnswer() map[string]any {
 			"name": m("engineers.name"), "status": "unlocked", "status_as_of": m("engineers.status_as_of"),
 			"rank": 3, "rank_progress_percent": 62, "rank_progress_as_of": m("engineers.rank_progress_as_of"),
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
+			"how_to_raise_rank": m("engineers.how_to_raise_rank"),
 		}},
 		"progress_as_of": m("progress_as_of"), "total": 1,
 		// engineering_plan's: two entries, so that EP2 passes too; a grade
-		// of the first marked rank_must_rise_first, with the note on it, so
-		// that EP3 passes too.
+		// of the first marked rank_must_rise_first, with the extra rolls that
+		// raise the rank to it, so that entry and the plan are estimates, and
+		// the note on it.
 		"entries": []any{
 			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16,
-				"grades": []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}}},
-			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
+				"grades":   []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}},
+				"estimate": true, "extra_rolls": []any{map[string]any{"grade": 4, "rolls": 3}}},
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15, "estimate": false},
 		},
-		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
+		"rolls_total": 31, "estimate": true, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
 		"rank_rise_note": m("rank_rise_note"),
 		// material_trade's: the target, and one option.
 		"target": map[string]any{
@@ -710,6 +713,23 @@ func markedAnswer() map[string]any {
 		"unsold":          map[string]any{"species": 1, "base_value_cr": 1000000, "values_not_known": 0, "values_unsure": 1},
 		"unmatched_sales": map[string]any{"items": 1, "value_cr": 5853800, "bonus_cr": 0},
 		"no_record":       []any{m("no_record")},
+		// career_statistics': one section, its figure under a marker for a
+		// name, and one name not found, so that ST1 passes too.
+		"statistics_as_of": m("statistics_as_of"),
+		"statistics": []any{map[string]any{
+			"section": m("statistics.section"), "figures": map[string]any{m("statistics.figures"): 1234.5}, "not_shown": 1,
+		}},
+		"sections_left_out": 1, "values_outside_sections": 1,
+		"sections_not_found": []any{m("sections_not_found")}, "section_names": []any{m("section_names")},
+		// faction_reputation's: one faction not at 0, so that FR2 and FR4
+		// pass too, and one name not seen, so that FR1 passes too; total,
+		// which engineers' rows share, counts it, and where the record
+		// counts from is unclaimed_vouchers'.
+		"faction_records": []any{map[string]any{
+			"faction": m("faction_records.faction"), "reputation": 12.5, "system": m("faction_records.system"),
+			"seen_at": m("faction_records.seen_at"),
+		}},
+		"at_zero": 2, "not_seen": []any{m("not_seen")},
 	}
 }
 

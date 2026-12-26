@@ -368,6 +368,8 @@ func TestChecks(t *testing.T) {
 		return r
 	}
 	m5 := map[string]any{"name": "A", "kind": "station", "distance_ly": 0.0, "rare_good": true, "home_station": true, "price_cr": 3500.0, "quantity": 24.0}
+	// A station that buys Gold: its row shows none of the station filters.
+	m6 := map[string]any{"name": "A", "kind": "station", "distance_ly": 60.0, "market_age_hours": 72.0, "price_cr": 56000.0, "quantity": 2.0}
 	// The market of one station in Sol: a commodity wanted and one for
 	// sale, in order of category and then name, and the answer that holds
 	// them, with Spansh's list of the goods the station prohibits or the
@@ -403,6 +405,7 @@ func TestChecks(t *testing.T) {
 	scoop := map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}
 	life := map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}
 	p3 := map[string]any{"name": "A", "modules": []any{scoop, life}, "largest_pad": "large", "distance_ly": 4.38}
+	p4 := map[string]any{"name": "A", "modules": []any{fsd(5, "A")}, "outfitting_age_days": 30.0, "distance_ly": 16.04}
 	// market returns a result whose own commodity is the one given; nil leaves it out.
 	market := func(commodity any, rows ...map[string]any) map[string]any {
 		r := result(rows...)
@@ -500,6 +503,8 @@ func TestChecks(t *testing.T) {
 	// Sol's own row, marked with its role for Jerome Archer.
 	y13 := map[string]any{"name": "Sol", "distance_ly": 0.0, "controlling_power": "Jerome Archer", "power_state": "stronghold",
 		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "reinforcement"}
+	// A system of a criminal government, in Spansh's own words.
+	y14 := map[string]any{"name": "A", "distance_ly": 56.46, "government": "Anarchy", "primary_economy": "Extraction"}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -2002,6 +2007,17 @@ func TestChecks(t *testing.T) {
 		{"M5", "fleet_carrier", market("Lavian Brandy", row(m5, map[string]any{"kind": "fleet_carrier"})), false},
 		{"M5", "out_of_order", market("Lavian Brandy", row(m5, map[string]any{"distance_ly": 2.0}), m5), false},
 
+		{"M6", "right", market("Gold", m6, row(m6, map[string]any{"price_cr": 56000.0, "distance_ly": 3.0}), row(m6, map[string]any{"price_cr": 51000.0})), true},
+		{"M6", "right_with_a_warning", row(market("Gold", m6), map[string]any{"warnings": []any{"A warning."}}), true},
+		{"M6", "empty", market("Gold"), true},
+		{"M6", "other_commodity", market("Silver", m6), false},
+		{"M6", "no_commodity", market(nil, m6), false},
+		{"M6", "cheaper_first", market("Gold", m6, row(m6, map[string]any{"price_cr": 56001.0})), false},
+		{"M6", "too_far", market("Gold", row(m6, map[string]any{"distance_ly": 60.01})), false},
+		{"M6", "no_real_demand", market("Gold", row(m6, map[string]any{"quantity": 1.0})), false},
+		{"M6", "too_old", market("Gold", row(m6, map[string]any{"market_age_hours": 73.0})), false},
+		{"M6", "fleet_carrier", market("Gold", row(m6, map[string]any{"kind": "fleet_carrier"})), false},
+
 		{"MK1", "right", mk1, true},
 		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
 		{"MK1", "right_with_no_row", row(stationMarket("Daedalus"), map[string]any{"market_updated_at": nil, "market_age_hours": nil, "hint": "A hint."}), true},
@@ -2065,6 +2081,14 @@ func TestChecks(t *testing.T) {
 		{"P3", "no_fuel_scoop", result(row(p3, map[string]any{"modules": []any{life}})), false},
 		{"P3", "scoop_of_other_rating", result(row(p3, map[string]any{"modules": []any{life, map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "B"}}})), false},
 		{"P3", "medium_pad", result(row(p3, map[string]any{"largest_pad": "medium"})), false},
+
+		{"P4", "right", result(p4, row(p4, map[string]any{"modules": []any{fsd(5, "B"), fsd(5, "A")}, "distance_ly": 60.0})), true},
+		{"P4", "empty", result(), true},
+		{"P4", "other_rating", result(row(p4, map[string]any{"modules": []any{fsd(5, "B")}})), false},
+		{"P4", "sco_drive", result(row(p4, map[string]any{"modules": []any{row(fsd(5, "A"), map[string]any{"name": "Frame Shift Drive (SCO)"})}})), false},
+		{"P4", "too_far", result(row(p4, map[string]any{"distance_ly": 60.01})), false},
+		{"P4", "too_old", result(row(p4, map[string]any{"outfitting_age_days": 31.0})), false},
+		{"P4", "out_of_order", result(row(p4, map[string]any{"distance_ly": 17.0}), p4), false},
 
 		{"B1", "right", bodies(b1, row(b1, map[string]any{"distance_ly": 49.99, "materials": []any{share("Iron", 30.0), share("Polonium", 1.5)}})), true},
 		{"B1", "empty", bodies(), true},
@@ -2298,6 +2322,16 @@ func TestChecks(t *testing.T) {
 		{"Y13", "other_system", byJerome(row(y13, map[string]any{"name": "Achenar"})), false},
 		{"Y13", "no_role_power", systems(y13), false},
 		{"Y13", "said_to_be_pledged", row(byJerome(y13), map[string]any{"role_power_is_pledged_power": true}), false},
+
+		{"Y14", "right", systems(y14, row(y14, map[string]any{"distance_ly": 60.0, "primary_economy": "Refinery"})), true},
+		{"Y14", "empty", systems(), true},
+		{"Y14", "other_government", systems(row(y14, map[string]any{"government": "Corporate"})), false},
+		{"Y14", "the_inputs_word", systems(row(y14, map[string]any{"government": "criminal"})), false},
+		{"Y14", "no_government", systems(row(y14, map[string]any{"government": nil})), false},
+		{"Y14", "other_economy", systems(row(y14, map[string]any{"primary_economy": "High Tech"})), false},
+		{"Y14", "no_economy", systems(row(y14, map[string]any{"primary_economy": nil})), false},
+		{"Y14", "too_far", systems(row(y14, map[string]any{"distance_ly": 60.01})), false},
+		{"Y14", "out_of_order", systems(row(y14, map[string]any{"distance_ly": 57.0}), y14), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

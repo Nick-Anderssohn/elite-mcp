@@ -1,0 +1,12 @@
+{
+  "min_max": {
+    "Encoded": 445,
+    "Manufactured": 813,
+    "Raw": 372
+  },
+  "values": [
+    "Encoded",
+    "Manufactured",
+    "Raw"
+  ]
+}

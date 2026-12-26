@@ -1,0 +1,175 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 48,
+      "allegiance": "independent",
+      "controlling_faction": "Crom Silver Boys",
+      "controlling_power": "A. Lavigny-Duval",
+      "distance_ly": 56.46,
+      "government": "Anarchy",
+      "name": "Crom",
+      "population": 15000,
+      "power_control_percent": 11,
+      "power_reinforcement": 60,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Denton Patreus",
+        "Edmund Mahon",
+        "Felicia Winters",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Extraction",
+      "security": "low_criminal",
+      "updated_at": "2026-12-24T05:44:34Z"
+    },
+    {
+      "age_hours": 1,
+      "allegiance": "independent",
+      "conflict_progress": [
+        {
+          "percent": 19.4,
+          "power": "Yuri Grom"
+        },
+        {
+          "percent": 15.9,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 9.6,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 4.3,
+          "power": "Archon Delaine"
+        },
+        {
+          "percent": 0.1,
+          "power": "A. Lavigny-Duval"
+        }
+      ],
+      "conflict_progress_omitted": 2,
+      "controlling_faction": "Diamond Frogs",
+      "distance_ly": 57.21,
+      "government": "Anarchy",
+      "name": "LHS 512",
+      "population": 127363,
+      "power_state": "unoccupied",
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Archon Delaine",
+        "Denton Patreus",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "low_criminal",
+      "updated_at": "2026-12-26T05:33:54Z"
+    },
+    {
+      "age_hours": 9,
+      "allegiance": "independent",
+      "controlling_faction": "Brotherhood of Terra Mater",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 58.53,
+      "government": "Anarchy",
+      "name": "Umpilakap",
+      "population": 28965,
+      "power_control_percent": 15.1,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 0,
+      "powers": [
+        "Li Yong-Rui",
+        "Pranav Antal",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "low_criminal",
+      "updated_at": "2026-12-25T21:00:09Z"
+    },
+    {
+      "age_hours": 39,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 58.62,
+      "government": "Anarchy",
+      "name": "Carmenta",
+      "population": 7844161,
+      "power_control_percent": 5.9,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 126,
+      "powers": [
+        "Aisling Duval",
+        "Archon Delaine",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "high_criminal",
+      "updated_at": "2026-12-24T15:36:13Z"
+    },
+    {
+      "age_hours": 37,
+      "allegiance": "independent",
+      "controlling_faction": "Diamond Frogs",
+      "controlling_power": "Yuri Grom",
+      "distance_ly": 58.77,
+      "government": "Anarchy",
+      "name": "Othime",
+      "population": 44364,
+      "power_control_percent": 25.3,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 108,
+      "powers": [
+        "A. Lavigny-Duval",
+        "Aisling Duval",
+        "Yuri Grom",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "low_criminal",
+      "updated_at": "2026-12-24T17:18:21Z"
+    },
+    {
+      "age_hours": 3,
+      "allegiance": "independent",
+      "controlling_faction": "Brotherhood of Terra Mater",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 58.93,
+      "government": "Anarchy",
+      "name": "Inggale",
+      "population": 2176535,
+      "power_control_percent": 27,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 625,
+      "powers": [
+        "Li Yong-Rui",
+        "Pranav Antal",
+        "Zemina Torval",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Refinery",
+      "security": "medium_criminal",
+      "updated_at": "2026-12-26T03:20:40Z"
+    }
+  ],
+  "total": 6,
+  "total_is_capped": false
+}

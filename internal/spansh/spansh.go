@@ -109,27 +109,30 @@ var (
 
 // The value lists a system search needs. A value of Spansh's security list
 // that no Security maps to is never sent, and a row holding one decodes with
-// no security. minor_faction_presences is a combined list; its name key is
-// empty, so only its states are read. power is the list of the field that
-// holds a system's whole list of Powers; it has held the same twelve names as
-// controlling_power, which the Power vocabulary is read from. stations is a
-// combined list of the stations a system record embeds: its type key has
-// held the same types as the station search's type list, and its services
-// key the services spelled as the station search's services list; its other
-// keys are not read. government is the systems' own list: it has held 13 of
-// the 16 values of the station search's list of the same name
-// (fieldGovernment), which is fetched from another path.
+// no security. minor_faction_presences is a combined list: its states,
+// governments and allegiances of a faction are read, and its name key, which
+// is empty, is not. power is the list of the field that holds a system's whole
+// list of Powers; it has held the same twelve names as controlling_power,
+// which the Power vocabulary is read from. stations is a combined list of the
+// stations a system record embeds: its type key has held the same types as the
+// station search's type list, and its services key the services spelled as the
+// station search's services list; its other keys are not read. government is
+// the systems' own list: it has held 13 of the 16 values of the station
+// search's list of the same name (fieldGovernment), which is fetched from
+// another path.
 var (
-	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
-	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
-	fieldPowerState       = listField{dir: systemFieldValuesPath, name: "power_state"}
-	fieldControllingPower = listField{dir: systemFieldValuesPath, name: "controlling_power"}                     // the Power names
-	fieldPower            = listField{dir: systemFieldValuesPath, name: "power"}                                 // the Power names of a system's list
-	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
-	fieldStationTypes     = listField{dir: systemFieldValuesPath, name: "stations", key: "type"}                 // the types of a system's stations
-	fieldStationServices  = listField{dir: systemFieldValuesPath, name: "stations", key: "services"}             // the services of a system's stations
-	fieldSystemGovernment = listField{dir: systemFieldValuesPath, name: "government"}                            // the governments of a system
-	fieldPrimaryEconomy   = listField{dir: systemFieldValuesPath, name: "primary_economy"}
+	fieldAllegiance        = listField{dir: systemFieldValuesPath, name: "allegiance"}
+	fieldSecurity          = listField{dir: systemFieldValuesPath, name: "security"}
+	fieldPowerState        = listField{dir: systemFieldValuesPath, name: "power_state"}
+	fieldControllingPower  = listField{dir: systemFieldValuesPath, name: "controlling_power"}                          // the Power names
+	fieldPower             = listField{dir: systemFieldValuesPath, name: "power"}                                      // the Power names of a system's list
+	fieldFactionStates     = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"}      // the faction states
+	fieldFactionGovernment = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "government"} // the governments of a faction
+	fieldFactionAllegiance = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "allegiance"} // the allegiances of a faction
+	fieldStationTypes      = listField{dir: systemFieldValuesPath, name: "stations", key: "type"}                      // the types of a system's stations
+	fieldStationServices   = listField{dir: systemFieldValuesPath, name: "stations", key: "services"}                  // the services of a system's stations
+	fieldSystemGovernment  = listField{dir: systemFieldValuesPath, name: "government"}                                 // the governments of a system
+	fieldPrimaryEconomy    = listField{dir: systemFieldValuesPath, name: "primary_economy"}
 )
 
 // listFields is every value list this package reads. The lists that share a
@@ -142,6 +145,7 @@ var listFields = []listField{
 	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
 	fieldSpectralClass, fieldLuminosityClass,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
+	fieldFactionGovernment, fieldFactionAllegiance,
 	fieldStationTypes, fieldStationServices, fieldSystemGovernment, fieldPrimaryEconomy,
 }
 
@@ -348,31 +352,37 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 
 // Systems runs a system search. q must be normalised, with its reference
 // system resolved to the canonical name, its faction states and Powers
-// resolved to Spansh's own spellings, and each faction it names resolved by
-// search.Service to every spelling of it, which are written as given: there
-// is no list of every faction. Before anything is sent, every value
-// the request would carry is checked against Spansh's list for its field; a
-// mapped value missing from its list is a *search.SourceValueMissingError, a
-// contract error, and no search is sent; so is a Power of the system's list
-// that Spansh's power list lacks while its controlling_power list holds it.
-// A role is asked for by the rule search.SystemQuery holds: reinforcement
-// with controlling_power holding the Power, undermining with
-// controlling_power holding every other name of Spansh's list, each with
-// power_state holding every state but Unoccupied unless the query names its
-// own, and acquisition with power_state holding Unoccupied and power holding
-// the Power. When a state of the role's own is missing from Spansh's list,
-// the error's value is the role. A query no system can match, undermining
-// when Spansh's list holds no other Power, sends no search and answers with
-// an empty page. A RolePower with no role filters nothing.
-// A station service is asked for with one entry of the stations filter,
-// holding the service and every type of Spansh's stations list but those of
-// fleet carriers and settlements (see stationFilter).
+// resolved to Spansh's own spellings, and each faction it names, and the name
+// of a station, resolved by search.Service to every spelling of it, which are
+// written as given: there is no list of every faction or station. Before
+// anything is sent, every value the request would carry is checked against
+// Spansh's list for its field; a mapped value missing from its list is a
+// *search.SourceValueMissingError, a contract error, and no search is sent; so
+// is a Power of the system's list that Spansh's power list lacks while its
+// controlling_power list holds it. A role is asked for by the rule
+// search.SystemQuery holds: reinforcement with controlling_power holding the
+// Power, undermining with controlling_power holding every other name of
+// Spansh's list, each with power_state holding every state but Unoccupied
+// unless the query names its own, and acquisition with power_state holding
+// Unoccupied and power holding the Power. When a state of the role's own is
+// missing from Spansh's list, the error's value is the role. A query no system
+// can match, undermining when Spansh's list holds no other Power, sends no
+// search and answers with an empty page. A RolePower with no role filters
+// nothing.
+//
+// What is asked of one faction shares one entry of the minor_faction_presences
+// filter, with the names of the factions that may meet it (see
+// factionFilter), and what is asked of one station one entry of the stations
+// filter, with every type of Spansh's stations list but those of fleet carriers
+// and settlements (see stationFilter).
+//
 // The rows hold every faction, every Power and every entry of conflict
 // progress Spansh lists, with allegiance, security and Power state as the
-// domain's values, and the government and the primary economy both in Spansh's
-// own words, mapped or not, and as the domain's values, empty for a word the
-// mappings lack. The stations each record embeds are decoded only for a
-// query with a station service, so no other search fails on them; the
+// domain's values, and the government, a faction's too, and the primary
+// economy both in Spansh's own words, mapped or not, and as the domain's
+// values, empty for a word the mappings lack. The stations each record embeds
+// are decoded only for a query that asks about one
+// (search.SystemQuery.AsksAboutStation), so no other search fails on them; the
 // bodies are never decoded. The page's Unmapped holds a note for each filter
 // of the allegiance, the security, the Powerplay state, the government and the
 // primary economy the search sent whose list, as the client already holds it,
@@ -393,7 +403,7 @@ func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.Syst
 	if err := c.http.PostJSON(ctx, c.base+systemSearchPath, body, &raw); err != nil {
 		return search.SystemPage{}, failure("the system search", err)
 	}
-	page, err := decodeSystems(raw, q.StationService != "")
+	page, err := decodeSystems(raw, q.AsksAboutStation())
 	if err != nil {
 		return search.SystemPage{}, err
 	}
@@ -505,23 +515,16 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 			return systemSearch{}, nil, err
 		}
 	}
-	if len(q.FactionStates) > 0 {
-		if err := c.resolved(ctx, fieldFactionStates, q.FactionStates...); err != nil {
-			return systemSearch{}, nil, err
-		}
-		f.MinorFactionPresences = factionInAnyState(q.FactionStates...)
+	var err error
+	if f.MinorFactionPresences, err = c.factionFilter(ctx, q); err != nil {
+		return systemSearch{}, nil, err
 	}
-	// Each faction that must be present has an entry of its own, after the
-	// state entry, and the controlling faction a filter of its own: every
-	// spelling search.Service resolved, written as given, as there is no list
-	// of every faction to check them against.
-	for _, name := range q.FactionsPresent {
-		f.MinorFactionPresences = append(f.MinorFactionPresences, factionNamed(q.SearchedFactionNames(name)...))
-	}
+	// The controlling faction has a filter of its own, whatever is asked of it:
+	// every spelling search.Service resolved, written as given, as there is no
+	// list of every faction to check them against.
 	if q.ControllingFaction != "" {
 		f.ControllingMinorFaction = controlledBy(q.SearchedFactionNames(q.ControllingFaction)...)
 	}
-	var err error
 	if f.ControllingPower, err = c.controllingPowerFilter(ctx, q); err != nil {
 		return systemSearch{}, nil, err
 	}
@@ -568,8 +571,11 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 	if q.MinPopulation > 0 {
 		f.Population = populationAtLeast(q.MinPopulation)
 	}
-	if q.StationService != "" {
-		if f.Stations, err = c.stationFilter(ctx, q.StationService); err != nil {
+	f.PowerStateControlProgress = controlProgressBetween(q.MinPowerControlPercent, q.MaxPowerControlPercent)
+	f.PowerStateReinforcement = controlPointsBetween(q.MinPowerReinforcement, q.MaxPowerReinforcement)
+	f.PowerStateUndermining = controlPointsBetween(q.MinPowerUndermining, q.MaxPowerUndermining)
+	if q.AsksAboutStation() {
+		if f.Stations, err = c.stationFilter(ctx, q); err != nil {
 			return systemSearch{}, nil, err
 		}
 	}
@@ -605,30 +611,75 @@ func powerStateNoteField(q search.SystemQuery) string {
 	}
 }
 
-// stationFilter builds the stations filter of a system search for a station
-// that offers service: one entry, so that one station must be of an allowed
-// type and offer the service. The types are those of Spansh's stations list
-// of the systems search less the types of the classes a station search
-// leaves out by default, fleet carriers and settlements, by the rule
-// search.SystemQuery.MatchesStation reads (see allowedTypes, which requires
-// both of those types to be in the list). One service, because what two
-// values in one services entry mean was not settled. A type or the service's
-// string missing from the list is a *search.SourceValueMissingError, the
-// service's naming the service.
-func (c *Client) stationFilter(ctx context.Context, service search.StationService) ([]stationEntry, error) {
+// factionFilter builds the minor_faction_presences filter of a system search,
+// nil when q asks for no faction but a controlling one with no condition. All
+// that q asks of one faction (search.SystemQuery.AsksOfOneFaction) stands in the
+// first entry, which one faction must meet, with every spelling of the factions
+// that may meet it (search.SystemQuery.SearchedConditionFactions) when q names
+// any; then each faction that must be present has an entry of its own. The
+// states, the governments and the allegiances are checked against their lists;
+// a name is written as given, as there is no list of every faction.
+func (c *Client) factionFilter(ctx context.Context, q search.SystemQuery) ([]factionEntry, error) {
+	var entries []factionEntry
+	if q.AsksOfOneFaction() {
+		if err := c.resolved(ctx, fieldFactionStates, q.FactionStates...); err != nil {
+			return nil, err
+		}
+		governments, err := mapped(ctx, c, fieldFactionGovernment, q.FactionGovernments, factionGovernmentNames)
+		if err != nil {
+			return nil, err
+		}
+		allegiances, err := mapped(ctx, c, fieldFactionAllegiance, q.FactionAllegiances, factionAllegianceNames)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, factionMeeting(factionConditions{
+			names:        q.SearchedConditionFactions(),
+			states:       q.FactionStates,
+			governments:  governments,
+			allegiances:  allegiances,
+			minInfluence: q.MinFactionInfluencePercent,
+			maxInfluence: q.MaxFactionInfluencePercent,
+		}))
+	}
+	for _, name := range q.FactionsPresent {
+		entries = append(entries, factionNamed(q.SearchedFactionNames(name)...))
+	}
+	return entries, nil
+}
+
+// stationFilter builds the stations filter of a system search that asks about
+// a station (search.SystemQuery.AsksAboutStation): one entry, so that one
+// station must be of an allowed type and meet all that is asked. The types are
+// those of Spansh's stations list of the systems search less the types of the
+// classes a station search leaves out by default, fleet carriers and
+// settlements, by the rule search.SystemQuery.MatchesStation reads (see
+// allowedTypes, which requires both of those types to be in the list). One
+// service, because what two values in one services entry mean was not settled.
+// The station's name is written in every spelling search.Service resolved, as
+// a station search writes it. A type or the service's string missing from the
+// list is a *search.SourceValueMissingError, the service's naming the service.
+func (c *Client) stationFilter(ctx context.Context, q search.SystemQuery) ([]stationEntry, error) {
 	types, err := c.list(ctx, fieldStationTypes)
 	if err != nil {
 		return nil, err
 	}
-	allowed, err := allowedTypes(fieldStationTypes, types, search.StationQuery{})
-	if err != nil {
+	conditions := stationConditions{
+		names:        q.SearchedStationNames(),
+		maxArrivalLS: q.MaxStationArrivalLS,
+		largePad:     q.StationLargePadOnly,
+	}
+	if conditions.types, err = allowedTypes(fieldStationTypes, types, search.StationQuery{}); err != nil {
 		return nil, err
 	}
-	names, err := mapped(ctx, c, fieldStationServices, []search.StationService{service}, serviceNames)
-	if err != nil {
-		return nil, err
+	if q.StationService != "" {
+		names, err := mapped(ctx, c, fieldStationServices, []search.StationService{q.StationService}, serviceNames)
+		if err != nil {
+			return nil, err
+		}
+		conditions.service = names[0]
 	}
-	return stationOffering(allowed, names[0]), nil
+	return stationMeeting(conditions), nil
 }
 
 // errNoSystemCanMatch is systemSearch's error for a query no system can
@@ -1139,8 +1190,12 @@ func atLeastOne(min int, of string) error {
 
 // resolved checks that each of names, an open name the service resolved, is
 // in Spansh's list for field. One that is not did not come through Names:
-// the caller's bug, so not a contract error.
+// the caller's bug, so not a contract error. No names need no list, and none is
+// fetched.
 func (c *Client) resolved(ctx context.Context, field listField, names ...string) error {
+	if len(names) == 0 {
+		return nil
+	}
 	list, err := c.list(ctx, field)
 	if err != nil {
 		return err
@@ -1284,8 +1339,12 @@ func mappedSpellings[T comparable](ctx context.Context, c *Client, field listFie
 // *search.SourceValueMissingError that names the value, a contract error,
 // because the mapping is out of date. lookup gives a value's strings, and
 // whether it has any; mappedSpellings gives it no older spelling the list
-// lacks, so only a current name can be missing there.
+// lacks, so only a current name can be missing there. No values need no list,
+// and none is fetched.
 func mappedEach[T comparable](ctx context.Context, c *Client, field listField, values []T, lookup func(T) ([]string, bool)) ([]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
 	list, err := c.list(ctx, field)
 	if err != nil {
 		return nil, err

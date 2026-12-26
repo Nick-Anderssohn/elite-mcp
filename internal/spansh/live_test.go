@@ -25,7 +25,7 @@ import (
 //
 // Every live test shares one client, so its calls stay at least
 // upstream.DefaultMinInterval apart across the whole suite, and the lists
-// and lookups it caches are fetched once. The suite makes about 170 calls.
+// and lookups it caches are fetched once. The suite makes about 200 calls.
 // Every search asks for a page of 3, apart from these: the star search for
 // any star and TestLiveFactions' search for a faction that must be absent
 // ask for 10; the two system searches of TestLiveDistanceMatchesSpansh ask
@@ -435,7 +435,8 @@ func TestLiveBodySearches(t *testing.T) {
 // TestLiveSystemLists checks that Spansh's system value lists hold the names
 // the scenarios and the research rely on, spelt as the research found them,
 // every string the allegiance, Power state, government and primary economy
-// mappings give, and each security level's current name, logging an older
+// mappings give, and those of a faction's government and allegiance, whose
+// other values it logs, and each security level's current name, logging an older
 // spelling of a level that the security list no longer holds, and, in the
 // stations list, every service the service mapping gives and the types of
 // fleet carriers and settlements. A value of the security list that
@@ -465,6 +466,18 @@ func TestLiveSystemLists(t *testing.T) {
 		t.Errorf("power: %q", problems)
 	}
 	check(fieldFactionStates, []string{"Boom", "Civil War"})
+	// Neither list of a faction's values warns in an answer of a value the
+	// mapping lacks, so one is seen here.
+	for _, unmapped := range []struct {
+		field  listField
+		mapped []string
+	}{{fieldFactionGovernment, mapValues(factionGovernmentNames)}, {fieldFactionAllegiance, mapValues(factionAllegianceNames)}} {
+		for _, v := range check(unmapped.field, unmapped.mapped) {
+			if !slices.Contains(unmapped.mapped, v) {
+				t.Logf("%s: %q is not mapped", unmapped.field, v)
+			}
+		}
+	}
 	// A search for a station's service sends a mapped service from the
 	// stations list's services, and every type of its types but the two the
 	// classes name, both of which must be there.
@@ -1012,8 +1025,17 @@ func TestLiveFactions(t *testing.T) {
 	})
 	t.Run("state_beside_name", func(t *testing.T) {
 		_, svc, ctx := liveClient(t)
-		page, err := svc.Systems(ctx, search.SystemQuery{
-			ReferenceSystem: "Sol", Limit: 3, FactionStates: []string{"None"}, FactionsPresent: []string{faction},
+		// The faction must be in the state itself, so its state in the first
+		// system it is in is asked for.
+		page, err := svc.Systems(ctx, search.SystemQuery{ReferenceSystem: "Sol", Limit: 3, FactionsPresent: []string{faction}})
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		if len(page.Systems) == 0 || len(page.Systems[0].Factions) == 0 {
+			t.Fatal("no row that shows the faction")
+		}
+		page, err = svc.Systems(ctx, search.SystemQuery{
+			ReferenceSystem: "Sol", Limit: 3, FactionStates: []string{page.Systems[0].Factions[0].State}, FactionsPresent: []string{faction},
 		})
 		if err != nil {
 			t.Fatalf("Systems: %v", err)
@@ -1282,13 +1304,15 @@ func TestLiveBodyNames(t *testing.T) {
 // search must return rows. The others hold the shapes together with a filter
 // they were not measured with: a price beside a station's name, for a
 // commodity and for a ship, a module at the stations of no allegiance, and a
-// rare good by its supply. Each of those must pass verification; none fails
-// for having no row, and it logs the count. A subtest calls liveClient, so
+// rare good by its supply; and, of a system, a faction by its name, its state
+// and its influence, a controlling faction in a state, a most of an influence,
+// and the two sides of a limit of a control figure. Each of those must pass
+// verification; none fails for having no row, and it logs the count. A subtest calls liveClient, so
 // each has its own time limit.
 func TestLiveRowFilters(t *testing.T) {
 	skipUnlessLive(t)
 	for _, c := range rowFilterCases {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(c.golden, func(t *testing.T) {
 			_, svc, ctx := liveClient(t)
 			rows, err := c.run(ctx, svc)
 			if err != nil {
@@ -1336,6 +1360,64 @@ func TestLiveRowFilters(t *testing.T) {
 	t.Run("ASupplyOfARareGood", func(t *testing.T) {
 		for _, s := range ask(t, search.StationQuery{HomeRareGoods: true, RareGood: &search.RareGoodFilter{MinQuantity: 1, MaxPrice: ptr(search.MaxPriceCR)}}) {
 			t.Logf("%s: %+v", s.Name, s.RareGoods)
+		}
+	})
+
+	// systems runs q from Sol with a page of 3.
+	systems := func(t *testing.T, q search.SystemQuery) search.SystemPage {
+		t.Helper()
+		_, svc, ctx := liveClient(t)
+		q.ReferenceSystem, q.Limit = "Sol", 3
+		page, err := svc.Systems(ctx, q)
+		if err != nil {
+			t.Fatalf("Systems: %v", err)
+		}
+		t.Logf("%d of %d (capped %t)", len(page.Systems), page.Total, page.TotalIsCapped)
+		return page
+	}
+	// aStrongFaction is the conditions of the recorded search one_faction.
+	aStrongFaction := search.SystemQuery{MaxDistanceLY: 60, FactionStates: []string{"None"},
+		FactionGovernments:         []search.Government{search.GovernmentCorporate, search.GovernmentDemocracy},
+		MinFactionInfluencePercent: ptr(40.0)}
+	t.Run("AFactionByNameStateAndInfluence", func(t *testing.T) {
+		found := systems(t, aStrongFaction)
+		if len(found.Systems) == 0 {
+			t.Log("no faction to name")
+			return
+		}
+		f := found.Systems[0].Factions[0]
+		systems(t, search.SystemQuery{MaxDistanceLY: 60, FactionsPresent: []string{f.Name}, FactionStates: []string{f.State},
+			MinFactionInfluencePercent: ptr(math.Floor(f.Influence * 100))})
+	})
+	t.Run("AControllingFactionInAState", func(t *testing.T) {
+		found := systems(t, aStrongFaction)
+		if len(found.Systems) == 0 {
+			t.Log("no faction to name")
+			return
+		}
+		name := found.Systems[0].ControllingFaction
+		controlled := systems(t, search.SystemQuery{MaxDistanceLY: 60, ControllingFaction: name})
+		if len(controlled.Systems) == 0 || len(controlled.Systems[0].Factions) == 0 {
+			t.Log("no row that shows the faction in control")
+			return
+		}
+		systems(t, search.SystemQuery{MaxDistanceLY: 60, ControllingFaction: name,
+			FactionStates: []string{controlled.Systems[0].Factions[0].State}})
+	})
+	t.Run("AnInfluenceAtMost", func(t *testing.T) {
+		systems(t, search.SystemQuery{MaxDistanceLY: 60, MaxFactionInfluencePercent: ptr(5.0)})
+	})
+	t.Run("AControlFigureAtMost", func(t *testing.T) {
+		// Every controlled system has the figure, so the two sides of a limit
+		// hold them all, a system at the limit itself on both.
+		controlled := search.SystemQuery{MaxDistanceLY: 60, PowerStates: []search.PowerState{
+			search.PowerStateExploited, search.PowerStateFortified, search.PowerStateStronghold}}
+		most, least := controlled, controlled
+		most.MaxPowerControlPercent, least.MinPowerControlPercent = ptr(25.0), ptr(25.0)
+		all, below, above := systems(t, controlled), systems(t, most), systems(t, least)
+		if below.Total+above.Total < all.Total {
+			t.Errorf("%d at most 25 percent and %d at least, of %d controlled systems; want every one in one of the two",
+				below.Total, above.Total, all.Total)
 		}
 	})
 }

@@ -27,20 +27,36 @@
 // # Minor factions
 //
 // `FindFactionNames` asks Spansh's minor faction name lookup and keeps nothing
-// between calls, so a new faction is never hidden by a kept miss. A faction
-// that must be present is an entry of its own in `minor_faction_presences`,
-// `{"name": {"value": [...]}}` with every spelling `SearchedFactionNames`
-// gives, beside the state entry and never in it (`factionNamed`), and a
-// controlling faction of a system or a station is `controlling_minor_faction`
-// (`controlledBy`); a query with no faction writes none of them. No request
-// asks Spansh for a faction to be absent, in any shape, since the shapes tried
-// were read as present or in control: no builder writes a `not`, an `exclude`,
-// a comparison other than `<=>` or a value that starts with `!`, which
-// `TestNoGoldenRequestAsksForAbsence` holds over every golden body and
-// `TestAbsentFactionsNeverReachSpansh` over a search with and without absent
-// factions. The decoder reads a faction entry whole, its pending and
-// recovering states among them, and a station row's
+// between calls, so a new faction is never hidden by a kept miss. One faction
+// must meet all of an entry of `minor_faction_presences`, and each entry may
+// be met by another faction. So what a query asks of one faction
+// (`search.SystemQuery.AsksOfOneFaction`) stands in one entry, the first
+// (`factionMeeting`): `"state"`, `"government"` and `"allegiance"`, each
+// `{"value": [...]}`, `"influence"` as a range of fractions, `{"comparison":
+// "<=>", "value": [0.4, 1]}`, an open end 0 or 1, since one written as
+// `{"min", "max"}` finds nothing, and, when the query names factions, `"name"`
+// with every spelling of each that may meet them
+// (`search.SystemQuery.SearchedConditionFactions`). After it a faction that
+// must be present has an entry with its name alone, `{"name": {"value":
+// [...]}}` with every spelling `SearchedFactionNames` gives (`factionNamed`),
+// and a controlling faction of a system or a station is
+// `controlling_minor_faction` (`controlledBy`); a query with no faction writes
+// none of them. No request asks Spansh for a faction to be absent, in any
+// shape, since the shapes tried were read as present or in control: no builder
+// writes a `not`, an `exclude`, a comparison other than `<=>` or a value that
+// starts with `!`, which `TestNoGoldenRequestAsksForAbsence` holds over every
+// golden body and `TestAbsentFactionsNeverReachSpansh` over a search with and
+// without absent factions. The decoder reads a faction entry whole, its
+// pending and recovering states among them, its government in Spansh's own
+// word and as the domain's value, and a station row's
 // `controlling_minor_faction`.
+//
+// A faction's governments and allegiances are two more keys of the combined
+// `minor_faction_presences` list, beside its states (`fieldFactionGovernment`,
+// 11 words, and `fieldFactionAllegiance`, 5), and are mapped by the names a
+// station's government and a system's allegiance have
+// (`factionGovernmentNames`, `factionAllegianceNames`). Independent is a word
+// like any other there. The list's `name` key is empty and is never read.
 //
 // # Body names
 //
@@ -60,7 +76,7 @@
 // Spansh ignores a filter on a station's `body_name`; the row's `body_name` is
 // still what verification reads. A `BodyName` with no id is the caller's bug.
 //
-// # Powers, Powerplay roles and station services
+// # Powers, Powerplay roles, control figures and a system's station
 //
 // The value lists it reads include the systems search's `power`, the names of
 // a system's whole list of Powers, and `stations`, whose `type` and `services`
@@ -80,16 +96,28 @@
 // other Power sends no search and answers with an empty page
 // (`errNoSystemCanMatch`).
 //
-// A station's service is one entry of the `stations` filter, `{"type":
-// {"value": [...]}, "services": {"value": ["<service>"]}}`, built by
-// `stationOffering` and met by one station, its types those of the `stations`
-// list less the types of fleet carriers and settlements, both of which must be
-// in it (`allowedTypes`, whose error names the list a type is missing from),
-// and one service, since what several mean in one entry is not settled.
+// The three figures of a Power's hold on a system are asked with
+// `power_state_control_progress` (`controlProgressBetween`), the percent of the
+// query as Spansh's fraction, and `power_state_reinforcement` and
+// `power_state_undermining` (`controlPointsBetween`), each a `<=>` range whose
+// open ends are -999999999 and 999999999, since the progress can be below 0 and
+// above 1. No system without a controlling Power is found by one.
+//
+// What a query asks of one station of a system
+// (`search.SystemQuery.AsksAboutStation`) is one entry of the `stations`
+// filter, `{"type": {"value": [...]}, "name": {"value": [...]}, "services":
+// {"value": ["<service>"]}, "distance_to_arrival": {range from 0},
+// "large_pads": {range from 1}}`, the type always and the rest only when
+// given, built by `stationMeeting` and met by one station, its name in every
+// spelling `search.SystemQuery.SearchedStationNames` gives, its types those of
+// the `stations` list less the types of fleet carriers and settlements, both
+// of which must be in it (`allowedTypes`, whose error names the list a type is
+// missing from), and one service, since what several mean in one entry is not
+// settled.
 //
 // A system row decodes `power_conflict_progress` always, and the stations its
-// record embeds, whose services are plain strings, only for a search with a
-// station service (`decodeSystems`), so no other search fails on them; a body
+// record embeds, whose services are plain strings, only for a search that asks
+// about a station (`decodeSystems`), so no other search fails on them; a body
 // row decodes its system's `system_power_state` and
 // `system_controlling_power`. `TestRecordedPowerListFitsTheBounds`, and
 // `TestLiveSystemLists` on the real list, hold the `power` list to at most
@@ -97,8 +125,8 @@
 // and to the names of `controlling_power`, and
 // `TestRecordedSystemRowsNameNoPlayersStation` holds every station a recorded
 // system answer embeds to a made-up name that starts with `Example`, the
-// game's `Hutton Orbital` apart, since a station of a colony carries a name a
-// player chose.
+// game's `Hutton Orbital` and `Abraham Lincoln` apart, since a station of a
+// colony carries a name a player chose.
 //
 // # The government and the primary economy of a system
 //
@@ -248,18 +276,20 @@
 // station types, star kinds, ring types, module ratings, genera and a
 // station's `allegiance` are not covered, the last since `Frontline
 // Solutions`, which two stations have, would warn on every search by
-// allegiance; `TestLiveValueLists` logs a word of it the mapping lacks. The
-// note is made by `noteUnmapped` where each covered filter is built, after its
-// values were checked, never in `mapped` or `mappedEach`, under the query
-// field's Go name: `Allegiances`, `Securities`, `PowerStates` when the caller
-// named states, `PledgeRole` when they are a role of reinforcement or
-// undermining, none for acquisition, `Governments` and `PrimaryEconomies` of a
-// system search, `SystemPowerStates`, and `Governments`, `MaterialTraders` and
-// `TechBrokers` of a station search, in the order of the filters, a list with
-// no such value giving none. A value any spelling of the mapping holds, a
-// criminal level's raw key among them, is never noted. `TestLiveCoveredLists`
-// logs each covered list of the real Spansh, by the same function, and fails
-// only when a list cannot be fetched or decoded.
+// allegiance; `TestLiveValueLists` logs a word of it the mapping lacks. Nor
+// are a minor faction's government and allegiance, whose words the mappings
+// lack `TestLiveSystemLists` logs. The note is made by `noteUnmapped` where
+// each covered filter is built, after its values were checked, never in
+// `mapped` or `mappedEach`, under the query field's Go name: `Allegiances`,
+// `Securities`, `PowerStates` when the caller named states, `PledgeRole` when
+// they are a role of reinforcement or undermining, none for acquisition,
+// `Governments` and `PrimaryEconomies` of a system search,
+// `SystemPowerStates`, and `Governments`, `MaterialTraders` and `TechBrokers`
+// of a station search, in the order of the filters, a list with no such value
+// giving none. A value any spelling of the mapping holds, a criminal level's
+// raw key among them, is never noted. `TestLiveCoveredLists` logs each covered
+// list of the real Spansh, by the same function, and fails only when a list
+// cannot be fetched or decoded.
 //
 // The station filters are written the same whatever offer a query asks for
 // beside them, a commodity, rare goods, ships or modules
@@ -284,11 +314,12 @@
 // # Filters on what a row shows
 //
 // The recorded searches of `rowFilterCases` hold the price limits, the
-// allegiance both ways, a body's type, the two classes and the time of a
-// record. Each replays on a clock of its own, the time it was sent, and the
-// live tests ask the same again. `TestIgnoredRowFilterIsCaught` answers a
-// search by each such filter with a recorded answer that breaks it, and wants
-// it refused.
+// allegiance both ways, a body's type, the two classes, the time of a record,
+// what one faction must meet, of any faction and of one of two named, the
+// three control figures and what one station of a system must meet. Each
+// replays on a clock of its own, the time it was sent, and the live tests ask
+// the same again. `TestIgnoredRowFilterIsCaught` answers a search by each such
+// filter with a recorded answer that breaks it, and wants it refused.
 //
 // # Who may dock at a fleet carrier
 //

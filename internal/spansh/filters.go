@@ -48,6 +48,15 @@ func anyOf(values ...string) *groupFilter {
 	return &groupFilter{values: append([]string{}, values...)}
 }
 
+// anyOfSome is anyOf, or nil, no filter, when there are no values: a group
+// filter is never written with none.
+func anyOfSome(values []string) *groupFilter {
+	if len(values) == 0 {
+		return nil
+	}
+	return anyOf(values...)
+}
+
 func (f groupFilter) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Value []string `json:"value"`
@@ -413,69 +422,139 @@ func (e ringEntry) MarshalJSON() ([]byte, error) {
 	}{nonNil(e.types)})
 }
 
-// factionKey is the one key of a minor_faction_presences entry: a state, or
-// a faction's name. No entry holds both: it would have to be met by one
-// faction, in that state, which no query asks for.
-type factionKey string
-
-// The keys of a minor_faction_presences entry.
-const (
-	factionByState factionKey = "state"
-	factionByName  factionKey = "name"
-)
-
-// factionEntry is one entry of the minor_faction_presences filter:
-// {"state": {"value": [...]}} or {"name": {"value": [...]}}. Each entry is
-// met by a faction of its own, possibly a different one for each entry, and
-// a system matches when every entry is met; two values in one entry mean
-// either. So the states asked for share the one state entry, any of them
-// answering, and each faction that must be present has a name entry of its
-// own, holding its spellings.
+// factionEntry is one entry of the minor_faction_presences filter, a subfield
+// for each thing asked of a faction: {"name": {"value": [...]}, "state":
+// {"value": [...]}, "government": {"value": [...]}, "allegiance": {"value":
+// [...]}, "influence": {"comparison": "<=>", "value": [min, max]}}, each only
+// when given. One faction must meet every subfield of an entry, two values in
+// one subfield meaning either. Each entry is met by a faction of its own,
+// possibly a different one for each entry, and a system matches when every
+// entry is met. So all that is asked of one faction shares one entry, the
+// names of the factions that may meet it among it, and each faction that must
+// be present has an entry with its name alone, holding its spellings. The
+// influence is a fraction of 1, and only a range finds it: one written as
+// {"min": ..., "max": ...} finds nothing.
 type factionEntry struct {
-	key    factionKey
-	values groupFilter
+	Name       *groupFilter          `json:"name,omitempty"`
+	State      *groupFilter          `json:"state,omitempty"`
+	Government *groupFilter          `json:"government,omitempty"`
+	Allegiance *groupFilter          `json:"allegiance,omitempty"`
+	Influence  *rangeFilter[float64] `json:"influence,omitempty"`
 }
 
-// factionInAnyState builds the minor_faction_presences filter for states
-// alone: one entry holding every state, so a system with a faction in any of
-// them matches.
-func factionInAnyState(states ...string) []factionEntry {
-	return []factionEntry{{key: factionByState, values: groupFilter{values: append([]string{}, states...)}}}
+// factionConditions is what one faction must meet, in Spansh's strings. An
+// empty list and a nil limit ask for nothing.
+type factionConditions struct {
+	names       []string // the factions that may meet the rest, every spelling of each; none for any faction
+	states      []string
+	governments []string
+	allegiances []string
+	// The least and the most influence, in percent.
+	minInfluence, maxInfluence *float64
+}
+
+// factionMeeting builds the minor_faction_presences entry of a faction that
+// meets all of c. A list holds it before the entry of every faction that must
+// be present.
+func factionMeeting(c factionConditions) factionEntry {
+	return factionEntry{
+		Name:       anyOfSome(c.names),
+		State:      anyOfSome(c.states),
+		Government: anyOfSome(c.governments),
+		Allegiance: anyOfSome(c.allegiances),
+		Influence:  percentBetween(c.minInfluence, c.maxInfluence, 0, 1),
+	}
 }
 
 // factionNamed builds a minor_faction_presences entry for one faction that
 // must be present, holding every spelling of its name: a system with a
-// faction named any of them matches. A list holds it beside the state entry,
-// and beside the entry of every other faction that must be present.
+// faction named any of them matches.
 func factionNamed(spellings ...string) factionEntry {
-	return factionEntry{key: factionByName, values: groupFilter{values: append([]string{}, spellings...)}}
-}
-
-func (e factionEntry) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[factionKey]groupFilter{e.key: e.values})
+	return factionEntry{Name: anyOf(spellings...)}
 }
 
 // stationEntry is one entry of a system search's stations filter:
-// {"type": {"value": [...]}, "services": {"value": ["<service>"]}}. The
-// subfields of one entry must be met by one station; two entries could be
-// met by two stations. Its services are a group of one value: what two
-// values in one entry mean was not settled.
+// {"type": {"value": [...]}, "name": {"value": [...]}, "services": {"value":
+// ["<service>"]}, "distance_to_arrival": {range}, "large_pads": {range}}, the
+// type always and the rest only when given. The subfields of one entry must be
+// met by one station; two entries could be met by two stations. Its services
+// are a group of one value: what two values in one entry mean was not settled.
 type stationEntry struct {
-	types   groupFilter
-	service string
+	Type              *groupFilter          `json:"type"`
+	Name              *groupFilter          `json:"name,omitempty"`
+	Services          *groupFilter          `json:"services,omitempty"`
+	DistanceToArrival *rangeFilter[float64] `json:"distance_to_arrival,omitempty"`
+	LargePads         *rangeFilter[float64] `json:"large_pads,omitempty"`
 }
 
-// stationOffering builds the stations filter of a system search: one entry,
-// so that one station must be of one of types and offer service.
-func stationOffering(types []string, service string) []stationEntry {
-	return []stationEntry{{types: groupFilter{values: append([]string{}, types...)}, service: service}}
+// stationConditions is what one station of a system must meet, in Spansh's
+// strings. A zero value of any but types asks for nothing.
+type stationConditions struct {
+	types        []string
+	names        []string // every spelling of the station's name
+	service      string
+	maxArrivalLS float64
+	largePad     bool
 }
 
-func (e stationEntry) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Type     groupFilter `json:"type"`
-		Services groupFilter `json:"services"`
-	}{e.types, groupFilter{values: []string{e.service}}})
+// stationMeeting builds the stations filter of a system search: one entry, so
+// that one station must be of one of c's types and meet the rest of c.
+func stationMeeting(c stationConditions) []stationEntry {
+	e := stationEntry{Type: anyOf(c.types...), Name: anyOfSome(c.names)}
+	if c.service != "" {
+		e.Services = anyOf(c.service)
+	}
+	if c.maxArrivalLS > 0 {
+		e.DistanceToArrival = between(0, c.maxArrivalLS)
+	}
+	if c.largePad {
+		e.LargePads = between[float64](1, countCeiling)
+	}
+	return []stationEntry{e}
+}
+
+// percentBetween builds the range of a figure Spansh holds as a fraction of 1
+// from its limits in percent, or nil when neither is given. A nil limit is
+// written as the open end, a fraction itself.
+func percentBetween(least, most *float64, openLeast, openMost float64) *rangeFilter[float64] {
+	if least == nil && most == nil {
+		return nil
+	}
+	f := between(openLeast, openMost)
+	if least != nil {
+		f.min = *least / 100
+	}
+	if most != nil {
+		f.max = *most / 100
+	}
+	return f
+}
+
+// controlFigureCeiling is the open end of a range of a Powerplay control
+// figure, and below 0 its least: further than any system's figure lies.
+const controlFigureCeiling = 999999999
+
+// controlProgressBetween builds the power_state_control_progress filter from
+// its limits in percent: Spansh's figure is a fraction, below 0 and above 1 on
+// some systems, so both open ends lie far outside those.
+func controlProgressBetween(least, most *float64) *rangeFilter[float64] {
+	return percentBetween(least, most, -controlFigureCeiling, controlFigureCeiling)
+}
+
+// controlPointsBetween builds the power_state_reinforcement or the
+// power_state_undermining filter from its limits, or nil when neither is given.
+func controlPointsBetween(least, most *int64) *rangeFilter[float64] {
+	if least == nil && most == nil {
+		return nil
+	}
+	f := between[float64](-controlFigureCeiling, controlFigureCeiling)
+	if least != nil {
+		f.min = float64(*least)
+	}
+	if most != nil {
+		f.max = float64(*most)
+	}
+	return f
 }
 
 // controlledBy builds the controlling_minor_faction filter of a system or a
@@ -673,8 +752,13 @@ type systemFilters struct {
 	Government     *groupFilter          `json:"government,omitempty"`
 	PrimaryEconomy *groupFilter          `json:"primary_economy,omitempty"`
 	Population     *rangeFilter[float64] `json:"population,omitempty"`
-	// Stations asks for a system with a station of an allowed type that
-	// offers a service: one entry, met by one station.
+	// The three figures of the controlling Power's hold on the system. A
+	// system no Power controls has none and is found by no range of them.
+	PowerStateControlProgress *rangeFilter[float64] `json:"power_state_control_progress,omitempty"`
+	PowerStateReinforcement   *rangeFilter[float64] `json:"power_state_reinforcement,omitempty"`
+	PowerStateUndermining     *rangeFilter[float64] `json:"power_state_undermining,omitempty"`
+	// Stations asks for a system with a station of an allowed type that meets
+	// all that is asked of a station: one entry, met by one station.
 	Stations []stationEntry `json:"stations,omitempty"`
 	// UpdatedAt is the range the system's record was last updated in.
 	UpdatedAt *rangeFilter[rangeTime] `json:"updated_at,omitempty"`

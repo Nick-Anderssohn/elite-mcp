@@ -91,6 +91,17 @@ var governmentNames = map[search.Government]string{
 // would note them (see coveredSystemGovernment).
 var systemGovernmentNames = namesFor(search.AllSystemGovernments(), governmentNames)
 
+// factionGovernmentNames and factionAllegianceNames are each government's and
+// each allegiance's name of a minor faction in Spansh's
+// minor_faction_presences list: the names of governmentNames and
+// allegianceNames for those a faction can have (search.AllFactionGovernments,
+// search.AllFactionAllegiances) alone. Independent is a word like any other
+// here. Neither list is covered (see coveredLists).
+var (
+	factionGovernmentNames = namesFor(search.AllFactionGovernments(), governmentNames)
+	factionAllegianceNames = namesFor(search.AllFactionAllegiances(), allegianceNames)
+)
+
 // namesFor returns the part of names that belongs to values. A value names
 // lacks is left out, as TestEveryDomainValueIsMapped would show.
 func namesFor[T comparable](values []T, names map[T]string) map[T]string {
@@ -484,6 +495,8 @@ var (
 	systemGovernmentsByName = reverse(systemGovernmentNames)
 	economiesByName         = reverse(economyNames)
 
+	factionGovernmentsByName = reverse(factionGovernmentNames)
+
 	bodyTypesByName = reverse(bodyTypeNames)
 )
 
@@ -520,12 +533,13 @@ func unmappedBy[T any](byName map[string]T) func([]string) []string {
 // Powerplay state, government and primary economy; a body search's Powerplay
 // state of the body's system; and a station search's government, material
 // trader and technology broker. The lists of station services, body signals,
-// station types, star kinds, ring types, module ratings, genera and a
-// station's allegiance are not covered: the first four hold values the server
-// leaves out on purpose, a genus Spansh adds is caught by TestLiveBodyLists
-// instead, and the allegiance list holds Frontline Solutions, the word of two
-// stations, which would warn on every search by allegiance; TestLiveValueLists
-// logs such words.
+// station types, star kinds, ring types, module ratings and genera are not
+// covered: the first four hold values the server leaves out on purpose, and a
+// genus Spansh adds is caught by TestLiveBodyLists instead. Nor are a station's
+// allegiance and a minor faction's government and allegiance: the first holds
+// Frontline Solutions, the word of two stations, which would warn on every
+// search by allegiance; TestLiveValueLists and TestLiveSystemLists log the
+// words of the three the mappings lack.
 var (
 	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
 	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}

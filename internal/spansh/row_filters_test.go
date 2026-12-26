@@ -23,8 +23,7 @@ import (
 // responses/<kind>/<golden>.json. The live tests run the same queries against
 // the real Spansh.
 type rowFilterCase struct {
-	name   string // the subtest's name
-	golden string
+	golden string // the subtest's name too
 	// sentAt is when it was sent to Spansh, as the manifest's note gives it.
 	// It is the clock its replay runs on: the window of a search with one
 	// starts after the set's recorded_at, so these cases are in no list whose
@@ -32,12 +31,14 @@ type rowFilterCase struct {
 	sentAt time.Time
 	// run asks svc the search, and returns how many rows its page holds.
 	run func(ctx context.Context, svc *search.Service) (int, error)
+	// rows is how many the recorded answer holds.
+	rows int
 }
 
 // recordsSince is the updated_after of the recorded searches with one.
 var recordsSince = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
-// stationsOf, bodiesOf and starsOf are the run of a case that asks q.
+// stationsOf, bodiesOf, starsOf and systemsOf are the run of a case that asks q.
 func stationsOf(q search.StationQuery) func(context.Context, *search.Service) (int, error) {
 	return func(ctx context.Context, svc *search.Service) (int, error) {
 		p, err := svc.Stations(ctx, q)
@@ -59,9 +60,21 @@ func starsOf(q search.StarQuery) func(context.Context, *search.Service) (int, er
 	}
 }
 
+func systemsOf(q search.SystemQuery) func(context.Context, *search.Service) (int, error) {
+	return func(ctx context.Context, svc *search.Service) (int, error) {
+		p, err := svc.Systems(ctx, q)
+		return len(p.Systems), err
+	}
+}
+
 // sentOn26 is the given second of 10:31 UTC on 2026-12-26, the minute the
-// recorded searches of rowFilterCases were sent in.
+// recorded searches of rowFilterCases for stations, bodies and stars were sent
+// in, and systemSentOn26 that of 10:59 UTC, the minute of those for systems.
 func sentOn26(second int) time.Time { return time.Date(2026, 12, 26, 10, 31, second, 0, time.UTC) }
+
+func systemSentOn26(second int) time.Time {
+	return time.Date(2026, 12, 26, 10, 59, second, 0, time.UTC)
+}
 
 // ptr returns a pointer to v.
 func ptr[T any](v T) *T { return &v }
@@ -69,49 +82,71 @@ func ptr[T any](v T) *T { return &v }
 // rowFilterCases are the recorded searches by a filter on what a row shows,
 // all from Sol, with a page of 3.
 var rowFilterCases = []rowFilterCase{
-	{"SellGoldAboveAPrice", "sell_gold_above_a_price", sentOn26(5), stationsOf(search.StationQuery{
+	{"sell_gold_above_a_price", sentOn26(5), stationsOf(search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
 		Market: &search.MarketFilter{Commodity: "Gold", Side: search.SideSell, MinPrice: ptr(50000)},
-	})},
-	{"PulseLaserUnderAPrice", "pulse_laser_under_a_price", sentOn26(10), stationsOf(search.StationQuery{
+	}), 3},
+	{"pulse_laser_under_a_price", sentOn26(10), stationsOf(search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
 		Modules: []search.ModuleFilter{{Name: "Pulse Laser", Class: ptr(1), Rating: "F", MaxPrice: ptr(2100)}},
-	})},
-	{"FederationStations", "federation_stations", sentOn26(15), stationsOf(search.StationQuery{
+	}), 3},
+	{"federation_stations", sentOn26(15), stationsOf(search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
 		Allegiances: []search.Allegiance{search.AllegianceFederation},
-	})},
-	{"IndependentStations", "independent_stations", sentOn26(21), stationsOf(search.StationQuery{
+	}), 3},
+	{"independent_stations", sentOn26(21), stationsOf(search.StationQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
 		Allegiances: []search.Allegiance{search.AllegianceIndependent},
-	})},
-	{"StarTypeUpdatedSince", "star_type_updated_since", sentOn26(26), bodiesOf(search.BodyQuery{
+	}), 3},
+	{"star_type_updated_since", sentOn26(26), bodiesOf(search.BodyQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
 		BodyType: search.BodyTypeStar, UpdatedAfter: recordsSince,
-	})},
-	{"StarsByClass", "stars_by_class", sentOn26(37), starsOf(search.StarQuery{
+	}), 3},
+	{"stars_by_class", sentOn26(37), starsOf(search.StarQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
 		SpectralClasses: []string{"m5", "M4"}, LuminosityClasses: []string{"va", "V"},
-	})},
+	}), 3},
+	{"one_faction", systemSentOn26(21), systemsOf(search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 60, Limit: 3,
+		FactionStates: []string{"None"}, FactionGovernments: []search.Government{search.GovernmentCorporate, search.GovernmentDemocracy},
+		MinFactionInfluencePercent: ptr(40.0),
+	}), 3},
+	{"one_of_two_factions", systemSentOn26(26), systemsOf(search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
+		FactionsPresent: []string{"mother gaia", "sol workers' party"}, FactionStates: []string{"None"},
+		MinFactionInfluencePercent: ptr(10.0),
+	}), 1},
+	{"control_figures", systemSentOn26(31), systemsOf(search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 60, Limit: 3,
+		PowerStates:            []search.PowerState{search.PowerStateExploited, search.PowerStateFortified},
+		MinPowerControlPercent: ptr(10.0), MaxPowerControlPercent: ptr(90.0),
+		MinPowerReinforcement: ptr[int64](100), MaxPowerReinforcement: ptr[int64](50000),
+		MinPowerUndermining: ptr[int64](1), MaxPowerUndermining: ptr[int64](50000),
+		UpdatedAfter: recordsSince,
+	}), 3},
+	{"named_station", systemSentOn26(36), systemsOf(search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 20, Limit: 3,
+		StationName: "Abraham Lincoln", StationService: search.ServiceShipyard, MaxStationArrivalLS: 1000, StationLargePadOnly: true,
+	}), 1},
 }
 
 // TestRowFilterRequestsMatchGolden runs each recorded search by a filter on
 // what a row shows through search.Service and the adapter, on a clock stopped
 // at the time it was sent. The replay server fails the test when the request
 // body differs from its golden file; the recorded answer must then decode,
-// pass verification and give its three rows.
+// pass verification and give its rows.
 func TestRowFilterRequestsMatchGolden(t *testing.T) {
 	for _, c := range rowFilterCases {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(c.golden, func(t *testing.T) {
 			r := newReplayAt(t, c.sentAt)
 			rows, err := c.run(context.Background(), r.svc)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if rows != 3 {
-				t.Errorf("%d rows, want the 3 recorded", rows)
+			if rows != c.rows {
+				t.Errorf("%d rows, want the %d recorded", rows, c.rows)
 			}
-			if n := r.srv.RequestsTo(stationSearchPath) + r.srv.RequestsTo(bodySearchPath); n != 1 {
+			if n := r.srv.RequestsTo(stationSearchPath) + r.srv.RequestsTo(bodySearchPath) + r.srv.RequestsTo(systemSearchPath); n != 1 {
 				t.Errorf("%d searches sent, want 1", n)
 			}
 		})
@@ -207,6 +242,122 @@ func TestRowFilterBuilders(t *testing.T) {
 		}
 		sameJSON(t, marshalBuilt(t, req).filter(t, "name"), `{"value":["Example 1","EXAMPLE 1"]}`)
 	})
+	t.Run("one_faction", func(t *testing.T) {
+		b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", FactionStates: []string{"boom"},
+			FactionGovernments:         []search.Government{search.GovernmentCriminal, search.GovernmentPrisonColony},
+			FactionAllegiances:         []search.Allegiance{search.AllegianceIndependent, search.AllegiancePilotsFederation},
+			MinFactionInfluencePercent: ptr(12.5), MaxFactionInfluencePercent: ptr(70.0)})
+		sameJSON(t, b.filter(t, "minor_faction_presences"), `[{"state":{"value":["Boom"]},
+			"government":{"value":["Anarchy","Prison Colony"]},
+			"allegiance":{"value":["Independent","Pilots Federation"]},
+			"influence":{"comparison":"<=>","value":[0.125,0.7]}}]`)
+		b.onlyFilters(t, "minor_faction_presences")
+		// Each alone, an open end of the influence as 0 or 1, and a 0 as a limit.
+		for want, q := range map[string]search.SystemQuery{
+			`[{"government":{"value":["Theocracy"]}}]`:               {FactionGovernments: []search.Government{search.GovernmentTheocracy}},
+			`[{"allegiance":{"value":["Empire"]}}]`:                  {FactionAllegiances: []search.Allegiance{search.AllegianceEmpire}},
+			`[{"influence":{"comparison":"<=>","value":[0.4,1]}}]`:   {MinFactionInfluencePercent: ptr(40.0)},
+			`[{"influence":{"comparison":"<=>","value":[0,0.055]}}]`: {MaxFactionInfluencePercent: ptr(5.5)},
+			`[{"influence":{"comparison":"<=>","value":[0,0]}}]`:     {MaxFactionInfluencePercent: ptr(0.0)},
+		} {
+			q.ReferenceSystem = "Sol"
+			b := buildSystem(t, q)
+			sameJSON(t, b.filter(t, "minor_faction_presences"), want)
+			b.onlyFilters(t, "minor_faction_presences")
+		}
+	})
+	t.Run("a_state_of_a_named_faction", func(t *testing.T) {
+		b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", FactionsPresent: []string{"Mother Gaia"},
+			FactionStates: []string{"Boom"}, MinFactionInfluencePercent: ptr(20.0)})
+		sameJSON(t, b.filter(t, "minor_faction_presences"), `[{"name":{"value":["Mother Gaia"]},"state":{"value":["Boom"]},
+			"influence":{"comparison":"<=>","value":[0.2,1]}},{"name":{"value":["Mother Gaia"]}}]`)
+		b.onlyFilters(t, "minor_faction_presences")
+	})
+	t.Run("one_faction_of_two_named", func(t *testing.T) {
+		// Every spelling of both stands in the first entry; a controlling
+		// faction beside them is not among those that may meet it.
+		q, err := search.SystemQuery{ReferenceSystem: "Sol", FactionsPresent: []string{"Example Union", "Mother Gaia"},
+			ControllingFaction: "Mother Gaia", FactionStates: []string{"Boom"},
+			FactionSpellings: search.FactionSpellings{"Example Union": {"Example Union", "EXAMPLE UNION"}}}.Normalize()
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _, err := seededClient(t).systemSearch(context.Background(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := marshalBuilt(t, req)
+		sameJSON(t, b.filter(t, "minor_faction_presences"), `[
+			{"name":{"value":["Example Union","EXAMPLE UNION","Mother Gaia"]},"state":{"value":["Boom"]}},
+			{"name":{"value":["Example Union","EXAMPLE UNION"]}},{"name":{"value":["Mother Gaia"]}}]`)
+		sameJSON(t, b.filter(t, "controlling_minor_faction"), `{"value":["Mother Gaia"]}`)
+		b = buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", FactionsPresent: []string{"Mother Gaia"},
+			ControllingFaction: "Sol Workers' Party", FactionStates: []string{"Boom"}})
+		sameJSON(t, b.filter(t, "minor_faction_presences"),
+			`[{"name":{"value":["Mother Gaia"]},"state":{"value":["Boom"]}},{"name":{"value":["Mother Gaia"]}}]`)
+	})
+	t.Run("the_controlling_faction", func(t *testing.T) {
+		b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", ControllingFaction: "Mother Gaia",
+			FactionGovernments: []search.Government{search.GovernmentDemocracy}})
+		sameJSON(t, b.filter(t, "minor_faction_presences"), `[{"name":{"value":["Mother Gaia"]},"government":{"value":["Democracy"]}}]`)
+		sameJSON(t, b.filter(t, "controlling_minor_faction"), `{"value":["Mother Gaia"]}`)
+		b.onlyFilters(t, "minor_faction_presences", "controlling_minor_faction")
+	})
+	t.Run("control_figures", func(t *testing.T) {
+		b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol",
+			MinPowerControlPercent: ptr(-2.5), MaxPowerControlPercent: ptr(150.0),
+			MinPowerReinforcement: ptr[int64](1), MaxPowerReinforcement: ptr[int64](50000),
+			MinPowerUndermining: ptr[int64](2), MaxPowerUndermining: ptr[int64](3)})
+		sameJSON(t, b.filter(t, "power_state_control_progress"), `{"comparison":"<=>","value":[-0.025,1.5]}`)
+		sameJSON(t, b.filter(t, "power_state_reinforcement"), `{"comparison":"<=>","value":[1,50000]}`)
+		sameJSON(t, b.filter(t, "power_state_undermining"), `{"comparison":"<=>","value":[2,3]}`)
+		b.onlyFilters(t, "power_state_control_progress", "power_state_reinforcement", "power_state_undermining")
+		// An open end, and a 0 as a limit.
+		b = buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol",
+			MaxPowerControlPercent: ptr(25.0), MinPowerReinforcement: ptr[int64](0), MaxPowerUndermining: ptr[int64](0)})
+		sameJSON(t, b.filter(t, "power_state_control_progress"), `{"comparison":"<=>","value":[-999999999,0.25]}`)
+		sameJSON(t, b.filter(t, "power_state_reinforcement"), `{"comparison":"<=>","value":[0,999999999]}`)
+		sameJSON(t, b.filter(t, "power_state_undermining"), `{"comparison":"<=>","value":[-999999999,0]}`)
+		b = buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", MinPowerControlPercent: ptr(25.0)})
+		sameJSON(t, b.filter(t, "power_state_control_progress"), `{"comparison":"<=>","value":[0.25,999999999]}`)
+		b.onlyFilters(t, "power_state_control_progress")
+	})
+	t.Run("one_station", func(t *testing.T) {
+		// All of it in one entry, beside the types a search for a service
+		// alone asks for.
+		var alone []struct{ Type json.RawMessage }
+		b := buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", StationService: search.ServiceShipyard})
+		if err := json.Unmarshal(b.filter(t, "stations"), &alone); err != nil || len(alone) != 1 {
+			t.Fatalf("%d entries, %v; want one", len(alone), err)
+		}
+		types := string(alone[0].Type)
+		sameJSON(t, b.filter(t, "stations"), `[{"type":`+types+`,"services":{"value":["Shipyard"]}}]`)
+		b = buildSystem(t, search.SystemQuery{ReferenceSystem: "Sol", StationName: "Abraham Lincoln",
+			StationService: search.ServiceShipyard, MaxStationArrivalLS: 1000, StationLargePadOnly: true})
+		sameJSON(t, b.filter(t, "stations"), `[{"type":`+types+`,"name":{"value":["Abraham Lincoln"]},"services":{"value":["Shipyard"]},
+			"distance_to_arrival":{"comparison":"<=>","value":[0,1000]},"large_pads":{"comparison":"<=>","value":[1,1000000]}}]`)
+		b.onlyFilters(t, "stations")
+		// Each alone.
+		for want, q := range map[string]search.SystemQuery{
+			`"name":{"value":["Abraham Lincoln"]}`:                            {StationName: "Abraham Lincoln"},
+			`"distance_to_arrival":{"comparison":"<=>","value":[0,50.5]}`:     {MaxStationArrivalLS: 50.5},
+			`"large_pads":{"comparison":"<=>","value":[1,1000000]}`:           {StationLargePadOnly: true},
+			`"name":{"value":["Example Port","EXAMPLE PORT","example port"]}`: {},
+		} {
+			q.ReferenceSystem = "Sol"
+			if q.AsksAboutStation() {
+				q = servicedSystem(t, q)
+			} else {
+				// Every spelling, as the service resolves them.
+				q.StationName, q.StationSpellings = "Example Port", []string{"Example Port", "EXAMPLE PORT", "example port"}
+			}
+			req, _, err := seededClient(t).systemSearch(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sameJSON(t, marshalBuilt(t, req).filter(t, "stations"), `[{"type":`+types+`,`+want+`}]`)
+		}
+	})
 }
 
 // overlayFS is a set of recorded files with files laid over it.
@@ -290,6 +441,22 @@ func TestIgnoredRowFilterIsCaught(t *testing.T) {
 			return outcome{len(p.Stars), err}
 		}
 	}
+	systems := func(q search.SystemQuery, now time.Time, answer string) func(*testing.T) outcome {
+		return func(t *testing.T) outcome {
+			q.ReferenceSystem = "Sol"
+			// The recorded lookups give a faction's name in Spansh's spelling.
+			src := lookupSource{querySource: recordedSource(t), client: newReplay(t).client}
+			if _, err := search.NewService(src, func() time.Time { return now }).Systems(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+			req, _, err := seededClient(t).systemSearch(ctx, *src.gotSystem)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := ignoringReplay(t, now, systemSearchPath, req, answer).svc.Systems(ctx, q)
+			return outcome{len(p.Systems), err}
+		}
+	}
 	for _, c := range []struct {
 		name   string
 		run    func(*testing.T) outcome
@@ -319,6 +486,17 @@ func TestIgnoredRowFilterIsCaught(t *testing.T) {
 			"bodies/stars_by_class.json"), `luminosity class "V" is not one of ["Va"]`},
 		{"record_time", bodies(search.BodyQuery{UpdatedAfter: time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)},
 			sentOn26(26), "bodies/star_type_updated_since.json"), "2026-12-26T05:15:51Z"},
+		// The first row has an independent faction, and one above 50 percent
+		// that is not it.
+		{"faction", systems(search.SystemQuery{FactionAllegiances: []search.Allegiance{search.AllegianceIndependent}, MinFactionInfluencePercent: ptr(50.0)},
+			systemSentOn26(21), "system_search/one_faction.json"), "no faction has an allegiance of [independent] and has an influence of at least 50 percent"},
+		// Others in Sol are in the state, and the one named is not.
+		{"state_of_a_named_faction", systems(search.SystemQuery{FactionsPresent: []string{"mother gaia"}, FactionStates: []string{"Expansion"}},
+			systemSentOn26(26), "system_search/faction_present.json"), `no faction named "Mother Gaia" is in any of the states ["Expansion"]`},
+		{"control_figure", systems(search.SystemQuery{MaxPowerUndermining: ptr[int64](0)},
+			systemSentOn26(31), "system_search/control_figures.json"), "Power undermining 2041, and at most 0 was asked for"},
+		{"station_of_a_system", systems(search.SystemQuery{StationName: "Abraham Lincoln", MaxStationArrivalLS: 100},
+			systemSentOn26(36), "system_search/named_station.json"), `is named "Abraham Lincoln" and is at most 100 ls from the arrival star`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := c.run(t)
@@ -331,7 +509,8 @@ func TestIgnoredRowFilterIsCaught(t *testing.T) {
 }
 
 // TestMissingRowFilterValueStopsSearch checks that a value of the stations'
-// allegiances or the body types that Spansh's list no longer holds stops the
+// allegiances, the body types, or a faction's governments or allegiances that
+// Spansh's list no longer holds stops the
 // request before it is sent.
 func TestMissingRowFilterValueStopsSearch(t *testing.T) {
 	ctx := context.Background()
@@ -355,6 +534,14 @@ func TestMissingRowFilterValueStopsSearch(t *testing.T) {
 		}},
 		{"body_type", fieldBodyType, "Planet", string(search.BodyTypePlanet), func(t *testing.T, c *Client) error {
 			_, _, err := c.bodySearch(ctx, servicedBody(t, search.BodyQuery{ReferenceSystem: "Sol", BodyType: search.BodyTypePlanet}))
+			return err
+		}},
+		{"faction_government", fieldFactionGovernment, "Anarchy", string(search.GovernmentCriminal), func(t *testing.T, c *Client) error {
+			_, _, err := c.systemSearch(ctx, servicedSystem(t, search.SystemQuery{ReferenceSystem: "Sol", FactionGovernments: []search.Government{search.GovernmentCriminal}}))
+			return err
+		}},
+		{"faction_allegiance", fieldFactionAllegiance, "Independent", string(search.AllegianceIndependent), func(t *testing.T, c *Client) error {
+			_, _, err := c.systemSearch(ctx, servicedSystem(t, search.SystemQuery{ReferenceSystem: "Sol", FactionAllegiances: []search.Allegiance{search.AllegianceIndependent}}))
 			return err
 		}},
 	} {

@@ -668,7 +668,7 @@ type systemRow struct {
 	PowerConflictProgress []conflictProgressRow `json:"power_conflict_progress"`
 	UpdatedAt             time.Time             `json:"updated_at"`
 	// Stations are the stations the record embeds, read only for a search
-	// with a station service.
+	// that asks about one.
 	Stations json.RawMessage `json:"stations"`
 }
 
@@ -731,16 +731,16 @@ type factionRow struct {
 	Allegiance       string   `json:"allegiance"`
 }
 
-// decodeSystems decodes a system search's answer into a page holding the
-// rows, Total and TotalIsCapped. Each row holds every faction, whole, every
-// Power and every entry of conflict progress the answer lists; an
-// allegiance, a faction's included, a security level or a Power state the
-// domain does not know, such as the junk security values, decodes as empty.
-// When stations is set, it also decodes each row's embedded stations, every
-// one, in the record's order; when it is not, they are never read, whatever
-// their shape. stations is set for a search with a station service alone. An
-// answer, or a row's stations, that does not decode is a
-// *search.SourceContractError.
+// decodeSystems decodes a system search's answer into a page holding the rows,
+// Total and TotalIsCapped. Each row holds every faction, whole, every Power
+// and every entry of conflict progress the answer lists; an allegiance, a
+// faction's included, a security level or a Power state the domain does not
+// know, such as the junk security values, decodes as empty. When stations is
+// set, it also decodes each row's embedded stations, every one, in the
+// record's order; when it is not, they are never read, whatever their shape.
+// stations is set only for a search that asks about a station
+// (search.SystemQuery.AsksAboutStation). An answer, or a row's stations, that
+// does not decode is a *search.SourceContractError.
 func decodeSystems(data []byte, stations bool) (search.SystemPage, error) {
 	var resp systemSearchResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
@@ -814,8 +814,9 @@ func (r systemRow) system() search.SystemInfo {
 }
 
 // presence converts a faction entry into the domain's FactionPresence. An
-// empty list of states is no list (see nonEmpty); an allegiance the domain
-// does not know decodes as empty.
+// empty list of states is no list (see nonEmpty). The government is kept in
+// Spansh's own word beside the domain's value; the value and the allegiance are
+// empty for a word the domain does not know.
 func (f factionRow) presence() search.FactionPresence {
 	return search.FactionPresence{
 		Name:             f.Name,
@@ -825,6 +826,7 @@ func (f factionRow) presence() search.FactionPresence {
 		RecoveringStates: nonEmpty(f.RecoveringStates),
 		Influence:        f.Influence,
 		Government:       f.Government,
+		GovernmentValue:  factionGovernmentsByName[f.Government],
 		Allegiance:       allegiancesByName[f.Allegiance],
 	}
 }

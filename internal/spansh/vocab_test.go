@@ -290,6 +290,30 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 			}
 		}
 	})
+	t.Run("FactionGovernment", func(t *testing.T) {
+		list := recordedList(t, fieldFactionGovernment)
+		namesMapped(t, search.AllFactionGovernments(), factionGovernmentNames, list)
+		if len(list) != len(factionGovernmentNames) {
+			t.Errorf("the list holds %d values and the mapping %d; want every one mapped", len(list), len(factionGovernmentNames))
+		}
+		for name, g := range factionGovernmentsByName {
+			if factionGovernmentNames[g] != name || governmentNames[g] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q, and for a station to %q", name, g, factionGovernmentNames[g], governmentNames[g])
+			}
+		}
+	})
+	t.Run("FactionAllegiance", func(t *testing.T) {
+		list := recordedList(t, fieldFactionAllegiance)
+		namesMapped(t, search.AllFactionAllegiances(), factionAllegianceNames, list)
+		if len(list) != len(factionAllegianceNames) {
+			t.Errorf("the list holds %d values and the mapping %d; want every one mapped", len(list), len(factionAllegianceNames))
+		}
+		// Independent is a word like any other for a faction, unlike for a
+		// station, whose search sends null for it.
+		if got := factionAllegianceNames[search.AllegianceIndependent]; got != "Independent" {
+			t.Errorf("independent is sent as %q, want Independent", got)
+		}
+	})
 	t.Run("SystemGovernment", func(t *testing.T) {
 		list := recordedList(t, fieldSystemGovernment)
 		namesMapped(t, search.AllSystemGovernments(), systemGovernmentNames, list)

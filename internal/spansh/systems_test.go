@@ -413,7 +413,7 @@ func TestSystemFilterBuilders(t *testing.T) {
 	})
 	t.Run("EntryKeepsItsOwnStates", func(t *testing.T) {
 		states := []string{"Boom"}
-		entries := factionInAnyState(states...)
+		entries := []factionEntry{factionMeeting(factionConditions{states: states})}
 		states[0] = "War"
 		data, err := json.Marshal(entries)
 		if err != nil {
@@ -456,12 +456,12 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 			}{
 				{fieldAllegiance, len(q.Allegiances) > 0},
 				{fieldSecurity, len(q.Securities) > 0},
-				{fieldFactionStates, len(q.FactionStates) > 0},
+				{fieldFactionStates, len(q.FactionStates) > 0 || len(q.FactionGovernments) > 0 || len(q.FactionAllegiances) > 0},
 				{fieldControllingPower, len(q.ControllingPowers) > 0 || len(q.Powers) > 0 || q.RolePower != ""},
 				{fieldPower, len(q.Powers) > 0 || q.PledgeRole == search.RoleAcquisition},
 				{fieldPowerState, len(q.PowerStates) > 0 || q.PledgeRole != ""},
 				// The types and the services come from one answer.
-				{fieldStationTypes, q.StationService != ""},
+				{fieldStationTypes, q.AsksAboutStation()},
 				{fieldSystemGovernment, len(q.Governments) > 0},
 				{fieldPrimaryEconomy, len(q.PrimaryEconomies) > 0},
 			} {
@@ -518,18 +518,18 @@ func TestDecodeSystems(t *testing.T) {
 			ControllingFaction:  "Hutton Orbital Truckers Co-Operative",
 			Factions: []search.FactionPresence{
 				{Name: "Alpha Centauri Advanced Corp.", State: "Infrastructure Failure", ActiveStates: []string{"Infrastructure Failure"}, Influence: 0.109109,
-					Government: "Corporate", Allegiance: search.AllegianceFederation},
+					Government: "Corporate", GovernmentValue: search.GovernmentCorporate, Allegiance: search.AllegianceFederation},
 				{Name: "Alpha Centauri Freedom Party", State: "None", Influence: 0.064064,
-					Government: "Dictatorship", Allegiance: search.AllegianceIndependent},
+					Government: "Dictatorship", GovernmentValue: search.GovernmentDictatorship, Allegiance: search.AllegianceIndependent},
 				{Name: "Alpha Centauri Gold Brotherhood", State: "Bust", ActiveStates: []string{"Bust"}, RecoveringStates: []string{"Drought"}, Influence: 0.01001,
-					Government: "Anarchy", Allegiance: search.AllegianceIndependent},
+					Government: "Anarchy", GovernmentValue: search.GovernmentCriminal, Allegiance: search.AllegianceIndependent},
 				{Name: "Alpha Centauri Liberals", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116,
-					Government: "Democracy", Allegiance: search.AllegianceFederation},
+					Government: "Democracy", GovernmentValue: search.GovernmentDemocracy, Allegiance: search.AllegianceFederation},
 				{Name: "Hutton Orbital Truckers Co-Operative", State: "Boom", ActiveStates: []string{"Boom"},
 					PendingStates: []string{"Expansion"}, RecoveringStates: []string{"Public Holiday"}, Influence: 0.584585,
-					Government: "Cooperative", Allegiance: search.AllegianceIndependent},
+					Government: "Cooperative", GovernmentValue: search.GovernmentCooperative, Allegiance: search.AllegianceIndependent},
 				{Name: "Partnership of Alpha Centauri", State: "Election", ActiveStates: []string{"Election"}, Influence: 0.116116,
-					Government: "Confederacy", Allegiance: search.AllegianceFederation},
+					Government: "Confederacy", GovernmentValue: search.GovernmentConfederacy, Allegiance: search.AllegianceFederation},
 			},
 			ControllingPower:     "Aisling Duval",
 			Powers:               []string{"Aisling Duval", "Edmund Mahon", "Li Yong-Rui", "Yuri Grom", "Zemina Torval", "Jerome Archer"},
@@ -615,12 +615,12 @@ func TestDecodeSystems(t *testing.T) {
 		row := decodeSystemFile(t, "unoccupied.json").Systems[0]
 		want := []search.FactionPresence{
 			{Name: "Blood Brothers from Alrai", State: "Expansion", ActiveStates: []string{"Lockdown", "Expansion"}, Influence: 0.322355,
-				Government: "Democracy", Allegiance: search.AllegianceFederation},
+				Government: "Democracy", GovernmentValue: search.GovernmentDemocracy, Allegiance: search.AllegianceFederation},
 			{Name: "C.O.N.T.R.A.I.L", State: "Civil Unrest", ActiveStates: []string{"Bust", "Civil Unrest", "Outbreak"}, Influence: 0.520958,
-				Government: "Democracy", Allegiance: search.AllegianceIndependent},
+				Government: "Democracy", GovernmentValue: search.GovernmentDemocracy, Allegiance: search.AllegianceIndependent},
 			// No active states: the key is missing.
 			{Name: "Democrats of LHS 71", State: "None", Influence: 0.156687,
-				Government: "Democracy", Allegiance: search.AllegianceFederation},
+				Government: "Democracy", GovernmentValue: search.GovernmentDemocracy, Allegiance: search.AllegianceFederation},
 		}
 		if !reflect.DeepEqual(row.Factions, want) {
 			t.Errorf("%s's factions = %+v, want %+v", row.Name, row.Factions, want)
@@ -730,7 +730,7 @@ func TestDecodeSystems(t *testing.T) {
 	})
 }
 
-// TestDecodeSystemValueLists checks that the ten system value lists decode
+// TestDecodeSystemValueLists checks that the twelve system value lists decode
 // from the recorded answers, with Spansh's own spellings, and that Names
 // serves the two open vocabularies read from them.
 func TestDecodeSystemValueLists(t *testing.T) {
@@ -746,6 +746,9 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		{fieldControllingPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldPower, 12, []string{"A. Lavigny-Duval", "Jerome Archer", "Li Yong-Rui"}},
 		{fieldFactionStates, 21, []string{"Boom", "Civil War", "None", "Infrastructure Failure"}},
+		// Both hold the mapped names of a faction and no other.
+		{fieldFactionGovernment, 11, mapValues(factionGovernmentNames)},
+		{fieldFactionAllegiance, 5, mapValues(factionAllegianceNames)},
 		// The two keys of the stations list a search for a station's service
 		// reads: every type the classes name, and every mapped service.
 		{fieldStationTypes, 15, mapValues(classTypes)},
@@ -768,13 +771,14 @@ func TestDecodeSystemValueLists(t *testing.T) {
 	}
 	t.Run("FactionNamesAreNotRead", func(t *testing.T) {
 		// The combined list's name key is empty: reading it would fail the
-		// whole answer, so no list reads it.
+		// whole answer, so no list reads it, but only the three of its keys
+		// that hold values of a faction.
 		data := readFile(t, listFile(t, fieldFactionStates))
 		if _, err := decodeValueList(data, listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "name"}); err == nil {
 			t.Error("the faction name list has values; the research found it empty")
 		}
 		for _, f := range fieldsAt(fieldFactionStates.path()) {
-			if f.key != "state" {
+			if !slices.Contains([]string{"state", "government", "allegiance"}, f.key) {
 				t.Errorf("the list %+v is read from minor_faction_presences", f)
 			}
 		}
@@ -1193,7 +1197,10 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnmappedGovernment":     every(func(q *search.SystemQuery) { q.Governments = []search.Government{search.GovernmentEngineer} }),
 		"UnmappedPrimaryEconomy": every(func(q *search.SystemQuery) { q.PrimaryEconomies = []search.Economy{"mining"} }),
 		// Interstellar Factors has no mapping, as the update removed it.
-		"UnmappedStationService": every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
+		// A faction has no government of a prison, and no allegiance to Thargoids.
+		"UnmappedFactionGovernment": every(func(q *search.SystemQuery) { q.FactionGovernments = []search.Government{search.GovernmentPrison} }),
+		"UnmappedFactionAllegiance": every(func(q *search.SystemQuery) { q.FactionAllegiances = []search.Allegiance{search.AllegianceThargoid} }),
+		"UnmappedStationService":    every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := c.systemSearch(ctx, q)

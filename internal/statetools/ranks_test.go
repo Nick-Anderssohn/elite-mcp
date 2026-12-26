@@ -281,7 +281,7 @@ func commanderRanksDescriptionRules(t *testing.T) {
 		"at_top", "next_name",
 		"reputation with the four superpowers", "a scale from -100 to 100", "at the last login", // what reputation is
 		"hostile below -90", "allied from 90", "frontier's journal manual", "given the higher word", // the words of standing
-		"reputation with a faction is in current_system_politics", "the powerplay pledge is in powerplay_status", // where the rest is
+		"the reputation with a minor faction is in faction_reputation, and the powerplay pledge is in powerplay_status", // where the rest is
 		"as_of is the time of the newest journal line",
 	)
 	cs, _ := connect(t, &fakeTracker{ranks: ranksView()})

@@ -257,6 +257,10 @@
 // named and whether they are unlocked, and only when it has a grade to do. No
 // text says that the rank rule is the game's.
 //
+// A plan's cost in Merc Coin is compared with nothing: the description and the
+// schema text of `merc_coin_total` name `MercCoins_Current`, the game's figure
+// that `career_statistics` gives, and say that Frontier does not document it.
+//
 // # Material trade
 //
 // `material_trade` finds the material in the materials table before it asks,
@@ -323,8 +327,8 @@
 // word `commander` took from `gamedata.ReputationBand`, and words a superpower
 // the list left out, and its description says the six words with their
 // thresholds once, `reputationBandsSentence`, which a test holds to
-// `gamedata`'s rule, and that the reputation with a faction is in
-// `current_system_politics` and the pledge in `powerplay_status`.
+// `gamedata`'s rule, and that the reputation with a minor faction is in
+// `faction_reputation` and the pledge in `powerplay_status`.
 // `unclaimed_vouchers` asks `Vouchers` and maps `commander`'s ledger, its
 // estimates, sums, rows left out, where it counts from and why, and the
 // redemptions that named no faction. The warnings of all three are

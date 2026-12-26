@@ -27,7 +27,8 @@ const maxPlanLabelChars = 40
 // from, what unloggedGainSentences says of a gain of materials the game does
 // not log, how rolls are counted and the note on moving up early, which engineer
 // is assumed, what rankRiseSentences says of the player's rank rising along the
-// plan, what is said of Merc Coin, that it plans ship modules only, that a kind
+// plan, that Merc Coin is not compared with the game's undocumented figure for
+// it, which career_statistics gives, that it plans ship modules only, that a kind
 // of module the game has removed is refused, and so is one whose engineering is
 // not known, each named from gamedata's list, and ends with one example call.
 // One sentence names ship_id, and says that the ship's name and ident then leave
@@ -48,7 +49,7 @@ var engineeringPlanDescription = "Works out what an engineering plan for the pla
 	"when none is unlocked, engineers_who_offer_it lists who to unlock. " +
 	rankRiseSentences +
 	"A need above a material's cap is said, not refused. " +
-	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
+	"Merc Coin, the cost of 2026's blueprints, is not compared with MercCoins_Current of career_statistics, which Frontier does not document. " +
 	"It plans ship modules only, not suits or hand weapons. " +
 	"A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: " + removedKindsListed() + ". " +
 	kindsOfUnknownEngineeringSentence("an entry on one is refused, by module_kind or by fitted_module") +
@@ -85,7 +86,7 @@ type engineeringPlanOutput struct {
 	Materials        []planMaterialOutput `json:"materials,omitempty" jsonschema:"One row for each material the plan needs, the largest shortfall first, then the largest need. Absent with entries."`
 	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path: an estimate when estimate is true, and an exact count at the ranks the player has now otherwise. The rolls of an entry's extra_rolls are not among them. Absent with entries."`
 	Estimate         *bool                `json:"estimate,omitempty" jsonschema:"True when the estimate of an entry is true: the totals are then an estimate, and rank_rise_note says how they are counted. Absent with entries."`
-	MercCoinTotal    *int                 `json:"merc_coin_total,omitempty" jsonschema:"The Merc Coin every grade planned costs, in all. Present only when above 0. It is not compared with what the player holds, which the server cannot read."`
+	MercCoinTotal    *int                 `json:"merc_coin_total,omitempty" jsonschema:"The Merc Coin every grade planned costs, in all. Present only when above 0. It is not compared with what the player holds: career_statistics gives the game's figure MercCoins_Current, as of the last login, which Frontier does not document."`
 	KindsShort       *int                 `json:"kinds_short,omitempty" jsonschema:"How many materials have a shortfall. Absent when the materials the player holds are not known."`
 	HoldingsAsOf     string               `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied."`
 	ChangesSinceList *int                 `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes."`

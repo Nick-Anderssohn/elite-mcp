@@ -291,8 +291,8 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	if r.EarlyMoveNote {
 		out.EarlyMoveNote = earlyMoveNote
 	}
-	if r.GradesAboveRank > 0 {
-		out.RankRiseNote = rankRiseNote(r.GradesAboveRank)
+	if r.GradesMarked > 0 {
+		out.RankRiseNote = rankRiseNote(r.GradesMarked)
 	}
 
 	out.envelope = newEnvelope(v.Meta, missing)

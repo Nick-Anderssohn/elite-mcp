@@ -484,7 +484,7 @@ func TestDescriptionRules(t *testing.T) {
 			"rolls and materials of each grade", "the shortfall", // what it works out
 			fmt.Sprintf("up to %d entries", engineering.MaxPlanEntries), "nothing is stored", // the limit, from engineering
 			"journal files on this pc", "a table bundled with the server", "changes nothing", "calls no outside service", // where each part comes from
-			"5 - rank + grade", "full path", "is assumed", "lowest rank that allows it", "merc coin", "ship modules only",
+			"5 - rank + grade", "full path", "is assumed", "third roll of the grade equal to it", "merc coin", "ship modules only",
 			"with ship_id it plans for that ship", // a ship named by its id
 			"as_of is the time of the newest journal line",
 		)

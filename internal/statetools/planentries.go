@@ -33,9 +33,11 @@ func planEntryProps(list string) map[string]toolkit.Prop {
 
 // planStandings copies out the player's progress with the engineers as
 // engineering takes it: each engineer unlocked, by id, with its rank when the
-// game gave one. known is false when the progress is not known; the
-// standings are then empty, and a plan is worked out as if no engineer were
-// unlocked.
+// game gave one, and 0, engineering's rank not known, when it gave none. known
+// is false when the progress is not known; the standings are then empty.
+// engineering counts from rank 1 with an engineer of no rank and with one not
+// in the standings, so the caller words why: only known tells one not unlocked
+// from one whose progress is not known.
 func planStandings(p commander.Engineers) (standings map[gamedata.EngineerID]engineering.Standing, known bool) {
 	standings = map[gamedata.EngineerID]engineering.Standing{}
 	if p.Known != commander.KnownYes {

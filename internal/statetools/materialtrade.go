@@ -65,7 +65,7 @@ type materialTradeOutput struct {
 	Options          []tradeOptionOutput `json:"options,omitempty" jsonschema:"One row for each material that can pay, in order: those that give the whole count first, the lowest cost first; then those that give part of it, the most first. Absent when there is none; no_trade_reason then says why."`
 	OptionsLeftOut   *int                `json:"options_left_out,omitempty" jsonschema:"How many more options there are than are listed. Present only when some are left out."`
 	NoTradeReason    string              `json:"no_trade_reason,omitempty" jsonschema:"Why there is no option: cannot_be_traded, no trader deals in the material; grade_in_doubt, the server's table is not sure of its grade, so the rate is not known; at_cap, the player can hold no more of it; nothing_to_pay_with, nothing the player holds, less what a plan needs, pays for one batch that fits under the cap, either because too little of it is free to spend or because each batch it could pay for would take the material over its cap. Present only when options is absent and the reason is known."`
-	KeptForPlanNote  string              `json:"kept_for_plan_note,omitempty" jsonschema:"Present when a grade of the plan passed is one engineering_plan marks rank_must_rise_first: what is kept for the plan then leaves out the materials of the rolls that raise the rank."`
+	KeptForPlanNote  string              `json:"kept_for_plan_note,omitempty" jsonschema:"Present when the plan passed is an estimate, as engineering_plan says in estimate: what is kept for the plan is then an estimate too."`
 	HoldingsAsOf     string              `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied. Absent with target."`
 	ChangesSinceList *int                `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes. Absent with target."`
 	envelope
@@ -162,7 +162,7 @@ func addMaterialTrade(s *mcp.Server, t Tracker, e errorTexts) error {
 		if !progressKnown {
 			q.missing = append(q.missing, engineerProgressPart.missing(v.Engineers.Known))
 		}
-		if q.reserved, _, q.gradesAboveRank, err = engineering.Needs(entries, standings); err != nil {
+		if q.reserved, q.planEstimate, q.gradesMarked, err = engineering.Needs(entries, standings); err != nil {
 			return materialTradeOutput{}, planErrorText(err, in.Plan)
 		}
 		return tradeOut(q), nil
@@ -189,10 +189,12 @@ type tradeQuestion struct {
 	// reserved is what the plan passed with the call needs, by symbol; nil
 	// with no plan.
 	reserved map[string]int
-	// gradesAboveRank is how many grades of that plan engineering counts
-	// above the player's rank, whose rolls reserved leaves out; 0 with no
-	// plan, and when the plan's needs could not be worked out.
-	gradesAboveRank int
+	// planEstimate is whether reserved is an estimate, and gradesMarked how
+	// many grades of that plan are marked rank_must_rise_first, both as
+	// engineering.Needs gives them; false and 0 with no plan, and when the
+	// plan's needs could not be worked out.
+	planEstimate bool
+	gradesMarked int
 	// planNotKnown is true when the call carried a plan whose needs could not
 	// be worked out.
 	planNotKnown bool
@@ -247,8 +249,8 @@ func tradeOut(q tradeQuestion) materialTradeOutput {
 		out.ChangesSinceList = ptr(q.materials.ChangesSinceList)
 	}
 
-	if q.gradesAboveRank > 0 {
-		out.KeptForPlanNote = keptForPlanNote(q.gradesAboveRank)
+	if q.planEstimate {
+		out.KeptForPlanNote = keptForPlanNote(q.gradesMarked)
 	}
 
 	out.envelope = newEnvelope(q.meta, q.missing)
@@ -256,15 +258,19 @@ func tradeOut(q tradeQuestion) materialTradeOutput {
 	return out
 }
 
-// keptForPlanNote is the note of a trade whose plan has n grades counted
-// above the player's rank: what is kept for the plan leaves out the
-// materials of the rolls that raise the rank, which engineering.Needs does
-// not count.
-func keptForPlanNote(n int) string {
-	return plural(n, "grade of the plan passed is", "grades of the plan passed are") +
-		" marked rank_must_rise_first by engineering_plan: " +
-		"what is kept for the plan leaves out the materials of the rolls that raise the player's rank with the engineer to it, " +
-		"so the plan can need more of a material than is kept for it."
+// keptForPlanNote is the note of a trade whose plan is an estimate, marked of
+// its grades marked rank_must_rise_first: how the plan is counted, that it can
+// need less than is kept, and, when a grade is marked, that it can need more,
+// since engineering.Needs leaves out the rolls to make first.
+func keptForPlanNote(marked int) string {
+	note := "What is kept for the plan is an estimate, counted as engineering_plan counts it: " +
+		"the player's rank with an engineer rises along the plan, and starts at 1 where the server knows no rank. " +
+		"The plan can need less than is kept."
+	if marked > 0 {
+		note += " It can also need more: engineering_plan marks " + plural(marked, "grade", "grades") +
+			" of it rank_must_rise_first, and says there what to do first."
+	}
+	return note
 }
 
 // tradeOptionOut maps one option to its row. kept_for_plan is given only

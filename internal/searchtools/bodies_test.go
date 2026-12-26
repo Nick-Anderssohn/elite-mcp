@@ -781,7 +781,7 @@ func testBodiesSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("system_controlling_power items = %+v, want free strings", cp.Items)
 	}
 	wantProps := append(shared, "landable", "subtypes", "materials", "signals", "genera", "ring_hotspots", "ring_types",
-		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power")
+		"max_gravity_g", "max_arrival_ls", "volcanism", "atmospheres", "system_power_state", "system_controlling_power", "updated_after")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}

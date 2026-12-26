@@ -47,6 +47,9 @@ type findStarsInput struct {
 	Kinds        []search.StarKind `json:"kinds,omitempty" jsonschema:"Kinds of star; the star must be one of them. Any star when absent."`
 	MainStarOnly bool              `json:"main_star_only,omitempty" jsonschema:"Only the star a ship arrives at when it jumps into the system, its main star."`
 	MaxArrivalLS float64           `json:"max_arrival_ls,omitempty" jsonschema:"Greatest distance of the star from the arrival star, in light seconds. No limit when absent."`
+	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
+	// before the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stars whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	pageArgs
 }
 
@@ -91,7 +94,7 @@ type starRow struct {
 
 // starQueryFields maps each StarQuery field find_stars sets, by its Go name,
 // to the property that sets it, for error wording.
-var starQueryFields = with(originArgFields, pageArgFields, map[string]string{
+var starQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
 	"Kinds":        "kinds",
 	"MaxArrivalLS": "max_arrival_ls",
 })
@@ -113,14 +116,19 @@ func findStarsDef() toolkit.Def {
 
 func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findStarsDef(), func(ctx context.Context, in findStarsInput) (findStarsOutput, error) {
+		// The rules of updated_after come first, and then the domain's.
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
+		if err != nil {
+			return findStarsOutput{}, err
+		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, starQuery(unread), starQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, starQuery(unread, after), starQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findStarsOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Stars(ctx, starQuery(in))
+		p, err := svc.Stars(ctx, starQuery(in, after))
 		if err != nil {
 			return findStarsOutput{}, from.toolError(err, starQueryFields)
 		}
@@ -132,7 +140,8 @@ func addFindStars(s *mcp.Server, svc Searcher, now func() time.Time, st starts) 
 }
 
 // starQuery maps the arguments to the domain query, field by field.
-func starQuery(in findStarsInput) search.StarQuery {
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func starQuery(in findStarsInput, updatedAfter time.Time) search.StarQuery {
 	return search.StarQuery{
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
@@ -140,6 +149,7 @@ func starQuery(in findStarsInput) search.StarQuery {
 		Kinds:               slices.Clone(in.Kinds),
 		MainStarOnly:        in.MainStarOnly,
 		MaxArrivalLS:        in.MaxArrivalLS,
+		UpdatedAfter:        updatedAfter,
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
@@ -201,7 +211,7 @@ func widenStars(in findStarsInput) []string {
 	if in.MainStarOnly {
 		widen = append(widen, "set main_star_only to false, if a star that is not its system's main star will do")
 	}
-	return widen
+	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
 }
 
 // orList writes vs as a list of choices in prose: "a, b or c".

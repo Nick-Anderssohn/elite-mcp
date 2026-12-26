@@ -780,7 +780,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		}
 	}
 	wantProps := append(shared, "allegiance", "security", "government", "primary_economy", "faction_states", "controlling_power", "powers", "power_state", "min_population",
-		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent")
+		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent", "updated_after")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}

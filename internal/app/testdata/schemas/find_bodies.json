@@ -233,6 +233,10 @@
           "array"
         ]
       },
+      "updated_after": {
+        "description": "Only bodies whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
+        "type": "string"
+      },
       "volcanism": {
         "description": "Kinds of volcanism; the body must have one of them. Each is matched against Spansh's names, ignoring case, spaces and punctuation, for example Major Water Geysers or No volcanism.",
         "items": {

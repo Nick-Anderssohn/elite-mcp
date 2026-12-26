@@ -175,7 +175,7 @@ func addFindCommodityMarkets(s *mcp.Server, svc Searcher, now func() time.Time, 
 		if err := in.check(); err != nil {
 			return findCommodityMarketsOutput{}, err
 		}
-		after, err := in.updatedAfter(now())
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
 		if err != nil {
 			return findCommodityMarketsOutput{}, err
 		}

@@ -50,7 +50,7 @@
 // `carrier_docking_access`.
 // Each works the same beside a commodity, `rare_goods`, ships or modules, as
 // the domain has it, and a filter added there appears in the three tools. For
-// each filter the definition carries seven things:
+// each filter the definition carries six things:
 //
 //   - the argument, with its schema text (`stationFilterArgs`);
 //   - its closed list, from `search` (`stationFilterProps`);
@@ -61,9 +61,7 @@
 //     names every trader, broker, government or type, narrow nothing. There is
 //     none for `carrier_docking_access`, which is no cause of an answer for
 //     which Spansh gave no station;
-//   - in its schema text, what a value means where a model must know it;
-//   - for `updated_after`, how it is read and its two refusals
-//     (`updatedAfter`).
+//   - in its schema text, what a value means where a model must know it.
 //
 // `station_name` is `find_stations`' own, and `include_settlements` belongs to
 // the two tools whose data settlements have. `TestSharedStationFilters` holds
@@ -103,18 +101,24 @@
 // says how the name is matched and so is among the texts
 // `TestSearchTextsSayHowANameIsRead` holds.
 //
-// `updated_after`, a free string, is a time of the station's whole record, not
-// of its market, shipyard or outfitting data, whose age is `max_age_days`'. A
-// value blank once trimmed is none; any other, once trimmed, is an RFC 3339
+// # The time a record was updated
+//
+// `updated_after` is one rule in six searches, in `updated_after.go`:
+// `find_stations`, `find_commodity_markets`, `find_ships_and_modules`,
+// `find_bodies`, `find_stars` and `find_systems`. Each
+// tool's text names its own record; that of the three station searches is the
+// time of the station's whole record, not of its market, shipyard or outfitting
+// data, whose age is `max_age_days`'. It is a free string, read by
+// `readUpdatedAfter`. A value blank once trimmed is none; any other, once trimmed, is an RFC 3339
 // time with its zone, or a date `YYYY-MM-DD`, read as 00:00:00 UTC of that day,
 // refused otherwise (`updatedAfterNotATime`); and one later than the tool's
 // clock is refused (`updatedAfterLater`), so no window the service cuts from it
 // is inverted. A call is refused by the tool's own question first (for
 // `find_commodity_markets`, neither a commodity nor `rare_goods`, or an
 // argument `rare_goods` refuses; for `find_ships_and_modules`, neither a ship
-// nor a module), then by these rules, and then by the domain's through
+// nor a module; the four others have none), then by these rules, and then by the domain's through
 // `checkedStart`, and none of them reads a journal file or sends anything.
-// `TestFindStationsUpdatedAfter`, `TestOrderOfRefusals` and the cases of
+// `TestUpdatedAfterInEveryTool`, `TestOrderOfRefusals` and the cases of
 // `TestRefusedArgumentsReadNoJournal` hold them.
 //
 // # Who may dock at a fleet carrier

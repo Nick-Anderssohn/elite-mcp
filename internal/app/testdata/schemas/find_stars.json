@@ -67,6 +67,10 @@
         "default": false,
         "description": "Only results inside the reference system itself. Every row then has distance_ly 0.",
         "type": "boolean"
+      },
+      "updated_after": {
+        "description": "Only stars whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
+        "type": "string"
       }
     },
     "type": "object"

@@ -230,6 +230,10 @@
           "vista_genomics"
         ],
         "type": "string"
+      },
+      "updated_after": {
+        "description": "Only systems whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused.",
+        "type": "string"
       }
     },
     "type": "object"

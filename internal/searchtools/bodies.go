@@ -70,6 +70,9 @@ type findBodiesInput struct {
 	// The Powerplay of the body's system.
 	SystemPowerState       []search.PowerState `json:"system_power_state,omitempty" jsonschema:"Powerplay states of the body's system; the system must be in one of them. Not a faction's state."`
 	SystemControllingPower []string            `json:"system_controlling_power,omitempty" jsonschema:"Powers; one of them must be the Power Spansh names as controlling the body's system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh has been seen to name a controlling Power for some systems in the unoccupied Powerplay state too; give system_power_state without unoccupied to leave those out. A body's row carries no list of the Powers present in its system, so find_systems with powers is the search for the systems where a Power is present without control."`
+	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
+	// before the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only bodies whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	pageArgs
 }
 
@@ -173,7 +176,7 @@ type hotspotCountOut struct {
 // wording. A filter's fields are named as the Props keys name them, by the
 // list and the item property; the Go field Hotspots is the property
 // ring_hotspots.
-var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
+var bodyQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
 	"Landable":             "landable",
 	"Subtypes":             "subtypes",
 	"Materials":            "materials",
@@ -237,14 +240,19 @@ func findBodiesDef() toolkit.Def {
 
 func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findBodiesDef(), func(ctx context.Context, in findBodiesInput) (findBodiesOutput, error) {
+		// The rules of updated_after come first, and then the domain's.
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
+		if err != nil {
+			return findBodiesOutput{}, err
+		}
 		unread := in
 		unread.ReferenceSystem = orStandIn(in.ReferenceSystem)
-		ref, from, err := checkedStart(ctx, st, bodyQuery(unread), bodyQueryFields, in.ReferenceSystem, referenceArg)
+		ref, from, err := checkedStart(ctx, st, bodyQuery(unread, after), bodyQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findBodiesOutput{}, err
 		}
 		in.ReferenceSystem = ref
-		p, err := svc.Bodies(ctx, bodyQuery(in))
+		p, err := svc.Bodies(ctx, bodyQuery(in, after))
 		if err != nil {
 			return findBodiesOutput{}, from.toolError(err, bodyQueryFields)
 		}
@@ -260,7 +268,8 @@ func addFindBodies(s *mcp.Server, svc Searcher, now func() time.Time, st starts)
 
 // bodyQuery maps the arguments to the domain query, field by field. Names
 // are passed on as the caller wrote them; the service resolves them.
-func bodyQuery(in findBodiesInput) search.BodyQuery {
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func bodyQuery(in findBodiesInput, updatedAfter time.Time) search.BodyQuery {
 	q := search.BodyQuery{
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
@@ -272,6 +281,7 @@ func bodyQuery(in findBodiesInput) search.BodyQuery {
 		MaxArrivalLS:        in.MaxArrivalLS,
 		Volcanism:           slices.Clone(in.Volcanism),
 		Atmospheres:         slices.Clone(in.Atmospheres),
+		UpdatedAfter:        updatedAfter,
 		Limit:               in.Limit,
 		Page:                in.Page,
 
@@ -459,5 +469,5 @@ func widenBodies(in findBodiesInput) []string {
 		// for, leaving landable out widens nothing.
 		widen = append(widen, "leave landable out")
 	}
-	return widen
+	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
 }

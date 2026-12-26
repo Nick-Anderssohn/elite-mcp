@@ -1,7 +1,6 @@
 package searchtools
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -16,8 +15,8 @@ import (
 // holds the argument with its text and what a value means (stationFilterArgs),
 // its closed list (stationFilterProps), its name in a refusal and in a warning
 // (stationFilterFields, stationFilterWarnings), its mapping to the domain query
-// (apply), its hint for an empty answer (widen), and the rules of
-// updated_after, which are the tools' own (updatedAfter).
+// (apply) and its hint for an empty answer (widen). How updated_after is read
+// is one rule with the other searches' and stands in updated_after.go.
 //
 // carrier_docking_access is the one filter the server applies itself
 // (search.StationQuery.CarrierDockingAccesses), so its answer carries counts
@@ -52,8 +51,8 @@ type stationFilterArgs struct {
 	// ProhibitedCommodity is passed on as typed; the service resolves it
 	// against Spansh's list of prohibited goods.
 	ProhibitedCommodity string `json:"prohibited_commodity,omitempty" jsonschema:"A commodity the station must prohibit, by its name, for example Narcotics. It is matched against Spansh's list of prohibited goods, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from. Spansh lists prohibited goods for only some stations, so a station it leaves out may prohibit the commodity too. A row does not list the goods a station prohibits."`
-	// UpdatedAfter is read by the tools' own rules (updatedAfter), before
-	// the domain checks anything.
+	// UpdatedAfter is read by the tools' own rules (readUpdatedAfter),
+	// before the domain checks anything.
 	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. It is the time of the station's whole record, which a row of find_stations gives as updated_at; the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	// CarrierDockingAccess is in the words of a row's property of the same
 	// name (stationBase). The domain refuses it without
@@ -94,7 +93,7 @@ const carrierAccessSentence = "A fleet carrier's row says who may dock in carrie
 // stationFilterFields maps each StationQuery field the shared filters set, by
 // its Go name, to the property that sets it, for the wording of errors and
 // warnings.
-var stationFilterFields = map[string]string{
+var stationFilterFields = with(updatedAfterFields, map[string]string{
 	"Services":               "services",
 	"MaterialTraders":        "material_trader",
 	"TechBrokers":            "technology_broker",
@@ -102,9 +101,8 @@ var stationFilterFields = map[string]string{
 	"Governments":            "government",
 	"StationTypes":           "station_types",
 	"ProhibitedCommodity":    "prohibited_commodity",
-	"UpdatedAfter":           "updated_after",
 	"CarrierDockingAccesses": "carrier_docking_access",
-}
+})
 
 // stationFilterProps returns the schema refinements of stationFilterArgs.
 // Every closed list comes from package search.
@@ -135,7 +133,7 @@ func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time)
 
 // widen lists what to change in the filters to widen a search that found
 // nothing, only for a filter the call gave. A blank name or time is none, as
-// the domain and updatedAfter read it, and a list of traders, brokers,
+// the domain and readUpdatedAfter read it, and a list of traders, brokers,
 // governments or types that names every value narrows nothing: neither is
 // suggested. Nothing is ever suggested for carrier_docking_access: widen is
 // read only for a page that looked at no station, from which it left nothing
@@ -163,48 +161,7 @@ func (f stationFilterArgs) widen() []string {
 	if strings.TrimSpace(f.ProhibitedCommodity) != "" {
 		widen = append(widen, "leave prohibited_commodity out")
 	}
-	if strings.TrimSpace(f.UpdatedAfter) != "" {
-		widen = append(widen, "give an earlier updated_after or leave it out")
-	}
-	return widen
-}
-
-// updatedAfterNotATime and updatedAfterLater are the refusals of the tools'
-// own rules of updated_after, each with the value as given.
-const (
-	updatedAfterNotATime = "The argument updated_after has the value %q, which is not a time this tool reads. " +
-		"Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, and call again."
-	updatedAfterLater = "The argument updated_after has the value %q, which is later than now, so no record can have been updated since. " +
-		"Give an earlier time, or leave updated_after out, and call again."
-)
-
-// updatedAfter reads updated_after by the tools' own rules, against now, the
-// tool's clock: a value blank once trimmed is none, the zero time; any other,
-// once trimmed, is an RFC 3339 time with its zone, or a date YYYY-MM-DD, read
-// as 00:00:00 UTC of that day, and no later than now. Any other value is
-// refused, in the words of updatedAfterNotATime or updatedAfterLater, which
-// quote the value as given. The rules are the tools', as
-// find_commodity_markets' check is: the domain keeps UpdatedAfter as given,
-// and its window, from UpdatedAfter to its own now, is never sent inverted.
-//
-// A handler calls it after the tool's own question is checked and before
-// checkedStart, so a call it refuses reads no journal file and sends nothing.
-func (f stationFilterArgs) updatedAfter(now time.Time) (time.Time, error) {
-	v := strings.TrimSpace(f.UpdatedAfter)
-	if v == "" {
-		return time.Time{}, nil
-	}
-	t, err := time.Parse(time.RFC3339, v)
-	if err != nil {
-		t, err = time.Parse(time.DateOnly, v)
-	}
-	if err != nil {
-		return time.Time{}, toolkit.UserError(fmt.Sprintf(updatedAfterNotATime, f.UpdatedAfter))
-	}
-	if t.After(now) {
-		return time.Time{}, toolkit.UserError(fmt.Sprintf(updatedAfterLater, f.UpdatedAfter))
-	}
-	return t, nil
+	return append(widen, widenUpdatedAfter(f.UpdatedAfter)...)
 }
 
 // coveredStationFilters are the query fields of the shared filters whose list

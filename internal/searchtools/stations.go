@@ -132,7 +132,7 @@ func addFindStations(s *mcp.Server, svc Searcher, now func() time.Time, st start
 		// domain's rules of the arguments, checked with a stand-in for a
 		// system the call did not name: a call either refuses reads no
 		// journal file and sends nothing.
-		after, err := in.updatedAfter(now())
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
 		if err != nil {
 			return findStationsOutput{}, err
 		}

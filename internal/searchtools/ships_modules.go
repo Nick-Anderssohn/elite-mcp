@@ -161,7 +161,7 @@ func addFindShipsAndModules(s *mcp.Server, svc Searcher, now func() time.Time, s
 			return findShipsAndModulesOutput{}, toolkit.UserError(neitherShipsNorModules)
 		}
 		// Then the rules of updated_after, and then the domain's.
-		after, err := in.updatedAfter(now())
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
 		if err != nil {
 			return findShipsAndModulesOutput{}, err
 		}

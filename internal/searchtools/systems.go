@@ -99,6 +99,9 @@ type findSystemsInput struct {
 	// FactionsAbsent is never handed to Spansh as a filter: search.Service
 	// leaves the systems that hold one out of each page itself.
 	FactionsAbsent []string `json:"factions_absent,omitempty" jsonschema:"Minor factions none of which may be present in the system, each by its name. Spansh has no filter for this, so the server leaves such systems out itself, from each page of Spansh's answer: a page can then hold fewer rows than limit, or none, while next_page says the search goes on, and total counts the systems before any was left out. A faction named here may not be named in factions_present or controlling_faction too. Each name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// UpdatedAfter is read by the searches' one rule (readUpdatedAfter),
+	// before the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only systems whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. A row gives that time as updated_at. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
 	pageArgs
 }
 
@@ -194,7 +197,7 @@ type factionOut struct {
 
 // systemQueryFields maps each SystemQuery field find_systems sets, by its
 // Go name, to the property that sets it, for error wording.
-var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
+var systemQueryFields = with(originArgFields, pageArgFields, updatedAfterFields, map[string]string{
 	"Allegiances":        "allegiance",
 	"Securities":         "security",
 	"Governments":        "government",
@@ -265,11 +268,15 @@ func findSystemsDef() toolkit.Def {
 
 func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts) error {
 	return toolkit.Add(s, findSystemsDef(), func(ctx context.Context, in findSystemsInput) (findSystemsOutput, error) {
-		// The domain's rules of the arguments come first, so a call they
-		// refuse, such as a role with what it cannot be given with, reads
+		// The rules of updated_after come first, and then the domain's
+		// rules of the arguments, so a call either refuses, such as a role with what it cannot be given with, reads
 		// no journal file: the pledged Power of a commander no line shows
 		// as pledged takes every journal file inside the look-back.
-		ref, from, err := checkedStart(ctx, st, systemQuery(in.withStandIns()), systemQueryFields, in.ReferenceSystem, referenceArg)
+		after, err := readUpdatedAfter(in.UpdatedAfter, now())
+		if err != nil {
+			return findSystemsOutput{}, err
+		}
+		ref, from, err := checkedStart(ctx, st, systemQuery(in.withStandIns(), after), systemQueryFields, in.ReferenceSystem, referenceArg)
 		if err != nil {
 			return findSystemsOutput{}, err
 		}
@@ -279,7 +286,7 @@ func addFindSystems(s *mcp.Server, svc Searcher, now func() time.Time, st starts
 			return findSystemsOutput{}, err
 		}
 		in.RolePower = power
-		p, err := svc.Systems(ctx, systemQuery(in))
+		p, err := svc.Systems(ctx, systemQuery(in, after))
 		if err != nil {
 			return findSystemsOutput{}, role.toolError(from, err, systemQueryFields)
 		}
@@ -307,7 +314,8 @@ func (in findSystemsInput) withStandIns() findSystemsInput {
 
 // systemQuery maps the arguments to the domain query, field by field. Names
 // are passed on as the caller wrote them; the service resolves them.
-func systemQuery(in findSystemsInput) search.SystemQuery {
+// updatedAfter is the time updated_after was read as, the zero time for none.
+func systemQuery(in findSystemsInput, updatedAfter time.Time) search.SystemQuery {
 	return search.SystemQuery{
 		ReferenceSystem:     in.ReferenceSystem,
 		MaxDistanceLY:       in.MaxDistanceLY,
@@ -327,6 +335,7 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		FactionsPresent:     slices.Clone(in.FactionsPresent),
 		ControllingFaction:  in.ControllingFaction,
 		FactionsAbsent:      slices.Clone(in.FactionsAbsent),
+		UpdatedAfter:        updatedAfter,
 		Limit:               in.Limit,
 		Page:                in.Page,
 	}
@@ -357,7 +366,7 @@ func systemsOutput(in findSystemsInput, p search.SystemPage, now time.Time) (fin
 		unmappedWarnings: unmappedWarnings{Warnings: warnings},
 		systemPageInfo:   systemPageInfo{Total: p.Total, SystemsScanned: scanned, SystemsDropped: dropped, pageNav: nav},
 	}
-	q := systemQuery(in)
+	q := systemQuery(in, time.Time{}) // neither rule reads the time
 	factions, mustHave := q.AsksAboutFactions(), q.EveryRowListsAFaction()
 	for i, s := range p.Systems {
 		if mustHave && len(s.Factions) == 0 {
@@ -470,5 +479,5 @@ func widenSystems(in findSystemsInput) []string {
 	if in.StationService != "" {
 		widen = append(widen, "ask for another station_service or leave it out")
 	}
-	return widen
+	return append(widen, widenUpdatedAfter(in.UpdatedAfter)...)
 }

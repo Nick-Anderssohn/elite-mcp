@@ -449,7 +449,7 @@ func testStarsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls")
+	wantProps := append(shared, "kinds", "main_star_only", "max_arrival_ls", "updated_after")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 	}

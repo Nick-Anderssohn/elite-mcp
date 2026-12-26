@@ -430,6 +430,13 @@ type StationQuery struct {
 	// or after this time and no later than now; the zero time means any. Only
 	// Service turns it into a window, from its clock (see UpdatedWindow).
 	UpdatedAfter time.Time
+	// CarrierDockingAccesses asks that a fleet carrier have any of these
+	// docking accesses, by Station.DockingAccess; empty means any. It narrows
+	// the fleet carriers alone and leaves every other station, so Normalize
+	// refuses it without IncludeFleetCarriers. No source is ever handed it:
+	// Service leaves the other carriers out itself, once the page is verified
+	// (see StationPage.CarrierScan).
+	CarrierDockingAccesses []CarrierDockingAccess
 
 	// window is the span the data the query asks about must lie in. One is
 	// enough: Normalize refuses a market part or HomeRareGoods with ships or
@@ -716,6 +723,14 @@ type StationPage struct {
 	// source's exact spelling of the commodity. Service fills it in, rows or
 	// none; it is nil for a query with no market part.
 	Market *MarketFilter
+	// CarrierScan is set by Service only for a query with
+	// CarrierDockingAccesses, and is nil otherwise, whatever the source set: a
+	// caller reads whether carriers were left out by their docking access from
+	// it, never from the query. Stations holds the Scanned - Dropped rows it
+	// kept. A page that follows this one starts after the rows the source
+	// returned, not after the rows kept. Both counts are 0 on the page of a
+	// call for which no search was made.
+	CarrierScan *AbsentScan
 	// Unmapped are the source's notes of the values its lists for the
 	// filters the search sent hold that its mapping lacks, of the
 	// government, the material trader and the technology broker, in that
@@ -1218,12 +1233,15 @@ type SystemPage struct {
 	Unmapped []UnmappedNote
 }
 
-// AbsentScan counts what one page of a search with absent factions looked
-// at and left out.
+// AbsentScan counts what one page looked at and left out, for a filter that
+// Service applies itself once the source's page is verified: the absent
+// factions of a system search (SystemPage.Absent) and the docking accesses of
+// a station search (StationPage.CarrierScan).
 type AbsentScan struct {
 	// Scanned is how many rows the source returned for the page, every one
-	// of them verified; Dropped is how many of those Service left out
-	// because they list an absent faction.
+	// of them verified; Dropped is how many of those Service left out: the
+	// systems that list an absent faction, or the fleet carriers of a docking
+	// access that was not asked for.
 	Scanned, Dropped int
 }
 

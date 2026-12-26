@@ -13,8 +13,8 @@ import (
 // Defaults: the reference system's surrounding spaces are removed; an empty
 // Location is LocationAny; an empty Sort is SortPrice with a market part and
 // SortDistance without one; a Limit of 0 is DefaultLimit; repeated values in
-// Services, MaterialTraders, TechBrokers, Governments and StationTypes are
-// dropped, keeping the first. Fleet carriers and settlements stay left out
+// Services, MaterialTraders, TechBrokers, Governments, StationTypes and
+// CarrierDockingAccesses are dropped, keeping the first. Fleet carriers and settlements stay left out
 // unless the query includes them. The prohibited commodity's surrounding
 // spaces are removed; a blank one means any. UpdatedAfter is kept as given:
 // only Service turns it into a window. The station name's surrounding spaces
@@ -24,7 +24,10 @@ import (
 // means any, and FactionSpellings is kept, copied, as given.
 //
 // Rejected, among the rest: a government or a station type outside its
-// closed set (ProblemNotInSet, for Governments or StationTypes).
+// closed set (ProblemNotInSet, for Governments or StationTypes); a docking
+// access outside AllCarrierDockingAccesses (ProblemNotInSet), and any docking
+// access without IncludeFleetCarriers (ProblemNeedsFleetCarriers, with the
+// first one given), both for CarrierDockingAccesses.
 //
 // With a market part: the commodity's surrounding spaces are removed; a
 // MinQuantity of 0 is the side's DefaultMinQuantity; a MaxAgeDays of 0 is
@@ -86,6 +89,13 @@ func (q StationQuery) Normalize() (StationQuery, error) {
 	}
 	if n.StationTypes, err = uniqueInSet("StationTypes", q.StationTypes, AllStationTypes()); err != nil {
 		return StationQuery{}, err
+	}
+	if n.CarrierDockingAccesses, err = uniqueInSet("CarrierDockingAccesses", q.CarrierDockingAccesses, AllCarrierDockingAccesses()); err != nil {
+		return StationQuery{}, err
+	}
+	if len(n.CarrierDockingAccesses) > 0 && !n.IncludeFleetCarriers {
+		// It narrows the fleet carriers alone, and there are none to narrow.
+		return StationQuery{}, invalid("CarrierDockingAccesses", ProblemNeedsFleetCarriers, string(n.CarrierDockingAccesses[0]))
 	}
 	n.ProhibitedCommodity = strings.TrimSpace(q.ProhibitedCommodity)
 

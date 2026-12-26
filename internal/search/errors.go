@@ -40,6 +40,11 @@ const (
 	// reinforcement or undermining; Value is the field's first such value, as
 	// normalised.
 	ProblemNotWithRole Problem = "not_with_role"
+	// ProblemNeedsFleetCarriers: a field narrows the fleet carriers of a
+	// search that leaves every fleet carrier out. It is reported for
+	// StationQuery.CarrierDockingAccesses without IncludeFleetCarriers; Value
+	// is the first access given.
+	ProblemNeedsFleetCarriers Problem = "needs_fleet_carriers"
 )
 
 // InvalidQueryError reports that the query itself is wrong.

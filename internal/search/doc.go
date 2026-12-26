@@ -331,10 +331,11 @@
 // query brought. When the window holds no whole second, `UpdatedAfter` later
 // than now among them, the service asks for no search, after resolving the
 // call's names, and answers an empty page: its reference, page, limit and
-// market part set, no row and a total of 0. So no request ever carries a
-// range whose start is after its end. A query whose `UpdatedAfter` is set and
-// that did not come from `Service` has no window, and verification refuses it
-// as the caller's bug, not a breach by the source.
+// market part set, no row and a total of 0, with the two counts of
+// `CarrierScan`, both 0, for a query with docking accesses. So no request ever
+// carries a range whose start is after its end. A query whose `UpdatedAfter` is
+// set and that did not come from `Service` has no window, and verification
+// refuses it as the caller's bug, not a breach by the source.
 //
 // `ProhibitedCommodity` is an open name of `VocabProhibitedCommodity`,
 // "prohibited commodity", whose list is the source's list of prohibited goods.
@@ -361,6 +362,41 @@
 // query with a market part, `HomeRareGoods`, ships or modules takes every one
 // of them, and a row that fails one is a breach though its offer answers the
 // query, as `TestStationFiltersWithOffers` holds.
+//
+// # Who may dock at a fleet carrier
+//
+// The docking access of a fleet carrier is the closed set
+// `CarrierDockingAccess` (`AllCarrierDockingAccesses`: `all`, `friends`,
+// `squadron`, `squadron_friends`, `none`, `unknown`). The first five are the
+// source's own words, `none` among them; `unknown` stands for no word from the
+// source, or for one the domain does not know, and is never read as open. One
+// rule, `Station.DockingAccess`, gives a station's access, and the filter and
+// the tools all read it: a station of any class but `ClassFleetCarrier` has
+// none, the empty value, whatever a source gave for it; a fleet carrier has
+// the source's word, `Station.CarrierDockingAccess`, when it is one of the
+// set, and `unknown` otherwise. A source hands on the mapped word or nothing,
+// and never decides `unknown` itself.
+//
+// `StationQuery` takes `CarrierDockingAccesses`, any of which a fleet carrier
+// must have, `unknown` a value like the others. It narrows the fleet carriers
+// alone, and every other station stays. `Normalize` drops a repeated value,
+// keeping the first, refuses one outside the set (`ProblemNotInSet`), and
+// refuses any value without `IncludeFleetCarriers`
+// (`ProblemNeedsFleetCarriers`, with the first one given), since such a search
+// has no carrier to narrow.
+//
+// The leaving out is the service's, as it is for absent factions, since a
+// source's own filter would leave out every other station and every carrier it
+// has no word for. `Service.Stations` hands the source the very query a call
+// without the list makes (`withoutDockingAccesses`), verifies the whole page,
+// and only then leaves out the carriers of another access (`dropCarriers`), so
+// a row that breaks the search refuses the page whether or not the filter
+// would have left it out. It holds alike for a query with a market part,
+// `HomeRareGoods`, ships or modules, or a station's name. No second search
+// fills a short page. `StationPage.CarrierScan`, an `*AbsentScan` that the
+// service sets only for a query with the list and is nil otherwise, whatever
+// the source set, counts the rows the page looked at and left out, and `Total`
+// stays the source's count. `Service.StationMarket` takes no list.
 //
 // # The government and the primary economy of a system
 //

@@ -79,7 +79,8 @@
 // the server held; the recipe replay, which checks that every engineering roll
 // spent exactly what the tables' recipe says; the roll replay, which checks
 // that every roll raised the module's progress by the step the roll rule
-// gives; the stored-module replay, which checks every list of stored modules
+// gives, and that no rank with an engineer rose later than the rank rule says;
+// the stored-module replay, which checks every list of stored modules
 // the game wrote against the modules the server held; and the synthesis
 // replay, which compares what every synthesis spent with the recipes of the
 // synthesis table, counts each line as matched, not in the table, in doubt or
@@ -205,14 +206,36 @@
 // the roll replay, checks every roll of a blueprint through `commander.State`
 // against the progress held before it plus `engineering.RollStep` at the rank
 // held, within `engineering.ProgressTolerance`, setting aside only the four
-// kinds of roll its plan names.
+// kinds of roll its plan names. It also checks the planner's rank rule, that
+// roll `engineering.RankRiseRolls` of the grade equal to the player's rank
+// with an engineer raises the rank by one, and logs what it found in the line
+// `replay rank rises:`. `rises` counts every rank higher than the one held
+// before, from a login's list or a line for one engineer, for each commander
+// and engineer apart: `on_third` when as many such rolls as the rule asks came
+// before it since the rank last changed, `sooner` when fewer did and `no_roll`
+// when none did. `late` counts, once each, the ranks that had not risen after
+// that many, seen at the next such roll or in the next login's list; a rise
+// that follows is in `rises` and in none of the three. `rolls_at_base` and
+// `elsewhere` add up to every roll of a blueprint, effects left out. Only a
+// roll at the base, made while the player is in the system and at the base the
+// engineers table gives for the roll's engineer, counts toward a rank. A roll
+// elsewhere, one whose place or engineer is not known and one in a Legacy file
+// among them, is set aside and never judged, since whether it raises a rank is
+// not known. The test fails when `late` is above 0, and when `on_third` is 0,
+// since the rule was then not tested; a rise that came sooner is no failure.
 //
 // TestReplayRolls is the roll replay: it replays every journal file through
 // commander.State and checks that each roll of a blueprint raised the module's
 // progress by engineering.RollStep for the rank the State held with the roll's
 // engineer, within engineering.ProgressTolerance, setting aside only an effect
 // roll, a roll on a full grade, on a slot whose engineering was not known, or
-// with an engineer whose rank was not held.
+// with an engineer whose rank was not held. In the same reading of the folder
+// it counts, in the line `replay rank rises:`, how many rolls of the grade
+// equal to the rank, made at the engineer's own base, came before each rise of
+// a rank, and fails on a rank that had not risen after
+// engineering.RankRiseRolls of them, or when no rank rose on exactly that
+// many. A roll made elsewhere is counted and set aside. The line holds counts
+// only.
 //
 // `TestReplaySynthesis`, the synthesis replay, compares what every
 // `commander.Synthesised` spent, by symbol in normal form with the counts of

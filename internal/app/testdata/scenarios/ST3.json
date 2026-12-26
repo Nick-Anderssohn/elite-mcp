@@ -1,0 +1,30 @@
+{
+  "age_seconds": 3585,
+  "as_of": "2026-12-11T18:00:15Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "game_state": "open",
+  "login_in_progress": false,
+  "not_known": [],
+  "section_names": [
+    "Bank_Account",
+    "Combat",
+    "Example_Section",
+    "Exploration",
+    "Unread_Nested"
+  ],
+  "sections_not_found": [
+    "Piracy"
+  ],
+  "statistics": [
+    {
+      "figures": {
+        "Current_Wealth": 987654321,
+        "MercCoins_Current": 60
+      },
+      "section": "Bank_Account"
+    }
+  ],
+  "statistics_as_of": "2026-12-11T18:00:07Z",
+  "values_outside_sections": 1,
+  "warnings": []
+}

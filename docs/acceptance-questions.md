@@ -8,7 +8,7 @@ These are the questions the tools must answer: the searches, the minor factions 
 - in the blind test of the tool descriptions after the run;
 - by the owner in Claude Desktop, as the hands-on check.
 
-System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
+System names are well-known public systems, used as examples, and the minor faction a question names, Mother Gaia, is one of the game's own story, which controls Sol; the other two that FR3 names are made up. Most search and distance questions name their systems, a search its reference system and a distance both of its ends. A question that names none, such as S6 and D3, starts from the system the player is in, read from the game's journal files; its scenario is asked against a hand-built journal folder whose player is in Sol. Y12 names neither its system nor its Power: it also searches by the Power the player is pledged to, read from the same files, and is asked against a hand-built journal folder whose player is in Sol and pledged to a Power that does not exist in the game. A question about a ship in storage, such as SL7 and EP4, names the ship by the id its hand-built journal folder gives it; asked of the real journal folder, it takes the id from what `stored_ships` answers first.
 
 ## `find_stations`
 
@@ -268,3 +268,20 @@ System names are well-known public systems, used as examples, and the minor fact
 | EX3 | What exobiology have I done in Alpha Centauri? | A filter by a system, matched ignoring case: its bodies and their figures, and the sale matched to no analysis, of the whole look-back |
 | EX4 | Have I already analysed anything on Mars, Titan or Pluto? | A check of named bodies, matched ignoring case: the bodies found, newest first, with their figures, and the name of no record as typed |
 | EX5 | Which of Mars, Ganymede and Callisto have I mapped, which genera are on them, and which genera have I not analysed yet? | A check of named bodies that gives a body mapped with no genera, no genus not analysed and no species, and an empty no_record when every name is found |
+
+## `career_statistics`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| ST1 | How far from the start have I been? | One section, matched ignoring case: its figures as the game wrote them, a decimal among them, from the newest login's line, with that line's time |
+| ST2 | What are my career statistics in the game? | Every section in order of name, under the game's own names, with every figure: a whole number of nine digits, a section of a made-up name, as an update could add, and a section with no number, whose values are counted; the count of values outside the sections |
+| ST3 | What do my statistics say about my bank account and about piracy? | A section named with a space where the game has an underscore, the Merc Coin figure among its figures; a name the line has no section of, given back as typed, with the sections to choose from |
+
+## `faction_reputation`
+
+| Id | Question | What it exercises |
+|---|---|---|
+| FR1 | What is my reputation with Mother Gaia? | A faction of a system the player is not in, matched ignoring case: its last figure, found only by the walk into an older file, with the system and the time of the jump that gave it |
+| FR2 | Which minor factions do I have a reputation with? | Every faction whose last figure is not 0, of two files, highest first: two equal figures in order of name, the newer of two figures of one faction, one below 0 last; the factions at 0 left out and counted |
+| FR3 | How do I stand with Mother Gaia, Example Dock Workers and Example Nomads? | Three factions named: one at 0 given as any other, and one no line gives a figure for listed as not seen, with no figure of 0 |
+| FR4 | Show me more of those factions. | The second page of two rows: the rows in the same order, the total and the count of those at 0 of every page, and the next page |

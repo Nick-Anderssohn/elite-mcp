@@ -97,6 +97,28 @@
 // `no_record` a list of texts; and, for `EX2`, every species analysed and not
 // sold; for `EX4` and `EX5`, `no_record` given, with at most 3 names.
 //
+// The folder `career`, of `ST1` to `ST3`, the scenarios of
+// `career_statistics`, and `FR1` to `FR4`, those of `faction_reputation`, has
+// two well-known public systems, Mother Gaia, a faction of the game's own
+// story, and otherwise made-up factions, figures and reputations. In the
+// older file a login writes statistics no answer shows and a jump to Sol gives
+// the reputation with five factions; in the newer the player logs in in Alpha
+// Centauri, with other statistics, one section of a made-up name among them,
+// and other factions. One faction is in both files with different figures,
+// two have equal ones, one is below 0 and two are at 0. The checks assert
+// every section, figure, faction, reputation and system shown and their order
+// exactly, the folder's own values written out here, and the names not found.
+// A time they assert as its distance from `as_of`, since `cmd/elite-mcp` asks
+// the folder moved in time; the golden files of `app` hold the times
+// themselves. Their `LiveCheck` asserts the shape alone and no name, figure or
+// number of rows: `statistics_as_of` given unless the statistics are listed in
+// `not_known`, and `figures` an object of numbers in every section; where the
+// reputations count from, each faction with its system, its time and a
+// number, and `total` covering the rows; each count not below 0 and each list
+// of names a list of texts; and, for a question that names sections or
+// factions, the names not found given, with at most the names asked; for `FR2`
+// and `FR4`, the highest figure first and none of them 0.
+//
 // The folder `engineers` is that of `EN1` to `EN4`, the scenarios of
 // `engineers`, and of `EP3` and `EP5`, plans on a kind of module with one
 // engineer, whom the player has unlocked at rank 3. `EN4` names an engineer

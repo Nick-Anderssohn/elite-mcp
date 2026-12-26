@@ -63,6 +63,8 @@ var journalBuilders = map[string]func() storedFolder{
 	synthesisFolder: buildSynthesisFolder,
 
 	exobiologyFolder: buildExobiologyFolder,
+
+	careerFolder: buildCareerFolder,
 }
 
 // buildCurrentSystemFolder writes the folder of S6 and D3: the commander
@@ -1856,6 +1858,75 @@ func buildExobiologyFolder() storedFolder {
 		files: map[string]string{
 			journaltest.Name(older, 1): lines(olderFile...),
 			journaltest.Name(newer, 1): lines(newerFile...),
+		},
+		askedAt: newer.Add(time.Hour),
+	}
+}
+
+// buildCareerFolder writes the folder of ST1 to ST3 and FR1 to FR4.
+//
+// In the older file the commander logs in in Alpha Centauri, whose line names
+// no faction; the login writes statistics that no answer shows; and they jump
+// to Sol, whose line gives the reputation with five factions, one of them the
+// faction the newer file gives a newer figure for; and close the game. In the
+// newer file they log in in Alpha Centauri, with other statistics, in another
+// order than that of their names, and other factions. The factions are listed
+// out of the order of their figures.
+func buildCareerFolder() storedFolder {
+	older := time.Date(2026, 12, 9, 19, 0, 0, 0, time.UTC)
+	newer := careerLoggedInAt
+	const centauri = journaltest.DefaultSystemAddress + 1
+
+	faction := func(f careerFaction, influence float64) journaltest.Faction {
+		return journaltest.Faction{Name: f.name, Influence: influence, MyReputation: f.reputation}
+	}
+	olderTraders := careerFaction{careerTraders.name, careerOlderTradersFigure, careerSol}
+
+	olderFile := lines(
+		journaltest.Fileheader{At: older}.Line(),
+		journaltest.Commander{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: older.Add(5 * time.Second)}.Line(),
+		journaltest.Statistics{At: older.Add(7 * time.Second)}.Line(),
+		journaltest.Location{
+			At: older.Add(10 * time.Second), StarSystem: careerCentauri, SystemAddress: centauri, Body: careerCentauri, BodyType: "Star",
+		}.Line(),
+		journaltest.Missions{At: older.Add(15 * time.Second)}.Line(),
+		journaltest.FSDJump{At: careerJumpedAt, Politics: journaltest.Politics{Factions: []journaltest.Faction{
+			faction(careerRangers, 0.1), faction(careerCorsairs, 0.05), faction(careerMiners, 0.2),
+			faction(careerGaia, 0.4), faction(olderTraders, 0.25),
+		}}}.Line(),
+		journaltest.Shutdown{At: older.Add(40 * time.Minute)}.Line(),
+	)
+
+	newerFile := lines(
+		journaltest.Fileheader{At: newer}.Line(),
+		journaltest.Commander{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.LoadGame{At: newer.Add(5 * time.Second)}.Line(),
+		journaltest.Statistics{At: careerStatisticsAt, Sections: []journaltest.StatisticsSection{
+			{Name: careerExploration, Figures: []journaltest.KeyValue{
+				{Key: "Systems_Visited", Value: careerSystemsVisited}, {Key: "Greatest_Distance_From_Start", Value: careerDistance},
+			}},
+			{Name: careerMadeUpSection, Figures: []journaltest.KeyValue{{Key: "Example_Figure", Value: careerMadeUpFigure}}},
+			{Name: careerBankAccount, Figures: []journaltest.KeyValue{
+				{Key: "Current_Wealth", Value: careerWealth}, {Key: "MercCoins_Current", Value: careerMercCoins},
+			}},
+			{Name: careerCombat, Figures: []journaltest.KeyValue{
+				{Key: "Bounties_Claimed", Value: careerBountiesClaimed}, {Key: "Bounty_Hunting_Profit", Value: careerBountyProfit},
+			}},
+		}}.Line(),
+		journaltest.Location{
+			At: careerPlacedAt, StarSystem: careerCentauri, SystemAddress: centauri, Body: careerCentauri, BodyType: "Star",
+			Politics: journaltest.Politics{Factions: []journaltest.Faction{
+				faction(careerDockWorkers, 0.2), faction(careerTraders, 0.3), faction(careerLeague, 0.5),
+			}},
+		}.Line(),
+		journaltest.Missions{At: careerLastLineAt}.Line(),
+	)
+
+	return storedFolder{
+		files: map[string]string{
+			journaltest.Name(older, 1): olderFile,
+			journaltest.Name(newer, 1): newerFile,
 		},
 		askedAt: newer.Add(time.Hour),
 	}

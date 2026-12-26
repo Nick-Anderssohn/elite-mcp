@@ -1923,34 +1923,36 @@ func unmatchedSalesAreSound(result map[string]any) *Finding {
 	return nil
 }
 
-// noRecordIsTexts requires no_record of exobiology_log, when given, to be a
-// list of texts: the names asked that matched no body.
-func noRecordIsTexts(result map[string]any) *Finding {
-	if v, given := result["no_record"]; given && !isListOfTexts(v) {
-		return &Finding{Check: checkListOfTexts, Field: "no_record"}
+// textsWhenGiven requires the result's field, when given, to be a list of
+// texts: the names asked that matched nothing, or the names to choose from.
+func textsWhenGiven(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if v, given := result[field]; given && !isListOfTexts(v) {
+			return &Finding{Check: checkListOfTexts, Field: field}
+		}
+		return nil
 	}
-	return nil
 }
 
-// noRecordGivenWithAtMost returns a rule that requires no_record of
-// exobiology_log to be given, a list of at most n names, unless the log is
-// listed in not_known: a question that names n bodies gets each name it
-// finds nothing of, and none it finds.
-func noRecordGivenWithAtMost(n int) liveRule {
+// namesGivenWithAtMost returns a rule that requires the result's field to be
+// given, a list of at most n names, unless part is listed in not_known: a
+// question that names n things gets back each name that matched nothing, and
+// none that matched.
+func namesGivenWithAtMost(field, part string, n int) liveRule {
 	return func(result map[string]any) *Finding {
-		raw, present := result["no_record"]
+		raw, present := result[field]
 		if !present {
 			listed, isList := notKnownParts(result)
 			if !isList {
 				return &Finding{Check: checkNotKnownIsAList, Field: "not_known"}
 			}
-			if !listed[bodyRecordsPart] {
-				return &Finding{Check: checkKnownOrListed, Field: "no_record"}
+			if !listed[part] {
+				return &Finding{Check: checkKnownOrListed, Field: field}
 			}
 			return nil
 		}
 		if names, ok := raw.([]any); ok && len(names) > n {
-			return &Finding{Check: checkAtMostNames, Field: "no_record"}
+			return &Finding{Check: checkAtMostNames, Field: field}
 		}
 		return nil
 	}
@@ -1967,6 +1969,75 @@ func exobiologySpeciesAnalysedNotSold(result map[string]any) *Finding {
 				return &Finding{Check: checkAnalysedNotSold, Field: bodyRecordRows + "[].species[]"}
 			}
 		}
+	}
+	return nil
+}
+
+// The names of the live checks of an answer of career_statistics and of one
+// of faction_reputation, as a finding carries them.
+const (
+	checkObjectOfNumbers = "is_an_object_of_numbers_in_every_row"
+	checkNoRowAtZero     = "is_not_0_in_any_row"
+)
+
+// wholeAboveZeroWhenGiven requires the result's field, when given, to be a
+// whole number above 0: a count an answer gives only when there is something
+// to count.
+func wholeAboveZeroWhenGiven(field string) liveRule {
+	return func(result map[string]any) *Finding {
+		if v, given := result[field]; given && !(wholeNumberNotBelowZero(v) && numberAboveZero(v)) {
+			return &Finding{Check: checkWholeAboveZero, Field: field}
+		}
+		return nil
+	}
+}
+
+// statisticsAreSound requires every section of career_statistics to have a
+// name that is a text; figures that is an object, empty or not, whose every
+// value is a number; and a count of values not shown that is a whole number
+// above 0 when given. A finding names no figure: its name is the game's own
+// and no field of the answer's.
+func statisticsAreSound(result map[string]any) *Finding {
+	const at = statisticsRows + "[]."
+	sections, _ := liveRows(result, statisticsRows)
+	for _, s := range sections {
+		if !nonEmptyText(s["section"]) {
+			return &Finding{Check: checkRowHasText, Field: at + "section"}
+		}
+		figures, ok := s["figures"].(map[string]any)
+		if !ok {
+			return &Finding{Check: checkObjectOfNumbers, Field: at + "figures"}
+		}
+		for _, v := range figures {
+			if _, ok := v.(float64); !ok {
+				return &Finding{Check: checkObjectOfNumbers, Field: at + "figures"}
+			}
+		}
+		if v, given := s["not_shown"]; given && !(wholeNumberNotBelowZero(v) && numberAboveZero(v)) {
+			return &Finding{Check: checkWholeAboveZero, Field: at + "not_shown"}
+		}
+	}
+	return nil
+}
+
+// reputationsAreRanked requires the figures of a list of faction_reputation
+// asked with no name to come highest first and none of them to be 0. A
+// figure that is no number is another rule's.
+func reputationsAreRanked(result map[string]any) *Finding {
+	const at = factionRecordRows + "[].reputation"
+	rows, _ := liveRows(result, factionRecordRows)
+	last := math.Inf(1)
+	for _, r := range rows {
+		v, ok := r["reputation"].(float64)
+		switch {
+		case !ok:
+			return nil
+		case v == 0:
+			return &Finding{Check: checkNoRowAtZero, Field: at}
+		case v > last:
+			return &Finding{Check: checkHighestFirst, Field: at}
+		}
+		last = v
 	}
 	return nil
 }

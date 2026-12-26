@@ -525,17 +525,20 @@ func markedAnswer() map[string]any {
 			"name": m("engineers.name"), "status": "unlocked", "status_as_of": m("engineers.status_as_of"),
 			"rank": 3, "rank_progress_percent": 62, "rank_progress_as_of": m("engineers.rank_progress_as_of"),
 			"system": m("engineers.system"), "on_foot": false, "how_to_unlock": m("engineers.how_to_unlock"),
+			"how_to_raise_rank": m("engineers.how_to_raise_rank"),
 		}},
 		"progress_as_of": m("progress_as_of"), "total": 1,
 		// engineering_plan's: two entries, so that EP2 passes too; a grade
-		// of the first marked rank_must_rise_first, with the note on it, so
-		// that EP3 passes too.
+		// of the first marked rank_must_rise_first, with the extra rolls that
+		// raise the rank to it, so that entry and the plan are estimates, and
+		// the note on it.
 		"entries": []any{
 			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 16,
-				"grades": []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}}},
-			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15},
+				"grades":   []any{map[string]any{"grade": 5, "rolls": 5, "rank_must_rise_first": true}},
+				"estimate": true, "extra_rolls": []any{map[string]any{"grade": 4, "rolls": 3}}},
+			map[string]any{"label": m("entries.label"), "module": m("entries.module"), "blueprint": m("entries.blueprint"), "rolls": 15, "estimate": false},
 		},
-		"rolls_total": 31, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
+		"rolls_total": 31, "estimate": true, "kinds_short": 1, "holdings_as_of": m("holdings_as_of"), "early_move_note": m("early_move_note"),
 		"rank_rise_note": m("rank_rise_note"),
 		// material_trade's: the target, and one option.
 		"target": map[string]any{

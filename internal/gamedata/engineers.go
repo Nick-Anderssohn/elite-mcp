@@ -34,6 +34,10 @@ type Engineer struct {
 	HowInvited string
 	// HowUnlocked says what unlocks the engineer once invited.
 	HowUnlocked string
+	// HowRankRaised says what raises the player's rank with a ship engineer,
+	// by kind of activity and with no amounts. It is one source's reading. It
+	// is empty for an engineer on foot, of whom that source says nothing.
+	HowRankRaised string
 	// Unsure is empty, or why the row is in doubt. An answer that uses a row
 	// in doubt repeats the reason as a warning.
 	Unsure string
@@ -60,9 +64,12 @@ const (
 )
 
 // The engineers table. One row for each of the game's engineers, keyed by
-// the id. The id, name, system, body and base come from EDDI; whether the
-// engineer works on foot, the three texts and the reason a row is in doubt
-// are written by hand.
+// the id. The id, name, system, body and base come from EDDI; what raises the
+// player's rank with a ship engineer is EliteDangerousCore's, in the project's
+// own words; whether the engineer works on foot, the three texts on finding,
+// invitation and unlocking and the reason a row is in doubt are written by
+// hand. The column of the rank is empty for an engineer on foot, so a row need
+// not fill it.
 var engineersDef = tableDef{
 	name: "engineers",
 	file: "engineers.tsv",
@@ -77,6 +84,7 @@ var engineersDef = tableDef{
 		{"how_found", true},
 		{"how_invited", true},
 		{"how_unlocked", true},
+		{"how_rank_raised", false},
 		{"unsure", false},
 	},
 }
@@ -126,16 +134,17 @@ func loadEngineers(fsys fs.FS) (*engineerIndex, error) {
 			return nil, fmt.Errorf("table engineers, %w", err)
 		}
 		e := Engineer{
-			ID:          id,
-			Name:        r.fields["name"],
-			System:      r.fields["system"],
-			Body:        r.fields["body"],
-			Base:        r.fields["base"],
-			OnFoot:      onFoot,
-			HowFound:    r.fields["how_found"],
-			HowInvited:  r.fields["how_invited"],
-			HowUnlocked: r.fields["how_unlocked"],
-			Unsure:      r.fields["unsure"],
+			ID:            id,
+			Name:          r.fields["name"],
+			System:        r.fields["system"],
+			Body:          r.fields["body"],
+			Base:          r.fields["base"],
+			OnFoot:        onFoot,
+			HowFound:      r.fields["how_found"],
+			HowInvited:    r.fields["how_invited"],
+			HowUnlocked:   r.fields["how_unlocked"],
+			HowRankRaised: r.fields["how_rank_raised"],
+			Unsure:        r.fields["unsure"],
 		}
 		if _, dup := idx.byID[id]; dup {
 			return nil, fmt.Errorf("table engineers, line %d: id %d is given twice", r.line, id)

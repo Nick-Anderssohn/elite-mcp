@@ -1,6 +1,6 @@
 {
   "name": "engineering_plan",
-  "description": "Works out what an engineering plan for the player's ship in Elite Dangerous takes: for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. The plan is passed with each call, up to 11 entries, and nothing is stored between calls. It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's own journal files on this PC, and the recipes from a table bundled with the server; it changes nothing and calls no outside service. With ship_id it plans for that ship; the ship's name and ident then leave the PC with the answer. The game has been seen to write no journal line for the materials of a Powerplay rank reward, which the game calls a care package, so the counts the server holds leave them out until the game writes its next full list, at the next login. A warning says so when the player's Powerplay rank changed since the list, because a reward may then have been claimed; a reward claimed in a later session than the one the rank changed in gets no warning. An entry on a fitted module starts from the engineering the module has: from its grade and progress when it has the same blueprint, and from nothing when another blueprint is replaced. The rolls a grade takes are 5 - rank + grade, with rank the player's rank with the engineer, so at rank 5 grade 1 takes one roll and grade 5 five; each roll spends the grade's recipe once, and an experimental effect is one roll with its own recipe. The rolls are counted as the full path, every grade finished before the next is started; the game may let the player move up one roll early on a grade of four or five rolls, which early_move_note says when it applies. When no engineer is named, the highest-ranked unlocked engineer who offers the kind of module to the target grade is assumed, the first by name between two of one rank, and engineer_assumed says so; when none of them is unlocked, the entry is still planned and engineers_who_offer_it lists who to unlock. A grade above the player's rank with the engineer is counted at the lowest rank that allows it, the grade's own number, and rank_must_rise_first says the rank must rise first; the totals leave out the rolls that raise it, as rank_rise_note then says. A need above a material's cap is said, not refused: the player must gather and spend it in parts. Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. It plans ship modules only, not suits or hand weapons. A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: the Kill Warrant Scanner, removed in the game's update 4.5.0.0. The server's tables hold no engineer and no blueprint for some kinds of module the game has added, and it does not know whether they can be engineered, so an entry on one is refused, by module_kind or by fitted_module: the Emissions Sink Stabiliser, the FSD Destabiliser Mine Launcher, the Scanner Scrambler and the Manifest Scan Neutraliser, added in the game's update 4.5.0.0. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"entries\": [{\"blueprint\": \"Increased Range\", \"target_grade\": 5, \"fitted_module\": \"frame shift drive\", \"experimental_effect\": \"Mass Manager\"}]}",
+  "description": "Works out what an engineering plan for the player's ship in Elite Dangerous takes: for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. The plan is passed with each call, up to 11 entries, and nothing is stored between calls. It reads the ship's loadout, the player's materials and ranks with the engineers from the game's own journal files on this PC, and the recipes from a table bundled with the server; it changes nothing and calls no outside service. With ship_id it plans for that ship; the ship's name and ident then leave the PC with the answer. The game has been seen to write no journal line for the materials of a Powerplay rank reward, which the game calls a care package, so the counts the server holds leave them out until the game writes its next full list, at the next login. A warning says so when the player's Powerplay rank changed since the list, because a reward may then have been claimed; a reward claimed in a later session than the one the rank changed in gets no warning. An entry on a fitted module starts from the module's grade and progress when it has the same blueprint, and from nothing otherwise. The rolls a grade takes are 5 - rank + grade, with rank the player's rank with the engineer, so at rank 5 grade 1 takes one roll and grade 5 five; each roll spends the grade's recipe once, and an experimental effect is one roll with its own recipe. The rolls are counted as the full path, every grade finished before the next is started; early_move_note says when the game may let the player move up one roll early. When no engineer is named, the highest-ranked unlocked engineer who offers the kind of module to the target grade is assumed, the first by name between two of one rank; when none is unlocked, engineers_who_offer_it lists who to unlock. The count lets the rank rise by one on the third roll of the grade equal to it, the rolls with one engineer taken together over the entries in the order given, and starts at rank 1 where the server knows no rank. estimate marks a count that rests on this, and rank_rise_note explains it. rank_must_rise_first marks a grade the rolls before it do not raise the rank to: do_first names the entry to do before it, or extra_rolls the rolls to make on another module, which no total counts. A need above a material's cap is said, not refused. Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. It plans ship modules only, not suits or hand weapons. A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: the Kill Warrant Scanner, removed in the game's update 4.5.0.0. The server's tables hold no engineer and no blueprint for some kinds of module the game has added, and it does not know whether they can be engineered, so an entry on one is refused, by module_kind or by fitted_module: the Emissions Sink Stabiliser, the FSD Destabiliser Mine Launcher, the Scanner Scrambler and the Manifest Scan Neutraliser, added in the game's update 4.5.0.0. In every answer, as_of is the time of the newest journal line the server has read, and age_seconds how long ago that was. Every call reads what the game has written since the call before, so an as_of that has not moved between two calls means the game has written nothing in between. Every answer lists in not_known each part it could not find, with why, instead of guessing. A warning that a part may be out of date says what the player can do in the game to refresh it.\nExample: {\"entries\": [{\"blueprint\": \"Increased Range\", \"target_grade\": 5, \"fitted_module\": \"frame shift drive\", \"experimental_effect\": \"Mass Manager\"}]}",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -104,6 +104,10 @@
               "description": "The blueprint's English name on this kind of module.",
               "type": "string"
             },
+            "do_first": {
+              "description": "The label of the entry to do before this one: with its rolls made first, the rank reaches the grades marked rank_must_rise_first. The counts are for the order given; call again with that entry before this one for the counts of that order. Present only when a grade is marked and a later entry with the same engineer raises the rank enough.",
+              "type": "string"
+            },
             "engineer": {
               "description": "The engineer the entry is counted with: the one named, or the one assumed. Absent when none was named and either none who offers the target grade is unlocked or the player's progress with the engineers is not known.",
               "type": "string"
@@ -113,7 +117,7 @@
               "type": "boolean"
             },
             "engineer_rank": {
-              "description": "The player's rank with engineer, 1 to 5. Absent when engineer is not unlocked.",
+              "description": "The player's rank with engineer now, 1 to 5; the count can let it rise along the plan. Absent when engineer is not unlocked or the journals give no rank.",
               "type": [
                 "null",
                 "integer"
@@ -132,6 +136,10 @@
                 "null",
                 "array"
               ]
+            },
+            "estimate": {
+              "description": "True when the entry's rolls depend on the player's rank with the engineer rising, or are counted from rank 1 because the server knows no rank of the player's. False when they are an exact count.",
+              "type": "boolean"
             },
             "experimental_effect": {
               "additionalProperties": false,
@@ -190,6 +198,31 @@
                 "object"
               ]
             },
+            "extra_rolls": {
+              "description": "The further rolls that raise the rank to the grades marked rank_must_rise_first, at most: rolls to make first, with this engineer, on another module that stands at the grade given. They are not in rolls, rolls_total or materials. Present only when a grade is marked and do_first is absent.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "grade": {
+                    "description": "The grade to roll, equal to the rank it raises.",
+                    "type": "integer"
+                  },
+                  "rolls": {
+                    "description": "How many more rolls of that grade raise the rank by one, at most: 1 to 3.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "grade",
+                  "rolls"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
             "grades": {
               "description": "One row for each grade still to do, lowest first. Empty when the module is already at the target grade, finished.",
               "items": {
@@ -232,7 +265,7 @@
                     ]
                   },
                   "rank_must_rise_first": {
-                    "description": "True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here. When the player's progress with the engineers is not known, every grade is counted at its own rank and so marked, which may not hold for the player.",
+                    "description": "True when the player's rank with the engineer, raised by the plan's rolls before this grade, is still below the grade: the grade is counted as if the rank had just risen to it, and do_first or extra_rolls of the entry says what raises it. Where the server knows no rank the count starts at rank 1, so the mark may not hold for the player.",
                     "type": "boolean"
                   },
                   "recipe_not_known": {
@@ -321,13 +354,21 @@
             "engineer_unlocked",
             "starts_at",
             "grades",
-            "rolls"
+            "rolls",
+            "estimate"
           ],
           "type": "object"
         },
         "type": [
           "null",
           "array"
+        ]
+      },
+      "estimate": {
+        "description": "True when the estimate of an entry is true: the totals are then an estimate, and rank_rise_note says how they are counted. Absent with entries.",
+        "type": [
+          "null",
+          "boolean"
         ]
       },
       "game_state": {
@@ -469,11 +510,11 @@
         ]
       },
       "rank_rise_note": {
-        "description": "Present when a grade of the plan is marked rank_must_rise_first: rolls_total and materials then leave out the rolls that raise the player's rank with the engineer, and no estimate of them is given.",
+        "description": "Present exactly when estimate is true: how the rank with an engineer is counted, and what can make the plan take fewer rolls and materials, or other rolls first.",
         "type": "string"
       },
       "rolls_total": {
-        "description": "Every roll of every entry, the experimental effects included, counted as the full path. The rolls that raise a rank with an engineer are not among them, which rank_rise_note says when a grade is marked rank_must_rise_first. Absent with entries.",
+        "description": "Every roll of every entry, the experimental effects included, counted as the full path: an estimate when estimate is true, and an exact count at the ranks the player has now otherwise. The rolls of an entry's extra_rolls are not among them. Absent with entries.",
         "type": [
           "null",
           "integer"

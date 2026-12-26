@@ -155,6 +155,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | EN1 | Which engineers have I unlocked, and at what rank? | The login list; a single line merged into it |
 | EN2 | How far am I from rank 5 with Felicity Farseer? | A named engineer in full; rank and the percentage toward the next |
 | EN3 | Where is The Dweller, and how do I unlock them? | The engineers table; an engineer not yet unlocked |
+| EN4 | What raises my rank with Felicity Farseer, and with Domino Green? | What raises a rank, the community's reading; an engineer on foot, for whom it is not known |
 
 ## `engineering_plan`
 
@@ -162,8 +163,9 @@ System names are well-known public systems, used as examples, and the minor fact
 |---|---|---|
 | EP1 | What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager? | One entry; a start from a half-finished grade; an effect; the shortfall |
 | EP2 | I want grade 5 Dirty Drive Tuning with Drag Drives on my thrusters and grade 5 Overcharged on my power plant. What do I need in all, and how many rolls? | Two entries; totals over a plan; an engineer assumed for each |
-| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; grades above the player's rank, and the note that the totals leave out the rolls that raise it |
+| EP3 | What would it take to engineer a frame shift drive to grade 5 Increased Range with Felicity Farseer? | A kind of module; an engineer named; a rank that rises along the plan, by the third roll of the grade equal to it, and a total that is an estimate |
 | EP4 | What would it take to get the frame shift drive of my ship in storage to grade 5 Increased Range? | A plan for a stored ship named by its id; a start from that ship's half-finished grade |
+| EP5 | I want two frame shift drives at grade 5 Increased Range from Felicity Farseer. How many rolls will both take? | Two entries with one engineer, whose rolls count toward the rank together; a total that is an estimate |
 
 ## `material_trade`
 

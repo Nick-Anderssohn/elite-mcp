@@ -1,0 +1,357 @@
+{
+  "age_seconds": 600,
+  "as_of": "2026-12-06T10:20:00Z",
+  "data_source": "The game's own journal files on this PC, read when the call was made. Nothing is sent to any outside service.",
+  "early_move_note": "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full.",
+  "entries": [
+    {
+      "blueprint": "Increased FSD Range",
+      "engineer": "Felicity Farseer",
+      "engineer_assumed": false,
+      "engineer_rank": 3,
+      "engineer_unlocked": true,
+      "estimate": true,
+      "grades": [
+        {
+          "grade": 1,
+          "materials": [
+            {
+              "count": 3,
+              "name": "Atypical Disrupted Wake Echoes"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 3
+        },
+        {
+          "grade": 2,
+          "materials": [
+            {
+              "count": 4,
+              "name": "Atypical Disrupted Wake Echoes"
+            },
+            {
+              "count": 4,
+              "name": "Chemical Processors"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 4
+        },
+        {
+          "grade": 3,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Phosphorus"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Processors"
+            },
+            {
+              "count": 5,
+              "name": "Strange Wake Solutions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        },
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Manganese"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Distillery"
+            },
+            {
+              "count": 5,
+              "name": "Eccentric Hyperspace Trajectories"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Arsenic"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Manipulators"
+            },
+            {
+              "count": 5,
+              "name": "Datamined Wake Exceptions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "first drive",
+      "module": "Frame Shift Drive",
+      "rolls": 22,
+      "starts_at": {
+        "from": "nothing",
+        "grade": 1,
+        "progress_percent": 0
+      },
+      "target_grade": 5
+    },
+    {
+      "blueprint": "Increased FSD Range",
+      "engineer": "Felicity Farseer",
+      "engineer_assumed": false,
+      "engineer_rank": 3,
+      "engineer_unlocked": true,
+      "estimate": true,
+      "grades": [
+        {
+          "grade": 1,
+          "materials": [
+            {
+              "count": 1,
+              "name": "Atypical Disrupted Wake Echoes"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 1
+        },
+        {
+          "grade": 2,
+          "materials": [
+            {
+              "count": 2,
+              "name": "Atypical Disrupted Wake Echoes"
+            },
+            {
+              "count": 2,
+              "name": "Chemical Processors"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 2
+        },
+        {
+          "grade": 3,
+          "materials": [
+            {
+              "count": 3,
+              "name": "Phosphorus"
+            },
+            {
+              "count": 3,
+              "name": "Chemical Processors"
+            },
+            {
+              "count": 3,
+              "name": "Strange Wake Solutions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 3
+        },
+        {
+          "grade": 4,
+          "materials": [
+            {
+              "count": 4,
+              "name": "Manganese"
+            },
+            {
+              "count": 4,
+              "name": "Chemical Distillery"
+            },
+            {
+              "count": 4,
+              "name": "Eccentric Hyperspace Trajectories"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 4
+        },
+        {
+          "grade": 5,
+          "materials": [
+            {
+              "count": 5,
+              "name": "Arsenic"
+            },
+            {
+              "count": 5,
+              "name": "Chemical Manipulators"
+            },
+            {
+              "count": 5,
+              "name": "Datamined Wake Exceptions"
+            }
+          ],
+          "rank_must_rise_first": false,
+          "rolls": 5
+        }
+      ],
+      "label": "second drive",
+      "module": "Frame Shift Drive",
+      "rolls": 15,
+      "starts_at": {
+        "from": "nothing",
+        "grade": 1,
+        "progress_percent": 0
+      },
+      "target_grade": 5
+    }
+  ],
+  "estimate": true,
+  "game_state": "open",
+  "login_in_progress": false,
+  "materials": [
+    {
+      "cap": 250,
+      "category": "manufactured",
+      "grade": 2,
+      "name": "Chemical Processors",
+      "need": 14,
+      "need_above_cap": false,
+      "symbol": "chemicalprocessors",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "name": "Arsenic",
+      "need": 10,
+      "need_above_cap": false,
+      "symbol": "arsenic",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "manufactured",
+      "grade": 4,
+      "name": "Chemical Manipulators",
+      "need": 10,
+      "need_above_cap": false,
+      "symbol": "chemicalmanipulators",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 100,
+      "category": "encoded",
+      "grade": 5,
+      "name": "Datamined Wake Exceptions",
+      "need": 10,
+      "need_above_cap": false,
+      "symbol": "dataminedwake",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "encoded",
+      "grade": 1,
+      "name": "Atypical Disrupted Wake Echoes",
+      "need": 10,
+      "need_above_cap": false,
+      "symbol": "disruptedwakeechoes",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "manufactured",
+      "grade": 3,
+      "name": "Chemical Distillery",
+      "need": 9,
+      "need_above_cap": false,
+      "symbol": "chemicaldistillery",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 150,
+      "category": "encoded",
+      "grade": 4,
+      "name": "Eccentric Hyperspace Trajectories",
+      "need": 9,
+      "need_above_cap": false,
+      "symbol": "hyperspacetrajectories",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 250,
+      "category": "raw",
+      "grade": 2,
+      "name": "Manganese",
+      "need": 9,
+      "need_above_cap": false,
+      "symbol": "manganese",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 300,
+      "category": "raw",
+      "grade": 1,
+      "name": "Phosphorus",
+      "need": 8,
+      "need_above_cap": false,
+      "symbol": "phosphorus",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    },
+    {
+      "cap": 200,
+      "category": "encoded",
+      "grade": 3,
+      "name": "Strange Wake Solutions",
+      "need": 8,
+      "need_above_cap": false,
+      "symbol": "wakesolutions",
+      "used_by": [
+        "first drive",
+        "second drive"
+      ]
+    }
+  ],
+  "not_known": [
+    {
+      "how_to_get_it": "The game writes the full list of materials at each login: going to the main menu and back into the game is a login.",
+      "part": "holdings",
+      "why": "It is in no journal file on this PC."
+    }
+  ],
+  "rank_rise_note": "The totals of this plan are an estimate, and so are the counts of each entry whose estimate is true. The player's rank with an engineer is counted as rising by one on the third roll of the grade equal to it, the rolls with one engineer counted together over the entries in the order given, and from rank 1 where the server knows no rank. A roll of a lower grade and an experimental effect are counted as raising nothing. That rule is the server's own: in the journals it was measured on, no rank took more than three such rolls to rise. The player's rank can be higher than counted, or rise sooner, by rolls already made or by other work for the engineer, and the plan can then take fewer rolls and materials. By the players' reading, a roll at a remote workshop, from a pinned blueprint, raises no rank.",
+  "rolls_total": 37,
+  "warnings": []
+}

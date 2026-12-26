@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -95,10 +96,111 @@ func ep2Entries() []any {
 }
 
 // planAnswer returns the tool's answer to entries, given the inputs v, as
-// text and decoded.
+// text and decoded. It fails the test when a plan's estimates, its note and
+// what it says to do first do not agree.
 func planAnswer(t *testing.T, v commander.EngineeringInputsView, entries ...any) (string, map[string]any) {
 	t.Helper()
-	return answerTo(t, &fakeTracker{inputs: v}, engineeringPlan, map[string]any{"entries": entries})
+	text, got := answerTo(t, &fakeTracker{inputs: v}, engineeringPlan, map[string]any{"entries": entries})
+	checkEstimates(t, got)
+	return text, got
+}
+
+// checkEstimates checks what holds of every answer of engineering_plan: the
+// plan's estimate is true exactly when an entry's is, and rank_rise_note is
+// given exactly then, with its words on marked grades exactly when one is
+// marked; an entry with a marked grade is an estimate and gives exactly one of
+// do_first and extra_rolls, and one with none marked gives neither. An answer
+// with no plan has no estimate and no note.
+func checkEstimates(t *testing.T, got map[string]any) {
+	t.Helper()
+	if _, planned := got["entries"]; !planned {
+		if got["estimate"] != nil || got["rank_rise_note"] != nil {
+			t.Errorf("estimate, rank_rise_note = %v, %v with no plan", got["estimate"], got["rank_rise_note"])
+		}
+		return
+	}
+	estimate := false
+	for _, e := range rowsOf(t, got, "entries") {
+		own, ok := e["estimate"].(bool)
+		if !ok {
+			t.Errorf("%v: estimate = %v, want true or false", e["label"], e["estimate"])
+		}
+		estimate = estimate || own
+		marked := slices.Contains(fieldsOf(rowsOf(t, e, "grades"), "rank_must_rise_first"), any(true))
+		first, extra := e["do_first"] != nil, e["extra_rolls"] != nil
+		if marked && (!own || first == extra) || !marked && (first || extra) {
+			t.Errorf("%v: a grade marked %v, estimate %v, do_first %v, extra_rolls %v", e["label"], marked, own, e["do_first"], e["extra_rolls"])
+		}
+	}
+	if got["estimate"] != estimate {
+		t.Errorf("the plan's estimate = %v, want %v, as its entries say", got["estimate"], estimate)
+	}
+	var want any
+	if estimate {
+		want = rankRiseNoteOf(markedGrades(t, got))
+	}
+	if got["rank_rise_note"] != want {
+		t.Errorf("rank_rise_note = %v, want %v", got["rank_rise_note"], want)
+	}
+}
+
+// markedGrades counts the grades of an answer marked rank_must_rise_first.
+func markedGrades(t *testing.T, got map[string]any) int {
+	t.Helper()
+	n := 0
+	for _, e := range rowsOf(t, got, "entries") {
+		for _, g := range rowsOf(t, e, "grades") {
+			if g["rank_must_rise_first"] == true {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// withFarseer returns v with Felicity Farseer alone unlocked, at rank; at rank
+// 0 the journals give no rank with her.
+func withFarseer(v commander.EngineeringInputsView, rank int) commander.EngineeringInputsView {
+	s := standing(felicityFarseer, commander.StageUnlocked, engineersListedAt)
+	if rank > 0 {
+		s = ranked(s, rank, engineersListedAt)
+	}
+	v.Engineers.Named = []commander.EngineerStanding{s}
+	return v
+}
+
+// withDrive returns v with its frame shift drive at a grade and progress of
+// FSD_LongRange, with no experimental effect.
+func withDrive(v commander.EngineeringInputsView, grade int, progress float64) commander.EngineeringInputsView {
+	v.Loadout.Modules = slices.Clone(v.Loadout.Modules)
+	v.Loadout.Modules[1].Engineering = engineered("FSD_LongRange", grade, progress)
+	return v
+}
+
+// driveTo is an entry on the fitted frame shift drive, and kindTo one on a
+// frame shift drive not fitted: Increased Range to a grade, with no effect.
+func driveTo(grade int) map[string]any {
+	return map[string]any{"blueprint": "Increased Range", "target_grade": grade, "fitted_module": "frame shift drive"}
+}
+
+func kindTo(grade int) map[string]any {
+	return map[string]any{"blueprint": "Increased Range", "target_grade": grade, "module_kind": "frame shift drive"}
+}
+
+// rollsOf returns the rolls of an entry's grades.
+func rollsOf(t *testing.T, e map[string]any) []int {
+	t.Helper()
+	return numbersOf(rowsOf(t, e, "grades"), "rolls")
+}
+
+// notesOf returns an entry's notes.
+func notesOf(e map[string]any) []string {
+	notes, _ := e["notes"].([]any)
+	var out []string
+	for _, n := range notes {
+		out = append(out, n.(string))
+	}
+	return out
 }
 
 // objectOf returns the object under key of an answer or a row.
@@ -129,6 +231,21 @@ func sameJSON(t *testing.T, what string, got, want any) {
 	if string(g) != string(w) {
 		t.Errorf("%s = %s, want %s", what, g, w)
 	}
+}
+
+// recipeNeed is how many of a material a blueprint's grades take, with
+// rolls[i] rolls of grade i+1.
+func recipeNeed(b gamedata.Blueprint, symbol string, rolls []int) int {
+	need := 0
+	for i, n := range rolls {
+		recipe, _ := b.Recipe(i + 1)
+		for _, in := range recipe.Ingredients {
+			if in.Material == symbol {
+				need += in.Count * n
+			}
+		}
+	}
+	return need
 }
 
 // numbersOf returns field of every row, as ints.
@@ -356,32 +473,167 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		}
 		slices.SortFunc(want, func(a, b any) int { return cmp.Compare(a.(string), b.(string)) })
 		sameJSON(t, "engineers_who_offer_it", e["engineers_who_offer_it"], want)
-		for _, g := range rowsOf(t, e, "grades") {
-			if g["rank_must_rise_first"] != true {
-				t.Errorf("grade %v is not counted at its own rank", g["grade"])
-			}
+		// The count starts at rank 1, so grade 3, a third done, waits for the
+		// rank, and the rolls of grade 3 raise it to the next grades.
+		if rise := fieldsOf(rowsOf(t, e, "grades"), "rank_must_rise_first"); fmt.Sprint(rise) != "[true false false]" {
+			t.Errorf("rank_must_rise_first = %v, want grade 3 alone marked", rise)
 		}
-		if !noteWith(e, "No engineer who offers this to grade 5 is unlocked", "engineers_who_offer_it", "its own rank") {
-			t.Errorf("notes = %v", e["notes"])
+		if !slices.Equal(notesOf(e), []string{noneUnlockedNote(5), extraRollsNote("the engineer")}) {
+			t.Errorf("notes = %q", notesOf(e))
 		}
 	})
 
 	t.Run("rank_must_rise_first", func(t *testing.T) {
-		v := planInputsView()
-		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
-		_, got := planAnswer(t, v, ep1Entry())
+		// At rank 3, the rolls of the drive's grade 3 raise the rank, so
+		// grades 4 and 5, above the rank, are not marked.
+		_, got := planAnswer(t, withFarseer(planInputsView(), 3), ep1Entry())
 		e := rowsOf(t, got, "entries")[0]
-		grades := rowsOf(t, e, "grades")
-		if rise := fieldsOf(grades, "rank_must_rise_first"); fmt.Sprint(rise) != "[false true true]" {
-			t.Errorf("rank_must_rise_first = %v, want grade 3 at the rank and grades 4 and 5 above it", rise)
+		if rise := fieldsOf(rowsOf(t, e, "grades"), "rank_must_rise_first"); fmt.Sprint(rise) != "[false false false]" {
+			t.Errorf("rank_must_rise_first = %v, want none marked: the rolls of grade 3 raise the rank", rise)
 		}
-		// Grade 3 at rank 3 takes three rolls, a third done; 4 and 5 are
-		// counted at their own ranks, five rolls each.
-		if r := numbersOf(grades, "rolls"); !slices.Equal(r, []int{4, 5, 5}) {
-			t.Errorf("rolls = %v, want 4, 5 and 5", r)
+		if r := rollsOf(t, e); !slices.Equal(r, []int{4, 5, 5}) || e["engineer_rank"] != 3.0 {
+			t.Errorf("rolls, engineer_rank = %v, %v; want 4, 5 and 5 from rank 3", r, e["engineer_rank"])
 		}
-		if !noteWith(e, "rank with Felicity Farseer must rise before each grade marked rank_must_rise_first", "not counted here") {
-			t.Errorf("notes = %v", e["notes"])
+		if notes := notesOf(e); notes != nil {
+			t.Errorf("notes = %q, want none", notes)
+		}
+		// With grade 3 full, nothing before grade 4 raises the rank to it.
+		_, got = planAnswer(t, withDrive(withFarseer(planInputsView(), 3), 3, 1), ep1Entry())
+		if rise := fieldsOf(rowsOf(t, rowsOf(t, got, "entries")[0], "grades"), "rank_must_rise_first"); fmt.Sprint(rise) != "[true false]" {
+			t.Errorf("rank_must_rise_first = %v, want grade 4 alone marked", rise)
+		}
+	})
+
+	t.Run("two_entries_share_the_rank", func(t *testing.T) {
+		// The first is counted from rank 3 to rank 5, the second at rank 5,
+		// whether the second names the engineer or has her assumed.
+		for _, named := range []bool{false, true} {
+			second := kindTo(5)
+			if named {
+				second["engineer"] = "Felicity Farseer"
+			}
+			_, got := planAnswer(t, withFarseer(planInputsView(), 3), kindTo(5), second)
+			rows := rowsOf(t, got, "entries")
+			if a, b := rollsOf(t, rows[0]), rollsOf(t, rows[1]); !slices.Equal(a, []int{3, 4, 5, 5, 5}) || !slices.Equal(b, []int{1, 2, 3, 4, 5}) {
+				t.Errorf("rolls = %v and %v, want 3, 4, 5, 5, 5 and 1 to 5", a, b)
+			}
+			if got["rolls_total"] != 37.0 || got["estimate"] != true || rows[0]["estimate"] != true || rows[1]["estimate"] != true || markedGrades(t, got) != 0 {
+				t.Errorf("rolls_total, estimate = %v, %v with %d marked; want 37, an estimate in both entries, none marked", got["rolls_total"], got["estimate"], markedGrades(t, got))
+			}
+			// The rank now is said, not the one reached.
+			if rows[1]["engineer_rank"] != 3.0 {
+				t.Errorf("the second entry's engineer_rank = %v, want 3, the player's rank now", rows[1]["engineer_rank"])
+			}
+			// The materials follow the same count: 4, 6, 8, 9 and 10 rolls of
+			// the grades over both entries.
+			b := mustBlueprint(t, fsd, "Increased Range")
+			recipe, _ := b.Recipe(1)
+			first := rowWith(t, rowsOf(t, got, "materials"), "symbol", recipe.Ingredients[0].Material)
+			if want := recipeNeed(b, recipe.Ingredients[0].Material, []int{4, 6, 8, 9, 10}); first["need"] != float64(want) {
+				t.Errorf("%v: need %v, want %d", first["symbol"], first["need"], want)
+			}
+		}
+	})
+
+	t.Run("extra_rolls", func(t *testing.T) {
+		_, got := planAnswer(t, withDrive(withFarseer(planInputsView(), 3), 3, 1), driveTo(5))
+		e := rowsOf(t, got, "entries")[0]
+		sameJSON(t, "extra_rolls", e["extra_rolls"], []any{map[string]any{"grade": 3, "rolls": 3}})
+		// They are in no total.
+		if r := rollsOf(t, e); !slices.Equal(r, []int{5, 5}) || e["rolls"] != 10.0 || got["rolls_total"] != 10.0 {
+			t.Errorf("rolls = %v, %v in the entry and %v in all; want 5 and 5, 10 and 10", r, e["rolls"], got["rolls_total"])
+		}
+		if !slices.Equal(notesOf(e), []string{extraRollsNote("Felicity Farseer")}) {
+			t.Errorf("notes = %q, want the one on the extra rolls", notesOf(e))
+		}
+		// Four ranks to raise, lowest first; and part of a rank's rolls.
+		_, got = planAnswer(t, withDrive(withFarseer(planInputsView(), 1), 4, 1), driveTo(5))
+		sameJSON(t, "extra_rolls from rank 1", rowsOf(t, got, "entries")[0]["extra_rolls"], []any{
+			map[string]any{"grade": 1, "rolls": 3}, map[string]any{"grade": 2, "rolls": 3}, map[string]any{"grade": 3, "rolls": 3}, map[string]any{"grade": 4, "rolls": 3},
+		})
+		_, got = planAnswer(t, withDrive(withFarseer(planInputsView(), 4), 4, 0.6), driveTo(5))
+		sameJSON(t, "extra_rolls beside the entry's own", rowsOf(t, got, "entries")[0]["extra_rolls"], []any{map[string]any{"grade": 4, "rolls": 1}})
+	})
+
+	t.Run("do_first", func(t *testing.T) {
+		v := withDrive(withFarseer(planInputsView(), 3), 3, 1)
+		_, got := planAnswer(t, v, driveTo(5), kindTo(3))
+		rows := rowsOf(t, got, "entries")
+		if rows[0]["do_first"] != rows[1]["label"] || rows[0]["do_first"] != "Entry 2: Frame Shift Drive" {
+			t.Errorf("do_first = %v, want the second entry's label, %v", rows[0]["do_first"], rows[1]["label"])
+		}
+		if !slices.Equal(notesOf(rows[0]), []string{doFirstNote("Entry 2: Frame Shift Drive", "Felicity Farseer")}) || notesOf(rows[1]) != nil {
+			t.Errorf("notes = %q and %q, want the first to name the entry to do before it", notesOf(rows[0]), notesOf(rows[1]))
+		}
+		if got["rolls_total"] != 16.0 {
+			t.Errorf("rolls_total = %v, want 16, in the order given", got["rolls_total"])
+		}
+		// Called again in that order, nothing is marked. A label given is the
+		// one named.
+		_, got = planAnswer(t, v, kindTo(3), driveTo(5))
+		if markedGrades(t, got) != 0 || got["rolls_total"] != 22.0 {
+			t.Errorf("the other way round, %d grades marked and %v rolls; want none and 22", markedGrades(t, got), got["rolls_total"])
+		}
+		spare := kindTo(3)
+		spare["label"] = "Spare drive"
+		_, got = planAnswer(t, v, driveTo(5), spare)
+		if first := rowsOf(t, got, "entries")[0]["do_first"]; first != "Spare drive" {
+			t.Errorf("do_first = %v, want the label given", first)
+		}
+	})
+
+	t.Run("exact_when_no_rise_affects_it", func(t *testing.T) {
+		done := withDrive(planInputsView(), 5, 1)
+		done.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		for name, c := range map[string]struct {
+			v     commander.EngineeringInputsView
+			entry map[string]any
+			rolls float64
+			notes []string
+		}{
+			"every engineer at rank 5":             {planInputsView(), ep1Entry(), 12, nil},
+			"a rise after which nothing is rolled": {withFarseer(planInputsView(), 3), kindTo(3), 12, nil},
+			// Whatever is known of the ranks; the note speaks of no count.
+			"the effect alone": {done, ep1Entry(), 1, []string{
+				"The module already has this blueprint at grade 5 or above, finished, so the blueprint takes no more rolls.",
+				"The player's progress with the engineers is not known, so none is assumed: engineers_who_offer_it lists who offers this to grade 5.",
+			}},
+		} {
+			_, got := planAnswer(t, c.v, c.entry)
+			e := rowsOf(t, got, "entries")[0]
+			if got["estimate"] != false || got["rolls_total"] != c.rolls || got["rank_rise_note"] != nil {
+				t.Errorf("%s: estimate, rolls_total, rank_rise_note = %v, %v, %v; want false, %v and none", name, got["estimate"], got["rolls_total"], got["rank_rise_note"], c.rolls)
+			}
+			if !slices.Equal(notesOf(e), c.notes) {
+				t.Errorf("%s: notes = %q, want %q", name, notesOf(e), c.notes)
+			}
+		}
+	})
+
+	t.Run("engineer_not_unlocked", func(t *testing.T) {
+		entry := kindTo(2)
+		entry["engineer"] = "Elvira Martuuk"
+		_, got := planAnswer(t, planInputsView(), entry)
+		e := rowsOf(t, got, "entries")[0]
+		if _, ok := e["engineer_rank"]; ok || e["engineer"] != "Elvira Martuuk" || e["engineer_unlocked"] != false || e["engineers_who_offer_it"] != nil {
+			t.Errorf("the entry = %v, want Elvira Martuuk, not unlocked, with no rank", e)
+		}
+		if r := rollsOf(t, e); !slices.Equal(r, []int{5, 5}) || e["estimate"] != true {
+			t.Errorf("rolls, estimate = %v, %v; want 5 and 5, an estimate", r, e["estimate"])
+		}
+		if !slices.Equal(notesOf(e), []string{notUnlockedNote("Elvira Martuuk")}) {
+			t.Errorf("notes = %q", notesOf(e))
+		}
+	})
+
+	t.Run("no_rank_given", func(t *testing.T) {
+		_, got := planAnswer(t, withFarseer(planInputsView(), 0), kindTo(1))
+		e := rowsOf(t, got, "entries")[0]
+		if rank, ok := e["engineer_rank"]; ok || e["engineer"] != "Felicity Farseer" || e["engineer_unlocked"] != true || e["estimate"] != true {
+			t.Errorf("the entry = %v with rank %v, want Felicity Farseer, unlocked, with no rank, and an estimate", e, rank)
+		}
+		if !slices.Equal(notesOf(e), []string{noRankNote("Felicity Farseer")}) {
+			t.Errorf("notes = %q", notesOf(e))
 		}
 	})
 
@@ -465,70 +717,53 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		}
 	})
 
-	// atRank is the inputs with Felicity Farseer alone unlocked, at rank.
-	atRank := func(rank int) commander.EngineeringInputsView {
-		v := planInputsView()
-		v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), rank, engineersListedAt)}
-		return v
-	}
-	// marked counts the grades of an answer marked rank_must_rise_first.
-	marked := func(t *testing.T, got map[string]any) int {
-		t.Helper()
-		n := 0
-		for _, e := range rowsOf(t, got, "entries") {
-			for _, g := range rowsOf(t, e, "grades") {
-				if g["rank_must_rise_first"] == true {
-					n++
-				}
-			}
-		}
-		return n
-	}
-
+	// planAnswer checks the note's words and that it is given exactly with an
+	// estimate; these check when each is.
 	t.Run("rank_rise_note", func(t *testing.T) {
-		// At rank 3, grades 4 and 5 of EP1's entry are marked; the note,
-		// the marks and the totals are those of the same plan.
-		_, got := planAnswer(t, atRank(3), ep1Entry())
-		if got["rank_rise_note"] != rankRiseNoteOf(2) || marked(t, got) != 2 {
-			t.Errorf("rank_rise_note = %q with %d grades marked; want the note of 2 grades", got["rank_rise_note"], marked(t, got))
+		_, got := planAnswer(t, withFarseer(planInputsView(), 3), ep1Entry())
+		if got["rank_rise_note"] != rankRiseNoteOf(0) || got["estimate"] != true {
+			t.Errorf("rank_rise_note, estimate = %q, %v; want the note of a plan with no grade marked", got["rank_rise_note"], got["estimate"])
 		}
-		// The note changes no total: 4, 5 and 5 rolls and the effect's one.
+		// 4, 5 and 5 rolls and the effect's one.
 		if got["rolls_total"] != 15.0 {
 			t.Errorf("rolls_total = %v, want 15, the rolls of the grades and the effect", got["rolls_total"])
-		}
-		if !noteWith(rowsOf(t, got, "entries")[0], "must rise before each grade marked rank_must_rise_first") {
-			t.Errorf("the entry's notes = %v, want its note on the rank as before", rowsOf(t, got, "entries")[0]["notes"])
 		}
 	})
 
 	t.Run("rank_rise_note_of_one_grade", func(t *testing.T) {
-		_, got := planAnswer(t, atRank(4), ep1Entry())
-		if got["rank_rise_note"] != rankRiseNoteOf(1) || marked(t, got) != 1 {
-			t.Errorf("rank_rise_note = %q with %d grades marked; want the note of 1 grade", got["rank_rise_note"], marked(t, got))
+		_, got := planAnswer(t, withDrive(withFarseer(planInputsView(), 3), 3, 1), ep1Entry())
+		if got["rank_rise_note"] != rankRiseNoteOf(1) || markedGrades(t, got) != 1 {
+			t.Errorf("rank_rise_note = %q with %d grades marked; want the note that says what a mark is", got["rank_rise_note"], markedGrades(t, got))
 		}
 	})
 
 	t.Run("no_rank_rise_note", func(t *testing.T) {
 		_, got := planAnswer(t, planInputsView(), ep1Entry())
-		if note, ok := got["rank_rise_note"]; ok || marked(t, got) != 0 {
-			t.Errorf("rank_rise_note = %q with %d grades marked; want none, every engineer is at rank 5", note, marked(t, got))
-		}
-		// A plan whose grades are all at or below the rank has none either.
-		_, got = planAnswer(t, atRank(3), map[string]any{"blueprint": "Increased Range", "target_grade": 3, "module_kind": "frame shift drive"})
 		if note, ok := got["rank_rise_note"]; ok {
-			t.Errorf("rank_rise_note = %q for grades at the rank", note)
+			t.Errorf("rank_rise_note = %q; want none, every engineer is at rank 5", note)
+		}
+		// A plan whose only rise changes no count has none either.
+		_, got = planAnswer(t, withFarseer(planInputsView(), 3), kindTo(3))
+		if note, ok := got["rank_rise_note"]; ok {
+			t.Errorf("rank_rise_note = %q for a count no rise changes", note)
 		}
 	})
 
 	t.Run("rank_rise_note_when_progress_is_not_known", func(t *testing.T) {
-		// Every grade is then counted at its own rank and marked: grades 3,
-		// 4 and 5 of EP1's entry. The note says what the totals leave out,
-		// and that the plan can take more, which holds whatever the reason.
+		// The count of EP1's entry then starts at rank 1, below grade 3, where
+		// the drive stands: that grade is marked, and its rolls raise the rank
+		// for the next.
 		v := planInputsView()
 		v.Engineers = commander.Engineers{Known: commander.NotInJournals}
 		_, got := planAnswer(t, v, ep1Entry())
-		if got["rank_rise_note"] != rankRiseNoteOf(3) || marked(t, got) != 3 {
-			t.Errorf("rank_rise_note = %q with %d grades marked; want the note of 3 grades", got["rank_rise_note"], marked(t, got))
+		if got["rank_rise_note"] != rankRiseNoteOf(1) || markedGrades(t, got) != 1 {
+			t.Errorf("rank_rise_note = %q with %d grades marked; want the note with 1", got["rank_rise_note"], markedGrades(t, got))
+		}
+		sameJSON(t, "extra_rolls", rowsOf(t, got, "entries")[0]["extra_rolls"], []any{map[string]any{"grade": 1, "rolls": 3}, map[string]any{"grade": 2, "rolls": 3}})
+		// Every plan with a grade to do is an estimate then, grade 1 alone too.
+		_, got = planAnswer(t, v, kindTo(1))
+		if got["rank_rise_note"] != rankRiseNoteOf(0) || got["estimate"] != true || got["rolls_total"] != 5.0 {
+			t.Errorf("rank_rise_note, estimate, rolls_total = %q, %v, %v; want the note, true and 5", got["rank_rise_note"], got["estimate"], got["rolls_total"])
 		}
 		notKnownEntry(t, got, "engineer_progress")
 	})
@@ -537,7 +772,7 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		v := planInputsView()
 		v.Loadout = commander.Loadout{Known: commander.NotWrittenYet}
 		_, got := planAnswer(t, v, ep1Entry())
-		for _, k := range []string{"entries", "materials", "rolls_total", "kinds_short", "early_move_note", "rank_rise_note", "holdings_as_of"} {
+		for _, k := range []string{"entries", "materials", "rolls_total", "estimate", "kinds_short", "early_move_note", "rank_rise_note", "holdings_as_of"} {
 			if _, ok := got[k]; ok {
 				t.Errorf("the answer has %s; a plan on a loadout not known has none", k)
 			}
@@ -581,25 +816,19 @@ func TestEngineeringPlanBuildsOutput(t *testing.T) {
 		if e["engineer"] != nil || e["engineers_who_offer_it"] == nil {
 			t.Errorf("the entry = %v, want it planned as if none were unlocked", e)
 		}
-		if !noteWith(e, "progress with the engineers is not known", "as if none who offers it to grade 5 were unlocked", "engineers_who_offer_it", "its own rank") {
-			t.Errorf("notes = %v, want one that says the entry is counted as if none were unlocked", e["notes"])
-		}
-		if noteWith(e, "No engineer who offers this") {
-			t.Errorf("notes = %v: a note says as a fact that no engineer is unlocked", e["notes"])
+		if !slices.Equal(notesOf(e), []string{noneAssumedNote(5), extraRollsNote("the engineer")}) {
+			t.Errorf("notes = %q, want that none is assumed, and none that says as a fact that no engineer is unlocked", notesOf(e))
 		}
 		notKnownEntry(t, got, "engineer_progress")
 
-		// An engineer named is counted as if not unlocked, and the note
-		// says so rather than that the rank must rise.
+		// An engineer named is counted from rank 1, and the note says that the
+		// progress is not known rather than that the engineer is not unlocked.
 		named := ep1Entry()
 		named["engineer"] = "Felicity Farseer"
 		_, got = planAnswer(t, v, named)
 		e = rowsOf(t, got, "entries")[0]
-		if !noteWith(e, "progress with the engineers is not known", "as if Felicity Farseer were not unlocked", "rank_must_rise_first") {
-			t.Errorf("notes = %v, want one that says the engineer is counted as if not unlocked", e["notes"])
-		}
-		if noteWith(e, "must rise before") {
-			t.Errorf("notes = %v: a note says as a fact that the rank must rise", e["notes"])
+		if !slices.Equal(notesOf(e), []string{progressNotKnownNote("Felicity Farseer"), extraRollsNote("Felicity Farseer")}) {
+			t.Errorf("notes = %q, want that the progress is not known, and none that says as a fact that she is not unlocked", notesOf(e))
 		}
 	})
 
@@ -692,6 +921,40 @@ func mustModule(t *testing.T, code string) gamedata.Module {
 		t.Fatalf("no module %s", code)
 	}
 	return m
+}
+
+// The entry notes on the rank, word for word: X is the engineer.
+func noneAssumedNote(grade int) string {
+	return fmt.Sprintf("The player's progress with the engineers is not known, so none is assumed: engineers_who_offer_it lists who offers this to grade %d. "+
+		"Its rolls are counted from rank 1 and apart from the other entries, and can be far fewer at the player's real rank.", grade)
+}
+
+func noneUnlockedNote(grade int) string {
+	return fmt.Sprintf("No engineer who offers this to grade %d is unlocked: unlock one of engineers_who_offer_it. "+
+		"Its rolls are counted from rank 1 and apart from the other entries; name an engineer to count the rolls with them together.", grade)
+}
+
+func progressNotKnownNote(x string) string {
+	return "The player's progress with the engineers is not known, so the count with " + x + " starts at rank 1, " +
+		"and the rolls can be far fewer at the player's real rank."
+}
+
+func notUnlockedNote(x string) string {
+	return x + " is not unlocked, so the count with " + x + " starts at rank 1."
+}
+
+func noRankNote(x string) string {
+	return "The journals give no rank with " + x + ", so the count starts at rank 1, and the rolls can be far fewer at the player's real rank."
+}
+
+func doFirstNote(label, x string) string {
+	return `Do "` + label + `" before this entry: with its rolls made first, the rank with ` + x + " reaches the grades marked rank_must_rise_first. " +
+		"The counts here are for the order given; call again with the entries in that order for its counts."
+}
+
+func extraRollsNote(x string) string {
+	return "The rolls before a grade marked rank_must_rise_first do not raise the rank with " + x + " to it: " +
+		"extra_rolls lists the further rolls that would, to make first on another module, and no total counts them."
 }
 
 // noteWith reports whether one of an entry's notes holds every one of words.
@@ -790,11 +1053,16 @@ func TestEngineeringPlanDescriptionSaysHowItCounts(t *testing.T) {
 	for name, wants := range map[string][]string{
 		"rolls_rule":         {"5 - rank + grade", "at rank 5 grade 1 takes one roll and grade 5 five", "an experimental effect is one roll"},
 		"full_path_and_note": {"full path", "every grade finished before the next is started", "move up one roll early", "early_move_note"},
-		"engineer_assumed":   {"highest-ranked unlocked engineer who offers", "first by name", "engineer_assumed", "engineers_who_offer_it"},
-		"grade_above_rank":   {"a grade above the player's rank with the engineer is counted at the lowest rank that allows it", "rank_must_rise_first says the rank must rise first; the totals leave out the rolls that raise it, as rank_rise_note then says."},
-		"nothing_is_stored":  {"passed with each call", "nothing is stored"},
-		"merc_coin":          {"merc coin", "not compared with anything the player holds", "cannot read it"},
-		"ship_modules_only":  {"ship modules only", "not suits or hand weapons"},
+		"engineer_assumed":   {"highest-ranked unlocked engineer who offers", "first by name", "engineers_who_offer_it"},
+		"rank_rises": {
+			"the count lets the rank rise by one on the third roll of the grade equal to it, the rolls with one engineer taken together over the entries in the order given, " +
+				"and starts at rank 1 where the server knows no rank. estimate marks a count that rests on this, and rank_rise_note explains it. " +
+				"rank_must_rise_first marks a grade the rolls before it do not raise the rank to: " +
+				"do_first names the entry to do before it, or extra_rolls the rolls to make on another module, which no total counts. ",
+		},
+		"nothing_is_stored": {"passed with each call", "nothing is stored"},
+		"merc_coin":         {"merc coin", "not compared with anything the player holds", "cannot read it"},
+		"ship_modules_only": {"ship modules only", "not suits or hand weapons"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, want := range wants {
@@ -808,86 +1076,209 @@ func TestEngineeringPlanDescriptionSaysHowItCounts(t *testing.T) {
 
 // rankRiseNoteOf is rank_rise_note, word for word, for n grades marked.
 func rankRiseNoteOf(n int) string {
-	count := fmt.Sprintf("%d grades of this plan are", n)
-	if n == 1 {
-		count = "1 grade of this plan is"
+	note := "The totals of this plan are an estimate, and so are the counts of each entry whose estimate is true. " +
+		"The player's rank with an engineer is counted as rising by one on the third roll of the grade equal to it, " +
+		"the rolls with one engineer counted together over the entries in the order given, and from rank 1 where the server knows no rank. " +
+		"A roll of a lower grade and an experimental effect are counted as raising nothing. " +
+		"That rule is the server's own: in the journals it was measured on, no rank took more than three such rolls to rise. " +
+		"The player's rank can be higher than counted, or rise sooner, by rolls already made or by other work for the engineer, " +
+		"and the plan can then take fewer rolls and materials. " +
+		"By the players' reading, a roll at a remote workshop, from a pinned blueprint, raises no rank."
+	if n == 0 {
+		return note
 	}
-	return count + " marked rank_must_rise_first and counted at the grade's own rank: " +
-		"rolls_total and materials leave out the rolls that raise the player's rank with the engineer to it. " +
-		"The server has no rule for how a rank rises, so it gives no estimate of them: " +
-		"the plan can take more rolls, and more materials, than the totals say."
+	return note + " A grade marked rank_must_rise_first waits for a rank that the rolls before it do not reach: " +
+		"its entry names in do_first the entry to do before it, or lists in extra_rolls the rolls to make on another module, which the totals leave out. " +
+		"engineers, asked for an engineer by name, says what else raises the rank."
 }
 
 // keptForPlanNoteOf is kept_for_plan_note, word for word, for n grades marked.
 func keptForPlanNoteOf(n int) string {
-	count := fmt.Sprintf("%d grades of the plan passed are", n)
-	if n == 1 {
-		count = "1 grade of the plan passed is"
+	note := "What is kept for the plan is an estimate, counted as engineering_plan counts it: " +
+		"the player's rank with an engineer rises along the plan, and starts at 1 where the server knows no rank. The plan can need less than is kept."
+	switch n {
+	case 0:
+		return note
+	case 1:
+		return note + " It can also need more: engineering_plan marks 1 grade of it rank_must_rise_first, and says there what to do first."
 	}
-	return count + " marked rank_must_rise_first by engineering_plan: " +
-		"what is kept for the plan leaves out the materials of the rolls that raise the player's rank with the engineer to it, " +
-		"so the plan can need more of a material than is kept for it."
+	return note + fmt.Sprintf(" It can also need more: engineering_plan marks %d grades of it rank_must_rise_first, and says there what to do first.", n)
 }
 
-// TestRankRiseTexts holds the words of rank_rise_note, of rolls_total and of
-// kept_for_plan_note: their schema texts and the notes themselves, which say
-// what the totals leave out and that no estimate of it is given.
+// TestRankRiseTexts holds the words of every text on the rank rising along a
+// plan: the schema texts, the notes of the plan, of its entries and of a
+// trade; that each states engineering's rule, and that none calls it the
+// game's or gives a count it does not know.
 func TestRankRiseTexts(t *testing.T) {
 	cs, _ := connect(t, &fakeTracker{inputs: planInputsView()})
-	planSchema := listedTool(t, cs, engineeringPlan).OutputSchema
+	planTool := listedTool(t, cs, engineeringPlan)
 	tradeSchema := listedTool(t, cs, materialTrade).OutputSchema
 
-	v := planInputsView()
-	v.Engineers.Named = []commander.EngineerStanding{ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)}
-	_, plan := planAnswer(t, v, ep1Entry())
-	v.Materials.Held = tradeHoldings()
-	_, trade := answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), ep1Entry()))
+	// texts are every schema text on the rank, by its path.
+	texts := map[string]string{}
+	wantText := func(t *testing.T, want string, path ...string) {
+		t.Helper()
+		got := schemaTextOf(t, planTool.OutputSchema, path...)
+		texts[strings.Join(path, ".")] = got
+		if got != want {
+			t.Errorf("the schema text of %v =\n%q\nwant\n%q", path, got, want)
+		}
+	}
 
 	t.Run("rank_rise_note", func(t *testing.T) {
-		want := "Present when a grade of the plan is marked rank_must_rise_first: rolls_total and materials then leave out the rolls " +
-			"that raise the player's rank with the engineer, and no estimate of them is given."
-		if got := schemaTextOf(t, planSchema, "rank_rise_note"); got != want {
-			t.Errorf("the schema text =\n%q\nwant\n%q", got, want)
+		wantText(t, "Present exactly when estimate is true: how the rank with an engineer is counted, "+
+			"and what can make the plan take fewer rolls and materials, or other rolls first.", "rank_rise_note")
+		// With no grade marked, and with one.
+		_, got := planAnswer(t, withFarseer(planInputsView(), 3), kindTo(5))
+		if got["rank_rise_note"] != rankRiseNoteOf(0) {
+			t.Errorf("the note =\n%q\nwant\n%q", got["rank_rise_note"], rankRiseNoteOf(0))
 		}
-		if plan["rank_rise_note"] != rankRiseNoteOf(2) {
-			t.Errorf("the note =\n%q\nwant\n%q", plan["rank_rise_note"], rankRiseNoteOf(2))
-		}
-		if !strings.HasPrefix(rankRiseNoteOf(2), "2 grades of this plan are marked rank_must_rise_first") ||
-			!strings.HasPrefix(rankRiseNoteOf(1), "1 grade of this plan is marked rank_must_rise_first") {
-			t.Error("the note does not start with its count")
+		_, got = planAnswer(t, withDrive(withFarseer(planInputsView(), 3), 3, 1), driveTo(5))
+		if got["rank_rise_note"] != rankRiseNoteOf(1) {
+			t.Errorf("the note =\n%q\nwant\n%q", got["rank_rise_note"], rankRiseNoteOf(1))
 		}
 	})
 
 	t.Run("rolls_total", func(t *testing.T) {
-		want := "Every roll of every entry, the experimental effects included, counted as the full path. " +
-			"The rolls that raise a rank with an engineer are not among them, which rank_rise_note says when a grade is marked rank_must_rise_first. " +
-			"Absent with entries."
-		if got := schemaTextOf(t, planSchema, "rolls_total"); got != want {
-			t.Errorf("the schema text =\n%q\nwant\n%q", got, want)
-		}
+		wantText(t, "Every roll of every entry, the experimental effects included, counted as the full path: an estimate when estimate is true, "+
+			"and an exact count at the ranks the player has now otherwise. The rolls of an entry's extra_rolls are not among them. Absent with entries.", "rolls_total")
+	})
+
+	t.Run("estimate", func(t *testing.T) {
+		wantText(t, "True when the estimate of an entry is true: the totals are then an estimate, and rank_rise_note says how they are counted. Absent with entries.", "estimate")
+		wantText(t, "True when the entry's rolls depend on the player's rank with the engineer rising, or are counted from rank 1 because the server knows no rank of the player's. "+
+			"False when they are an exact count.", "entries", "[]", "estimate")
+		wantText(t, "The player's rank with engineer now, 1 to 5; the count can let it rise along the plan. "+
+			"Absent when engineer is not unlocked or the journals give no rank.", "entries", "[]", "engineer_rank")
+	})
+
+	t.Run("rank_must_rise_first", func(t *testing.T) {
+		wantText(t, "True when the player's rank with the engineer, raised by the plan's rolls before this grade, is still below the grade: "+
+			"the grade is counted as if the rank had just risen to it, and do_first or extra_rolls of the entry says what raises it. "+
+			"Where the server knows no rank the count starts at rank 1, so the mark may not hold for the player.", "entries", "[]", "grades", "[]", "rank_must_rise_first")
+	})
+
+	t.Run("extra_rolls_and_do_first", func(t *testing.T) {
+		wantText(t, "The label of the entry to do before this one: with its rolls made first, the rank reaches the grades marked rank_must_rise_first. "+
+			"The counts are for the order given; call again with that entry before this one for the counts of that order. "+
+			"Present only when a grade is marked and a later entry with the same engineer raises the rank enough.", "entries", "[]", "do_first")
+		wantText(t, "The further rolls that raise the rank to the grades marked rank_must_rise_first, at most: rolls to make first, with this engineer, "+
+			"on another module that stands at the grade given. They are not in rolls, rolls_total or materials. "+
+			"Present only when a grade is marked and do_first is absent.", "entries", "[]", "extra_rolls")
+		wantText(t, "The grade to roll, equal to the rank it raises.", "entries", "[]", "extra_rolls", "[]", "grade")
+		wantText(t, "How many more rolls of that grade raise the rank by one, at most: 1 to 3.", "entries", "[]", "extra_rolls", "[]", "rolls")
 	})
 
 	t.Run("kept_for_plan_note", func(t *testing.T) {
-		want := "Present when a grade of the plan passed is one engineering_plan marks rank_must_rise_first: " +
-			"what is kept for the plan then leaves out the materials of the rolls that raise the rank."
-		if got := schemaTextOf(t, tradeSchema, "kept_for_plan_note"); got != want {
+		want := "Present when the plan passed is an estimate, as engineering_plan says in estimate: what is kept for the plan is then an estimate too."
+		got := schemaTextOf(t, tradeSchema, "kept_for_plan_note")
+		texts["kept_for_plan_note"] = got
+		if got != want {
 			t.Errorf("the schema text =\n%q\nwant\n%q", got, want)
 		}
-		if trade["kept_for_plan_note"] != keptForPlanNoteOf(2) {
-			t.Errorf("the note =\n%q\nwant\n%q", trade["kept_for_plan_note"], keptForPlanNoteOf(2))
+		v := withFarseer(tradeInputsView(), 3)
+		_, trade := answerTo(t, &fakeTracker{inputs: v}, materialTrade, withPlan(tr1Args(), ep1Entry()))
+		if trade["kept_for_plan_note"] != keptForPlanNoteOf(0) {
+			t.Errorf("the note =\n%q\nwant\n%q", trade["kept_for_plan_note"], keptForPlanNoteOf(0))
 		}
 	})
 
-	// Neither note gives an estimate or says the plan takes more: each says
-	// what is left out, and that the plan can take more.
-	for _, text := range []string{rankRiseNoteOf(2), keptForPlanNoteOf(2)} {
-		lower := strings.ToLower(text)
-		for _, never := range []string{"about ", "roughly", "approximately", "at least", "will take", "takes more", "needs more"} {
-			if strings.Contains(lower, never) {
-				t.Errorf("%q says %q", text, never)
+	t.Run("entry_notes", func(t *testing.T) {
+		notKnown := planInputsView()
+		notKnown.Engineers = commander.Engineers{Known: commander.NotInJournals}
+		none := planInputsView()
+		none.Engineers.Named = nil
+		full := withDrive(withFarseer(planInputsView(), 3), 3, 1)
+		byFarseer := func(e map[string]any) map[string]any {
+			e["engineer"] = "Felicity Farseer"
+			return e
+		}
+		const x = "Felicity Farseer"
+		for name, c := range map[string]struct {
+			v       commander.EngineeringInputsView
+			entries []any
+			want    []string
+		}{
+			"no engineer, progress not known":      {notKnown, []any{kindTo(5)}, []string{noneAssumedNote(5)}},
+			"no engineer, progress known":          {none, []any{kindTo(4)}, []string{noneUnlockedNote(4)}},
+			"named, progress not known":            {notKnown, []any{byFarseer(kindTo(5))}, []string{progressNotKnownNote(x)}},
+			"named, not unlocked":                  {none, []any{byFarseer(kindTo(5))}, []string{notUnlockedNote(x)}},
+			"unlocked, no rank given":              {withFarseer(planInputsView(), 0), []any{kindTo(5)}, []string{noRankNote(x)}},
+			"a grade marked, an entry to do first": {full, []any{driveTo(5), kindTo(3)}, []string{doFirstNote("Entry 2: Frame Shift Drive", x)}},
+			"a grade marked, extra rolls":          {full, []any{driveTo(5)}, []string{extraRollsNote(x)}},
+			"no rank and a grade marked": {
+				withDrive(withFarseer(planInputsView(), 0), 3, 1), []any{driveTo(5)}, []string{noRankNote(x), extraRollsNote(x)}},
+			"a known rank, nothing marked": {withFarseer(planInputsView(), 1), []any{kindTo(5)}, nil},
+		} {
+			_, got := planAnswer(t, c.v, c.entries...)
+			if notes := notesOf(rowsOf(t, got, "entries")[0]); !slices.Equal(notes, c.want) {
+				t.Errorf("%s: notes =\n%q\nwant\n%q", name, notes, c.want)
 			}
 		}
-	}
+
+		// With no grade to do, no note speaks of a count.
+		const done = "The module already has this blueprint at grade 5 or above, finished, so the blueprint takes no more rolls."
+		for name, c := range map[string]struct {
+			v     commander.EngineeringInputsView
+			entry map[string]any
+			want  []string
+		}{
+			"no engineer, progress known": {none, driveTo(5), []string{done, "No engineer who offers this to grade 5 is unlocked: unlock one of engineers_who_offer_it."}},
+			"no engineer, progress not known": {notKnown, driveTo(5), []string{done,
+				"The player's progress with the engineers is not known, so none is assumed: engineers_who_offer_it lists who offers this to grade 5."}},
+			"named, progress not known": {notKnown, byFarseer(driveTo(5)), []string{done}},
+			"named, not unlocked":       {none, byFarseer(driveTo(5)), []string{done}},
+			"unlocked, no rank given":   {withFarseer(planInputsView(), 0), driveTo(5), []string{done}},
+		} {
+			_, got := planAnswer(t, withDrive(c.v, 5, 1), c.entry)
+			if notes := notesOf(rowsOf(t, got, "entries")[0]); !slices.Equal(notes, c.want) {
+				t.Errorf("nothing to do, %s: notes =\n%q\nwant\n%q", name, notes, c.want)
+			}
+		}
+	})
+
+	t.Run("third_is_the_rule", func(t *testing.T) {
+		// The texts write the rule's figure out; it is engineering's.
+		if engineering.RankRiseRolls != 3 {
+			t.Fatalf("engineering raises a rank on roll %d of its grade; the texts say the third", engineering.RankRiseRolls)
+		}
+		for what, c := range map[string]struct{ text, want string }{
+			"the description":     {planTool.Description, "third roll of the grade equal to it"},
+			"rank_rise_note":      {rankRiseNoteOf(0), "third roll of the grade equal to it"},
+			"what was measured":   {rankRiseNoteOf(0), "no rank took more than three such rolls"},
+			"extra_rolls[].rolls": {texts["entries.[].extra_rolls.[].rolls"], "at most: 1 to 3"},
+		} {
+			if !strings.Contains(c.text, c.want) {
+				t.Errorf("%s does not say %q: %q", what, c.want, c.text)
+			}
+		}
+	})
+
+	t.Run("never_the_games_rule", func(t *testing.T) {
+		all := maps.Clone(texts)
+		all["description"] = planTool.Description
+		all["the note"], all["the trade's note"] = rankRiseNoteOf(1), keptForPlanNoteOf(2)
+		for i, note := range []string{
+			noneAssumedNote(5), noneUnlockedNote(5), progressNotKnownNote("X"), notUnlockedNote("X"), noRankNote("X"), doFirstNote("L", "X"), extraRollsNote("X"),
+		} {
+			all[fmt.Sprintf("entry note %d", i+1)] = note
+		}
+		if !strings.Contains(rankRiseNoteOf(0), "That rule is the server's own") {
+			t.Error("the note does not say whose rule it is")
+		}
+		for what, text := range all {
+			lower := strings.ToLower(text)
+			for _, never := range []string{
+				"game's rule", "the game raises", "the game counts", "frontier", // the rule is the server's own
+				"roughly", "approximately", "at least", "will take", // nothing measured says so
+				"lowest rank that allows", "own rank", "leave out the rolls that raise", // the meaning a mark had before
+			} {
+				if strings.Contains(lower, never) {
+					t.Errorf("%s says %q: %q", what, never, text)
+				}
+			}
+		}
+	})
 }
 
 // largestPlanEntries is the largest plan one call may make: the most entries,
@@ -958,7 +1349,8 @@ func largestPlanEntries(t *testing.T, v commander.EngineeringInputsView) []any {
 // view can carry given: not those of a side file or of the loadout's own
 // figures, which EngineeringInputs never gives. The player's progress with
 // the engineers is not known, so no engineer is unlocked, not_known names it
-// with its longest why, and each entry's note on the engineer is its longest.
+// with its longest why, and each entry has a note on the engineer. Room is added
+// for what only an entry that starts part-way has: see roomForMarks.
 func largestEngineeringPlan(t *testing.T) {
 	v := planInputsView()
 	v.Engineers = commander.Engineers{Known: commander.BeyondLookBack}
@@ -974,11 +1366,13 @@ func largestEngineeringPlan(t *testing.T) {
 			t.Fatalf("an entry is not the largest: %v", r)
 		}
 	}
-	// Every grade is marked, so the note is given, with the largest count.
-	if got["rank_rise_note"] != rankRiseNoteOf(engineering.MaxPlanEntries*engineering.MaxGrade) {
-		t.Fatalf("rank_rise_note = %v, want the note of every grade", got["rank_rise_note"])
+	// Every entry starts from nothing, so none has a marked grade: the note is
+	// given without its last part.
+	if got["rank_rise_note"] != rankRiseNoteOf(0) {
+		t.Fatalf("rank_rise_note = %v, want the note of an estimate", got["rank_rise_note"])
 	}
-	fitsBudget(t, text)
+	room := strings.Repeat("W", roomForMarks(t))
+	fitsBudget(t, text+room)
 
 	// The same plan for a ship in storage, named by its id, every text of
 	// the ship long: ship, loadout_as_of and ship_in_storage are added.
@@ -993,7 +1387,58 @@ func largestEngineeringPlan(t *testing.T) {
 	if got["ship"] == nil || got["loadout_as_of"] == nil || got["ship_in_storage"] != true || len(rowsOf(t, got, "entries")) != engineering.MaxPlanEntries {
 		t.Fatalf("the plan for a ship in storage is not the largest")
 	}
-	fitsBudget(t, text)
+	fitsBudget(t, text+room)
+}
+
+// roomForMarks is how much longer the largest plan's answer would be if every
+// entry had a marked grade, which only an entry that starts part-way has: each
+// with do_first of the longest label and extra_rolls of four rows, though an
+// entry gives one of them; with every note an entry can have beside the one of
+// the plan's, each at its longest; and with rank_rise_note whole.
+func roomForMarks(t *testing.T) int {
+	t.Helper()
+	size := func(v any) int {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(b)
+	}
+	engineer := ""
+	for _, e := range gamedata.AllEngineers() {
+		if len(e.Name) > len(engineer) {
+			engineer = e.Name
+		}
+	}
+	// The notes on where an entry starts and on its effect, of which an entry
+	// with a grade to do has one at most: the longest is counted.
+	start := ""
+	for _, change := range []func(*commander.FittedEngineering){
+		func(e *commander.FittedEngineering) { e.Known = commander.NotKnownSinceAChange },
+		func(e *commander.FittedEngineering) { e.EffectKnown = commander.NotKnownSinceAChange },
+		func(e *commander.FittedEngineering) { *e = engineered("Made_Up_Blueprint", 3, 0.5) },
+	} {
+		v := planInputsView()
+		change(&v.Loadout.Modules[1].Engineering)
+		_, got := planAnswer(t, v, ep1Entry())
+		notes := notesOf(rowsOf(t, got, "entries")[0])
+		if len(notes) != 1 {
+			t.Fatalf("notes = %q, want the one on the start or the effect", notes)
+		}
+		if len(notes[0]) > len(start) {
+			start = notes[0]
+		}
+	}
+	label := longText(40)
+	var extra []any
+	for grade := 1; grade < engineering.MaxGrade; grade++ {
+		extra = append(extra, map[string]any{"grade": grade, "rolls": engineering.RankRiseRolls})
+	}
+	entry := size(map[string]any{
+		"do_first": label, "extra_rolls": extra, "slot": longText(40),
+		"notes": []string{start, noRankNote(engineer), doFirstNote(label, engineer), extraRollsNote(engineer)},
+	})
+	return engineering.MaxPlanEntries*entry + size(rankRiseNoteOf(1)) - size(rankRiseNoteOf(0))
 }
 
 // engineeringPlanFields are the property paths engineering_plan may answer
@@ -1009,10 +1454,12 @@ var engineeringPlanFields = append([]string{
 	"entries[].experimental_effect", "entries[].experimental_effect.name", "entries[].experimental_effect.rolls", "entries[].experimental_effect.already_applied",
 	"entries[].experimental_effect.materials", "entries[].experimental_effect.materials[]", "entries[].experimental_effect.materials[].name",
 	"entries[].experimental_effect.materials[].count", "entries[].experimental_effect.recipe_not_known",
-	"entries[].rolls", "entries[].notes", "entries[].notes[]",
+	"entries[].rolls", "entries[].estimate", "entries[].do_first",
+	"entries[].extra_rolls", "entries[].extra_rolls[]", "entries[].extra_rolls[].grade", "entries[].extra_rolls[].rolls",
+	"entries[].notes", "entries[].notes[]",
 	"materials", "materials[]", "materials[].name", "materials[].symbol", "materials[].category", "materials[].grade", "materials[].need",
 	"materials[].held", "materials[].shortfall", "materials[].cap", "materials[].need_above_cap", "materials[].used_by", "materials[].used_by[]",
-	"rolls_total", "merc_coin_total", "kinds_short", "holdings_as_of", "changes_since_list", "early_move_note", "rank_rise_note",
+	"rolls_total", "estimate", "merc_coin_total", "kinds_short", "holdings_as_of", "changes_since_list", "early_move_note", "rank_rise_note",
 	"ship", "ship.type", "ship.type_code", "ship.name", "ship.ident", "ship.id", "loadout_as_of", "ship_in_storage",
 }, envelopeFields...)
 
@@ -1031,8 +1478,8 @@ func onlyListedEngineeringPlan(t *testing.T) {
 	e := engineered("M-blueprint", 5, 0.5, commander.Modifier{Label: "M-label", Value: commander.Some(1.0), ValueStr: commander.Some("M-valuetext")})
 	e.Engineer, e.Effect, e.EffectName = commander.Some("M-engineer"), commander.Some("M-effectcode"), commander.Some("M-effectname")
 	drive.Engineering = e
-	// Felicity Farseer at rank 3, so the drive's grades 4 and 5 are above
-	// the rank and the answer has its note.
+	// Felicity Farseer at rank 3, so the drive's count lets the rank rise and
+	// the answer has its note.
 	v.Engineers.Named[0] = ranked(standing(felicityFarseer, commander.StageUnlocked, engineersListedAt), 3, engineersListedAt)
 	for i := range v.Engineers.Named {
 		v.Engineers.Named[i].Name = commander.Some("M-journalname")
@@ -1063,6 +1510,32 @@ func onlyListedEngineeringPlan(t *testing.T) {
 	}
 	if _, ok := got["rank_rise_note"]; !ok {
 		t.Error("the answer has no rank_rise_note: the test no longer reaches it")
+	}
+
+	// With the drive at grade 3, full, a grade is marked: the extra rolls are
+	// given, or the label of the entry to do first, which the label's own field
+	// and the entry's note alone hold besides.
+	marked := v
+	marked.Loadout.Modules = slices.Clone(v.Loadout.Modules)
+	marked.Loadout.Modules[1].Engineering.Blueprint = commander.Some("FSD_LongRange")
+	marked.Loadout.Modules[1].Engineering.Grade, marked.Loadout.Modules[1].Engineering.Progress = commander.Some(3), commander.Some(1.0)
+	first := kindTo(3)
+	first["label"], first["engineer"] = "M-firstlabel", "Felicity Farseer"
+	for field, entries := range map[string][]any{"extra_rolls": {entry}, "do_first": {entry, first}} {
+		text, got := planAnswer(t, marked, entries...)
+		onlyListed(t, text, got, engineeringPlanFields, map[string]string{"M-slotname": "entries[].slot", "M-modname": "entries[].module"})
+		row := rowsOf(t, got, "entries")[0]
+		if row[field] == nil {
+			t.Errorf("the entry has no %s: the test no longer reaches it", field)
+		}
+		if field == "do_first" && row[field] != "M-firstlabel" {
+			t.Errorf("do_first = %v, want the label of the entry", row[field])
+		}
+		for _, hidden := range []string{"M-label", "M-valuetext", "M-engineer", "M-effectcode", "M-journalname", "M-fittedcode"} {
+			if strings.Contains(text, hidden) {
+				t.Errorf("the answer holds %s, which no field shows", hidden)
+			}
+		}
 	}
 
 	// With ship_id, the ship is shown, each text only where its field goes.

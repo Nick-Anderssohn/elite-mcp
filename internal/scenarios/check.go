@@ -305,6 +305,26 @@ func fieldStartsWith(field, prefix string) rowRule {
 	}
 }
 
+// fieldHolds requires the row's field to be a text that holds want, as a
+// text of a bundled table that names a kind of activity.
+func fieldHolds(field, want string) rowRule {
+	return func(row map[string]any) error {
+		raw, ok := row[field]
+		if !ok {
+			return fmt.Errorf("has no %s, want a text that holds %q", field, want)
+		}
+		if s, ok := raw.(string); !ok || !strings.Contains(s, want) {
+			return fmt.Errorf("%s is %v, want a text that holds %q", field, raw, want)
+		}
+		return nil
+	}
+}
+
+// noGradeMarked requires the five grades of an entry of a plan from nothing
+// to grade 5 to be marked rank_must_rise_first false: the plan's own rolls
+// raise the rank to each.
+var noGradeMarked = listFieldsAre("grades", "rank_must_rise_first", false, false, false, false, false)
+
 // atLeast requires the row's numeric field to be no less than limit.
 func atLeast(field string, limit float64) rowRule {
 	return func(row map[string]any) error {

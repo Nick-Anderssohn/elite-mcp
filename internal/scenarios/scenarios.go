@@ -1688,6 +1688,29 @@ func All() []Scenario {
 			),
 		},
 		{
+			ID:       "EN4",
+			Question: "What raises my rank with Felicity Farseer, and with Domino Green?",
+			Tool:     "engineers",
+			Args:     map[string]any{"names": []string{"Felicity Farseer", "Domino Green"}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The table has a text for Felicity Farseer, who works on ships,
+			// and none for Domino Green, who works on suits and hand weapons
+			// on foot: his row says that it is not known.
+			Check: all(
+				rowFieldsAre(engineerRows, "name", "Domino Green", "Felicity Farseer"),
+				rowFieldsAre(engineerRows, "on_foot", true, false),
+				rowOf(engineerRows, 0, fieldStartsWith("how_to_raise_rank", "Not known")),
+				rowOf(engineerRows, 1, fieldHolds("how_to_raise_rank", "exploration data")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				isAListOfRows(engineerRows),
+				rowsHaveText(engineerRows, "how_to_raise_rank"),
+			),
+		},
+		{
 			ID:       "EP1",
 			Question: "What am I missing to take my frame shift drive to grade 5 Increased Range with Mass Manager?",
 			Tool:     "engineering_plan",
@@ -1704,6 +1727,7 @@ func All() []Scenario {
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_assumed", true),
+					fieldIs("estimate", false),
 					objectFieldsAre("starts_at", map[string]any{"grade": 3.0, "from": "loadout"}),
 					listFieldsAre("grades", "rolls", 2.0, 4.0, 5.0),
 					objectFieldsAre("experimental_effect", map[string]any{"rolls": 1.0}),
@@ -1711,8 +1735,9 @@ func All() []Scenario {
 				resultIs("rolls_total", 12.0),
 				someRowOf(materialRows, above("shortfall", 0)),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
-				// Every engineer of the folder is at rank 5, so no grade is
-				// above the rank.
+				// Every engineer of the folder is at rank 5, which rises no
+				// more, so the count is exact.
+				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
@@ -1721,7 +1746,9 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1742,12 +1769,15 @@ func All() []Scenario {
 				rowFieldsAre(planRows, "engineer", "Professor Palin", "Hera Tani"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_assumed", true),
+					fieldIs("estimate", false),
 					listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0),
 				),
 				resultIs("rolls_total", 31.0),
 				resultPasses(above("kinds_short", 0)),
 				resultGives("early_move_note"),
 				eachRowOf(materialRows, anyOrder, shortfallIsNeedLessHeld),
+				// Both engineers are at rank 5, so the count is exact.
+				resultIs("estimate", false),
 				resultLacks("rank_rise_note"),
 			),
 			LiveCheck: liveChecks(
@@ -1756,7 +1786,9 @@ func All() []Scenario {
 				rowCountUnlessListed(planRows, "loadout", 2),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1768,20 +1800,23 @@ func All() []Scenario {
 			}}},
 			Journals: engineersFolder,
 			WantRows: true,
-			// The player is at rank 3 with her, so grades 1 to 3 take 3, 4
-			// and 5 rolls, and grades 4 and 5, above the rank, are counted at
-			// their own rank, 5 rolls each, and marked: 22 in all, and the
-			// note says that the totals leave out the rolls that raise the
-			// rank. A kind of module needs no loadout.
+			// The player is at rank 3 with her, so grades 1 and 2 take 3 and 4
+			// rolls. The third roll of grade 3 raises the rank to 4, and the
+			// third of grade 4 to 5, so grades 3, 4 and 5 take 5 rolls each:
+			// 22 in all. The plan's own rolls raise the rank to every grade,
+			// so none is marked, and the count, which rests on the rises, is
+			// an estimate. A kind of module needs no loadout.
 			Check: all(
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
 					fieldIs("engineer_rank", 3.0),
+					fieldIs("estimate", true),
 					listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0),
-					listFieldsAre("grades", "rank_must_rise_first", false, false, false, true, true),
+					noGradeMarked,
 				),
 				resultIs("rolls_total", 22.0),
-				resultPasses(fieldStartsWith("rank_rise_note", "2 grades of this plan are marked rank_must_rise_first")),
+				resultIs("estimate", true),
+				resultPasses(fieldHasText("rank_rise_note")),
 			),
 			LiveCheck: liveChecks(
 				gameStateIsAState,
@@ -1789,7 +1824,9 @@ func All() []Scenario {
 				hasAtLeastOneRow(planRows),
 				givenNumberNotBelowZero("rolls_total"),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 			),
 		},
 		{
@@ -1809,10 +1846,13 @@ func All() []Scenario {
 			Check: all(
 				rowFieldsAre(planRows, "engineer", "Felicity Farseer"),
 				eachRowOf(planRows, anyOrder,
+					fieldIs("estimate", false),
 					objectFieldsAre("starts_at", map[string]any{"grade": 4.0, "from": "loadout"}),
 					listFieldsAre("grades", "rolls", 3.0, 5.0),
 				),
 				resultIs("rolls_total", 8.0),
+				resultIs("estimate", false),
+				resultLacks("rank_rise_note"),
 				resultHas("ship", fieldsAre(map[string]any{
 					"type": hangarStoredType, "name": hangarStoredName, "id": float64(hangarStoredID),
 				})),
@@ -1825,12 +1865,55 @@ func All() []Scenario {
 				knownOrListed(planRows, "loadout", isList),
 				knownOrListed("rolls_total", "loadout", numberNotBelowZero),
 				planMaterialsAreSound,
-				rankRiseNoteExactlyWhenMarked,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
 				givenObjectWithType("ship"),
 				shipNamesNotBlank("ship"),
 				storageFlagIsTrue,
 			),
 			ShipFromFolder: true,
+		},
+		{
+			ID:       "EP5",
+			Question: "I want two frame shift drives at grade 5 Increased Range from Felicity Farseer. How many rolls will both take?",
+			Tool:     "engineering_plan",
+			Args: map[string]any{"entries": []any{
+				map[string]any{"label": "first drive", "blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer"},
+				map[string]any{"label": "second drive", "blueprint": "Increased Range", "target_grade": 5, "module_kind": "frame shift drive", "engineer": "Felicity Farseer"},
+			}},
+			Journals: engineersFolder,
+			WantRows: true,
+			// The first drive takes the rank with her from 3 to 5, as in EP3,
+			// so the second takes 1 to 5 rolls: 22 and 15, 37 in all. Counted
+			// apart, each at rank 3, they would come out at 44. Every grade is
+			// reached by the plan's own rolls, so there is nothing to do
+			// first.
+			Check: all(
+				rowFieldsAre(planRows, "label", "first drive", "second drive"),
+				rowOf(planRows, 0, listFieldsAre("grades", "rolls", 3.0, 4.0, 5.0, 5.0, 5.0)),
+				rowOf(planRows, 1, listFieldsAre("grades", "rolls", 1.0, 2.0, 3.0, 4.0, 5.0)),
+				eachRowOf(planRows, anyOrder,
+					fieldIs("engineer", "Felicity Farseer"),
+					fieldIs("estimate", true),
+					noGradeMarked,
+					fieldAbsent("extra_rolls"),
+					fieldAbsent("do_first"),
+				),
+				resultIs("rolls_total", 37.0),
+				resultIs("estimate", true),
+				resultPasses(fieldHasText("rank_rise_note")),
+			),
+			LiveCheck: liveChecks(
+				gameStateIsAState,
+				ageIsNotBelowZero,
+				hasAtLeastOneRow(planRows),
+				givenNumberNotBelowZero("rolls_total"),
+				planMaterialsAreSound,
+				estimatesAreSound,
+				rankRiseNoteExactlyWhenEstimated,
+				markedEntriesSayWhatToDoFirst,
+			),
 		},
 		{
 			ID:       "TR1",
@@ -3109,7 +3192,7 @@ const (
 	powerplayCargoUnits  = 6
 )
 
-// The stored journal folder of EN1 to EN3, and of EP3.
+// The stored journal folder of EN1 to EN4, and of EP3 and EP5.
 const engineersFolder = "engineers"
 
 // The stored journal folder of EP1 and EP2.

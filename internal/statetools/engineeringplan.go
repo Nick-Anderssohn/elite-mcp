@@ -26,33 +26,45 @@ const maxPlanLabelChars = 40
 // plan is passed with each call and nothing is stored, where each part comes
 // from, what unloggedGainSentences says of a gain of materials the game does
 // not log, how rolls are counted and the note on moving up early, which engineer
-// is assumed, how a grade above the player's rank is counted and that the
-// totals leave out the rolls that raise the rank, what is said of Merc Coin, that it plans ship modules only, that a kind of module the game
-// has removed is refused, and so is one whose engineering is not known, each
-// named from gamedata's list, and ends with one example call. One sentence
-// names ship_id, and says that the ship's name and ident then leave the PC.
+// is assumed, what rankRiseSentences says of the player's rank rising along the
+// plan, what is said of Merc Coin, that it plans ship modules only, that a kind
+// of module the game has removed is refused, and so is one whose engineering is
+// not known, each named from gamedata's list, and ends with one example call.
+// One sentence names ship_id, and says that the ship's name and ident then leave
+// the PC.
 var engineeringPlanDescription = "Works out what an engineering plan for the player's ship in Elite Dangerous takes: " +
 	"for each entry, a blueprint to a grade on one module, with an experimental effect if asked for, the rolls and materials of each grade still to do and of the effect; " +
 	"and for the whole plan, each material's need, what the player holds and the shortfall, and the rolls in all. " +
 	"The plan is passed with each call, up to " + strconv.Itoa(engineering.MaxPlanEntries) + " entries, and nothing is stored between calls. " +
-	"It reads the ship's loadout, the materials the player holds and the player's ranks with the engineers from the game's own journal files on this PC, " +
+	"It reads the ship's loadout, the player's materials and ranks with the engineers from the game's own journal files on this PC, " +
 	"and the recipes from a table bundled with the server; it changes nothing and calls no outside service. " +
 	"With ship_id it plans for that ship; the ship's name and ident then leave the PC with the answer. " +
 	unloggedGainSentences +
-	"An entry on a fitted module starts from the engineering the module has: from its grade and progress when it has the same blueprint, and from nothing when another blueprint is replaced. " +
+	"An entry on a fitted module starts from the module's grade and progress when it has the same blueprint, and from nothing otherwise. " +
 	"The rolls a grade takes are 5 - rank + grade, with rank the player's rank with the engineer, so at rank 5 grade 1 takes one roll and grade 5 five; " +
 	"each roll spends the grade's recipe once, and an experimental effect is one roll with its own recipe. " +
-	"The rolls are counted as the full path, every grade finished before the next is started; the game may let the player move up one roll early on a grade of four or five rolls, which early_move_note says when it applies. " +
-	"When no engineer is named, the highest-ranked unlocked engineer who offers the kind of module to the target grade is assumed, the first by name between two of one rank, and engineer_assumed says so; " +
-	"when none of them is unlocked, the entry is still planned and engineers_who_offer_it lists who to unlock. " +
-	"A grade above the player's rank with the engineer is counted at the lowest rank that allows it, the grade's own number, and rank_must_rise_first says the rank must rise first; the totals leave out the rolls that raise it, as rank_rise_note then says. " +
-	"A need above a material's cap is said, not refused: the player must gather and spend it in parts. " +
+	"The rolls are counted as the full path, every grade finished before the next is started; early_move_note says when the game may let the player move up one roll early. " +
+	"When no engineer is named, the highest-ranked unlocked engineer who offers the kind of module to the target grade is assumed, the first by name between two of one rank; " +
+	"when none is unlocked, engineers_who_offer_it lists who to unlock. " +
+	rankRiseSentences +
+	"A need above a material's cap is said, not refused. " +
 	"Merc Coin, the cost of the blueprints of 2026, is shown and not compared with anything the player holds, because the server cannot read it. " +
 	"It plans ship modules only, not suits or hand weapons. " +
 	"A kind of module the game has removed is not offered: an entry on one is refused, by module_kind or by fitted_module. The kinds it has removed: " + removedKindsListed() + ". " +
 	kindsOfUnknownEngineeringSentence("an entry on one is refused, by module_kind or by fitted_module") +
 	envelopeSentences + "\n" +
 	`Example: {"entries": [{"blueprint": "Increased Range", "target_grade": 5, "fitted_module": "frame shift drive", "experimental_effect": "Mass Manager"}]}`
+
+// rankRiseSentences is what the description says of the player's rank with an
+// engineer rising along the plan: the rule engineering counts by
+// (engineering.RankRiseRolls), where a count starts, and which fields mark a
+// count that rests on it and a grade the rank does not reach. The rule is the
+// server's own, so no text calls it the game's.
+const rankRiseSentences = "The count lets the rank rise by one on the third roll of the grade equal to it, " +
+	"the rolls with one engineer taken together over the entries in the order given, and starts at rank 1 where the server knows no rank. " +
+	"estimate marks a count that rests on this, and rank_rise_note explains it. " +
+	"rank_must_rise_first marks a grade the rolls before it do not raise the rank to: " +
+	"do_first names the entry to do before it, or extra_rolls the rolls to make on another module, which no total counts. "
 
 // engineeringPlanInput is the tool's arguments. ShipID is nil when ship_id
 // is left out or null; 0 is a ship's id.
@@ -71,13 +83,14 @@ type engineeringPlanOutput struct {
 	ShipInStorage    *bool                `json:"ship_in_storage,omitempty" jsonschema:"Present, and true, only when the plan is for a ship in storage, named by ship_id."`
 	Entries          []planEntryOutput    `json:"entries,omitempty" jsonschema:"One for each entry of the plan, in order. Absent when the plan could not be worked out; not_known then says why."`
 	Materials        []planMaterialOutput `json:"materials,omitempty" jsonschema:"One row for each material the plan needs, the largest shortfall first, then the largest need. Absent with entries."`
-	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path. The rolls that raise a rank with an engineer are not among them, which rank_rise_note says when a grade is marked rank_must_rise_first. Absent with entries."`
+	RollsTotal       *int                 `json:"rolls_total,omitempty" jsonschema:"Every roll of every entry, the experimental effects included, counted as the full path: an estimate when estimate is true, and an exact count at the ranks the player has now otherwise. The rolls of an entry's extra_rolls are not among them. Absent with entries."`
+	Estimate         *bool                `json:"estimate,omitempty" jsonschema:"True when the estimate of an entry is true: the totals are then an estimate, and rank_rise_note says how they are counted. Absent with entries."`
 	MercCoinTotal    *int                 `json:"merc_coin_total,omitempty" jsonschema:"The Merc Coin every grade planned costs, in all. Present only when above 0. It is not compared with what the player holds, which the server cannot read."`
 	KindsShort       *int                 `json:"kinds_short,omitempty" jsonschema:"How many materials have a shortfall. Absent when the materials the player holds are not known."`
 	HoldingsAsOf     string               `json:"holdings_as_of,omitempty" jsonschema:"When the game last wrote the full list of the player's materials, in UTC, RFC 3339. It writes one at every login; held counts that list with every later change applied."`
 	ChangesSinceList *int                 `json:"changes_since_list,omitempty" jsonschema:"How many journal lines after that list held includes."`
 	EarlyMoveNote    string               `json:"early_move_note,omitempty" jsonschema:"Present when a grade of the plan takes four or five rolls: the game may then let the player move up one roll early, which rolls_total does not count on."`
-	RankRiseNote     string               `json:"rank_rise_note,omitempty" jsonschema:"Present when a grade of the plan is marked rank_must_rise_first: rolls_total and materials then leave out the rolls that raise the player's rank with the engineer, and no estimate of them is given."`
+	RankRiseNote     string               `json:"rank_rise_note,omitempty" jsonschema:"Present exactly when estimate is true: how the rank with an engineer is counted, and what can make the plan take fewer rolls and materials, or other rolls first."`
 	envelope
 }
 
@@ -91,12 +104,15 @@ type planEntryOutput struct {
 	Engineer            string            `json:"engineer,omitempty" jsonschema:"The engineer the entry is counted with: the one named, or the one assumed. Absent when none was named and either none who offers the target grade is unlocked or the player's progress with the engineers is not known."`
 	EngineerAssumed     bool              `json:"engineer_assumed" jsonschema:"True when no engineer was named and engineer is the highest-ranked unlocked one who offers the kind of module to the target grade."`
 	EngineerUnlocked    bool              `json:"engineer_unlocked" jsonschema:"Whether the player has unlocked engineer. False also when the player's progress with the engineers is not known; not_known then names engineer_progress."`
-	EngineerRank        *int              `json:"engineer_rank,omitempty" jsonschema:"The player's rank with engineer, 1 to 5. Absent when engineer is not unlocked."`
+	EngineerRank        *int              `json:"engineer_rank,omitempty" jsonschema:"The player's rank with engineer now, 1 to 5; the count can let it rise along the plan. Absent when engineer is not unlocked or the journals give no rank."`
 	EngineersWhoOfferIt []string          `json:"engineers_who_offer_it,omitempty" jsonschema:"Only when no engineer was named and none who offers the kind of module to the target grade is unlocked, or the player's progress with the engineers is not known: every engineer who does, by name, to unlock first. Absent when an engineer was named."`
 	StartsAt            planStartOutput   `json:"starts_at" jsonschema:"Where the entry starts."`
 	Grades              []planGradeOutput `json:"grades" jsonschema:"One row for each grade still to do, lowest first. Empty when the module is already at the target grade, finished."`
 	ExperimentalEffect  *planEffectOutput `json:"experimental_effect,omitempty" jsonschema:"The experimental effect asked for. Absent when none was."`
 	Rolls               int               `json:"rolls" jsonschema:"Every roll of the entry, the experimental effect's included."`
+	Estimate            bool              `json:"estimate" jsonschema:"True when the entry's rolls depend on the player's rank with the engineer rising, or are counted from rank 1 because the server knows no rank of the player's. False when they are an exact count."`
+	DoFirst             string            `json:"do_first,omitempty" jsonschema:"The label of the entry to do before this one: with its rolls made first, the rank reaches the grades marked rank_must_rise_first. The counts are for the order given; call again with that entry before this one for the counts of that order. Present only when a grade is marked and a later entry with the same engineer raises the rank enough."`
+	ExtraRolls          []planExtraRolls  `json:"extra_rolls,omitempty" jsonschema:"The further rolls that raise the rank to the grades marked rank_must_rise_first, at most: rolls to make first, with this engineer, on another module that stands at the grade given. They are not in rolls, rolls_total or materials. Present only when a grade is marked and do_first is absent."`
 	Notes               []string          `json:"notes,omitempty" jsonschema:"Things to know about this entry, one sentence each."`
 }
 
@@ -107,11 +123,18 @@ type planStartOutput struct {
 	From            string  `json:"from" jsonschema:"loadout: from the engineering the fitted module has; nothing: from no engineering."`
 }
 
+// planExtraRolls are rolls of one grade, on another module, that raise the
+// rank by one and that the plan does not give.
+type planExtraRolls struct {
+	Grade int `json:"grade" jsonschema:"The grade to roll, equal to the rank it raises."`
+	Rolls int `json:"rolls" jsonschema:"How many more rolls of that grade raise the rank by one, at most: 1 to 3."`
+}
+
 // planGradeOutput is one grade an entry still has to do.
 type planGradeOutput struct {
 	Grade             int              `json:"grade" jsonschema:"The grade, 1 to 5."`
 	Rolls             int              `json:"rolls" jsonschema:"How many rolls the grade still takes."`
-	RankMustRiseFirst bool             `json:"rank_must_rise_first" jsonschema:"True when the grade is above the player's rank with the engineer: it is counted at the lowest rank that allows it, and the rank must rise first, by rolls not counted here. When the player's progress with the engineers is not known, every grade is counted at its own rank and so marked, which may not hold for the player."`
+	RankMustRiseFirst bool             `json:"rank_must_rise_first" jsonschema:"True when the player's rank with the engineer, raised by the plan's rolls before this grade, is still below the grade: the grade is counted as if the rank had just risen to it, and do_first or extra_rolls of the entry says what raises it. Where the server knows no rank the count starts at rank 1, so the mark may not hold for the player."`
 	Materials         []planIngredient `json:"materials" jsonschema:"What all the rolls of the grade spend: each roll spends the grade's recipe once. Empty when recipe_not_known."`
 	MercCoin          *int             `json:"merc_coin,omitempty" jsonschema:"What all the rolls of the grade cost in Merc Coin. Present only when there is a cost."`
 	RecipeNotKnown    bool             `json:"recipe_not_known,omitempty" jsonschema:"True when the server's tables have no agreed recipe for the grade: the totals leave it out."`
@@ -269,19 +292,16 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 		return engineeringPlanOutput{}, planErrorText(err, in.Entries)
 	}
 
-	labels := make([]string, len(entries))
+	labels := planLabels(entries, v.Loadout)
 	for i, e := range entries {
 		module, slot := planModule(e, v.Loadout)
-		labels[i] = e.Label
-		if labels[i] == "" {
-			labels[i] = fmt.Sprintf("Entry %d: %s", i+1, module)
-		}
-		out.Entries = append(out.Entries, planEntryOut(e, r.Entries[i], labels[i], module, slot, progressKnown))
+		out.Entries = append(out.Entries, planEntryOut(e, r.Entries[i], labels, i, module, slot, progressKnown))
 	}
 	for _, m := range r.Materials {
 		out.Materials = append(out.Materials, planMaterialOut(m, r.HoldingsKnown, labels))
 	}
 	out.RollsTotal = ptr(r.RollsTotal)
+	out.Estimate = ptr(r.Estimate)
 	if r.MercCoinTotal > 0 {
 		out.MercCoinTotal = ptr(r.MercCoinTotal)
 	}
@@ -291,8 +311,8 @@ func planOutput(v commander.EngineeringInputsView, in engineeringPlanInput) (eng
 	if r.EarlyMoveNote {
 		out.EarlyMoveNote = earlyMoveNote
 	}
-	if r.GradesAboveRank > 0 {
-		out.RankRiseNote = rankRiseNote(r.GradesAboveRank)
+	if r.Estimate {
+		out.RankRiseNote = rankRiseNote(r.GradesMarked)
 	}
 
 	out.envelope = newEnvelope(v.Meta, missing)
@@ -328,16 +348,40 @@ func planShipOut(out *engineeringPlanOutput, v commander.EngineeringInputsView) 
 const earlyMoveNote = "On a grade of four or five rolls, the game may let the player move up to the next grade one roll before the grade is full, " +
 	"so the plan may take one roll fewer, and its materials, on each such grade: rolls_total counts every grade in full."
 
-// rankRiseNote is the note of a plan with n grades counted above the
-// player's rank with the engineer: what the totals leave out, and that no
-// estimate of it is given. It says that the plan can take more, never that
-// it does, so it is true whatever the reason for the mark.
-func rankRiseNote(n int) string {
-	return plural(n, "grade of this plan is", "grades of this plan are") +
-		" marked rank_must_rise_first and counted at the grade's own rank: " +
-		"rolls_total and materials leave out the rolls that raise the player's rank with the engineer to it. " +
-		"The server has no rule for how a rank rises, so it gives no estimate of them: " +
-		"the plan can take more rolls, and more materials, than the totals say."
+// rankRiseNote is the note of a plan that is an estimate, marked of its grades
+// marked rank_must_rise_first: how the rank with an engineer is counted, whose
+// rule that is, what can make the plan take fewer rolls, and, when a grade is
+// marked, where its entry says what to do first. It gives no figure, and says
+// nothing of why the plan is an estimate, so it is true whatever the reason.
+func rankRiseNote(marked int) string {
+	note := "The totals of this plan are an estimate, and so are the counts of each entry whose estimate is true. " +
+		"The player's rank with an engineer is counted as rising by one on the third roll of the grade equal to it, " +
+		"the rolls with one engineer counted together over the entries in the order given, and from rank 1 where the server knows no rank. " +
+		"A roll of a lower grade and an experimental effect are counted as raising nothing. " +
+		"That rule is the server's own: in the journals it was measured on, no rank took more than three such rolls to rise. " +
+		"The player's rank can be higher than counted, or rise sooner, by rolls already made or by other work for the engineer, " +
+		"and the plan can then take fewer rolls and materials. " +
+		"By the players' reading, a roll at a remote workshop, from a pinned blueprint, raises no rank."
+	if marked > 0 {
+		note += " A grade marked rank_must_rise_first waits for a rank that the rolls before it do not reach: " +
+			"its entry names in do_first the entry to do before it, or lists in extra_rolls the rolls to make on another module, which the totals leave out. " +
+			"engineers, asked for an engineer by name, says what else raises the rank."
+	}
+	return note
+}
+
+// planLabels are the labels of the entries, in order: the one given, or else
+// the entry's place and module.
+func planLabels(entries []engineering.Entry, l commander.Loadout) []string {
+	labels := make([]string, len(entries))
+	for i, e := range entries {
+		labels[i] = e.Label
+		if labels[i] == "" {
+			module, _ := planModule(e, l)
+			labels[i] = fmt.Sprintf("Entry %d: %s", i+1, module)
+		}
+	}
+	return labels
 }
 
 // planModule names an entry's module: a fitted module by its English name,
@@ -354,20 +398,21 @@ func planModule(e engineering.Entry, l commander.Loadout) (module, slot string) 
 	return moduleGroupName(e.Group), ""
 }
 
-// planEntryOut maps one entry's plan to its row. progressKnown is whether
-// the player's progress with the engineers is known.
-func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module, slot string, progressKnown bool) planEntryOutput {
+// planEntryOut maps the plan of the entry at the place i to its row. labels are
+// those of every entry, since a row can name another entry to do first.
+// progressKnown is whether the player's progress with the engineers is known.
+func planEntryOut(e engineering.Entry, r engineering.EntryResult, labels []string, i int, module, slot string, progressKnown bool) planEntryOutput {
 	row := planEntryOutput{
-		Label: label, Module: module, Slot: slot,
+		Label: labels[i], Module: module, Slot: slot,
 		Blueprint: e.Blueprint.Name, TargetGrade: e.TargetGrade,
 		EngineerAssumed: r.EngineerAssumed, EngineerUnlocked: r.EngineerUnlocked,
 		StartsAt: planStartOutput{Grade: r.Start.Grade, ProgressPercent: round2(r.Start.Progress * 100), From: string(r.Start.From)},
 		Grades:   []planGradeOutput{},
-		Rolls:    r.Rolls,
+		Rolls:    r.Rolls, Estimate: r.Estimate,
 	}
 	if r.Engineer != nil {
 		row.Engineer = r.Engineer.Name
-		if r.EngineerUnlocked {
+		if r.EngineerRank > 0 { // 0 for one not unlocked, or with no rank given
 			row.EngineerRank = ptr(r.EngineerRank)
 		}
 	}
@@ -375,7 +420,6 @@ func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module,
 		row.EngineersWhoOfferIt = append(row.EngineersWhoOfferIt, en.Name)
 	}
 
-	rise := false
 	for _, g := range r.Grades {
 		grade := planGradeOutput{
 			Grade: g.Grade, Rolls: g.Rolls, RankMustRiseFirst: g.RankMustRiseFirst,
@@ -384,7 +428,6 @@ func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module,
 		if g.MercCoin > 0 {
 			grade.MercCoin = ptr(g.MercCoin)
 		}
-		rise = rise || g.RankMustRiseFirst
 		row.Grades = append(row.Grades, grade)
 	}
 	if x := r.Effect; x != nil {
@@ -393,15 +436,19 @@ func planEntryOut(e engineering.Entry, r engineering.EntryResult, label, module,
 			Materials: ingredientsOut(x.Materials), RecipeNotKnown: x.RecipeNotKnown,
 		}
 	}
-	row.Notes = entryNotes(e, r, rise, progressKnown)
+	if r.DoFirst > 0 {
+		row.DoFirst = labels[r.DoFirst]
+	}
+	for _, x := range r.ExtraRolls {
+		row.ExtraRolls = append(row.ExtraRolls, planExtraRolls{Grade: x.Grade, Rolls: x.Rolls})
+	}
+	row.Notes = append(entryNotes(e, r), rankNotes(e, r, row.DoFirst, progressKnown)...)
 	return row
 }
 
-// entryNotes words what is to know about one entry's plan, in order. When the
-// player's progress with the engineers is not known, the entry is planned as
-// if none were unlocked, and the notes on the engineer say so rather than
-// state it as a fact about the player.
-func entryNotes(e engineering.Entry, r engineering.EntryResult, rise, progressKnown bool) []string {
+// entryNotes words what is to know about where one entry's plan starts and
+// about its effect, in order. rankNotes words the rest.
+func entryNotes(e engineering.Entry, r engineering.EntryResult) []string {
 	var notes []string
 	if r.EngineeringNotKnown {
 		notes = append(notes, "The game has not yet written this module's engineering, as for a module bought or retrieved since its last loadout, "+
@@ -418,19 +465,55 @@ func entryNotes(e engineering.Entry, r engineering.EntryResult, rise, progressKn
 		notes = append(notes, "The game has not yet written which experimental effect this module has, since it was retrieved from storage, "+
 			"so the effect is counted as one roll; it may already be applied. "+loadoutHow)
 	}
+	return notes
+}
+
+// rankNotes words what is to know about the rank one entry is counted at, in
+// order: that no engineer is unlocked or known to be, where the count starts
+// when there is no rank to start from, and what raises the rank to a grade
+// marked rank_must_rise_first. doFirst is the label of the entry to do before
+// this one, empty when there is none. An entry with no grade to do is told
+// nothing of a count. When the player's progress with the engineers is not
+// known, the notes say so rather than state as a fact that an engineer is not
+// unlocked.
+func rankNotes(e engineering.Entry, r engineering.EntryResult, doFirst string, progressKnown bool) []string {
+	var notes []string
+	counted := len(r.Grades) > 0
+	who := "the engineer"
+	if r.Engineer != nil {
+		who = r.Engineer.Name
+	}
 	switch {
 	case r.Engineer == nil && !progressKnown:
-		notes = append(notes, fmt.Sprintf("The player's progress with the engineers is not known, so this is counted as if none who offers it to grade %d were unlocked: "+
-			"engineers_who_offer_it lists who offers it, and each grade is counted at its own rank.", e.TargetGrade))
+		note := fmt.Sprintf("The player's progress with the engineers is not known, so none is assumed: "+
+			"engineers_who_offer_it lists who offers this to grade %d.", e.TargetGrade)
+		if counted {
+			note += " Its rolls are counted from rank 1 and apart from the other entries, and can be far fewer at the player's real rank."
+		}
+		notes = append(notes, note)
 	case r.Engineer == nil:
-		notes = append(notes, fmt.Sprintf("No engineer who offers this to grade %d is unlocked: unlock one of engineers_who_offer_it. "+
-			"Each grade is counted at its own rank.", e.TargetGrade))
-	case rise && !progressKnown:
-		notes = append(notes, fmt.Sprintf("The player's progress with the engineers is not known, so this is counted as if %s were not unlocked: "+
-			"each grade is counted at its own rank and marked rank_must_rise_first, which may not hold for the player.", r.Engineer.Name))
-	case rise:
-		notes = append(notes, fmt.Sprintf("The player's rank with %s must rise before each grade marked rank_must_rise_first, by rolls not counted here; "+
-			"such a grade is counted at its own rank.", r.Engineer.Name))
+		note := fmt.Sprintf("No engineer who offers this to grade %d is unlocked: unlock one of engineers_who_offer_it.", e.TargetGrade)
+		if counted {
+			note += " Its rolls are counted from rank 1 and apart from the other entries; name an engineer to count the rolls with them together."
+		}
+		notes = append(notes, note)
+	case !counted || r.EngineerRank > 0:
+	case !progressKnown:
+		notes = append(notes, fmt.Sprintf("The player's progress with the engineers is not known, so the count with %s starts at rank 1, "+
+			"and the rolls can be far fewer at the player's real rank.", who))
+	case !r.EngineerUnlocked:
+		notes = append(notes, fmt.Sprintf("%s is not unlocked, so the count with %s starts at rank 1.", who, who))
+	default:
+		notes = append(notes, fmt.Sprintf("The journals give no rank with %s, so the count starts at rank 1, "+
+			"and the rolls can be far fewer at the player's real rank.", who))
+	}
+	switch {
+	case doFirst != "":
+		notes = append(notes, fmt.Sprintf("Do %q before this entry: with its rolls made first, the rank with %s reaches the grades marked rank_must_rise_first. "+
+			"The counts here are for the order given; call again with the entries in that order for its counts.", doFirst, who))
+	case len(r.ExtraRolls) > 0:
+		notes = append(notes, fmt.Sprintf("The rolls before a grade marked rank_must_rise_first do not raise the rank with %s to it: "+
+			"extra_rolls lists the further rolls that would, to make first on another module, and no total counts them.", who))
 	}
 	return notes
 }

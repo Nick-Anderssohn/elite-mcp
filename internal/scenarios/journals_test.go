@@ -450,12 +450,12 @@ func buildPowerplayCargoFolder() storedFolder {
 	}
 }
 
-// buildEngineersFolder writes the folder of EN1 to EN3. The commander logs
-// in, and the login's list holds Felicity Farseer, unlocked at rank 3 and 62
-// percent; Elvira Martuuk, unlocked at rank 5 and 0 percent; The Dweller,
-// known; and Marco Qwent, invited. After the login the game writes a line for
-// Marco Qwent alone: unlocked, at rank 1. The engineers' names and ids are
-// the game's own; the progress is made up.
+// buildEngineersFolder writes the folder of EN1 to EN4, and of EP3 and EP5.
+// The commander logs in, and the login's list holds Felicity Farseer,
+// unlocked at rank 3 and 62 percent; Elvira Martuuk, unlocked at rank 5 and 0
+// percent; The Dweller, known; and Marco Qwent, invited. After the login the
+// game writes a line for Marco Qwent alone: unlocked, at rank 1. The
+// engineers' names and ids are the game's own; the progress is made up.
 func buildEngineersFolder() storedFolder {
 	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	file := lines(

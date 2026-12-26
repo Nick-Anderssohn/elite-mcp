@@ -295,6 +295,11 @@
           "agreeing_sources": ["elitedangerouscore", "wiki", "frontier-update-18-08"],
           "note": "What unlocks the engineer once invited, in the project's own words, from the facts EliteDangerousCore holds. An on-foot engineer is open once invited; what EliteDangerousCore gives as their unlock is the referral task that makes the next engineer known, as the wiki says, and the row says so. Corrected by Frontier's notes of August 2024: Hero Ferrari's referral task now asks for 5 Settlement Defence Plans (EliteDangerousCore has 15). Where EliteDangerousCore gives two amounts of bonds, the row holds the one the wiki gives."
         },
+        "how_rank_raised": {
+          "source": "elitedangerouscore",
+          "path": "src/catalog/data/engineers.json",
+          "note": "What raises the player's rank with a ship engineer: the field reputation of that conversion, ReputationGain in Engineers.cs. The facts alone, in the project's own words; no sentence is copied. The source calls crafting a major increase for every ship engineer, which is left out because the column gives no amounts. It is one source's reading, so the column is not marked as written by hand, which takes two sources that agree. The source has no text for the 13 engineers on foot, whose rows are empty."
+        },
         "unsure": {
           "written_by_hand": true,
           "agreeing_sources": ["elitedangerouscore", "wiki"],

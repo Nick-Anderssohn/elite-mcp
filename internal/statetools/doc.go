@@ -154,7 +154,12 @@
 // id, with the engineers table and the table of who works on what, finds a
 // typed engineer and kind of module in those tables before it asks, keeps an
 // engineer named, at a stage or working on a kind of module, and adds the
-// warnings of what it shows itself, through `commander.EngineerWarnings`.
+// warnings of what it shows itself, through `commander.EngineerWarnings`. A full
+// row says in `how_to_raise_rank` what raises the player's rank: the table's
+// text, for an engineer on foot, for whom the table has none, a sentence that it
+// is not known, and nothing for an engineer the table does not hold.
+// `raisesRankSentence`, in the description, and the schema text say that it is
+// the community's reading; no text gives an amount.
 //
 // # Ship loadout
 //
@@ -224,10 +229,22 @@
 // `engineering_plan` and `material_trade` share, the text of `fitted_module`
 // and the errors of an entry, name the ship the plan is for, never the ship
 // flown, and an error that sends the caller to `ship_loadout` says to call it
-// with the plan's `ship_id` if it has one. It gives `rank_rise_note` exactly
-// when `engineering` counts a grade above the player's rank
-// (`GradesAboveRank`): the totals leave out the rolls that raise the rank, and
-// no estimate of them is given.
+// with the plan's `ship_id` if it has one.
+//
+// The player's rank with an engineer rises along the plan, by `engineering`'s
+// rule and count. `estimate`, of the plan and of each entry, is `engineering`'s
+// `Estimate`: false says that a count is exact. `rankRiseSentences` states the
+// rule in the description, and `rank_rise_note`, given exactly when the plan is
+// an estimate, says it in full, calls it the server's own and says what can make
+// the plan take fewer rolls; it goes on to say what to do first when a grade is
+// marked `rank_must_rise_first`. An entry with a marked grade gives exactly one
+// of `do_first`, the label of a later entry to do before it, and `extra_rolls`,
+// the rolls to make on another module, which no total and no material counts; an
+// entry with none marked gives neither. `engineer_rank` is left out when there is
+// no rank to give. An entry's notes say when its count starts at rank 1 and why,
+// told apart by whether the player's progress is known, whether an engineer is
+// named and whether they are unlocked, and only when it has a grade to do. No
+// text says that the rank rule is the game's.
 //
 // # Material trade
 //
@@ -238,9 +255,11 @@
 // words the trade, with the warning of each row in doubt it shows. It takes no
 // ship: a plan passed to it is for the ship the player flies, and its
 // description and the text of `plan` say so and that it takes no `ship_id`.
-// `kept_for_plan_note` says, when a plan was passed, its needs were worked out
-// and `engineering.Needs` counts a grade above the player's rank, that what is
-// kept for the plan leaves out the materials of the rolls that raise the rank.
+// `kept_for_plan_note` is given exactly when a plan was passed, its needs were
+// worked out and `engineering.Needs` calls them an estimate: it says that what is
+// kept is one too, counted as `engineering_plan` counts the plan, that the plan
+// can need less and, with a grade marked `rank_must_rise_first`, that it can need
+// more.
 //
 // # Synthesis
 //

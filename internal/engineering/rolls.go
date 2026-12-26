@@ -33,6 +33,13 @@ const (
 	// the player move up to the next grade one roll early. A plan always
 	// counts the full path; the result says when this note applies.
 	EarlyMoveRolls = 4
+
+	// RankRiseRolls is how many rolls of the grade equal to the player's rank
+	// with an engineer raise that rank by one, up to MaxRank. It is the
+	// server's own rule, measured on real journals and not the game's: no
+	// rank there took more such rolls, and some rose sooner, so a count by it
+	// can be too high. A roll of a lower grade counts for nothing.
+	RankRiseRolls = 3
 )
 
 // RollsForGrade returns how many rolls take a grade from nothing to finished
@@ -85,6 +92,50 @@ func RollsLeft(rank, grade int, progress float64) (rolls int, ok bool) {
 		n++
 	}
 	return n, true
+}
+
+// rankCount is how far the count of the rolls with one engineer has come: the
+// rank reached, 1 to MaxRank, and how many rolls of the grade equal to it were
+// made there, 0 to RankRiseRolls − 1.
+type rankCount struct {
+	rank, made int
+}
+
+// rolled returns the count after one more roll of a grade: the one place the
+// rank rule is applied.
+func (c rankCount) rolled(grade int) rankCount {
+	if grade != c.rank || c.rank >= MaxRank {
+		return c
+	}
+	c.made++
+	if c.made >= RankRiseRolls {
+		return rankCount{rank: c.rank + 1}
+	}
+	return c
+}
+
+// rollsRising counts the rolls that finish a grade that stands at progress, as
+// RollsLeft does, with the rank rising on the way: each roll takes the step of
+// the rank held just before it, and a rise keeps the progress reached. It
+// returns the count of the rank after them. c's rank must be at or above the
+// grade, and the grade 1 to MaxGrade. While the rank does not rise, the rolls
+// are RollsLeft's.
+func rollsRising(c rankCount, grade int, progress float64) (rolls int, after rankCount) {
+	p := clampProgress(progress) // the progress at which c's rank was reached
+	step, _ := RollStep(c.rank, grade)
+	n := 0 // the rolls made since, at c's rank
+	for p+float64(n)*step < 1-ProgressTolerance {
+		rolls++
+		n++
+		next := c.rolled(grade)
+		if next.rank != c.rank {
+			p += float64(n) * step
+			step, _ = RollStep(next.rank, grade)
+			n = 0
+		}
+		c = next
+	}
+	return rolls, c
 }
 
 // clampProgress keeps a progress within 0 to 1; one that is not a number is

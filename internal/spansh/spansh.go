@@ -104,7 +104,9 @@ var (
 // combined list of the stations a system record embeds: its type key has
 // held the same types as the station search's type list, and its services
 // key the services spelled as the station search's services list; its other
-// keys are not read.
+// keys are not read. government is the systems' own list: it has held 13 of
+// the 16 values of the station search's list of the same name
+// (fieldGovernment), which is fetched from another path.
 var (
 	fieldAllegiance       = listField{dir: systemFieldValuesPath, name: "allegiance"}
 	fieldSecurity         = listField{dir: systemFieldValuesPath, name: "security"}
@@ -114,6 +116,8 @@ var (
 	fieldFactionStates    = listField{dir: systemFieldValuesPath, name: "minor_faction_presences", key: "state"} // the faction states
 	fieldStationTypes     = listField{dir: systemFieldValuesPath, name: "stations", key: "type"}                 // the types of a system's stations
 	fieldStationServices  = listField{dir: systemFieldValuesPath, name: "stations", key: "services"}             // the services of a system's stations
+	fieldSystemGovernment = listField{dir: systemFieldValuesPath, name: "government"}                            // the governments of a system
+	fieldPrimaryEconomy   = listField{dir: systemFieldValuesPath, name: "primary_economy"}
 )
 
 // listFields is every value list this package reads. The lists that share a
@@ -124,7 +128,7 @@ var listFields = []listField{
 	fieldMaterials, fieldSignals, fieldRingSignals, fieldRings, fieldSubtype, fieldBodyType,
 	fieldVolcanism, fieldAtmosphere, fieldSystemPowerState, fieldSystemControllingPower, fieldGenuses,
 	fieldAllegiance, fieldSecurity, fieldPowerState, fieldControllingPower, fieldPower, fieldFactionStates,
-	fieldStationTypes, fieldStationServices,
+	fieldStationTypes, fieldStationServices, fieldSystemGovernment, fieldPrimaryEconomy,
 }
 
 // path is where the list is fetched from, below the base URL. It is also
@@ -334,15 +338,18 @@ func (c *Client) Bodies(ctx context.Context, q search.BodyQuery) (search.BodyPag
 // fleet carriers and settlements (see stationFilter).
 // The rows hold every faction, every Power and every entry of conflict
 // progress Spansh lists, with allegiance, security and Power state as the
-// domain's values. The stations each record embeds are decoded only for a
+// domain's values, and the government and the primary economy both in Spansh's
+// own words, mapped or not, and as the domain's values, empty for a word the
+// mappings lack. The stations each record embeds are decoded only for a
 // query with a station service, so no other search fails on them; the
 // bodies are never decoded. The page's Unmapped holds a note for each filter
-// of the allegiance, the security and the Powerplay state the search sent
-// whose list, as the client already holds it, has values the mapping lacks,
-// in that order (see noteUnmapped): the Powerplay state's under PowerStates
-// when the query names states, under PledgeRole when they are those of a
-// role of reinforcement or undermining, and none for acquisition. A query
-// that sends no search has an empty page with no note.
+// of the allegiance, the security, the Powerplay state, the government and the
+// primary economy the search sent whose list, as the client already holds it,
+// has values the mapping lacks, in that order (see noteUnmapped): the
+// Powerplay state's under PowerStates when the query names states, under
+// PledgeRole when they are those of a role of reinforcement or undermining,
+// and none for acquisition. A query that sends no search has an empty page
+// with no note.
 func (c *Client) Systems(ctx context.Context, q search.SystemQuery) (search.SystemPage, error) {
 	body, notes, err := c.systemSearch(ctx, q)
 	if errors.Is(err, errNoSystemCanMatch) {
@@ -493,6 +500,28 @@ func (c *Client) systemSearch(ctx context.Context, q search.SystemQuery) (system
 			if notes, err = c.noteUnmapped(ctx, coveredPowerState, field, notes); err != nil {
 				return systemSearch{}, nil, err
 			}
+		}
+	}
+	// The government and the primary economy are built after the Powerplay
+	// state, in the order of their notes.
+	if len(q.Governments) > 0 {
+		names, err := mapped(ctx, c, fieldSystemGovernment, q.Governments, systemGovernmentNames)
+		if err != nil {
+			return systemSearch{}, nil, err
+		}
+		f.Government = anyOf(names...)
+		if notes, err = c.noteUnmapped(ctx, coveredSystemGovernment, "Governments", notes); err != nil {
+			return systemSearch{}, nil, err
+		}
+	}
+	if len(q.PrimaryEconomies) > 0 {
+		names, err := mapped(ctx, c, fieldPrimaryEconomy, q.PrimaryEconomies, economyNames)
+		if err != nil {
+			return systemSearch{}, nil, err
+		}
+		f.PrimaryEconomy = anyOf(names...)
+		if notes, err = c.noteUnmapped(ctx, coveredPrimaryEconomy, "PrimaryEconomies", notes); err != nil {
+			return systemSearch{}, nil, err
 		}
 	}
 	if q.MinPopulation > 0 {

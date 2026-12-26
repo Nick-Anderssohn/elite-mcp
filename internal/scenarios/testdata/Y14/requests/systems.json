@@ -1,0 +1,29 @@
+{
+  "filters": {
+    "distance": {
+      "min": 0,
+      "max": 60
+    },
+    "government": {
+      "value": [
+        "Anarchy"
+      ]
+    },
+    "primary_economy": {
+      "value": [
+        "Extraction",
+        "Refinery"
+      ]
+    }
+  },
+  "sort": [
+    {
+      "distance": {
+        "direction": "asc"
+      }
+    }
+  ],
+  "size": 10,
+  "page": 0,
+  "reference_system": "Sol"
+}

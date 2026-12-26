@@ -82,6 +82,24 @@
 // game's `Hutton Orbital` apart, since a station of a colony carries a name a
 // player chose.
 //
+// # The government and the primary economy of a system
+//
+// The systems search has a `government` list of its own
+// (`fieldSystemGovernment`), at another path than the stations search's
+// (`fieldGovernment`) and without its Engineer, Megaconstruction and Private
+// Ownership, and a `primary_economy` list (`fieldPrimaryEconomy`), both simple
+// lists. The government mapping is `systemGovernmentNames`, the names of
+// `governmentNames` for `search.AllSystemGovernments`, so
+// `search.GovernmentCriminal` is `Anarchy` in both searches; the economy
+// mapping is `economyNames`. A system search writes `"government": {"value":
+// [...]}` and `"primary_economy": {"value": [...]}` through the group builder,
+// only for a field the query gives, two values meaning either, each value
+// first checked against its list by `mapped`. A system row keeps Spansh's own
+// word for each, mapped or not, and holds beside it the domain's value, empty
+// for a missing key and for a word the mapping lacks. The recorded search
+// `criminal_extraction_or_refinery`, a case of `systemCases`, holds both
+// filters.
+//
 // # Values Spansh no longer lists
 //
 // A mapped string missing from Spansh's list, a criminal level's raw key
@@ -174,20 +192,27 @@
 // A search notes, on its page's `Unmapped`, each value of the list of a
 // covered filter it sends that the mapping lacks, read from the list the
 // client already holds, so no request is added. The covered lists, and only
-// they, are `coveredLists`: a system search's `allegiance`, `security` and
-// `power_state`, a body search's `system_power_state`, and a station search's
-// `government`, `material_trader` and `technology_broker`; station services,
-// body signals, station types, star kinds, ring types, module ratings and
-// genera are not covered. The note is made by `noteUnmapped` where each covered filter is
+// they, are the nine of `coveredLists`: a system search's `allegiance`,
+// `security`, `power_state`, `government` and `primary_economy`, a body
+// search's `system_power_state`, and a station search's `government`,
+// `material_trader` and `technology_broker`; station services, body signals,
+// station types, star kinds, ring types, module ratings and genera are not
+// covered. The note is made by `noteUnmapped` where each covered filter is
 // built, after its values were checked, never in `mapped` or `mappedEach`,
 // under the query field's Go name: `Allegiances`, `Securities`, `PowerStates`
 // when the caller named states, `PledgeRole` when they are a role of
-// reinforcement or undermining, none for acquisition, `SystemPowerStates`,
-// `Governments`, `MaterialTraders` and `TechBrokers`, in the order of the
-// filters, a list with no such value giving none. A value any spelling of the
-// mapping holds, a criminal level's raw key among them, is never noted.
-// `TestLiveCoveredLists` logs each covered list of the real Spansh, by the
-// same function, and fails only when a list cannot be fetched or decoded.
+// reinforcement or undermining, none for acquisition, `Governments` and
+// `PrimaryEconomies` of a system search, `SystemPowerStates`, and
+// `Governments`, `MaterialTraders` and `TechBrokers` of a station search, in
+// the order of the filters, a list with no such value giving none. A value any
+// spelling of the mapping holds, a criminal level's raw key among them, is
+// never noted. `TestLiveCoveredLists` logs each covered list of the real
+// Spansh, by the same function, and fails only when a list cannot be fetched
+// or decoded.
+//
+// The station filters are written the same whatever offer a query asks for
+// beside them, a commodity, rare goods, ships or modules
+// (`TestStationFiltersJoinEverySearch`).
 //
 // The recorded searches `prohibited_narcotics`, a case of `stationCases`, and
 // `criminal_surface_since`, replayed on a clock of its own, the time it was

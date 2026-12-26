@@ -1,0 +1,203 @@
+package searchtools
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
+	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
+)
+
+// This file is the one definition of the station filters that find_stations,
+// find_commodity_markets and find_ships_and_modules share, whatever else each
+// asks for. A filter added here appears in the three tools with one name, one
+// closed list, one refusal, one hint and one schema text. For each filter it
+// holds the argument with its text and what a value means (stationFilterArgs),
+// its closed list (stationFilterProps), its name in a refusal and in a warning
+// (stationFilterFields, stationFilterWarnings), its mapping to the domain query
+// (apply), its hint for an empty answer (widen), and the rules of
+// updated_after, which are the tools' own (updatedAfter).
+//
+// A sentence here is read in three tools, so it must be true in each: the rows
+// of find_commodity_markets and find_ships_and_modules show no services,
+// government or controlling faction, and find_ships_and_modules has no
+// include_settlements.
+
+// stationFilterArgs are the shared station filters. A tool that embeds it
+// embeds stationArgs too. A zero value means any.
+type stationFilterArgs struct {
+	// Services' text ends with servicesAfterTheUpdate and
+	// blackMarketsAfterTheUpdate, word for word: a struct tag takes no
+	// constant, so TestSharedStationFilterTexts holds it to them.
+	Services         []search.StationService `json:"services,omitempty" jsonschema:"Services the station must offer; it must offer every one. The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, found only in some systems of medium or high criminal security. Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, so a station whose record Spansh last updated before that day can be listed with black_market though it no longer has one."`
+	MaterialTrader   []search.MaterialTrader `json:"material_trader,omitempty" jsonschema:"Kinds of material trader; the station must have one of these."`
+	TechnologyBroker []search.TechBroker     `json:"technology_broker,omitempty" jsonschema:"Kinds of technology broker; the station must have one of these."`
+	// ControllingFaction ends with the words every argument that names a
+	// minor faction shares, which find_systems' faction arguments hold too;
+	// TestFactionNameTexts holds them to the same words. Blank or absent
+	// means any.
+	ControllingFaction string `json:"controlling_faction,omitempty" jsonschema:"The minor faction that must control the station, by its name, for example Mother Gaia. The name is matched against Spansh's faction names ignoring case, or, when Spansh's name lookup does not offer it, taken as typed if a system lists a faction named exactly so; an unknown name gets the closest names back; the name is sent to Spansh."`
+	// Government's text says what criminalGovernmentSentence says, and
+	// that anarchy is no value here.
+	Government []search.Government `json:"government,omitempty" jsonschema:"Governments of what controls the station, most often a minor faction; it must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: in find_systems it is the security level of a system with no police. find_systems and system_factions show Spansh's own word for a government, such as Anarchy."`
+	// StationTypes' text names include_settlements as a switch only some of
+	// the tools have.
+	StationTypes []search.StationType `json:"station_types,omitempty" jsonschema:"Types of station; the station must be of one of them. Each is Spansh's name for the type, as a row's type gives it, in lower case with _ for a space, for example planetary_port for Planetary Port. Fleet carriers and on-foot settlements are no types here: include_fleet_carriers adds carriers to the types given, and include_settlements, in the tools that have it, adds settlements."`
+	// ProhibitedCommodity is passed on as typed; the service resolves it
+	// against Spansh's list of prohibited goods.
+	ProhibitedCommodity string `json:"prohibited_commodity,omitempty" jsonschema:"A commodity the station must prohibit, by its name, for example Narcotics. It is matched against Spansh's list of prohibited goods, ignoring case, spaces and punctuation; a name the list lacks is refused, and the refusal gives the names to choose from. Spansh lists prohibited goods for only some stations, so a station it leaves out may prohibit the commodity too. A row does not list the goods a station prohibits."`
+	// UpdatedAfter is read by the tools' own rules (updatedAfter), before
+	// the domain checks anything.
+	UpdatedAfter string `json:"updated_after,omitempty" jsonschema:"Only stations whose record Spansh last updated at or after this time and no later than now, so a record dated in the future is left out. It is the time of the station's whole record, which a row of find_stations gives as updated_at; the age of its market, shipyard or outfitting data is max_age_days', in the tools that have it. Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, read as the start of that day in UTC. A time later than now is refused."`
+}
+
+// servicesAfterTheUpdate is what the text of services and the description of
+// find_stations say of the services the game's update 4.5.0.0 removed and
+// added. It names the removed service in English, as the game did, because it
+// is no value of services.
+const servicesAfterTheUpdate = "The game's update 4.5.0.0 of December 2026 removed Interstellar Factors, so no service of that name can be asked for. " +
+	"record_cleaner is the Record Cleaner, the contact that clears the most serious bounties and a ship's notoriety, " +
+	"found only in some systems of medium or high criminal security. "
+
+// blackMarketsAfterTheUpdate is what the text of services and the description
+// of find_stations say of the black markets the game's update 4.5.0.0 made
+// depend on the system. It speaks of the station's record and of no row, since
+// a row may list no services. It says nothing of which security levels or
+// factions, or of any other service: no source read says more.
+const blackMarketsAfterTheUpdate = "Since the game's update 4.5.0.0, released on 9 December 2026, where a black market is depends on the system's security level and on the criminal factions in it, " +
+	"so a station whose record " + sourceName + " last updated before that day can be listed with black_market though it no longer has one. "
+
+// stationFiltersSentence is what the descriptions of find_commodity_markets
+// and find_ships_and_modules say of the shared filters, directly before the
+// sentence on fleet carriers. Their rows show none of the three it names, so
+// it sends a question about them to the tool whose rows do.
+const stationFiltersSentence = "The station filters, such as services, government and material_trader, must hold together with the rest; " +
+	"no row here shows those three, and find_stations with station_name does. "
+
+// stationFilterFields maps each StationQuery field the shared filters set, by
+// its Go name, to the property that sets it, for the wording of errors and
+// warnings.
+var stationFilterFields = map[string]string{
+	"Services":            "services",
+	"MaterialTraders":     "material_trader",
+	"TechBrokers":         "technology_broker",
+	"ControllingFaction":  "controlling_faction",
+	"Governments":         "government",
+	"StationTypes":        "station_types",
+	"ProhibitedCommodity": "prohibited_commodity",
+	"UpdatedAfter":        "updated_after",
+}
+
+// stationFilterProps returns the schema refinements of stationFilterArgs.
+// Every closed list comes from package search.
+func stationFilterProps() map[string]toolkit.Prop {
+	return map[string]toolkit.Prop{
+		"services":          {Enum: strs(search.AllStationServices())},
+		"material_trader":   {Enum: strs(search.AllMaterialTraders())},
+		"technology_broker": {Enum: strs(search.AllTechBrokers())},
+		"government":        {Enum: strs(search.AllGovernments())},
+		"station_types":     {Enum: strs(search.AllStationTypes())},
+	}
+}
+
+// apply sets the filters in q, field by field. updatedAfter is the time
+// updated_after was read as, the zero time for none.
+func (f stationFilterArgs) apply(q *search.StationQuery, updatedAfter time.Time) {
+	q.Services = f.Services
+	q.MaterialTraders = f.MaterialTrader
+	q.TechBrokers = f.TechnologyBroker
+	q.ControllingFaction = f.ControllingFaction
+	q.Governments = f.Government
+	q.StationTypes = f.StationTypes
+	q.ProhibitedCommodity = f.ProhibitedCommodity
+	q.UpdatedAfter = updatedAfter
+}
+
+// widen lists what to change in the filters to widen a search that found
+// nothing, only for a filter the call gave. A blank name or time is none, as
+// the domain and updatedAfter read it, and a list of traders, brokers,
+// governments or types that names every value narrows nothing: neither is
+// suggested.
+func (f stationFilterArgs) widen() []string {
+	var widen []string
+	if strings.TrimSpace(f.ControllingFaction) != "" {
+		widen = append(widen, "leave controlling_faction out")
+	}
+	if len(f.Services) > 0 {
+		widen = append(widen, "ask for fewer services")
+	}
+	if narrows(f.MaterialTrader, search.AllMaterialTraders()) {
+		widen = append(widen, "allow more kinds of material_trader")
+	}
+	if narrows(f.TechnologyBroker, search.AllTechBrokers()) {
+		widen = append(widen, "allow more kinds of technology_broker")
+	}
+	if narrows(f.Government, search.AllGovernments()) {
+		widen = append(widen, "allow more governments or leave government out")
+	}
+	if narrows(f.StationTypes, search.AllStationTypes()) {
+		widen = append(widen, "allow more station_types or leave them out")
+	}
+	if strings.TrimSpace(f.ProhibitedCommodity) != "" {
+		widen = append(widen, "leave prohibited_commodity out")
+	}
+	if strings.TrimSpace(f.UpdatedAfter) != "" {
+		widen = append(widen, "give an earlier updated_after or leave it out")
+	}
+	return widen
+}
+
+// updatedAfterNotATime and updatedAfterLater are the refusals of the tools'
+// own rules of updated_after, each with the value as given.
+const (
+	updatedAfterNotATime = "The argument updated_after has the value %q, which is not a time this tool reads. " +
+		"Give a time with its zone, for example 2026-12-09T07:00:00Z, or a date, for example 2026-12-09, and call again."
+	updatedAfterLater = "The argument updated_after has the value %q, which is later than now, so no record can have been updated since. " +
+		"Give an earlier time, or leave updated_after out, and call again."
+)
+
+// updatedAfter reads updated_after by the tools' own rules, against now, the
+// tool's clock: a value blank once trimmed is none, the zero time; any other,
+// once trimmed, is an RFC 3339 time with its zone, or a date YYYY-MM-DD, read
+// as 00:00:00 UTC of that day, and no later than now. Any other value is
+// refused, in the words of updatedAfterNotATime or updatedAfterLater, which
+// quote the value as given. The rules are the tools', as
+// find_commodity_markets' check is: the domain keeps UpdatedAfter as given,
+// and its window, from UpdatedAfter to its own now, is never sent inverted.
+//
+// A handler calls it after the tool's own question is checked and before
+// checkedStart, so a call it refuses reads no journal file and sends nothing.
+func (f stationFilterArgs) updatedAfter(now time.Time) (time.Time, error) {
+	v := strings.TrimSpace(f.UpdatedAfter)
+	if v == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		t, err = time.Parse(time.DateOnly, v)
+	}
+	if err != nil {
+		return time.Time{}, toolkit.UserError(fmt.Sprintf(updatedAfterNotATime, f.UpdatedAfter))
+	}
+	if t.After(now) {
+		return time.Time{}, toolkit.UserError(fmt.Sprintf(updatedAfterLater, f.UpdatedAfter))
+	}
+	return t, nil
+}
+
+// coveredStationFilters are the query fields of the shared filters whose list
+// of the source's a page's notes can speak of (search.UnmappedNote).
+var coveredStationFilters = []string{"Governments", "MaterialTraders", "TechBrokers"}
+
+// stationFilterWarnings returns what the warnings of a tool with the shared
+// filters say that is its own. args is the tool's map of query fields, and
+// rows words what the tool's rows show for a filter's property: rowsShowNo or
+// rowsNeverHaveIt.
+func stationFilterWarnings(args map[string]string, rows func(prop string) string) warningWords {
+	w := warningWords{subject: "stations with such a value", args: args, rows: map[string]string{}}
+	for _, field := range coveredStationFilters {
+		w.rows[field] = rows(stationFilterFields[field])
+	}
+	return w
+}

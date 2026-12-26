@@ -31,8 +31,10 @@ type systemCase struct {
 // controls, nearest Sol first with a page of 3; then the unoccupied systems
 // within 50 ly of Sol that list Jerome Archer among their Powers, and the
 // systems within 50 ly of Sol a pilot pledged to Jerome Archer could
-// undermine, each with a page of 3. Some names are written as a caller might,
-// not as Spansh spells them.
+// undermine, each with a page of 3; then those he could acquire that have a
+// station with a market; and the systems within 60 ly of Sol with a criminal
+// government and an extraction or refinery economy. Some names are written as
+// a caller might, not as Spansh spells them.
 var systemCases = []systemCase{
 	{"FactionInBoom", "boom", search.SystemQuery{
 		ReferenceSystem: "Sol", MaxDistanceLY: 50, Limit: 3,
@@ -58,6 +60,18 @@ var systemCases = []systemCase{
 	{"PowersOnUnoccupied", "powers_on_unoccupied", powersOnUnoccupiedQuery()},
 	{"RoleUndermining", "role_undermining", roleUnderminingQuery()},
 	{"AcquisitionWithAMarket", "acquisition_with_a_market", acquisitionWithAMarketQuery()},
+	{"CriminalExtractionOrRefinery", "criminal_extraction_or_refinery", criminalExtractionOrRefineryQuery()},
+}
+
+// criminalExtractionOrRefineryQuery is a search for the systems within 60 ly
+// of Sol with a criminal government, sent as Anarchy, and an extraction or
+// refinery primary economy, with a page of 3.
+func criminalExtractionOrRefineryQuery() search.SystemQuery {
+	return search.SystemQuery{
+		ReferenceSystem: "Sol", MaxDistanceLY: 60, Limit: 3,
+		Governments:      []search.Government{search.GovernmentCriminal},
+		PrimaryEconomies: []search.Economy{search.EconomyExtraction, search.EconomyRefinery},
+	}
 }
 
 // acquisitionWithAMarketQuery is a search for the systems within 50 ly of
@@ -326,6 +340,30 @@ func TestSystemFilterBuilders(t *testing.T) {
 		sameJSON(t, b.filter(t, "power_state"), `{"value":["Stronghold","Unoccupied"]}`)
 		b.onlyFilters(t, "power_state")
 	})
+	t.Run("Governments", func(t *testing.T) {
+		// Any of them: one group, in Spansh's spelling, criminal as Anarchy.
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.Governments = []search.Government{search.GovernmentCriminal, search.GovernmentPrisonColony, search.GovernmentCriminal}
+		}))
+		sameJSON(t, b.filter(t, "government"), `{"value":["Anarchy","Prison Colony"]}`)
+		b.onlyFilters(t, "government")
+
+		// The security level anarchy is another filter, and both must hold.
+		b = buildSystem(t, with(func(q *search.SystemQuery) {
+			q.Governments = []search.Government{search.GovernmentNone}
+			q.Securities = []search.Security{search.SecurityAnarchy}
+		}))
+		sameJSON(t, b.filter(t, "government"), `{"value":["None"]}`)
+		sameJSON(t, b.filter(t, "security"), `{"value":["Anarchy"]}`)
+		b.onlyFilters(t, "government", "security")
+	})
+	t.Run("PrimaryEconomies", func(t *testing.T) {
+		b := buildSystem(t, with(func(q *search.SystemQuery) {
+			q.PrimaryEconomies = []search.Economy{search.EconomyHighTech, search.EconomyNone}
+		}))
+		sameJSON(t, b.filter(t, "primary_economy"), `{"value":["High Tech","None"]}`)
+		b.onlyFilters(t, "primary_economy")
+	})
 	t.Run("MinPopulation", func(t *testing.T) {
 		b := buildSystem(t, with(func(q *search.SystemQuery) { q.MinPopulation = 1000000000 }))
 		sameJSON(t, b.filter(t, "population"), `{"comparison":"<=>","value":[1000000000,1000000000000]}`)
@@ -366,10 +404,12 @@ func TestSystemFilterBuilders(t *testing.T) {
 			ControllingPowers: []string{"Jerome Archer"},
 			Powers:            []string{"Yuri Grom"},
 			PowerStates:       []search.PowerState{search.PowerStateStronghold},
+			Governments:       []search.Government{search.GovernmentCorporate},
+			PrimaryEconomies:  []search.Economy{search.EconomyIndustrial},
 			MinPopulation:     1,
 			StationService:    search.ServiceShipyard,
 		}).onlyFilters(t, "distance", "allegiance", "security", "minor_faction_presences", "controlling_power",
-			"power", "power_state", "population", "stations")
+			"power", "power_state", "government", "primary_economy", "population", "stations")
 	})
 	t.Run("EntryKeepsItsOwnStates", func(t *testing.T) {
 		states := []string{"Boom"}
@@ -422,6 +462,8 @@ func TestSystemRequestsMatchGolden(t *testing.T) {
 				{fieldPowerState, len(q.PowerStates) > 0 || q.PledgeRole != ""},
 				// The types and the services come from one answer.
 				{fieldStationTypes, q.StationService != ""},
+				{fieldSystemGovernment, len(q.Governments) > 0},
+				{fieldPrimaryEconomy, len(q.PrimaryEconomies) > 0},
 			} {
 				want := 0
 				if list.used {
@@ -463,15 +505,17 @@ func TestDecodeSystems(t *testing.T) {
 			t.Fatalf("total %d, capped %t, %d rows; want 291, not capped, 3", page.Total, page.TotalIsCapped, len(page.Systems))
 		}
 		want := search.SystemInfo{
-			ID:                 1178708478315,
-			Name:               "Alpha Centauri",
-			DistanceLY:         4.37712002205788,
-			Allegiance:         search.AllegianceIndependent,
-			Government:         "Cooperative",
-			Security:           search.SecurityMedium,
-			PrimaryEconomy:     "Extraction",
-			Population:         106811,
-			ControllingFaction: "Hutton Orbital Truckers Co-Operative",
+			ID:                  1178708478315,
+			Name:                "Alpha Centauri",
+			DistanceLY:          4.37712002205788,
+			Allegiance:          search.AllegianceIndependent,
+			Government:          "Cooperative",
+			GovernmentValue:     search.GovernmentCooperative,
+			Security:            search.SecurityMedium,
+			PrimaryEconomy:      "Extraction",
+			PrimaryEconomyValue: search.EconomyExtraction,
+			Population:          106811,
+			ControllingFaction:  "Hutton Orbital Truckers Co-Operative",
 			Factions: []search.FactionPresence{
 				{Name: "Alpha Centauri Advanced Corp.", State: "Infrastructure Failure", ActiveStates: []string{"Infrastructure Failure"}, Influence: 0.109109,
 					Government: "Corporate", Allegiance: search.AllegianceFederation},
@@ -686,7 +730,7 @@ func TestDecodeSystems(t *testing.T) {
 	})
 }
 
-// TestDecodeSystemValueLists checks that the eight system value lists decode
+// TestDecodeSystemValueLists checks that the ten system value lists decode
 // from the recorded answers, with Spansh's own spellings, and that Names
 // serves the two open vocabularies read from them.
 func TestDecodeSystemValueLists(t *testing.T) {
@@ -706,6 +750,9 @@ func TestDecodeSystemValueLists(t *testing.T) {
 		// reads: every type the classes name, and every mapped service.
 		{fieldStationTypes, 15, mapValues(classTypes)},
 		{fieldStationServices, 43, mapValues(serviceNames)},
+		// Both lists hold the mapped names and no other.
+		{fieldSystemGovernment, 13, mapValues(systemGovernmentNames)},
+		{fieldPrimaryEconomy, 11, mapValues(economyNames)},
 	} {
 		t.Run(c.field.String(), func(t *testing.T) {
 			list := recordedList(t, c.field)
@@ -972,6 +1019,76 @@ func TestIgnoredSystemFilterIsCaught(t *testing.T) {
 	}
 }
 
+// TestSystemGovernmentAndEconomyRows checks how a system row's government and
+// primary economy are read: Spansh's own words, kept whether mapped or not,
+// beside the domain's values, which verification compares with the query.
+func TestSystemGovernmentAndEconomyRows(t *testing.T) {
+	// filtered is the recorded search's query as a source receives it.
+	filtered := servicedSystem(t, criminalExtractionOrRefineryQuery())
+
+	t.Run("the_words_are_the_stations_words", func(t *testing.T) {
+		// A government means the same in both searches: one Spansh name, sent
+		// and read, for every government a system can have.
+		for _, g := range search.AllSystemGovernments() {
+			name := systemGovernmentNames[g]
+			if name == "" || name != governmentNames[g] {
+				t.Errorf("%s is %q to a system search and %q to a station search", g, name, governmentNames[g])
+			}
+			if systemGovernmentsByName[name] != g || governmentsByName[name] != g {
+				t.Errorf("%q decodes as %q on a system and %q on a station, want %s", name,
+					systemGovernmentsByName[name], governmentsByName[name], g)
+			}
+		}
+		if got := systemGovernmentNames[search.GovernmentCriminal]; got != "Anarchy" {
+			t.Errorf("criminal maps to %q, want Anarchy", got)
+		}
+		for _, row := range decodeSystemFile(t, "criminal_extraction_or_refinery.json").Systems {
+			if row.Government != "Anarchy" || row.GovernmentValue != search.GovernmentCriminal {
+				t.Errorf("%s: government %q (%q), want Anarchy and criminal", row.Name, row.Government, row.GovernmentValue)
+			}
+			if !slices.Contains(filtered.PrimaryEconomies, row.PrimaryEconomyValue) || economyNames[row.PrimaryEconomyValue] != row.PrimaryEconomy {
+				t.Errorf("%s: primary economy %q (%q), want extraction or refinery with its own word", row.Name,
+					row.PrimaryEconomy, row.PrimaryEconomyValue)
+			}
+		}
+	})
+	t.Run("a_word_the_mapping_lacks_is_kept_as_written", func(t *testing.T) {
+		// Engineer is a government of stations alone.
+		for _, words := range [][2]string{
+			{"Made Up Government", "Made Up Economy"}, {"Engineer", "Mining"}, {"anarchy", "high_tech"}, {"Criminal", "refinery"},
+		} {
+			page, err := decodeSystemSearch([]byte(`{"count":1,"results":[{"name":"A","distance":5,"government":` +
+				strconv.Quote(words[0]) + `,"primary_economy":` + strconv.Quote(words[1]) + `}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := search.SystemInfo{Name: "A", DistanceLY: 5, Government: words[0], PrimaryEconomy: words[1]}
+			if !reflect.DeepEqual(page.Systems[0], want) {
+				t.Errorf("row = %+v, want the words kept and no value: %+v", page.Systems[0], want)
+			}
+			// Such a row never answers a search that filters on either.
+			wantDetail(t, asContract(t, search.VerifySystems(filtered, page)), `government "" (`+strconv.Quote(words[0])+`) is not one of [criminal]`)
+		}
+	})
+	t.Run("an_ignored_filter_is_caught", func(t *testing.T) {
+		// Recorded answers of other searches, as if Spansh had ignored a
+		// filter: Alpha Centauri is a Cooperative with an Extraction economy,
+		// and WISE J0254+0223 an Anarchy with a Service economy.
+		for answer, detail := range map[string]string{
+			"boom.json":              `government "cooperative" ("Cooperative") is not one of [criminal]`,
+			"criminal_security.json": `primary economy "service" ("Service") is not one of [extraction refinery]`,
+		} {
+			r := newReplay(t)
+			r.answerSystemSearch(t, "criminal_extraction_or_refinery", file(200, "system_search/"+answer))
+			page, err := r.svc.Systems(context.Background(), criminalExtractionOrRefineryQuery())
+			wantDetail(t, asContract(t, err), detail)
+			if len(page.Systems) != 0 {
+				t.Errorf("%s: %d rows returned with the error", answer, len(page.Systems))
+			}
+		}
+	})
+}
+
 // TestMissingSystemMappedValueStopsSearch checks, one subtest per closed set,
 // that a list lacking the string a value maps to stops the search with a
 // contract error before any search request is sent.
@@ -1004,6 +1121,11 @@ func TestMissingSystemMappedValueStopsSearch(t *testing.T) {
 		// station search's.
 		{"StationType", fieldStationTypes, "stations_without_drake_class_carrier", `"Drake-Class Carrier" is not in Spansh's stations type list`, "",
 			acquisitionWithAMarketQuery()},
+		// The value is the caller's word, criminal, for the string it maps to.
+		{"Government", fieldSystemGovernment, "government_without_anarchy", `"Anarchy" is not in Spansh's government list`, "criminal",
+			criminalExtractionOrRefineryQuery()},
+		{"PrimaryEconomy", fieldPrimaryEconomy, "primary_economy_without_refinery", `"Refinery" is not in Spansh's primary_economy list`, "refinery",
+			criminalExtractionOrRefineryQuery()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := newReplay(t)
@@ -1067,6 +1189,9 @@ func TestSystemSearchRejectsUnnormalisedQuery(t *testing.T) {
 		"UnmappedAllegiance": every(func(q *search.SystemQuery) { q.Allegiances[0] = "republic" }),
 		"UnmappedSecurity":   every(func(q *search.SystemQuery) { q.Securities[0] = madeUpSecurity }),
 		"UnmappedPowerState": every(func(q *search.SystemQuery) { q.PowerStates[0] = "contested" }),
+		// A government of stations alone has no mapping for a system.
+		"UnmappedGovernment":     every(func(q *search.SystemQuery) { q.Governments = []search.Government{search.GovernmentEngineer} }),
+		"UnmappedPrimaryEconomy": every(func(q *search.SystemQuery) { q.PrimaryEconomies = []search.Economy{"mining"} }),
 		// Interstellar Factors has no mapping, as the update removed it.
 		"UnmappedStationService": every(func(q *search.SystemQuery) { q.StationService = "interstellar_factors" }),
 	} {

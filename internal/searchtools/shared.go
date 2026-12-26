@@ -8,14 +8,16 @@ import (
 	"github.com/Nick-Anderssohn/elite-mcp/internal/toolkit"
 )
 
-// This file holds what every station tool shares: the arguments that filter
-// stations, their schema refinements, their mapping to the domain query and
+// This file holds what every station tool shares: the arguments that place
+// and page a station search, their schema refinements, their mapping to the domain query and
 // to error wording, the part of a row that describes the station, and the
 // page envelope of an answer, worded for stations. Each tool embeds these, so
 // a shared argument means the same and is built by the same code in every
 // tool. The settlements switch is shared too, but only by the tools whose
-// data settlements can have. What every search tool shares, stations or not,
-// is in common.go.
+// data settlements can have. The filters on the station itself that
+// find_stations, find_commodity_markets and find_ships_and_modules share are
+// in station_filters.go. What every search tool shares, stations or not, is in
+// common.go.
 
 // stationArgs are the arguments every station tool takes. A zero value means
 // "no limit" or "the default": the domain applies every default when it

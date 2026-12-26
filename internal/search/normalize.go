@@ -361,8 +361,10 @@ func (q BodyQuery) Normalize() (BodyQuery, error) {
 // FactionsPresent); more than MaxFactionsAbsent names in FactionsAbsent
 // (ProblemAboveMax, its value the number of names given); a negative, NaN
 // or infinite distance; a negative population; an allegiance, security
-// level, Power state or station service outside its closed set; a negative
-// page; a limit outside 0 to MaxLimit. An empty StationService is none.
+// level, government, primary economy, Power state or station service outside
+// its closed set, a government of stations alone among them
+// (AllSystemGovernments); a negative page; a limit outside 0 to MaxLimit. An
+// empty StationService is none.
 //
 // The first problem found is returned as an *InvalidQueryError.
 func (q SystemQuery) Normalize() (SystemQuery, error) {
@@ -384,6 +386,12 @@ func (q SystemQuery) Normalize() (SystemQuery, error) {
 		return SystemQuery{}, err
 	}
 	if n.Securities, err = uniqueInSet("Securities", q.Securities, AllSecurities()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.Governments, err = uniqueInSet("Governments", q.Governments, AllSystemGovernments()); err != nil {
+		return SystemQuery{}, err
+	}
+	if n.PrimaryEconomies, err = uniqueInSet("PrimaryEconomies", q.PrimaryEconomies, AllEconomies()); err != nil {
 		return SystemQuery{}, err
 	}
 	if n.FactionStates, err = uniqueNames("FactionStates", q.FactionStates); err != nil {

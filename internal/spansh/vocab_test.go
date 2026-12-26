@@ -3,6 +3,7 @@ package spansh
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Nick-Anderssohn/elite-mcp/internal/search"
@@ -241,6 +242,36 @@ func TestEveryDomainValueIsMapped(t *testing.T) {
 		for name, s := range securitiesByName {
 			if !slices.Contains(securityNames[s], name) {
 				t.Errorf("decoding %q gives %v, which maps back to %q", name, s, securityNames[s])
+			}
+		}
+	})
+	t.Run("SystemGovernment", func(t *testing.T) {
+		list := recordedList(t, fieldSystemGovernment)
+		namesMapped(t, search.AllSystemGovernments(), systemGovernmentNames, list)
+		for name, g := range systemGovernmentsByName {
+			if systemGovernmentNames[g] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, g, systemGovernmentNames[g])
+			}
+		}
+		// The two lists of Spansh's named government differ by the
+		// governments of stations alone.
+		for _, g := range search.AllGovernments() {
+			if slices.Contains(search.AllSystemGovernments(), g) {
+				continue
+			}
+			if slices.Contains(list, governmentNames[g]) {
+				t.Errorf("the systems list holds %q, of the station-only government %s", governmentNames[g], g)
+			}
+		}
+	})
+	t.Run("Economy", func(t *testing.T) {
+		namesMapped(t, search.AllEconomies(), economyNames, recordedList(t, fieldPrimaryEconomy))
+		for name, e := range economiesByName {
+			if economyNames[e] != name {
+				t.Errorf("decoding %q gives %v, which maps back to %q", name, e, economyNames[e])
+			}
+			if words := strings.ReplaceAll(strings.ToLower(name), " ", "_"); words != string(e) {
+				t.Errorf("%s maps to %q, which is not its words", e, name)
 			}
 		}
 	})

@@ -33,6 +33,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | M3 | I need 200 Agronomic Treatment. Which is the nearest station to Lave that sells it, going by data no more than a day old? | Buying, sort by distance, a stricter freshness limit |
 | M4 | Which rare goods can I buy within 30 ly of Lave, and at which stations? | The stations rare goods come from, as Spansh marks them; the default age of 30 days |
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
+| M6 | Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader? | Station filters joined with a commodity in one search; selling, sort by price |
 
 ## `station_market`
 
@@ -48,6 +49,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | P1 | Which is the nearest station to Sol that sells a Python Mk II? | Ship search; a ship name that Spansh spells differently |
 | P2 | Where is the nearest 5A frame shift drive to Deciat? | Module search by name, class and rating |
 | P3 | Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad? | Two modules at one station; pad size |
+| P4 | Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker? | A station filter joined with a module in one search |
 
 ## `find_bodies`
 
@@ -78,6 +80,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y11 | Which systems within 50 ly of Sol can Jerome Archer acquire that have a station with a market? | Acquisition with a station's service |
 | Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
 | Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
+| Y14 | Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy? | Government and primary economy together; two economies meaning either; the government the game calls Criminal and Spansh Anarchy |
 
 ## `find_stars`
 

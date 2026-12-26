@@ -50,6 +50,16 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 				t.Errorf("Securities = %v, want %v", q.Securities, want)
 			}
 		}},
+		{"government", map[string]any{"government": []string{"criminal", "none"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []search.Government{search.GovernmentCriminal, search.GovernmentNone}; !reflect.DeepEqual(q.Governments, want) {
+				t.Errorf("Governments = %v, want %v", q.Governments, want)
+			}
+		}},
+		{"primary_economy", map[string]any{"primary_economy": []string{"high_tech", "refinery"}}, func(t *testing.T, q search.SystemQuery) {
+			if want := []search.Economy{search.EconomyHighTech, search.EconomyRefinery}; !reflect.DeepEqual(q.PrimaryEconomies, want) {
+				t.Errorf("PrimaryEconomies = %v, want %v", q.PrimaryEconomies, want)
+			}
+		}},
 		{"faction_states", map[string]any{"faction_states": []string{" boom ", "CIVIL WAR"}}, func(t *testing.T, q search.SystemQuery) {
 			// The tool passes the caller's text on; the service resolves it.
 			if want := []string{" boom ", "CIVIL WAR"}; !reflect.DeepEqual(q.FactionStates, want) {
@@ -126,7 +136,7 @@ func TestFindSystemsBuildsQuery(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("normalised query = %+v, want %+v", got, want)
 			}
-			if q.Allegiances != nil || q.Securities != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 ||
+			if q.Allegiances != nil || q.Securities != nil || q.Governments != nil || q.PrimaryEconomies != nil || q.FactionStates != nil || q.ControllingPowers != nil || q.Powers != nil || q.PowerStates != nil || q.MinPopulation != 0 ||
 				q.PledgeRole != "" || q.RolePower != "" || q.StationService != "" {
 				t.Errorf("query has a filter that was not asked for: %+v", q)
 			}
@@ -669,6 +679,8 @@ func TestSystemsErrorWording(t *testing.T) {
 		{ReferenceSystem: "Sol", MinPopulation: -1},
 		{ReferenceSystem: "Sol", Allegiances: []search.Allegiance{"x"}},
 		{ReferenceSystem: "Sol", Securities: []search.Security{"x"}},
+		{ReferenceSystem: "Sol", Governments: []search.Government{"x"}},
+		{ReferenceSystem: "Sol", PrimaryEconomies: []search.Economy{"x"}},
 		{ReferenceSystem: "Sol", FactionStates: []string{""}},
 		{ReferenceSystem: "Sol", ControllingPowers: []string{""}},
 		{ReferenceSystem: "Sol", Powers: []string{""}},
@@ -711,9 +723,11 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 		t.Errorf("required = %v, want none", schema.Required)
 	}
 	for name, want := range map[string][]any{
-		"allegiance":  anyStrings(search.AllAllegiances()),
-		"security":    anyStrings(search.AllSecurities()),
-		"power_state": anyStrings(search.AllPowerStates()),
+		"allegiance":      anyStrings(search.AllAllegiances()),
+		"security":        anyStrings(search.AllSecurities()),
+		"government":      anyStrings(search.AllSystemGovernments()),
+		"primary_economy": anyStrings(search.AllEconomies()),
+		"power_state":     anyStrings(search.AllPowerStates()),
 	} {
 		if p := props[name]; p.Items == nil || !reflect.DeepEqual(p.Items.Enum, want) {
 			t.Errorf("%s items = %+v, want enum %v", name, p.Items, want)
@@ -765,7 +779,7 @@ func testSystemsSchemaComesFromDomain(t *testing.T) {
 			t.Errorf("%s = %+v; find_stations has %+v", name, props[name], stations[name])
 		}
 	}
-	wantProps := append(shared, "allegiance", "security", "faction_states", "controlling_power", "powers", "power_state", "min_population",
+	wantProps := append(shared, "allegiance", "security", "government", "primary_economy", "faction_states", "controlling_power", "powers", "power_state", "min_population",
 		"pledge_role", "role_power", "station_service", "factions_present", "controlling_faction", "factions_absent")
 	if len(props) != len(wantProps) {
 		t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
@@ -797,14 +811,15 @@ func testSystemsDescriptionRules(t *testing.T) {
 		t.Errorf("description body has %d sentences, want at least 4 ending in a full stop: %q", n, body)
 	}
 	for _, want := range []string{
-		"matched against each faction's main state",                            // what Spansh's filter matches
-		"several values in one list mean any of them",                          // a list is "any of"
-		"systems that list a given Power",                                      // the filter on a system's Powers
-		"systems by their role for a Powerplay pledge",                         // the role
-		"systems with a station that offers a given service",                   // the station's service
-		"pledge_role finds the systems of one role for a pledge to role_power", // what the role finds
-		"the server works the role out from the row",                           // whose working it is
-		"power_state is the system's Powerplay state", "not a faction's state", // the two kinds of state
+		"matched against each faction's main state",                                    // what Spansh's filter matches
+		"several values in one list mean any of them",                                  // a list is "any of"
+		"systems of a given allegiance, security level, government or primary economy", // the filters on a system's own facts
+		"systems that list a given Power",                                              // the filter on a system's Powers
+		"systems by their role for a Powerplay pledge",                                 // the role
+		"systems with a station that offers a given service",                           // the station's service
+		"pledge_role finds the systems of one role for a pledge to role_power",         // what the role finds
+		"the server works the role out from the row",                                   // whose working it is
+		"power_state is the system's Powerplay state", "not a faction's state",         // the two kinds of state
 		fmt.Sprintf("at most %d factions", search.MaxFactions), "factions_omitted", // the trims
 		fmt.Sprintf("at most %d of its active states", search.MaxActiveStates),
 		fmt.Sprintf("powers lists the Powers Spansh lists for the system, at most %d.", search.MaxPowers),
@@ -848,9 +863,9 @@ func testSystemsDescriptionRules(t *testing.T) {
 }
 
 // TestFindSystemsAcceptsNone checks that the faction state None, a faction
-// in no state, is passed on like any other state, and that the description
-// says it is one. spansh's TestLiveSearchAdditions/faction_state_none checks
-// that Spansh answers it.
+// in no state, is passed on like any other state, and that the text of
+// faction_states says it is one, which the description leaves to it. spansh's
+// TestLiveSearchAdditions/faction_state_none checks that Spansh answers it.
 func TestFindSystemsAcceptsNone(t *testing.T) {
 	t.Run("query", func(t *testing.T) {
 		fake := &fakeSearcher{systemPage: emptySystemPage()}
@@ -868,10 +883,14 @@ func TestFindSystemsAcceptsNone(t *testing.T) {
 	})
 	t.Run("description", func(t *testing.T) {
 		cs, _ := connect(t, &fakeSearcher{systemPage: emptySystemPage()}, fixedNow)
-		d := listedToolNamed(t, cs, findSystems).Description
-		s := sentenceStarting(t, d, "None is a state too")
-		if !strings.Contains(s, "asking for it finds systems with a faction in no state") {
-			t.Errorf("the sentence on None does not say what asking for it finds: %q", s)
+		tool := listedToolNamed(t, cs, findSystems)
+		const none = "None is a state too"
+		text, _ := propertyDescription(t, tool, "faction_states")
+		if want := ". " + none + ": asking for it finds systems with a faction in no state."; !strings.HasSuffix(text, want) {
+			t.Errorf("the text of faction_states does not end with %q: %q", want, text)
+		}
+		if strings.Contains(tool.Description, none) {
+			t.Errorf("the description still says %q, which the text of faction_states says", none)
 		}
 	})
 }
@@ -934,7 +953,7 @@ func TestFindSystemsDescriptionExplainsOneSystem(t *testing.T) {
 
 	row := sentenceStarting(t, d, "On this tool it returns")
 	for _, want := range []string{"the reference system's own row", "the way to ask about one system",
-		"security level, allegiance, population and Powerplay"} {
+		"its security level, allegiance, government, primary economy, population and Powerplay."} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the sentence on one system's row does not say %q: %q", want, row)
 		}
@@ -992,9 +1011,9 @@ func testSystemsLargestAnswerFitsBudget(t *testing.T) {
 // largestSystemsAnswer returns the text and the decoded answer of the
 // largest answer find_systems can give: the most rows, each with every list
 // at its bound and every property present, the longest role, and the covered
-// filters of allegiance, security and the role's Powerplay states in the
-// call, with a note of each at its bound. It fails the test when the answer
-// lacks any of these.
+// filters of allegiance, security, government, primary economy and the role's
+// Powerplay states in the call, the five a call can use at once, with a note
+// of each at its bound. It fails the test when the answer lacks any of these.
 func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
 	t.Helper()
 	long := strings.Repeat("W", 60)
@@ -1011,6 +1030,8 @@ func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
 			notesAtTheBound("Allegiances", "allegiance"),
 			notesAtTheBound("Securities", "security"),
 			notesAtTheBound("PledgeRole", "power_state"),
+			notesAtTheBound("Governments", "government"),
+			notesAtTheBound("PrimaryEconomies", "primary_economy"),
 		},
 	}
 	var widestRole search.PledgeRole
@@ -1072,6 +1093,8 @@ func largestSystemsAnswer(t *testing.T) (string, map[string]any) {
 		"station_service": string(search.ServiceMarket),
 		"allegiance":      []string{string(widestAllegiance())},
 		"security":        []string{string(search.SecurityMediumCriminal)},
+		"government":      []string{string(search.GovernmentCriminal)},
+		"primary_economy": []string{string(search.EconomyRefinery)},
 	}))
 	rows, _ := got["systems"].([]any)
 	if len(rows) != search.MaxLimit {

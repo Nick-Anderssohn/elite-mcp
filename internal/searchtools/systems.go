@@ -20,12 +20,11 @@ const findSystemsName = "find_systems"
 // call the tool. Key words come first; it ends with two example calls. The
 // limits it states come from package search.
 var findSystemsDescription = "Finds Elite Dangerous star systems near a reference system, nearest first: " +
-	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance and security level, " +
+	"systems where a minor faction is in a given state such as Boom or Civil War, systems a named minor faction is in, is absent from or controls, systems of a given allegiance, security level, government or primary economy, " +
 	"systems a given Power controls, systems in a given Powerplay state, systems that list a given Power, systems by their role for a Powerplay pledge, systems with a station that offers a given service, and systems with at least a given population. " +
 	"Several values in one list mean any of them, apart from factions_present and factions_absent; different properties must all hold. " +
 	securityAfterTheUpdate +
 	"A faction state is matched against each faction's main state, and a system matches when some faction in it is in any of the states asked for. " +
-	"None is a state too: asking for it finds systems with a faction in no state. " +
 	"power_state is the system's Powerplay state, which is not a faction's state. " +
 	"controlling_power alone finds the systems a Power controls in any Powerplay state; power_state narrows them. " +
 	"Faction states and Power names are matched against " + sourceName + "'s lists, " + namesMatchedIgnoring + "; " + nameRefused + ". " +
@@ -34,7 +33,7 @@ var findSystemsDescription = "Finds Elite Dangerous star systems near a referenc
 	pledgeRoleSentence +
 	pledgedPowerSentence +
 	referenceSystemOnlySentence +
-	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, population and Powerplay. " +
+	"On this tool it returns the reference system's own row, which is the way to ask about one system: its security level, allegiance, government, primary economy, population and Powerplay. " +
 	"That row holds no list of stations and no bodies, which find_stations, find_bodies and find_stars list with the same switch; system_factions lists all the factions of one system. " +
 	"The data comes from " + sourceName + " and is reported by players: each row gives updated_at and age_hours, and an answer should say how old its data is. " +
 	ageUnknownSentence +
@@ -72,9 +71,15 @@ const securityAfterTheUpdate = "anarchy is the security level of a system with n
 // factions_present to search.MaxFactions.
 type findSystemsInput struct {
 	originArgs
-	Allegiance       []search.Allegiance `json:"allegiance,omitempty" jsonschema:"Allegiances; the system must have one of them."`
-	Security         []search.Security   `json:"security,omitempty" jsonschema:"Security levels; the system must have one of them."`
-	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War."`
+	Allegiance []search.Allegiance `json:"allegiance,omitempty" jsonschema:"Allegiances; the system must have one of them."`
+	Security   []search.Security   `json:"security,omitempty" jsonschema:"Security levels; the system must have one of them."`
+	// Government and PrimaryEconomy are closed lists of a system's own, while
+	// a row shows Spansh's word for each, so both texts say how the two
+	// relate, and what none is: Spansh's value, not a missing one. criminal
+	// here and anarchy in Security are both Anarchy to Spansh, in two lists.
+	Government       []search.Government `json:"government,omitempty" jsonschema:"Governments; the system must have one of them. Each is Spansh's name for the government in lower case with _ for a space, but criminal, which Spansh and the game's symbol still call Anarchy and the game has shown as Criminal since its update 4.5.0.0. anarchy is no government here: it is a level of security, that of a system with no police. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no government is found by no value here. A row shows Spansh's own word, such as Anarchy."`
+	PrimaryEconomy   []search.Economy    `json:"primary_economy,omitempty" jsonschema:"Primary economies; the system must have one of them. Each is Spansh's name for the economy in lower case with _ for a space, for example high_tech for High Tech. none is Spansh's None, seen on systems with no population; a system for which Spansh gives no primary economy is found by no value here. A row shows Spansh's own word."`
+	FactionStates    []string            `json:"faction_states,omitempty" jsonschema:"States of a minor faction; some faction in the system must be in one of them. Each is matched against Spansh's faction states, ignoring case, spaces and punctuation, for example Boom or Civil War. None is a state too: asking for it finds systems with a faction in no state."`
 	ControllingPower []string            `json:"controlling_power,omitempty" jsonschema:"Powers; one of them must control the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer."`
 	Powers           []string            `json:"powers,omitempty" jsonschema:"Powers; the system's list of Powers must hold one of them, whoever controls the system. Each is matched against Spansh's Power names, ignoring case, spaces and punctuation, for example Jerome Archer. Spansh's list has been seen to leave out the Power that controls a system, so controlling_power is the way to ask for a Power's own systems."`
 	PowerState       []search.PowerState `json:"power_state,omitempty" jsonschema:"Powerplay states of the system; it must be in one of them. Not a faction's state."`
@@ -129,7 +134,7 @@ type systemRow struct {
 	DistanceLY         float64           `json:"distance_ly" jsonschema:"Distance from the reference system, in light years."`
 	Allegiance         search.Allegiance `json:"allegiance,omitempty" jsonschema:"The system's allegiance, as the input's allegiance names it. Absent when Spansh gives none, or one this server does not know."`
 	Security           search.Security   `json:"security,omitempty" jsonschema:"The system's security level, as the input's security names it. Absent when Spansh gives none, or one this server does not know."`
-	Government         string            `json:"government,omitempty" jsonschema:"Spansh's name for the system's government. Absent when Spansh gives none."`
+	Government         string            `json:"government,omitempty" jsonschema:"Spansh's own name for the system's government, so Anarchy for the input's criminal. Absent when Spansh gives none."`
 	PrimaryEconomy     string            `json:"primary_economy,omitempty" jsonschema:"Spansh's name for the system's primary economy. Absent when Spansh gives none."`
 	Population         int64             `json:"population"`
 	ControllingFaction string            `json:"controlling_faction,omitempty" jsonschema:"The minor faction that controls the system. Absent when Spansh gives none."`
@@ -188,6 +193,8 @@ type factionOut struct {
 var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 	"Allegiances":        "allegiance",
 	"Securities":         "security",
+	"Governments":        "government",
+	"PrimaryEconomies":   "primary_economy",
 	"FactionStates":      "faction_states",
 	"ControllingPowers":  "controlling_power",
 	"Powers":             "powers",
@@ -203,11 +210,20 @@ var systemQueryFields = with(originArgFields, pageArgFields, map[string]string{
 
 // systemWarnings is what find_systems' warnings say that is its own. A note
 // of a role's Powerplay states names pledge_role, the argument that sent
-// them, and the row property their list fills, power_state.
+// them, and the row property their list fills, power_state. A row's government
+// and primary economy are Spansh's own words, so a value the server does not
+// map is shown.
 var systemWarnings = warningWords{
 	subject: "systems with such a value",
 	args:    systemQueryFields,
-	shows:   map[string]string{"PledgeRole": "power_state"},
+	rows: map[string]string{
+		"Allegiances":      rowsShowNo("allegiance"),
+		"Securities":       rowsShowNo("security"),
+		"Governments":      rowsShowSpanshsWord,
+		"PrimaryEconomies": rowsShowSpanshsWord,
+		"PowerStates":      rowsShowNo("power_state"),
+		"PledgeRole":       rowsShowNo("power_state"),
+	},
 }
 
 // maxFactionsPresent is the most names factions_present holds: with
@@ -231,6 +247,8 @@ func findSystemsDef() toolkit.Def {
 		Props: with(originArgProps(), pageArgProps(), map[string]toolkit.Prop{
 			"allegiance":       {Enum: strs(search.AllAllegiances())},
 			"security":         {Enum: strs(search.AllSecurities())},
+			"government":       {Enum: strs(search.AllSystemGovernments())},
+			"primary_economy":  {Enum: strs(search.AllEconomies())},
 			"power_state":      {Enum: strs(search.AllPowerStates())},
 			"pledge_role":      {Enum: strs(search.AllPledgeRoles())},
 			"station_service":  {Enum: strs(search.AllStationServices())},
@@ -292,6 +310,8 @@ func systemQuery(in findSystemsInput) search.SystemQuery {
 		ReferenceSystemOnly: in.ReferenceSystemOnly,
 		Allegiances:         slices.Clone(in.Allegiance),
 		Securities:          slices.Clone(in.Security),
+		Governments:         slices.Clone(in.Government),
+		PrimaryEconomies:    slices.Clone(in.PrimaryEconomy),
 		FactionStates:       slices.Clone(in.FactionStates),
 		ControllingPowers:   slices.Clone(in.ControllingPower),
 		Powers:              slices.Clone(in.Powers),
@@ -370,7 +390,8 @@ func absentHint(scanned, dropped int, more bool) string {
 	return hint + "The scan reached the end of " + sourceName + "'s answer for this search."
 }
 
-// systemRowOf maps one system to a row, with its factions when the search
+// systemRowOf maps one system to a row, its government and primary economy in
+// Spansh's own words, mapped or not, with its factions when the search
 // asked about factions; whether a faction controls the system is the
 // domain's to say. Each Powerplay property is shown by its own presence; the
 // three figures only when a Power controls the system, and the conflict
@@ -440,6 +461,12 @@ func widenSystems(in findSystemsInput) []string {
 	}
 	if narrows(in.Security, search.AllSecurities()) {
 		widen = append(widen, "allow more security levels")
+	}
+	if narrows(in.Government, search.AllSystemGovernments()) {
+		widen = append(widen, "allow more governments or leave government out")
+	}
+	if narrows(in.PrimaryEconomy, search.AllEconomies()) {
+		widen = append(widen, "allow more primary_economy values or leave it out")
 	}
 	if len(in.FactionStates) > 0 {
 		widen = append(widen, "allow more faction_states or leave them out")

@@ -170,20 +170,22 @@
 // `InvalidQueryError` names a field, the source's word for the list, the
 // values, and how many were left out. A source notes only the covered
 // filters it sends, from the lists it already holds, so no request is added:
-// a system search's allegiance (`Allegiances`), security (`Securities`) and
+// a system search's allegiance (`Allegiances`), security (`Securities`),
 // Powerplay state (`PowerStates` when the query names states, `PledgeRole`
 // when the states are a role's of reinforcement or undermining, none for
-// acquisition); a body search's Powerplay state of the body's system
+// acquisition), government (`Governments`) and primary economy
+// (`PrimaryEconomies`); a body search's Powerplay state of the body's system
 // (`SystemPowerStates`); and a station search's government (`Governments`),
 // material trader (`MaterialTraders`) and technology broker
 // (`TechBrokers`), in that order on each page. A list with no unmapped value
-// gives no note. A row with such a value is not found by that filter and
-// shows no value for it. `Service` carries the notes through verification,
-// which does not read them, unchanged, and then bounds each: at most
-// `MaxUnmappedValues`, 5, values, none with more than
-// `MaxUnmappedValueChars`, 64, characters, kept in the source's order, the
-// others counted in `Omitted` with those the source left out; a note none of
-// whose values is kept stays, counting them all. A page returned with an
+// gives no note. A row with such a value is not found by that filter, and
+// holds no value of the domain's for it; a system row alone still holds the
+// source's own word, for its government and its primary economy. `Service`
+// carries the notes through verification, which does not read them, unchanged,
+// and then bounds each: at most `MaxUnmappedValues`, 5, values, none with more
+// than `MaxUnmappedValueChars`, 64, characters, kept in the source's order,
+// the others counted in `Omitted` with those the source left out; a note none
+// of whose values is kept stays, counting them all. A page returned with an
 // error has none, and `Service.SystemFactions` and `Service.StationMarket`
 // read none.
 //
@@ -295,16 +297,18 @@
 // `theocracy`), each the source's name in lower case with _ for a space but
 // `criminal`, the government the game has shown as Criminal since its update
 // 4.5.0.0, which Spansh and the game's symbol still call Anarchy; no value is
-// `anarchy`, which stays a system's security level of no police, and a
-// system's or a faction's government stays the source's own text. A type of
-// station is the closed set `StationType` (`AllStationTypes`:
-// `asteroid_base`, `coriolis_starport`, `dockable_planet_station`,
-// `dodec_starport`, `mega_ship`, `ocellus_starport`, `orbis_starport`,
-// `outpost`, `planetary_construction_depot`, `planetary_outpost`,
-// `planetary_port`, `space_construction_depot`, `surface_settlement`), each
-// the source's type name in lower case with _ for a space; the fleet
-// carrier's and the settlement's are not in it. Each set's function returns a
-// new slice each call, and the tool's enums read it.
+// `anarchy`, which stays a system's security level of no police. A system's
+// government is a closed set of its own, of the same type and with the same
+// meanings (see "The government and the primary economy of a system"), and a
+// faction's government stays the source's own text. A type of station is the
+// closed set `StationType` (`AllStationTypes`: `asteroid_base`,
+// `coriolis_starport`, `dockable_planet_station`, `dodec_starport`,
+// `mega_ship`, `ocellus_starport`, `orbis_starport`, `outpost`,
+// `planetary_construction_depot`, `planetary_outpost`, `planetary_port`,
+// `space_construction_depot`, `surface_settlement`), each the source's type
+// name in lower case with _ for a space; the fleet carrier's and the
+// settlement's are not in it. Each set's function returns a new slice each
+// call, and the tool's enums read it.
 //
 // `StationQuery` takes `Governments`, any of them; `StationTypes`, any of
 // them; `ProhibitedCommodity`, one name; and `UpdatedAfter`, a time, the zero
@@ -352,6 +356,34 @@
 // `ProhibitedCommodity` among its prohibited goods, exactly as resolved; and
 // its `UpdatedAt` lies inside the window of `UpdatedAfter`, ends included. A
 // row that breaks one is a `*SourceContractError` naming the row.
+//
+// The filters of a station are the same whatever else the query asks for: a
+// query with a market part, `HomeRareGoods`, ships or modules takes every one
+// of them, and a row that fails one is a breach though its offer answers the
+// query, as `TestStationFiltersWithOffers` holds.
+//
+// # The government and the primary economy of a system
+//
+// `SystemQuery` takes `Governments`, any of them, and `PrimaryEconomies`, any
+// of them; the source's lists for them are `government` and `primary_economy`.
+// The governments a system can have are the closed set `AllSystemGovernments`,
+// a list of its own: the values of `AllGovernments` less `engineer`,
+// `megaconstruction` and `private_ownership`, which are governments of
+// stations alone. A value means the same in both searches, so `criminal` is
+// the government Spansh calls Anarchy here too. A primary economy is the
+// closed set `Economy` (`AllEconomies`: `agriculture`, `colony`, `extraction`,
+// `high_tech`, `industrial`, `military`, `none`, `refinery`, `service`,
+// `terraforming`, `tourism`), each the source's name in lower case with _ for
+// a space. `none` is a value of the source's own in both. `Normalize` drops a
+// repeated value, keeping the first, and refuses one outside its set
+// (`ProblemNotInSet`, for `Governments` or `PrimaryEconomies`).
+//
+// A system row holds each twice: `SystemInfo.Government` and `PrimaryEconomy`
+// are the source's own words, whether the domain knows them or not, and
+// `GovernmentValue` and `PrimaryEconomyValue` the domain's values, empty when
+// the source gives none or a word the domain does not know. `VerifySystems`
+// compares the values alone with the query, so a row with an empty one breaks
+// a search that filters on it.
 //
 // # Genera
 //

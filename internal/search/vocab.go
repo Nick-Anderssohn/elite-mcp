@@ -116,13 +116,16 @@ func AllStationClasses() []StationClass {
 }
 
 // Government is the government of what controls a station, most often a minor
-// faction: a station search's own closed set. Each value is the source's name
-// for the government in lower case with _ for a space, but GovernmentCriminal,
-// the government the game has shown as Criminal since its update 4.5.0.0,
-// which Spansh and the game's symbol still call Anarchy. No value is
-// "anarchy": that word is a system's security level of no police
-// (SecurityAnarchy). A system's government and a faction's stay the source's
-// own text (SystemInfo.Government, FactionPresence.Government).
+// faction, or of a star system. The two searches have a closed set each:
+// AllGovernments is the station search's, AllSystemGovernments the system
+// search's, every value of which is one of the first with the same meaning.
+// Each value is the source's name for the government in lower case with _ for
+// a space, but GovernmentCriminal, the government the game has shown as
+// Criminal since its update 4.5.0.0, which Spansh and the game's symbol still
+// call Anarchy. No value is "anarchy": that word is a system's security level
+// of no police (SecurityAnarchy). A faction's government stays the source's
+// own text (FactionPresence.Government), and a system row holds both that text
+// and the value (SystemInfo.Government, SystemInfo.GovernmentValue).
 type Government string
 
 // The governments, in the order AllGovernments returns them.
@@ -145,14 +148,56 @@ const (
 	GovernmentTheocracy        Government = "theocracy"
 )
 
-// AllGovernments returns every Government in a fixed order. Each call returns
-// a new slice.
+// AllGovernments returns every Government in a fixed order: the governments a
+// station can have. Each call returns a new slice.
 func AllGovernments() []Government {
 	return []Government{
 		GovernmentCommunism, GovernmentConfederacy, GovernmentCooperative, GovernmentCorporate,
 		GovernmentCriminal, GovernmentDemocracy, GovernmentDictatorship, GovernmentEngineer,
 		GovernmentFeudal, GovernmentMegaconstruction, GovernmentNone, GovernmentPatronage,
 		GovernmentPrison, GovernmentPrisonColony, GovernmentPrivateOwnership, GovernmentTheocracy,
+	}
+}
+
+// AllSystemGovernments returns every Government a star system can have, in a
+// fixed order: AllGovernments less engineer, megaconstruction and private
+// ownership, which are governments of stations alone. Each call returns a new
+// slice.
+func AllSystemGovernments() []Government {
+	return []Government{
+		GovernmentCommunism, GovernmentConfederacy, GovernmentCooperative, GovernmentCorporate,
+		GovernmentCriminal, GovernmentDemocracy, GovernmentDictatorship, GovernmentFeudal,
+		GovernmentNone, GovernmentPatronage, GovernmentPrison, GovernmentPrisonColony,
+		GovernmentTheocracy,
+	}
+}
+
+// Economy is a star system's primary economy: each value is the source's name
+// for the economy in lower case with _ for a space.
+type Economy string
+
+// The economies, in the order AllEconomies returns them.
+const (
+	EconomyAgriculture  Economy = "agriculture"
+	EconomyColony       Economy = "colony"
+	EconomyExtraction   Economy = "extraction"
+	EconomyHighTech     Economy = "high_tech"
+	EconomyIndustrial   Economy = "industrial"
+	EconomyMilitary     Economy = "military"
+	EconomyNone         Economy = "none"
+	EconomyRefinery     Economy = "refinery"
+	EconomyService      Economy = "service"
+	EconomyTerraforming Economy = "terraforming"
+	EconomyTourism      Economy = "tourism"
+)
+
+// AllEconomies returns every Economy in a fixed order. Each call returns a new
+// slice.
+func AllEconomies() []Economy {
+	return []Economy{
+		EconomyAgriculture, EconomyColony, EconomyExtraction, EconomyHighTech,
+		EconomyIndustrial, EconomyMilitary, EconomyNone, EconomyRefinery,
+		EconomyService, EconomyTerraforming, EconomyTourism,
 	}
 }
 

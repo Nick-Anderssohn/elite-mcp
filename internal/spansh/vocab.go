@@ -57,7 +57,9 @@ var brokerNames = map[search.TechBroker]string{
 // on 2026-12-12 Spansh's list held no second spelling of it. If Spansh
 // renames it, a search by government is refused as for any renamed value, and
 // the note of the list's values the mapping lacks names the new one (see
-// coveredGovernment); the mapping waits for the owner.
+// coveredGovernment); the mapping waits for the owner. The same names, less
+// those of the governments of stations alone, are the systems search's (see
+// systemGovernmentNames).
 var governmentNames = map[search.Government]string{
 	search.GovernmentCommunism:        "Communism",
 	search.GovernmentConfederacy:      "Confederacy",
@@ -75,6 +77,42 @@ var governmentNames = map[search.Government]string{
 	search.GovernmentPrisonColony:     "Prison Colony",
 	search.GovernmentPrivateOwnership: "Private Ownership",
 	search.GovernmentTheocracy:        "Theocracy",
+}
+
+// systemGovernmentNames is each system government's name in Spansh's systems
+// government list: the names of governmentNames, for the governments a system
+// can have (search.AllSystemGovernments) alone, so a value means the same in
+// both searches. The three governments of stations alone are not in it: the
+// systems list does not hold them, and if it came to, a search by government
+// would note them (see coveredSystemGovernment).
+var systemGovernmentNames = namesFor(search.AllSystemGovernments(), governmentNames)
+
+// namesFor returns the part of names that belongs to values. A value names
+// lacks is left out, as TestEveryDomainValueIsMapped would show.
+func namesFor[T comparable](values []T, names map[T]string) map[T]string {
+	out := make(map[T]string, len(values))
+	for _, v := range values {
+		if name, ok := names[v]; ok {
+			out[v] = name
+		}
+	}
+	return out
+}
+
+// economyNames is each economy's name in Spansh's systems primary_economy
+// list: the domain's value is the name in lower case with _ for a space.
+var economyNames = map[search.Economy]string{
+	search.EconomyAgriculture:  "Agriculture",
+	search.EconomyColony:       "Colony",
+	search.EconomyExtraction:   "Extraction",
+	search.EconomyHighTech:     "High Tech",
+	search.EconomyIndustrial:   "Industrial",
+	search.EconomyMilitary:     "Military",
+	search.EconomyNone:         "None",
+	search.EconomyRefinery:     "Refinery",
+	search.EconomyService:      "Service",
+	search.EconomyTerraforming: "Terraforming",
+	search.EconomyTourism:      "Tourism",
 }
 
 // stationTypeNames is each station type's name in Spansh's stations type
@@ -402,16 +440,21 @@ var (
 	allegiancesByName = reverse(allegianceNames)
 	securitiesByName  = reverseMany(securityNames)
 	powerStatesByName = reverse(powerStateNames)
+
+	systemGovernmentsByName = reverse(systemGovernmentNames)
+	economiesByName         = reverse(economyNames)
 )
 
 // coveredList is the value list of a covered filter: one whose values the
 // adapter maps from a closed set of the domain, and whose values the mapping
 // lacks it notes on the page of a search that sends the filter (see
 // noteUnmapped), so the answer can say that such a row is not found by the
-// filter and shows no value for it. unmapped gives the values of a list the
-// mapping lacks, in the list's order, from the mapping read the other way, so
-// a value any spelling of a domain value holds is mapped: for security, a
-// criminal level's raw key as well as its new name.
+// filter. A row holds no value of the domain's for it; only a system's
+// government and primary economy are kept in Spansh's own word as well.
+// unmapped gives the values of a list the mapping lacks, in the list's order,
+// from the mapping read the other way, so a value any spelling of a domain
+// value holds is mapped: for security, a criminal level's raw key as well as
+// its new name.
 type coveredList struct {
 	field    listField
 	unmapped func(list []string) []string
@@ -431,9 +474,10 @@ func unmappedBy[T any](byName map[string]T) func([]string) []string {
 	}
 }
 
-// The covered lists, and only they: a system search's allegiance, security
-// and Powerplay state; a body search's Powerplay state of the body's system;
-// and a station search's government, material trader and technology broker.
+// The covered lists, and only they: a system search's allegiance, security,
+// Powerplay state, government and primary economy; a body search's Powerplay
+// state of the body's system; and a station search's government, material
+// trader and technology broker.
 // The lists of station services, body signals, station types, star kinds,
 // ring types, module ratings and genera are not covered: the first four hold
 // values the server leaves out on purpose, and a genus Spansh adds is caught
@@ -442,6 +486,8 @@ var (
 	coveredAllegiance       = coveredList{fieldAllegiance, unmappedBy(allegiancesByName)}
 	coveredSecurity         = coveredList{fieldSecurity, unmappedBy(securitiesByName)}
 	coveredPowerState       = coveredList{fieldPowerState, unmappedBy(powerStatesByName)}
+	coveredSystemGovernment = coveredList{fieldSystemGovernment, unmappedBy(systemGovernmentsByName)}
+	coveredPrimaryEconomy   = coveredList{fieldPrimaryEconomy, unmappedBy(economiesByName)}
 	coveredSystemPowerState = coveredList{fieldSystemPowerState, unmappedBy(powerStatesByName)}
 	coveredGovernment       = coveredList{fieldGovernment, unmappedBy(governmentsByName)}
 	coveredMaterialTrader   = coveredList{fieldMaterialTrader, unmappedBy(tradersByName)}
@@ -451,7 +497,7 @@ var (
 // coveredLists is every covered list, in the order of the notes of a system
 // search, a body search and a station search.
 var coveredLists = []coveredList{
-	coveredAllegiance, coveredSecurity, coveredPowerState,
+	coveredAllegiance, coveredSecurity, coveredPowerState, coveredSystemGovernment, coveredPrimaryEconomy,
 	coveredSystemPowerState,
 	coveredGovernment, coveredMaterialTrader, coveredTechnologyBroker,
 }

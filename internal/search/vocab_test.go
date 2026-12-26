@@ -94,6 +94,26 @@ func TestClosedSetsAreStable(t *testing.T) {
 			"anarchy", "low", "medium", "high", "low_criminal", "medium_criminal", "high_criminal",
 		})
 	})
+	t.Run("SystemGovernment", func(t *testing.T) {
+		closedSet(t, search.AllSystemGovernments, []string{
+			"communism", "confederacy", "cooperative", "corporate", "criminal", "democracy",
+			"dictatorship", "feudal", "none", "patronage", "prison", "prison_colony", "theocracy",
+		})
+		// A station's government set holds them all, and three of its own.
+		stationOnly := []search.Government{
+			search.GovernmentEngineer, search.GovernmentMegaconstruction, search.GovernmentPrivateOwnership,
+		}
+		want := slices.DeleteFunc(search.AllGovernments(), func(g search.Government) bool { return slices.Contains(stationOnly, g) })
+		if got := search.AllSystemGovernments(); !slices.Equal(got, want) {
+			t.Errorf("governments of a system = %q, want those of a station less %q: %q", got, stationOnly, want)
+		}
+	})
+	t.Run("Economy", func(t *testing.T) {
+		closedSet(t, search.AllEconomies, []string{
+			"agriculture", "colony", "extraction", "high_tech", "industrial", "military", "none",
+			"refinery", "service", "terraforming", "tourism",
+		})
+	})
 	t.Run("PowerState", func(t *testing.T) {
 		closedSet(t, search.AllPowerStates, []string{"exploited", "fortified", "stronghold", "unoccupied"})
 	})

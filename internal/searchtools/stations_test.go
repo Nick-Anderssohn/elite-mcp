@@ -648,10 +648,9 @@ func TestSchemaComesFromDomain(t *testing.T) {
 				t.Errorf("%s = %+v, want a free string with no default", name, n)
 			}
 		}
-		wantProps := []string{"reference_system", "max_distance_ly", "reference_system_only", "station_name", "services",
-			"material_trader", "technology_broker", "large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
-			"include_settlements", "limit", "page", "controlling_faction",
-			"government", "station_types", "prohibited_commodity", "updated_after"}
+		wantProps := append([]string{"reference_system", "max_distance_ly", "reference_system_only", "station_name",
+			"large_pad_only", "max_arrival_ls", "location", "include_fleet_carriers",
+			"include_settlements", "limit", "page"}, stationFilterNames()...)
 		if len(props) != len(wantProps) {
 			t.Errorf("input has %d properties, want %d: %v", len(props), len(wantProps), props)
 		}
@@ -774,11 +773,7 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 	p := search.StationPage{
 		Reference: search.System{Name: long},
 		Total:     999999, TotalIsCapped: true, Page: 999, Limit: search.MaxLimit,
-		Unmapped: []search.UnmappedNote{
-			notesAtTheBound("Governments", "government"),
-			notesAtTheBound("MaterialTraders", "material_trader"),
-			notesAtTheBound("TechBrokers", "technology_broker"),
-		},
+		Unmapped: stationNotesAtTheBound(),
 	}
 	for i := range search.MaxLimit {
 		p.Stations = append(p.Stations, search.Station{
@@ -791,12 +786,9 @@ func largestStationsAnswer(t *testing.T) (string, map[string]any) {
 		})
 	}
 	cs, _ := connect(t, &fakeSearcher{page: p}, fixedNow)
-	text, got := mcptest.Answer(t, call(t, cs, map[string]any{
+	text, got := mcptest.Answer(t, call(t, cs, withCoveredFilters(map[string]any{
 		"reference_system": long, "limit": search.MaxLimit, "include_fleet_carriers": true,
-		"government":        []string{string(widestGovernment())},
-		"material_trader":   []string{string(search.TraderManufactured)},
-		"technology_broker": []string{string(search.BrokerGuardian)},
-	}))
+	})))
 	rows, _ := got["stations"].([]any)
 	if len(rows) != search.MaxLimit {
 		t.Fatalf("answer has %d rows, want %d", len(rows), search.MaxLimit)
@@ -819,6 +811,25 @@ func widestGovernment() search.Government {
 		}
 	}
 	return widest
+}
+
+// stationNotesAtTheBound returns a note at its bound for each covered filter
+// of a station search, in the order the source keeps.
+func stationNotesAtTheBound() []search.UnmappedNote {
+	return []search.UnmappedNote{
+		notesAtTheBound("Governments", "government"),
+		notesAtTheBound("MaterialTraders", "material_trader"),
+		notesAtTheBound("TechBrokers", "technology_broker"),
+	}
+}
+
+// withCoveredFilters returns args with a value for each covered filter of a
+// station search, the call stationNotesAtTheBound's notes are of.
+func withCoveredFilters(args map[string]any) map[string]any {
+	args["government"] = []string{string(widestGovernment())}
+	args["material_trader"] = []string{string(search.TraderManufactured)}
+	args["technology_broker"] = []string{string(search.BrokerGuardian)}
+	return args
 }
 
 // notesAtTheBound returns a note of the list of field at the bound Service

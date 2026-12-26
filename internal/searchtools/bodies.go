@@ -196,7 +196,11 @@ var bodyQueryFields = with(originArgFields, pageArgFields, map[string]string{
 })
 
 // bodyWarnings is what find_bodies' warnings say that is its own.
-var bodyWarnings = warningWords{subject: "bodies whose system has such a value", args: bodyQueryFields}
+var bodyWarnings = warningWords{
+	subject: "bodies whose system has such a value",
+	args:    bodyQueryFields,
+	rows:    map[string]string{"SystemPowerStates": rowsShowNo("system_power_state")},
+}
 
 // The floors of find_bodies' own numeric properties, each a bound Normalize
 // already implies: it reads a count of 0 as the default and rejects a

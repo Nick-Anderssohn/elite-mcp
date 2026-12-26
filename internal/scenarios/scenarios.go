@@ -530,6 +530,32 @@ func All() []Scenario {
 			),
 		},
 		{
+			// Station filters joined with a commodity, in one search. A row
+			// shows neither the services nor the trader, so the golden
+			// request and the adapter's own check of each row hold those.
+			ID:       "M6",
+			Question: "Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Gold",
+				"intent":           "sell",
+				"max_distance_ly":  60,
+				"services":         []string{"universal_cartographics"},
+				"material_trader":  []string{"raw"},
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Gold"),
+				eachRow(falling("price_cr"),
+					atMost("distance_ly", 60),
+					atLeast("quantity", 2),
+					atMost("market_age_hours", 72),
+					fieldIs("kind", "station"),
+				),
+			),
+		},
+		{
 			ID:       "MK1",
 			Question: "What does Daedalus in Sol buy and sell?",
 			Tool:     "station_market",
@@ -599,6 +625,26 @@ func All() []Scenario {
 				listHasEntry("modules", map[string]any{"name": "Fuel Scoop", "class": 6.0, "rating": "A"}),
 				listHasEntry("modules", map[string]any{"name": "Life Support", "class": 5.0, "rating": "D"}),
 				fieldIs("largest_pad", "large"),
+			),
+		},
+		{
+			// A station filter joined with a module, in one search. A row
+			// does not show the broker, so the golden request and the
+			// adapter's own check of each row hold it.
+			ID:       "P4",
+			Question: "Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"modules":           []any{map[string]any{"name": "Frame Shift Drive", "class": 5, "rating": "A"}},
+				"max_distance_ly":   60,
+				"technology_broker": []string{"human"},
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 60),
+				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
+				atMost("outfitting_age_days", 30),
 			),
 		},
 		{
@@ -970,6 +1016,25 @@ func All() []Scenario {
 					roleFollowsTheRule("Jerome Archer"),
 				),
 				rolePowerNamed("Jerome Archer"),
+			),
+		},
+		{
+			// A row shows Spansh's own words: Anarchy for the government the
+			// input, and the game, call criminal.
+			ID:       "Y14",
+			Question: "Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"max_distance_ly":  60,
+				"government":       []string{"criminal"},
+				"primary_economy":  []string{"extraction", "refinery"},
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 60),
+				fieldIs("government", "Anarchy"),
+				fieldIsOneOf("primary_economy", "Extraction", "Refinery"),
 			),
 		},
 		{

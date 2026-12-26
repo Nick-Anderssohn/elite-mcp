@@ -51,16 +51,6 @@ The research found that these can be read from the journal or its companion file
 | Squadron name and rank | Written at game start. |
 | Game statistics | Lifetime totals, written at game start. |
 
-## Open-source release: what v0.2 adds
-
-v0.1 is the release build, the bundle for the Claude desktop app, the zip with the plain program, and the install guide in `README.md`. It has no new gameplay features, and neither has v0.2, which adds:
-
-- **`elite-mcp setup`**: a command that adds the server to the AI apps on the PC, so that no one edits a settings file by hand.
-- **Code signing**, so that Windows knows who made the program. The v0.1 downloads are not signed, and the README says so.
-- **The MCP Registry**: an entry that lets apps which read the registry find the server.
-
-The Claude plugin is not planned; why is in `docs/decisions.md`, "The open-source release".
-
 ## Not planned
 
 These are in no milestone.
@@ -78,6 +68,7 @@ These are in no milestone.
 - **Other data sources.** Spansh is the only search source. The design allows a second one, such as EDSM or Ardent, to be added later.
 - **Inara.** Out of scope: nothing is read from it or sent to it.
 - **Anything that writes.** The server never changes anything in the game or on any site.
+- **More ways to install.** Three things are built only if users ask for them: an `elite-mcp setup` command that adds the server to the AI apps on the PC, code signing of the downloads, and an entry in the MCP Registry (`docs/decisions.md`, "The open-source release", point 4).
 
 ## Using this for a coverage check
 

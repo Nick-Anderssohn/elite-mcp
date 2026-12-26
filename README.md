@@ -75,7 +75,7 @@ Compare the result with the line for that file in [`SHA256SUMS.txt`](https://git
 
 elite-mcp does not update itself. New versions are on the [releases page](https://github.com/Nick-Anderssohn/elite-mcp/releases). To be told of them, choose Watch, Custom, Releases at the top of this page on GitHub.
 
-- **Claude desktop app:** download the new `elite-mcp.mcpb` and install it as you did the first time, over the old one.
+- **Claude desktop app:** download the new `elite-mcp.mcpb` and open it as you did the first time, without removing the old one. Claude then offers to update it.
 - **Every other app:** close the app, put the `elite-mcp.exe` of the new zip in place of the old one, and start the app again. The app's settings stay as they are.
 
 ## The journal folder

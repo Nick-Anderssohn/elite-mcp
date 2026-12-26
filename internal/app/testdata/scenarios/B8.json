@@ -1,0 +1,32 @@
+{
+  "bodies": [
+    {
+      "age_days": 0,
+      "arrival_ls": 41,
+      "atmosphere": "No atmosphere",
+      "distance_ly": 0,
+      "gravity_g": 0.99,
+      "landable": true,
+      "name": "Shinrarta Dezhra A 1",
+      "signals": [
+        {
+          "count": 7,
+          "kind": "human"
+        },
+        {
+          "count": 1,
+          "kind": "other"
+        }
+      ],
+      "subtype": "High metal content world",
+      "system": "Shinrarta Dezhra",
+      "type": "Planet",
+      "updated_at": "2026-12-26T11:21:22Z"
+    }
+  ],
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "page": 0,
+  "reference_system": "Shinrarta Dezhra",
+  "total": 1,
+  "total_is_capped": false
+}

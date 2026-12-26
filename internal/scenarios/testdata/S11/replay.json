@@ -1,0 +1,29 @@
+{
+  "recorded_at": "2026-12-26T11:35:11Z",
+  "note": "Recorded from https://spansh.co.uk with the User-Agent elite-mcp/dev between 11:34 and 11:36 UTC on 2026-12-26, one request at a time and at least 4 seconds apart, public names only, by sending the search the program builds for scenario S11, the stations within 20 ly of Sol on the body Mercury, sent by its id, 36028807496337771, then trimmed by hand. The station search found three stations and keeps all three rows, each with only the fields the adapter reads, body_name among them, plus a few it does not (id, system_id64, large_pads, primary_economy); its market, ships, modules and prohibited goods, and every other key, are removed. All three are in Sol, which Spansh marks as not colonised, so their names are the game's own. requests/stations.json is the body the program sent; it has no window, so nothing reads its times against the clock. recorded_at is when the station search was answered. responses/body_names.json is a copy of the body name lookup for mercury recorded at 10:22 UTC on the same day with the same User-Agent in internal/spansh/testdata/replay/responses/body_names, whole, only reformatted. responses/type.json is the stations type list, recorded at 11:34 UTC, whole, only reformatted. responses/system_lookup.json is a copy of scenario Y14's system lookup for Sol, which does not change from day to day.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/search/systems",
+      "query": "q=Sol",
+      "answers": [{"file": "responses/system_lookup.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/bodies/field_values/name",
+      "query": "q=mercury",
+      "answers": [{"file": "responses/body_names.json"}]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/field_values/type",
+      "answers": [{"file": "responses/type.json"}]
+    },
+    {
+      "method": "POST",
+      "path": "/api/stations/search",
+      "body": "requests/stations.json",
+      "answers": [{"file": "responses/stations.json"}]
+    }
+  ]
+}

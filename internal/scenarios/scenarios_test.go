@@ -519,6 +519,32 @@ func TestChecks(t *testing.T) {
 		"powers": []any{"Aisling Duval", "Jerome Archer"}, "pledge_role": "reinforcement"}
 	// A system of a criminal government, in Spansh's own words.
 	y14 := map[string]any{"name": "A", "distance_ly": 56.46, "government": "Anarchy", "primary_economy": "Extraction"}
+
+	// The rows of the searches that filter on what a row shows: a surface
+	// station of Mercury, a market with a limit on the price, the station a
+	// named rare good comes from, a shipyard with one, a body by its name, a
+	// system with a faction of much influence beside one of little, and a
+	// system whose matching station is large and near the star.
+	s11 := map[string]any{"name": "A", "system": "Sol", "kind": "station", "distance_ly": 0.0, "planetary": true, "body": "Mercury"}
+	m8 := map[string]any{"name": "A", "kind": "station", "distance_ly": 9.88, "market_age_hours": 72.0, "price_cr": 51000.0, "quantity": 10000.0}
+	brandy := map[string]any{"commodity": "Lavian Brandy", "price_cr": 0.0, "supply": 0.0}
+	m9 := map[string]any{"name": "A", "kind": "station", "distance_ly": 114.54, "rare_good": true, "home_station": true, "home_rare_goods": []any{brandy}}
+	brandyFrom := func(rows ...map[string]any) map[string]any {
+		return row(rareGoods(rows...), map[string]any{"commodity": "Lavian Brandy"})
+	}
+	pythonAt := func(price any) []any {
+		return []any{row(map[string]any{"name": "Python"}, map[string]any{"price_cr": price})}
+	}
+	p5 := map[string]any{"name": "A", "ships": pythonAt(50000000.0), "shipyard_age_days": 30.0, "distance_ly": 8.59}
+	b8 := map[string]any{"name": "Shinrarta Dezhra A 1", "system": "Shinrarta Dezhra", "distance_ly": 0.0}
+	influence := func(percent any) map[string]any {
+		return row(faction("None"), map[string]any{"influence_percent": percent})
+	}
+	y15 := map[string]any{"name": "A", "distance_ly": 28.03, "factions": []any{influence(30.0), influence(70.0)}}
+	largeAt := func(arrival float64, pad string) map[string]any {
+		return map[string]any{"name": "Example Terminal", "arrival_ls": arrival, "largest_pad": pad}
+	}
+	y16 := map[string]any{"name": "A", "distance_ly": 5.95, "matching_station": largeAt(100, "large"), "matching_stations": 1.0}
 	counted := func(scanned, dropped any, rows ...map[string]any) map[string]any {
 		r := systems(rows...)
 		if scanned != nil {
@@ -2143,6 +2169,13 @@ func TestChecks(t *testing.T) {
 		{"S10", "no_counts", result(s10), false},
 		{"S10", "nothing_looked_at", scanned(result(), 0.0, 0.0), false},
 
+		{"S11", "right", result(s11, row(s11, map[string]any{"name": "B"})), true},
+		{"S11", "empty", result(), true},
+		{"S11", "another_body", result(s11, row(s11, map[string]any{"body": "Mars"})), false},
+		{"S11", "no_body", result(row(s11, map[string]any{"body": nil})), false},
+		{"S11", "in_space", result(row(s11, map[string]any{"planetary": false})), false},
+		{"S11", "too_far", result(row(s11, map[string]any{"distance_ly": 20.01})), false},
+
 		{"M1", "right", market("Tritium", m1, row(m1, map[string]any{"price_cr": 47000.0}), row(m1, map[string]any{"price_cr": 48000.0})), true},
 		{"M1", "empty", market("Tritium"), true},
 		{"M1", "other_commodity", market("Tritium Fuel", m1), false},
@@ -2213,6 +2246,29 @@ func TestChecks(t *testing.T) {
 		{"M7", "too_old", scanned(market("Tritium", row(m7, map[string]any{"market_age_hours": 721.0})), 1.0, 0.0), false},
 		{"M7", "more_than_a_page", scanned(market("Tritium", m7), 26.0, 25.0), false},
 		{"M7", "no_counts", market("Tritium", m7), false},
+
+		{"M8", "right", market("Tritium", row(m8, map[string]any{"distance_ly": 0.0, "price_cr": 50208.0}), m8, row(m8, map[string]any{"distance_ly": 50.0, "price_cr": 1.0})), true},
+		{"M8", "empty", market("Tritium"), true},
+		{"M8", "other_commodity", market("Gold", m8), false},
+		{"M8", "too_dear", market("Tritium", row(m8, map[string]any{"price_cr": 51001.0})), false},
+		{"M8", "not_for_sale", market("Tritium", row(m8, map[string]any{"price_cr": 0.0})), false},
+		{"M8", "no_price", market("Tritium", row(m8, map[string]any{"price_cr": nil})), false},
+		{"M8", "too_little_stock", market("Tritium", row(m8, map[string]any{"quantity": 9999.0})), false},
+		{"M8", "too_far", market("Tritium", row(m8, map[string]any{"distance_ly": 50.01})), false},
+		{"M8", "too_old", market("Tritium", row(m8, map[string]any{"market_age_hours": 73.0})), false},
+		{"M8", "cheapest_first", market("Tritium", row(m8, map[string]any{"distance_ly": 30.0, "price_cr": 40000.0}), m8), false},
+
+		{"M9", "right", brandyFrom(m9), true},
+		{"M9", "in_stock", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{row(brandy, map[string]any{"price_cr": 3500.0, "supply": 24.0})}})), true},
+		{"M9", "empty", brandyFrom(), false},
+		{"M9", "two_stations", brandyFrom(m9, m9), false},
+		{"M9", "another_good_beside_it", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{brandy, rareGood}})), false},
+		{"M9", "another_good", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{rareGood}})), false},
+		{"M9", "no_good", brandyFrom(row(m9, map[string]any{"home_rare_goods": []any{}})), false},
+		{"M9", "not_marked_rare", brandyFrom(row(m9, map[string]any{"rare_good": nil})), false},
+		{"M9", "not_its_home_station", brandyFrom(row(m9, map[string]any{"home_station": false})), false},
+		{"M9", "other_commodity", row(brandyFrom(m9), map[string]any{"commodity": "Example Brandy"}), false},
+		{"M9", "not_a_rare_goods_search", row(brandyFrom(m9), map[string]any{"rare_goods": nil}), false},
 
 		{"MK1", "right", mk1, true},
 		{"MK1", "right_on_a_later_page", row(mk1, map[string]any{"total": 177.0, "page": 1.0}), true},
@@ -2285,6 +2341,16 @@ func TestChecks(t *testing.T) {
 		{"P4", "too_far", result(row(p4, map[string]any{"distance_ly": 60.01})), false},
 		{"P4", "too_old", result(row(p4, map[string]any{"outfitting_age_days": 31.0})), false},
 		{"P4", "out_of_order", result(row(p4, map[string]any{"distance_ly": 17.0}), p4), false},
+
+		{"P5", "right", result(p5, row(p5, map[string]any{"ships": append([]any{python}, pythonAt(48431453.0)...), "distance_ly": 50.0})), true},
+		{"P5", "empty", result(), true},
+		{"P5", "too_dear", result(row(p5, map[string]any{"ships": pythonAt(50000001.0)})), false},
+		{"P5", "no_price", result(row(p5, map[string]any{"ships": pythonAt(nil)})), false},
+		{"P5", "the_price_of_another_ship", result(row(p5, map[string]any{"ships": append(pythonAt(56978180.0), map[string]any{"name": "Adder", "price_cr": 74638.0})})), false},
+		{"P5", "python_mk_ii", result(row(p5, map[string]any{"ships": []any{row(python, map[string]any{"price_cr": 40000000.0})}})), false},
+		{"P5", "too_far", result(row(p5, map[string]any{"distance_ly": 50.01})), false},
+		{"P5", "too_old", result(row(p5, map[string]any{"shipyard_age_days": 31.0})), false},
+		{"P5", "out_of_order", result(row(p5, map[string]any{"distance_ly": 9.0}), p5), false},
 
 		{"B1", "right", bodies(b1, row(b1, map[string]any{"distance_ly": 49.99, "materials": []any{share("Iron", 30.0), share("Polonium", 1.5)}})), true},
 		{"B1", "empty", bodies(), true},
@@ -2365,6 +2431,13 @@ func TestChecks(t *testing.T) {
 		{"B7", "spansh_name", bodies(row(b7, map[string]any{"genera": []any{"Bacterial"}})), false},
 		{"B7", "genera_not_a_list", bodies(row(b7, map[string]any{"genera": "bacterium"})), false},
 		{"B7", "out_of_order", bodies(row(b7, map[string]any{"distance_ly": 9.88}), b7), false},
+
+		{"B8", "right", bodies(b8), true},
+		{"B8", "empty", bodies(), false},
+		{"B8", "another_body", bodies(row(b8, map[string]any{"name": "Shinrarta Dezhra A 1 a"})), false},
+		{"B8", "another_beside_it", bodies(b8, row(b8, map[string]any{"name": "Shinrarta Dezhra A 2"})), false},
+		{"B8", "twice", bodies(b8, b8), false},
+		{"B8", "another_system", bodies(row(b8, map[string]any{"system": "Sol"})), false},
 
 		{"Y1", "right", systems(y1, row(y1, map[string]any{"distance_ly": 30.0})), true},
 		{"Y1", "empty", systems(), true},
@@ -2528,6 +2601,25 @@ func TestChecks(t *testing.T) {
 		{"Y14", "no_economy", systems(row(y14, map[string]any{"primary_economy": nil})), false},
 		{"Y14", "too_far", systems(row(y14, map[string]any{"distance_ly": 60.01})), false},
 		{"Y14", "out_of_order", systems(row(y14, map[string]any{"distance_ly": 57.0}), y14), false},
+
+		{"Y15", "right", systems(y15, row(y15, map[string]any{"distance_ly": 60.0, "factions": []any{influence(82.8)}})), true},
+		{"Y15", "empty", systems(), true},
+		{"Y15", "just_below", systems(row(y15, map[string]any{"factions": []any{influence(69.9), influence(30.1)}})), false},
+		{"Y15", "two_factions_that_add_up", systems(row(y15, map[string]any{"factions": []any{influence(40.0), influence(40.0)}})), false},
+		{"Y15", "no_influence", systems(row(y15, map[string]any{"factions": []any{influence(nil)}})), false},
+		{"Y15", "no_factions", systems(row(y15, map[string]any{"factions": nil})), false},
+		{"Y15", "too_far", systems(row(y15, map[string]any{"distance_ly": 60.01})), false},
+		{"Y15", "out_of_order", systems(row(y15, map[string]any{"distance_ly": 29.0}), y15), false},
+
+		{"Y16", "right", systems(y16, row(y16, map[string]any{"distance_ly": 50.0, "matching_station": largeAt(0, "large"), "matching_stations": 3.0})), true},
+		{"Y16", "empty", systems(), true},
+		{"Y16", "too_far_from_the_star", systems(row(y16, map[string]any{"matching_station": largeAt(100.1, "large")})), false},
+		{"Y16", "medium_pad", systems(row(y16, map[string]any{"matching_station": largeAt(5, "medium")})), false},
+		{"Y16", "no_matching_station", systems(row(y16, map[string]any{"matching_station": nil})), false},
+		{"Y16", "station_not_an_object", systems(row(y16, map[string]any{"matching_station": "Example Terminal"})), false},
+		{"Y16", "count_of_none", systems(row(y16, map[string]any{"matching_stations": 0.0})), false},
+		{"Y16", "too_far", systems(row(y16, map[string]any{"distance_ly": 50.01})), false},
+		{"Y16", "out_of_order", systems(row(y16, map[string]any{"distance_ly": 6.0}), y16), false},
 
 		{"T1", "right", stars(t1, row(t1, map[string]any{"distance_ly": 195.65})), true},
 		{"T1", "empty", stars(), true},

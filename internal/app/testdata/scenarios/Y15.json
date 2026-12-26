@@ -1,0 +1,123 @@
+{
+  "data_source": "Spansh (spansh.co.uk). The data is reported by players through community tools, so it can be hours or days old.",
+  "next_page": 1,
+  "page": 0,
+  "reference_system": "Sol",
+  "systems": [
+    {
+      "age_hours": 43,
+      "allegiance": "federation",
+      "controlling_faction": "Blood Brothers from Alrai",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 28.03,
+      "factions": [
+        {
+          "allegiance": "federation",
+          "controls_system": true,
+          "government": "Democracy",
+          "influence_percent": 76,
+          "name": "Blood Brothers from Alrai",
+          "state": "None"
+        }
+      ],
+      "government": "Democracy",
+      "name": "WISE 0313+7807",
+      "population": 42383739,
+      "power_control_percent": 26.6,
+      "power_reinforcement": 0,
+      "power_state": "exploited",
+      "power_undermining": 525,
+      "powers": [
+        "Edmund Mahon",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "primary_economy": "High Tech",
+      "security": "high",
+      "updated_at": "2026-12-24T15:53:33Z"
+    },
+    {
+      "age_hours": 2,
+      "allegiance": "independent",
+      "controlling_faction": "Example Pilots Initiative",
+      "controlling_power": "Jerome Archer",
+      "distance_ly": 31.58,
+      "factions": [
+        {
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Corporate",
+          "influence_percent": 75.4,
+          "name": "Example Pilots Initiative",
+          "state": "None"
+        }
+      ],
+      "government": "Corporate",
+      "name": "Acihaut",
+      "population": 86680,
+      "power_control_percent": 31.5,
+      "power_reinforcement": 5,
+      "power_state": "exploited",
+      "power_undermining": 2079,
+      "powers": [
+        "Edmund Mahon",
+        "Yuri Grom",
+        "Nakato Kaine",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Colony",
+      "security": "medium",
+      "updated_at": "2026-12-26T09:34:56Z"
+    },
+    {
+      "age_hours": 19,
+      "allegiance": "independent",
+      "conflict_progress": [
+        {
+          "percent": 21.7,
+          "power": "Aisling Duval"
+        },
+        {
+          "percent": 4.2,
+          "power": "Jerome Archer"
+        },
+        {
+          "percent": 2.1,
+          "power": "Li Yong-Rui"
+        },
+        {
+          "percent": 0,
+          "power": "Yuri Grom"
+        }
+      ],
+      "controlling_faction": "Sirius Corporation",
+      "distance_ly": 31.89,
+      "factions": [
+        {
+          "allegiance": "independent",
+          "controls_system": true,
+          "government": "Corporate",
+          "influence_percent": 82.8,
+          "name": "Sirius Corporation",
+          "state": "None"
+        }
+      ],
+      "government": "Corporate",
+      "name": "LFT 215",
+      "population": 158927,
+      "power_state": "unoccupied",
+      "powers": [
+        "Aisling Duval",
+        "Li Yong-Rui",
+        "Yuri Grom",
+        "Jerome Archer"
+      ],
+      "primary_economy": "Service",
+      "security": "low",
+      "updated_at": "2026-12-25T15:46:34Z"
+    }
+  ],
+  "total": 68,
+  "total_is_capped": false
+}

@@ -1,0 +1,386 @@
+{
+  "count": 3,
+  "from": 0,
+  "reference": {
+    "id64": 10477373803,
+    "name": "Sol",
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+  },
+  "results": [
+    {
+      "market_id": 3534390016,
+      "id": "3534390016",
+      "name": "Ehrlich City",
+      "type": "Planetary Port",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 227.646704,
+      "is_planetary": true,
+      "body_name": "Mercury",
+      "has_large_pad": true,
+      "large_pads": 8,
+      "medium_pads": 8,
+      "small_pads": 8,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Tuning"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "government": "Democracy",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "updated_at": "2026-12-24T14:10:48Z",
+      "market_updated_at": "2026-12-24T14:10:48Z",
+      "shipyard_updated_at": "2026-12-24T14:10:48Z",
+      "outfitting_updated_at": "2026-12-24T14:10:48Z"
+    },
+    {
+      "market_id": 3534391808,
+      "id": "3534391808",
+      "name": "Furukawa Enterprise",
+      "type": "Planetary Outpost",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 227.297607,
+      "is_planetary": true,
+      "body_name": "Mercury",
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 2,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "government": "Democracy",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "updated_at": "2026-12-24T06:18:53Z",
+      "market_updated_at": "2026-12-23T17:55:15Z",
+      "shipyard_updated_at": "2026-12-23T17:55:15Z",
+      "outfitting_updated_at": "2026-12-23T17:55:15Z"
+    },
+    {
+      "market_id": 3534389760,
+      "id": "3534389760",
+      "name": "Walz Depot",
+      "type": "Planetary Outpost",
+      "system_name": "Sol",
+      "system_id64": 10477373803,
+      "distance": 0.0,
+      "distance_to_arrival": 224.336287,
+      "is_planetary": true,
+      "body_name": "Mercury",
+      "has_large_pad": true,
+      "large_pads": 2,
+      "medium_pads": 2,
+      "small_pads": 4,
+      "services": [
+        {
+          "name": "Dock"
+        },
+        {
+          "name": "Autodock"
+        },
+        {
+          "name": "Market"
+        },
+        {
+          "name": "Contacts"
+        },
+        {
+          "name": "Universal Cartographics"
+        },
+        {
+          "name": "Missions"
+        },
+        {
+          "name": "Outfitting"
+        },
+        {
+          "name": "Crew Lounge"
+        },
+        {
+          "name": "Restock"
+        },
+        {
+          "name": "Refuel"
+        },
+        {
+          "name": "Repair"
+        },
+        {
+          "name": "Shipyard"
+        },
+        {
+          "name": "Workshop"
+        },
+        {
+          "name": "Missions Generated"
+        },
+        {
+          "name": "Flight Controller"
+        },
+        {
+          "name": "Station Operations"
+        },
+        {
+          "name": "Powerplay"
+        },
+        {
+          "name": "Search and Rescue"
+        },
+        {
+          "name": "Station Menu"
+        },
+        {
+          "name": "Shop"
+        },
+        {
+          "name": "Livery"
+        },
+        {
+          "name": "Social Space"
+        },
+        {
+          "name": "Bartender"
+        },
+        {
+          "name": "Vista Genomics"
+        },
+        {
+          "name": "Pioneer Supplies"
+        },
+        {
+          "name": "Apex Interstellar"
+        },
+        {
+          "name": "Frontline Solutions"
+        }
+      ],
+      "primary_economy": "Industrial",
+      "government": "Democracy",
+      "allegiance": "Federation",
+      "controlling_minor_faction": "Sol Workers' Party",
+      "updated_at": "2026-12-22T02:34:58Z",
+      "market_updated_at": "2026-12-22T02:34:34Z",
+      "shipyard_updated_at": "2026-12-22T02:34:30Z",
+      "outfitting_updated_at": "2026-12-22T02:34:58Z"
+    }
+  ],
+  "search": {
+    "filters": {
+      "body_id64": {
+        "value": [
+          36028807496337771
+        ]
+      },
+      "distance": {
+        "max": 20,
+        "min": 0
+      },
+      "type": {
+        "value": [
+          "Asteroid base",
+          "Coriolis Starport",
+          "Dockable Planet Station",
+          "Dodec Starport",
+          "Mega ship",
+          "Ocellus Starport",
+          "Orbis Starport",
+          "Outpost",
+          "Planetary Construction Depot",
+          "Planetary Outpost",
+          "Planetary Port",
+          "Space Construction Depot",
+          "Surface Settlement"
+        ]
+      }
+    },
+    "page": 0,
+    "reference_system": "Sol",
+    "reference_system_details": {
+      "id64": 10477373803,
+      "name": "Sol",
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "size": 10,
+    "sort": [
+      {
+        "distance": {
+          "direction": "asc"
+        }
+      }
+    ]
+  },
+  "search_reference": "A4D4F158-00DE-11F2-B72B-D3092A9B5E6C",
+  "size": 10
+}

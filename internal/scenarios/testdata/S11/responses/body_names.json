@@ -1,0 +1,15 @@
+{
+  "min_max": [
+    {
+      "id64": 36028807496337771,
+      "name": "Mercury",
+      "system_id64": 10477373803,
+      "system_x": 0.0,
+      "system_y": 0.0,
+      "system_z": 0.0
+    }
+  ],
+  "values": [
+    "Mercury"
+  ]
+}

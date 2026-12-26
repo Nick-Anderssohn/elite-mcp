@@ -24,6 +24,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | S8 | Which stations within 30 ly of Sol prohibit Narcotics? | A commodity a station prohibits, from Spansh's list of prohibited goods; each station's government and allegiance; no warning, since no covered list is used |
 | S9 | Which surface outposts and ports within 60 ly of Sol have a criminal government and data reported since 9 December 2026, and on which body is each? | Station types, the government the game calls Criminal and Spansh Anarchy, the time of a station's record; the body a surface station is on |
 | S10 | Which stations within 20 ly of Colonia can repair my ship? Count a fleet carrier only if anyone may dock at it. | Fleet carriers narrowed by who may dock, every other station kept; the carriers left out, one of unknown access among them, counted; a next page that follows the stations looked at |
+| S11 | Which stations are on the surface of Mercury? | The body a station stands on, its name looked up and matched ignoring case; a surface station's body on its row |
 
 ## `find_commodity_markets`
 
@@ -36,6 +37,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | M5 | Where can I buy Lavian Brandy within 30 ly of Lave, and is that the station it comes from? | A named rare good; its rare and home-station marks |
 | M6 | Where within 60 ly of Sol can I sell Gold at a station that also has Universal Cartographics and a raw material trader? | Station filters joined with a commodity in one search; selling, sort by price |
 | M7 | Where within 100 ly of Colonia can I buy at least 1,000 Tritium cheapest, going by data up to 30 days old? Show up to 25, and count a fleet carrier if anyone may dock at it or if it is not known who may. | A commodity search that keeps the carriers of unknown access because the call names them, each shown as unknown; the date of a carrier's record beside the age of its market |
+| M8 | Where is the nearest station to Sol that sells at least 10,000 tons of Tritium for at most 51,000 credits a ton? | The most to pay, with the least supply, in one offer; sort by distance |
+| M9 | Which station does Lavian Brandy come from? | A rare good named in a rare goods search: its one home station, in stock or not, with that good alone |
 
 ## `station_market`
 
@@ -52,6 +55,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | P2 | Where is the nearest 5A frame shift drive to Deciat? | Module search by name, class and rating |
 | P3 | Where near Sol can I buy a 6A fuel scoop and a 5D life support in one stop, with a large pad? | Two modules at one station; pad size |
 | P4 | Which stations within 60 ly of Sol sell a 5A frame shift drive and have a human technology broker? | A station filter joined with a module in one search |
+| P5 | Where within 50 ly of Sol can I buy a Python for less than 50 million credits? | The most to pay for a ship; a price on every row |
 
 ## `find_bodies`
 
@@ -64,6 +68,7 @@ System names are well-known public systems, used as examples, and the minor fact
 | B5 | Which bodies within 100 ly of Sol have an icy ring and lie in a system no Power controls? | A ring type with the system's Powerplay state |
 | B6 | Which bodies within 20 ly of Sol have an icy ring and lie in a system Jerome Archer controls? | A ring type with the system's controlling Power |
 | B7 | Which bodies within 50 ly of Sol have Bacterium or Fungoida? | Genera by the names exobiology_log gives, sent under Spansh's own names; two genera meaning either; each row's genera |
+| B8 | What is known of the body Shinrarta Dezhra A 1? | One body by its full name, looked up and matched ignoring case |
 
 ## `find_systems`
 
@@ -83,6 +88,8 @@ System names are well-known public systems, used as examples, and the minor fact
 | Y12 | Which systems within 40 ly does my Power control? | No system and no Power named: both read from the journal |
 | Y13 | What role does Sol have for a pilot pledged to Jerome Archer? | One system's row marked with its role |
 | Y14 | Which systems within 60 ly of Sol have a criminal government and an extraction or refinery economy? | Government and primary economy together; two economies meaning either; the government the game calls Criminal and Spansh Anarchy |
+| Y15 | In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence? | The least influence of one faction; the faction that has it on each row |
+| Y16 | Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star? | A service, a large pad and an arrival distance, all of one and the same station; the nearest such station on each row |
 
 ## `find_stars`
 

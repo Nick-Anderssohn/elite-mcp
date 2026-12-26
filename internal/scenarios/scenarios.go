@@ -106,8 +106,10 @@ type Scenario struct {
 	WantRows bool           // true when a correct answer today has at least one row
 	// Check reports what is wrong with a successful result, decoded from its
 	// JSON text, or nil when it could be a correct answer. It asserts only
-	// what is true of any correct answer. A search's check never asserts a
-	// count, a name or a price: those change daily. A distance's check
+	// what is true of any correct answer. A search's check asserts no
+	// count, name or price that the question does not give: those change
+	// daily. A question about one thing, the station a rare good comes from
+	// or a body by its name, has one row. A distance's check
 	// asserts the exact figures, because a system's coordinates, and so the
 	// distance between two systems, do not change. A state scenario's check
 	// asserts exact values, because its journal folder is ours, and nothing
@@ -449,6 +451,25 @@ func All() []Scenario {
 			),
 		},
 		{
+			// The body's name is looked up and the stations asked by its id, so
+			// it may be typed in any capitals. A body is named for a station on
+			// a surface alone.
+			ID:       "S11",
+			Question: "Which stations are on the surface of Mercury?",
+			Tool:     "find_stations",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"body_name":        "mercury",
+				"max_distance_ly":  20,
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 20),
+				fieldIs("body", "Mercury"),
+				fieldIs("planetary", true),
+			),
+		},
+		{
 			ID:       "M1",
 			Question: "Where can I buy Tritium cheapest within 50 ly of Sol, with at least 1,000 in stock?",
 			Tool:     "find_commodity_markets",
@@ -616,6 +637,57 @@ func All() []Scenario {
 			),
 		},
 		{
+			// The price and the stock are those of the same offer, and with a
+			// limit on the price the nearest station that meets it comes first.
+			ID:       "M8",
+			Question: "Where is the nearest station to Sol that sells at least 10,000 tons of Tritium for at most 51,000 credits a ton?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"commodity":        "Tritium",
+				"intent":           "buy",
+				"min_quantity":     10000,
+				"max_price_cr":     51000,
+				"max_distance_ly":  50,
+				"sort_by":          "distance",
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("commodity", "Tritium"),
+				eachRow(byDistance,
+					atMost("distance_ly", 50),
+					atLeast("price_cr", 1),
+					atMost("price_cr", 51000),
+					atLeast("quantity", 10000),
+					atMost("market_age_hours", 72),
+				),
+			),
+		},
+		{
+			// A rare good named in a rare goods search: the one station it
+			// comes from, whether it has any in stock or not, with no other
+			// rare good of that station beside it.
+			ID:       "M9",
+			Question: "Which station does Lavian Brandy come from?",
+			Tool:     "find_commodity_markets",
+			Args: map[string]any{
+				"reference_system": "Sol",
+				"rare_goods":       true,
+				"commodity":        "Lavian Brandy",
+			},
+			WantRows: true,
+			Check: all(
+				resultIs("rare_goods", true),
+				resultIs("commodity", "Lavian Brandy"),
+				rowCount(stationRows, 1),
+				eachRow(anyOrder,
+					listFieldsAre("home_rare_goods", "commodity", "Lavian Brandy"),
+					fieldIs("rare_good", true),
+					fieldIs("home_station", true),
+				),
+			),
+		},
+		{
 			ID:       "MK1",
 			Question: "What does Daedalus in Sol buy and sell?",
 			Tool:     "station_market",
@@ -705,6 +777,29 @@ func All() []Scenario {
 				atMost("distance_ly", 60),
 				listHasEntry("modules", map[string]any{"name": "Frame Shift Drive", "class": 5.0, "rating": "A"}),
 				atMost("outfitting_age_days", 30),
+			),
+		},
+		{
+			// An offer for which Spansh gives no price meets no limit, so each
+			// row gives the ship's price.
+			ID:       "P5",
+			Question: "Where within 50 ly of Sol can I buy a Python for less than 50 million credits?",
+			Tool:     "find_ships_and_modules",
+			Args: map[string]any{
+				"reference_system":  "Sol",
+				"ships":             []string{"Python"},
+				"max_ship_price_cr": 50000000,
+				"max_distance_ly":   50,
+			},
+			WantRows: true,
+			Check: eachRow(byDistance,
+				atMost("distance_ly", 50),
+				listHasEntryThat("ships",
+					fieldsAre(map[string]any{"name": "Python"}),
+					numberAtLeast("price_cr", 1),
+					numberAtMost("price_cr", 50000000),
+				),
+				atMost("shipyard_age_days", 30),
 			),
 		},
 		{
@@ -830,6 +925,26 @@ func All() []Scenario {
 			Check: eachBody(byDistance,
 				atMost("distance_ly", 50),
 				listHasOneOf("genera", "bacterium", "fungoida"),
+			),
+		},
+		{
+			// Every word of the name is in the names of the system's other
+			// bodies too, so more than one row means that the name was not
+			// matched as a whole.
+			ID:       "B8",
+			Question: "What is known of the body Shinrarta Dezhra A 1?",
+			Tool:     "find_bodies",
+			Args: map[string]any{
+				"reference_system": "Shinrarta Dezhra",
+				"body_name":        "shinrarta dezhra a 1",
+			},
+			WantRows: true,
+			Check: all(
+				rowCount(bodyRows, 1),
+				eachBody(anyOrder,
+					fieldIs("name", "Shinrarta Dezhra A 1"),
+					fieldIs("system", "Shinrarta Dezhra"),
+				),
 			),
 		},
 		{
@@ -1095,6 +1210,46 @@ func All() []Scenario {
 				atMost("distance_ly", 60),
 				fieldIs("government", "Anarchy"),
 				fieldIsOneOf("primary_economy", "Extraction", "Refinery"),
+			),
+		},
+		{
+			// The faction that has the influence is among those the row lists.
+			ID:       "Y15",
+			Question: "In which systems within 60 ly of Sol does one minor faction hold at least 70% of the influence?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":              "Sol",
+				"max_distance_ly":               60,
+				"min_faction_influence_percent": 70,
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 60),
+				listHasEntryThat("factions", numberAtLeast("influence_percent", 70)),
+			),
+		},
+		{
+			// One and the same station has the shipyard, the pad and the
+			// distance. A row does not show the service, so the golden request
+			// and the adapter's own check of each row hold it.
+			ID:       "Y16",
+			Question: "Which systems within 50 ly of Sol have a shipyard with a large pad within 100 ls of the arrival star?",
+			Tool:     "find_systems",
+			Args: map[string]any{
+				"reference_system":       "Sol",
+				"max_distance_ly":        50,
+				"station_service":        "shipyard",
+				"station_large_pad_only": true,
+				"max_station_arrival_ls": 100,
+			},
+			WantRows: true,
+			Check: eachSystem(byDistance,
+				atMost("distance_ly", 50),
+				matchingStationGiven,
+				objectPasses("matching_station",
+					numberAtMost("arrival_ls", 100),
+					fieldsAre(map[string]any{"largest_pad": "large"}),
+				),
 			),
 		},
 		{

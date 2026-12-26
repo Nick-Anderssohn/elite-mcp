@@ -31,6 +31,8 @@ Every tool only reads. The server never writes to the game, to Spansh or to any 
 | A log of the player's market trades (`trade_log`) | Not built: smuggling routes, which goods a station holds illegal, where goods came from, and any black market price but the player's own sales |
 | The market the player last opened (`current_market`) | Not built: which goods a station prohibits, a black market's prices, and a history of the markets opened |
 | The player's exobiology (`exobiology_log`) | Not built: the bonus in the unsold estimate, since what earns it is not settled; where a sample was taken and the least distance between samples of a genus, which no journal line gives; a value for Thargoid and space organisms, which no source confirms; what a fleet carrier pays; and a filter by genus, species or progress |
+| The game's career statistics (`career_statistics`) | Not built: a history of the statistics, and what changed since a login: the answer is the game's last line alone. `MercCoins_Current` is not compared with a plan's cost in Merc Coin, since Frontier does not document it and nothing confirms that it is the balance |
+| The reputation with minor factions (`faction_reputation`) | Not built: a word for a figure, since the game's journal gives the number alone; and a history of a figure: only the last one the game wrote is kept |
 
 ## Row fields no argument filters on
 
@@ -79,7 +81,6 @@ The research found that these can be read from the journal or its companion file
 | Suit and weapon loadouts | Only the current loadout is easy to read. |
 | Passengers aboard | Written at game start. |
 | Squadron name and rank | Written at game start. |
-| Game statistics | Lifetime totals, written at game start. |
 
 ## Not planned
 

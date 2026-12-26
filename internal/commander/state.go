@@ -104,6 +104,12 @@ import (
 //     the names of bodies and systems are kept as game facts, by system
 //     address and body id and by system address. The rules are those of
 //     exobiology.go.
+//   - The career statistics are the game's last line of them, whole; the
+//     rules are those of statistics.go.
+//   - The reputation with each minor faction is the figure of the last place
+//     line that gave one, whichever system it names, with that system and the
+//     line's time; a line that gives none changes nothing. The rules are those
+//     of factionreputation.go.
 //
 // A State is not safe for concurrent use.
 type State struct {
@@ -294,6 +300,13 @@ type commanderState struct {
 	// bodies, the genera of each body and the sales; the rules are those of
 	// exobiology.go.
 	exobiology heldExobiology
+	// statistics are the game's last lifetime statistics of the commander;
+	// the rules are those of statistics.go.
+	statistics heldStatistics
+	// factions are the last figure the place lines gave for the commander's
+	// reputation with each minor faction; the rules are those of
+	// factionreputation.go.
+	factions heldFactions
 }
 
 // shipState is the ship flown.
@@ -503,9 +516,11 @@ func (s *State) Apply(e Event) {
 	case Located:
 		c.located(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.factions.place(e.System, e.At, e.Politics)
 		c.signals.place(e.Address, e.System, e.At)
 	case Jumped:
 		c.politics.place(e.System, e.At, e.Politics)
+		c.factions.place(e.System, e.At, e.Politics)
 		c.signals.place(e.Address, e.System, e.At)
 		c.placeIn(e.System, e.At)
 		c.place.Body = ""
@@ -514,6 +529,7 @@ func (s *State) Apply(e Event) {
 	case CarrierJumped:
 		c.carrierJumped(e)
 		c.politics.place(e.System, e.At, e.Politics)
+		c.factions.place(e.System, e.At, e.Politics)
 		c.signals.place(e.Address, e.System, e.At)
 	case SignalDiscovered:
 		c.signals.line(e)
@@ -591,6 +607,8 @@ func (s *State) Apply(e Event) {
 		c.pledge.defected(e)
 	case ReputationListed:
 		c.reputation.list(e)
+	case StatisticsListed:
+		c.statistics.list(e)
 	case CargoListed:
 		c.cargo.apply(e)
 	case EngineersListed:
